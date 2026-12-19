@@ -46,7 +46,7 @@ section "Semantics, not accidents".
 
 | Prefix | Subject |
 |--------|---------|
-| `BIO-SEC` | the biome containers of a section, their generation and their readers |
+| `BIO-SEC` | the biome containers of a section, their generation and their readers, in 26.4 and in 26.3 |
 
 ---
 
@@ -169,7 +169,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 - **Postconditions:**
   - The result is the noise biome of one of the eight corners.
   - The lookup with no held chunk adds the three squares in a different order (BIO-SEC-008).
-    Section 4 records the two orders.
+    Section 5 records the two orders.
 
 Provenance: `source_suggested`. Kind: semantic, quirk for the addition order of step 6.
 Confidence: medium.
@@ -262,9 +262,9 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   - With no held chunk, the biome of a block is the zoom of BIO-SEC-004 over source biomes. The
     function of noise biomes is the source biome of each quart.
   - This zoom has no vertical clamp, no margin and no blend.
-  - This zoom adds the three squares of step 6 in the order `z`, `y`, `x`. Section 4 records this
+  - This zoom adds the three squares of step 6 in the order `z`, `y`, `x`. Section 5 records this
     order.
-- **Behavior on the client:** in a chunk that the client holds, the biome of a block is the stored
+- **Behavior on the 26.4 client:** in a chunk that the client holds, the biome of a block is the stored
   biome from the chunk packet. With no such chunk, the biome is `minecraft:plains`. The client
   never zooms.
 
@@ -273,7 +273,52 @@ client agreement on the client. Confidence: medium.
 
 ---
 
-## 4. Known vanilla quirks
+## 4. The 26.3 client
+
+The rules of this section state the biome container that a 26.3 client reads, and the biome that
+it shows. `translation-777.md`, TR777-CHK-002, states how a server of 26.4 makes this container.
+
+### BIO-SEC-009: Wire form of 26.3
+
+- **Observer:** the 26.3 client.
+- **Behavior:** in 26.3, the chunk packet carries a container of 64 cells for the biomes of each
+  section. A cell is one quart. The cell index is `y · 16 + z · 4 + x`, each from 0 to 3.
+- **Layout:** the layout is that of BIO-SEC-001, with 64 cells in place of 4096:
+  1. one byte with `b`;
+  2. when `b` is 0, one VarInt with the biome id;
+  3. when `b` is from 1 to 3, one VarInt with the palette length, then one VarInt biome id for each
+     palette entry;
+  4. when `b` is 4 or more, no palette;
+  5. `ceil(64 / floor(64 / b))` longs with no length prefix. There is no long when `b` is 0.
+- **Global ids:** when the container has no palette, the client reads `G` bits for each cell, as
+  BIO-SEC-001 states. The server must send `b` = `G` in that case.
+- **Choice of `b`:** the server can send each `b` from 1 to 3 that is not less than
+  `ceil(log2(palette length))`.
+- **Both packets:** the layout applies to the chunk packet and to the packet `chunks_biomes`.
+
+Provenance: `source_suggested`. Kind: wire, unspecified for the choice of `b`. Confidence: medium.
+
+### BIO-SEC-010: Biome that the 26.3 client shows
+
+- **Observer:** a player of 26.3, through the colours of grass, foliage and water, the fog and the
+  other effects of a biome.
+- **Seed:** the 26.3 client takes the hashed seed from the spawn info of the packets `login` and
+  `respawn`.
+- **Behavior:** the biome of a block is the zoom of BIO-SEC-004, with that seed. The function of
+  noise biomes gives the cell of the quart:
+  - in a chunk that the client holds, the cell of the quart in that chunk. The quart `y` clamps to
+    the quart rows of the chunk;
+  - with no such chunk, `minecraft:plains`.
+- **Addition order:** the client adds the three squares of step 6 in the order `z`, `y`, `x`, as
+  the lookup of BIO-SEC-008 does.
+- **Result:** near the edge of a chunk, the biome of a block can depend on a neighbour chunk. Until
+  the client holds the neighbour, such a block can show `minecraft:plains`.
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
+
+---
+
+## 5. Known vanilla quirks
 
 ### Two addition orders of the zoom
 
@@ -304,10 +349,12 @@ client agreement on the client. Confidence: medium.
 - **Decision:** #1053.
 - **Bug reference:** none.
 
-## 5. Intentional deviations
+## 6. Intentional deviations
 
 None.
 
-## 6. Unresolved
+## 7. Unresolved
 
-None.
+- **BQ-01: Capture of a 26.3 client** (BIO-SEC-009, BIO-SEC-010). Send a 26.3 client a chunk with
+  a known hashed seed and known cells. Compare the biome colours that it shows with the zoom of
+  BIO-SEC-010.

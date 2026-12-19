@@ -1,0 +1,15 @@
+auto 300
+0 none 0 0
+chat 20 c1
+chat 40 c2
+chat 60 c3
+chat 80 c4
+chat 100 c5
+chat 120 c6
+chat 140 c7
+chat 160 c8
+chat 180 c9
+chat 200 c10
+chat 220 c11
+chat 240 c12
+340 leave

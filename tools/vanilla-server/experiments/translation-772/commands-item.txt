@@ -1,0 +1,4 @@
+JOIN
+WAIT 1
+gamemode survival spec772
+WAIT 30

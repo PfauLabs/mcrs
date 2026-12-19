@@ -482,7 +482,9 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 - **Behavior:**
   1. A name selector: as ARG-ENT-013.
-  2. A UUID selector: the online player with that UUID, or nothing.
+  2. A UUID selector does not reach this rule, because it includes entities (ARG-ENT-013,
+     step 3). An argument that takes only players rejects it in the parse with
+     `argument.player.entities`.
   3. `@s`: the source entity, if it is a player and passes every test.
   4. Otherwise: test each player of the dimension of the source when the selector is world
      limited, or each online player in every dimension (ARG-ENT-019). Put the players in the
@@ -491,7 +493,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   order of the players for `arbitrary` and for equal distances is unspecified
   (ARG-ENT-DEV-007).
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
+Provenance: `source_suggested_black_box_confirmed` (experiment ARG-ENT-E3). Kind: semantic.
+Confidence: high.
 
 ### ARG-ENT-015: Predicates of the options
 
@@ -563,10 +566,8 @@ a deviation (ARG-ENT-DEV-006).
   - `@e[distance=0..]` is world limited, although every distance passes. It finds each entity
     of the source dimension.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: put the player
-`A` in the Overworld at `0 64 0` and the player `B` in the Nether at `0 64 0`. As `A`, run
-`execute if entity @a`: the count is 2. Run `execute if entity @a[distance=0..]`: the count is
-1.
+Provenance: `source_suggested_black_box_confirmed` (experiment ARG-ENT-E3). The row of `@s` keeps
+the provenance of ARG-ENT-021. Kind: semantic. Confidence: high.
 
 ### ARG-ENT-019: The dimension order and the order of candidates
 
@@ -606,9 +607,9 @@ with the tag `o` in the Overworld and a pig with the tag `o` in the Nether. From
     (ARG-ENT-021). Thus the `distance` bounds and the box test apply to another dimension only
     for `@s`.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: put the player
-`A` in the Overworld at `0 64 0`, the player `B` in the Overworld at `5 64 0`, and the player
-`C` in the Nether at `1 64 0`. As `A`, run `tp @p[name=!A] ~ ~ ~`. `C` moves to the Overworld.
+Provenance: `source_suggested_black_box_confirmed` (experiment ARG-ENT-E3: `@p[name=!A]` finds
+`B` in the Nether at the distance 5 before `C` in the Overworld at the distance 10). Kind:
+semantic. Confidence: high.
 
 ### ARG-ENT-021: `@s` when the source entity is in another dimension
 
@@ -832,3 +833,4 @@ CMD-ERR-003).
 |----|-------|-----------------|-------|
 | ARG-ENT-E1 | Send `kill` with each of `@e[type=cow,]`, `@e[ type=cow]`, `@e[ ]` and `@e[type=cow ,]`. Send `execute if entity` with each of `@e[type=cow, ]`, `@e[ , ]`, `@e[ ]`, `@e[ type=cow]`, `@e[ type = cow ]` and `@e[type=cow x]`. | Each `kill` line replies `argument.entity.notfound.entity`, and each accepted `execute` line replies `commands.execute.conditional.fail`. `@e[type=cow x]` replies `argument.entity.options.unterminated`, and the context text ends before the `x`. `@e[type=cow, ]` replies `argument.entity.options.unknown` with the empty key, and the context text ends before the `]`. `@e[ , ]` replies the same error, and the context text ends before the `,`. | ARG-ENT-004 |
 | ARG-ENT-E2 | Run `tools/vanilla-server/experiments/selector-candidates/send.sh`. It makes a flat world with the seed 42 and no player. It sends the lines of `queries.commands` in that folder to the console. The columns `[0, 0]`, `[100, 0]` and `[101, 0]` are forced columns at the start. | After `summon minecraft:item 8 64 8` with no `Item` field, `@e[type=minecraft:item]` replies `commands.execute.conditional.fail`. After the summon of a stone item entity, it replies `commands.execute.conditional.pass_count` with 1. Seven entities have the tag `k`: an item entity, an experience orb, a falling block, an arrow, a block display, a marker and a pig. `@e[tag=k]` replies `commands.execute.conditional.pass_count` with 7. `@n[tag=k,type=minecraft:marker]` replies the count 1. `@r[type=minecraft:item]` and `@a[type=minecraft:item]` reply `commands.execute.conditional.fail`. `data get entity` of the item entity at the path `Item.id` replies `commands.data.entity.query` with `"minecraft:stone"`. At the path `Tags` of the marker, it replies `["k"]`. `kill @e[type=minecraft:item]` replies `commands.kill.success.single`, and then `@e[type=minecraft:item]` fails. `kill @e[tag=k]` replies `commands.kill.success.multiple` with 6. 0.3 seconds later, the pig is in the dying state. `@e[tag=k]` then fails, and the UUID selector of the pig gives the count 1. An item entity with the tag `far` in the column `[101, 0]` gives the count 1. After `forceload remove 1616 0`, `execute if loaded 1624 64 8` fails, and `@e[tag=far]` still gives the count 1. After `forceload remove 1600 0` and 20 seconds, `@e[tag=far]` and the UUID selector of the item entity fail. After `forceload add 1616 0` and 10 seconds, `execute if loaded` passes. `@e[tag=far]` and the UUID selector then give the count 1. With one ender dragon, `@e[type=minecraft:ender_dragon]` and `@e[type=minecraft:ender_dragon,distance=0..]` give the count 1. `@e[type=minecraft:ender_dragon,distance=..100000]` gives the count 9. | ARG-ENT-013, ARG-ENT-022, ARG-ENT-023, ARG-ENT-DEV-009 |
+| ARG-ENT-E3 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/give_shared_rules.json`. Unlike the other experiments, three players are online: the operator `A` in the Overworld at `0.5 100 0.5`, the operator `B` in creative mode in the Nether at `0.5 100 0.5`, and the player `C` in the Overworld at `10.5 100 0.5`. As `A`, run `execute if entity` with `@a` and one of `distance=0..`, `x=0`, `y=0`, `z=0`, `dx=0`, `dy=0` and `dz=0`, and with `@e[type=minecraft:player,distance=0..]`. Run it with `@a`, `@a[sort=nearest]`, `@a[limit=3]`, `@a[gamemode=creative]`, `@e[type=minecraft:player]`, `@p[gamemode=creative]`, `@n[gamemode=creative]`, `@r[limit=3]`, the name of `B` and the UUID of `B`. Run `give` with the name of `B` in capitals, with the UUID of `B`, with `@s[type=minecraft:pig]` and with `@s[type=minecraft:player]`. Move `B` to `5.5 100 0.5` in the Nether. Run `tellraw @s` with the selectors `@a[sort=nearest]`, `@a[sort=furthest]`, `@a[sort=nearest,limit=2]`, `@a[sort=furthest,distance=0..]` and `@p[name=!A]`. | The counts are 2 for `distance`, `x`, `y`, `z` and `@e` with `distance`, and 1 for `dx`, `dy` and `dz`. The counts are 3 for `@a`, `sort`, `limit`, `@e` with no position option and `@r`, and 1 for `gamemode`, `@p`, `@n`, the name and the UUID. Thus `@p` and `@n` find `B` in the Nether. The `give` with the name gives the stone to `B`. The `give` with the UUID replies `argument.player.entities` with the context text. `@s[type=minecraft:pig]` replies `argument.entity.notfound.player`, and `@s[type=minecraft:player]` gives the stone to `A`. The `tellraw` lines show `A, B, C`, `C, B, A`, `A, B`, `C, A` and `B`. | ARG-ENT-014, ARG-ENT-018, ARG-ENT-020 |

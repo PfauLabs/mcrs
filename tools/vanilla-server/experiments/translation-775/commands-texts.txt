@@ -1,0 +1,43 @@
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+bossbar add test:b {text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}
+scoreboard objectives add o dummy {text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}
+scoreboard objectives setdisplay sidebar o
+team add t {text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}
+team modify t prefix {text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}
+team modify t suffix {text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}
+JOIN
+op @a
+tp @a 0.5 101 0.5 0 30
+WAIT 2
+team join t Bot
+bossbar set test:b players @a
+bossbar set test:b name {text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}
+scoreboard objectives modify o numberformat fixed {text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}
+scoreboard objectives modify o numberformat styled {hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}
+scoreboard players set Bot o 1
+scoreboard players display name Bot o {text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}
+scoreboard players display numberformat Bot o fixed {text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}
+tellraw @a {text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}
+title @a actionbar {text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}
+title @a subtitle {text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}
+title @a title {text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}
+summon minecraft:text_display 0.5 102 2.5 {text:{text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}}
+summon minecraft:pig 0.5 101 3.5 {CustomName:{text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}},NoAI:1b}
+give Bot minecraft:stone[minecraft:custom_name={text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}]
+give Bot minecraft:stone[minecraft:item_name={text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}]
+give Bot minecraft:stone[minecraft:lore=[{text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}]]
+give Bot minecraft:written_book[minecraft:written_book_content={title:"t",author:"a",pages:[{text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}]}]
+give Bot minecraft:stone[minecraft:attribute_modifiers=[{type:"minecraft:armor",amount:1,id:"test:m",operation:"add_value",display:{type:"override",value:{text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}}}]]
+give Bot minecraft:iron_chestplate[minecraft:trim={material:{asset_name:"test",description:{text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}},pattern:{asset_id:"minecraft:coast",description:{text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}},decal:false}}]
+give Bot minecraft:iron_chestplate[minecraft:trim={material:{palette_id:"test",description:{text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}},pattern:{asset_id:"minecraft:coast",description:{text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}},decal:false}}]
+give Bot minecraft:goat_horn[minecraft:instrument={sound_event:"minecraft:item.goat_horn.sound.0",use_duration:7,range:256,description:{text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}}]
+give Bot minecraft:bundle[minecraft:bundle_contents=[{id:"minecraft:stone",components:{"minecraft:custom_name":{text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}}}]]
+dialog show @a {type:"minecraft:notice",title:{text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}}
+say @a
+execute as Bot run say hello
+WAIT 2
+kill Bot
+WAIT 3
+kick Bot {text:"h",hover_event:{action:"show_item",id:"minecraft:tadpole_bucket"}}

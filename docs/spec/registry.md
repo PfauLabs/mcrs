@@ -1247,6 +1247,21 @@ text, sized so that the `registry_data` packet exceeds 2 097 151 bytes after
 compression. Expected: the server starts and a joining client fails in
 configuration.
 
+### REG-NET-011: Wire layout of the enabled features
+
+- **Observer:** the vanilla client.
+- **Behavior:** `update_enabled_features` has a `VarInt` count, then that number of identifiers.
+  Each identifier is the id of an enabled feature (REG-NET-001, step 1).
+- **Versions:** the layout is the same from protocol 772 to protocol 778. Each hop of
+  `translation-<v>.md` keeps the body. The versions between 772 and 778 are `source_suggested`.
+- **Example:** the vanilla server with no experimental pack sends one identifier,
+  `minecraft:vanilla`. The body is `01 11` and then the 17 bytes of `minecraft:vanilla`.
+
+Provenance: `source_suggested_black_box_confirmed`
+(`crates/data/protocol/mcrs_minecraft_protocol_translation_core/tests/fixtures/772.cap` and `778.cap`,
+recorded sessions of 772 and 778, each with the body of the example). Kind: wire. Confidence:
+high.
+
 ---
 
 ## 9. Reload

@@ -1,0 +1,3 @@
+JOIN
+op Bot
+WAIT 5

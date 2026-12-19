@@ -82,7 +82,7 @@ impl Default for TestFixture {
 pub struct TestRng(pub u64);
 
 impl TestRng {
-    pub fn next_u64(&mut self) -> u64 {
+    fn next_u64(&mut self) -> u64 {
         let value = mix(self.0);
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         value

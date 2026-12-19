@@ -1,0 +1,7 @@
+auto 300
+0 none 0 30
+chat 30 ok
+chat 60 alive
+chat 90 bad
+chat 120 after
+200 leave

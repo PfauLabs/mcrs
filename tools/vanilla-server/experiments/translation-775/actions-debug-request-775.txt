@@ -1,0 +1,4 @@
+5 debug_subscription_request 020000
+6 debug_subscription_request 21000000000000000000000000000000000000000000000000000000000000000000
+7 debug_subscription_request 010f
+8 debug_subscription_request 0110

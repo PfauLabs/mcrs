@@ -1,0 +1,6 @@
+ok boss_event 0102030405060708090a0b0c0d0e0f1000080001423e99999a060400
+ok boss_event 0102030405060708090a0b0c0d0e0f100506
+ok boss_event 0102030405060708090a0b0c0d0e0f1001
+ok server_data 0800014d010389504e
+ok test_instance_block_status 08000154 01 ac02 ffffffff0f 05
+bad test_instance_block_status 08000154 01 ac02 ffffffff0f 05 00

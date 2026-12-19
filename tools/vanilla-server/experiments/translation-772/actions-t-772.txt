@@ -1,0 +1,11 @@
+5 interact @134 00 00 00
+6 container_close 01
+7 interact @64 00 00 01
+8 container_close 02
+13 container_close 00
+14 place_recipe 00 00 00
+14.5 place_recipe 00 01 00
+15 place_recipe 00 02 00
+16 interact @85 00 00 00
+17 move_vehicle 4045400000000000 c04e000000000000 c004000000000000 00000000 00000000 01
+23 test_instance_block_action 0000003fffffcfc4 01 00 05 05 05 00 00 00 00

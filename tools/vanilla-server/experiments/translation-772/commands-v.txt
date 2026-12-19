@@ -1,0 +1,16 @@
+forceload add -16 -16 16 16
+setworldspawn 0 -60 0
+setblock 1 -60 0 minecraft:furnace
+summon minecraft:armor_stand 0.5 -60 -2.5 {Tags:["s"]}
+JOIN
+op Bot
+gamemode survival Bot
+tp Bot 0.5 -60 0.5 0 0
+item replace entity Bot hotbar.0 with minecraft:written_book[written_book_content={title:"a",author:"b",pages:["x"]}]
+item replace entity Bot hotbar.1 with minecraft:ender_pearl
+item replace entity Bot hotbar.2 with minecraft:map
+rotate @e[tag=s,limit=1] 45 0
+WAIT 10
+item replace entity Bot hotbar.5 with minecraft:stone
+item replace entity Bot player.cursor with minecraft:dirt
+WAIT 4

@@ -1,0 +1,51 @@
+forceload add -16 -16 16 16
+setworldspawn 0 -60 0
+JOIN
+gamemode survival Bot
+title Bot times 1 2 3
+title Bot subtitle "b"
+title Bot title "a"
+title Bot actionbar "c"
+title Bot clear
+scoreboard objectives add o dummy "O"
+scoreboard objectives setdisplay sidebar o
+scoreboard players set Bot o 3
+scoreboard players reset Bot o
+team add t
+team modify t color red
+team join t Bot
+worldborder center 1 1
+worldborder warning distance 7
+worldborder warning time 9
+effect give Bot minecraft:speed 10
+effect clear Bot
+playsound minecraft:entity.pig.ambient master Bot 0 -60 0
+stopsound Bot
+summon minecraft:pig 2 -60 2 {Tags:["p"],NoAI:1b,leash:{UUID:[I;-1155928273,798308776,-1951547997,-315148217]}}
+WAIT 1
+tp @e[tag=p] 3 -60 3
+ride Bot mount @e[tag=p,limit=1]
+WAIT 1
+ride Bot dismount
+fillbiome 0 -64 0 15 -50 15 minecraft:desert
+setblock 1 -60 4 minecraft:oak_sign
+data merge block 1 -60 4 {front_text:{messages:["a","","",""]}}
+recipe give Bot minecraft:oak_planks
+recipe take Bot minecraft:oak_planks
+rotate Bot facing 0 -40 9
+dialog show Bot {type:"minecraft:notice",title:"a"}
+dialog clear Bot
+gamemode spectator Bot
+spectate @e[tag=p,limit=1] Bot
+WAIT 1
+spectate
+gamemode survival Bot
+WAIT 1
+execute in minecraft:the_nether run tp Bot 0 100 0
+WAIT 2
+execute in minecraft:overworld run tp Bot 0 -60 0
+WAIT 2
+kill Bot
+WAIT 2
+transfer localhost 25999 Bot
+WAIT 2

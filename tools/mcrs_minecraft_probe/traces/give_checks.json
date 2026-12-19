@@ -1,0 +1,4576 @@
+{
+  "version": {
+    "name": "26.4",
+    "protocol": 778
+  },
+  "steps": [
+    {
+      "id": "join-alpha",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "givecheckalpha",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ]
+    },
+    {
+      "id": "join-bravo",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "givecheckbravo",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "givecheckbravo",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ]
+    },
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "The difficulty has been set to Peaceful",
+            "Successfully filled 49 block(s)",
+            "Teleported givecheckalpha to 0.500000, 100.000000, 0.500000",
+            "Teleported givecheckbravo to 2.500000, 100.000000, 0.500000",
+            "Summoned new Pig",
+            "Created new objective [picked_stone]",
+            "Created new objective [picked_sword]",
+            "Created new objective [picked_pearl]",
+            "Created new objective [picked_dirt]",
+            "Created new objective [give_success]",
+            "No items were found on 2 players"
+          ],
+          "chat": [
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.difficulty.success",
+                    "with": [
+                      {
+                        "translate": "options.difficulty.peaceful"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.fill.success",
+                    "with": [
+                      49
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      },
+                      "0.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "givecheckbravo",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckbravo "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            593932319,
+                            1539455517,
+                            -1352038290,
+                            -1494894600
+                          ],
+                          "name": "givecheckbravo"
+                        },
+                        "insertion": "givecheckbravo"
+                      },
+                      "2.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1104427608,
+                            -530300153,
+                            -1411628943,
+                            -694975949
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "41d43a58-e064-4307-abdc-4071d6938233"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "picked_stone",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "picked_stone"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "picked_sword",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "picked_sword"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "picked_pearl",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "picked_pearl"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "picked_dirt",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "picked_dirt"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "give_success",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "give_success"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.difficulty.success",
+                    "with": [
+                      {
+                        "translate": "options.difficulty.peaceful"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.fill.success",
+                    "with": [
+                      49
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      },
+                      "0.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "givecheckbravo",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckbravo "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            593932319,
+                            1539455517,
+                            -1352038290,
+                            -1494894600
+                          ],
+                          "name": "givecheckbravo"
+                        },
+                        "insertion": "givecheckbravo"
+                      },
+                      "2.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1104427608,
+                            -530300153,
+                            -1411628943,
+                            -694975949
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "41d43a58-e064-4307-abdc-4071d6938233"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "picked_stone",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "picked_stone"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "picked_sword",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "picked_sword"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "picked_pearl",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "picked_pearl"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "picked_dirt",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "picked_dirt"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "give_success",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "give_success"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "givecheckbravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        }
+      ]
+    },
+    {
+      "id": "self-other-dimension",
+      "observed": {
+        "console": {
+          "output": [
+            "Gave 1 [Stone] to givecheckalpha",
+            "givecheckalpha has made the advancement [Stone Age]",
+            "Gave 1 [Cobblestone] to givecheckalpha",
+            "givecheckalpha has the following entity data: [{count: 1, Slot: 0b, id: \"minecraft:stone\"}, {count: 1, Slot: 1b, id: \"minecraft:cobblestone\"}]",
+            "givecheckbravo has the following entity data: []"
+          ],
+          "chat": [
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "givecheckalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell givecheckalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -36867271,
+                        918958093,
+                        -1942839580,
+                        1658376899
+                      ],
+                      "name": "givecheckalpha"
+                    },
+                    "insertion": "givecheckalpha"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.advancement.task",
+                "with": [
+                  {
+                    "text": "givecheckalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell givecheckalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -36867271,
+                        918958093,
+                        -1942839580,
+                        1658376899
+                      ],
+                      "name": "givecheckalpha"
+                    },
+                    "insertion": "givecheckalpha"
+                  },
+                  {
+                    "translate": "chat.square_brackets",
+                    "with": [
+                      {
+                        "translate": "advancements.story.mine_stone.title",
+                        "hover_event": {
+                          "action": "show_text",
+                          "value": {
+                            "translate": "advancements.story.mine_stone.title",
+                            "extra": [
+                              "\n",
+                              {
+                                "translate": "advancements.story.mine_stone.description"
+                              }
+                            ],
+                            "color": "green"
+                          }
+                        }
+                      }
+                    ],
+                    "color": "green"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "givecheckalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell givecheckalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -36867271,
+                        918958093,
+                        -1942839580,
+                        1658376899
+                      ],
+                      "name": "givecheckalpha"
+                    },
+                    "insertion": "givecheckalpha"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.cobblestone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:cobblestone"
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "givecheckalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell givecheckalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -36867271,
+                        918958093,
+                        -1942839580,
+                        1658376899
+                      ],
+                      "name": "givecheckalpha"
+                    },
+                    "insertion": "givecheckalpha"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.advancement.task",
+                "with": [
+                  {
+                    "text": "givecheckalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell givecheckalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -36867271,
+                        918958093,
+                        -1942839580,
+                        1658376899
+                      ],
+                      "name": "givecheckalpha"
+                    },
+                    "insertion": "givecheckalpha"
+                  },
+                  {
+                    "translate": "chat.square_brackets",
+                    "with": [
+                      {
+                        "translate": "advancements.story.mine_stone.title",
+                        "hover_event": {
+                          "action": "show_text",
+                          "value": {
+                            "translate": "advancements.story.mine_stone.title",
+                            "extra": [
+                              "\n",
+                              {
+                                "translate": "advancements.story.mine_stone.description"
+                              }
+                            ],
+                            "color": "green"
+                          }
+                        }
+                      }
+                    ],
+                    "color": "green"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "givecheckalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell givecheckalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -36867271,
+                        918958093,
+                        -1942839580,
+                        1658376899
+                      ],
+                      "name": "givecheckalpha"
+                    },
+                    "insertion": "givecheckalpha"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.cobblestone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:cobblestone"
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 4,
+          "slot": 37,
+          "stack": {
+            "item": "minecraft:cobblestone",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "self-not-player",
+      "observed": {
+        "console": {
+          "output": [
+            "Set [give_success] for #s to 7",
+            "#s has 0 [give_success]",
+            "givecheckalpha has the following entity data: [{count: 1, Slot: 0b, id: \"minecraft:stone\"}, {count: 1, Slot: 1b, id: \"minecraft:cobblestone\"}]",
+            "givecheckbravo has the following entity data: []"
+          ],
+          "chat": [
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.set.success.single",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "give_success",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "give_success"
+                            }
+                          }
+                        ]
+                      },
+                      "#s",
+                      7
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.set.success.single",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "give_success",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "give_success"
+                            }
+                          }
+                        ]
+                      },
+                      "#s",
+                      7
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "self-test-fails",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.entity.notfound.player"
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "self-test-passes",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.give.success.single",
+              "with": [
+                1,
+                {
+                  "translate": "chat.square_brackets",
+                  "with": [
+                    {
+                      "text": "",
+                      "extra": [
+                        {
+                          "translate": "block.minecraft.stone"
+                        }
+                      ]
+                    }
+                  ],
+                  "color": "white",
+                  "hover_event": {
+                    "action": "show_item",
+                    "id": "minecraft:stone"
+                  }
+                },
+                {
+                  "text": "givecheckalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell givecheckalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -36867271,
+                      918958093,
+                      -1942839580,
+                      1658376899
+                    ],
+                    "name": "givecheckalpha"
+                  },
+                  "insertion": "givecheckalpha"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "givecheckalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell givecheckalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -36867271,
+                        918958093,
+                        -1942839580,
+                        1658376899
+                      ],
+                      "name": "givecheckalpha"
+                    },
+                    "insertion": "givecheckalpha"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 5,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 2,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "overstack.setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Removed 3 item(s) from player givecheckalpha"
+          ],
+          "chat": [
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      3,
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      3,
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckbravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 6,
+          "slot": 36,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 7,
+          "slot": 37,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 8,
+          "slot": 0,
+          "stack": null
+        }
+      ]
+    },
+    {
+      "id": "overstack-unstackable",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.give.success.single",
+              "with": [
+                2,
+                {
+                  "translate": "chat.square_brackets",
+                  "with": [
+                    {
+                      "text": "",
+                      "extra": [
+                        {
+                          "translate": "item.minecraft.diamond_sword"
+                        }
+                      ]
+                    }
+                  ],
+                  "color": "white",
+                  "hover_event": {
+                    "action": "show_item",
+                    "id": "minecraft:diamond_sword"
+                  }
+                },
+                {
+                  "text": "givecheckalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell givecheckalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -36867271,
+                      918958093,
+                      -1942839580,
+                      1658376899
+                    ],
+                    "name": "givecheckalpha"
+                  },
+                  "insertion": "givecheckalpha"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "givecheckalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell givecheckalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -36867271,
+                        918958093,
+                        -1942839580,
+                        1658376899
+                      ],
+                      "name": "givecheckalpha"
+                    },
+                    "insertion": "givecheckalpha"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      2,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "item.minecraft.diamond_sword"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:diamond_sword"
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 9,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:diamond_sword",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 10,
+          "slot": 37,
+          "stack": {
+            "item": "minecraft:diamond_sword",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "overstack-sixteen",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.give.success.single",
+              "with": [
+                17,
+                {
+                  "translate": "chat.square_brackets",
+                  "with": [
+                    {
+                      "text": "",
+                      "extra": [
+                        {
+                          "translate": "item.minecraft.ender_pearl"
+                        }
+                      ]
+                    }
+                  ],
+                  "color": "white",
+                  "hover_event": {
+                    "action": "show_item",
+                    "id": "minecraft:ender_pearl"
+                  }
+                },
+                {
+                  "text": "givecheckalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell givecheckalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -36867271,
+                      918958093,
+                      -1942839580,
+                      1658376899
+                    ],
+                    "name": "givecheckalpha"
+                  },
+                  "insertion": "givecheckalpha"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "givecheckalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell givecheckalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -36867271,
+                        918958093,
+                        -1942839580,
+                        1658376899
+                      ],
+                      "name": "givecheckalpha"
+                    },
+                    "insertion": "givecheckalpha"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      17,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "item.minecraft.ender_pearl"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:ender_pearl"
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 11,
+          "slot": 38,
+          "stack": {
+            "item": "minecraft:ender_pearl",
+            "count": 16,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 12,
+          "slot": 39,
+          "stack": {
+            "item": "minecraft:ender_pearl",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "overstack-patched",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.give.success.single",
+              "with": [
+                100,
+                {
+                  "translate": "chat.square_brackets",
+                  "with": [
+                    {
+                      "text": "",
+                      "extra": [
+                        {
+                          "translate": "block.minecraft.stone"
+                        }
+                      ]
+                    }
+                  ],
+                  "color": "white",
+                  "hover_event": {
+                    "action": "show_item",
+                    "id": "minecraft:stone",
+                    "components": {
+                      "minecraft:max_stack_size": 1
+                    }
+                  }
+                },
+                {
+                  "text": "givecheckalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell givecheckalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -36867271,
+                      918958093,
+                      -1942839580,
+                      1658376899
+                    ],
+                    "name": "givecheckalpha"
+                  },
+                  "insertion": "givecheckalpha"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "givecheckalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell givecheckalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -36867271,
+                        918958093,
+                        -1942839580,
+                        1658376899
+                      ],
+                      "name": "givecheckalpha"
+                    },
+                    "insertion": "givecheckalpha"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      100,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone",
+                          "components": {
+                            "minecraft:max_stack_size": 1
+                          }
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 13,
+          "slot": 40,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 14,
+          "slot": 41,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 15,
+          "slot": 42,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 16,
+          "slot": 43,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 17,
+          "slot": 44,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 18,
+          "slot": 9,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 19,
+          "slot": 10,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 20,
+          "slot": 11,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 21,
+          "slot": 12,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 22,
+          "slot": 13,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 23,
+          "slot": 14,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 24,
+          "slot": 15,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 25,
+          "slot": 16,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 26,
+          "slot": 17,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 27,
+          "slot": 18,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 28,
+          "slot": 19,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 29,
+          "slot": 20,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 30,
+          "slot": 21,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 31,
+          "slot": 22,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 32,
+          "slot": 23,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 33,
+          "slot": 24,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 34,
+          "slot": 25,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 35,
+          "slot": 26,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 36,
+          "slot": 27,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 37,
+          "slot": 28,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 38,
+          "slot": 29,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 39,
+          "slot": 30,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 40,
+          "slot": 31,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 41,
+          "slot": 32,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 42,
+          "slot": 33,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 43,
+          "slot": 34,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 44,
+          "slot": 35,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:max_stack_size"
+              ],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "overstack-other-command",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "arguments.item.overstacked",
+                  "with": [
+                    "minecraft:diamond_sword",
+                    1
+                  ]
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "strict.setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Removed 51 item(s) from player givecheckalpha"
+          ],
+          "chat": [
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      51,
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      51,
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckbravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 4,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 45,
+          "slot": 9,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 46,
+          "slot": 10,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 47,
+          "slot": 11,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 48,
+          "slot": 12,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 49,
+          "slot": 13,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 50,
+          "slot": 14,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 51,
+          "slot": 15,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 52,
+          "slot": 16,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 53,
+          "slot": 17,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 54,
+          "slot": 18,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 55,
+          "slot": 19,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 56,
+          "slot": 20,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 57,
+          "slot": 21,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 58,
+          "slot": 22,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 59,
+          "slot": 23,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 60,
+          "slot": 24,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 61,
+          "slot": 25,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 62,
+          "slot": 26,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 63,
+          "slot": 27,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 64,
+          "slot": 28,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 65,
+          "slot": 29,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 66,
+          "slot": 30,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 67,
+          "slot": 31,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 68,
+          "slot": 32,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 69,
+          "slot": 33,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 70,
+          "slot": 34,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 71,
+          "slot": 35,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 72,
+          "slot": 36,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 73,
+          "slot": 37,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 74,
+          "slot": 38,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 75,
+          "slot": 39,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 76,
+          "slot": 40,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 77,
+          "slot": 41,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 78,
+          "slot": 42,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 79,
+          "slot": 43,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 80,
+          "slot": 44,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 81,
+          "slot": 0,
+          "stack": null
+        }
+      ]
+    },
+    {
+      "id": "strict-broken",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "arguments.item.malformed",
+                  "with": [
+                    "Item stack damage 1561 was equal to or greater than maximum: 1561"
+                  ]
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "strict-not-broken",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.give.success.single",
+              "with": [
+                1,
+                {
+                  "translate": "chat.square_brackets",
+                  "with": [
+                    {
+                      "text": "",
+                      "extra": [
+                        {
+                          "translate": "item.minecraft.diamond_sword"
+                        }
+                      ]
+                    }
+                  ],
+                  "color": "white",
+                  "hover_event": {
+                    "action": "show_item",
+                    "id": "minecraft:diamond_sword",
+                    "components": {
+                      "minecraft:damage": 1560
+                    }
+                  }
+                },
+                {
+                  "text": "givecheckalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell givecheckalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -36867271,
+                      918958093,
+                      -1942839580,
+                      1658376899
+                    ],
+                    "name": "givecheckalpha"
+                  },
+                  "insertion": "givecheckalpha"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "givecheckalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell givecheckalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -36867271,
+                        918958093,
+                        -1942839580,
+                        1658376899
+                      ],
+                      "name": "givecheckalpha"
+                    },
+                    "insertion": "givecheckalpha"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "item.minecraft.diamond_sword"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:diamond_sword",
+                          "components": {
+                            "minecraft:damage": 1560
+                          }
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 82,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:diamond_sword",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:damage"
+              ],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "strict-container",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "arguments.item.malformed",
+                  "with": [
+                    "Item stack with count of 2 was larger than maximum: 1"
+                  ]
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "strict-bundle",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "arguments.item.malformed",
+                  "with": [
+                    "Item stack with count of 2 was larger than maximum: 1"
+                  ]
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "strict-charged",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "arguments.item.malformed",
+                  "with": [
+                    "Item stack with count of 65 was larger than maximum: 64"
+                  ]
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "strict-container-valid",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.give.success.single",
+              "with": [
+                1,
+                {
+                  "translate": "chat.square_brackets",
+                  "with": [
+                    {
+                      "text": "",
+                      "extra": [
+                        {
+                          "translate": "block.minecraft.chest"
+                        }
+                      ]
+                    }
+                  ],
+                  "color": "white",
+                  "hover_event": {
+                    "action": "show_item",
+                    "id": "minecraft:chest",
+                    "components": {
+                      "minecraft:container": [
+                        {
+                          "item": {
+                            "id": "minecraft:diamond_sword"
+                          },
+                          "slot": 0
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "text": "givecheckalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell givecheckalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -36867271,
+                      918958093,
+                      -1942839580,
+                      1658376899
+                    ],
+                    "name": "givecheckalpha"
+                  },
+                  "insertion": "givecheckalpha"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "givecheckalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell givecheckalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -36867271,
+                        918958093,
+                        -1942839580,
+                        1658376899
+                      ],
+                      "name": "givecheckalpha"
+                    },
+                    "insertion": "givecheckalpha"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.chest"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:chest",
+                          "components": {
+                            "minecraft:container": [
+                              {
+                                "item": {
+                                  "id": "minecraft:diamond_sword"
+                                },
+                                "slot": 0
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 83,
+          "slot": 37,
+          "stack": {
+            "item": "minecraft:chest",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:container"
+              ],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "statistic.setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Removed 2 item(s) from player givecheckalpha",
+            "Set [picked_stone] for 0 entities to 0",
+            "Set [picked_sword] for 0 entities to 0",
+            "Set [picked_pearl] for 0 entities to 0",
+            "Set [picked_dirt] for 0 entities to 0"
+          ],
+          "chat": [
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      2,
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.set.success.multiple",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "picked_stone",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "picked_stone"
+                            }
+                          }
+                        ]
+                      },
+                      0,
+                      0
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.set.success.multiple",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "picked_sword",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "picked_sword"
+                            }
+                          }
+                        ]
+                      },
+                      0,
+                      0
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.set.success.multiple",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "picked_pearl",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "picked_pearl"
+                            }
+                          }
+                        ]
+                      },
+                      0,
+                      0
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.set.success.multiple",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "picked_dirt",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "picked_dirt"
+                            }
+                          }
+                        ]
+                      },
+                      0,
+                      0
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      2,
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.set.success.multiple",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "picked_stone",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "picked_stone"
+                            }
+                          }
+                        ]
+                      },
+                      0,
+                      0
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.set.success.multiple",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "picked_sword",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "picked_sword"
+                            }
+                          }
+                        ]
+                      },
+                      0,
+                      0
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.set.success.multiple",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "picked_pearl",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "picked_pearl"
+                            }
+                          }
+                        ]
+                      },
+                      0,
+                      0
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.set.success.multiple",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "picked_dirt",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "picked_dirt"
+                            }
+                          }
+                        ]
+                      },
+                      0,
+                      0
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 84,
+          "slot": 36,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 85,
+          "slot": 37,
+          "stack": null
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 86,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "givecheckbravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 5,
+          "slot": 0,
+          "stack": null
+        }
+      ]
+    },
+    {
+      "id": "statistic-insert",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.give.success.single",
+              "with": [
+                5,
+                {
+                  "translate": "chat.square_brackets",
+                  "with": [
+                    {
+                      "text": "",
+                      "extra": [
+                        {
+                          "translate": "block.minecraft.stone"
+                        }
+                      ]
+                    }
+                  ],
+                  "color": "white",
+                  "hover_event": {
+                    "action": "show_item",
+                    "id": "minecraft:stone"
+                  }
+                },
+                {
+                  "text": "givecheckalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell givecheckalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -36867271,
+                      918958093,
+                      -1942839580,
+                      1658376899
+                    ],
+                    "name": "givecheckalpha"
+                  },
+                  "insertion": "givecheckalpha"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "givecheckalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell givecheckalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -36867271,
+                        918958093,
+                        -1942839580,
+                        1658376899
+                      ],
+                      "name": "givecheckalpha"
+                    },
+                    "insertion": "givecheckalpha"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      5,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 87,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 5,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "statistic-insert-sword",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.give.success.single",
+              "with": [
+                1,
+                {
+                  "translate": "chat.square_brackets",
+                  "with": [
+                    {
+                      "text": "",
+                      "extra": [
+                        {
+                          "translate": "item.minecraft.diamond_sword"
+                        }
+                      ]
+                    }
+                  ],
+                  "color": "white",
+                  "hover_event": {
+                    "action": "show_item",
+                    "id": "minecraft:diamond_sword"
+                  }
+                },
+                {
+                  "text": "givecheckalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell givecheckalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -36867271,
+                      918958093,
+                      -1942839580,
+                      1658376899
+                    ],
+                    "name": "givecheckalpha"
+                  },
+                  "insertion": "givecheckalpha"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "givecheckalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell givecheckalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -36867271,
+                        918958093,
+                        -1942839580,
+                        1658376899
+                      ],
+                      "name": "givecheckalpha"
+                    },
+                    "insertion": "givecheckalpha"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "item.minecraft.diamond_sword"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:diamond_sword"
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 88,
+          "slot": 37,
+          "stack": {
+            "item": "minecraft:diamond_sword",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "statistic-insert-console",
+      "observed": {
+        "console": {
+          "output": [
+            "Gave 20 [Ender Pearl] to givecheckalpha",
+            "Gave 128 [Dirt] to givecheckalpha"
+          ],
+          "chat": [
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      20,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "item.minecraft.ender_pearl"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:ender_pearl"
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      128,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt"
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      20,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "item.minecraft.ender_pearl"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:ender_pearl"
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      128,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt"
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 89,
+          "slot": 38,
+          "stack": {
+            "item": "minecraft:ender_pearl",
+            "count": 16,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 90,
+          "slot": 39,
+          "stack": {
+            "item": "minecraft:ender_pearl",
+            "count": 4,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 91,
+          "slot": 40,
+          "stack": {
+            "item": "minecraft:dirt",
+            "count": 64,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 92,
+          "slot": 41,
+          "stack": {
+            "item": "minecraft:dirt",
+            "count": 64,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "statistic-read",
+      "observed": {
+        "console": {
+          "output": [
+            "givecheckalpha has 0 [picked_stone]",
+            "givecheckalpha has 0 [picked_sword]",
+            "givecheckalpha has 0 [picked_pearl]",
+            "givecheckalpha has 0 [picked_dirt]",
+            "givecheckalpha has the following entity data: [{count: 5, Slot: 0b, id: \"minecraft:stone\"}, {count: 1, Slot: 1b, id: \"minecraft:diamond_sword\"}, {count: 16, Slot: 2b, id: \"minecraft:ender_pearl\"}, {count: 4, Slot: 3b, id: \"minecraft:ender_pearl\"}, {count: 64, Slot: 4b, id: \"minecraft:dirt\"}, {count: 64, Slot: 5b, id: \"minecraft:dirt\"}]"
+          ]
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "feedback-on",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.give.success.single",
+              "with": [
+                1,
+                {
+                  "translate": "chat.square_brackets",
+                  "with": [
+                    {
+                      "text": "",
+                      "extra": [
+                        {
+                          "translate": "block.minecraft.stone"
+                        }
+                      ]
+                    }
+                  ],
+                  "color": "white",
+                  "hover_event": {
+                    "action": "show_item",
+                    "id": "minecraft:stone"
+                  }
+                },
+                {
+                  "text": "givecheckalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell givecheckalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -36867271,
+                      918958093,
+                      -1942839580,
+                      1658376899
+                    ],
+                    "name": "givecheckalpha"
+                  },
+                  "insertion": "givecheckalpha"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "givecheckalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell givecheckalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -36867271,
+                        918958093,
+                        -1942839580,
+                        1658376899
+                      ],
+                      "name": "givecheckalpha"
+                    },
+                    "insertion": "givecheckalpha"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      {
+                        "text": "givecheckalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell givecheckalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -36867271,
+                            918958093,
+                            -1942839580,
+                            1658376899
+                          ],
+                          "name": "givecheckalpha"
+                        },
+                        "insertion": "givecheckalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 93,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 6,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "feedback-off.setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Game rule send_command_feedback is now set to false"
+          ]
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "feedback-off",
+      "observed": {
+        "command": {
+          "replies": [],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 94,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 7,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "feedback-off-console",
+      "observed": {
+        "console": {
+          "output": [
+            "Gave 1 [Stone] to givecheckalpha"
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "givecheckalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 95,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 8,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "feedback-restore",
+      "observed": {
+        "console": {
+          "output": [
+            "Game rule send_command_feedback is now set to true"
+          ],
+          "chat": [
+            {
+              "client": "givecheckalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamerule.set",
+                    "with": [
+                      "send_command_feedback",
+                      "true"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "givecheckbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamerule.set",
+                    "with": [
+                      "send_command_feedback",
+                      "true"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": []
+    }
+  ]
+}

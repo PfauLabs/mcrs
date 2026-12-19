@@ -1,0 +1,12 @@
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+JOIN
+op Bot
+tp Bot 0.5 101 0.5
+WAIT 2
+give Bot minecraft:red_cushion
+give Bot minecraft:poplar_boat[minecraft:waxed={}]
+summon minecraft:cushion 3 101 3
+summon minecraft:poplar_boat 5 101 5
+WAIT 3

@@ -1,0 +1,7 @@
+auto 100
+0 none 0 30
+chat 10 /ok
+chat 40 /alive
+chat 70 /bad
+chat 100 /after
+160 leave

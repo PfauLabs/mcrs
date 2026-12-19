@@ -1,0 +1,13 @@
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+setworldspawn 0 101 0
+JOIN
+gamemode survival Bot
+tp Bot 0.5 101 0.5
+item replace entity Bot hotbar.0 with minecraft:copper_pickaxe
+WAIT 7
+item replace entity Bot hotbar.0 with minecraft:stone_pickaxe
+WAIT 7
+item replace entity Bot hotbar.0 with minecraft:iron_pickaxe
+WAIT 8

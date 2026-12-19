@@ -1,0 +1,406 @@
+{
+  "target": {
+    "operators": [
+      "selalphaprobe",
+      "selbravoprobe"
+    ]
+  },
+  "observe": {
+    "inventory": true,
+    "chat": true
+  },
+  "steps": [
+    {
+      "id": "join-alpha",
+      "join": "selalphaprobe"
+    },
+    {
+      "id": "join-bravo",
+      "join": "selbravoprobe"
+    },
+    {
+      "id": "join-charlie",
+      "join": "selcharlieprobe"
+    },
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "difficulty peaceful",
+          "gamerule spawn_mobs false",
+          "fill -3 99 -3 13 99 3 minecraft:stone",
+          "gamemode creative selbravoprobe",
+          "execute in minecraft:the_nether run tp selbravoprobe 0.5 100 0.5",
+          "execute in minecraft:overworld run tp selalphaprobe 0.5 100 0.5",
+          "execute in minecraft:overworld run tp selcharlieprobe 10.5 100 0.5",
+          "clear @a"
+        ]
+      }
+    },
+    {
+      "id": "settle",
+      "wait": {
+        "ms": 2000
+      }
+    },
+    {
+      "id": "prepare-nether",
+      "console": {
+        "lines": [
+          "execute in minecraft:the_nether run fill -3 100 -3 13 102 3 minecraft:air",
+          "execute in minecraft:the_nether run fill -3 99 -3 13 99 3 minecraft:obsidian"
+        ]
+      }
+    },
+    {
+      "id": "limited-distance",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity @a[distance=0..]"
+      }
+    },
+    {
+      "id": "limited-x",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity @a[x=0]"
+      }
+    },
+    {
+      "id": "limited-y",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity @a[y=0]"
+      }
+    },
+    {
+      "id": "limited-z",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity @a[z=0]"
+      }
+    },
+    {
+      "id": "limited-dx",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity @a[dx=0]"
+      }
+    },
+    {
+      "id": "limited-dy",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity @a[dy=0]"
+      }
+    },
+    {
+      "id": "limited-dz",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity @a[dz=0]"
+      }
+    },
+    {
+      "id": "limited-entities",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity @e[type=minecraft:player,distance=0..]"
+      }
+    },
+    {
+      "id": "every-all",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity @a"
+      }
+    },
+    {
+      "id": "every-sort",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity @a[sort=nearest]"
+      }
+    },
+    {
+      "id": "every-limit",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity @a[limit=3]"
+      }
+    },
+    {
+      "id": "every-gamemode",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity @a[gamemode=creative]"
+      }
+    },
+    {
+      "id": "every-entities",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity @e[type=minecraft:player]"
+      }
+    },
+    {
+      "id": "every-p",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity @p[gamemode=creative]"
+      }
+    },
+    {
+      "id": "every-n",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity @n[gamemode=creative]"
+      }
+    },
+    {
+      "id": "every-r",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity @r[limit=3]"
+      }
+    },
+    {
+      "id": "every-name",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity selbravoprobe"
+      }
+    },
+    {
+      "id": "every-uuid",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "execute if entity 19663419-b0b1-3549-998b-4b755523e823"
+      }
+    },
+    {
+      "id": "players-name-case",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "give SELBRAVOPROBE minecraft:stone"
+      }
+    },
+    {
+      "id": "players-uuid",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "give 19663419-b0b1-3549-998b-4b755523e823 minecraft:stone"
+      }
+    },
+    {
+      "id": "players-self-type-fails",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "give @s[type=minecraft:pig] minecraft:stone"
+      }
+    },
+    {
+      "id": "players-self-type-passes",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "give @s[type=minecraft:player] minecraft:stone"
+      }
+    },
+    {
+      "id": "order.setup",
+      "console": {
+        "lines": [
+          "execute in minecraft:the_nether run tp selbravoprobe 5.5 100 0.5",
+          "clear @a"
+        ]
+      }
+    },
+    {
+      "id": "order-nearest",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "tellraw @s {\"selector\":\"@a[sort=nearest]\"}"
+      }
+    },
+    {
+      "id": "order-furthest",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "tellraw @s {\"selector\":\"@a[sort=furthest]\"}"
+      }
+    },
+    {
+      "id": "order-nearest-limit",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "tellraw @s {\"selector\":\"@a[sort=nearest,limit=2]\"}"
+      }
+    },
+    {
+      "id": "order-limited",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "tellraw @s {\"selector\":\"@a[sort=furthest,distance=0..]\"}"
+      }
+    },
+    {
+      "id": "order-p",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "tellraw @s {\"selector\":\"@p[name=!selalphaprobe]\"}"
+      }
+    },
+    {
+      "id": "sync-one-tick",
+      "console": {
+        "lines": [
+          "execute as @a run give selalphaprobe minecraft:stone 1"
+        ]
+      }
+    },
+    {
+      "id": "sync-click-match",
+      "click": {
+        "client": "selalphaprobe",
+        "slot": 36,
+        "button": 0,
+        "mode": "pickup",
+        "container": 0,
+        "changed_slots": [
+          {
+            "slot": 36,
+            "stack": null
+          }
+        ],
+        "carried": {
+          "item": "minecraft:stone",
+          "count": 3
+        }
+      }
+    },
+    {
+      "id": "sync-click-mismatch",
+      "click": {
+        "client": "selalphaprobe",
+        "slot": 37,
+        "button": 0,
+        "mode": "pickup",
+        "container": 0,
+        "changed_slots": [],
+        "carried": {
+          "item": "minecraft:stone",
+          "count": 3
+        }
+      }
+    },
+    {
+      "id": "sync-click-stale",
+      "click": {
+        "client": "selalphaprobe",
+        "slot": 37,
+        "button": 0,
+        "mode": "pickup",
+        "container": 0,
+        "changed_slots": [
+          {
+            "slot": 37,
+            "stack": null
+          }
+        ],
+        "carried": {
+          "item": "minecraft:stone",
+          "count": 3
+        },
+        "state_id_offset": 1
+      }
+    },
+    {
+      "id": "sync-spectator.setup",
+      "console": {
+        "lines": [
+          "gamemode spectator selalphaprobe"
+        ]
+      }
+    },
+    {
+      "id": "sync-click-spectator",
+      "click": {
+        "client": "selalphaprobe",
+        "slot": 36,
+        "button": 0,
+        "mode": "pickup",
+        "container": 0,
+        "changed_slots": [],
+        "carried": null
+      }
+    },
+    {
+      "id": "sync-dimension",
+      "console": {
+        "lines": [
+          "gamemode survival selalphaprobe",
+          "execute in minecraft:the_nether run tp selalphaprobe 0.5 100 0.5"
+        ]
+      }
+    },
+    {
+      "id": "feedback-on",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "give @s minecraft:dirt"
+      }
+    },
+    {
+      "id": "feedback-off.setup",
+      "console": {
+        "lines": [
+          "gamerule send_command_feedback false"
+        ]
+      }
+    },
+    {
+      "id": "feedback-off",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "give @s minecraft:granite"
+      }
+    },
+    {
+      "id": "log-off.setup",
+      "console": {
+        "lines": [
+          "gamerule send_command_feedback true",
+          "gamerule log_admin_commands false"
+        ]
+      }
+    },
+    {
+      "id": "log-off",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "give @s minecraft:andesite"
+      }
+    },
+    {
+      "id": "error-no-position",
+      "command": {
+        "client": "selalphaprobe",
+        "line": "give @a[name=nobodyhereprobe] minecraft:dirt"
+      }
+    },
+    {
+      "id": "sync-tick-pickup",
+      "console": {
+        "lines": [
+          "execute in minecraft:the_nether as @a[limit=2] run summon minecraft:item 0.5 100.5 0.5 {Item:{id:\"minecraft:cobblestone\",count:1},PickupDelay:0s}"
+        ]
+      }
+    },
+    {
+      "id": "sync-tick-pickup.wait",
+      "wait": {
+        "ms": 2000
+      }
+    }
+  ]
+}

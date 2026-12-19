@@ -1,0 +1,7 @@
+auto 300
+chat 20 /held
+chat 40 /tagkey
+chat 60 /key
+chat 80 /resource
+chat 120 /after
+200 leave

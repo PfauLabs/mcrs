@@ -1,0 +1,25 @@
+difficulty peaceful
+gamerule spawn_mobs false
+kill @e[type=!minecraft:player]
+WAIT 2
+op Recorder
+say hi
+say 
+execute as Recorder run say from player
+execute at Recorder run summon minecraft:pig ~3 ~ ~ {NoAI:1b}
+execute at Recorder run summon minecraft:pig ~3 ~ ~1 {NoAI:1b}
+execute at Recorder run summon minecraft:pig ~3 ~ ~-1 {NoAI:1b}
+execute at Recorder run summon minecraft:pig ~4 ~ ~ {NoAI:1b}
+execute at Recorder run summon minecraft:pig ~4 ~ ~1 {NoAI:1b,CustomName:"Piggy"}
+execute at Recorder run summon minecraft:cow ~3 ~ ~2 {NoAI:1b}
+say a @e[type=minecraft:pig] b
+say all @e[type=!minecraft:player] end
+say none @e[type=minecraft:warden] end
+say @a
+say mail@example.com
+say a @x @ b
+execute as @e[type=minecraft:pig] run say from pig
+execute at Recorder run setblock ~5 ~ ~ minecraft:command_block{Command:"say from block"}
+execute at Recorder run setblock ~5 ~1 ~ minecraft:redstone_block
+execute at Recorder run setblock ~7 ~ ~ minecraft:command_block{Command:"say named block",CustomName:"Gate"}
+execute at Recorder run setblock ~7 ~1 ~ minecraft:redstone_block

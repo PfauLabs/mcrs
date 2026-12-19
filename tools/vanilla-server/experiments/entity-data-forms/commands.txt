@@ -1,0 +1,6 @@
+give Recorder minecraft:cow_spawn_egg[minecraft:entity_data={id:"minecraft:cow",NoAI:1b}]
+WAIT 1
+give Recorder minecraft:spawner[minecraft:block_entity_data={id:"minecraft:mob_spawner",Delay:5s}]
+WAIT 1
+execute at Recorder run summon minecraft:block_display ~2 ~1 ~ {block_state:{Name:"minecraft:stone"},transformation:{translation:[1f,2f,3f],left_rotation:[0f,0f,0.6f,0.8f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+WAIT 3

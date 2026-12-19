@@ -1,0 +1,16 @@
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+setworldspawn 0 101 0
+setblock 2 101 0 minecraft:stone
+setblock 0 101 2 minecraft:stone
+setblock 2 101 2 minecraft:stone
+JOIN
+gamemode survival Bot
+tp Bot 0.5 101 0.5
+WAIT 11
+WAIT 1
+damage Bot 1
+WAIT 3
+data get entity Bot ShoulderEntityLeft
+WAIT 2

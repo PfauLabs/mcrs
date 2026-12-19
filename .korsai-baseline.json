@@ -993,11 +993,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_physics_fixtures::test_fixture::TestRng::next_u64",
-      "fingerprint": "10e4c29851c94b9d"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_physics_fixtures::test_world::TestSection",
       "fingerprint": "47581f72c6f7da23"
     },

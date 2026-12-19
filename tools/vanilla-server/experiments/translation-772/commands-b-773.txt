@@ -1,0 +1,10 @@
+JOIN
+op Bot
+WAIT 1
+execute at Bot run summon minecraft:arrow ~ ~3 ~ {NoGravity:1b,Motion:[0.0001d,-0.0001d,0.00019d]}
+execute at Bot run summon minecraft:arrow ~ ~3 ~1 {NoGravity:1b,Motion:[3.9d,-3.95d,0.3d]}
+WAIT 1
+execute as Bot at @s run tp @s ~ ~ ~ ~5 ~5
+WAIT 1
+data get entity Bot ShoulderEntityLeft
+data get entity Bot ShoulderEntityRight

@@ -1,0 +1,7 @@
+auto 300
+0 none 0 24
+chat 20 slot
+60 inventory
+100 click:36
+160 close
+200 leave

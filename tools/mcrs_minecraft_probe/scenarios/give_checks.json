@@ -1,0 +1,252 @@
+{
+  "target": {
+    "operators": [
+      "givecheckalpha",
+      "givecheckbravo"
+    ]
+  },
+  "observe": {
+    "inventory": true,
+    "chat": true
+  },
+  "steps": [
+    {
+      "id": "join-alpha",
+      "join": "givecheckalpha"
+    },
+    {
+      "id": "join-bravo",
+      "join": "givecheckbravo"
+    },
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "difficulty peaceful",
+          "fill -3 99 -3 3 99 3 stone",
+          "execute in minecraft:overworld run tp givecheckalpha 0 100 0",
+          "execute in minecraft:overworld run tp givecheckbravo 2 100 0",
+          "gamemode survival givecheckalpha",
+          "gamemode survival givecheckbravo",
+          "summon minecraft:pig 0 100 3 {NoAI:1b}",
+          "scoreboard objectives add picked_stone minecraft.picked_up:minecraft.stone",
+          "scoreboard objectives add picked_sword minecraft.picked_up:minecraft.diamond_sword",
+          "scoreboard objectives add picked_pearl minecraft.picked_up:minecraft.ender_pearl",
+          "scoreboard objectives add picked_dirt minecraft.picked_up:minecraft.dirt",
+          "scoreboard objectives add give_success dummy",
+          "clear @a"
+        ]
+      }
+    },
+    {
+      "id": "self-other-dimension",
+      "console": {
+        "lines": [
+          "execute in minecraft:the_nether as givecheckalpha run give @s[distance=0..] stone",
+          "execute in minecraft:the_nether as givecheckalpha run give @a[distance=0..] dirt",
+          "execute in minecraft:the_nether positioned as givecheckalpha as givecheckalpha run give @s[distance=..1] cobblestone",
+          "execute in minecraft:the_nether positioned as givecheckalpha as givecheckalpha run give @a[distance=..1] granite",
+          "data get entity givecheckalpha Inventory",
+          "data get entity givecheckbravo Inventory"
+        ]
+      }
+    },
+    {
+      "id": "self-not-player",
+      "console": {
+        "lines": [
+          "scoreboard players set #s give_success 7",
+          "execute store success score #s give_success as @e[type=minecraft:pig,limit=1] run give @s apple",
+          "scoreboard players get #s give_success",
+          "data get entity givecheckalpha Inventory",
+          "data get entity givecheckbravo Inventory"
+        ]
+      }
+    },
+    {
+      "id": "self-test-fails",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "give @s[gamemode=creative] stone"
+      }
+    },
+    {
+      "id": "self-test-passes",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "give @s[gamemode=survival] stone"
+      }
+    },
+    {
+      "id": "overstack.setup",
+      "console": {
+        "lines": [
+          "clear @a"
+        ]
+      }
+    },
+    {
+      "id": "overstack-unstackable",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "give @s diamond_sword 2"
+      }
+    },
+    {
+      "id": "overstack-sixteen",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "give @s ender_pearl 17"
+      }
+    },
+    {
+      "id": "overstack-patched",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "give @s stone[max_stack_size=1] 100"
+      }
+    },
+    {
+      "id": "overstack-other-command",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "item replace entity @s hotbar.8 with diamond_sword 2"
+      }
+    },
+    {
+      "id": "strict.setup",
+      "console": {
+        "lines": [
+          "clear @a"
+        ]
+      }
+    },
+    {
+      "id": "strict-broken",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "give @s diamond_sword[damage=1561]"
+      }
+    },
+    {
+      "id": "strict-not-broken",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "give @s diamond_sword[damage=1560]"
+      }
+    },
+    {
+      "id": "strict-container",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "give @s chest[container=[{slot:0,item:{id:\"minecraft:diamond_sword\",count:2}}]]"
+      }
+    },
+    {
+      "id": "strict-bundle",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "give @s bundle[bundle_contents=[{id:\"minecraft:diamond_sword\",count:2}]]"
+      }
+    },
+    {
+      "id": "strict-charged",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "give @s crossbow[charged_projectiles=[{id:\"minecraft:arrow\",count:65}]]"
+      }
+    },
+    {
+      "id": "strict-container-valid",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "give @s chest[container=[{slot:0,item:{id:\"minecraft:diamond_sword\",count:1}}]]"
+      }
+    },
+    {
+      "id": "statistic.setup",
+      "console": {
+        "lines": [
+          "clear @a",
+          "scoreboard players set givecheckalpha picked_stone 0",
+          "scoreboard players set givecheckalpha picked_sword 0",
+          "scoreboard players set givecheckalpha picked_pearl 0",
+          "scoreboard players set givecheckalpha picked_dirt 0"
+        ]
+      }
+    },
+    {
+      "id": "statistic-insert",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "give @s stone 5"
+      }
+    },
+    {
+      "id": "statistic-insert-sword",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "give @s diamond_sword"
+      }
+    },
+    {
+      "id": "statistic-insert-console",
+      "console": {
+        "lines": [
+          "give givecheckalpha ender_pearl 20",
+          "give givecheckalpha dirt 128"
+        ]
+      }
+    },
+    {
+      "id": "statistic-read",
+      "console": {
+        "lines": [
+          "scoreboard players get givecheckalpha picked_stone",
+          "scoreboard players get givecheckalpha picked_sword",
+          "scoreboard players get givecheckalpha picked_pearl",
+          "scoreboard players get givecheckalpha picked_dirt",
+          "data get entity givecheckalpha Inventory"
+        ]
+      }
+    },
+    {
+      "id": "feedback-on",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "give @s stone"
+      }
+    },
+    {
+      "id": "feedback-off.setup",
+      "console": {
+        "lines": [
+          "gamerule send_command_feedback false"
+        ]
+      }
+    },
+    {
+      "id": "feedback-off",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "give @s stone"
+      }
+    },
+    {
+      "id": "feedback-off-console",
+      "console": {
+        "lines": [
+          "give givecheckalpha stone"
+        ]
+      }
+    },
+    {
+      "id": "feedback-restore",
+      "console": {
+        "lines": [
+          "gamerule send_command_feedback true"
+        ]
+      }
+    }
+  ]
+}

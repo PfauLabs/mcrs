@@ -1,0 +1,7 @@
+forceload add -16 -16 16 16
+fill -12 100 -12 12 100 12 minecraft:stone
+summon minecraft:cat -4 101 -4 {NoAI:1b,variant:"minecraft:jellie",CollarColor:3b}
+summon minecraft:pig 4 101 4 {NoAI:1b}
+summon minecraft:sniffer 4 101 -4 {NoAI:1b}
+effect give @e[type=minecraft:pig] minecraft:speed 100 1
+effect give @e[type=minecraft:sniffer] minecraft:poison 100 1

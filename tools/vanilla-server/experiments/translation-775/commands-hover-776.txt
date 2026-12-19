@@ -1,0 +1,13 @@
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+JOIN
+op Bot
+tp Bot 0.5 101 0.5
+WAIT 2
+give Bot minecraft:sulfur_cube_bucket
+give Bot minecraft:sulfur_cube_bucket[minecraft:sulfur_cube_content="minecraft:stone"]
+summon minecraft:sulfur_cube 3 101 3 {NoAI:1b}
+gamemode survival Bot
+damage Bot 1000 minecraft:mob_attack by @e[type=minecraft:sulfur_cube,limit=1]
+WAIT 3

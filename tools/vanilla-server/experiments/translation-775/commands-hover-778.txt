@@ -1,0 +1,12 @@
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+JOIN
+op Bot
+tp Bot 0.5 101 0.5
+WAIT 2
+give Bot minecraft:ice_ball
+summon minecraft:frostbite 3 101 3 {NoAI:1b}
+gamemode survival Bot
+damage Bot 1000 minecraft:mob_attack by @e[type=minecraft:frostbite,limit=1]
+WAIT 3

@@ -1,0 +1,208 @@
+{
+  "target": {
+    "operators": [
+      "saygmprobe",
+      "saymodprobe"
+    ],
+    "operator_levels": {
+      "saygmprobe": 2,
+      "saymodprobe": 1
+    }
+  },
+  "observe": {
+    "commands": [
+      "say"
+    ],
+    "chat": true
+  },
+  "steps": [
+    {
+      "id": "join-gamemaster",
+      "join": "saygmprobe"
+    },
+    {
+      "id": "join-moderator",
+      "join": "saymodprobe"
+    },
+    {
+      "id": "join-player",
+      "join": "sayplainprobe"
+    },
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "difficulty peaceful",
+          "kill @e[type=!player]",
+          "scoreboard objectives add say_result dummy",
+          "scoreboard objectives add say_success dummy"
+        ]
+      }
+    },
+    {
+      "id": "player-denied",
+      "command": {
+        "client": "sayplainprobe",
+        "line": "say hi"
+      }
+    },
+    {
+      "id": "moderator-denied",
+      "command": {
+        "client": "saymodprobe",
+        "line": "say hi"
+      }
+    },
+    {
+      "id": "gamemaster-plain",
+      "command": {
+        "client": "saygmprobe",
+        "line": "say hi"
+      }
+    },
+    {
+      "id": "no-message",
+      "command": {
+        "client": "saygmprobe",
+        "line": "say"
+      }
+    },
+    {
+      "id": "only-space",
+      "command": {
+        "client": "saygmprobe",
+        "line": "say "
+      }
+    },
+    {
+      "id": "length-256",
+      "command": {
+        "client": "saygmprobe",
+        "line": "say aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "id": "length-257",
+      "command": {
+        "client": "saygmprobe",
+        "line": "say aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "id": "length-256-two-byte",
+      "command": {
+        "client": "saygmprobe",
+        "line": "say éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+      }
+    },
+    {
+      "id": "length-256-surrogates",
+      "command": {
+        "client": "saygmprobe",
+        "line": "say 😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      }
+    },
+    {
+      "id": "length-258-surrogates",
+      "command": {
+        "client": "saygmprobe",
+        "line": "say 😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      }
+    },
+    {
+      "id": "selector-unterminated",
+      "command": {
+        "client": "saygmprobe",
+        "line": "say a @e[ b"
+      }
+    },
+    {
+      "id": "selector-bad-type",
+      "command": {
+        "client": "saygmprobe",
+        "line": "say @e[type=minecraft:nope]"
+      }
+    },
+    {
+      "id": "selector-limit-zero",
+      "command": {
+        "client": "saygmprobe",
+        "line": "say @e[limit=0]"
+      }
+    },
+    {
+      "id": "selector-unknown-type",
+      "command": {
+        "client": "saygmprobe",
+        "line": "say a @x b"
+      }
+    },
+    {
+      "id": "selector-missing-type",
+      "command": {
+        "client": "saygmprobe",
+        "line": "say a @"
+      }
+    },
+    {
+      "id": "selector-in-word",
+      "command": {
+        "client": "saygmprobe",
+        "line": "say mail@example.com"
+      }
+    },
+    {
+      "id": "selector-players",
+      "command": {
+        "client": "saygmprobe",
+        "line": "say hi @a"
+      }
+    },
+    {
+      "id": "selector-no-match",
+      "command": {
+        "client": "saygmprobe",
+        "line": "say x @e[type=minecraft:warden] y"
+      }
+    },
+    {
+      "id": "result-console",
+      "console": {
+        "lines": [
+          "execute store result score #console say_result store success score #console say_success run say stored",
+          "scoreboard players get #console say_result",
+          "scoreboard players get #console say_success"
+        ]
+      }
+    },
+    {
+      "id": "result-selector-no-match",
+      "console": {
+        "lines": [
+          "execute store result score #empty say_result store success score #empty say_success run say @e[type=minecraft:warden]",
+          "scoreboard players get #empty say_result",
+          "scoreboard players get #empty say_success"
+        ]
+      }
+    },
+    {
+      "id": "result-parse-error",
+      "console": {
+        "lines": [
+          "scoreboard players set #parse say_result 7",
+          "execute store result score #parse say_result run say @e[limit=0]",
+          "scoreboard players get #parse say_result"
+        ]
+      }
+    },
+    {
+      "id": "console-say",
+      "console": {
+        "lines": [
+          "say from console",
+          "execute as sayplainprobe run say as player"
+        ]
+      }
+    }
+  ]
+}

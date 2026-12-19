@@ -1,0 +1,2 @@
+3 client_information 05656e5f7573 04 00 01 7f 00 00 01 00
+5 debug_sample_subscription 00

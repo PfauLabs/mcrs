@@ -433,7 +433,8 @@ is the `y` of the block position.
 - a `moving_piston` gives the shape of the block that it moves;
 - a shulker box gives a shape that grows while the lid opens. PHY-SHP-014 states this shape;
 - a block with a position offset has a shape that moves by an offset from a hash of the block
-  position. Examples are `bamboo`, `pointed_dripstone`, `icicle` and `sulfur_spike`.
+  position. Examples are `bamboo`, `pointed_dripstone` and `sulfur_spike`. An `icicle` has no
+  position offset.
 
 The corpus gives these shapes at the probe position `(0, 128, 0)` with no block entity. Section 14
 records this as U5.
@@ -1887,7 +1888,7 @@ is in the read zone of PHY-RCH-001:
 | `slime_block`, `honey_block`, when a piston moves them | a push that carries the entity |
 | `shulker_box` and each dyed shulker box | a push, and a shape that changes while the lid opens |
 | `big_dripleaf` | a shape that changes when it tilts |
-| `bamboo`, `pointed_dripstone`, `sulfur_spike`, `icicle` | a shape that the corpus gives only at the probe position |
+| `bamboo`, `pointed_dripstone`, `sulfur_spike` | a shape that the corpus gives only at the probe position |
 
 The rows of PHY-ORD-008 that are not blocks stay in that rule.
 

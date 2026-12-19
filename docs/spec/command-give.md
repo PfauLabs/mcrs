@@ -31,6 +31,8 @@ This document specifies wire behavior, client agreement, and execution semantics
 Primary evidence sources for this specification are:
 
 - Registry reports in [registries.json](../../assets/mcrs/reports/registries.json) and packet reports in [packets.json](../../assets/mcrs/reports/packets.json).
+- The probe traces `tools/mcrs_minecraft_probe/traces/give.json`, `tools/mcrs_minecraft_probe/traces/give_item_form.json` and `tools/mcrs_minecraft_probe/traces/give_checks.json`.
+  A step name in a provenance line names a step of the trace that the line cites.
 
 ### 0.3 Provenance and kinds
 
@@ -42,9 +44,8 @@ Every rule carries `Provenance`, `Kind`, and `Confidence` tags per [README.md](R
 
 ### 0.4 ID prefixes
 
-- `CMD-GIVE-001` .. `CMD-GIVE-013`: `/give` command syntax, validation, execution, sound, and text rules.
+- `CMD-GIVE-001` .. `CMD-GIVE-014`: `/give` command syntax, validation, execution, sound, and text rules.
 - `D6`: Intentional deviation shared with [item-entity.md](item-entity.md).
-- `U1`, `U3`: Unresolved items in Section 7.
 
 ---
 
@@ -87,9 +88,9 @@ If a non-operator sends `chat_command` with `give ...`, the server rejects execu
 The server sends two red `system_chat` packets: `command.unknown.command` and `command.context.here` (`reply_count: 2`).
 This permission check also runs when a client sends raw commands with stale local trees.
 
-- **Provenance**: `black_box_confirmed` (`give.json`: `join-GiveProbeB`, `promote` and `client.no-permission`). Also `source_suggested` (inherited) ([command-permissions.md](command-permissions.md), `PERM-CMD-001`).
+- **Provenance**: `black_box_confirmed` (`give.json`: `join-GiveProbeB`, `promote` and `client.no-permission`). The steps show each statement of this rule for `give`. PERM-CMD-001 keeps its own provenance for the other commands.
 - **Kind**: `wire`, `client agreement`, `semantic`.
-- **Confidence**: high for the captured cases; medium for inherited or general rules.
+- **Confidence**: high.
 
 ---
 
@@ -109,9 +110,9 @@ A dead player fails the selector tests of `targets` before the sort and the limi
 If zero online players match `targets`, runtime fails with `argument.entity.notfound.player` and no `command.context.here`.
 Console execution with `@s` has no player source and fails with `argument.entity.notfound.player`, not `permissions.requires.player`.
 
-- **Provenance**: `black_box_confirmed` (`give.json`: `client.non-player-selector`, `client.offline-before-limit`). Also `black_box_confirmed` (`give.json`: `multiple`, `cross_dimension`, `argument_errors`, `console_precedence`, `dead_target`). The world-limited `@s` case is `source_suggested`, inherited from ARG-ENT-014 and ARG-ENT-018.
+- **Provenance**: `black_box_confirmed` (`give.json`: `client.non-player-selector`, `client.offline-before-limit`). Also `black_box_confirmed` (`give.json`: `multiple`, `cross_dimension`, `argument_errors`, `console_precedence`, `dead_target`). The world-limited selectors are `black_box_confirmed` (`give_checks.json`: `self-other-dimension`, `self-not-player`, `self-test-fails` and `self-test-passes`). In `self-other-dimension`, the source is in `minecraft:the_nether` and the player is in `minecraft:overworld`. There, `@s[distance=0..]` and `@s[distance=..1]` give the item to the player, and `@a` with the same options gives nothing. The cited shared rules keep their own provenance (section 0.3).
 - **Kind**: `semantic`, `wire`.
-- **Confidence**: high for captured cases; medium for the inherited `@s` case.
+- **Confidence**: high.
 
 ---
 
@@ -131,9 +132,14 @@ Runtime strict errors send one `system_chat` packet with no `command.context.her
 The check always uses count 1 and `S >= 1`, so `/give` never reports `arguments.item.overstacked`.
 This holds for each item and each component patch.
 
-- **Provenance**: `black_box_confirmed` (`give.json`: `client.malformed-component`, `client.empty-brackets`, `client.unknown-item`, `client.malformed-strict`). Also `black_box_confirmed` (`give.json`: `empty_brackets`, `invalid_component`, `console_precedence`, `per_target_limit`, `limit_inclusive`) and `source_suggested` (inherited) ([item-stack.md](item-stack.md), `STK-CMD-001..006`, `STK-VAL-001`). The absence of `arguments.item.overstacked` is `source_suggested`.
+Each item of the item registry is a valid `<item>`. The item registry is static, so a data pack does not add or remove an item.
+No item of this version needs a feature flag other than `vanilla`, and each world enables `vanilla`.
+Thus the feature flags of a world do not change the set of valid items.
+CMD-GIVE-014 states the parse of the rarer forms of the component patch.
+
+- **Provenance**: `black_box_confirmed` (`give.json`: `client.malformed-component`, `client.empty-brackets`, `client.unknown-item`, `client.malformed-strict`). The valid items are `black_box_confirmed` (`give_item_form.json`, step `each-item`: the console gives each of the 1686 items of `registries.json` to an absent player, and each line replies `argument.entity.notfound.player`, not a parse error). Also `black_box_confirmed` (`give.json`: `empty_brackets`, `invalid_component`, `console_precedence`, `per_target_limit`, `limit_inclusive`) The runtime checks are `black_box_confirmed` for `/give` (`give_checks.json`: `overstack-unstackable`, `overstack-sixteen`, `overstack-patched`, `strict-broken`, `strict-not-broken`, `strict-container`, `strict-bundle`, `strict-charged` and `strict-container-valid`). In these steps, `diamond_sword 2`, `ender_pearl 17` and `stone[max_stack_size=1] 100` succeed. The step `overstack-other-command` shows that `item replace` with `diamond_sword 2` gives `arguments.item.overstacked`, so the stack size check exists and `/give` does not reach it. The statement for each item and each component patch is `source_suggested_black_box_confirmed`. The cited shared rules ([item-stack.md](item-stack.md), `STK-CMD-001..006`, `STK-VAL-001`) keep their own provenance (section 0.3).
 - **Kind**: `semantic`, `wire`.
-- **Confidence**: high for the captured cases; medium for inherited or general rules.
+- **Confidence**: high.
 
 ---
 
@@ -178,6 +184,51 @@ Runtime errors also omit `<--[HERE]` from console output.
 
 ---
 
+### `CMD-GIVE-014` Rare forms of the component patch
+
+The `<item>` argument of `/give` parses the component patch as this table states.
+The vanilla client parses the same argument, so the server must agree with it on each row (`CMDP-EXEC-003`).
+"Accepted" means that the command runs with the patch of the other entries.
+In the column "Position", the error position is after the text that the column shows.
+A row with no position gives one red `system_chat` packet and no `command.context.here`.
+
+| `<item>` text | Result | Position |
+| --- | --- | --- |
+| `stone[` | `parsing.expected` with `]` | `stone[` |
+| `stone[damage` | `parsing.expected` with `=` | `stone[damage` |
+| `stone[damage=` | `snbt.parser.expected_unquoted_string` | `stone[damage=` |
+| `stone[damage=1` | `parsing.expected` with `]` | `stone[damage=1` |
+| `stone[damage=1,` | `arguments.item.component.expected` | `stone[damage=1,` |
+| `stone[damage=1,]` | accepted, equal to `stone[damage=1]` | none |
+| `stone[damage=1 , ]` | accepted, equal to `stone[damage=1]` | none |
+| `stone[ damage = 1 , !food ]` | accepted | none |
+| `stone[!damage]` | accepted; the removal of a component that the item does not have | none |
+| `stone[,]` | `arguments.item.component.unknown` with `minecraft:` | `stone[` |
+| `stone[ ]` | `arguments.item.component.unknown` with `minecraft:` | `stone[ ` |
+| `stone[Damage=1]` | `arguments.item.component.unknown` with `minecraft:` | `stone[` |
+| `stone[!foo:bar]` | `arguments.item.component.unknown` with `foo:bar` | `stone[!` |
+| `stone[creative_slot_lock={}]` | `arguments.item.component.unknown` with `minecraft:creative_slot_lock` | `stone[` |
+| `stone[!map_post_processing]` | `arguments.item.component.unknown` with `minecraft:map_post_processing` | `stone[!` |
+| `stone[damage=1 damage=2]` | `parsing.expected` with `]` | `stone[damage=1 d` |
+| `stone[damage=1,damage=2]` | `arguments.item.component.repeated` with `minecraft:damage` | none |
+| `stone[!damage,damage=1]` | `arguments.item.component.repeated` with `minecraft:damage` | none |
+| `stone[!damage,!damage]` | `arguments.item.component.repeated` with `minecraft:damage` | none |
+| `Stone` | `argument.item.id.invalid` with `minecraft:` | before `Stone` |
+| `minecraft:` | `argument.item.id.invalid` with `minecraft:` | before `minecraft:` |
+| `stone [damage=1]` | `parsing.int.expected`: `[` starts the `<count>` argument | `stone ` |
+| `stone[damage=1]x` | `command.expected.separator` | `stone[damage=1]` |
+| `stone[damage=1]]` | `command.expected.separator` | `stone[damage=1]` |
+
+A component type that the saved form does not have is an unknown component, also in a removal entry.
+`minecraft:creative_slot_lock` and `minecraft:map_post_processing` are two such types.
+An identifier with an upper-case letter ends before that letter, so its path is empty.
+
+- **Provenance**: `black_box_confirmed` (`give_item_form.json`, one step for each row: `open-bracket`, `no-equals`, `no-value`, `no-close`, `comma-at-end`, `comma-before-close`, `comma-space-before-close`, `spaces`, `removal-absent`, `only-comma`, `only-space`, `upper-component`, `removal-unknown`, `transient`, `transient-removal`, `no-comma`, `repeated-value`, `repeated-mixed`, `repeated-removal`, `upper-item`, `empty-path`, `space-before-bracket`, `trailing-text`, `double-close`).
+- **Kind**: `client agreement`.
+- **Confidence**: high.
+
+---
+
 ## 3. Inventory Mutation, Entities, and Client State
 
 ### `CMD-GIVE-007` Behavior for `minecraft:air`
@@ -187,6 +238,9 @@ Parse checks (`CMD-GIVE-004`) and the `100` limit (`CMD-GIVE-005`) still run on 
 
 When `count <= 100`, execution skips inventory mutation, spawns no item entity, and emits no pickup sound.
 The command still succeeds (`#result = target_count`, `#success = 1`) and outputs `[Air]` (`CMD-GIVE-013`).
+
+This rule and the rules that it cites state each result of `/give` with `minecraft:air`.
+The `air` form of other commands is not in the scope of this document.
 
 - **Provenance**: `black_box_confirmed` (`give.json`: `client.air`, `client.empty-brackets`, `client.modified-air`, `client.air-over-limit`). Also `black_box_confirmed` (`give.json`: `air`, `empty_brackets`, `modified_air`).
 - **Kind**: `semantic`, `wire`.
@@ -238,7 +292,7 @@ Insertion by `/give` never increments `minecraft.picked_up`.
 That statistic counts only the pickup of an item entity.
 The inventory-change advancement triggers fire on the insertion.
 
-- **Provenance**: `black_box_confirmed` (`give.json`: `stats_and_advancement`; the step sets the score to `0` first). Also `source_suggested` (inherited) ([inventory.md](inventory.md), `INV-SYN-003..008`; [item-entity.md](item-entity.md), `IEN-SPN-004`). The statement that the statistic stays unchanged for each item is `source_suggested`.
+- **Provenance**: `black_box_confirmed` (`give.json`: `stats_and_advancement`; the step sets the score to `0` first). Also `black_box_confirmed` (`give_checks.json`: `statistic-insert`, `statistic-insert-sword`, `statistic-insert-console` and `statistic-read`). These steps give `stone`, `diamond_sword`, `ender_pearl` and `dirt`, and each `minecraft.picked_up` score stays `0`. Each changed slot reaches the target as one `container_set_slot` packet. In `self-other-dimension`, a `cobblestone` that `/give` inserts triggers the `Stone Age` advancement before the success message. The statement for each item is `source_suggested_black_box_confirmed`. The cited shared rules ([inventory.md](inventory.md), `INV-SYN-003..008`; [item-entity.md](item-entity.md), `IEN-SPN-004`) keep their own provenance (section 0.3).
 - **Kind**: `wire`, `semantic`.
 - **Confidence**: high.
 
@@ -312,9 +366,9 @@ The target display name follows the shared text rules.
 A console run shows the broadcast to an operator client as `chat.type.admin` (gray, italic).
 Its arguments are `Server` and the success message.
 
-- **Provenance**: `black_box_confirmed` (`give.json`: `client.single-default`, `client.multiple-targets`; the `chat` of the console steps `default` and `per_target_limit`). Also `source_suggested` (inherited) ([commands-packet.md](commands-packet.md), `CMDP-EXEC-004`).
+- **Provenance**: `black_box_confirmed` (`give.json`: `client.single-default`, `client.multiple-targets`; the `chat` of the console steps `default` and `per_target_limit`). Also `black_box_confirmed` (`give_checks.json`: `feedback-on`, `feedback-off`, `feedback-off-console`). With `send_command_feedback` set to `false`, a player run sends no success message to the source and no `chat.type.admin` to the other operator. The console run then prints the success message on the console only. The cited shared rule ([commands-packet.md](commands-packet.md), `CMDP-EXEC-004`) keeps its own provenance (section 0.3).
 - **Kind**: `wire`, `client agreement`.
-- **Confidence**: high for the captured cases; medium for inherited or general rules.
+- **Confidence**: high.
 
 ---
 
@@ -335,7 +389,7 @@ particular arrangement of text nodes when the same visible content and hover dat
 
 - **Provenance**: `black_box_confirmed` (`give.json`: `client.single-default`, `client.rarity-uncommon`, `client.rarity-rare`, `client.rarity-epic`, `client.custom-name`, `client.custom-name-styled`, `client.item-name`, `client.lore-mixed`).
   Also `black_box_confirmed` (`give.json`: `client.tooltip-hidden`, `client.removed-component`, `client.empty-brackets`, `client.modified-air`, `client.air-over-limit`, `client.toomanyitems-epic`).
-  Also `source_suggested` (inherited) ([item-stack.md](item-stack.md), `STK-SHP-010..014`; [text-component.md](text-component.md), `TXT-HOV-001..003`, `TXT-NBT-002`).
+  Also `source_suggested_black_box_confirmed` (inherited) ([item-stack.md](item-stack.md), `STK-SHP-010..014`; [text-component.md](text-component.md), `TXT-HOV-001..003`, `TXT-NBT-002`).
 - **Kind**: `semantic`.
 - **Confidence**: high for the captured cases; medium for inherited or general rules.
 
@@ -350,5 +404,4 @@ Its rule, reference behaviour, reason and test are in [D6](item-entity.md#111-in
 
 ## 7. Unresolved
 
-- **`U1` (Untested item and component pairs)**: Data-pack feature flags and rarer malformed component syntax errors outside `give.json` stay unprobed.
-- **U3**: The command form of `air` for other commands is open in `item-stack.md`, U3.
+None.

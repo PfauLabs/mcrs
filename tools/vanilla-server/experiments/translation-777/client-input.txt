@@ -1,0 +1,14 @@
+auto 100
+0 none 0 30
+chat 10 /entities
+56 particles
+chat 60 /air
+70 none
+86 particles
+chat 90 /stone
+100 none
+chat 140 /knock
+chat 220 /alive
+chat 260 /bad
+chat 300 /after
+360 leave

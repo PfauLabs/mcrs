@@ -1,0 +1,11 @@
+forceload add -16 -16 16 16
+setworldspawn 0 -60 0
+setblock 1 -60 0 minecraft:furnace
+setblock 0 -60 1 minecraft:oak_sign
+JOIN
+gamemode survival Bot
+tp Bot 0.5 -60 0.5
+tp Obs 0.5 -60 -3.5
+WAIT 4
+setblock 1 -60 0 minecraft:air
+WAIT 10

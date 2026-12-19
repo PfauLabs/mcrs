@@ -1,0 +1,17 @@
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @0,64,0
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @4,64,3
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @0,64,37
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @1,64,57
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @3,64,34
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @1,64,1
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @3,64,9
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @8,64,61
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @1,64,19
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @0,64,47
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @23,64,24
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @4,64,12
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @1,64,44
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @1,64,28
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @4,64,5
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @1,64,32
+minecraft:pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false] @4,-60,5

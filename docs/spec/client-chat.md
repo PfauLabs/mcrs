@@ -7,7 +7,7 @@
 This document states what the vanilla client does to let a player type chat and commands and
 to show received messages. The subjects are the chat screen, the input box, the history, the
 packets that the client sends, the chat log, the overlay message and the options that change
-them. `client-commands.md` states the parse of a command input, the suggestions, and the error
+them. It also states the checks that the server applies to a received `chat_command_signed`. `client-commands.md` states the parse of a command input, the suggestions, and the error
 and usage lines.
 
 ## 0. Conventions
@@ -54,6 +54,10 @@ and usage lines.
   Otherwise it is closed.
 - **Unsigned session**: a connection where the client has no profile key pair. An offline
   server always gives an unsigned session.
+- **Message argument**: an argument of a command line with the parser `minecraft:message`, when
+  the parse gives it a value before the first redirect to the root node (`command-parser.md`,
+  CMD-TREE-004). In `say hi`, `message` is a message argument. In `execute as @s run say hi`,
+  no argument is a message argument, because `run` redirects to the root node.
 - **HUD**: as `client-hotbar.md`, section 0.1, defines it.
 - **Hidden HUD**: as `client-health-hud.md`, section 0.1, defines it.
 - **Level loading screen**: as `client-title-screen.md`, section 0.1, defines it.
@@ -79,6 +83,7 @@ The wire types of `commands-packet.md`, section 0.2, apply. These types are also
 | UUID | 16 bytes, big-endian |
 | Signature | 256 bytes |
 | Optional X | a Boolean; X follows when it is true |
+| Byte Array (n) | as `login.md`, section 0.2, states it |
 | Chat type | a VarInt `v`. When `v` > 0, the entry `v − 1` of the synced registry `minecraft:chat_type`. When `v` = 0, an inline chat type follows |
 
 ### 0.5 Packets
@@ -105,6 +110,8 @@ Provenance: `black_box_confirmed` (`assets/mcrs/reports/packets.json`).
 | `CHAT-HIST` | the history |
 | `CHAT-KEY` | keys and the mouse wheel in the chat screen |
 | `CHAT-SEND` | the text that the client sends, and the packet that carries it |
+| `CHAT-SES` | the wire form of a chat session |
+| `CHAT-CHK` | the checks of the server on a received command packet |
 | `CHAT-RECV` | received packets that add a message or an overlay message |
 | `CHAT-LOG` | the chat log, its layout, fade and scroll |
 | `CHAT-OPT` | options that change the chat |
@@ -301,8 +308,9 @@ press Enter. Capture a `chat_command` with the empty text.
 | acknowledged | 3 bytes | a bit set of 20 bits, CHAT-SEND-005 |
 | checksum | Byte | CHAT-SEND-005 |
 
-Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: on an offline
-server, send `hi`. Decode the packet. The signature flag is false.
+Provenance: `source_suggested_black_box_confirmed`. Kind: wire. Confidence: high. Experiment:
+on an offline server, send `hi`. Decode the packet. The signature flag is false. The experiment of CHAT-CHK-001
+shows this for the vanilla client `ChatChecker`.
 
 ### CHAT-SEND-004: Choice of the command packet
 
@@ -310,8 +318,8 @@ server, send `hi`. Decode the packet. The signature flag is false.
 - **Behavior:**
   1. Parse `L` against the client tree with the client source, from position 0
      (`client-commands.md`, CCMD-TREE-001).
-  2. If the parse has no parsed value of the type `minecraft:message`, send `chat_command`
-     with `L` (`commands-packet.md`, CMDP-EXEC-001).
+  2. If `L` has no message argument, send `chat_command` with `L` (`commands-packet.md`,
+     CMDP-EXEC-001).
   3. Otherwise send `chat_command_signed`:
 
 | Field | Type | Value in an unsigned session |
@@ -326,13 +334,19 @@ server, send `hi`. Decode the packet. The signature flag is false.
 
   An entry is a String (16) with the name of the argument, then a Signature. In a signed
   session, each message argument has one entry. In an unsigned session the array is empty.
-- **Postconditions:** in an unsigned session, `/say hi`, `/me hi` and `/msg Steve hi` arrive
-  as `chat_command_signed` with no signature. A server that accepts unsigned players must run
-  such a packet as a `chat_command` with the same command line.
+- **Postconditions:**
+  - In an unsigned session, `/say hi`, `/me hi` and `/msg Steve hi` arrive as
+    `chat_command_signed` with no entry.
+  - `/execute as @s run say hi` arrives as `chat_command`.
+  - The packet decides the broadcast of `say` on the server. `command-say.md`, CMD-SAY-007,
+    states it for each of the two packets.
 
-Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: on an offline
-server, send `/say hi`. Capture a `chat_command_signed` with the command `say hi` and an empty
-array.
+Provenance: `source_suggested_black_box_confirmed`. Kind: wire. Confidence: high. Experiment:
+on an offline server, send `/say hi`. Capture a `chat_command_signed` with the command `say hi`
+and an empty array. The experiment CMD-SAY-E2 of `command-say.md` shows this for `/say` and shows
+`chat_command` for `/execute … run say`. The experiment of CHAT-CHK-001 shows the empty array
+for `/say from vanilla`, `/me waves` and `/msg ChatChecker hello`, and `chat_command` for
+`/execute as @s run say via execute`.
 
 ### CHAT-SEND-005: Last seen messages in an unsigned session
 
@@ -345,8 +359,84 @@ array.
   - The client never sends `chat_ack` and `chat_session_update` in an unsigned session.
 - **Postconditions:** the checksum 1 is the checksum of an empty list of last seen messages.
 
-Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: on an offline
-server, send `hi` twice. Both packets end with the bytes `00 00 00 00 01`.
+Provenance: `source_suggested_black_box_confirmed`. Kind: wire. Confidence: high. Experiment:
+on an offline server, send `hi` twice. Both packets end with the bytes `00 00 00 00 01`. In the
+experiment of CHAT-CHK-001, the vanilla client gets `player_chat` packets with no signature. Its
+`chat` and its three `chat_command_signed` packets end with `00 00 00 00 01`, and it sends no
+`chat_ack` and no `chat_session_update`.
+
+### CHAT-SES-001: Chat session data
+
+- **Observer:** the vanilla client and the vanilla server.
+- **Behavior:** the chat session data has these fields, in this order:
+
+| Field | Type | Value |
+|-------|------|-------|
+| session id | UUID | the id of the chat session |
+| expiry | Long | the time at which the profile key expires, in milliseconds after 1970-01-01T00:00:00Z |
+| public key | Byte Array (512) | the RSA public key of the profile key, in the X.509 encoding |
+| key signature | Byte Array (4096) | the signature of the profile key |
+
+- **Places:** the serverbound packet `chat_session_update` is one chat session data. The action
+  "initialize chat" of `player_info_update` carries an Optional chat session data for each player.
+- **Errors:** a public key that is not a valid X.509 RSA key is a decode error. A Byte Array
+  longer than its limit is a decode error.
+- **Versions:** the form is the same from protocol 772 to protocol 778.
+
+Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: join an online server
+with a signed-in vanilla client. Record `chat_session_update` and `player_info_update`, and
+confirm the four fields.
+
+### CHAT-CHK-001: Checks of `chat_command_signed` on a connection with no signed message
+
+- **Observer:** the vanilla client and a modified client: the run, the broadcast, the error
+  message and the disconnect reason.
+- **Inputs:** a `chat_command_signed` packet from a player. The rule applies when the server
+  sent no `player_chat` with a signature on the connection. This is the case of each player of
+  an offline server.
+- **Behavior:** the server applies these checks in this order. The first check that fails
+  stops the packet, and the command does not run.
+  1. **Last seen messages.** The server accepts the fields only when all of these conditions
+     are true:
+     - `offset` is 0;
+     - each of the 24 bits of `acknowledged` is 0;
+     - `checksum` is 0 or 1.
+
+     Otherwise the server disconnects the player with the translation
+     `multiplayer.disconnect.chat_validation_failed`.
+  2. **Characters.** The check of `commands-packet.md`, CMDP-EXEC-002, step 1.
+  3. **Argument signatures.** An empty array passes. Otherwise the server parses the command
+     line as CHAT-SEND-004, step 1, states it, with the source of the player. The name of each
+     entry must be the name of a message argument of the parse. Two entries with the same name
+     are allowed. When an entry has another name, the server sends the player one `system_chat`
+     with the translation `chat.disabled.invalid_command_signature` in red, and the overlay
+     flag false. The player stays connected.
+  4. **Run.** The server runs the command line as `commands-packet.md`, CMDP-EXEC-002, step 2,
+     states it. A message argument gives a player run (`command-say.md`, CMD-SAY-007).
+- **Postconditions:**
+  - The server does not check the signature bytes of an entry, the timestamp or the salt. A
+    timestamp of 0 or one hour back is accepted.
+  - The checksum 0 accepts each list of last seen messages.
+  - The packets of CHAT-SEND-004 and CHAT-SEND-005 pass each check.
+- **Edge cases:**
+  - `list` with no entry runs. `list` with an entry `message` gets the red error.
+  - `execute as @s run say hi` in `chat_command_signed` with no entry runs. The broadcast is
+    `disguised_chat`, because the line has no message argument. With an entry `message`, it
+    gets the red error.
+  - When the last seen fields and the characters are both wrong, the reason is
+    `multiplayer.disconnect.chat_validation_failed`.
+
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic; wire for the disconnect
+reasons and the error message. Confidence: high. Experiment: run
+`tools/vanilla-server/experiments/chat-command-checks/run.sh <dir>`. The script starts an offline
+server with the default secure profile setting. A raw client `chatcrafter` sends one crafted
+packet for each case of `client.py`, and connects again after each disconnect. The checksum 0,
+the timestamps 0 and one hour back, the salt 0 and an entry `message` with 256 zero bytes each
+give a `player_chat` with no signature. An entry `nope` and an entry on `list` give the red
+error. The offsets 1 and −1, the bits 0, 19 and 20, and the checksum 2 each give the disconnect
+reason `multiplayer.disconnect.chat_validation_failed`. `say a§b` gives
+`multiplayer.disconnect.illegal_characters`, and the same line with the checksum 2 gives
+`multiplayer.disconnect.chat_validation_failed`.
 
 ---
 
@@ -863,5 +953,8 @@ agrees with the reference.
   the message. The rule also needs the wire form of a packed signature.
 - What each click event in the chat log does, with the confirmation screens for
   `run_command`, needs a separate specification.
-- The server side of an unsigned `chat` and of `chat_command_signed` with no signature has no
-  specification. CHAT-SEND-004 states what the server receives.
+- The server side of an unsigned `chat` has no specification. CHAT-SEND-003 states what the
+  server receives.
+- The checks of `chat` and of `chat_command_signed` on a connection that got a `player_chat`
+  with a signature have no rule. CHAT-CHK-001 states only the case with no such packet.
+- CHAT-SES-001 needs a recorded session with a signed-in account. Its experiment is not run.

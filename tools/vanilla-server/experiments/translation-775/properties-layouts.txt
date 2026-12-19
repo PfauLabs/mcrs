@@ -1,0 +1,6 @@
+motd=M
+resource-pack=http\://127.0.0.1\:1/p.zip
+resource-pack-id=01020304-0506-0708-090a-0b0c0d0e0f10
+resource-pack-sha1=0123456789abcdef0123456789abcdef01234567
+resource-pack-prompt={"text":"P"}
+require-resource-pack=false

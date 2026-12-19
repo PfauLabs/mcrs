@@ -1,0 +1,44 @@
+forceload add -16 -16 31 31
+fill -12 100 -12 12 100 12 minecraft:stone
+fill -12 101 -12 12 112 12 minecraft:air
+setblock 2 101 2 minecraft:red_bed[facing=south,part=foot]
+setblock 2 101 3 minecraft:red_bed[facing=south,part=head]
+setblock 3 101 2 minecraft:white_bed[facing=north,part=head,occupied=false]
+team add c0
+team modify c0 color black
+team add c5
+team modify c5 color dark_purple
+team add c15
+team modify c15 color white
+team add none
+team add reset
+team modify reset color reset
+team add full
+team modify full displayName "Full"
+team modify full prefix "P"
+team modify full suffix "S"
+team modify full nametagVisibility hideForOtherTeams
+team modify full collisionRule pushOwnTeam
+team modify full friendlyFire false
+team modify full seeFriendlyInvisibles false
+team modify full color red
+JOIN
+tp Bot 0.5 101 0.5
+team join full Bot
+summon minecraft:slime 8.5 101 0.5 {Size:1,NoAI:1b,Tags:["adult"]}
+summon minecraft:magma_cube 8.5 101 4.5 {Size:0,NoAI:1b}
+setblock -6 100 6 minecraft:redstone_block
+setblock -6 101 6 minecraft:activator_rail
+summon minecraft:tnt_minecart -5.5 101 6.5
+summon minecraft:falling_block 0.5 108 -8.5 {BlockState:{Name:"minecraft:pointed_dripstone",Properties:{thickness:"tip",vertical_direction:"down"}}}
+setblock 4 101 4 minecraft:blue_bed[facing=east,part=foot]
+WAIT 2
+execute positioned 9.01 101 0.5 if entity @e[tag=adult,dx=0,dy=0,dz=0]
+execute positioned 9.03 101 0.5 if entity @e[tag=adult,dx=0,dy=0,dz=0]
+execute positioned 8.5 102.03 0.5 if entity @e[tag=adult,dx=0,dy=0,dz=0]
+execute positioned 8.5 102.05 0.5 if entity @e[tag=adult,dx=0,dy=0,dz=0]
+kill @e[tag=adult]
+WAIT 1
+summon minecraft:armor_stand 3.5 101 -3.5 {Tags:["launched"]}
+attribute Bot minecraft:max_health base set 30
+WAIT 25

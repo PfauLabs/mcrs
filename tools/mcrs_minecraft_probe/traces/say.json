@@ -1,0 +1,838 @@
+{
+  "version": {
+    "name": "26.4",
+    "protocol": 778
+  },
+  "steps": [
+    {
+      "id": "join-gamemaster",
+      "observed": "joined",
+      "command_trees": [
+        {
+          "client": "saygmprobe",
+          "node_count": 2401,
+          "roots": [
+            {
+              "index": 47,
+              "node": "literal",
+              "name": "say",
+              "executable": false,
+              "restricted": true,
+              "children": [
+                {
+                  "index": 287,
+                  "node": "argument",
+                  "name": "message",
+                  "parser": "minecraft:message",
+                  "properties": "None",
+                  "executable": true,
+                  "restricted": false,
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "join-moderator",
+      "observed": "joined",
+      "command_trees": [
+        {
+          "client": "saymodprobe",
+          "node_count": 26,
+          "roots": []
+        }
+      ]
+    },
+    {
+      "id": "join-player",
+      "observed": "joined",
+      "command_trees": [
+        {
+          "client": "sayplainprobe",
+          "node_count": 26,
+          "roots": []
+        }
+      ]
+    },
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "The difficulty has been set to Peaceful",
+            "Killed 2 entities",
+            "Created new objective [say_result]",
+            "Created new objective [say_success]"
+          ],
+          "chat": [
+            {
+              "client": "saygmprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.difficulty.success",
+                    "with": [
+                      {
+                        "translate": "options.difficulty.peaceful"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "saygmprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.multiple",
+                    "with": [
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "saygmprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "say_result",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "say_result"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "saygmprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "say_success",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "say_success"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "saymodprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.difficulty.success",
+                    "with": [
+                      {
+                        "translate": "options.difficulty.peaceful"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "saymodprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.multiple",
+                    "with": [
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "saymodprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "say_result",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "say_result"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "saymodprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "say_success",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "say_success"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "player-denied",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "command.unknown.command"
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    {
+                      "text": "say hi",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/say hi"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "moderator-denied",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "command.unknown.command"
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    {
+                      "text": "say hi",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/say hi"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "gamemaster-plain",
+      "observed": {
+        "command": {
+          "replies": [],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "no-message",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "command.unknown.command"
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "say",
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/say"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "only-space",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "command.unknown.argument"
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "say",
+                    {
+                      "text": " ",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/say "
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "length-256",
+      "observed": {
+        "command": {
+          "replies": [],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "length-257",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.message.too_long",
+                  "with": [
+                    257,
+                    256
+                  ]
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "length-256-two-byte",
+      "observed": {
+        "command": {
+          "replies": [],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "length-256-surrogates",
+      "observed": {
+        "command": {
+          "replies": [],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "length-258-surrogates",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.message.too_long",
+                  "with": [
+                    258,
+                    256
+                  ]
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "selector-unterminated",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.entity.options.unknown",
+                  "with": [
+                    "b"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "say a @e[ ",
+                    {
+                      "text": "b",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/say a @e[ b"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "selector-bad-type",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.entity.options.type.invalid",
+                  "with": [
+                    "minecraft:nope"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "y @e[type=",
+                    {
+                      "text": "minecraft:nope]",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/say @e[type=minecraft:nope]"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "selector-limit-zero",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.entity.options.limit.toosmall"
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    " @e[limit=",
+                    {
+                      "text": "0]",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/say @e[limit=0]"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "selector-unknown-type",
+      "observed": {
+        "command": {
+          "replies": [],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "selector-missing-type",
+      "observed": {
+        "command": {
+          "replies": [],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "selector-in-word",
+      "observed": {
+        "command": {
+          "replies": [],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "selector-players",
+      "observed": {
+        "command": {
+          "replies": [],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "selector-no-match",
+      "observed": {
+        "command": {
+          "replies": [],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "result-console",
+      "observed": {
+        "console": {
+          "output": [
+            "#console has 1 [say_result]",
+            "#console has 1 [say_success]"
+          ]
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "result-selector-no-match",
+      "observed": {
+        "console": {
+          "output": [
+            "#empty has 1 [say_result]",
+            "#empty has 1 [say_success]"
+          ]
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "result-parse-error",
+      "observed": {
+        "console": {
+          "output": [
+            "Set [say_result] for #parse to 7",
+            "Limit must be at least 1",
+            "... @e[limit=0]<--[HERE]",
+            "#parse has 7 [say_result]"
+          ],
+          "chat": [
+            {
+              "client": "saygmprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.set.success.single",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "say_result",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "say_result"
+                            }
+                          }
+                        ]
+                      },
+                      "#parse",
+                      7
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "saymodprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.set.success.single",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "say_result",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "say_result"
+                            }
+                          }
+                        ]
+                      },
+                      "#parse",
+                      7
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "console-say",
+      "observed": {
+        "console": {
+          "output": []
+        }
+      },
+      "command_trees": []
+    }
+  ]
+}

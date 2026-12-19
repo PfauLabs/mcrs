@@ -1,0 +1,13 @@
+forceload add -16 -16 16 16
+setworldspawn 0 -60 0
+JOIN
+op Bot
+gamemode survival Bot
+summon minecraft:pig 2 -60 2 {Tags:["p"],NoAI:1b}
+WAIT 1
+tp @e[tag=p] ~1 ~ ~ ~10 ~
+say hi
+damage Bot 1 minecraft:mob_attack by @e[tag=p,limit=1]
+WAIT 2
+reload
+WAIT 8

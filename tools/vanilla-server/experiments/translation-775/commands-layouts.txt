@@ -1,0 +1,44 @@
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+bossbar add test:b "B"
+scoreboard objectives add o dummy "O"
+scoreboard objectives setdisplay sidebar o
+JOIN
+tp @a 0.5 101 0.5 0 30
+WAIT 2
+bossbar set test:b players @a
+bossbar set test:b max 1000
+bossbar set test:b value 300
+bossbar set test:b name "N"
+bossbar set test:b color pink
+bossbar set test:b color blue
+bossbar set test:b color red
+bossbar set test:b color green
+bossbar set test:b color yellow
+bossbar set test:b color purple
+bossbar set test:b color white
+bossbar set test:b style notched_6
+bossbar set test:b style notched_10
+bossbar set test:b style notched_12
+bossbar set test:b style notched_20
+bossbar set test:b style progress
+bossbar set test:b visible false
+summon minecraft:wither 0.5 101 8.5 {NoAI:1b}
+WAIT 2
+kill @e[type=minecraft:wither]
+scoreboard objectives modify o displayname "D"
+scoreboard objectives modify o rendertype hearts
+scoreboard objectives modify o numberformat blank
+scoreboard objectives modify o numberformat styled {color:"red"}
+scoreboard objectives modify o numberformat fixed "F"
+scoreboard objectives modify o numberformat
+scoreboard players set Bot o 300
+scoreboard players set Bot o -1
+scoreboard players display name Bot o "S"
+scoreboard players display numberformat Bot o blank
+scoreboard players display numberformat Bot o styled {bold:true}
+scoreboard players display numberformat Bot o fixed "G"
+scoreboard players display numberformat Bot o
+scoreboard objectives remove o
+WAIT 2

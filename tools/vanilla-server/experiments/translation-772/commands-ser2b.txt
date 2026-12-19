@@ -1,0 +1,14 @@
+forceload add -48 -48 48 48
+fill -40 100 -40 40 100 40 minecraft:stone
+fill -40 101 -40 40 110 40 minecraft:air
+setworldspawn 0 101 0
+JOIN
+op Bot
+tp Bot 0 101 0
+WAIT 2
+summon minecraft:cat -4 101 -4 {NoAI:1b,variant:"minecraft:jellie",CollarColor:3b}
+summon minecraft:pig 4 101 4 {NoAI:1b}
+summon minecraft:sniffer 4 101 -4 {NoAI:1b}
+effect give @e[type=minecraft:pig] minecraft:speed 100 1
+effect give @e[type=minecraft:sniffer] minecraft:poison 100 1
+WAIT 3

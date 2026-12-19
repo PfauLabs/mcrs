@@ -1,0 +1,39 @@
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+team add full
+team modify full displayName "Full"
+team modify full prefix "P"
+team modify full suffix "S"
+team modify full nametagVisibility hideForOtherTeams
+team modify full collisionRule pushOwnTeam
+team modify full friendlyFire false
+team modify full seeFriendlyInvisibles true
+team modify full color red
+WAIT 3
+JOIN
+op Bot
+tp Bot 0.5 101 0.5 180 0
+WAIT 2
+team join full Bot
+attribute Bot minecraft:max_health base set 30
+attribute Bot minecraft:movement_speed modifier add minecraft:probe 0.25 add_multiplied_total
+WAIT 1
+fill 1 101 1 3 101 1 minecraft:stone
+WAIT 1
+particle minecraft:block{block_state:"minecraft:stone"} 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:dust{color:16744512,scale:2.0} 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:dust_color_transition{from_color:16711680,to_color:255,scale:1.5} 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:effect{color:65280,power:2.0} 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:entity_effect{color:-16776961} 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:dragon_breath{power:0.75} 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:sculk_charge{roll:0.5} 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:shriek{delay:7} 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:vibration{destination:{type:"minecraft:block",pos:[1,102,3]},arrival_in_ticks:9} 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:trail{target:[1.0d,2.0d,3.0d],color:3355443,duration:11} 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:item{item:{id:"minecraft:diamond",count:2,components:{"minecraft:max_stack_size":5}}} 0.5 102 -1.5 0 0 0 0 1 force
+summon minecraft:allay 0.5 102 -5.5
+setblock 3 101 -5 minecraft:note_block
+WAIT 1
+setblock 3 100 -5 minecraft:redstone_block
+WAIT 3

@@ -1,0 +1,36 @@
+forceload add -48 -48 48 48
+fill -40 100 -40 40 100 40 minecraft:stone
+fill -40 101 -40 40 110 40 minecraft:air
+setworldspawn 0 101 0
+JOIN
+op Bot
+tp Bot 0 101 0
+WAIT 2
+summon minecraft:villager -10 101 -10 {NoAI:1b,VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:desert"}}
+summon minecraft:cat -10 101 -6 {NoAI:1b,variant:"minecraft:black"}
+summon minecraft:chicken -10 101 -2 {NoAI:1b,variant:"minecraft:warm"}
+summon minecraft:cow -10 101 2 {NoAI:1b,variant:"minecraft:cold"}
+summon minecraft:wolf -10 101 6 {NoAI:1b,variant:"minecraft:ashen",sound_variant:"minecraft:big"}
+summon minecraft:frog -10 101 10 {NoAI:1b,variant:"minecraft:cold"}
+summon minecraft:pig -6 101 -10 {NoAI:1b,variant:"minecraft:cold"}
+summon minecraft:painting -6 102 -6 {variant:"minecraft:kebab",facing:2b}
+summon minecraft:armadillo -6 101 -2 {NoAI:1b,state:"scared"}
+summon minecraft:sniffer -6 101 2 {NoAI:1b}
+summon minecraft:horse -6 101 6 {NoAI:1b,Variant:513,Tame:1b}
+summon minecraft:slime -6 101 10 {NoAI:1b,Size:3}
+summon minecraft:enderman -2 101 -10 {NoAI:1b,carriedBlockState:{Name:"minecraft:grass_block"}}
+summon minecraft:end_crystal -2 101 -6 {beam_target:[I;1,2,3],ShowBottom:0b}
+summon minecraft:shulker -2 101 -2 {NoAI:1b,AttachFace:2b}
+summon minecraft:armor_stand -2 101 2 {Pose:{Head:[10f,20f,30f]}}
+summon minecraft:text_display -2 102 6 {text:"hello"}
+summon minecraft:falling_block -2 101 10 {BlockState:{Name:"minecraft:sand"},NoGravity:1b,Time:-1000}
+summon minecraft:block_display 2 101 -10 {block_state:{Name:"minecraft:stone"},transformation:{translation:[1f,2f,3f],left_rotation:[0f,0f,0.6f,0.8f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+summon minecraft:fox 2 101 -6 {NoAI:1b,Type:"snow"}
+summon minecraft:axolotl 2 101 -2 {NoAI:1b,Variant:2}
+summon minecraft:parrot 2 101 2 {NoAI:1b,Variant:3}
+summon minecraft:zombie_villager 2 101 6 {NoAI:1b,VillagerData:{profession:"minecraft:mason",level:3,type:"minecraft:snow"}}
+summon minecraft:llama 2 101 10 {NoAI:1b,Variant:2,Strength:3}
+summon minecraft:area_effect_cloud 6 101 -10 {Radius:2f,Duration:2000,custom_particle:{type:"minecraft:dust",color:[1f,0f,0f],scale:2f}}
+summon minecraft:copper_golem 6 101 -6 {NoAI:1b,weather_state:"oxidized"}
+summon minecraft:mannequin 6 101 -2 {profile:{name:"Alex"},pose:"crouching"}
+WAIT 10

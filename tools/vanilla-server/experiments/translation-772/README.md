@@ -1,0 +1,91 @@
+# translation-772
+
+Inputs for the experiments of `docs/spec/translation-772.md`. The runs use `run.sh`, `bot.py`,
+`decode.py` and `inject.py` of `../translation-776/`. Give `run.sh` the release 1.21.8 (protocol 772) or
+1.21.10 (protocol 773). Each line `OUT` below is an output directory.
+
+    MINECRAFT_EULA=true ../translation-776/run.sh RELEASE COMMANDS OUT [ACTIONS]
+
+Each `-772` file is for 1.21.8, and each `-773` file is for 1.21.10. A file with no suffix serves both.
+The actions of the bot name no entity id, except where the text says so.
+
+## Runs
+
+| Experiment | Commands | Actions | Environment and notes |
+| - | - | - | - |
+| Server capture | `commands-772.txt`, `commands-773.txt` | `actions-772.txt`, `actions-773.txt` | `BOT_SECONDS=40` |
+| Shoulders | `commands-b-772.txt`, `commands-b-773.txt` | `actions-b-772.txt`, `actions-773.txt` | `PLAYERDATA=pd-772.dat` or `pd-773.dat` |
+| Debug sample | `commands-b-772.txt`, `commands-b-773.txt` | `actions-b-772.txt`, `actions-773.txt` | `BOT_SECONDS=160` |
+| Code of conduct | `commands-coc.txt` | none | 1.21.10, `COC=coc.txt PROPERTIES=coc.properties`, `BOT_SECONDS=20`; add `--no-accept` for the run with no answer |
+| Summon sweep | `../translation-776/commands-summon-all.txt`, `commands-ser.txt`, `commands-ser2.txt`, `commands-ser2b.txt` | none | `BOT_SECONDS=60` |
+| Pack load | `commands-pack.txt` | none | `DATAPACK=packs/<name>/pack`, no `JOIN` line, read `server/server.log` |
+| Client join | `commands-client.txt` | none | 1.21.8, `CLIENT_INPUT=client-input-772.txt DATAPACK=packs/client-772/pack` |
+| Dig | `commands-dig2-772.txt`, `commands-dig2-773.txt` | `actions-dig2.txt`, `actions-dig3.txt` | `BOT_SECONDS=35` |
+| Dig, tools | `commands-dig.txt` | `actions-dig.txt` | `BOT_SECONDS=25` |
+| Survival run | `commands-x-772.txt`, `commands-x-773.txt` | `actions-x.txt` | `PLAYERDATA` as in the shoulders run |
+| Item patch | `commands-item.txt` | none | 1.21.8, `VANILLA_CLIENT_NAME=spec772 CLIENT_INPUT=client-input-item.txt INJECT=inject-item.txt` |
+| Packet sweep 1 | `commands-y.txt` | none | `BOT_SECONDS=20` |
+| Packet sweep 2 | `commands-z.txt` | `actions-z.txt` | `BOT_SECONDS=20` |
+| Packet sweep 3 | `commands-w.txt` | `actions-w.txt` | `OBSERVER=30`, the second bot is `Obs` |
+| Packet sweep 4 | `commands-v.txt` | `actions-v.txt` | `BOT_SECONDS=20` |
+| Second packet sweep | `commands-t.txt` | `actions-t-772.txt`, `actions-t-773.txt` | `BOT_SECONDS=28 PROPERTIES=minecart.properties` |
+| Client injection | `commands-client-t.txt` | none | `NO_TEE=1 CLIENT_INPUT=client-input-t.txt INJECT=inject-t.txt INJECTOR=inject-log.py` |
+| Client injection, control | `commands-client-t.txt` | none | as the client injection, with `INJECT=inject-t-bad.txt` |
+| Client injection, chat deletion | `commands-client-t.txt` | none | as the client injection, with `INJECT=inject-d.txt` |
+
+`minecart.properties` turns on the experimental pack `minecart_improvements`. The action files of
+the second packet sweep differ only in the entity type ids of the villager, the horse and the boat.
+
+`inject-log.py` is `inject.py` of `../translation-776/` with three changes. It logs each serverbound
+play packet with its body, except movement, `keep_alive` and other periodic packets. It does not
+send `pong`, `cookie_response`, `resource_pack` and `configuration_acknowledged` to the server. After
+it injects `start_configuration`, it sends no further clientbound packet. The client chats the
+markers `c1` to `c12` of `client-input-t.txt` one second apart. The ports must be free, for example
+`BOT_PORT=25810 INJECT_PORT=25811`.
+
+`commands-b-*.txt` summons the arrows of the shoulders run, and `data get` reads both shoulders. The
+bot of the shoulders run is the player `Bot`, so `pd-*.dat` is stored under its offline UUID.
+
+## Packs
+
+`packs/<name>/pack` is a data pack. `packs/directsound-772`, `refsound-772`, `extra-772`,
+`tagref-772`, `target-772` and `target-773` are the packs 3, 2, 1, 5 and 4 (for 1.21.8 and for
+1.21.10) of the experiment "Pack load". `packs/client-772` has the packs 3 and 5, and the block tag
+`minecraft:lightning_rods`.
+
+    MINECRAFT_EULA=true ../translation-776/run.sh 1.21.8 commands-pack.txt OUT
+
+with `DATAPACK=$PWD/packs/target-772/pack`. The server log gives the data pack error, or the line
+that lists the pack.
+
+## Analysis scripts
+
+Each script takes the path of `../translation-776/decode.py` as `DECODE_PY` and the repository
+root as `ROOT`. `PROTOCOL` is 772 or 773.
+
+    python3 -I chat.py DECODE_PY ROOT PROTOCOL CAP NAME
+    python3 -I chunks.py DECODE_PY ROOT CAP_772 CAP_773
+    python3 -I sections.py DECODE_PY ROOT CAP_772 CAP_773
+    python3 -I ents.py DECODE_PY ROOT PROTOCOL CAP [TYPE...]
+    python3 -I sers.py DECODE_PY ROOT CAP_772 CAP_773 [CAP_772 CAP_773]...
+    python3 -I vel.py DECODE_PY ROOT PROTOCOL CAP
+    python3 -I playerdata.py DATA_VERSION OUT
+
+- `chat.py` decodes the NBT text of each packet `NAME`.
+- `chunks.py` compares the first chunk packets of both captures. `sections.py` decodes the sections and
+  compares the states, the biomes and the tails.
+- `ents.py` lists `add_entity` and `set_entity_data` by entity type.
+- `sers.py` gives the serializer of each entity type and index in both captures.
+- `vel.py` decodes the velocity of each arrow and snowball in `add_entity`.
+- `playerdata.py` writes the player file of the shoulders run. `pd-772.dat` and `pd-773.dat` are its
+  output for the data versions of the two releases.
+
+For the report `chunks` of `decode.py`, the section header has 2 bytes for protocols up to 774.
+
+## Block facts
+
+    MINECRAFT_EULA=true ../../../vanilla-oracle/older-release/run.sh 26.1.2 block_facts \
+        $PWD/block-facts-772.txt OUT
+
+Each odd line of `block-facts-772.txt` is one state of a 773 block. The next line is the state of its
+substitute. Compare the two output lines of each pair, without the first word of each line.

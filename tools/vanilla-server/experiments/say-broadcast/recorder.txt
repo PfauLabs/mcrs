@@ -1,0 +1,9 @@
+auto 20
+0 none 0 0
+1200 none 0 0
+chat 1200 /say from client
+chat 1260 /say a @e[type=minecraft:pig] b
+chat 1320 /say mail@example.com
+chat 1380 /say @a
+chat 1440 /execute as @e[type=minecraft:pig,name=Piggy] run say pig via client
+1600 leave

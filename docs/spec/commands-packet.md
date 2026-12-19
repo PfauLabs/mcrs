@@ -456,19 +456,24 @@ gets a reply.
 | command | String (32767) |
 
 The command line has no `/` at the start. The client sends `chat_command_signed` instead when the
-command has a signable argument. The first commands have none. `chat_command_signed` is out of
-scope. `client-chat.md`, CHAT-SEND-004, states when the client picks each packet, and the
-layout of `chat_command_signed` in an unsigned session.
+command has a signable argument. The first commands have none. `client-chat.md`, CHAT-SEND-004,
+states when the client picks each packet, and the layout of `chat_command_signed` in an unsigned
+session. `client-chat.md`, CHAT-CHK-001, states the checks of `chat_command_signed` before the
+run.
 
 When the server enforces secure profiles and the parse has a signable argument, the server
 does not run a `chat_command`. It sends the player the translation
 `chat.disabled.invalid_command_signature` as a system message. The message argument of `ban`,
-`ban-ip`, `kick`, `me`, `msg`, `say` and `teammsg` is signable.
+`ban-ip`, `kick`, `me`, `msg`, `say` and `teammsg` is signable. An offline server does not
+enforce secure profiles, also when its secure profile setting is on. It runs a `chat_command`
+with the text `say hi`, and the broadcast is `disguised_chat`.
 
 Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: type `/gamemode
 creative` and capture the packet. It is `chat_command` with the text `gamemode creative`. On a
 server that enforces secure profiles, send `chat_command` with the text `say hi`. The reply has
-the key `chat.disabled.invalid_command_signature`, and nothing is broadcast.
+the key `chat.disabled.invalid_command_signature`, and nothing is broadcast. The experiment of
+`client-chat.md`, CHAT-CHK-001, shows the run of `chat_command` with `say` on an offline server
+with the default secure profile setting.
 
 ### CMDP-EXEC-002: Checks before the parse
 
@@ -478,9 +483,11 @@ the key `chat.disabled.invalid_command_signature`, and nothing is broadcast.
    limit of the player. The spam limit is part of the chat specification, which does not exist
    yet.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: with a modified
+Provenance: `source_suggested_black_box_confirmed` for step 1, `source_suggested` for step 2.
+Kind: semantic. Confidence: high for step 1. Experiment: with a modified
 client, send `chat_command` with the text `say a§b`. The server disconnects the client with the
-key `multiplayer.disconnect.illegal_characters`.
+key `multiplayer.disconnect.illegal_characters`. The experiment of `client-chat.md`,
+CHAT-CHK-001, shows this for `chat_command` and for `chat_command_signed`.
 
 ### CMDP-EXEC-003: Feedback for an error
 
@@ -502,22 +509,44 @@ argument `creativ`. The second message has `...` and `de creativ`, then the key
 
 ### CMDP-EXEC-004: Feedback when a command runs
 
+- **Inputs:** a command that runs. The receiver is the player or the console that sent the
+  command line. A modifier of `execute`, such as `as`, does not change the receiver. A command
+  block as the sender is out of scope of this rule.
 - **Behavior:**
-  - A command reports success with a message and a broadcast flag. The player receives the
-    message as a system message when the game rule `send_command_feedback` is true.
-  - When the broadcast flag is set and `send_command_feedback` is true, every other online
-    operator receives a message. It is the translation `chat.type.admin` with the display name
-    of the source and the message, in gray and italic.
-  - When the broadcast flag is set and a player is the source, the server log receives the same
+  - A command reports success with a message and a broadcast flag. A player receiver gets the
+    message as a system message when the game rule `send_command_feedback` is true. The console
+    always gets the message.
+  - When the broadcast flag is set and `send_command_feedback` is true, each online operator
+    that is not the receiver gets a message. It is the translation `chat.type.admin` with the
+    display name of the source and the message, in gray and italic. A player that is not an
+    operator gets no such message.
+  - When the broadcast flag is set and the receiver is a player, the server log gets the same
     text when `log_admin_commands` is true. The value of `send_command_feedback` does not change
     this.
-  - A command fails with an error with no position. The player receives the error text in red.
-  - A command that fails in an unexpected way gives the player the translation
-    `command.failed` in red. The hover text of that message is unspecified.
+  - A command fails with an error with no position. The receiver gets the error text in red, and
+    no second message.
+- **Edge cases:** the console runs `execute as @a run give A minecraft:stone 1` with the
+  operators `A` and `B` and the player `C` online. `A` and `B` each get three `chat.type.admin`
+  messages, with the display names of `A`, `B` and `C`. `C` gets none.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: with two
-operators online, one runs `gamemode creative`. The other receives `chat.type.admin` in gray
-italic.
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
+Experiment: run the probe scenario `tools/mcrs_minecraft_probe/scenarios/give_shared_rules.json`.
+Each step has the operators `A` and `B` and the player `C` online. `A` runs `give @s` three times:
+with the default game rules, with `send_command_feedback` false, and with `log_admin_commands`
+false. The first and the third run give `A` the success message and give `B` the
+`chat.type.admin` message, in gray and italic. The second run gives no message to `A` and `B`.
+The server log has the line of the first and of the second run, and no line of the third run.
+`A` runs `give @a[name=nobody] minecraft:dirt` and gets only `argument.entity.notfound.player` in
+red. The console run of the edge case gives the result that it states. With
+`send_command_feedback` false, the console still prints the replies of its own commands.
+
+### CMDP-EXEC-005: Feedback for an unexpected failure
+
+- **Behavior:** a command that fails in an unexpected way gives the receiver of CMDP-EXEC-004
+  the translation `command.failed` in red. The hover text of that message is unspecified.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. An unexpected failure is a
+defect of a command. No command line of normal play triggers it, so no experiment confirms it.
 
 ---
 

@@ -303,8 +303,9 @@ than 4096. The packet has these fields, in this order:
 | 6 | block particles | list of weighted entries |
 
 A list is a VarInt count and then the entries. Each entry of the block particles has a particle
-options, an f32 `scaling`, an f32 `speed` and then a VarInt weight. The forms of a particle options
-and of a sound event holder are in question U5.
+options, an f32 `scaling`, an f32 `speed` and then a VarInt weight. `particle-options.md`,
+PTO-NET-001, states the form of a particle options. The form of a sound event holder is in
+question U5.
 
 The packet has no velocity field. EXP-KNB-001 gives the velocity change. The explosion sound is
 `entity.generic.explode`. The field is absent when the source entity is silent. The explosion
@@ -361,6 +362,6 @@ None.
   steps rounds. No artefact decides it.
 - **U4.** The effect of the blast protection enchantment (damage and the attribute) is out of scope
   here. `entity-damage.md` section 12 holds the hook.
-- **U5.** The wire forms of a particle options (the type id and the fields of each type) and of a
-  sound event holder (the registry id, or an inline sound with an optional fixed range) are not
-  owned by a rule. The packet `explode` and `entity-tracking.md` need them.
+- **U5.** The wire form of a sound event holder (the registry id, or an inline sound with an
+  optional fixed range) is not owned by a rule. The packet `explode` needs it. `particle-options.md`
+  states the wire form of a particle options.

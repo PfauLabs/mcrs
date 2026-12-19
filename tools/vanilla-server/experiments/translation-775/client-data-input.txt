@@ -1,0 +1,5 @@
+auto 300
+0 none 0 30
+chat 30 data
+chat 70 after
+200 leave

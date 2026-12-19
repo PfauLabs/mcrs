@@ -1,0 +1,4126 @@
+{
+  "version": {
+    "name": "26.4",
+    "protocol": 778
+  },
+  "steps": [
+    {
+      "id": "join-alpha",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "selalphaprobe",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ]
+    },
+    {
+      "id": "join-bravo",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "selbravoprobe",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "selbravoprobe",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ]
+    },
+    {
+      "id": "join-charlie",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "selcharlieprobe",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "selcharlieprobe",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ]
+    },
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "The difficulty has been set to Peaceful",
+            "Game rule spawn_mobs is now set to false",
+            "Successfully filled 119 block(s)",
+            "Set selbravoprobe's game mode to Creative Mode",
+            "selbravoprobe has made the advancement [We Need to Go Deeper]",
+            "Teleported selbravoprobe to 0.500000, 100.000000, 0.500000",
+            "Teleported selalphaprobe to 0.500000, 100.000000, 0.500000",
+            "Teleported selcharlieprobe to 10.500000, 100.000000, 0.500000",
+            "No items were found on 3 players"
+          ],
+          "chat": [
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.difficulty.success",
+                    "with": [
+                      {
+                        "translate": "options.difficulty.peaceful"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamerule.set",
+                    "with": [
+                      "spawn_mobs",
+                      "false"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.fill.success",
+                    "with": [
+                      119
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "selbravoprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selbravoprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            426128409,
+                            -1330563767,
+                            -1718924427,
+                            1428416547
+                          ],
+                          "name": "selbravoprobe"
+                        },
+                        "insertion": "selbravoprobe"
+                      },
+                      {
+                        "translate": "gameMode.creative"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.advancement.task",
+                "with": [
+                  {
+                    "text": "selbravoprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selbravoprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        426128409,
+                        -1330563767,
+                        -1718924427,
+                        1428416547
+                      ],
+                      "name": "selbravoprobe"
+                    },
+                    "insertion": "selbravoprobe"
+                  },
+                  {
+                    "translate": "chat.square_brackets",
+                    "with": [
+                      {
+                        "translate": "advancements.story.enter_the_nether.title",
+                        "hover_event": {
+                          "action": "show_text",
+                          "value": {
+                            "translate": "advancements.story.enter_the_nether.title",
+                            "extra": [
+                              "\n",
+                              {
+                                "translate": "advancements.story.enter_the_nether.description"
+                              }
+                            ],
+                            "color": "green"
+                          }
+                        }
+                      }
+                    ],
+                    "color": "green"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "selbravoprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selbravoprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            426128409,
+                            -1330563767,
+                            -1718924427,
+                            1428416547
+                          ],
+                          "name": "selbravoprobe"
+                        },
+                        "insertion": "selbravoprobe"
+                      },
+                      "0.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      },
+                      "0.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "selcharlieprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selcharlieprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -866970936,
+                            -999672937,
+                            -1127941690,
+                            689590422
+                          ],
+                          "name": "selcharlieprobe"
+                        },
+                        "insertion": "selcharlieprobe"
+                      },
+                      "10.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.difficulty.success",
+                    "with": [
+                      {
+                        "translate": "options.difficulty.peaceful"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamerule.set",
+                    "with": [
+                      "spawn_mobs",
+                      "false"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.fill.success",
+                    "with": [
+                      119
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "selbravoprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selbravoprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            426128409,
+                            -1330563767,
+                            -1718924427,
+                            1428416547
+                          ],
+                          "name": "selbravoprobe"
+                        },
+                        "insertion": "selbravoprobe"
+                      },
+                      {
+                        "translate": "gameMode.creative"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.advancement.task",
+                "with": [
+                  {
+                    "text": "selbravoprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selbravoprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        426128409,
+                        -1330563767,
+                        -1718924427,
+                        1428416547
+                      ],
+                      "name": "selbravoprobe"
+                    },
+                    "insertion": "selbravoprobe"
+                  },
+                  {
+                    "translate": "chat.square_brackets",
+                    "with": [
+                      {
+                        "translate": "advancements.story.enter_the_nether.title",
+                        "hover_event": {
+                          "action": "show_text",
+                          "value": {
+                            "translate": "advancements.story.enter_the_nether.title",
+                            "extra": [
+                              "\n",
+                              {
+                                "translate": "advancements.story.enter_the_nether.description"
+                              }
+                            ],
+                            "color": "green"
+                          }
+                        }
+                      }
+                    ],
+                    "color": "green"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "selbravoprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selbravoprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            426128409,
+                            -1330563767,
+                            -1718924427,
+                            1428416547
+                          ],
+                          "name": "selbravoprobe"
+                        },
+                        "insertion": "selbravoprobe"
+                      },
+                      "0.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      },
+                      "0.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "selcharlieprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selcharlieprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -866970936,
+                            -999672937,
+                            -1127941690,
+                            689590422
+                          ],
+                          "name": "selcharlieprobe"
+                        },
+                        "insertion": "selcharlieprobe"
+                      },
+                      "10.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selcharlieprobe",
+              "text": {
+                "translate": "chat.type.advancement.task",
+                "with": [
+                  {
+                    "text": "selbravoprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selbravoprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        426128409,
+                        -1330563767,
+                        -1718924427,
+                        1428416547
+                      ],
+                      "name": "selbravoprobe"
+                    },
+                    "insertion": "selbravoprobe"
+                  },
+                  {
+                    "translate": "chat.square_brackets",
+                    "with": [
+                      {
+                        "translate": "advancements.story.enter_the_nether.title",
+                        "hover_event": {
+                          "action": "show_text",
+                          "value": {
+                            "translate": "advancements.story.enter_the_nether.title",
+                            "extra": [
+                              "\n",
+                              {
+                                "translate": "advancements.story.enter_the_nether.description"
+                              }
+                            ],
+                            "color": "green"
+                          }
+                        }
+                      }
+                    ],
+                    "color": "green"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "selbravoprobe",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 2,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        },
+        {
+          "client": "selbravoprobe",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "selbravoprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "selcharlieprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        }
+      ]
+    },
+    {
+      "id": "settle",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "prepare-nether",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 186 block(s)",
+            "Successfully filled 119 block(s)"
+          ],
+          "chat": [
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.fill.success",
+                    "with": [
+                      186
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.fill.success",
+                    "with": [
+                      119
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.fill.success",
+                    "with": [
+                      186
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.fill.success",
+                    "with": [
+                      119
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "limited-distance",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                2
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "limited-x",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                2
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "limited-y",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                2
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "limited-z",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                2
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "limited-dx",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                1
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "limited-dy",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                1
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "limited-dz",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                1
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "limited-entities",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                2
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "every-all",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                3
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "every-sort",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                3
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "every-limit",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                3
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "every-gamemode",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                1
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "every-entities",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                3
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "every-p",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                1
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "every-n",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                1
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "every-r",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                3
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "every-name",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                1
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "every-uuid",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.execute.conditional.pass_count",
+              "with": [
+                1
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "players-name-case",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.give.success.single",
+              "with": [
+                1,
+                {
+                  "translate": "chat.square_brackets",
+                  "with": [
+                    {
+                      "text": "",
+                      "extra": [
+                        {
+                          "translate": "block.minecraft.stone"
+                        }
+                      ]
+                    }
+                  ],
+                  "color": "white",
+                  "hover_event": {
+                    "action": "show_item",
+                    "id": "minecraft:stone"
+                  }
+                },
+                {
+                  "text": "selbravoprobe",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell selbravoprobe "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      426128409,
+                      -1330563767,
+                      -1718924427,
+                      1428416547
+                    ],
+                    "name": "selbravoprobe"
+                  },
+                  "insertion": "selbravoprobe"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "selalphaprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selalphaprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        114646754,
+                        -1856815121,
+                        -1547400588,
+                        -112074844
+                      ],
+                      "name": "selalphaprobe"
+                    },
+                    "insertion": "selalphaprobe"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      {
+                        "text": "selbravoprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selbravoprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            426128409,
+                            -1330563767,
+                            -1718924427,
+                            1428416547
+                          ],
+                          "name": "selbravoprobe"
+                        },
+                        "insertion": "selbravoprobe"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "selbravoprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 4,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "players-uuid",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.player.entities"
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    {
+                      "text": "give 19663419-b0b1-3549-998b-4b755523e823 minecraft:stone",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/give 19663419-b0b1-3549-998b-4b755523e823 minecraft:stone"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "players-self-type-fails",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.entity.notfound.player"
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "players-self-type-passes",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.give.success.single",
+              "with": [
+                1,
+                {
+                  "translate": "chat.square_brackets",
+                  "with": [
+                    {
+                      "text": "",
+                      "extra": [
+                        {
+                          "translate": "block.minecraft.stone"
+                        }
+                      ]
+                    }
+                  ],
+                  "color": "white",
+                  "hover_event": {
+                    "action": "show_item",
+                    "id": "minecraft:stone"
+                  }
+                },
+                {
+                  "text": "selalphaprobe",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell selalphaprobe "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      114646754,
+                      -1856815121,
+                      -1547400588,
+                      -112074844
+                    ],
+                    "name": "selalphaprobe"
+                  },
+                  "insertion": "selalphaprobe"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "selalphaprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selalphaprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        114646754,
+                        -1856815121,
+                        -1547400588,
+                        -112074844
+                      ],
+                      "name": "selalphaprobe"
+                    },
+                    "insertion": "selalphaprobe"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "order.setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Teleported selbravoprobe to 5.500000, 100.000000, 0.500000",
+            "Removed 2 item(s) from 2 players"
+          ],
+          "chat": [
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "selbravoprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selbravoprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            426128409,
+                            -1330563767,
+                            -1718924427,
+                            1428416547
+                          ],
+                          "name": "selbravoprobe"
+                        },
+                        "insertion": "selbravoprobe"
+                      },
+                      "5.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.multiple",
+                    "with": [
+                      2,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "selbravoprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selbravoprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            426128409,
+                            -1330563767,
+                            -1718924427,
+                            1428416547
+                          ],
+                          "name": "selbravoprobe"
+                        },
+                        "insertion": "selbravoprobe"
+                      },
+                      "5.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.multiple",
+                    "with": [
+                      2,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "selcharlieprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "selbravoprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 5,
+          "slot": 36,
+          "stack": null
+        },
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 4,
+          "slot": 36,
+          "stack": null
+        },
+        {
+          "client": "selbravoprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 6,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 5,
+          "slot": 0,
+          "stack": null
+        }
+      ]
+    },
+    {
+      "id": "order-nearest",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "selalphaprobe",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell selalphaprobe "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      114646754,
+                      -1856815121,
+                      -1547400588,
+                      -112074844
+                    ],
+                    "name": "selalphaprobe"
+                  },
+                  "insertion": "selalphaprobe"
+                },
+                {
+                  "text": ", ",
+                  "color": "gray"
+                },
+                {
+                  "text": "selbravoprobe",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell selbravoprobe "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      426128409,
+                      -1330563767,
+                      -1718924427,
+                      1428416547
+                    ],
+                    "name": "selbravoprobe"
+                  },
+                  "insertion": "selbravoprobe"
+                },
+                {
+                  "text": ", ",
+                  "color": "gray"
+                },
+                {
+                  "text": "selcharlieprobe",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell selcharlieprobe "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -866970936,
+                      -999672937,
+                      -1127941690,
+                      689590422
+                    ],
+                    "name": "selcharlieprobe"
+                  },
+                  "insertion": "selcharlieprobe"
+                }
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "order-furthest",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "selcharlieprobe",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell selcharlieprobe "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -866970936,
+                      -999672937,
+                      -1127941690,
+                      689590422
+                    ],
+                    "name": "selcharlieprobe"
+                  },
+                  "insertion": "selcharlieprobe"
+                },
+                {
+                  "text": ", ",
+                  "color": "gray"
+                },
+                {
+                  "text": "selbravoprobe",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell selbravoprobe "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      426128409,
+                      -1330563767,
+                      -1718924427,
+                      1428416547
+                    ],
+                    "name": "selbravoprobe"
+                  },
+                  "insertion": "selbravoprobe"
+                },
+                {
+                  "text": ", ",
+                  "color": "gray"
+                },
+                {
+                  "text": "selalphaprobe",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell selalphaprobe "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      114646754,
+                      -1856815121,
+                      -1547400588,
+                      -112074844
+                    ],
+                    "name": "selalphaprobe"
+                  },
+                  "insertion": "selalphaprobe"
+                }
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "order-nearest-limit",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "selalphaprobe",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell selalphaprobe "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      114646754,
+                      -1856815121,
+                      -1547400588,
+                      -112074844
+                    ],
+                    "name": "selalphaprobe"
+                  },
+                  "insertion": "selalphaprobe"
+                },
+                {
+                  "text": ", ",
+                  "color": "gray"
+                },
+                {
+                  "text": "selbravoprobe",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell selbravoprobe "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      426128409,
+                      -1330563767,
+                      -1718924427,
+                      1428416547
+                    ],
+                    "name": "selbravoprobe"
+                  },
+                  "insertion": "selbravoprobe"
+                }
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "order-limited",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "selcharlieprobe",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell selcharlieprobe "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -866970936,
+                      -999672937,
+                      -1127941690,
+                      689590422
+                    ],
+                    "name": "selcharlieprobe"
+                  },
+                  "insertion": "selcharlieprobe"
+                },
+                {
+                  "text": ", ",
+                  "color": "gray"
+                },
+                {
+                  "text": "selalphaprobe",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell selalphaprobe "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      114646754,
+                      -1856815121,
+                      -1547400588,
+                      -112074844
+                    ],
+                    "name": "selalphaprobe"
+                  },
+                  "insertion": "selalphaprobe"
+                }
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "order-p",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "selbravoprobe",
+              "click_event": {
+                "action": "suggest_command",
+                "command": "/tell selbravoprobe "
+              },
+              "hover_event": {
+                "action": "show_entity",
+                "id": "minecraft:player",
+                "uuid": [
+                  426128409,
+                  -1330563767,
+                  -1718924427,
+                  1428416547
+                ],
+                "name": "selbravoprobe"
+              },
+              "insertion": "selbravoprobe"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "sync-one-tick",
+      "observed": {
+        "console": {
+          "output": [
+            "Gave 1 [Stone] to selalphaprobe",
+            "Gave 1 [Stone] to selalphaprobe",
+            "Gave 1 [Stone] to selalphaprobe"
+          ],
+          "chat": [
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "selalphaprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selalphaprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        114646754,
+                        -1856815121,
+                        -1547400588,
+                        -112074844
+                      ],
+                      "name": "selalphaprobe"
+                    },
+                    "insertion": "selalphaprobe"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "selbravoprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selbravoprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        426128409,
+                        -1330563767,
+                        -1718924427,
+                        1428416547
+                      ],
+                      "name": "selbravoprobe"
+                    },
+                    "insertion": "selbravoprobe"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "selcharlieprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selcharlieprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -866970936,
+                        -999672937,
+                        -1127941690,
+                        689590422
+                      ],
+                      "name": "selcharlieprobe"
+                    },
+                    "insertion": "selcharlieprobe"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "selalphaprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selalphaprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        114646754,
+                        -1856815121,
+                        -1547400588,
+                        -112074844
+                      ],
+                      "name": "selalphaprobe"
+                    },
+                    "insertion": "selalphaprobe"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "selbravoprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selbravoprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        426128409,
+                        -1330563767,
+                        -1718924427,
+                        1428416547
+                      ],
+                      "name": "selbravoprobe"
+                    },
+                    "insertion": "selbravoprobe"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "selcharlieprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selcharlieprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -866970936,
+                        -999672937,
+                        -1127941690,
+                        689590422
+                      ],
+                      "name": "selcharlieprobe"
+                    },
+                    "insertion": "selcharlieprobe"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 6,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 7,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 2,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 8,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 3,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "sync-click-match",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "sync-click-mismatch",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 9,
+          "slot": 37,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 3,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "selalphaprobe",
+          "kind": "set_cursor_item",
+          "stack": null
+        }
+      ]
+    },
+    {
+      "id": "sync-click-stale",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 10,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": {
+            "item": "minecraft:stone",
+            "count": 3,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "sync-spectator.setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Set selalphaprobe's game mode to Spectator Mode"
+          ],
+          "chat": [
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.spectator"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      },
+                      {
+                        "translate": "gameMode.spectator"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      },
+                      {
+                        "translate": "gameMode.spectator"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "sync-click-spectator",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 11,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": {
+            "item": "minecraft:stone",
+            "count": 3,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "sync-dimension",
+      "observed": {
+        "console": {
+          "output": [
+            "Set selalphaprobe's game mode to Survival Mode",
+            "selalphaprobe has made the advancement [We Need to Go Deeper]",
+            "Teleported selalphaprobe to 0.500000, 100.000000, 0.500000"
+          ],
+          "chat": [
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.survival"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      },
+                      {
+                        "translate": "gameMode.survival"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.advancement.task",
+                "with": [
+                  {
+                    "text": "selalphaprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selalphaprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        114646754,
+                        -1856815121,
+                        -1547400588,
+                        -112074844
+                      ],
+                      "name": "selalphaprobe"
+                    },
+                    "insertion": "selalphaprobe"
+                  },
+                  {
+                    "translate": "chat.square_brackets",
+                    "with": [
+                      {
+                        "translate": "advancements.story.enter_the_nether.title",
+                        "hover_event": {
+                          "action": "show_text",
+                          "value": {
+                            "translate": "advancements.story.enter_the_nether.title",
+                            "extra": [
+                              "\n",
+                              {
+                                "translate": "advancements.story.enter_the_nether.description"
+                              }
+                            ],
+                            "color": "green"
+                          }
+                        }
+                      }
+                    ],
+                    "color": "green"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      },
+                      "0.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      },
+                      {
+                        "translate": "gameMode.survival"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.advancement.task",
+                "with": [
+                  {
+                    "text": "selalphaprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selalphaprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        114646754,
+                        -1856815121,
+                        -1547400588,
+                        -112074844
+                      ],
+                      "name": "selalphaprobe"
+                    },
+                    "insertion": "selalphaprobe"
+                  },
+                  {
+                    "translate": "chat.square_brackets",
+                    "with": [
+                      {
+                        "translate": "advancements.story.enter_the_nether.title",
+                        "hover_event": {
+                          "action": "show_text",
+                          "value": {
+                            "translate": "advancements.story.enter_the_nether.title",
+                            "extra": [
+                              "\n",
+                              {
+                                "translate": "advancements.story.enter_the_nether.description"
+                              }
+                            ],
+                            "color": "green"
+                          }
+                        }
+                      }
+                    ],
+                    "color": "green"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      },
+                      "0.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selcharlieprobe",
+              "text": {
+                "translate": "chat.type.advancement.task",
+                "with": [
+                  {
+                    "text": "selalphaprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selalphaprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        114646754,
+                        -1856815121,
+                        -1547400588,
+                        -112074844
+                      ],
+                      "name": "selalphaprobe"
+                    },
+                    "insertion": "selalphaprobe"
+                  },
+                  {
+                    "translate": "chat.square_brackets",
+                    "with": [
+                      {
+                        "translate": "advancements.story.enter_the_nether.title",
+                        "hover_event": {
+                          "action": "show_text",
+                          "value": {
+                            "translate": "advancements.story.enter_the_nether.title",
+                            "extra": [
+                              "\n",
+                              {
+                                "translate": "advancements.story.enter_the_nether.description"
+                              }
+                            ],
+                            "color": "green"
+                          }
+                        }
+                      }
+                    ],
+                    "color": "green"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "selalphaprobe",
+          "kind": "set_player_inventory",
+          "slot": 0,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 3,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 12,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            {
+              "item": "minecraft:stone",
+              "count": 3,
+              "components": {
+                "added": [],
+                "removed": []
+              }
+            },
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        },
+        {
+          "client": "selalphaprobe",
+          "kind": "set_held_slot",
+          "slot": 0
+        }
+      ]
+    },
+    {
+      "id": "feedback-on",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.give.success.single",
+              "with": [
+                1,
+                {
+                  "translate": "chat.square_brackets",
+                  "with": [
+                    {
+                      "text": "",
+                      "extra": [
+                        {
+                          "translate": "block.minecraft.dirt"
+                        }
+                      ]
+                    }
+                  ],
+                  "color": "white",
+                  "hover_event": {
+                    "action": "show_item",
+                    "id": "minecraft:dirt"
+                  }
+                },
+                {
+                  "text": "selalphaprobe",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell selalphaprobe "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      114646754,
+                      -1856815121,
+                      -1547400588,
+                      -112074844
+                    ],
+                    "name": "selalphaprobe"
+                  },
+                  "insertion": "selalphaprobe"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "selalphaprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selalphaprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        114646754,
+                        -1856815121,
+                        -1547400588,
+                        -112074844
+                      ],
+                      "name": "selalphaprobe"
+                    },
+                    "insertion": "selalphaprobe"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt"
+                        }
+                      },
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 13,
+          "slot": 37,
+          "stack": {
+            "item": "minecraft:dirt",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "feedback-off.setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Game rule send_command_feedback is now set to false"
+          ]
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "feedback-off",
+      "observed": {
+        "command": {
+          "replies": [],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 14,
+          "slot": 38,
+          "stack": {
+            "item": "minecraft:granite",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "log-off.setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Game rule send_command_feedback is now set to true",
+            "Game rule log_admin_commands is now set to false"
+          ],
+          "chat": [
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamerule.set",
+                    "with": [
+                      "send_command_feedback",
+                      "true"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamerule.set",
+                    "with": [
+                      "log_admin_commands",
+                      "false"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamerule.set",
+                    "with": [
+                      "send_command_feedback",
+                      "true"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamerule.set",
+                    "with": [
+                      "log_admin_commands",
+                      "false"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "log-off",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.give.success.single",
+              "with": [
+                1,
+                {
+                  "translate": "chat.square_brackets",
+                  "with": [
+                    {
+                      "text": "",
+                      "extra": [
+                        {
+                          "translate": "block.minecraft.andesite"
+                        }
+                      ]
+                    }
+                  ],
+                  "color": "white",
+                  "hover_event": {
+                    "action": "show_item",
+                    "id": "minecraft:andesite"
+                  }
+                },
+                {
+                  "text": "selalphaprobe",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell selalphaprobe "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      114646754,
+                      -1856815121,
+                      -1547400588,
+                      -112074844
+                    ],
+                    "name": "selalphaprobe"
+                  },
+                  "insertion": "selalphaprobe"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "selalphaprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selalphaprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        114646754,
+                        -1856815121,
+                        -1547400588,
+                        -112074844
+                      ],
+                      "name": "selalphaprobe"
+                    },
+                    "insertion": "selalphaprobe"
+                  },
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.andesite"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:andesite"
+                        }
+                      },
+                      {
+                        "text": "selalphaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell selalphaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            114646754,
+                            -1856815121,
+                            -1547400588,
+                            -112074844
+                          ],
+                          "name": "selalphaprobe"
+                        },
+                        "insertion": "selalphaprobe"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 15,
+          "slot": 39,
+          "stack": {
+            "item": "minecraft:andesite",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "error-no-position",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.entity.notfound.player"
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    },
+    {
+      "id": "sync-tick-pickup",
+      "observed": {
+        "console": {
+          "output": [
+            "Summoned new Cobblestone",
+            "Summoned new Cobblestone"
+          ],
+          "chat": [
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "selalphaprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selalphaprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        114646754,
+                        -1856815121,
+                        -1547400588,
+                        -112074844
+                      ],
+                      "name": "selalphaprobe"
+                    },
+                    "insertion": "selalphaprobe"
+                  },
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "block.minecraft.cobblestone",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:item",
+                          "uuid": [
+                            -230975723,
+                            161104454,
+                            -2118993950,
+                            1811928718
+                          ],
+                          "name": {
+                            "translate": "block.minecraft.cobblestone"
+                          }
+                        },
+                        "insertion": "f23b9715-099a-4246-81b2-b7e26bffd68e"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "selbravoprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selbravoprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        426128409,
+                        -1330563767,
+                        -1718924427,
+                        1428416547
+                      ],
+                      "name": "selbravoprobe"
+                    },
+                    "insertion": "selbravoprobe"
+                  },
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "block.minecraft.cobblestone",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:item",
+                          "uuid": [
+                            -1985548380,
+                            -2091499074,
+                            -1596410331,
+                            1123323651
+                          ],
+                          "name": {
+                            "translate": "block.minecraft.cobblestone"
+                          }
+                        },
+                        "insertion": "89a6efa4-8356-41be-a0d8-b62542f48f03"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selalphaprobe",
+              "text": {
+                "translate": "chat.type.advancement.task",
+                "with": [
+                  {
+                    "text": "selalphaprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selalphaprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        114646754,
+                        -1856815121,
+                        -1547400588,
+                        -112074844
+                      ],
+                      "name": "selalphaprobe"
+                    },
+                    "insertion": "selalphaprobe"
+                  },
+                  {
+                    "translate": "chat.square_brackets",
+                    "with": [
+                      {
+                        "translate": "advancements.story.mine_stone.title",
+                        "hover_event": {
+                          "action": "show_text",
+                          "value": {
+                            "translate": "advancements.story.mine_stone.title",
+                            "extra": [
+                              "\n",
+                              {
+                                "translate": "advancements.story.mine_stone.description"
+                              }
+                            ],
+                            "color": "green"
+                          }
+                        }
+                      }
+                    ],
+                    "color": "green"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "selalphaprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selalphaprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        114646754,
+                        -1856815121,
+                        -1547400588,
+                        -112074844
+                      ],
+                      "name": "selalphaprobe"
+                    },
+                    "insertion": "selalphaprobe"
+                  },
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "block.minecraft.cobblestone",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:item",
+                          "uuid": [
+                            -230975723,
+                            161104454,
+                            -2118993950,
+                            1811928718
+                          ],
+                          "name": {
+                            "translate": "block.minecraft.cobblestone"
+                          }
+                        },
+                        "insertion": "f23b9715-099a-4246-81b2-b7e26bffd68e"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "selbravoprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selbravoprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        426128409,
+                        -1330563767,
+                        -1718924427,
+                        1428416547
+                      ],
+                      "name": "selbravoprobe"
+                    },
+                    "insertion": "selbravoprobe"
+                  },
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "block.minecraft.cobblestone",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:item",
+                          "uuid": [
+                            -1985548380,
+                            -2091499074,
+                            -1596410331,
+                            1123323651
+                          ],
+                          "name": {
+                            "translate": "block.minecraft.cobblestone"
+                          }
+                        },
+                        "insertion": "89a6efa4-8356-41be-a0d8-b62542f48f03"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "selbravoprobe",
+              "text": {
+                "translate": "chat.type.advancement.task",
+                "with": [
+                  {
+                    "text": "selalphaprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selalphaprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        114646754,
+                        -1856815121,
+                        -1547400588,
+                        -112074844
+                      ],
+                      "name": "selalphaprobe"
+                    },
+                    "insertion": "selalphaprobe"
+                  },
+                  {
+                    "translate": "chat.square_brackets",
+                    "with": [
+                      {
+                        "translate": "advancements.story.mine_stone.title",
+                        "hover_event": {
+                          "action": "show_text",
+                          "value": {
+                            "translate": "advancements.story.mine_stone.title",
+                            "extra": [
+                              "\n",
+                              {
+                                "translate": "advancements.story.mine_stone.description"
+                              }
+                            ],
+                            "color": "green"
+                          }
+                        }
+                      }
+                    ],
+                    "color": "green"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "selcharlieprobe",
+              "text": {
+                "translate": "chat.type.advancement.task",
+                "with": [
+                  {
+                    "text": "selalphaprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell selalphaprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        114646754,
+                        -1856815121,
+                        -1547400588,
+                        -112074844
+                      ],
+                      "name": "selalphaprobe"
+                    },
+                    "insertion": "selalphaprobe"
+                  },
+                  {
+                    "translate": "chat.square_brackets",
+                    "with": [
+                      {
+                        "translate": "advancements.story.mine_stone.title",
+                        "hover_event": {
+                          "action": "show_text",
+                          "value": {
+                            "translate": "advancements.story.mine_stone.title",
+                            "extra": [
+                              "\n",
+                              {
+                                "translate": "advancements.story.mine_stone.description"
+                              }
+                            ],
+                            "color": "green"
+                          }
+                        }
+                      }
+                    ],
+                    "color": "green"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 16,
+          "slot": 40,
+          "stack": {
+            "item": "minecraft:cobblestone",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 17,
+          "slot": 40,
+          "stack": {
+            "item": "minecraft:cobblestone",
+            "count": 2,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "sync-tick-pickup.wait",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": []
+    }
+  ]
+}

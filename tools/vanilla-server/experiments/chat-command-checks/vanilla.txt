@@ -1,0 +1,8 @@
+auto 20
+0 none 0 0
+chat 200 hi
+chat 260 /say from vanilla
+chat 320 /me waves
+chat 380 /msg ChatChecker hello
+chat 440 /execute as @s run say via execute
+3600 leave

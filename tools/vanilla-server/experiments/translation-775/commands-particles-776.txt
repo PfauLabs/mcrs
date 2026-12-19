@@ -1,0 +1,16 @@
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+WAIT 3
+JOIN
+tp Bot 0.5 101 0.5 180 0
+WAIT 2
+particle minecraft:sulfur_bubbles 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:noxious_gas 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:noxious_gas_cloud 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:geyser{water_blocks:3} 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:geyser_plume{water_blocks:5} 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:geyser_base{water_blocks:7,burst_impulse_base:1.5} 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:geyser_poof{water_blocks:9,burst_impulse_base:2.5} 0.5 102 -1.5 0 0 0 0 1 force
+particle minecraft:sulfur_cube_goo 0.5 102 -1.5 0 0 0 0 1 force
+WAIT 3

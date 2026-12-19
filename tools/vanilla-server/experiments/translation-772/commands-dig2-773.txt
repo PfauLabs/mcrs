@@ -1,0 +1,11 @@
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+setworldspawn 0 101 0
+setblock 2 101 0 minecraft:copper_chest
+setblock 0 101 2 minecraft:copper_golem_statue
+setblock 2 101 2 minecraft:oak_shelf
+JOIN
+gamemode survival Bot
+tp Bot 0.5 101 0.5
+WAIT 34
