@@ -34,6 +34,7 @@ use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_tick::RestState;
@@ -404,4 +405,51 @@ fn a_write_to_a_held_entity_at_rest_wakes_it_after_the_release() {
         body(&app, block).position.y > 0.0,
         "the write survives the hold and lifts the block"
     );
+}
+
+#[derive(Clone, Copy, Debug)]
+enum IdOrder {
+    BeforeBody,
+    AfterBody,
+}
+
+#[test]
+fn a_body_without_an_age_steps_whichever_order_its_id_and_body_come_in() {
+    for order in [IdOrder::BeforeBody, IdOrder::AfterBody] {
+        let mut app = app(|blocks| blocks.stone);
+        let start = DVec3::new(0.5, 3.0, 0.5);
+        let world = app.world_mut();
+        let entity = world
+            .spawn((
+                EntityUuid::from_u128(7),
+                MotionKind(MotionRow::falling_block()),
+            ))
+            .id();
+        let numbered = MotionId(EntityId(900));
+        let body = BodyStart::other(BodyState {
+            position: start,
+            ..BodyState::default()
+        });
+        if matches!(order, IdOrder::BeforeBody) {
+            world.entity_mut(entity).insert(numbered);
+        }
+        spawn_body(world.commands().entity(entity), body);
+        world.flush();
+        if matches!(order, IdOrder::AfterBody) {
+            world.entity_mut(entity).insert(numbered);
+        }
+
+        for _ in 0..5 {
+            tick(&mut app);
+        }
+
+        let world = app.world();
+        assert!(world.get::<MotionHold>(entity).is_none(), "{order:?}: held");
+        assert!(world.get::<Age>(entity).is_some(), "{order:?}: no age");
+        assert!(body_y(&app, entity) < start.y, "{order:?}: it did not fall");
+    }
+}
+
+fn body_y(app: &App, entity: Entity) -> f64 {
+    body(app, entity).position.y
 }
