@@ -9,6 +9,7 @@ use crate::native::{
 };
 use crate::schedule::WORKERS;
 use crate::{Directory, Progress, RELEASE, Release, VanillaDataError, lock, verify};
+use mcrs_minecraft_lang::{EN_US, Language};
 
 const DATA: &str = "data/minecraft/";
 const VERSION: &str = "version.json";
@@ -60,6 +61,18 @@ fn cache_dir() -> Option<PathBuf> {
         .filter(|dir| dir.is_absolute())
         .or_else(|| home().map(|home| home.join(".cache")))
         .map(|dir| dir.join("mcrs"));
+}
+
+pub fn english(jar: &ClientJar, progress: &Progress) -> Result<Language, VanillaDataError> {
+    let bytes = jar_bytes(jar, progress)?;
+    let name = format!("assets/{EN_US}");
+    let files = Directory::of(&bytes)
+        .and_then(|directory| directory.read(&bytes, |entry| entry == name))
+        .map_err(VanillaDataError::MalformedJar)?;
+    let Some((_, json)) = files.into_iter().next() else {
+        return Err(VanillaDataError::NoEntry { name });
+    };
+    Language::from_json(&json).map_err(|source| VanillaDataError::MalformedEntry { name, source })
 }
 
 fn jar_bytes(jar: &ClientJar, progress: &Progress) -> Result<Vec<u8>, VanillaDataError> {

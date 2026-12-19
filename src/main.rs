@@ -13,7 +13,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::{Res, ResMut};
 use bevy_log::{Level, LogPlugin, tracing_subscriber};
-use mcrs_minecraft_client_jar::{Directory, Progress, RELEASE, candidates, locate};
+use mcrs_minecraft_client_jar::{ClientJar, Progress};
 use mcrs_minecraft_console::{ConsolePlugin, log_console_answers};
 use mcrs_minecraft_engine_access::{BANLIST_FILE, BanList, WHITELIST_FILE, Whitelist};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
@@ -21,7 +21,7 @@ use mcrs_minecraft_engine_login::ShutdownRequest;
 use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThreshold};
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
-use mcrs_minecraft_lang::{EN_US, Language};
+use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_network_server::{EmptyForwardingSecret, ForwardingSecret};
 use mcrs_minecraft_protocol_translation::Selector;
 use mcrs_minecraft_random::zoom::obfuscate_seed;
@@ -241,25 +241,12 @@ fn selector(settings: &ServerSettings, world: Option<&Path>) -> Selector {
 }
 
 fn english() -> Language {
-    let Some(jar) = locate(&candidates(), &RELEASE.jar, &Progress::default()) else {
-        bevy_log::warn!("no client jar; the console writes translation keys, not English");
-        return Language::default();
-    };
-    let path = format!("assets/{EN_US}");
-    let read = Directory::of(&jar)
-        .and_then(|directory| directory.read(&jar, |name| name == path))
-        .map_err(|error| error.to_string())
-        .and_then(|files| {
-            let (_, bytes) = files
-                .into_iter()
-                .next()
-                .ok_or_else(|| format!("the client jar holds no {path}"))?;
-            Language::from_json(&bytes).map_err(|error| error.to_string())
-        });
-    read.unwrap_or_else(|error| {
-        bevy_log::warn!(%error, "the console writes translation keys, not English");
-        Language::default()
-    })
+    mcrs_minecraft_client_jar::english(&ClientJar::Installed, &Progress::default()).unwrap_or_else(
+        |error| {
+            bevy_log::warn!(%error, "the console writes translation keys, not English");
+            Language::default()
+        },
+    )
 }
 
 fn log_filter(rust_log: Option<&str>) -> String {
