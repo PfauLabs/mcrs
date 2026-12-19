@@ -322,9 +322,141 @@ The agent built step 5 with these additions.
 29. **Tests.** The property test compares the field editor with a sequential model of the edits.
     The stack test of 776 asserts again that a missing mapping truncates the record.
 
+## Amendment 2
+
+The hops 773 and 772 remove a component entry after the walk translates its value
+(TR772-ITEM-002, TR773-ITEM-003, TR772-ITEM-005). They also map the keys of saved NBT by field
+(TR772-ITEM-004, TR772-ITEM-005, TR772-TXT-002). The code of Amendment 1 cannot do either. The
+agent proposes points 30 to 49. The maintainer has not decided them.
+
+### Removal of a component entry
+
+30. **Hook.** `WireSink::walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError>`
+    has a default body that returns `Patch::Keep`. `WireCheck::patch` calls it once for each entry
+    of a patch. It calls it after the walk of a value, and after `component` keeps a removal.
+    `keyed_map` does not call it, so a component map of a predicate or a container keeps each entry.
+31. **Entry.** `PatchEntry` holds `section`, `item`, `component`, `id` and `end`. `section` is
+    `Section::Values` or `Section::Removals`. `id` is the `Token` of the type id. The entry field is
+    `id.at` to `end`, and the value field is `id.rest` to `end`.
+32. **Item.** `ShapeTable::patch` and `WireCheck::patch` take the source item id of the stack.
+    `stack` and `wire_stack` give the item id that they read. A nested stack gives its own item id,
+    so a sink keeps no stack of items.
+33. **Count.** When `walked` returns `Patch::Drop`, the walk leaves the entry out of the kept count.
+    The `recount` of the patch then writes the new count. The walk does not call `cut` for this
+    entry, because the sink removes the entry itself (point 35).
+34. **Collapse.** `Editor::collapse(field) -> Result<&[u8], TranslateError>` replaces a field with
+    its output. It takes the run of edits at the end of the edit list that lie inside the field. The
+    ends of the field are inside. It applies the run into the replacement buffer, removes the run
+    from the list, and adds one replacement of the field. It returns the bytes that it wrote. When
+    the run is empty, it returns the bytes of the field and adds no edit. A check in the run gives
+    `Internal`. An earlier edit that overlaps the field also gives `Internal`. The stack rules of
+    772 to 776 add their check of the whole stack after the walk, so no run holds that check.
+35. **Removal.** A sink removes an entry in two steps. It collapses the value field, and then it
+    removes the entry field. The removal absorbs the replacement by content, because the type id
+    has at least one byte. So an edit of a value never stays after the removal of its entry.
+36. **Base of a sub-editor.** The sub-editor of `replace_source` records the index of its first
+    edit. `collapse` never takes an edit below that index. So a run never takes an edit of the
+    outer rule.
+37. **Type id.** A sink that removes entries in `walked` replaces the type id in `walked`, not in
+    `component`. A unit value has an empty value field, so a removal of the entry and a replacement
+    of the type id are equal fields that do not absorb each other. The sinks of 774 to 777 remove no
+    entry in `walked`, so they keep the replacement in `component`. Hop 772 deletes
+    `Splice::component` and `Splice::dropped`. Its typed walk of the up direction removes an entry
+    in `walked`.
+
+### Item defaults of the target
+
+38. **Tables.** The step `translation-remap` of `mcrs_minecraft_update` writes two tables into
+    `generated/tables.rs` of the hops 773 and 772. `ITEM_DEFAULTS` is a slice of
+    `ItemDefault { item, component, value }`, sorted by `item` and then `component`. `item` is the
+    source item id, `component` is the target type id, and `value` indexes `DEFAULT_VALUES`.
+    `DEFAULT_VALUES` holds each distinct default once, as target wire bytes. The source item comes
+    from the join, the rename and the substitute of `default_patches`.
+39. **Generator.** The generator reads each default of `item_defaults.json` with `SavedSeed` and
+    the target shape table. It writes the wire bytes with `write_wire`. Its `NameLookup` reads the
+    registries of the reports and the tag names of the defaults file. So `mcrs_minecraft_update`
+    depends on `mcrs_minecraft_item_shape` and `mcrs_minecraft_item_shape_codec`. `ItemDefault`
+    and its lookup live in the core, beside `ComponentDefaults`.
+40. **Equality.** `ValueRef::wire(table, component, bytes)` views a value in wire form. Text and
+    saved NBT are network NBT. `same_nbt` compares them as trees with no decode. It ignores the
+    key order and compares a number with its tag type. A tag of an entry set compares by name. A
+    position compares as one long. Each other kind compares as in the value form.
+    `ValueView::same_saved` compares the two views. The view needs no `NameLookup`.
+41. **Order of the down hop.** `walked` finds the row of the item and the component first. When a row
+    exists, `walked` collapses the value and compares it with the default. An equal value removes the
+    entry. When no row exists, `walked` does not collapse the value. A removal with no row removes the entry. These removals add to no
+    counter, as step 7 of TR777-GEN-004 says.
+
+### Saved NBT by field
+
+42. **Walk.** `walk_saved(table, node, tag, names, sink) -> Result<(), ShapeError>` in
+    `mcrs_minecraft_item_shape` walks a decoded `NbtTag` by the saved form of `node`. It gives each
+    entry name to `SavedSink::entry`, each text to `SavedSink::text`, and each key of a component
+    map to `SavedSink::component`. The sink can change the tag. The walk skips a key that starts
+    with `!`. The walk reads a choice tag through `names`. `Nbt` and `TypedNbt` are leaves, so the
+    `id` of entity data keeps its key. A wrong tag type, an unknown record key and an unknown key of
+    a map or a choice give an error. Each method of `SavedSink` has a default body.
+43. **Names.** Hop 772 gives one `NameLookup` for 773 and one for 772. Both read the `KEYS` of
+    `registry_ids`. The generator adds `minecraft:consume_effect_type` to `ID_REGISTRIES`.
+44. **Wire hook.** `WireSink::saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError>`
+    has a default body that returns `Ok(())`. An error stops the walk. The walk calls it after it splits the NBT of a `SavedNbt` shape, with the inner node. It
+    also calls it after it splits a partial predicate, with the root of the predicate.
+    `WireCheck` holds the roots of the predicates instead of `predicate_count`.
+45. **Decode.** A sink decodes the NBT only when `split_wire_strings` finds a string that a rule of
+    the hop can change. This scan is a filter, not a decision. The sink replaces the field only when
+    the walk changes the tree. The decode allocates, as `Hovers` and `predicate_keys` do now. The
+    filter keeps the warm path at zero allocations, and `collapse` writes into the replacement
+    buffer.
+46. **Three places.** One walk replaces the value walk `body::keys` in the three places.
+    - The lock (TR772-ITEM-005) walks in `saved`. When the walk fails, `saved` returns `Ok(())` and
+      keeps the start of the NBT field in the sink. The `walked` call whose value field holds that
+      start takes it. It collapses and removes the entry, and counts one in `degraded`. When the
+      stack walk ends and the sink still keeps a start, the rule gives `Untranslatable`. So a failed
+      lock in a predicate or in another map never removes an unrelated entry. The up hop walks over the shapes of 772 and
+      joins by key.
+    - The partial predicate (TR772-ITEM-004) walks in `saved`. `predicate_keys` and its call in
+      `entry` go away. `saved` returns the error, and the rule gives `Untranslatable`.
+    - The hover (TR772-TXT-002, item 2) walks each component of the tree by the root of its key.
+      `Hovers` gives a public entry for a tree. The exceptions for saved entity data and `same_key`
+      in `hover_components` go away.
+
+    `body::keys` stays for the NBT of a block entity in a chunk and for the data of a registry in
+    the configuration. No shape describes them.
+
+### Counters of a removal
+
+47. **No new counter.** The caller binds the counter of a stack walk by direction. The down hop
+    binds `degraded`, and the up hop binds `pruned`. The items of 772 do this now. A bee that the up
+    hop removes counts in `pruned`. No stack walk adds to `dropped`.
+48. **Names.** `Stacks::dropped` becomes `Stacks::counter`. `count_drop` and `count_drops` become
+    `count`.
+49. **One place to count.** Only the method that decides a loss counts it: `component`, `walked`,
+    `value` or a method of `SavedSink`. The `cut` of 772 counts nothing. A removal of
+    TR772-ITEM-002 or TR773-ITEM-003 counts nothing, and a substitute counts nothing. A walk that
+    needs two counters reopens this point.
+
+### Options not taken
+
+- A marker type in `WireSink` that removes by scope. It needs an associated type with no default,
+  or a stack in each sink, which allocates when stacks nest.
+- A comparison in source form against a default mapped up. The substitutes are not injective.
+- Defaults in value form. A lookup of target tag ids at run time needs a target `NameLookup`.
+- A read through `SavedSeed` in the hop. It needs each name of 773 at run time.
+- A walk of saved NBT on `WireNbt` bytes. The hover holds a tree, so it needs a second walker.
+
+### Open questions
+
+1. When the walk of a hover component fails, does the hop keep the partial tree or the source
+   value? The specification gives no rule.
+2. A lock with no form in 772 can be in the exact list of a predicate or inside the components of a
+   lock. TR772-ITEM-005 removes it only from a patch. The agent proposes `Untranslatable`.
+3. The generator reads the historical shapes that it also writes. This RFD does not give the order
+   of the bootstrap.
+
 ## References
 
 - RFD 2: Mission, principles and values.
+- RFD 30: Item components as shapes, with no closed sum of value types.
 - RFD 51: Crate boundaries by capability.
 - RFD 59: Versions and protocol compatibility.
 - RFD 61: One pass-through cursor for the translation rules.
