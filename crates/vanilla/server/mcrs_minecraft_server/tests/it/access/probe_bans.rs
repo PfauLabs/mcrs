@@ -6,13 +6,12 @@ use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop};
 use mcrs_minecraft_engine_shared::{OpList, OpListEntry};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_probe_trace::{Host, KnownDifference, PlayerBan, Scenario, Trace};
+use mcrs_minecraft_probe_trace::{Host, KnownDifference, PlayerBan, Scenario, Trace, differences};
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
-use std::fmt::Write;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -40,77 +39,6 @@ impl Host for EmbeddedHost {
     fn restart_server(&mut self) -> anyhow::Result<()> {
         anyhow::bail!("the embedded server host does not restart the server")
     }
-}
-
-fn differences(
-    scenario: &Scenario,
-    vanilla: &Trace,
-    known: &[KnownDifference],
-    mcrs: &Trace,
-) -> String {
-    let mut text = String::new();
-    for (index, difference) in known.iter().enumerate() {
-        if known[..index]
-            .iter()
-            .any(|earlier| earlier.step.id == difference.step.id)
-        {
-            writeln!(
-                text,
-                "the step {} has two known differences",
-                difference.step.id
-            )
-            .unwrap();
-        }
-        if !scenario
-            .steps
-            .iter()
-            .any(|step| step.id == difference.step.id)
-        {
-            writeln!(
-                text,
-                "the known difference {} names no step of the scenario",
-                difference.step.id
-            )
-            .unwrap();
-        }
-    }
-    if vanilla.version != mcrs.version {
-        writeln!(
-            text,
-            "version\n  vanilla: {:?}\n  mcrs: {:?}",
-            vanilla.version, mcrs.version
-        )
-        .unwrap();
-    }
-    if vanilla.steps.len() != mcrs.steps.len() {
-        writeln!(
-            text,
-            "step count\n  vanilla: {}\n  mcrs: {}",
-            vanilla.steps.len(),
-            mcrs.steps.len()
-        )
-        .unwrap();
-    }
-    for (reference, found) in vanilla.steps.iter().zip(&mcrs.steps) {
-        let listed = known
-            .iter()
-            .find(|difference| difference.step.id == reference.id);
-        let (origin, expected) = match listed {
-            Some(difference) => ("known difference", &difference.step),
-            None => ("vanilla", reference),
-        };
-        let expected_json = serde_json::to_value(expected).unwrap();
-        let found_json = serde_json::to_value(found).unwrap();
-        if expected_json != found_json {
-            writeln!(
-                text,
-                "step {}\n  {origin}: {expected_json}\n  mcrs: {found_json}",
-                reference.id
-            )
-            .unwrap();
-        }
-    }
-    text
 }
 
 #[test]
@@ -187,7 +115,7 @@ fn the_ban_scenario_on_the_embedded_server_matches_the_vanilla_trace() {
     server.join().unwrap();
     fs::remove_dir_all(&directory).ok();
 
-    let differences = differences(&scenario, &vanilla, &known, &mcrs.unwrap());
+    let differences = differences(&scenario, &vanilla, &known, &mcrs.unwrap()).unwrap();
     assert!(
         differences.is_empty(),
         "the embedded server differs from the vanilla trace and the known differences:\n{differences}"
