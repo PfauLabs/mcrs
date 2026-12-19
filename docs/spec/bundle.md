@@ -114,9 +114,9 @@ Provenance: `source_suggested_black_box_confirmed` (BND-E1: `bundle-out-of-range
      sequence has no more stack.
      - The empty stack is accepted. The entry becomes empty.
      - A stack that is not empty is accepted when it fits in a bundle (BND-WGT-003), and
-       `total − old + new` is not larger than 1 and not out of range. Here `old` is the weight
-       of the entry, and `new` is the count of the stack times the weight of one of its items. A
-       result out of range refuses the write (BND-DEV-001).
+       `total − old + new` is not larger than 1. Here `old` is the weight of the entry, and
+       `new` is the count of the stack times the weight of one of its items. When
+       `total − old + new` is out of range, the run has an **overflow** (BND-SLT-003).
      - An accepted write replaces the entry, and total becomes `total − old + new`. A refused
        write keeps the entry, and it still uses its stack.
   3. Only for `replace`, `fill` and `override`: when the entries end, and the sequence has more
@@ -124,9 +124,9 @@ Provenance: `source_suggested_black_box_confirmed` (BND-E1: `bundle-out-of-range
      selected slot. For each attempt:
      1. Skip each empty stack of the sequence. A skipped stack is used. When the rest of the
         sequence has no stack that is not empty, stop.
-     2. When the next stack fits in a bundle, and total plus its weight is not larger than 1 and
-        not out of range, add it as a new entry. The new entry is a changed slot. Add its weight
-        to total. A sum out of range stops the additions (BND-DEV-001).
+     2. When the next stack fits in a bundle, and total plus its weight is not larger than 1, add
+        it as a new entry. The new entry is a changed slot. Add its weight to total. When total
+        plus its weight is out of range, the run has an overflow (BND-SLT-003).
      3. Else stop. The stack is not used.
   4. When at least one write was accepted, normalize the entries (BND-SLT-002).
   5. The new value of the component is the list of entries.
@@ -169,6 +169,25 @@ Confidence: high.
 Provenance: `source_suggested_black_box_confirmed` (BND-E1: `bundle-fill-stone`,
 `bundle-modify-merge`, `bundle-refused-keeps-order`). Kind: semantic. Confidence: high.
 
+### BND-SLT-003: An overflow during a write
+
+- **Behavior:** an overflow of BND-SLT-001, step 2 or step 3.2, stops the run of the command. The
+  command fails with `command.failed` (`commands-packet.md`, CMDP-EXEC-005).
+- **Postconditions:**
+  - The stack of the overflow keeps its bundle contents. No write into that stack stays.
+  - The writes of the same run into other stacks and other targets, before the overflow, stay.
+  - The command sends no success message.
+- **Edge cases:** a chest has, in `container.0`, a bundle with 1 stone of each of the maximum
+  stack sizes 97, 89, 83 and 79. A second chest has the same four stones in `container.0` to
+  `container.3`, and 1 stone with the maximum stack size 73 in `container.4`. A `replace` from
+  `container.*` of the second chest into the entries of `container.0` of the first chest
+  accepts the four writes of step 2. The addition of the fifth stone has an overflow. The
+  bundle keeps its four entries.
+
+Provenance: `source_suggested_black_box_confirmed` (BND-E1: `bundle-out-of-range-total`).
+`source_suggested` for the writes into other stacks and other targets. Kind: semantic.
+Confidence: medium.
+
 ---
 
 ## 4. Experiments
@@ -178,7 +197,7 @@ offline mode.
 
 | Id | Steps | Observed result | Rules |
 |----|-------|-----------------|-------|
-| BND-E1 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/item_effects.json`. The console steps `bundle-*` put bundles with known entries into the hotbar of a player, write into their entries with the command `item`, and read the slot with `data get entity`. The steps `bundle-out-of-range-*` give a bundle whose contents have a weight out of range to a player and to a chest, write into its entries, and read the chest with `data get block`. | The trace `tools/mcrs_minecraft_probe/traces/item_effects.json` has the reply of each write and the entries after it. | BND-WGT-001 to BND-WGT-004, BND-SLT-001, BND-SLT-002, BND-DEV-001 |
+| BND-E1 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/item_effects.json`. The console steps `bundle-*` put bundles with known entries into the hotbar of a player, write into their entries with the command `item`, and read the slot with `data get entity`. The steps `bundle-out-of-range-*` give a bundle whose contents have a weight out of range to a player and to a chest, write into its entries, and read the chest with `data get block`. | The trace `tools/mcrs_minecraft_probe/traces/item_effects.json` has the reply of each write and the entries after it. | BND-WGT-001 to BND-WGT-004, BND-SLT-001 to BND-SLT-003, BND-DEV-001 |
 
 ---
 
@@ -186,18 +205,14 @@ offline mode.
 
 ### BND-DEV-001: A write into contents with a weight out of range
 
-- **Rule**: BND-SLT-001, step 1, step 2 and step 3.2.
+- **Rule**: BND-SLT-001, step 1.
 - **Reference**: when the weight of the old contents is out of range, a write starts from no
-  entry. The old entries are lost, and the written stacks become the new entries. When a sum or
-  a difference of step 2 or step 3 is out of range, the run stops with an unexpected error. The
-  command then fails with `command.failed` (`commands-packet.md`, CMDP-EXEC-005), and the entries
-  keep their old value.
+  entry. The old entries are lost, and the written stacks become the new entries.
 - **Reason**: parity is harmful, because an overflow defect of the reference destroys the
-  entries of a player's bundle, or ends the command with an unexpected error.
+  entries of a player's bundle.
 - **Visible to the client**: yes, in the stack of the slot and in the reply of the command.
 - **Bug reference**: none.
-- **Test**: a differential test does not compare the steps `bundle-out-of-range-write` and
-  `bundle-out-of-range-total` of BND-E1.
+- **Test**: a differential test does not compare the step `bundle-out-of-range-write` of BND-E1.
 
 ## Unresolved
 

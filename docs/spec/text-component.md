@@ -561,7 +561,9 @@ The text of the cause in the argument of an error is of the kind unspecified (TE
 content uses the grammar of an NBT path of `loot-functions.md`, LOOT-MOD-047, with two changes:
 
 1. The empty string is a valid path with no node.
-2. A valid path followed by one `.` is a valid path with the same nodes.
+2. A path with one or more nodes, followed by one `.`, is a valid path with the same nodes.
+
+The string `.` alone is not a valid path, because it has no node before the `.`.
 
 A path with no node selects the tag of the source (`loot-functions.md`, LOOT-MOD-048). A space
 after a node is a character after the parsed part, so it is an error (TXT-SAV-017).
@@ -574,10 +576,11 @@ Examples, with the storage `mcrs:tc` that holds `{v:"x"}`:
 
 - `tellraw @s {nbt:"",storage:"mcrs:tc"}` sends the text form of the whole storage, `{v: "x"}`.
 - `tellraw @s {nbt:"v.",storage:"mcrs:tc"}` sends the text form of `"x"`, as `nbt:"v"` does.
+- `tellraw @s {nbt:".",storage:"mcrs:tc"}` fails with `argument.component.invalid`.
 - `tellraw @s {nbt:"v x",storage:"mcrs:tc"}` fails with `argument.component.invalid`.
 
-Provenance of the examples: E8, the steps `nbt-path-empty`, `nbt-path-trailing-dot` and
-`nbt-path-trailing-space`.
+Provenance of the examples: E8, the steps `nbt-path-empty`, `nbt-path-trailing-dot`,
+`nbt-path-dot` and `nbt-path-trailing-space`.
 
 ### 3.3 The canonical form
 
@@ -1260,6 +1263,7 @@ screenshot.
   `setblock` and reads their front text with `data get block`. The trace
   `tools/mcrs_minecraft_probe/traces/text_contents.json` holds the errors, the texts and the sign
   data.
+
 ## 9. Boundaries
 
 This document does not state these subjects:

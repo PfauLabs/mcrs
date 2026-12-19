@@ -1049,7 +1049,6 @@
     },
     {
       "id": "bundle-out-of-range-total",
-      "deviation": "BND-DEV-001",
       "console": {
         "lines": [
           "setblock 9 100 8 chest{Items:[{Slot:0b,id:\"minecraft:bundle\",count:1,components:{\"minecraft:bundle_contents\":[{id:\"stone\",components:{\"minecraft:max_stack_size\":97}},{id:\"stone\",components:{\"minecraft:max_stack_size\":89}},{id:\"stone\",components:{\"minecraft:max_stack_size\":83}},{id:\"stone\",components:{\"minecraft:max_stack_size\":79}}]}}]}",

@@ -408,6 +408,56 @@
       }
     },
     {
+      "id": "nbt-path-dot",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.component.invalid",
+                  "with": [
+                    "Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {nbt:\".\",storage:\"mcrs:tc\"}; Second: No matching codec found"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "ellraw @s ",
+                    {
+                      "text": "{nbt:\".\",storage:\"mcrs:tc\"}",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tellraw @s {nbt:\".\",storage:\"mcrs:tc\"}"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
       "id": "nbt-path-trailing-space",
       "observed": {
         "command": {
@@ -675,10 +725,10 @@
       "observed": {
         "console": {
           "output": [
-            "Changed the block at 0, -60, -8",
-            "0, -60, -8 has the following block data: {has_glowing_text: 0b, color: \"black\", messages: [\"\", \"\", \"\", \"\"]}",
-            "Changed the block at 1, -60, -8",
-            "1, -60, -8 has the following block data: {has_glowing_text: 0b, color: \"black\", messages: [\"a\", \"b\", \"\", \"\"]}"
+            "Changed the block at 8, -60, -7",
+            "8, -60, -7 has the following block data: {has_glowing_text: 0b, color: \"black\", messages: [\"\", \"\", \"\", \"\"]}",
+            "Changed the block at 9, -60, -7",
+            "9, -60, -7 has the following block data: {has_glowing_text: 0b, color: \"black\", messages: [\"a\", \"b\", \"\", \"\"]}"
           ],
           "chat": [
             {
@@ -690,9 +740,9 @@
                   {
                     "translate": "commands.setblock.success",
                     "with": [
-                      0,
+                      8,
                       -60,
-                      -8
+                      -7
                     ]
                   }
                 ],
@@ -709,9 +759,9 @@
                   {
                     "translate": "commands.setblock.success",
                     "with": [
-                      1,
+                      9,
                       -60,
-                      -8
+                      -7
                     ]
                   }
                 ],
