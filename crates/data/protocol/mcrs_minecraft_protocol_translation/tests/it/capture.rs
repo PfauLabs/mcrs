@@ -15,13 +15,13 @@ const MAGIC: &[u8] = b"MCRSCAP\x01";
 const HEADER: usize = 18;
 const STATES: [&str; 5] = ["handshake", "status", "login", "configuration", "play"];
 
-struct Record {
-    clientbound: bool,
-    state: usize,
-    packet: Vec<u8>,
+pub(crate) struct Record {
+    pub(crate) clientbound: bool,
+    pub(crate) state: usize,
+    pub(crate) packet: Vec<u8>,
 }
 
-static CAPTURE: LazyLock<Vec<Record>> = LazyLock::new(|| {
+pub(crate) static CAPTURE: LazyLock<Vec<Record>> = LazyLock::new(|| {
     let bytes = std::fs::read(std::path::Path::new(
         "tests/fixtures/778-empty-known-packs.cap",
     ))
@@ -50,13 +50,13 @@ static TARGET_TABLES: LazyLock<BTreeMap<String, Vec<String>>> = LazyLock::new(||
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 });
 
-fn split(packet: &[u8]) -> (i32, &[u8]) {
+pub(crate) fn split(packet: &[u8]) -> (i32, &[u8]) {
     let mut body = packet;
     let id = VarInt::decode(&mut body).unwrap().0;
     (id, body)
 }
 
-fn records_of(records: &[u8]) -> Vec<&[u8]> {
+pub(crate) fn records_of(records: &[u8]) -> Vec<&[u8]> {
     let mut rest = records;
     let mut packets = Vec::new();
     while let Some((length, tail)) = rest.split_first_chunk::<4>() {

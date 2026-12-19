@@ -141,7 +141,7 @@ pub(crate) fn entity_data(
     let kind = entity_type(hop, session, entity, newer::PLAYER)?;
     let mut degraded = 0u64;
     let mut untyped_high = false;
-    let mut stacks = Stacks::new(&hop.down, &session.holder_ids, &mut degraded);
+    let mut stacks = Stacks::new(&hop.down, &session.writer_facts.get().holder_ids, &mut degraded);
     let down = stacks.remaps();
     let start = out.buf.len();
     let mut seen = 0usize;

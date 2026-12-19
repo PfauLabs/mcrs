@@ -51,7 +51,7 @@ pub(crate) fn down(
 ) -> Result<bool, TranslateError> {
     let mut stacks = Stacks::new(
         &hop.down,
-        &session.holder_ids,
+        &session.writer_facts.get().holder_ids,
         &mut session.counters.degraded,
     );
     let stacks = &mut stacks;
@@ -98,7 +98,7 @@ pub(crate) fn up(
     if id != older::SET_CREATIVE_MODE_SLOT {
         return Ok(false);
     }
-    let keys = &session.registry_keys;
+    let keys = &session.reader_facts.get().registry_keys;
     let mut stacks = Stacks::new(&hop.up, &[], &mut session.counters.pruned);
     out.edit(
         &mut session.edits,

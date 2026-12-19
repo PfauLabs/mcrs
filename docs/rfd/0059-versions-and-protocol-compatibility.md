@@ -394,11 +394,17 @@ returns the same error type, so the error does not depend on the version.
 
 ## What is not done
 
-- **Protocols 774, 773 and 772.** The maintainer decided the range down to 772, but no hop crate
-  below 775 exists. The reports, the layout tables of 772 and the specifications
-  `docs/spec/translation-772.md` to `translation-774.md` exist. The hops wait for the field editor
-  of RFD 62. So the oldest client that joins today is 775 (26.1). Protocols below 772 stay out of
-  scope.
+- **Protocols 773 and 772.** The maintainer decided the range down to 772. The hop crates down
+  to 774 exist, so the oldest client that joins today is 774 (1.21.11). The hops of 773 and 772
+  are in work against the specifications `docs/spec/translation-772.md` and
+  `translation-773.md`. Protocols below 772 stay out of scope.
+- **The game mode as a reader fact.** The 774 hop reads the game mode of the player when it
+  translates an attack. Only the queue copy sees the game mode, so the reader copy always
+  translates an attack as an attack. The fact waits until the server handles the spectator action,
+  because no server handler for it exists today.
+- **A periodic time packet.** CMD-TIME-009 lists a `set_time` with no entries each 20 ticks. The
+  mcrs server does not send it. It sends `set_time` only when a clock changes, at the end of a
+  pause, at a join and at a departure. So no hop rule can rely on that cadence.
 - **Content modules.** No module of content exists, and the core loads all content of the native
   version.
 - **The id table as a public point**, and the refusal of a version for an unknown module.

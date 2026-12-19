@@ -160,7 +160,8 @@ fn registry_data(
     }
     let registry = packet.registry.to_string();
     if registry == WORLD_CLOCK {
-        session.world_clock = session_clock(&packet.entries);
+        session.world_clock = WorldClock::default();
+        session.writer_facts.edit().clock = session_clock(&packet.entries);
     }
     if SOURCE_ONLY_REGISTRIES.contains(&registry.as_str()) {
         session.count_pruned(1);
@@ -183,23 +184,18 @@ fn registry_data(
     })
 }
 
-fn session_clock(entries: &[Entry<'_>]) -> WorldClock {
-    let id = entries
+fn session_clock(entries: &[Entry<'_>]) -> i32 {
+    entries
         .iter()
         .position(|entry| entry.id == SESSION_CLOCK)
         .and_then(|at| i32::try_from(at).ok())
-        .unwrap_or_default();
-    WorldClock {
-        id,
-        ..WorldClock::default()
-    }
+        .unwrap_or_default()
 }
 
 fn record_keys(session: &mut SessionState, registry: &str, entries: &[Entry<'_>]) {
-    session
-        .registry_keys
-        .retain(|keys| keys.registry != registry);
-    session.registry_keys.push(RegistryKeys {
+    let registry_keys = &mut session.reader_facts.edit().registry_keys;
+    registry_keys.retain(|keys| keys.registry != registry);
+    registry_keys.push(RegistryKeys {
         registry: registry.to_string(),
         keys: entries.iter().map(|entry| entry.id.to_string()).collect(),
     });

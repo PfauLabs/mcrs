@@ -76,7 +76,7 @@ pub(crate) fn down(
         source::EXPLODE => {
             let mut stacks = Stacks::new(
                 &hop.down,
-                &session.holder_ids,
+                &session.writer_facts.get().holder_ids,
                 &mut session.counters.degraded,
             );
             out.edit(&mut session.edits, target::EXPLODE, body, |e| {
@@ -108,7 +108,7 @@ pub(crate) fn down(
         source::LEVEL_PARTICLES => {
             let mut stacks = Stacks::new(
                 &hop.down,
-                &session.holder_ids,
+                &session.writer_facts.get().holder_ids,
                 &mut session.counters.degraded,
             );
             particle::level_particles(&mut stacks, &mut session.edits, body, out)
@@ -225,13 +225,14 @@ fn set_time(
     let mut input = body;
     let game_time = i64::decode(&mut input).map_err(|_| MALFORMED)?;
     let clocks = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    let session_clock = session.writer_facts.get().clock;
     let clock = &mut session.world_clock;
     for _ in 0..clocks {
         let id = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
         let total = VarLong::decode(&mut input).map_err(|_| MALFORMED)?.0;
         let partial = f32::decode(&mut input).map_err(|_| MALFORMED)?;
         let rate = f32::decode(&mut input).map_err(|_| MALFORMED)?;
-        if id == clock.id {
+        if id == session_clock {
             clock.state = Some(ClockState {
                 game_time,
                 total,

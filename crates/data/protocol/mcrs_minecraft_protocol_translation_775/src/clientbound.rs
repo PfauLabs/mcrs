@@ -48,7 +48,7 @@ pub(crate) fn down(
         source::EXPLODE => {
             let mut stacks = Stacks::new(
                 &hop.down,
-                &session.holder_ids,
+                &session.writer_facts.get().holder_ids,
                 &mut session.counters.degraded,
             );
             out.edit(&mut session.edits, target::EXPLODE, body, |e| {
@@ -82,7 +82,7 @@ pub(crate) fn down(
         source::LEVEL_PARTICLES => {
             let mut stacks = Stacks::new(
                 &hop.down,
-                &session.holder_ids,
+                &session.writer_facts.get().holder_ids,
                 &mut session.counters.degraded,
             );
             particle::level_particles(&mut stacks, &mut session.edits, body, out)

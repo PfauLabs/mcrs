@@ -128,17 +128,16 @@ fn record_holders(session: &mut SessionState, registry: &str, entries: &[Entry<'
         if name != registry {
             continue;
         }
-        session
-            .holder_ids
-            .retain(|holder| holder.registry != name || holder.key != key);
+        let holder_ids = &mut session.writer_facts.edit().holder_ids;
+        holder_ids.retain(|holder| holder.registry != name || holder.key != key);
         let id = entries
             .iter()
             .position(|entry| entry.id == key)
             .and_then(|at| u32::try_from(at).ok());
         if let Some(id) = id {
-            session.holder_ids.push(HolderId {
-                registry: name,
-                key,
+            holder_ids.push(HolderId {
+                registry: name.into(),
+                key: key.into(),
                 id,
             });
         }

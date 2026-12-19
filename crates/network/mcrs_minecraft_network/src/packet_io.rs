@@ -433,8 +433,8 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
     let mut translated = Vec::new();
     let mut sources = 0u32;
     loop {
-        if !state.sync(&mut switches, &mut raw).await {
-            return EndReason::Internal;
+        if let Err(reason) = state.sync(&mut switches, &mut raw, &mut transform).await {
+            return reason;
         }
         let frame = match dec.try_next_packet(state.compression) {
             Ok(Some(frame)) => frame,
@@ -529,21 +529,26 @@ impl InboundState {
         }
     }
 
-    async fn sync(
+    async fn sync<T: FrameTransform>(
         &mut self,
         switches: &mut Option<mpsc::UnboundedReceiver<InboundSwitch>>,
         raw: &mut BytesMut,
-    ) -> bool {
+        transform: &mut T,
+    ) -> Result<(), EndReason> {
         loop {
             let Some(receiver) = switches else {
-                return !self.held;
+                return if self.held {
+                    Err(EndReason::Internal)
+                } else {
+                    Ok(())
+                };
             };
             let message = if self.held {
                 receiver.recv().await
             } else {
                 match receiver.try_recv() {
                     Ok(message) => Some(message),
-                    Err(mpsc::error::TryRecvError::Empty) => return true,
+                    Err(mpsc::error::TryRecvError::Empty) => return Ok(()),
                     Err(mpsc::error::TryRecvError::Disconnected) => {
                         *switches = None;
                         continue;
@@ -551,13 +556,18 @@ impl InboundState {
                 }
             };
             let Some(message) = message else {
-                return false;
+                return Err(EndReason::Internal);
             };
-            self.apply(message, raw);
+            self.apply(message, raw, transform)?;
         }
     }
 
-    fn apply(&mut self, switch: InboundSwitch, raw: &mut BytesMut) {
+    fn apply<T: FrameTransform>(
+        &mut self,
+        switch: InboundSwitch,
+        raw: &mut BytesMut,
+        transform: &mut T,
+    ) -> Result<(), EndReason> {
         match switch {
             InboundSwitch::Now(threshold) => self.compression = threshold,
             InboundSwitch::After {
@@ -571,7 +581,11 @@ impl InboundState {
                 self.cipher_after = Some((packet_id, key));
             }
             InboundSwitch::HoldAfter { packet_id } => self.hold_after = Some(packet_id),
+            InboundSwitch::Fact(fact) => transform
+                .apply_inbound_fact(&fact)
+                .map_err(EndReason::Transform)?,
         }
+        Ok(())
     }
 
     fn frame_done(&mut self, id: i32, raw: &mut BytesMut) {
@@ -723,6 +737,7 @@ enum InboundSwitch {
     HoldAfter {
         packet_id: i32,
     },
+    Fact(Bytes),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1000,9 +1015,21 @@ impl<T: FrameTransform> RawConnection<T> {
             .map_or(Ok(()), |reason| Err(SendError::Ended(reason)))
     }
 
+    fn forward_inbound_fact(&mut self) {
+        let Some(fact) = self.queue.take_inbound_fact() else {
+            return;
+        };
+        let switches = self.inbound_switch.as_ref().or(self.play_switch.as_ref());
+        if let Some(switches) = switches {
+            let _ = switches.send(InboundSwitch::Fact(fact));
+        }
+    }
+
     pub fn append<P: Encode + Packet>(&mut self, pkt: &P) -> Result<(), SendError> {
         self.open()?;
-        match self.queue.append(pkt) {
+        let appended = self.queue.append(pkt);
+        self.forward_inbound_fact();
+        match appended {
             Ok(()) => Ok(()),
             Err(AppendError::Encode(error)) => Err(SendError::Encode(error)),
             Err(AppendError::Transform(fault)) => Err(self.end_by_transform(fault)),
@@ -1011,16 +1038,16 @@ impl<T: FrameTransform> RawConnection<T> {
 
     pub fn append_records(&mut self, records: Bytes) -> Result<usize, SendError> {
         self.open()?;
-        self.queue
-            .append_records(records)
-            .map_err(|fault| self.end_by_transform(fault))
+        let appended = self.queue.append_records(records);
+        self.forward_inbound_fact();
+        appended.map_err(|fault| self.end_by_transform(fault))
     }
 
     pub fn append_deferred(&mut self, records: Bytes) -> Result<usize, SendError> {
         self.open()?;
-        self.queue
-            .append_deferred(records)
-            .map_err(|fault| self.end_by_transform(fault))
+        let appended = self.queue.append_deferred(records);
+        self.forward_inbound_fact();
+        appended.map_err(|fault| self.end_by_transform(fault))
     }
 
     pub fn fence(&mut self) {
@@ -1033,7 +1060,9 @@ impl<T: FrameTransform> RawConnection<T> {
         frames: &mut SharedFrames,
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
-        match self.queue.translate_shared(&packet) {
+        let translated = self.queue.translate_shared(&packet);
+        self.forward_inbound_fact();
+        match translated {
             Ok(None) => {}
             Ok(Some(records)) => {
                 self.queue.append_translated(records);

@@ -1,0 +1,342 @@
+use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
+use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
+use mcrs_minecraft_protocol::frame::{
+    FrameTransform, PacketFrame, TransformFault, TransformSelector, Translated,
+};
+use mcrs_minecraft_protocol::nbt::without_nbt_budget;
+use mcrs_minecraft_protocol::{
+    Decode, Encode, EndpointProfile, PROTOCOL_1_21_11, PROTOCOL_26_1, VarInt, VarLong,
+};
+use mcrs_minecraft_protocol_translation::{Selector, Transform};
+use mcrs_minecraft_protocol_translation_core::ids::{v774, v775, v778};
+
+use crate::capture::{CAPTURE, records_of, split};
+use crate::pipeline::registry_id;
+
+type Packet = (i32, Vec<u8>);
+
+const LOGIN: usize = 2;
+const CONFIGURATION: usize = 3;
+const PLAY: usize = 4;
+
+struct Copies {
+    queue: Transform,
+    writer: Transform,
+    reader: Transform,
+    received: Vec<Packet>,
+}
+
+impl Copies {
+    fn joined(protocol: i32, edit: impl Fn(&[u8]) -> Vec<u8>) -> Self {
+        let transform = Selector::default()
+            .select(EndpointProfile::of(protocol).unwrap())
+            .unwrap();
+        let mut copies = Self {
+            queue: transform.clone(),
+            writer: transform.clone(),
+            reader: transform,
+            received: Vec::new(),
+        };
+        let join = CAPTURE.iter().filter(|record| record.clientbound);
+        for record in join.clone().filter(|record| record.state == LOGIN) {
+            copies.send(&record.packet);
+        }
+        copies
+            .receive(v774::login_serverbound::LOGIN_ACKNOWLEDGED, &[])
+            .unwrap();
+        for record in join.clone().filter(|record| record.state == CONFIGURATION) {
+            copies.send(&edit(&record.packet));
+        }
+        copies
+            .receive(v774::configuration_serverbound::FINISH_CONFIGURATION, &[])
+            .unwrap();
+        let login = join.clone().find(|record| record.state == PLAY).unwrap();
+        assert_eq!(split(&login.packet).0, v778::play_clientbound::LOGIN);
+        copies.send(&login.packet);
+        copies
+    }
+
+    fn send(&mut self, packet: &[u8]) -> Vec<Packet> {
+        let mut queued = BytesMut::new();
+        let records = match self.queue.outbound(packet, &mut queued).unwrap() {
+            Translated::Unchanged => vec![packet.to_vec()],
+            Translated::Written => records_of(&queued)
+                .into_iter()
+                .map(<[u8]>::to_vec)
+                .collect(),
+        };
+        if let Some(fact) = self.queue.take_inbound_fact() {
+            self.reader.apply_inbound_fact(&fact).unwrap();
+        }
+        let mut wire = Vec::new();
+        for record in records {
+            let mut sent = BytesMut::new();
+            match self.writer.frame(&record, &mut sent).unwrap() {
+                Translated::Unchanged => wire.push(owned(&record)),
+                Translated::Written => wire.extend(records_of(&sent).into_iter().map(owned)),
+            }
+        }
+        assert!(
+            wire.iter().all(|(id, _)| *id >= 0),
+            "only client packets reach the socket"
+        );
+        self.received.extend(wire.iter().cloned());
+        wire
+    }
+
+    fn receive(&mut self, id: i32, body: &[u8]) -> Result<Vec<Packet>, TransformFault> {
+        let frame = PacketFrame {
+            id,
+            body: Bytes::copy_from_slice(body),
+        };
+        let mut out = Vec::new();
+        Ok(match self.reader.inbound(&frame, &mut out)? {
+            Translated::Unchanged => vec![(id, body.to_vec())],
+            Translated::Written => out
+                .into_iter()
+                .map(|frame| (frame.id, frame.body.to_vec()))
+                .collect(),
+        })
+    }
+
+    fn sent_key(&self, protocol: i32, registry: &str, key: &str) -> i32 {
+        let data = protocol_ids(protocol).registry_data;
+        self.received
+            .iter()
+            .filter(|(id, _)| *id == data)
+            .filter_map(|(_, body)| {
+                let packet = registry_data(body);
+                (packet.registry.to_string() == registry).then(|| {
+                    packet
+                        .entries
+                        .iter()
+                        .position(|entry| entry.id.to_string() == key)
+                })
+            })
+            .last()
+            .flatten()
+            .map(|at| i32::try_from(at).unwrap())
+            .unwrap_or_else(|| panic!("the client got no {key} in {registry}"))
+    }
+}
+
+struct ProtocolIds {
+    registry_data: i32,
+}
+
+fn protocol_ids(protocol: i32) -> ProtocolIds {
+    match protocol {
+        PROTOCOL_26_1 => ProtocolIds {
+            registry_data: v775::configuration_clientbound::REGISTRY_DATA,
+        },
+        PROTOCOL_1_21_11 => ProtocolIds {
+            registry_data: v774::configuration_clientbound::REGISTRY_DATA,
+        },
+        _ => unreachable!("no route under test for {protocol}"),
+    }
+}
+
+fn owned(packet: &[u8]) -> Packet {
+    let (id, body) = split(packet);
+    (id, body.to_vec())
+}
+
+fn registry_data(mut body: &[u8]) -> ClientboundRegistryData<'_> {
+    without_nbt_budget(|| ClientboundRegistryData::decode(&mut body)).unwrap()
+}
+
+fn var(value: i32) -> Vec<u8> {
+    let mut out = Vec::new();
+    VarInt(value).encode(&mut out).unwrap();
+    out
+}
+
+fn var_long(value: i64) -> Vec<u8> {
+    let mut out = Vec::new();
+    VarLong(value).encode(&mut out).unwrap();
+    out
+}
+
+fn string(text: &str) -> Vec<u8> {
+    [
+        var(i32::try_from(text.len()).unwrap()),
+        text.as_bytes().to_vec(),
+    ]
+    .concat()
+}
+
+fn packet(id: i32, body: &[u8]) -> Vec<u8> {
+    [var(id), body.to_vec()].concat()
+}
+
+fn stack(item: i32, added: &[(i32, Vec<u8>)]) -> Vec<u8> {
+    let mut out = [
+        var(1),
+        var(item),
+        var(i32::try_from(added.len()).unwrap()),
+        var(0),
+    ]
+    .concat();
+    for (kind, value) in added {
+        out.extend(var(*kind));
+        out.extend(value);
+    }
+    out
+}
+
+fn item(protocol: i32, key: &str) -> i32 {
+    registry_id(protocol, "minecraft:item", key)
+}
+
+fn component(protocol: i32, key: &str) -> i32 {
+    registry_id(protocol, "minecraft:data_component_type", key)
+}
+
+#[test]
+fn a_bounce_disc_in_a_container_names_the_bounce_song_like_the_same_disc_on_the_cursor() {
+    let mut copies = Copies::joined(PROTOCOL_26_1, <[u8]>::to_vec);
+    let song = copies.sent_key(PROTOCOL_26_1, "minecraft:jukebox_song", "minecraft:bounce");
+    let disc = stack(item(778, "minecraft:music_disc_bounce"), &[]);
+    let expected = stack(
+        item(775, "minecraft:music_disc_13"),
+        &[(component(775, "minecraft:jukebox_playable"), var(song + 1))],
+    );
+
+    let cursor = copies.send(&packet(v778::play_clientbound::SET_CURSOR_ITEM, &disc));
+    assert_eq!(
+        cursor,
+        [(v775::play_clientbound::SET_CURSOR_ITEM, expected.clone())]
+    );
+
+    let slot =
+        |stack: &[u8]| [var(0), var(1), 5i16.to_be_bytes().to_vec(), stack.to_vec()].concat();
+    let container = copies.send(&packet(
+        v778::play_clientbound::CONTAINER_SET_SLOT,
+        &slot(&disc),
+    ));
+    assert_eq!(
+        container,
+        [(v775::play_clientbound::CONTAINER_SET_SLOT, slot(&expected))]
+    );
+}
+
+#[test]
+fn a_creative_stack_with_a_holder_by_key_reads_like_the_same_holder_by_id() {
+    let mut copies = Copies::joined(PROTOCOL_1_21_11, <[u8]>::to_vec);
+    let cases = [
+        (
+            "minecraft:music_disc_13",
+            "minecraft:jukebox_playable",
+            "minecraft:jukebox_song",
+            "minecraft:13",
+        ),
+        (
+            "minecraft:goat_horn",
+            "minecraft:instrument",
+            "minecraft:instrument",
+            "minecraft:ponder_goat_horn",
+        ),
+        (
+            "minecraft:iron_ingot",
+            "minecraft:provides_trim_material",
+            "minecraft:trim_material",
+            "minecraft:iron",
+        ),
+    ];
+    let slot = v774::play_serverbound::SET_CREATIVE_MODE_SLOT;
+    let creative = |item_key: &str, component_key: &str, holder: Vec<u8>| {
+        [
+            7i16.to_be_bytes().to_vec(),
+            stack(
+                item(774, item_key),
+                &[(component(774, component_key), holder)],
+            ),
+        ]
+        .concat()
+    };
+    let mut by_ids = Vec::new();
+    for (item_key, component_key, registry, key) in cases {
+        let at = copies.sent_key(PROTOCOL_1_21_11, registry, key);
+        let holder = [vec![1], var(at + 1)].concat();
+        let by_id = copies
+            .receive(slot, &creative(item_key, component_key, holder))
+            .unwrap();
+        assert_eq!(by_id.len(), 1, "{component_key}");
+        assert_eq!(by_id[0].0, v778::play_serverbound::SET_CREATIVE_MODE_SLOT);
+        by_ids.push(by_id);
+    }
+    for ((item_key, component_key, _, key), by_id) in cases.into_iter().zip(by_ids) {
+        let holder = [vec![0], string(key)].concat();
+        let by_key = copies.receive(slot, &creative(item_key, component_key, holder));
+        assert_eq!(by_key, Ok(by_id), "{component_key}");
+    }
+}
+
+#[test]
+fn an_attack_of_a_spectator_stays_an_attack_while_rfd_59_defers_the_game_mode_fact() {
+    let mut copies = Copies::joined(PROTOCOL_1_21_11, <[u8]>::to_vec);
+    let attack = [var(5), var(1), vec![0]].concat();
+    let interact = v774::play_serverbound::INTERACT;
+    assert_eq!(
+        copies.receive(interact, &attack),
+        Ok(vec![(v778::play_serverbound::ATTACK, var(5))])
+    );
+
+    let spectator = [vec![3], 3.0f32.to_be_bytes().to_vec()].concat();
+    copies.send(&packet(v778::play_clientbound::GAME_EVENT, &spectator));
+    assert_eq!(
+        copies.receive(interact, &attack),
+        Ok(vec![(v778::play_serverbound::ATTACK, var(5))])
+    );
+}
+
+#[test]
+fn the_day_time_follows_the_overworld_clock_when_it_is_not_the_first_clock() {
+    let reversed = |record: &[u8]| {
+        let (id, body) = split(record);
+        if id != v778::configuration_clientbound::REGISTRY_DATA {
+            return record.to_vec();
+        }
+        let mut data = registry_data(body);
+        if data.registry.to_string() != "minecraft:world_clock" {
+            return record.to_vec();
+        }
+        data.entries.reverse();
+        let keys: Vec<String> = data
+            .entries
+            .iter()
+            .map(|entry| entry.id.to_string())
+            .collect();
+        assert_eq!(keys, ["minecraft:the_end", "minecraft:overworld"]);
+        let mut out = var(id);
+        data.encode(&mut out).unwrap();
+        out
+    };
+    let mut copies = Copies::joined(PROTOCOL_1_21_11, reversed);
+    let clock = |id: i32, total: i64, rate: f32| {
+        [
+            var(id),
+            var_long(total),
+            0.0f32.to_be_bytes().to_vec(),
+            rate.to_be_bytes().to_vec(),
+        ]
+        .concat()
+    };
+    let time = [
+        100i64.to_be_bytes().to_vec(),
+        var(2),
+        clock(0, 18_000, 0.0),
+        clock(1, 6_000, 1.0),
+    ]
+    .concat();
+    let expected = [
+        100i64.to_be_bytes().to_vec(),
+        6_000i64.to_be_bytes().to_vec(),
+        vec![1],
+    ]
+    .concat();
+    assert_eq!(
+        copies.send(&packet(v778::play_clientbound::SET_TIME, &time)),
+        [(v774::play_clientbound::SET_TIME, expected)]
+    );
+}

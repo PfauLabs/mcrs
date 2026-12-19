@@ -440,6 +440,14 @@ pub trait FrameTransform: Clone + 'static {
         false
     }
 
+    fn take_inbound_fact(&mut self) -> Option<Bytes> {
+        None
+    }
+
+    fn apply_inbound_fact(&mut self, _fact: &[u8]) -> Result<(), TransformFault> {
+        Ok(())
+    }
+
     fn disconnect<'a>(
         &'a mut self,
         state: ConnectionState,

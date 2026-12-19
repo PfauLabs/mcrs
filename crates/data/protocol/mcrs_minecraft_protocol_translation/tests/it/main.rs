@@ -5,6 +5,7 @@ mod allocation;
 mod assets;
 mod capture;
 mod chain;
+mod copies;
 mod manifest;
 #[path = "../../../mcrs_minecraft_protocol_translation_core/tests/it/packet_names.rs"]
 mod packet_names;

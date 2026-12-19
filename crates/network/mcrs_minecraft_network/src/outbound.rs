@@ -139,6 +139,10 @@ impl<T: FrameTransform> WriterQueue<T> {
         self.push(OutboundPart::Shared(packet));
     }
 
+    pub(crate) fn take_inbound_fact(&mut self) -> Option<Bytes> {
+        self.transform.take_inbound_fact()
+    }
+
     pub(crate) fn append_records(&mut self, records: Bytes) -> Result<usize, TransformFault> {
         let records = self.translate(records)?;
         Ok(self.append_translated(records))

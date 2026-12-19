@@ -4,7 +4,7 @@ use mcrs_minecraft_protocol::bytes::{BufMut, BytesMut};
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
 use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    Frame, HopContext, MALFORMED, Malformed, Phase, Plan, Records, SessionState, TranslateError,
+    FACT_RECORD, Frame, HopContext, MALFORMED, Malformed, Phase, Plan, Records, SessionState, TranslateError,
 };
 
 const BODY_ARENA: usize = 4096;
@@ -65,6 +65,7 @@ pub fn down(
     let written = if session_scope(route, &state.hops, phase, id) {
         (-1i32)
             .checked_sub(id)
+            .filter(|mark| *mark != FACT_RECORD)
             .ok_or(TranslateError::Internal)
             .and_then(|mark| put_record(records, mark, body))
             .map(|()| Translated::Written)
@@ -79,6 +80,7 @@ pub fn down(
             }
         })
     };
+    let written = written.and_then(|written| publish_facts(state, id, body, records, written));
     match written {
         Ok(Translated::Written) => {
             state.counters.translated = state.counters.translated.saturating_add(1);
@@ -89,6 +91,23 @@ pub fn down(
     written
 }
 
+fn publish_facts(
+    state: &mut SessionState,
+    id: i32,
+    body: &[u8],
+    records: &mut BytesMut,
+    written: Translated,
+) -> Result<Translated, TranslateError> {
+    if state.writer_facts.is_published() {
+        return Ok(written);
+    }
+    if written == Translated::Unchanged {
+        put_record(records, id, body)?;
+    }
+    state.writer_facts.publish(records)?;
+    Ok(Translated::Written)
+}
+
 pub fn session_down(
     route: &[HopRules],
     state: &mut SessionState,
@@ -96,6 +115,10 @@ pub fn session_down(
     records: &mut BytesMut,
 ) -> Result<Translated, TranslateError> {
     let (id, body) = split_id(packet)?;
+    if id == FACT_RECORD {
+        state.writer_facts.read(body)?;
+        return Ok(Translated::Written);
+    }
     let phase = state.phase;
     if id >= 0 {
         state.phase = state.target_down.next(phase, id);

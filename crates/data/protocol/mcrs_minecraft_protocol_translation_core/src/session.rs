@@ -16,6 +16,7 @@ use crate::data::ids::v778::{
     play_clientbound, play_serverbound,
 };
 use crate::editor::Edits;
+use crate::facts::{ReaderFacts, Versioned, WriterFacts};
 use crate::plan::Plan;
 use crate::remap::Remaps;
 use crate::schema::Schema;
@@ -279,13 +280,6 @@ fn length(input: &mut &[u8]) -> Result<usize, TranslateError> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct HolderId {
-    pub registry: &'static str,
-    pub key: &'static str,
-    pub id: u32,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RegistryHold {
     Held,
     InVersion,
@@ -302,7 +296,6 @@ pub struct ClockState {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct WorldClock {
-    pub id: i32,
     pub state: Option<ClockState>,
     pub day_time: i64,
 }
@@ -311,12 +304,6 @@ pub struct WorldClock {
 pub struct InteractAt {
     pub entity: i32,
     pub hand: i32,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RegistryKeys {
-    pub registry: String,
-    pub keys: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -335,11 +322,11 @@ pub struct SessionState {
     pub world_clock: WorldClock,
     pub spectator: bool,
     pub interact_at: Option<InteractAt>,
-    pub registry_keys: Vec<RegistryKeys>,
+    pub reader_facts: Versioned<ReaderFacts>,
     pub held: Vec<u8>,
     pub scratch: Vec<u8>,
     pub decorated_pot_patterns: Vec<Option<u16>>,
-    pub holder_ids: Vec<HolderId>,
+    pub writer_facts: Versioned<WriterFacts>,
     pub synced_registries: HashMap<i32, HashSet<String>>,
     pub chain: [Vec<u8>; 2],
     pub edits: Edits,
@@ -380,11 +367,11 @@ impl SessionState {
             world_clock: WorldClock::default(),
             spectator: false,
             interact_at: None,
-            registry_keys: Vec::new(),
+            reader_facts: Versioned::default(),
             held: Vec::new(),
             scratch: Vec::new(),
             decorated_pot_patterns: Vec::new(),
-            holder_ids: Vec::new(),
+            writer_facts: Versioned::default(),
             synced_registries: HashMap::new(),
             chain: [Vec::new(), Vec::new()],
             edits: Edits::default(),
