@@ -20,9 +20,6 @@ use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_motion_state::apply_teleport;
 
-use crate::OrbPlacement;
-use crate::OrbTarget;
-
 #[derive(Debug, Default)]
 pub(crate) struct RequestBuffer {
     run: RequestRun<BodyRequest>,
@@ -38,7 +35,7 @@ enum CallPoint {
 pub(crate) fn apply_early_body_requests(
     messages: ResMut<Messages<BodyRequest>>,
     buffer: Local<RequestBuffer>,
-    states: Query<(Option<&mut MotionState>, Option<&OrbTarget>)>,
+    states: Query<Option<&mut MotionState>>,
     movers: ResMut<Movers>,
 ) {
     apply_requests(CallPoint::Earlier, messages, buffer, states, movers);
@@ -47,7 +44,7 @@ pub(crate) fn apply_early_body_requests(
 pub(crate) fn apply_body_requests(
     messages: ResMut<Messages<BodyRequest>>,
     buffer: Local<RequestBuffer>,
-    states: Query<(Option<&mut MotionState>, Option<&OrbTarget>)>,
+    states: Query<Option<&mut MotionState>>,
     movers: ResMut<Movers>,
 ) {
     apply_requests(CallPoint::Last, messages, buffer, states, movers);
@@ -57,14 +54,14 @@ fn apply_requests(
     call_point: CallPoint,
     mut messages: ResMut<Messages<BodyRequest>>,
     mut buffer: Local<RequestBuffer>,
-    mut states: Query<(Option<&mut MotionState>, Option<&OrbTarget>)>,
+    mut states: Query<Option<&mut MotionState>>,
     mut movers: ResMut<Movers>,
 ) {
     let RequestBuffer { run, waiting } = &mut *buffer;
     waiting.clear();
     let key = |request: &BodyRequest| (request.target, request.order);
     for (target, group) in run.groups(messages.drain(), key) {
-        let Ok((state, orb)) = states.get_mut(target) else {
+        let Ok(state) = states.get_mut(target) else {
             continue;
         };
         let Some(mut state) = state else {
@@ -83,7 +80,7 @@ fn apply_requests(
         };
         let state = &mut state.0;
         for request in group {
-            apply(state, orb, request.write);
+            apply(state, request.write);
         }
         state.rest = RestState::Awake;
         movers.push(target);
@@ -91,20 +88,10 @@ fn apply_requests(
     messages.write_batch(waiting.drain(..));
 }
 
-fn apply(state: &mut EntityState, orb: Option<&OrbTarget>, write: BodyWrite) {
-    match (write, orb) {
-        (BodyWrite::NoGravity(no_gravity), _) => state.no_gravity = no_gravity,
-        (BodyWrite::Teleport(teleport), Some(orb)) => {
-            let current = OrbPlacement {
-                position: state.body.position,
-                ..OrbPlacement::default()
-            };
-            let base = orb.reference(current).position;
-            let moved = teleported(base, state.body.velocity, &teleport);
-            state.body.position = moved.position;
-            state.body.velocity = moved.velocity;
-        }
-        (write, _) => state.body = pending_body(state.body, [write]),
+fn apply(state: &mut EntityState, write: BodyWrite) {
+    match write {
+        BodyWrite::NoGravity(no_gravity) => state.no_gravity = no_gravity,
+        write => state.body = pending_body(state.body, [write]),
     }
 }
 

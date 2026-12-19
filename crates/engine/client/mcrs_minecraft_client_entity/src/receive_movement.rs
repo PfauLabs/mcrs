@@ -233,9 +233,12 @@ fn on_teleport_entity(
         moved.snap(
             placement,
             previous_position,
-            BodyWrite::Teleport(request),
+            moved.teleport_write(position, request),
             &mut bodies,
         );
+        if moved.orb.is_some() {
+            moved.request(teleport_velocity(request), &mut bodies);
+        }
     } else {
         moved.teleport_along(placement, request, &mut bodies);
     }
@@ -399,6 +402,14 @@ impl MovedEntityItem<'_, '_> {
             (true, Some(orb)) => placement(orb.reference(orb_placement(current))),
             (true, None) => current,
             (false, _) => self.motion.interpolation.reference(current),
+        }
+    }
+
+    fn teleport_write(&self, position: DVec3, request: BodyTeleport) -> BodyWrite {
+        if self.orb.is_some() {
+            BodyWrite::Position(position)
+        } else {
+            BodyWrite::Teleport(request)
         }
     }
 

@@ -470,17 +470,15 @@ enum Frame {
 }
 
 fn after_two_packets(kind: EntityType, second: Second, frame: Frame) -> Vec<(f64, f64)> {
+    after_packets(kind, Second::Sync { z: 100.0 }, second, frame)
+}
+
+fn after_packets(kind: EntityType, first: Second, second: Second, frame: Frame) -> Vec<(f64, f64)> {
     let mut client = Client::new();
     client.receive(add_entity(ID, kind, DVec3::new(0.5, 64.0, 0.0), 0.0, 0.0));
     client.frame();
     client.tick();
-    client.raise(ClientboundEntityPositionSync {
-        entity_id: VarInt(ID),
-        position: PositionPath::Linear(DVec3::new(0.5, 80.0, 100.0)),
-        look: Look::default(),
-        head_yaw: 0.0,
-        on_ground: false,
-    });
+    receive_second(&mut client, first);
     if let Frame::Own = frame {
         client.deliver();
         client.frame();
@@ -514,4 +512,17 @@ fn a_packet_reads_the_body_that_an_earlier_packet_of_its_frame_set() {
             assert_eq!(shared, own, "{kind:?} {second:?}");
         }
     }
+}
+
+#[test]
+fn an_orb_teleport_resolves_against_the_orb_target_of_its_own_packet() {
+    let [shared, own] = [Frame::Shared, Frame::Own].map(|frame| {
+        after_packets(
+            EntityType::ExperienceOrb,
+            Second::TeleportBy { z: 100.0 },
+            Second::Move { blocks: 1.5 },
+            frame,
+        )
+    });
+    assert_eq!(shared, own);
 }
