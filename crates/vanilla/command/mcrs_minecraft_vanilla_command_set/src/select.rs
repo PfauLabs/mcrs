@@ -1,8 +1,9 @@
 use crate::{BodyView, EntityView, VanillaContext};
 use mcrs_command_graph::ArgumentHandle;
 use mcrs_minecraft_command::ErrorText;
-use mcrs_minecraft_command_argument_vanilla::{EntityArgument, SelectorKind, Target};
+use mcrs_minecraft_command_argument_vanilla::{EntityArgument, Selector, SelectorKind, Target};
 use mcrs_minecraft_command_context::{CommandFailure, Invocation, PlayerEntry};
+use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_session::PlayerSession;
 
 fn recycle<T, U>(buffer: Vec<T>) -> Vec<U> {
@@ -108,13 +109,24 @@ fn select_if_present<'c>(
     let Some(selector) = context.opt(call, arg)? else {
         return Ok(false);
     };
-    let source = context.source(&call.source)?;
+    select_parsed(context, &call.source, &selector, dead, out)?;
+    Ok(true)
+}
+
+pub fn select_parsed<'c>(
+    context: &'c VanillaContext,
+    state: &SourceState,
+    selector: &Selector<'_>,
+    dead: DeadPlayers,
+    out: &mut Selection<'c>,
+) -> Result<(), CommandFailure> {
+    let source = context.source(state)?;
     let targets = context.targets();
     let dimension = targets
         .dimensions
-        .index_of(call.source.dimension)
+        .index_of(state.dimension)
         .unwrap_or_default();
-    let me = match (call.source.player, call.source.mob) {
+    let me = match (state.player, state.mob) {
         (Some(session), _) => targets.players.get(session).map(EntityView::Player),
         (None, Some(mob)) => context
             .lookup()
@@ -165,8 +177,7 @@ fn select_if_present<'c>(
     out.picked = recycle(picked);
     candidates.clear();
     out.candidates = candidates;
-    selected.map_err(|error| CommandFailure(error.text(context.line())))?;
-    Ok(true)
+    selected.map_err(|error| CommandFailure(error.text(context.line())))
 }
 
 #[derive(Clone, Copy)]
