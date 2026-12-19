@@ -1,6 +1,4 @@
 use crate::damage::HitMob;
-use crate::entity_view::EntityView;
-use crate::select::{DeadPlayers, SelectionBuffers, SelfSource, targets_or_self};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
@@ -12,6 +10,10 @@ use mcrs_minecraft_command_effects::{
 use mcrs_minecraft_damage::{DamageSource, Hit};
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_vanilla_command_set::EntityView;
+use mcrs_minecraft_vanilla_command_set::{
+    DeadPlayers, SelectionBuffers, SelfSource, targets_or_self,
+};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 use crate::damage::damage_type_id;
