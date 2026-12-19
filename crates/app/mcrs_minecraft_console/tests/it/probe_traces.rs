@@ -1,8 +1,10 @@
 use crate::embedded_server::EmbeddedServer;
 use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_probe_trace::{Host, KnownDifferences, PlayerBan, Scenario, Trace};
-use serde_json::Value;
+use mcrs_minecraft_probe_trace::{
+    Host, KnownDifferences, PlayerBan, Scenario, StepTrace, Trace, TreeNode, TreeNodeKind,
+};
+use serde::Serialize;
 use std::fmt::Write;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -167,67 +169,120 @@ fn differences(
             Some(difference) => ("known difference", &difference.step),
             None => ("vanilla", reference),
         };
-        let mut expected_json = serde_json::to_value(expected)?;
-        let mut found_json = serde_json::to_value(found)?;
-        drop_tree_numbering(&mut expected_json);
-        drop_tree_numbering(&mut found_json);
-        if expected_json != found_json {
+        let expected = Compared::of(expected);
+        let found = Compared::of(found);
+        if expected != found {
             writeln!(
                 text,
-                "step {}\n  {origin}: {expected_json}\n  mcrs: {found_json}",
-                reference.id
+                "step {}\n  {origin}: {}\n  mcrs: {}",
+                reference.id,
+                serde_json::to_string(&expected)?,
+                serde_json::to_string(&found)?
             )?;
         }
     }
     Ok(text)
 }
 
-fn drop_tree_numbering(step: &mut Value) {
-    let Some(Value::Array(trees)) = step.get_mut("command_trees") else {
-        return;
-    };
-    for tree in trees {
-        if let Value::Object(tree) = tree {
-            tree.remove("node_count");
-            if let Some(Value::Array(roots)) = tree.get_mut("roots") {
-                let mut paths = Vec::new();
-                for root in roots.iter() {
-                    node_paths(root, &mut Vec::new(), &mut paths);
-                }
-                roots
-                    .iter_mut()
-                    .for_each(|root| drop_node_index(root, &paths));
-            }
+#[derive(Debug, PartialEq, Serialize)]
+struct Compared<'a> {
+    #[serde(flatten)]
+    step: StepTrace,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    command_trees: Option<Vec<TreeShape<'a>>>,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+struct TreeShape<'a> {
+    client: &'a str,
+    roots: Vec<NodeShape<'a>>,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+struct NodeShape<'a> {
+    #[serde(flatten)]
+    kind: &'a TreeNodeKind,
+    executable: bool,
+    restricted: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    redirect: Option<Redirect<'a>>,
+    children: Vec<NodeShape<'a>>,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(untagged)]
+enum Redirect<'a> {
+    Path(Vec<&'a str>),
+    Index(i32),
+}
+
+impl<'a> Compared<'a> {
+    fn of(step: &'a StepTrace) -> Self {
+        let trees = step.command_trees.as_ref().map(|trees| {
+            trees
+                .iter()
+                .map(|tree| {
+                    let mut paths = Vec::new();
+                    for root in &tree.roots {
+                        node_paths(root, &mut Vec::new(), &mut paths);
+                    }
+                    TreeShape {
+                        client: &tree.client,
+                        roots: tree.roots.iter().map(|root| shape(root, &paths)).collect(),
+                    }
+                })
+                .collect()
+        });
+        Self {
+            step: StepTrace {
+                command_trees: None,
+                ..step.clone()
+            },
+            command_trees: trees,
         }
     }
 }
 
-fn node_paths(node: &Value, path: &mut Vec<Value>, paths: &mut Vec<(Value, Value)>) {
-    let (Some(index), Some(name)) = (node.get("index"), node.get("name")) else {
+fn node_name(node: &TreeNode) -> Option<&str> {
+    match &node.kind {
+        TreeNodeKind::Root => None,
+        TreeNodeKind::Literal { name } | TreeNodeKind::Argument { name, .. } => Some(name),
+    }
+}
+
+fn node_paths<'a>(
+    node: &'a TreeNode,
+    path: &mut Vec<&'a str>,
+    paths: &mut Vec<(i32, Vec<&'a str>)>,
+) {
+    let Some(name) = node_name(node) else {
         return;
     };
-    path.push(name.clone());
-    paths.push((index.clone(), Value::Array(path.clone())));
-    if let Some(Value::Array(children)) = node.get("children") {
-        for child in children {
-            node_paths(child, path, paths);
-        }
+    path.push(name);
+    paths.push((node.index, path.clone()));
+    for child in &node.children {
+        node_paths(child, path, paths);
     }
     path.pop();
 }
 
-fn drop_node_index(node: &mut Value, paths: &[(Value, Value)]) {
-    if let Value::Object(node) = node {
-        node.remove("index");
-        if let Some(redirect) = node.get_mut("redirect")
-            && let Some((_, path)) = paths.iter().find(|(index, _)| index == redirect)
-        {
-            *redirect = path.clone();
-        }
-        if let Some(Value::Array(children)) = node.get_mut("children") {
-            children
-                .iter_mut()
-                .for_each(|child| drop_node_index(child, paths));
-        }
+fn shape<'a>(node: &'a TreeNode, paths: &[(i32, Vec<&'a str>)]) -> NodeShape<'a> {
+    NodeShape {
+        kind: &node.kind,
+        executable: node.executable,
+        restricted: node.restricted,
+        redirect: node.redirect.map(|redirect| {
+            paths
+                .iter()
+                .find(|(index, _)| *index == redirect)
+                .map_or(Redirect::Index(redirect), |(_, path)| {
+                    Redirect::Path(path.clone())
+                })
+        }),
+        children: node
+            .children
+            .iter()
+            .map(|child| shape(child, paths))
+            .collect(),
     }
 }

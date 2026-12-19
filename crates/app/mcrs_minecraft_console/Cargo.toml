@@ -40,5 +40,6 @@ mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_probe.workspace = true
 mcrs_minecraft_probe_trace.workspace = true
 anyhow.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
