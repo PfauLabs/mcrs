@@ -45,58 +45,66 @@ impl Host for EmbeddedHost<'_> {
 }
 
 #[test]
-fn the_scenarios_on_the_embedded_server_match_the_vanilla_traces() {
-    let probe = Path::new(PROBE);
-    for name in [
-        "bans",
-        "kick_parse",
-        "chat_commands",
-        "give_checks",
-        "give_item_form",
-        "clear",
-    ] {
-        let scenario: Scenario = serde_json::from_slice(
-            &fs::read(probe.join(format!("scenarios/{name}.json"))).unwrap(),
-        )
-        .unwrap();
-        let vanilla: Trace =
-            serde_json::from_slice(&fs::read(probe.join(format!("traces/{name}.json"))).unwrap())
-                .unwrap();
-        let known: KnownDifferences = serde_json::from_slice(
-            &fs::read(probe.join(format!("traces/{name}.mcrs.json"))).unwrap(),
-        )
-        .unwrap();
-        let run = known.mcrs_scenario(&scenario).unwrap();
+fn the_clear_scenario_on_the_embedded_server_matches_the_vanilla_trace() {
+    matches_the_vanilla_trace("clear");
+}
 
-        let directory =
-            std::env::temp_dir().join(format!("mcrs-probe-{name}-{}", std::process::id()));
-        fs::create_dir_all(&directory).unwrap();
-        let ban_file = directory.join("banned-players.json");
-        fs::write(
-            &ban_file,
-            serde_json::to_vec(&scenario.target.banned_players).unwrap(),
-        )
-        .unwrap();
-
-        let server = EmbeddedServer::start(&scenario.target, BanList::read(&ban_file));
-        let runtime = tokio::runtime::Runtime::new().unwrap();
-        let mut host = EmbeddedHost {
-            server: &server,
-            ban_file: ban_file.clone(),
-        };
-        let mcrs = runtime.block_on(mcrs_minecraft_probe::run(
-            &run,
-            server.address,
-            QUIET,
-            &mut host,
-        ));
-        server.stop();
-        fs::remove_dir_all(&directory).ok();
-
-        let differences = differences(&vanilla, &known, &mcrs.unwrap()).unwrap();
-        assert!(
-            differences.is_empty(),
-            "{name}: the embedded server differs from the vanilla trace and the known differences:\n{differences}"
-        );
+mod exhaustive {
+    #[test]
+    fn the_scenarios_on_the_embedded_server_match_the_vanilla_traces() {
+        for name in [
+            "bans",
+            "kick_parse",
+            "chat_commands",
+            "give_checks",
+            "give_item_form",
+            "clear",
+        ] {
+            super::matches_the_vanilla_trace(name);
+        }
     }
+}
+
+fn matches_the_vanilla_trace(name: &str) {
+    let probe = Path::new(PROBE);
+    let scenario: Scenario =
+        serde_json::from_slice(&fs::read(probe.join(format!("scenarios/{name}.json"))).unwrap())
+            .unwrap();
+    let vanilla: Trace =
+        serde_json::from_slice(&fs::read(probe.join(format!("traces/{name}.json"))).unwrap())
+            .unwrap();
+    let known: KnownDifferences =
+        serde_json::from_slice(&fs::read(probe.join(format!("traces/{name}.mcrs.json"))).unwrap())
+            .unwrap();
+    let run = known.mcrs_scenario(&scenario).unwrap();
+
+    let directory = std::env::temp_dir().join(format!("mcrs-probe-{name}-{}", std::process::id()));
+    fs::create_dir_all(&directory).unwrap();
+    let ban_file = directory.join("banned-players.json");
+    fs::write(
+        &ban_file,
+        serde_json::to_vec(&scenario.target.banned_players).unwrap(),
+    )
+    .unwrap();
+
+    let server = EmbeddedServer::start(&scenario.target, BanList::read(&ban_file));
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let mut host = EmbeddedHost {
+        server: &server,
+        ban_file: ban_file.clone(),
+    };
+    let mcrs = runtime.block_on(mcrs_minecraft_probe::run(
+        &run,
+        server.address,
+        QUIET,
+        &mut host,
+    ));
+    server.stop();
+    fs::remove_dir_all(&directory).ok();
+
+    let differences = differences(&vanilla, &known, &mcrs.unwrap()).unwrap();
+    assert!(
+        differences.is_empty(),
+        "{name}: the embedded server differs from the vanilla trace and the known differences:\n{differences}"
+    );
 }
