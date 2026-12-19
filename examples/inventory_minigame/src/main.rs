@@ -11,7 +11,7 @@ fn main() {
     App::new()
         .insert_resource(ItemTable::leak([]))
         .add_plugins((
-            ItemPlugin::default(),
+            ItemPlugin,
             VanillaInventoryPlugin,
             KitPlugin::new(PlayerItems::default()),
             ArenaRulesPlugin,

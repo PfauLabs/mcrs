@@ -176,7 +176,7 @@ mod tests {
                 models.grass_colormap = None;
                 models
             })
-            .add_plugins((ItemPlugin::default(), SlotIconPlugin));
+            .add_plugins((ItemPlugin, SlotIconPlugin));
         app
     }
 

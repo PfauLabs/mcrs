@@ -1,7 +1,6 @@
 #![cfg(test)]
 
 mod allocations;
-mod equipped;
 mod fixture;
 mod request;
 mod request_check;

@@ -90,7 +90,7 @@ struct PendingBlocks(Task<Result<(BlockDefinitions, LoadReport), BlockLoadError>
 impl Plugin for ClientRegistriesPlugin {
     fn build(&self, app: &mut App) {
         if !app.is_plugin_added::<ItemPlugin>() {
-            app.add_plugins(ItemPlugin::default());
+            app.add_plugins(ItemPlugin);
         }
         if !app.is_plugin_added::<PlayerHoldersPlugin>() {
             app.add_plugins(PlayerHoldersPlugin);

@@ -67,7 +67,7 @@ pub fn count(count: u8) -> Count {
 pub fn app() -> App {
     let mut app = App::new();
     app.insert_resource(*TABLE)
-        .add_plugins((ItemPlugin::default(), CommitPlugin));
+        .add_plugins((ItemPlugin, CommitPlugin));
     let source = app.allocate_request_source().unwrap();
     app.insert_resource(TestSource(source));
     app

@@ -38,11 +38,7 @@ struct TestSource(RequestSource);
 fn app() -> App {
     let mut app = App::new();
     app.insert_resource(ItemTable::leak((0..3).map(|_| Vec::new())))
-        .add_plugins((
-            ItemPlugin::default(),
-            VanillaInventoryPlugin,
-            ArenaRulesPlugin,
-        ));
+        .add_plugins((ItemPlugin, VanillaInventoryPlugin, ArenaRulesPlugin));
     let source = app.allocate_request_source().unwrap();
     app.insert_resource(TestSource(source));
     app

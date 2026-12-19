@@ -134,8 +134,8 @@ layer and one contract line for each name.
 The player item file leaves this crate. `ItemPersistencePlugin` ends: a stack needs no item
 resource besides `ItemTable`, so a world that loads stacks without `ItemPlugin` needs no plugin.
 
-`ItemPlugin` takes no item table **(decided)**. `ItemPlugin::default()` registers the messages, the
-sets and the observers. `ItemTable` is a resource. It is present exactly while the app can create
+`ItemPlugin` takes no item table **(decided)**. `ItemPlugin` registers the messages and the
+observers. `ItemTable` is a resource. It is present exactly while the app can create
 stacks. The server inserts it where it builds the table. The client bakes it from the registries of
 each session and removes it when the session ends. The client uses the previous table again when
 the inputs of the bake are equal, because each bake leaks the table data.

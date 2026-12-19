@@ -55,7 +55,7 @@ fn app(table: ItemTable, players: u64) -> App {
     app.insert_resource(CurrentRegistries::new(test_registries().clone()))
         .insert_resource(table)
         .add_plugins((
-            ItemPlugin::default(),
+            ItemPlugin,
             VanillaInventoryPlugin,
             InventoryServerPlugin,
             InventoryDecodePlugin,
