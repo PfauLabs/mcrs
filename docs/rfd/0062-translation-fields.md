@@ -344,23 +344,26 @@ agent proposes points 30 to 49. The maintainer has not decided them.
 33. **Count.** When `walked` returns `Patch::Drop`, the walk leaves the entry out of the kept count.
     The `recount` of the patch then writes the new count. The walk does not call `cut` for this
     entry, because the sink removes the entry itself (point 35).
-34. **Collapse.** `Editor::collapse(field) -> Result<&[u8], TranslateError>` replaces a field with
-    its output. It takes the run of edits at the end of the edit list that lie inside the field. The
-    ends of the field are inside. It applies the run into the replacement buffer, removes the run
-    from the list, and adds one replacement of the field. It returns the bytes that it wrote. When
-    the run is empty, it returns the bytes of the field and adds no edit. A check in the run gives
+34. **Collapse.** `Editor::collapse(field) -> Result<Collapsed<'a, '_>, TranslateError>` replaces
+    a field with its output. It takes the run of edits at the end of the edit list that lie inside
+    the field. The ends of the field are inside. It applies the run into the replacement buffer,
+    removes the run from the list, and adds one replacement of the field. When the run is empty,
+    it adds no edit. `Collapsed::output` gives the bytes that the field writes, and
+    `Collapsed::field` gives the field with the scope of the replacement. A check in the run gives
     `Internal`. An earlier edit that overlaps the field also gives `Internal`. The stack rules of
     772 to 776 add their check of the whole stack after the walk, so no run holds that check.
-35. **Removal.** A sink removes an entry in two steps. It collapses the value field, and then it
-    removes the entry field. The removal absorbs the replacement by content, because the type id
-    has at least one byte. So an edit of a value never stays after the removal of its entry.
+35. **Removal.** A sink removes an entry in two steps. It collapses the entry field, and then it
+    removes the field that `Collapsed::field` gives. The removal absorbs the replacement by scope.
+    So an edit of the type id or of the value never stays after the removal of its entry, also
+    when the value field is empty. A part that the sink made before the collapse can name a scope
+    that the collapse removed, so the sink uses only the field of `Collapsed` after it.
 36. **Base of a sub-editor.** The sub-editor of `replace_source` records the index of its first
     edit. `collapse` never takes an edit below that index. So a run never takes an edit of the
     outer rule.
-37. **Type id.** A sink that removes entries in `walked` replaces the type id in `walked`, not in
-    `component`. A unit value has an empty value field, so a removal of the entry and a replacement
-    of the type id are equal fields that do not absorb each other. The sinks of 774 to 777 remove no
-    entry in `walked`, so they keep the replacement in `component`. Hop 772 deletes
+37. **Type id.** Each sink replaces the type id in `component`, in each hop. `component` is the
+    only hook of a list of component types, of a map of components and of a partial predicate.
+    `walked` runs only for a patch. So `walked` cannot be the one place. The removal of point 35
+    absorbs the replacement of the type id also for a unit value. Hop 772 deletes
     `Splice::component` and `Splice::dropped`. Its typed walk of the up direction removes an entry
     in `walked`.
 
@@ -377,15 +380,21 @@ agent proposes points 30 to 49. The maintainer has not decided them.
     registries of the reports and the tag names of the defaults file. So `mcrs_minecraft_update`
     depends on `mcrs_minecraft_item_shape` and `mcrs_minecraft_item_shape_codec`. `ItemDefault`
     and its lookup live in the core, beside `ComponentDefaults`.
+    The keys generator writes `SHAPES_773` to `SHAPES_777`, and `SHAPES_772` is a source file of
+    the shape crate. The step `translation-remap` runs in a later process of its own, and cargo
+    builds the shape crate from these files first. So the defaults come from the tables of that
+    build, never from an earlier `generated/tables.rs`. The generator depends on no crate that
+    includes one of its own outputs, so a stale output never stops a run.
 40. **Equality.** `ValueRef::wire(table, component, bytes)` views a value in wire form. Text and
     saved NBT are network NBT. `same_nbt` compares them as trees with no decode. It ignores the
     key order and compares a number with its tag type. A tag of an entry set compares by name. A
     position compares as one long. Each other kind compares as in the value form.
     `ValueView::same_saved` compares the two views. The view needs no `NameLookup`.
-41. **Order of the down hop.** `walked` finds the row of the item and the component first. When a row
-    exists, `walked` collapses the value and compares it with the default. An equal value removes the
-    entry. When no row exists, `walked` does not collapse the value. A removal with no row removes the entry. These removals add to no
-    counter, as step 7 of TR777-GEN-004 says.
+41. **Order of the down hop.** `walked` finds the row of the item and the component first. When a
+    row exists, `walked` collapses the entry and compares its value with the default. An equal
+    value removes the entry. When no row exists, `walked` does not collapse a value entry. A
+    removal with no row removes the entry as point 35 states. These removals add to no counter,
+    as step 7 of TR777-GEN-004 says.
 
 ### Saved NBT by field
 
@@ -429,7 +438,8 @@ agent proposes points 30 to 49. The maintainer has not decided them.
     binds `degraded`, and the up hop binds `pruned`. The items of 772 do this now. A bee that the up
     hop removes counts in `pruned`. No stack walk adds to `dropped`.
 48. **Names.** `Stacks::dropped` becomes `Stacks::counter`. `count_drop` and `count_drops` become
-    `count`.
+    `count`. The reason is the name: `SessionState::count_drop` adds to `dropped`, but the
+    counter of a stack walk is never `dropped` (point 47).
 49. **One place to count.** Only the method that decides a loss counts it: `component`, `walked`,
     `value` or a method of `SavedSink`. The `cut` of 772 counts nothing. A removal of
     TR772-ITEM-002 or TR773-ITEM-003 counts nothing, and a substitute counts nothing. A walk that
@@ -450,8 +460,6 @@ agent proposes points 30 to 49. The maintainer has not decided them.
    value? The specification gives no rule.
 2. A lock with no form in 772 can be in the exact list of a predicate or inside the components of a
    lock. TR772-ITEM-005 removes it only from a patch. The agent proposes `Untranslatable`.
-3. The generator reads the historical shapes that it also writes. This RFD does not give the order
-   of the bootstrap.
 
 ## References
 
