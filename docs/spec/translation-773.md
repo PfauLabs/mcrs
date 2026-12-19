@@ -1318,13 +1318,11 @@ map. Kind: wire. Confidence: high.
   after the join by key and the substitute of TR773-SUB-003.
   `assets/mcrs/protocol_translation/773/item_defaults.json` gives the default components of each
   773 item, in the persistent form.
-- **Down hop:** the down hop writes the patch that the client keeps after these drops.
-  1. It removes each added entry that is equal to the default of the 773 item.
-  2. It removes each removal of a type that the 773 item has no default for.
-- **Equal value:** the down hop compares the value after the other rules of this document change
-  it to the 773 form. Two values are equal when their persistent forms are equal at each depth.
-  The order of the keys of a compound is not part of the comparison. A number compares as a value
-  of the type of its field.
+- **Down hop:** the down hop does not compare an entry with the default of the 773 item. It
+  keeps each added entry and each removal that the other rules of this document keep. The client
+  drops the entries that are equal to the default and the removals with no default.
+- **Equal value:** the client compares the value of an entry with the default. The down hop has
+  no part in this comparison.
 - **Where:** the rule applies to the patch of each stack in the network form. This includes a
   nested stack and a stack in entity data. A stack in NBT, for example the item of a hover, does
   not change by this rule. The client drops the same entries there.
@@ -1341,8 +1339,8 @@ map. Kind: wire. Confidence: high.
     removal of food from such a stack is thus dropped.
 - **A default that differs:** the down hop adds no entry for a default of 774 that differs from
   the default of 773. A fish bucket thus has no food in the client of 773.
-- **Count:** an entry that the down hop removes by this rule has no effect on the stack of the
-  client. Its removal keeps the meaning and adds to no counter (TR777-GEN-004, step 7).
+- **Count:** an entry that the client drops has no effect on the stack of the client. The rule
+  adds to no counter (TR777-GEN-004, step 7).
 - **Experiment, item patch:** the client of 1.21.10 gets 1 stone with the added
   `minecraft:max_stack_size` 64 and the removed `minecraft:custom_name`. In its
   `set_creative_mode_slot` for the slot 36, the stack is 1 stone with no added component and no
@@ -1351,8 +1349,9 @@ map. Kind: wire. Confidence: high.
 
 Provenance: `black_box_confirmed` (`item_defaults.json` of both versions) for the defaults,
 `black_box_confirmed` (item patch) for the client, `design` for the patch of the down hop and for
-a default that differs. Reason: an entry that changes nothing in the stack of the client is not
-part of the smallest patch. Kind: wire. Confidence: high.
+a default that differs. Reason: the client drops an entry that is equal to its default, so the
+stack of the client is the same with and without the entry. A comparison in the hop changes no
+result that an observer sees. Kind: wire. Confidence: high.
 
 ---
 

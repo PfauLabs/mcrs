@@ -1506,13 +1506,11 @@ Provenance: `black_box_confirmed` (server capture). Kind: wire. Confidence: high
   after the join by key, the rename of TR772-GEN-003 and the substitute of TR772-SUB-003.
   `assets/mcrs/protocol_translation/772/item_defaults.json` gives the default components of each
   772 item, in the persistent form.
-- **Down hop:** the down hop writes the patch that the client keeps after these drops.
-  1. It removes each added entry that is equal to the default of the 772 item.
-  2. It removes each removal of a type that the 772 item has no default for.
-- **Equal value:** the down hop compares the value after the other rules of this document change
-  it to the 772 form. Two values are equal when their persistent forms are equal at each depth.
-  The order of the keys of a compound is not part of the comparison. A number compares as a value
-  of the type of its field.
+- **Down hop:** the down hop does not compare an entry with the default of the 772 item. It
+  keeps each added entry and each removal that the other rules of this document keep. The client
+  drops the entries that are equal to the default and the removals with no default.
+- **Equal value:** the client compares the value of an entry with the default. The down hop has
+  no part in this comparison.
 - **Where:** the rule applies to the patch of each stack in the network form. This includes a
   nested stack and a stack in entity data. A stack in NBT, for example the item of a hover, does
   not change by this rule. The client drops the same entries there.
@@ -1532,8 +1530,8 @@ Provenance: `black_box_confirmed` (server capture). Kind: wire. Confidence: high
   `uncommon` in the client of 772. A chain has the name and the model of 772. This result is
   accepted. An added entry would make the server send the slot again at each click, because the
   hash of the stack of the client would differ.
-- **Count:** an entry that the down hop removes by this rule has no effect on the stack of the
-  client. Its removal keeps the meaning and adds to no counter (TR777-GEN-004, step 7).
+- **Count:** an entry that the client drops has no effect on the stack of the client. The rule
+  adds to no counter (TR777-GEN-004, step 7).
 - **Block predicates:** the blocks of `minecraft:can_place_on` and `minecraft:can_break` map by
   TR772-SUB-001. TR772-ITEM-004 gives their form.
 - **Experiment, item patch:** the client of 1.21.8 gets 1 stone with the added
@@ -1543,8 +1541,9 @@ Provenance: `black_box_confirmed` (server capture). Kind: wire. Confidence: high
 
 Provenance: `black_box_confirmed` (`item_defaults.json` of both versions) for the defaults,
 `black_box_confirmed` (item patch) for the client, `design` for the patch of the down hop and for
-a default that differs. Reason: an entry that changes nothing in the stack of the client is not
-part of the smallest patch. An added entry for a default that differs stays in the stack of the
+a default that differs. Reason: the client drops an entry that is equal to its default, so the
+stack of the client is the same with and without the entry. A comparison in the hop changes no
+result that an observer sees. An added entry for a default that differs stays in the stack of the
 client. Each hash of that stack then differs from the hash of the server (TRC-CLM-005). Kind: wire.
 Confidence: high.
 
