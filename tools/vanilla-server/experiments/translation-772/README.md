@@ -36,6 +36,10 @@ The actions of the bot name no entity id, except where the text says so.
 | Team capture | `commands-team.txt` | none | 1.21.8, `BOT_SECONDS=8` |
 | Team injection | `commands-client-t.txt` | none | 1.21.8, `NO_TEE=1 CLIENT_INPUT=$PWD/client-input-team.txt INJECT=$PWD/inject-team.txt INJECTOR=$PWD/inject-log.py` |
 | Unknown keys | `commands-client-t.txt` | none | as the team injection, with `INJECT=$PWD/inject-unknown.txt`; the control has `INJECT=$PWD/inject-unknown-control.txt` |
+| Component forms | `commands-components.txt` | none | both releases, `BOT_SECONDS=75` |
+| Component sweep | `commands-component-sweep.txt` | none | both releases, `BOT_SECONDS=340` |
+| Component sweep, second part | `commands-component-sweep-2.txt` | none | both releases, `BOT_SECONDS=45` |
+| Lock injection | `commands-client-t.txt` | none | as the team injection, with `INJECT=$PWD/inject-lock.txt`; the control has `INJECT=$PWD/inject-lock-control.txt` |
 
 `minecart.properties` turns on the experimental pack `minecart_improvements`. The action files of
 the second packet sweep differ only in the entity type ids of the villager, the horse and the boat.
@@ -52,6 +56,15 @@ followed by a `ping`. The client passes when it answers both pings and stays in 
 
 `inject-unknown.txt` sends a `player_info_remove` with an unknown UUID at `c1`, and a slot with an
 item key of 1.21.10 in a block predicate at `c2`, each one followed by a `ping`.
+
+`inject-lock.txt` sends at `c1` a slot with a stone whose `minecraft:lock` holds the item key
+`minecraft:copper_nugget`, then a `ping`. The control has `minecraft:iron_nugget`.
+
+`commands-component-sweep.txt` gives one stone for each component type that has a sample in
+`docs/spec/fixtures/item-component-samples.json`. Before each give, the console clears the
+inventory and says `sweep <type>`, so the server log marks the type of each slot.
+`commands-component-sweep-2.txt` does the same with a valid value for each sample that both
+releases reject, and for the types with no sample.
 
 The experiment "Reports" runs the data generator of the server jar of each release with
 `--reports`. Its output is not in the repository.

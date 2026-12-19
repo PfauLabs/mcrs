@@ -56,10 +56,12 @@ reference has no translation, so such a rule is never a deviation.
   - `packets.json`: the packet names of each state and direction, in id order.
   - `blocks.json`: the blocks, their first state, their default state and their properties.
   - `item_defaults.json`: the default components of each item.
+  - `data_registries.json`: the names of the data registries with elements, from the data pack
+    report. The data generator of 1.21.8 and that of 1.21.10 both write this report.
   - `schema.json`: the protocol, the release, the world version and the hashes of the reports.
 - The version report of 1.21.8 and the version report of 1.21.10. They are not in the repository.
   Their data pack reports give the registries of each version. Their command reports give the
-  resource arguments of each vanilla command tree.
+  resource arguments of each vanilla command tree. No report marks a registry as synchronized.
 
 The experiments below run the releases 1.21.8 and 1.21.10 with the tools of `README.md`, section
 "Experiments". They use `run.sh`, `bot.py` and `decode.py` of
@@ -203,6 +205,38 @@ experiment. A rule cites an experiment by its name. To compare two captures, dec
 - **Reports:** make the version report of 1.21.8 and of 1.21.10 with the data generator of each
   server jar. Compare the registries of the two data pack reports. Compare each resource argument
   of the two command reports.
+- **Component forms:** run `run.sh` for each release with `commands-components.txt`. Before each
+  `give`, the console clears the inventory of the bot. After each `give`, it reads the inventory
+  with `data get`. The stacks have these components:
+  1. `minecraft:lock` with `items`, `count`, `components` and the partial predicate
+     `minecraft:damage`; with an item tag; with a list of two items; with a partial predicate
+     `minecraft:container`; with the data component type `minecraft:custom_name` as a key of
+     `predicates`;
+  2. `minecraft:bees` with one bee, with and without the key `id` in its entity data;
+  3. `minecraft:blocks_attacks` with four damage reductions, of a tag, of one key, of a list and
+     of no type, and with `bypassed_by`;
+  4. `minecraft:charged_projectiles` with two stacks, and in a last `give` with 1025 stacks;
+  5. `minecraft:map_color`;
+  6. `minecraft:trim` with a direct material, one time with the key `override_armor_assets` and
+     one time with the key `overrides`;
+  7. `minecraft:provides_trim_material` with a direct material, and with the key `palette_id`;
+  8. `minecraft:instrument` with a direct instrument, with and without `durability_damage`.
+
+  Compare the stacks of `container_set_slot` of the two captures, and the results of `data get`.
+- **Component sweep:** run `run.sh` for each release with `commands-component-sweep.txt`. For each
+  component type of 772 with a sample in `docs/spec/fixtures/item-component-samples.json`, the
+  console clears the inventory, says the name of the type, gives one stone with the sample and
+  reads the inventory with `data get`. The sweep has 93 types. The fixture has no sample for
+  `minecraft:creative_slot_lock`, `minecraft:map_color` and `minecraft:map_post_processing`.
+  Compare the stack of each type in `container_set_slot` of the two captures, and the results of
+  `data get`. The second part, `commands-component-sweep-2.txt`, gives a valid value for each
+  sample that both releases reject. It also gives `minecraft:creative_slot_lock` and
+  `minecraft:map_post_processing`.
+- **Lock injection:** run `run.sh` for 1.21.8 as in the team injection, with `inject-lock.txt`. At
+  the first marker, the injector sends `container_set_slot` with a stone whose
+  `minecraft:lock` has the item `minecraft:copper_nugget`, and then a `ping`. At the second marker,
+  it sends a `ping`. The control run with `inject-lock-control.txt` sends the same slot with
+  `minecraft:iron_nugget`.
 - **Team capture:** run `run.sh` for 1.21.8 with `commands-team.txt`. The console adds the team
   `mcrs.npc`, sets its name tag visibility and its collision rule to `never`, and adds the bot.
 - **Team injection:** run `run.sh` for 1.21.8 with the vanilla client of 1.21.8 and `inject-log.py`.
@@ -392,6 +426,8 @@ tables, `design` for the map. Kind: wire. Confidence: high.
 | TR772-TXT-001 | an object content | `degraded` | each content |
 | TR772-ITEM-001 | the skin patch of `minecraft:profile` | `degraded` | each profile with a present field in its skin patch |
 | TR772-ITEM-003 | a component `minecraft:entity_data` or `minecraft:block_entity_data` with no 773 form, in a stack from the client | `pruned` | each component |
+| TR772-ITEM-003 | an occupant of `minecraft:bees` with no 773 form, in a stack from the client | `pruned` | each occupant |
+| TR772-ITEM-005 | a component `minecraft:lock` with no 772 form | `degraded` | each component |
 
 - **Other counters:** these cases add to the other counters of TR777-GEN-004.
 
@@ -441,25 +477,34 @@ high.
 ### TR772-CFG-002: Synchronized registries
 
 - **Observer:** the client of 772.
-- **No change:** both versions have the same 21 synchronized registries in the same order, as
-  `translation-773.md`, TR773-CFG-002, lists them. Each registry keeps its entries in the same
-  order. Thus the id of each entry does not change.
+- **List of 772:** the synchronized registries of 772 are the 21 registries of
+  `translation-773.md`, TR773-CFG-002, in the same order. No report of the data generator marks a
+  registry as synchronized, so this rule gives the list. The list is not taken from
+  `data_registries.json`, because that file also names registries that the server does not send.
+- **No change:** the down hop removes no registry data packet and adds none. Each registry keeps
+  its entries in the same order. Thus the id of each entry does not change.
+- **Data registries:** the data registries of 772 are the names of
+  `assets/mcrs/protocol_translation/772/data_registries.json`. The data pack report of 1.21.8 gives
+  this file, as for each other version. TR772-CMD-001 reads it.
 - **Behavior:** the client of 772 decodes each body by the form of 772. It ignores a field that
   this form does not have. A reference by key to an entry of a static registry must name a key of
   772. Another key, or a body that does not decode, stops the configuration with an error.
 - **Tag of a body:** a body can name a tag that 772 does not have. The client of 772 accepts it when
   the update tags packet of the same configuration has that tag.
 - **Experiment, server capture:** both servers send 21 registry data packets in the same order.
-  Each packet has the same keys in the same order.
+  Each packet has the same keys in the same order. The component forms experiment shows the same
+  21 names, the same order and the same entries.
+- **Experiment, reports:** the data pack reports of 1.21.8 and 1.21.10 have the same 42 data
+  registries with elements. These are the names of `773/data_registries.json`.
 - **Experiment, pack load:** the server of 1.21.8 loads pack 1 and enables it. It rejects pack 2,
   because it has no element of that key in `minecraft:sound_event`.
 - **Experiment, client join:** the server of 1.21.8 sends the enchantment of pack 5 in a registry
   data packet. The tag `minecraft:lightning_rods` comes later, in the update tags packet. The client
   of 1.21.8 enters the PLAY state and leaves with no error.
 
-Provenance: `black_box_confirmed` (server capture, pack load, client join). The loader of a data
-pack in 1.21.8 is the observer of an unknown field and of an unknown key. Kind: client agreement.
-Confidence: medium.
+Provenance: `black_box_confirmed` (server capture, component forms, reports, pack load, client
+join). The loader of a data pack in 1.21.8 is the observer of an unknown field and of an unknown
+key. `design` for the source of each list. Kind: client agreement. Confidence: medium.
 
 ### TR772-CFG-003: Changes of a body
 
@@ -1357,10 +1402,10 @@ replacement. Reason: a client of 772 cannot decode an object content. Kind: wire
   4. `id` of `show_entity` maps by TR772-SUB-004. `minecraft:mannequin` becomes
      `minecraft:player`, the type of the NPC of TR772-EMU-002.
   5. The text of `show_text` maps by TR772-TXT-001 and by this rule.
-- **Exception, entity data:** `minecraft:entity_data` and `minecraft:block_entity_data` have the
-  772 form in the persistent form of both versions (TR772-ITEM-003, item "Saved form"). Their key
-  `id` keeps the 773 key, as in TR772-ITEM-003, item "Down hop". The other keys of their Compound
-  do not change.
+- **Exception, entity data:** `minecraft:entity_data`, `minecraft:block_entity_data` and the
+  entity data of each occupant of `minecraft:bees` have the 772 form in the persistent form of both
+  versions (TR772-ITEM-003, item "Saved form"). Their key `id` keeps the 773 key, as in
+  TR772-ITEM-003, item "Down hop". The other keys of their Compound do not change.
 - **No removal:** each source-only key of `minecraft:item` and `minecraft:entity_type` has a
   substitute or the type of the NPC. Thus the down hop never removes a hover.
 - **Count:** a substitute of `id` adds to no counter (TR777-GEN-004, step 5). A removed skin patch
@@ -1410,20 +1455,41 @@ Provenance: `black_box_confirmed` (server capture). Kind: wire. Confidence: high
 
 - **Observer:** the client of 772.
 - **Behavior:** the component types and their ids are equal in both versions.
-- **Behavior:** the client builds a stack from the patch and from the defaults of its own item.
-- **Behavior:** the down hop removes from the patch each added entry that is equal to the default
-  of the 772 item. It removes each removal of a type that the 772 item has no default for. The
-  defaults are those of `assets/mcrs/protocol_translation/772/item_defaults.json`.
-- **Result:** the stack of the client is the same with and without these entries. The patch of the
-  down hop is the smallest patch for that stack.
-- **Different defaults:**
+- **Client:** the client builds a stack from the patch and from the defaults of its own item. It
+  drops each added entry that is equal to the default of the item. It drops each removal of a type
+  that the item has no default for.
+- **Item of the defaults:** the defaults are those of the 772 item of the stack. This is the item
+  after the join by key, the rename of TR772-GEN-003 and the substitute of TR772-SUB-003.
+  `assets/mcrs/protocol_translation/772/item_defaults.json` gives the default components of each
+  772 item, in the persistent form.
+- **Down hop:** the down hop writes the patch that the client keeps after these drops.
+  1. It removes each added entry that is equal to the default of the 772 item.
+  2. It removes each removal of a type that the 772 item has no default for.
+- **Equal value:** the down hop compares the value after the other rules of this document change
+  it to the 772 form. Two values are equal when their persistent forms are equal at each depth.
+  The order of the keys of a compound is not part of the comparison. A number compares as a value
+  of the type of its field.
+- **Where:** the rule applies to the patch of each stack in the network form. This includes a
+  nested stack and a stack in entity data. A stack in NBT, for example the item of a hover, does
+  not change by this rule. The client drops the same entries there.
+- **Result:** the stack of the client is the same with and without these entries.
+- **Different defaults:** these defaults of a 773 item differ from the defaults of the 772 item
+  with the same key, or with the old key of the rename. No other default of these items differs.
+  A substitute of TR772-SUB-003 is another item with its own defaults, and the down hop compares
+  with them.
   - In 773, 82 spawn eggs have a default `minecraft:entity_data` with the id of their entity type.
     In 772, they have none.
   - `minecraft:enchanted_book` has the rarity `rare` in 773 and `uncommon` in 772.
+  - `minecraft:iron_chain` of 773 has the `minecraft:item_model` `minecraft:iron_chain` and the
+    `minecraft:item_name` with the key `block.minecraft.iron_chain`. `minecraft:chain` of 772 has
+    `minecraft:chain` and `block.minecraft.chain`.
 - **A default that differs:** the down hop adds no entry for a default of 773 that differs from
   the default of 772. An enchanted book with no rarity in its patch thus has the rarity
-  `uncommon` in the client of 772. This result is accepted. An added entry would make the server
-  send the slot again at each click, because the hash of the stack of the client would differ.
+  `uncommon` in the client of 772. A chain has the name and the model of 772. This result is
+  accepted. An added entry would make the server send the slot again at each click, because the
+  hash of the stack of the client would differ.
+- **Count:** an entry that the down hop removes by this rule has no effect on the stack of the
+  client. Its removal keeps the meaning and adds to no counter (TR777-GEN-004, step 7).
 - **Block predicates:** the blocks of `minecraft:can_place_on` and `minecraft:can_break` map by
   TR772-SUB-001. TR772-ITEM-004 gives their form.
 - **Experiment, item patch:** the client of 1.21.8 gets 1 stone with the added
@@ -1432,11 +1498,11 @@ Provenance: `black_box_confirmed` (server capture). Kind: wire. Confidence: high
   drops each entry that is equal to the default and each removal with no default.
 
 Provenance: `black_box_confirmed` (`item_defaults.json` of both versions) for the defaults,
-`black_box_confirmed` (item patch) for the result, `design` for the smallest patch and for a
-default that differs. Reason: an entry that changes nothing in the stack of the client is not part
-of the smallest patch. An added entry for a default that differs stays in the stack of the client,
-so each hash of that stack differs from the hash of the server (TRC-CLM-005). Kind:
-wire. Confidence: high.
+`black_box_confirmed` (item patch) for the client, `design` for the patch of the down hop and for
+a default that differs. Reason: an entry that changes nothing in the stack of the client is not
+part of the smallest patch. An added entry for a default that differs stays in the stack of the
+client, so each hash of that stack differs from the hash of the server (TRC-CLM-005). Kind: wire.
+Confidence: high.
 
 ### TR772-ITEM-003: Entity data and block entity data
 
@@ -1454,24 +1520,39 @@ wire. Confidence: high.
 - **Up hop:** the hop removes the key `id` from the Compound. It maps the value by a join by key
   into the registry `minecraft:entity_type` or `minecraft:block_entity_type` of 773. It writes the
   id of the type, then the Compound.
-- **Where:** the rule applies to the two components in each stack, also in a nested stack and in a
-  stack of entity data.
+- **Bees:** `minecraft:bees` is a list of occupants. Each occupant has its entity data, then the
+  VarInt `ticks_in_hive` and the VarInt `min_ticks_in_hive`. The entity data of an occupant has the
+  773 form or the 772 form of `minecraft:entity_data`. The down hop and the up hop change it as
+  they change `minecraft:entity_data`. They do not change the other fields of an occupant.
+- **Where:** the rule applies to the two components and to `minecraft:bees` in each stack, also in
+  a nested stack and in a stack of entity data.
 - **Error of the up hop:** a Compound with no String `id`, or with a key that is not in the
-  registry of 773, has no 773 form. The hop removes the component from the stack. Each removed
-  component adds 1 to `pruned` (TR777-GEN-004, step 3). The other components of the stack have a 773 form, so the hop does not
-  close the session for this one component.
-- **Saved form:** the saved form of the two components is the 772 form in both versions. The hash
-  of a claim (TR772-SB-004) is thus the same.
+  registry of 773, has no 773 form. For `minecraft:entity_data` and `minecraft:block_entity_data`,
+  the hop removes the component from the stack. For `minecraft:bees`, the hop removes the occupant
+  from the list. Each removed component and each removed occupant adds 1 to `pruned`
+  (TR777-GEN-004, step 3). The other values of the stack have a 773 form, so the hop does not close
+  the session for this one value.
+- **Bee with no id:** the loader of 1.21.8 accepts the entity data of an occupant with no key
+  `id`. The loader of 1.21.10 rejects it. Thus a client of 772 in creative mode can hold such an
+  occupant, and the error of the up hop applies to it.
+- **Saved form:** the saved form of the two components, and of the entity data of an occupant, is
+  the 772 form in both versions. The hash of a claim (TR772-SB-004) is thus the same.
 - **Other components:** `minecraft:bucket_entity_data` and `minecraft:custom_data` have the 772
   form in both versions. The hop does not change them.
 - **Experiment, server capture:** in 1.21.10, the entity data of the spawn egg is the VarInt 29,
   then a Compound with no key `id`. `data get` of the inventory shows the key `id` in the entity
   data and in the block entity data in both versions. The bucket entity data and the custom data
   have the same bytes in both versions.
+- **Experiment, component forms:** in 1.21.8, the occupant of a beehive is a Compound with the key
+  `id`, then the VarInt 5 and the VarInt 10. In 1.21.10, it is the VarInt id of `minecraft:bee`,
+  then the Compound with no key `id`, then the same two VarInts. `data get` shows the key `id` in
+  both versions. A bee with no key `id` gives a stack in 1.21.8. In 1.21.10, `give` fails with a
+  malformed `minecraft:bees` component that has no element `id`.
 
 Provenance: `black_box_confirmed` (`tools/vanilla-server/experiments/entity-data-forms/run.sh`
-with `VANILLA_RELEASE` 1.21.8 and 1.21.10, a stack from `give` of each component, server capture)
-for the forms, the saved form and the other components, `design` for the keys and the error.
+with `VANILLA_RELEASE` 1.21.8 and 1.21.10, a stack from `give` of each component, server capture,
+component forms) for the forms, the saved form and the other components, `design` for the keys
+and the error.
 Reason: the 773 key gives back the same stack in the up hop and the same hash. Kind: wire.
 Confidence: high.
 
@@ -1514,6 +1595,105 @@ Confidence: high.
 Provenance: `black_box_confirmed` (predicate form, unknown keys) for the forms, the registry and
 the client agreement, `design` for the map. Kind: wire. Confidence: high.
 
+### TR772-ITEM-005: Lock of a container
+
+- **Observer:** the client of 772.
+- **Form:** the value of `minecraft:lock` is one network NBT with a Compound in both versions. The
+  Compound is the persistent form of an item predicate. It has the optional keys `items`, `count`,
+  `components` and `predicates`.
+  - `items` is an item key, a list of item keys or an item tag.
+  - `components` is a compound of exact components in the persistent form.
+  - `predicates` is a compound of partial predicates in the persistent form.
+- **Same form:** the item predicate has the same persistent form in 772 and 773. In both versions,
+  each key of `predicates` is a data component predicate type of TR772-ITEM-004. The loader of each
+  version rejects a data component type as a key of `predicates`.
+- **Down hop:** the hop keeps the Compound. It maps each key of a static registry by section 3, at
+  each depth. It finds a key by its field, never by the value of a String. Examples are the item
+  keys of `items` and the item keys of a partial predicate `minecraft:container`.
+  1. A text in `components` maps by TR772-TXT-001 and TR772-TXT-002.
+  2. `minecraft:profile` in `components` loses the keys `texture`, `cape`, `elytra` and `model`, as
+     TR772-TXT-002, item 3, states.
+  3. In `components`, the key `id` of `minecraft:entity_data`, of `minecraft:block_entity_data` and
+     of the entity data of each occupant of `minecraft:bees` keeps the 773 key (TR772-ITEM-003).
+  4. A tag name does not change (TR772-CFG-004).
+- **Client agreement:** the client of 772 decodes the Compound against its own registries. A key
+  that 772 does not have closes the session at the packet.
+- **No 772 form:** a Compound that is not an item predicate of 773 has no 772 form. The down hop
+  then removes the component `minecraft:lock` from the patch. Each removed component adds 1 to
+  `degraded` (TR772-GEN-004). This item is an exception to item "Untranslatable value" of
+  TR772-GEN-004: the hop does not close the session for this value.
+- **Equal registries:** the registry of the data component types and the registry of the data
+  component predicate types are equal in 772 and 773. Each key of another static registry has a
+  substitute or a rule of section 3 (TR772-GEN-004, item "Complete tables"). Thus a valid item
+  predicate of 773 always has a 772 form.
+- **Up hop:** in a stack from the client, the hop maps each key of the Compound by a join by key,
+  at each depth. `minecraft:chain` becomes `minecraft:iron_chain` (TR772-SB-003). Each other key
+  of 772 is also a key of 773.
+- **Count:** a substitute adds to no counter (TR777-GEN-004, step 5). A removed skin patch and an
+  object content add as TR772-TXT-002 states.
+- **Hash:** a lock with a substitute has another persistent form in the client. Its hash then
+  differs from the hash of the server, with the result of TRC-CLM-005.
+- **Experiment, component forms:** each lock has the same bytes in both versions: the component id
+  69, then one network NBT with a Compound. `data get` shows the same Compound in both versions.
+  Both versions reject `minecraft:custom_name` as a key of `predicates`. The error names an
+  unknown key of the registry `minecraft:data_component_predicate_type`.
+- **Experiment, lock injection:** the client of 1.21.8 closes the session at the slot with
+  `minecraft:copper_nugget`. The text names the decode of `container_set_slot`. In the control run
+  with `minecraft:iron_nugget`, the client answers both pings and stays in the session.
+
+Provenance: `black_box_confirmed` (component forms, lock injection) for the forms and the client
+agreement, `design` for the map and for the removal. Reason: the client of 772 has no form for a
+key that only 773 has. A removed lock closes no session, and the server checks each lock with its
+own stack. Kind: wire. Confidence: high.
+
+### TR772-ITEM-006: Other components
+
+- **Observer:** the client of 772.
+- **Behavior:** each component type that no other rule of section 8 names has the same network
+  form and the same persistent form in 772 and 773. In its value, the down hop changes only the ids
+  and the keys of static registries by section 3, and the texts by section 7.
+- **Types with a likely difference:** the component forms experiment compares these types in
+  detail:
+  - `minecraft:blocks_attacks`: the type of a damage reduction is a tag, a damage type key or a
+    list of keys in both versions. `bypassed_by` is a tag in both versions.
+  - `minecraft:charged_projectiles`: the server of each version sends a crossbow with 1025
+    projectiles. The down hop applies no limit to the list.
+  - `minecraft:map_color`: an Int in both versions.
+  - `minecraft:trim` and `minecraft:provides_trim_material`: a direct trim material has the keys
+    `asset_name`, `override_armor_assets` and `description` in both versions. Both loaders drop
+    the key `overrides`. Both loaders reject a material with `palette_id` and no `asset_name`.
+  - `minecraft:instrument`: a direct instrument has the keys `sound_event`, `use_duration`,
+    `range` and `description` in both versions. Both loaders drop the key `durability_damage`.
+- **Experiment, component forms:** the stacks of these types have the same bytes in both versions,
+  except the ids of items and of sound events. `data get` shows the same persistent forms.
+- **Experiment, component sweep:** both versions give a stack for the same 82 types, and reject
+  the same 11 samples with the same error. `minecraft:bees` with no key `id` is the one more stack
+  of 1.21.8 (TR772-ITEM-003).
+  - 72 stacks have the same bytes in both versions.
+  - The stacks of `minecraft:consumable`, `minecraft:use_remainder`, `minecraft:equippable`,
+    `minecraft:charged_projectiles` and `minecraft:instrument` differ only in the ids of items and
+    of sound events.
+  - The two entries of `minecraft:enchantments` come in the other order. The order of the
+    entries is not part of the form, and the down hop keeps the order of the server.
+  - `minecraft:entity_data`, `minecraft:block_entity_data` and `minecraft:profile` differ as
+    TR772-ITEM-003 and TR772-ITEM-001 state.
+
+  `data get` gives the same persistent form for each type, except `minecraft:profile` and
+  `minecraft:bees`.
+- **Experiment, component sweep, second part:** with a valid value, 7 of the 11 rejected samples
+  give a stack in both versions. The other four types are in the component forms experiment.
+  - `minecraft:max_damage`, `minecraft:can_place_on`, `minecraft:damage_resistant`,
+    `minecraft:provides_banner_patterns` and `minecraft:container` have the same bytes.
+  - `minecraft:bundle_contents` and `minecraft:pot_decorations` differ only in the ids of items.
+  - `data get` gives the same persistent forms.
+  - Both versions reject `minecraft:creative_slot_lock` and `minecraft:map_post_processing` as an
+    unknown item component. These two types have no persistent form. No experiment observes
+    their network form, and the rule assumes the same form from the equal registry of component
+    types.
+
+Provenance: `black_box_confirmed` (component forms, component sweep). Kind: wire. Confidence:
+high.
+
 ---
 
 ## 9. Command tree
@@ -1537,8 +1717,8 @@ the client agreement, `design` for the map. Kind: wire. Confidence: high.
   `assets/mcrs/protocol_translation/773/registries.json` and not a static registry of 772. These
   are `minecraft:debug_subscription`, `minecraft:incoming_rpc_methods` and
   `minecraft:outgoing_rpc_methods`. Each other registry of 773 is also a registry of 772, because
-  the two versions have the same data registries. Thus a registry name that is in neither static
-  list is in case 1 or in case 2.
+  the two versions have the same data registries (TR772-CFG-002, item "Data registries"). Thus a
+  registry name that is in neither static list is in case 1 or in case 2.
 - **Vanilla tree:** the trees of 1.21.8 and 1.21.10 have the same resource arguments. Each argument
   of the type `minecraft:resource`, `minecraft:resource_or_tag` or `minecraft:resource_selector`
   has a held registry, so case 1 applies. Each other resource argument has the type
@@ -1596,8 +1776,9 @@ Provenance: `design`. Kind: wire. Confidence: medium.
   registries is also a key of 773.
 - **Substitutes:** a substitute stays the 772 item. For example, an iron nugget that substitutes a
   copper nugget comes back as an iron nugget.
-- **Entity data:** `minecraft:entity_data` and `minecraft:block_entity_data` change their form by
-  TR772-ITEM-003.
+- **Entity data:** `minecraft:entity_data`, `minecraft:block_entity_data` and the entity data of
+  each occupant of `minecraft:bees` change their form by TR772-ITEM-003.
+- **Lock:** the keys of `minecraft:lock` change by TR772-ITEM-005, item "Up hop".
 - **Error:** a stack that does not decode closes the session as a protocol close
   (TR772-GEN-004).
 
@@ -1614,7 +1795,9 @@ wire. Confidence: medium.
   differs follows TRC-CLM-005.
   - `minecraft:profile` with a skin patch;
   - each component with a text that has object content (TR772-TXT-001);
-  - each component with a text whose hover changes by TR772-TXT-002.
+  - each component with a text whose hover changes by TR772-TXT-002;
+  - each component whose value holds a key with a substitute of section 3. Examples are an item of
+    `minecraft:container` and an item key of `minecraft:lock` (TR772-ITEM-005).
 - **Different defaults of this hop:** TR772-ITEM-002.
 - **Never-matching claim:** the up hop sends it only when it cannot map an id of the claim
   (TRC-CLM-003, TRC-CLM-004).
@@ -1655,6 +1838,8 @@ Each row is a result that a player of 772 sees, and the rule that states it.
 | a player head loses its skin overrides | TR772-ITEM-001 |
 | an enchanted book has the name colour of the rarity `uncommon` | TR772-ITEM-002 |
 | a creative stack with entity data that has no valid `id` loses that component | TR772-ITEM-003 |
+| a creative beehive loses each bee whose entity data has no valid `id` | TR772-ITEM-003 |
+| a container lock with a value of 773 that is not an item predicate is not in the stack of the client | TR772-ITEM-005 |
 
 ---
 

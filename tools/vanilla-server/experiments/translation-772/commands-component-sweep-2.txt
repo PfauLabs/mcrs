@@ -1,0 +1,66 @@
+JOIN
+op Bot
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:max_damage
+give Bot stone[minecraft:max_stack_size=1,minecraft:max_damage=10] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:can_place_on
+give Bot stone[minecraft:can_place_on={blocks:"minecraft:stone"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:damage_resistant
+give Bot stone[minecraft:damage_resistant={types:"#minecraft:is_fire"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:bundle_contents
+give Bot stone[minecraft:bundle_contents=[{id:"minecraft:arrow",count:2}]] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:provides_banner_patterns
+give Bot stone[minecraft:provides_banner_patterns="#minecraft:pattern_item/flower"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:pot_decorations
+give Bot stone[minecraft:pot_decorations=["minecraft:brick","minecraft:angler_pottery_sherd"]] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:container
+give Bot stone[minecraft:container=[{slot:0,item:{id:"minecraft:stone",count:2}}]] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:creative_slot_lock
+give Bot stone[minecraft:creative_slot_lock={}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:map_post_processing
+give Bot stone[minecraft:map_post_processing=0] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1

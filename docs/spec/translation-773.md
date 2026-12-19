@@ -126,6 +126,14 @@ experiment. A rule cites an experiment by its name.
 - **Client forms:** run `run.sh` for 1.21.10 with the valid entries of `forms.py`, the vanilla
   client and an injector with no frames. The client gets the bodies of these entries, joins and
   leaves at the end of its input with no registry error.
+- **Item patch:** run `run.sh` for 1.21.10 with the vanilla client of 1.21.10 in creative mode,
+  and with `inject-log.py` of `translation-772/` between the client and the server. The inputs are
+  `commands-item-creative.txt`, `client-input-item.txt` and `inject-item.txt` of
+  `tools/vanilla-server/experiments/translation-772/`. When the client sends the chat text `slot`,
+  the injector sends `container_set_slot` for the container 0 and the slot 36. The stack is 1
+  stone. Its patch adds `minecraft:max_stack_size` with the value 64, and removes
+  `minecraft:custom_name`. The client opens its inventory. Read the stack in the
+  `set_creative_mode_slot` of the client.
 
 No experiment of this document observes what a player sees on the screen.
 
@@ -1303,25 +1311,48 @@ map. Kind: wire. Confidence: high.
 ### TR773-ITEM-003: Patch against the defaults of 773
 
 - **Observer:** the client of 773.
-- **Behavior:** the client builds a stack from the patch and from the defaults of its own item. It
-  drops an added entry that is equal to the default. It drops a removal of a type that the item has
-  no default for.
-- **Behavior:** the down hop writes the patch that the client keeps after these drops. The
-  defaults are those of the 773 item in `assets/mcrs/protocol_translation/773/item_defaults.json`.
-- **Different defaults:**
+- **Client:** the client builds a stack from the patch and from the defaults of its own item. It
+  drops each added entry that is equal to the default of the item. It drops each removal of a type
+  that the item has no default for.
+- **Item of the defaults:** the defaults are those of the 773 item of the stack. This is the item
+  after the join by key and the substitute of TR773-SUB-003.
+  `assets/mcrs/protocol_translation/773/item_defaults.json` gives the default components of each
+  773 item, in the persistent form.
+- **Down hop:** the down hop writes the patch that the client keeps after these drops.
+  1. It removes each added entry that is equal to the default of the 773 item.
+  2. It removes each removal of a type that the 773 item has no default for.
+- **Equal value:** the down hop compares the value after the other rules of this document change
+  it to the 773 form. Two values are equal when their persistent forms are equal at each depth.
+  The order of the keys of a compound is not part of the comparison. A number compares as a value
+  of the type of its field.
+- **Where:** the rule applies to the patch of each stack in the network form. This includes a
+  nested stack and a stack in entity data. A stack in NBT, for example the item of a hover, does
+  not change by this rule. The client drops the same entries there.
+- **Result:** the stack of the client is the same with and without these entries.
+- **Different defaults:** these defaults of a 774 item differ from the defaults of the 773 item
+  with the same key. No other default of these items differs. This includes
+  `minecraft:equippable`. A substitute of TR773-SUB-003 is another item with its own defaults, and
+  the down hop compares with them.
   - In 774, each item has a default `minecraft:swing_animation` and a default
-    `minecraft:use_effects`. 773 has no such types.
+    `minecraft:use_effects`. 773 has no such types. TR773-ITEM-001 removes each entry of these
+    types before this rule.
   - In 774, `minecraft:cod_bucket`, `minecraft:salmon_bucket`, `minecraft:pufferfish_bucket` and
     `minecraft:tropical_fish_bucket` have a default `minecraft:food`. In 773, they have none. A
     removal of food from such a stack is thus dropped.
-  - No other component type has a different default. This includes `minecraft:equippable`.
-- **Count:** an entry that the client drops by this rule has no effect on the client. Its removal
-  keeps the meaning and adds to no counter (TR777-GEN-004, step 7).
+- **A default that differs:** the down hop adds no entry for a default of 774 that differs from
+  the default of 773. A fish bucket thus has no food in the client of 773.
+- **Count:** an entry that the down hop removes by this rule has no effect on the stack of the
+  client. Its removal keeps the meaning and adds to no counter (TR777-GEN-004, step 7).
+- **Experiment, item patch:** the client of 1.21.10 gets 1 stone with the added
+  `minecraft:max_stack_size` 64 and the removed `minecraft:custom_name`. In its
+  `set_creative_mode_slot` for the slot 36, the stack is 1 stone with no added component and no
+  removed component. The client thus drops each entry that is equal to the default and each
+  removal with no default.
 
 Provenance: `black_box_confirmed` (`item_defaults.json` of both versions) for the defaults,
-`source_suggested` for the client, `design` for the patch. Reason: the client keeps the stack in
-memory, and no packet of the client shows the patch that it kept. Kind: wire. Confidence:
-medium.
+`black_box_confirmed` (item patch) for the client, `design` for the patch of the down hop and for
+a default that differs. Reason: an entry that changes nothing in the stack of the client is not
+part of the smallest patch. Kind: wire. Confidence: high.
 
 ---
 

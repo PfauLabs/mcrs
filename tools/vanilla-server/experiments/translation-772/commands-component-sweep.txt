@@ -1,0 +1,654 @@
+JOIN
+op Bot
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:custom_data
+give Bot stone[minecraft:custom_data="{a:1b,b:[I;1,2],c:[1,2],d:{e:\"x\"},f:5L,g:[B;1b]}"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:max_stack_size
+give Bot stone[minecraft:max_stack_size=16] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:max_damage
+give Bot stone[minecraft:max_damage=2147483647] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:damage
+give Bot stone[minecraft:damage=300] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:unbreakable
+give Bot stone[minecraft:unbreakable={}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:custom_name
+give Bot stone[minecraft:custom_name={"text":"Name","color":"red","extra":[{"translate":"item.minecraft.stone"}]}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:item_name
+give Bot stone[minecraft:item_name={"translate":"item.minecraft.stone"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:item_model
+give Bot stone[minecraft:item_model="minecraft:stone"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:lore
+give Bot stone[minecraft:lore=["a",{"text":"b","italic":false}]] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:rarity
+give Bot stone[minecraft:rarity="uncommon"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:enchantments
+give Bot stone[minecraft:enchantments={"minecraft:unbreaking":3,"minecraft:sharpness":5}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:can_place_on
+give Bot stone[minecraft:can_place_on=[{"blocks":["minecraft:stone","minecraft:dirt"],"state":{"age":{"min":"1","max":"3"}},"nbt":"{a:1b,name:\"x\"}","components":{"minecraft:custom_data":{"x":100000,"name":"mcrs"},"minecraft:damage":7,"minecraft:max_stack_size":16},"predicates":{"minecraft:damage":{},"minecraft:custom_name":{},"custom_data":"{x:1}","minecraft:villager/variant":"minecraft:plains"}},{"nbt":{"b":2}}]] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:can_break
+give Bot stone[minecraft:can_break={"blocks":"#minecraft:logs","state":{"lit":{},"axis":"y"}}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:attribute_modifiers
+give Bot stone[minecraft:attribute_modifiers=[{"type":"minecraft:attack_damage","id":"mcrs:a","amount":2.5,"operation":"add_multiplied_base","slot":"hand","display":{"type":"override","value":"x"}},{"type":"minecraft:armor","id":"mcrs:b","amount":1.0,"operation":"add_value","display":{"type":"hidden"}}]] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:custom_model_data
+give Bot stone[minecraft:custom_model_data={"floats":[1,-0.5],"flags":[false,true],"strings":["","a b"],"colors":[[1.0,0.0,0.0],255]}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:tooltip_display
+give Bot stone[minecraft:tooltip_display={"hide_tooltip":true,"hidden_components":["minecraft:lore","minecraft:creative_slot_lock"]}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:repair_cost
+give Bot stone[minecraft:repair_cost=7] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:enchantment_glint_override
+give Bot stone[minecraft:enchantment_glint_override=false] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:intangible_projectile
+give Bot stone[minecraft:intangible_projectile={}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:food
+give Bot stone[minecraft:food={"nutrition":4,"saturation":1.8000001,"can_always_eat":true}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:consumable
+give Bot stone[minecraft:consumable={"consume_seconds":2.5,"animation":"drink","sound":{"sound_id":"mcrs:sip","range":8.0},"has_consume_particles":false,"on_consume_effects":[{"type":"minecraft:apply_effects","effects":[{"id":"minecraft:speed","amplifier":1,"duration":100},{"id":"minecraft:slowness","duration":20,"ambient":true,"show_particles":false,"hidden_effect":{"duration":5,"hidden_effect":{"amplifier":2}}}],"probability":0.5},{"type":"minecraft:remove_effects","effects":["minecraft:speed","minecraft:slowness"]},{"type":"minecraft:remove_effects","effects":"minecraft:poison"},{"type":"clear_all_effects"},{"type":"minecraft:teleport_randomly","diameter":8.0,"directional_particles":false},{"type":"minecraft:play_sound","sound":"minecraft:entity.item.break"}]}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:use_remainder
+give Bot stone[minecraft:use_remainder={"id":"minecraft:diamond_sword","count":3,"components":{"minecraft:max_stack_size":16,"minecraft:damage":7,"minecraft:custom_name":"named","minecraft:unbreakable":{},"!minecraft:repair_cost":{}}}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:use_cooldown
+give Bot stone[minecraft:use_cooldown={"seconds":2.5,"cooldown_group":"mcrs:shared"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:damage_resistant
+give Bot stone[minecraft:damage_resistant={"types":["minecraft:in_fire","minecraft:lava"]}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:tool
+give Bot stone[minecraft:tool={"rules":[{"blocks":"#minecraft:mineable/pickaxe","speed":6.0,"correct_for_drops":true},{"blocks":["minecraft:stone","minecraft:dirt"]},{"blocks":"minecraft:dirt","correct_for_drops":false}],"default_mining_speed":2.0,"damage_per_block":2,"can_destroy_blocks_in_creative":false}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:weapon
+give Bot stone[minecraft:weapon={"item_damage_per_attack":3,"disable_blocking_for_seconds":5.0}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:enchantable
+give Bot stone[minecraft:enchantable={"value":15}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:equippable
+give Bot stone[minecraft:equippable={"slot":"offhand","equip_sound":{"sound_id":"mcrs:snip","range":3.5},"asset_id":"mcrs:a","allowed_entities":["minecraft:zombie","minecraft:pig"],"dispensable":false,"equip_on_interact":true,"shearing_sound":"minecraft:item.armor.equip_iron"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:repairable
+give Bot stone[minecraft:repairable={"items":"#minecraft:planks"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:glider
+give Bot stone[minecraft:glider={}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:tooltip_style
+give Bot stone[minecraft:tooltip_style="custom:style"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:death_protection
+give Bot stone[minecraft:death_protection={"death_effects":[{"type":"minecraft:clear_all_effects"},{"type":"minecraft:apply_effects","effects":[{"id":"minecraft:regeneration","amplifier":1,"duration":900},{"id":"minecraft:fire_resistance","duration":800}]}]}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:blocks_attacks
+give Bot stone[minecraft:blocks_attacks={"block_delay_seconds":0.25,"disable_cooldown_scale":2.0,"damage_reductions":[{"horizontal_blocking_angle":45.0,"type":"#minecraft:bypasses_shield","base":1.0,"factor":0.5},{"type":["minecraft:in_fire","minecraft:lava"],"base":0.0,"factor":1.0}],"item_damage":{"threshold":3.0,"base":1.0,"factor":0.25},"bypassed_by":"minecraft:in_fire","block_sound":"minecraft:entity.item.break","disabled_sound":{"sound_id":"mcrs:off"}}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:stored_enchantments
+give Bot stone[minecraft:stored_enchantments={"sharpness":255}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:dyed_color
+give Bot stone[minecraft:dyed_color=[1.0,0.5,0.0]] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:map_id
+give Bot stone[minecraft:map_id=-1] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:map_decorations
+give Bot stone[minecraft:map_decorations={"a":{"type":"minecraft:target_x","x":0.0,"z":0.0,"rotation":0.0},"b":{"type":"minecraft:banner_red","x":-1.5,"z":2.5,"rotation":359.5}}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:charged_projectiles
+give Bot stone[minecraft:charged_projectiles=[{"id":"minecraft:firework_rocket","components":{"minecraft:fireworks":{"flight_duration":3,"explosions":[{"shape":"creeper","colors":[255]}]}}}]] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:bundle_contents
+give Bot stone[minecraft:bundle_contents=["minecraft:arrow",{"id":"minecraft:arrow","count":1,"components":{"minecraft:max_stack_size":64}}]] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:potion_contents
+give Bot stone[minecraft:potion_contents={"potion":"minecraft:night_vision","custom_color":255,"custom_effects":[{"id":"minecraft:speed","amplifier":1,"duration":200,"show_icon":false},{"id":"minecraft:poison","show_particles":false,"hidden_effect":{"amplifier":2,"duration":40}}],"custom_name":"x"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:potion_duration_scale
+give Bot stone[minecraft:potion_duration_scale=1.5] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:suspicious_stew_effects
+give Bot stone[minecraft:suspicious_stew_effects=[{"id":"minecraft:speed"},{"id":"minecraft:slowness","duration":200}]] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:writable_book_content
+give Bot stone[minecraft:writable_book_content={"pages":["hello",{"raw":"raw","filtered":"filtered"}]}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:written_book_content
+give Bot stone[minecraft:written_book_content={"title":{"raw":"Title","filtered":"Filt"},"author":"author","generation":2,"pages":[{"raw":"page"},{"raw":{"text":"a","bold":true},"filtered":"b"}],"resolved":true}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:trim
+give Bot stone[minecraft:trim={"material":{"palette_id":"mcrs:pal","description":"Pal"},"pattern":"minecraft:coast"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:debug_stick_state
+give Bot stone[minecraft:debug_stick_state={"minecraft:oak_log":"axis","minecraft:redstone_wire":"power"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:entity_data
+give Bot stone[minecraft:entity_data={"id":"minecraft:pig","NoAI":true,"Tags":["a"]}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:bucket_entity_data
+give Bot stone[minecraft:bucket_entity_data="{Health:3.0f,Age:-200,id:\"minecraft:cod\"}"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:block_entity_data
+give Bot stone[minecraft:block_entity_data={"id":"minecraft:mob_spawner","Delay":20,"SpawnData":{"entity":{"id":"minecraft:pig"}}}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:instrument
+give Bot stone[minecraft:instrument={"sound_event":"minecraft:entity.item.break","use_duration":7.0,"range":256.0,"durability_damage":2,"description":"Horn"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:provides_trim_material
+give Bot stone[minecraft:provides_trim_material={"palette_id":"mcrs:pal","description":"Pal"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:ominous_bottle_amplifier
+give Bot stone[minecraft:ominous_bottle_amplifier=3] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:jukebox_playable
+give Bot stone[minecraft:jukebox_playable="minecraft:pigstep"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:provides_banner_patterns
+give Bot stone[minecraft:provides_banner_patterns=["minecraft:globe","minecraft:creeper"]] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:recipes
+give Bot stone[minecraft:recipes=["minecraft:stone","oak_planks"]] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:lodestone_tracker
+give Bot stone[minecraft:lodestone_tracker={"target":{"dimension":"minecraft:overworld","pos":[1,-2,3]},"tracked":false}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:firework_explosion
+give Bot stone[minecraft:firework_explosion={"shape":"star","colors":[16711680,65280],"fade_colors":[255],"has_trail":true,"has_twinkle":true}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:fireworks
+give Bot stone[minecraft:fireworks={"flight_duration":255,"explosions":[{"shape":"burst","colors":[1]}]}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:profile
+give Bot stone[minecraft:profile={"id":[1,2,3,4],"properties":[{"name":"x","value":"1"},{"name":"textures","value":"t","signature":"s"},{"name":"x","value":"2"}],"cape":"mcrs:cape","model":"slim"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:note_block_sound
+give Bot stone[minecraft:note_block_sound="minecraft:block.bell.use"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:banner_patterns
+give Bot stone[minecraft:banner_patterns=[{"pattern":"minecraft:creeper","color":"red"},{"pattern":{"asset_id":"mcrs:x","translation_key":"block.mcrs.banner.x"},"color":"light_blue"}]] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:base_color
+give Bot stone[minecraft:base_color="light_blue"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:pot_decorations
+give Bot stone[minecraft:pot_decorations={"back":"minecraft:brick","right":{"id":"minecraft:diamond_sword","count":3,"components":{"minecraft:damage":7}}}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:container
+give Bot stone[minecraft:container=[{"slot":5,"item":"minecraft:stone"},{"slot":2,"item":{"id":"minecraft:apple","count":3,"components":{"!minecraft:food":{}}}}]] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:block_state
+give Bot stone[minecraft:block_state={"facing":"north","half":"top"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:bees
+give Bot stone[minecraft:bees=[{"entity_data":"{id:\"bee\",HasNectar:1b}","ticks_in_hive":-1,"min_ticks_in_hive":2400}]] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:lock
+give Bot stone[minecraft:lock={"items":["minecraft:stone","minecraft:apple"],"count":{"min":5,"max":5},"components":{"minecraft:max_stack_size":16,"minecraft:custom_data":"{k:1b}"},"predicates":{"minecraft:damage":{"durability":{"min":1}},"minecraft:custom_name":{}}}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:container_loot
+give Bot stone[minecraft:container_loot={"loot_table":"minecraft:chests/simple_dungeon","seed":-1}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:break_sound
+give Bot stone[minecraft:break_sound={"sound_id":"mcrs:custom","range":12.5}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:villager/variant
+give Bot stone[minecraft:villager/variant="minecraft:plains"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:wolf/variant
+give Bot stone[minecraft:wolf/variant="minecraft:pale"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:wolf/sound_variant
+give Bot stone[minecraft:wolf/sound_variant="minecraft:classic"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:wolf/collar
+give Bot stone[minecraft:wolf/collar="light_blue"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:fox/variant
+give Bot stone[minecraft:fox/variant="snow"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:salmon/size
+give Bot stone[minecraft:salmon/size="large"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:parrot/variant
+give Bot stone[minecraft:parrot/variant="gray"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:tropical_fish/pattern
+give Bot stone[minecraft:tropical_fish/pattern="clayfish"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:tropical_fish/base_color
+give Bot stone[minecraft:tropical_fish/base_color="black"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:tropical_fish/pattern_color
+give Bot stone[minecraft:tropical_fish/pattern_color="light_blue"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:mooshroom/variant
+give Bot stone[minecraft:mooshroom/variant="brown"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:rabbit/variant
+give Bot stone[minecraft:rabbit/variant="evil"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:pig/variant
+give Bot stone[minecraft:pig/variant="minecraft:temperate"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:cow/variant
+give Bot stone[minecraft:cow/variant="minecraft:warm"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:chicken/variant
+give Bot stone[minecraft:chicken/variant="minecraft:temperate"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:frog/variant
+give Bot stone[minecraft:frog/variant="minecraft:warm"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:horse/variant
+give Bot stone[minecraft:horse/variant="dark_brown"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:painting/variant
+give Bot stone[minecraft:painting/variant="minecraft:kebab"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:llama/variant
+give Bot stone[minecraft:llama/variant="gray"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:axolotl/variant
+give Bot stone[minecraft:axolotl/variant="blue"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:cat/variant
+give Bot stone[minecraft:cat/variant="minecraft:jellie"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:cat/collar
+give Bot stone[minecraft:cat/collar="black"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:sheep/color
+give Bot stone[minecraft:sheep/color="light_blue"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say sweep minecraft:shulker/color
+give Bot stone[minecraft:shulker/color="light_blue"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1

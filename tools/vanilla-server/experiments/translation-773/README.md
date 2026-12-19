@@ -23,6 +23,7 @@ A file with the suffix `-773` is for 1.21.10, and a file with the suffix `-774` 
 | Client injection | `commands-kin.txt` | none | 1.21.10, `VANILLA_CLIENT_NAME=spec773 CLIENT_INPUT=client-kin-input.txt INJECT=inject-kin.txt` |
 | Body forms | `commands-forms.txt` | none | 1.21.10 or 1.21.11, `BOT_SECONDS=10 DATAPACK=<good pack>` |
 | Client forms | `commands-client-forms.txt` | none | 1.21.10, `VANILLA_CLIENT_NAME=spec773 CLIENT_INPUT=client-input.txt NO_TEE=1 INJECT=inject-none.txt DATAPACK=<good pack>` |
+| Item patch | `../translation-772/commands-item-creative.txt` | none | 1.21.10, `NO_TEE=1 CLIENT_INPUT=$PWD/../translation-772/client-input-item.txt INJECT=$PWD/../translation-772/inject-item.txt INJECTOR=$PWD/../translation-772/inject-log.py`; the client stays in creative mode |
 
 The actions of `actions-773.txt`, `actions-774.txt` and `actions-near.txt` name the entity ids of the
 golden and the camel as `@<id>`. The server numbers these entities in the order of the summons, so
