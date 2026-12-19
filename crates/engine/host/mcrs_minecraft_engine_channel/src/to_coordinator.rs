@@ -7,7 +7,7 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
-    ServerboundChatCommand, ServerboundCommandSuggestion,
+    ServerboundChatCommand, ServerboundChatCommandSigned, ServerboundCommandSuggestion,
 };
 
 use crate::channel_types::ToDim;
@@ -45,6 +45,7 @@ impl RoutedInput {
             .any(|message| matches!(message, ToDim::Command(_)))
             || self.serverbound.iter().any(|packet| {
                 packet.id == ServerboundChatCommand::ID
+                    || packet.id == ServerboundChatCommandSigned::ID
                     || packet.id == ServerboundCommandSuggestion::ID
             })
     }

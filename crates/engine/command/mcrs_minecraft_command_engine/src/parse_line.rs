@@ -1,11 +1,17 @@
+use crate::command_queue::LinePacket;
 use crate::player_source::{PlayerLevels, player_source};
 use bevy_ecs::prelude::{InMut, Local, Res, ResMut};
-use mcrs_command::{Chain, ParseScratch};
-use mcrs_minecraft_command_context::{CommandContext, CommandSet, CommandTree, Handler};
+use mcrs_command::{Chain, ParseResult, ParseScratch};
+use mcrs_command_graph::{NodeId, NodeKind};
+use mcrs_minecraft_command::WireArgument;
+use mcrs_minecraft_command_context::{
+    CommandContext, CommandSet, CommandTree, Handler, PlayerMessage, SetGraph,
+};
 use mcrs_minecraft_command_effects::CommandOutbox;
 use mcrs_minecraft_engine_bus::system_message;
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_text::{Color, IntoText, Text};
 
 pub(crate) enum ParseSource {
     Player,
@@ -16,7 +22,19 @@ pub(crate) struct LineToParse {
     pub(crate) player: PlayerSession,
     pub(crate) line: String,
     pub(crate) source: ParseSource,
+    pub(crate) packet: LinePacket,
     pub(crate) chain: Chain<Handler>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PlayerRun {
+    pub(crate) message: PlayerMessage,
+    pub(crate) stages: usize,
+}
+
+pub(crate) struct ParsedLine {
+    pub(crate) source: SourceState,
+    pub(crate) player_run: Option<PlayerRun>,
 }
 
 pub(crate) fn parse_line<S: CommandSet>(
@@ -26,11 +44,12 @@ pub(crate) fn parse_line<S: CommandSet>(
     levels: PlayerLevels,
     mut outbox: ResMut<CommandOutbox>,
     mut scratch: Local<ParseScratch<S::Error>>,
-) -> Option<SourceState> {
+) -> Option<ParsedLine> {
     let LineToParse {
         player,
         line,
         source,
+        packet,
         chain,
     } = input.0;
     let state = match source {
@@ -47,6 +66,56 @@ pub(crate) fn parse_line<S: CommandSet>(
         }
         return None;
     }
+    let player_run = match packet {
+        LinePacket::Command => None,
+        LinePacket::Signed(signed) => {
+            let stages = stages_before_root_redirect(&parse);
+            let named = |name: &String| signed_argument_named::<S, _>(graph, &parse, stages, name);
+            if !signed.signed_arguments.iter().all(named) {
+                let refusal = Text::translate("chat.disabled.invalid_command_signature", vec![])
+                    .color(Color::RED);
+                outbox.packets.extend(system_message(*player, &refusal));
+                return None;
+            }
+            Some(PlayerRun {
+                message: PlayerMessage {
+                    timestamp: signed.timestamp,
+                },
+                stages,
+            })
+        }
+    };
     chain.copy_from(graph, &parse);
-    Some(state)
+    Some(ParsedLine {
+        source: state,
+        player_run,
+    })
+}
+
+fn stages_before_root_redirect<E: Copy>(parse: &ParseResult<'_, '_, E>) -> usize {
+    let mut contexts = parse.contexts().enumerate().skip(1);
+    contexts
+        .find(|(_, context)| context.root() == NodeId::ROOT)
+        .map_or_else(|| parse.contexts().count(), |(stage, _)| stage)
+}
+
+fn signed_argument_named<S: CommandSet, E: Copy>(
+    graph: &SetGraph<S>,
+    parse: &ParseResult<'_, '_, E>,
+    stages: usize,
+    name: &str,
+) -> bool {
+    parse
+        .contexts()
+        .take(stages)
+        .flat_map(|context| context.nodes())
+        .any(|(node, _)| {
+            graph.node(node).is_some_and(|node| match node.kind() {
+                NodeKind::Argument {
+                    name: argument_name,
+                    argument,
+                } => argument.is_signed() && **argument_name == *name,
+                _ => false,
+            })
+        })
 }

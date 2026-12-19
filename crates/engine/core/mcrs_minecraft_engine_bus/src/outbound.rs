@@ -1,3 +1,4 @@
+use crate::player_chat::UnsignedPlayerChat;
 use alloc::string::String;
 use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
@@ -11,14 +12,15 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundBlockDestruction, ClientboundBlockEvent,
     ClientboundBlockUpdate, ClientboundChunkBatchFinished, ClientboundChunkBatchStart,
     ClientboundChunkCacheRadius, ClientboundCommandSuggestions, ClientboundContainerClose,
-    ClientboundContainerSetContent, ClientboundContainerSetSlot, ClientboundEntityEvent,
-    ClientboundEntityPositionSync, ClientboundForgetLevelChunk, ClientboundGameEvent,
-    ClientboundHurtAnimation, ClientboundLevelEvent, ClientboundLightUpdate, ClientboundLogin,
-    ClientboundOpenScreen, ClientboundPlayerAbilities, ClientboundPlayerCombatKill,
-    ClientboundPlayerLookAt, ClientboundPlayerPosition, ClientboundRespawn,
-    ClientboundSectionBlocksUpdate, ClientboundSetChunkCacheCenter, ClientboundSetCursorItem,
-    ClientboundSetHealth, ClientboundSetHeldSlot, ClientboundSetTime, ClientboundSystemChatPacket,
-    ClientboundTabList, ClientboundTickingState, ClientboundTickingStep,
+    ClientboundContainerSetContent, ClientboundContainerSetSlot, ClientboundDisguisedChat,
+    ClientboundEntityEvent, ClientboundEntityPositionSync, ClientboundForgetLevelChunk,
+    ClientboundGameEvent, ClientboundHurtAnimation, ClientboundLevelEvent, ClientboundLightUpdate,
+    ClientboundLogin, ClientboundOpenScreen, ClientboundPlayerAbilities,
+    ClientboundPlayerCombatKill, ClientboundPlayerLookAt, ClientboundPlayerPosition,
+    ClientboundRespawn, ClientboundSectionBlocksUpdate, ClientboundSetChunkCacheCenter,
+    ClientboundSetCursorItem, ClientboundSetHealth, ClientboundSetHeldSlot, ClientboundSetTime,
+    ClientboundSystemChatPacket, ClientboundTabList, ClientboundTickingState,
+    ClientboundTickingStep,
 };
 use mcrs_minecraft_text::Text;
 use mcrs_voxel::ColumnPos;
@@ -102,6 +104,8 @@ pub enum PacketPayload {
     PlayerAbilities(ClientboundPlayerAbilities),
     OwnEntityState(Bytes),
     SystemChat(ClientboundSystemChatPacket<'static>),
+    PlayerChat(UnsignedPlayerChat),
+    DisguisedChat(ClientboundDisguisedChat<'static>),
     GameEvent(ClientboundGameEvent),
     Commands(Bytes),
     CommandSuggestions(ClientboundCommandSuggestions<'static>),

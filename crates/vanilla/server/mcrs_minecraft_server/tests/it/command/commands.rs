@@ -30,6 +30,7 @@ use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::VanillaBlocksPlugin;
 use mcrs_minecraft_server::VanillaChatPlugin;
 use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
+use mcrs_minecraft_vanilla_chat::ChatCommandsPlugin;
 use mcrs_minecraft_vanilla_command::{Teleport, TeleportPlayer, VanillaCommandsPlugin};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
@@ -119,6 +120,7 @@ fn command_host(limits: Limits) -> bevy_app::App {
     app.add_plugins(VanillaChatPlugin);
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins(ServerStateCommandsPlugin);
+    app.add_plugins(ChatCommandsPlugin);
     app.add_plugins(LocateCommandPlugin);
     app.add_command(echo_at("echo"), run_echo).unwrap();
     app.add_command(echo_at("shout"), run_echo).unwrap();
@@ -320,16 +322,23 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
             "kill",
             "list",
             "locate",
+            "me",
+            "msg",
+            "say",
             "shout",
             "summon",
             "teleport",
+            "tell",
             "time",
             "tp",
+            "w",
             "weather"
         ]
     );
     let (guest, packets) = server.join(GUEST, "Guest");
-    assert_eq!(root_literals(&packets), ["list"]);
+    let mut literals = root_literals(&packets);
+    literals.sort();
+    assert_eq!(literals, ["list", "me", "msg", "tell", "w"]);
 
     assert_eq!(suggest(&mut server, op, "/ec"), ["echo"]);
     assert!(suggest(&mut server, guest, "/ec").is_empty());
