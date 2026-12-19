@@ -129,7 +129,7 @@ pub fn publish_player_tiles(
                 commands.entity(player).remove::<AnnounceJoin>();
                 if let Some(message) = profile.and_then(|profile| {
                     presence(
-                        player_display_name(&profile.username, profile.id),
+                        profile.username.clone().into_text(),
                         "multiplayer.player.joined",
                         &mut console,
                     )
