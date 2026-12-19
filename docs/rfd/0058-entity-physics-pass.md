@@ -2215,13 +2215,13 @@ A body request is a request to the motion plugin: a knockback, or a value that a
 client sets.
 
 `apply_body_requests` has one order for each run, at each call point. It sorts its buffer by
-`(target, order)` with a stable sort, and then applies it. `target` is the `Entity`. It only puts
+`(target, order, index)` with an unstable sort, and then applies it. `index` is the position of
+the request in the list, so the sort keeps the order of arrival without a stable sort. `target` is the `Entity`. It only puts
 the requests of one target together, because a request changes only its target. So the system
 reads no key, on the server and on the client. The ninth text sorted by the key of the target,
 which a client entity does not have as a component. Each `Keyed` request comes before each
 `Arrival` request of the same target. `Keyed`
-requests sort by their writer key (PHY-CMP-015). `Arrival` requests keep the order of the list. The
-messages of one writer keep their order, so no sequence number is necessary.
+requests sort by their writer key (PHY-CMP-015). `Arrival` requests keep the order of the list.
 `apply_health_requests`,
 `apply_player_requests` and the apply of the local requests of the client use the same tag and the
 same sort function.

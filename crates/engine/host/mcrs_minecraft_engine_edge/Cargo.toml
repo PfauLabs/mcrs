@@ -24,7 +24,6 @@ mcrs_engine_muxer.workspace = true
 mcrs_engine_tile_delta.workspace = true
 mcrs_minecraft_replication.workspace = true
 mcrs_minecraft_replication_codec.workspace = true
-mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_bridge.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
@@ -51,3 +50,6 @@ mcrs_minecraft_engine_connection.workspace = true
 
 [features]
 world-access = []
+
+[dev-dependencies]
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
