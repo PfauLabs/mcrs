@@ -245,6 +245,26 @@ experiment. A rule cites an experiment by its name. To compare two captures, dec
   hover of a stone and one bad component. Do one run with each file:
   1. `inject-hover-type.txt`: `minecraft:max_stack_size` with an empty Compound, a wrong tag type;
   2. `inject-hover-key.txt`: the component type `minecraft:no_such_type`, which 772 does not have.
+- **UUID form:** run `run.sh` for each release with `commands-uuid.txt`. The console sends three
+  texts with a `show_entity` hover with `tellraw`. The `uuid` of the first is an Int array of four
+  Ints, of the second a String in the hyphenated form, and of the third an Int array of three Ints.
+  Compare the bodies of `system_chat`, and read the server log.
+- **Saved components:** run `run.sh` for 1.21.8 as in the team injection, with
+  `inject-saved.txt`. `frames.py` writes each file of this experiment. At each marker, the
+  injector sends one packet and then a `ping`:
+  1. `container_set_slot` with a stone with `minecraft:recipes` `["mcrs:none"]`;
+  2. the same with `minecraft:container_loot` `{loot_table: "mcrs:none"}`;
+  3. the same with `minecraft:intangible_projectile`;
+  4. the same with `minecraft:map_decorations` with the type `minecraft:target_x`;
+  5. the same with `minecraft:debug_stick_state` `{"minecraft:oak_log": "axis"}`;
+  6. `system_chat` with a `show_entity` hover with `uuid` as an Int array of four Ints;
+  7. the same with `uuid` as a String in the hyphenated form.
+
+  Do one more run with each of these files. Each file sends one packet between two pings:
+  1. `inject-uuid-short.txt`: a `show_entity` hover with `uuid` as an Int array of three Ints;
+  2. `inject-decoration-key.txt`: `minecraft:map_decorations` with the type `mcrs:none`;
+  3. `inject-debug-key.txt`: `minecraft:debug_stick_state` `{"minecraft:copper_chest": "facing"}`;
+  4. `inject-debug-property.txt`: `minecraft:debug_stick_state` `{"minecraft:stone": "axis"}`.
 - **Team capture:** run `run.sh` for 1.21.8 with `commands-team.txt`. The console adds the team
   `mcrs.npc`, sets its name tag visibility and its collision rule to `never`, and adds the bot.
 - **Team injection:** run `run.sh` for 1.21.8 with the vanilla client of 1.21.8 and `inject-log.py`.
@@ -439,6 +459,7 @@ tables, `design` for the map. Kind: wire. Confidence: high.
 | TR772-ITEM-005 | a lock with no 772 form in an exact component list, or in a compound `components` of an item predicate or of a stack in NBT | `degraded` | each lock |
 | TR772-TXT-002 | a key of a compound `components` in a hover, with a value that has no 772 form | `degraded` | each key that is not a lock; a key with the prefix `!` adds nothing |
 | TR772-TXT-002 | a hover whose `id`, `count` or `uuid` has no 772 form | `degraded` | each hover; its values add nothing |
+| TR772-ITEM-007 | an entry of `minecraft:debug_stick_state` with a source-only block key | `degraded` | each entry |
 
 - **Other counters:** these cases add to the other counters of TR777-GEN-004.
 
@@ -1401,25 +1422,40 @@ replacement. Reason: a client of 772 cannot decode an object content. Kind: wire
 - **Forms:** `show_text`, `show_item` and `show_entity` have the same form in both versions. The
   item of `show_item` has the key `id`, the key `count` and the compound `components` in the
   persistent form. The entity of `show_entity` has the key `id`, the key `uuid` and the key `name`.
+- **Form of `uuid`:** the server of each version writes `uuid` as an Int array of four Ints. The
+  loader of each version also reads a String with the UUID in the hyphenated form, and the server
+  then writes the Int array. The client of each version reads both forms.
 - **Behavior:** the down hop maps each hover by its field. It never maps a String of a text by its
   value.
   1. `id` of `show_item` maps by TR772-SUB-003.
   2. In `components` of `show_item`, each key of a static registry maps by section 3, at each
      depth. An example is an item key in a block predicate of `minecraft:can_break`. Each text
-     maps by TR772-TXT-001 and by this rule.
+     maps by TR772-TXT-001 and by this rule. The block keys of `minecraft:debug_stick_state` are an
+     exception, and they change by TR772-ITEM-007.
   3. In `components` of `show_item`, the down hop removes the keys `texture`, `cape`, `elytra` and
      `model` from the compound of `minecraft:profile`. These are the keys of the skin patch, and
      TR772-ITEM-001 removes the same values from a stack.
   4. `id` of `show_entity` maps by TR772-SUB-004. `minecraft:mannequin` becomes
      `minecraft:player`, the type of the NPC of TR772-EMU-002.
-  5. The text of `show_text` maps by TR772-TXT-001 and by this rule.
+  5. The text of `show_text` and the text of `name` of `show_entity` map by TR772-TXT-001 and by
+     this rule.
+  6. `uuid` of `show_entity` does not change. The down hop does not write a String as an Int
+     array.
+- **772 form of `uuid`:** `uuid` has a 772 form when it is one of these values:
+  - an Int array of four Ints;
+  - a String of 36 characters: five groups of 8, 4, 4, 4 and 12 hexadecimal digits, with a `-`
+    between two groups. Upper case and lower case digits are both valid.
+
+  Each other value has no 772 form. Examples are an Int array of three Ints, a List of Ints and a
+  String that is not in this form.
 - **Exception, entity data:** these values have the 772 form in the persistent form of both
   versions (TR772-ITEM-003, item "Saved form"): `minecraft:entity_data`,
   `minecraft:block_entity_data` and the entity data of each occupant of `minecraft:bees`. Their key `id` keeps the 773 key, as in
   TR772-ITEM-003, item "Down hop". The other keys of their Compound do not change.
 - **No removal for a key:** each source-only key of `minecraft:item` and `minecraft:entity_type`
   has a substitute or the type of the NPC. Thus a source-only key never removes a hover or a value
-  of a hover.
+  of a hover. The only exception is an entry of `minecraft:debug_stick_state` with a source-only
+  block key (TR772-ITEM-007).
 - **Client agreement:** the client of 772 decodes each hover when it decodes the packet. A value
   in `components` of `show_item` with no 772 form stops the decode. The client then closes the
   session with a protocol error.
@@ -1445,7 +1481,7 @@ replacement. Reason: a client of 772 cannot decode an object content. Kind: wire
   A removed lock counts one time, by TR772-ITEM-005. A key with the prefix `!` adds nothing
   (TR777-GEN-004, item "Same meaning"). No item has a default of a type that 772 and 773 do not
   have. Each hover that step 4 removes adds 1 to `degraded`, and its values add nothing
-  more.
+  more. An entry of `minecraft:debug_stick_state` counts by TR772-ITEM-007.
 - **Where:** the rule applies at each place of TR772-TXT-001, item "Where". The items "Depth",
   "Dialog in a click event", "Style", "Chat", "Chat type" and "Signed parts" of
   `translation-775.md`, TR775-SUB-015, apply also. 772 has dialogs, so a dialog in a click event
@@ -1458,6 +1494,14 @@ replacement. Reason: a client of 772 cannot decode an object content. Kind: wire
   `system_chat` of 1.21.8 and 1.21.10. In 1.21.10, a `show_item` hover of a player head has the
   compound `minecraft:profile` with the keys `texture`, `name` and `model`. The feedback of `give`
   holds a `show_item` hover with the block predicates of the stack and their item keys.
+- **Experiment, UUID form:** in `system_chat` of both releases, the server writes the hover with
+  the Int array and the hover with the String as the same bytes: `uuid` is the Int array
+  `[1, 2, 3, 4]`. Both servers reject the Int array of three Ints. The log names an input that is
+  not a list of four Ints and not a String.
+- **Experiment, saved components:** the client of 1.21.8 answers the pings after the hover with
+  the Int array of four Ints and the hover with the String. It closes the session at the hover with
+  the Int array of three Ints. The report of the close names the decode of `system_chat` and the
+  same two errors as the server log.
 - **Experiment, hover injection:** the client of 1.21.8 stays in the session after the hovers of
   a stone and of a stone with `minecraft:unbreakable`. It closes the session at the hover with
   `minecraft:max_stack_size` as a Compound, and at the hover with the type
@@ -1465,8 +1509,11 @@ replacement. Reason: a client of 772 cannot decode an object content. Kind: wire
   names a value that is not a number, and the second names the unknown component type.
 
 Provenance: `black_box_confirmed` (predicate form) for the forms and the keys `texture` and
-`model`, `black_box_confirmed` (hover injection) for the close of the client, `source_suggested`
-for the keys `cape` and `elytra`, `design` for the map and the removal. Reason: the hops 774 to 776 map a hover by its field (`translation-774.md`, TR774-SUB-010). A
+`model`, `black_box_confirmed` (UUID form, saved components, and the lock injection of
+`translation-773.md`) for the forms of `uuid`,
+`black_box_confirmed` (hover injection, saved components) for the close of the client, `source_suggested`
+for the keys `cape` and `elytra`, `design` for the map, the removal and the narrow String form of
+`uuid`. Reason: the hops 774 to 776 map a hover by its field (`translation-774.md`, TR774-SUB-010). A
 client that decodes a hover needs a key of its own registries. A value with no 772 form closes the session of the client. The
 nearest key of `components` is the smallest part that the client can lose, and a lost tooltip
 value costs less than a closed session. Kind: wire. Confidence: medium.
@@ -1656,7 +1703,8 @@ the client agreement, `design` for the map. Kind: wire. Confidence: high.
 - **Down hop:** the hop keeps the Compound. It maps each key of a static registry by section 3, at
   each depth. It finds a key by its field, never by the value of a String. Examples are the item
   keys of `items` and the item keys of a partial predicate `minecraft:container`.
-  1. A text in `components` maps by TR772-TXT-001 and TR772-TXT-002.
+  1. A text in `components` maps by TR772-TXT-001 and TR772-TXT-002. A value of
+     `minecraft:debug_stick_state` in `components` changes by TR772-ITEM-007.
   2. `minecraft:profile` in `components` loses the keys `texture`, `cape`, `elytra` and `model`, as
      TR772-TXT-002, item 3, states.
   3. In `components`, the key `id` of `minecraft:entity_data`, of `minecraft:block_entity_data` and
@@ -1720,6 +1768,25 @@ same way (TR777-GEN-004). Kind: wire. Confidence: high.
 - **Behavior:** each component type that no other rule of section 8 names has the same network
   form and the same persistent form in 772 and 773. In its value, the down hop changes only the ids
   and the keys of static registries by section 3, and the texts by section 7.
+- **Types with no such value:** the values of these types hold no id and no text. They hold no key
+  of a static registry that has a source-only key. The down hop does not change them, in the network form and in
+  the persistent form.
+  - `minecraft:intangible_projectile`: an empty Compound.
+  - `minecraft:map_decorations`: a Compound of decorations. The name of a decoration is free
+    text. `type` of a decoration is a key of `minecraft:map_decoration_type`, and this registry is
+    equal in 772 and 773.
+  - `minecraft:recipes`: a List of recipe keys.
+  - `minecraft:container_loot`: a Compound with the loot table key `loot_table` and the Long
+    `seed`.
+- **Keys of a data registry:** the client of 772 does not check a recipe key or a loot table key
+  against a registry. It accepts a key that no data pack of the server has. Thus a recipe or a loot
+  table that only the server of 773 has needs no change.
+- **Debug stick:** `minecraft:debug_stick_state` changes by TR772-ITEM-007.
+- **Experiment, saved components:** the client of 1.21.8 answers each ping after the stones with
+  `minecraft:recipes`, `minecraft:container_loot`, `minecraft:intangible_projectile` and
+  `minecraft:map_decorations`. The recipe key and the loot table key are `mcrs:none`. It closes the
+  session at the decoration type `mcrs:none`. The report of the close names the decode of
+  `container_set_slot` and the unknown key of `minecraft:map_decoration_type`.
 - **Types with a likely difference:** the component forms experiment compares these types in
   detail:
   - `minecraft:blocks_attacks`: the type of a damage reduction is a tag, a damage type key or a
@@ -1764,8 +1831,49 @@ same way (TR777-GEN-004). Kind: wire. Confidence: high.
   experiment observes the network form of these two types (TQ-09).
 
 Provenance: `black_box_confirmed` (component forms, component sweep) for each type with a
-persistent form, `design` for the two types with no persistent form. Kind: wire. Confidence:
-high.
+persistent form, `black_box_confirmed` (`registries.json` of both versions, saved components) for
+the types with no such value and for the keys of a data registry, `design` for the two types with
+no persistent form. Kind: wire. Confidence: high.
+
+### TR772-ITEM-007: State of a debug stick
+
+- **Observer:** the client of 772, and a player in creative mode.
+- **Form:** the value of `minecraft:debug_stick_state` is one network NBT with a Compound, in both
+  versions. Each key of the Compound is a block key. Its value is a String, the name of a property
+  of that block.
+- **Client agreement:** the client of 772 decodes the Compound against its own blocks. A block key
+  that 772 does not have closes the session at the packet. A property name that the block of 772
+  does not have also closes the session.
+- **Blocks:** each block key of 773 that is not a source-only key has a block of 772 with the same
+  properties. For `minecraft:iron_chain`, this is the block `minecraft:chain` of 772.
+- **Down hop:**
+  1. It writes `minecraft:chain` for the key `minecraft:iron_chain`, with the same property name.
+     773 has no block `minecraft:chain`, so the new key is not a duplicate.
+  2. It removes each entry whose key is a source-only key of `minecraft:block`. It does not use the
+     substitute of TR772-SUB-001.
+  3. The other entries do not change. A Compound with no entry stays as an empty Compound.
+- **Where:** the rule applies to each value of the type, in the network form and in the persistent
+  form. This includes a nested stack, a stack in entity data, an entry of an exact component list,
+  the compound `components` of a hover and the compound `components` of an item predicate in NBT.
+- **Count:** each removed entry adds 1 to `degraded` (TR772-GEN-004). The rename of step 1 adds to
+  no counter (TR777-GEN-004, step 7).
+- **Result for a player:** the debug stick of the client of 772 has no selected property for a
+  block that only 773 has. The server uses its own stack when the player uses the debug stick. In
+  creative mode, the client can send its stack back to the server. The server stack then loses
+  the entry.
+- **Up hop:** in a stack from the client, the hop writes `minecraft:iron_chain` for the key
+  `minecraft:chain`. Each other block key of 772 is also a block key of 773 (TR772-SB-003).
+- **Experiment, saved components:** the client of 1.21.8 stays in the session after a stone with
+  `{"minecraft:oak_log": "axis"}`. It closes the session at a stone with
+  `{"minecraft:copper_chest": "facing"}`, and at a stone with `{"minecraft:stone": "axis"}`. Each
+  report of the close names the decode of `container_set_slot`. The first names the unknown block
+  key, and the second names a property that the block does not have.
+
+Provenance: `black_box_confirmed` (`blocks.json` of both versions) for the blocks and their
+properties, `black_box_confirmed` (saved components) for the client agreement, `design` for the
+removal. Reason: a substitute block can lack the property of the source block, and two source keys
+can have one substitute. The same change of each value keeps two equal values equal, for example a
+stack and the exact component list that tests it. Kind: wire. Confidence: high.
 
 ---
 
@@ -1852,6 +1960,8 @@ Provenance: `design`. Kind: wire. Confidence: medium.
 - **Entity data:** `minecraft:entity_data`, `minecraft:block_entity_data` and the entity data of
   each occupant of `minecraft:bees` change their form by TR772-ITEM-003.
 - **Lock:** the keys of `minecraft:lock` change by TR772-ITEM-005, item "Up hop".
+- **Debug stick:** the keys of `minecraft:debug_stick_state` change by TR772-ITEM-007, item "Up
+  hop".
 - **Error:** a stack that does not decode closes the session as a protocol close
   (TR772-GEN-004).
 
@@ -1872,6 +1982,7 @@ wire. Confidence: medium.
   - each component whose value holds a key with a substitute of section 3. Examples are an item of
     `minecraft:container` and an item key of `minecraft:lock` (TR772-ITEM-005).
   - each component that loses a lock by TR772-ITEM-005, item "Lock in other places".
+  - `minecraft:debug_stick_state` with an entry that TR772-ITEM-007 removes or renames.
 - **Different defaults of this hop:** TR772-ITEM-002.
 - **Never-matching claim:** the up hop sends it only when it cannot map an id of the claim
   (TRC-CLM-003, TRC-CLM-004).
@@ -1916,6 +2027,7 @@ Each row is a result that a player of 772 sees, and the rule that states it.
 | a container lock with a value of 773 that is not an item predicate is not in the stack of the client | TR772-ITEM-005 |
 | a block predicate that tests such a lock is true for more blocks, so the client can predict a dig or a place that the server refuses | TR772-ITEM-005 |
 | the tooltip of a hover does not show a value with no 772 form, and a hover with an `id`, a `count` or a `uuid` with no 772 form shows no tooltip | TR772-TXT-002 |
+| a debug stick in a creative inventory loses its selected property for a block that only 773 has | TR772-ITEM-007 |
 
 ---
 

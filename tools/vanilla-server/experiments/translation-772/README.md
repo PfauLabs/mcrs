@@ -41,6 +41,8 @@ The actions of the bot name no entity id, except where the text says so.
 | Component sweep, second part | `commands-component-sweep-2.txt` | none | both releases, `BOT_SECONDS=45` |
 | Lock injection | `commands-client-t.txt` | none | as the team injection, with `INJECT=$PWD/inject-lock.txt`; the control has `INJECT=$PWD/inject-lock-control.txt` |
 | Hover injection | `../translation-775/commands-hover-client.txt` | none | 1.21.8, `NO_TEE=1 CLIENT_SECONDS=150 CLIENT_INPUT=$PWD/client-input-hover.txt`, one run with `INJECT=$PWD/inject-hover-type.txt` and one with `INJECT=$PWD/inject-hover-key.txt` |
+| UUID form | `commands-uuid.txt` | none | both releases, `BOT_SECONDS=10` |
+| Saved components | `commands-client-t.txt` | none | as the team injection, with `INJECT=$PWD/inject-saved.txt`; one more run with each of `inject-uuid-short.txt`, `inject-decoration-key.txt`, `inject-debug-key.txt` and `inject-debug-property.txt` |
 
 `minecart.properties` turns on the experimental pack `minecart_improvements`. The action files of
 the second packet sweep differ only in the entity type ids of the villager, the horse and the boat.
@@ -64,6 +66,12 @@ item key of 1.21.10 in a block predicate at `c2`, each one followed by a `ping`.
 empty compound, and the second a stone with the component type `minecraft:no_such_type`. The
 client passes a frame when it sends the next marker. The client writes the report of a close to
 `debug/disconnect-*-client.txt` in its game folder.
+
+`frames.py` writes the files of the saved components run and of the lock injection of
+`../translation-773/`. Each argument is `MARKER,KIND,VALUE`. `KIND` is `ping`, `show_entity`, or the
+name of a component type for a slot of a stone. The output goes to the file of the run, for example:
+
+    python3 -I frames.py c1,ping,1 "c2,debug_stick_state,minecraft:stone=axis" c2,ping,2 c3,ping,3
 
 `inject-lock.txt` sends at `c1` a slot with a stone whose `minecraft:lock` holds the item key
 `minecraft:copper_nugget`, then a `ping`. The control has `minecraft:iron_nugget`.

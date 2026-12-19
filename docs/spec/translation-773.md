@@ -134,6 +134,28 @@ experiment. A rule cites an experiment by its name.
   stone. Its patch adds `minecraft:max_stack_size` with the value 64, and removes
   `minecraft:custom_name`. The client opens its inventory. Read the stack in the
   `set_creative_mode_slot` of the client.
+- **Lock capture:** run `run.sh` for 1.21.11 with `commands-lock-774.txt`, and for 1.21.10 with
+  `commands-lock-773.txt`. The console gives three stones:
+  1. a stone with a `minecraft:lock` that holds one item;
+  2. a stone with a lock that holds an item, exact components and partial predicates. On 1.21.11,
+     the exact components have `minecraft:use_effects`, and the partial predicates have the key
+     `minecraft:custom_name`;
+  3. a stone with `minecraft:debug_stick_state`, `minecraft:recipes`, `minecraft:container_loot`
+     and `minecraft:map_decorations`. The recipe key and the loot table key are `mcrs:none`.
+
+  The item of the first lock is `minecraft:nautilus_spawn_egg` on 1.21.11 and
+  `minecraft:squid_spawn_egg` on 1.21.10. Compare the stacks of `container_set_slot`.
+- **Lock injection:** run `run.sh` for 1.21.10 with the vanilla client of 1.21.10, `inject-log.py`
+  of `translation-772/` and `inject-lock.txt`, as the team injection of `translation-772.md`
+  states. At each marker, the injector sends one packet and then a `ping`:
+  1. `container_set_slot` with a stone with `minecraft:recipes` `["mcrs:none"]`;
+  2. the same with `minecraft:container_loot` `{loot_table: "mcrs:none"}`;
+  3. the same with a lock `{items: "minecraft:squid_spawn_egg"}`;
+  4. `system_chat` with a `show_entity` hover with `uuid` as a String in the hyphenated form;
+  5. `container_set_slot` with a stone with a lock `{items: "minecraft:nautilus_spawn_egg"}`.
+
+  Do one more run with `inject-lock-type.txt`. It sends a stone with a lock whose `components`
+  has the key `minecraft:use_effects`, between two pings.
 
 No experiment of this document observes what a player sees on the screen.
 
@@ -1232,8 +1254,12 @@ only on the screen. Kind: wire. Confidence: medium.
 - **Text in a stack:** the rule applies also to each text in a component of an item stack in the
   network form, at each depth.
 - **Result for a player:** the tooltip of the hover shows the substitute.
+- **Experiment, lock injection:** the client of 1.21.10 answers the ping after a `show_entity`
+  hover with `uuid` as a String in the hyphenated form. The form of `uuid` is that of
+  `translation-772.md`, TR772-TXT-002, item "Form of `uuid`".
 
-Provenance: `source_suggested` for the equal forms and for the error. `design` for the map by field
+Provenance: `black_box_confirmed` (lock injection) for the String form of `uuid`.
+`source_suggested` for the equal forms and for the error. `design` for the map by field
 and the count. Reason: the field of a hover gives its registry, and a map by value changes the text
 that a player reads. Kind: wire. Confidence: medium.
 
@@ -1259,6 +1285,8 @@ that a player reads. Kind: wire. Confidence: medium.
     value.
   - The 14 data component predicate types are equal in both versions. Each other part of a block
     predicate has the same form.
+- **Exact component list:** the down hop removes each entry of a source-only type from the list of
+  exact components of a block predicate, and it writes the new count. The other entries stay.
 - **Down hop:** the down hop removes the Boolean `true` before each key. It removes each entry
   with the Boolean `false`. The other entries of the block predicate stay.
 - **Witness:** a stone with `minecraft:can_break` and the predicate `minecraft:damage` with
@@ -1281,6 +1309,7 @@ that a player reads. Kind: wire. Confidence: medium.
     when the 774 item has a default of that type (TR777-GEN-004, item "Same meaning"). Each 774
     item has a default `minecraft:swing_animation` and a default `minecraft:use_effects`.
   - Each removed entry with the Boolean `false` adds 1 (TR777-GEN-004, item "Entries of a test").
+    Each removed entry of an exact component list adds 1 in the same way.
     Each removed key of the persistent form adds 1 in the same way.
   - The removal of the Boolean `true` keeps the meaning and adds to no counter (step 7).
 
@@ -1353,6 +1382,93 @@ a default that differs. Reason: the client drops an entry that is equal to its d
 stack of the client is the same with and without the entry. A comparison in the hop changes no
 result that an observer sees. Kind: wire. Confidence: high.
 
+### TR773-ITEM-004: Lock of a container
+
+- **Observer:** the client of 773.
+- **Form:** the value of `minecraft:lock` is one network NBT with a Compound in both versions. The
+  Compound is the persistent form of an item predicate. It has the optional keys `items`, `count`,
+  `components` and `predicates`. The id of the component type maps by TR773-ITEM-001.
+  - `items` is an item key, a list of item keys or an item tag.
+  - `components` is a compound of exact components in the persistent form.
+  - `predicates` is a compound of partial predicates in the persistent form.
+- **Differences:** a lock of 774 can hold two values that 773 has no form for:
+  - a key of `components` that is a source-only component type of TR773-ITEM-001;
+  - a key of `predicates` that is a data component type. It is a check of any value
+    (TR773-ITEM-001, item "Persistent form").
+- **Down hop:** the hop keeps the Compound, and it applies these steps at each depth:
+  1. It maps each key of a static registry by section 3. It finds a key by its field, never by the
+     value of a String. Thus `minecraft:nautilus_spawn_egg` in `items` becomes
+     `minecraft:squid_spawn_egg` by TR773-SUB-003. A tag name does not change.
+  2. In `components`, it removes each key of a source-only component type. The value of each
+     other key changes as the same value in a patch, by section 8. An example is the animation of
+     TR773-ITEM-002, item "Persistent form".
+  3. In `predicates`, it removes each key that is a data component type, by TR773-ITEM-001, item
+     "Persistent form".
+- **Client agreement:** the client of 773 decodes the Compound against its own registries. An
+  item key or a component type that 773 does not have closes the session at the packet.
+- **Valid lock:** after steps 1 to 3, each item predicate of 774 has a 773 form. The data
+  component predicate types are equal in both versions. Each other source-only key has a
+  substitute or a rule of section 3 (TR773-GEN-004, item "Complete tables").
+- **No 773 form:** a Compound that is not an item predicate of 774 has no 773 form. The down hop
+  then removes the component `minecraft:lock`. This item is an exception to item "Untranslatable
+  value" of TR773-GEN-004: the hop does not close the session, and it delivers the packet.
+- **Other places:** the steps apply to each lock in a stack and in a test. The places are those of
+  `translation-772.md`, TR772-ITEM-005, item "Lock in other places". The down hop removes a lock
+  with no 773 form from the list or the compound that holds it directly. The holder stays with its
+  other entries.
+  The down hop removes an inner lock before it checks the lock that holds it.
+- **Holder of a removed entry:** steps 2 and 3 remove an entry, not the lock. The lock stays with
+  its other keys. Unlike the hop of `translation-772.md`, a valid lock of this hop can lose an
+  entry.
+- **Count:**
+  - A substitute adds to no counter (TR777-GEN-004, step 5).
+  - Each key that step 2 removes adds 1 to `degraded`. It is an entry of a test (TR777-GEN-004,
+    item "Entries of a test"). Step 3 counts by TR773-ITEM-001.
+  - Each removed lock adds 1 to `degraded`. Its values add nothing more.
+- **Up hop:** in a stack from the client, the hop maps each key of the Compound by a join by key,
+  at each depth. Each key of 773 is also a key of 774. In `components`, the animation name `spear`
+  of `minecraft:consumable` becomes `trident`, by TR773-ITEM-002. The other values do not change.
+- **Hash:** a lock with a substitute or with a removed entry has another persistent form in the
+  client. Its hash then differs from the hash of the server, with the result of TRC-CLM-005.
+- **Experiment, lock capture:** the lock is the component id 76 in 1.21.11 and 69 in 1.21.10. In
+  each version, it is one network NBT with the Compound of the item predicate. 1.21.11 gives the
+  stone with `minecraft:use_effects` in `components` and the key `minecraft:custom_name` in
+  `predicates`, and it writes both keys in the Compound.
+- **Experiment, lock injection:** the client of 1.21.10 answers the ping after the lock with
+  `minecraft:squid_spawn_egg`. It closes the session at the lock with
+  `minecraft:nautilus_spawn_egg`, and at the lock with `minecraft:use_effects`. Each report of the
+  close names the decode of `container_set_slot`.
+
+Provenance: `black_box_confirmed` (lock capture, lock injection) for the forms and the client
+agreement, `design` for the map and the removals. Reason: the client of 773 has no form for a key
+that only 774 has. A removed entry of a test costs less than a closed session, and the server
+checks each lock with its own stack. The removal at the direct holder keeps each other entry, as
+in the hop of `translation-772.md`. Kind: wire. Confidence: high.
+
+### TR773-ITEM-005: Components with no change
+
+- **Observer:** the client of 773.
+- **Behavior:** the values of these types have the same network form and the same persistent form
+  in 773 and 774. The down hop and the up hop change only the id of the component type, by
+  TR773-ITEM-001.
+  - `minecraft:intangible_projectile`: an empty Compound.
+  - `minecraft:map_decorations`: `type` of a decoration is a key of
+    `minecraft:map_decoration_type`. This registry is equal in both versions.
+  - `minecraft:debug_stick_state`: each key is a block key, and its value is a property name of
+    that block. The blocks and their properties are equal in both versions (TR773-SUB-001).
+  - `minecraft:recipes`: a List of recipe keys.
+  - `minecraft:container_loot`: a Compound with the loot table key `loot_table` and the Long
+    `seed`.
+- **Keys of a data registry:** the client of 773 does not check a recipe key or a loot table key
+  against a registry. A recipe or a loot table that only the server of 774 has thus needs no change.
+- **Experiment, lock capture:** the values of the four types of the third stone have the same
+  bytes in both versions. The ids of their types differ.
+- **Experiment, lock injection:** the client of 1.21.10 answers the pings after the recipe key
+  `mcrs:none` and the loot table key `mcrs:none`.
+
+Provenance: `black_box_confirmed` (`registries.json` and `blocks.json` of both versions, lock
+capture, lock injection). Kind: wire. Confidence: high.
+
 ---
 
 ## 9. Command tree
@@ -1409,6 +1525,7 @@ Provenance: `black_box_confirmed` (stab form, actions). Kind: wire. Confidence: 
 - **Substitutes:** a substitute stays the 773 item. For example, a trident that substitutes a
   spear comes back as a trident.
 - **Animation:** the animation id 5 of `minecraft:consumable` stays 5.
+- **Lock:** the keys of `minecraft:lock` change by TR773-ITEM-004, item "Up hop".
 - **Predicates:** in `minecraft:can_place_on` and `minecraft:can_break`, the up hop writes the
   Boolean `true` before each key of a map of partial component predicates (TR773-ITEM-001).
 - **Count:** the up hop removes no value, so these changes add to no counter (TR777-GEN-004,
@@ -1431,6 +1548,7 @@ wire. Confidence: medium.
     (TR773-ITEM-002), so the name `spear` has the same meaning on the client in both versions.
     The type is safe (TRC-HOP-001).
   - The source-only types of TR773-ITEM-001 have no 773 form.
+  - `minecraft:lock` with a substitute or with a removed entry (TR773-ITEM-004). The type is safe.
   - `minecraft:can_place_on` and `minecraft:can_break` with a check of any value: the down hop
     removes the check (TR773-ITEM-001). The persistent form of the result is that of the 774 value
     with no such check. Each other value has the same persistent form in both versions. The type
@@ -1483,6 +1601,7 @@ Each row is a result that a player of 773 sees, and the rule that states it.
 | an attack with a spear hits only the entity under the cursor | TR773-SB-004 |
 | the client gets no event of a kinetic hit | TR773-PLAY-004 |
 | a block predicate of a stack loses a check of any value of a component | TR773-ITEM-001 |
+| a container lock in the stack of the client loses a test of a component type that only 774 has | TR773-ITEM-004 |
 | a statistic of a new block, item or entity type is not in the statistics | TR773-SUB-006 |
 | a sprite of the celestial atlas is missing | TR773-TXT-001 |
 | a dimension type of a data pack can show other gameplay values for beds, respawn anchors and raids | TR773-CFG-004 |
