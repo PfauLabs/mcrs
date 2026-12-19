@@ -215,6 +215,56 @@ mod tests {
         Respawn,
     }
 
+    fn apply_step(app: &mut App, conn: Entity, step: Step) {
+        match step {
+            Step::Health(health) => deliver(
+                app,
+                conn,
+                &ClientboundSetHealth {
+                    health,
+                    food: VarInt(20),
+                    saturation: 5.0,
+                },
+            ),
+            Step::Data(id, entries) => deliver(
+                app,
+                conn,
+                &ClientboundSetEntityData {
+                    entity_id: VarInt(id),
+                    metadata: Metadata(entries.iter().map(|&(i, v)| meta(i, v)).collect()),
+                },
+            ),
+            Step::Damage(id) => deliver(
+                app,
+                conn,
+                &ClientboundDamageEvent {
+                    entity_id: VarInt(id),
+                    damage_type: VarInt(0),
+                    cause_entity_id: VarInt(0),
+                    direct_entity_id: VarInt(0),
+                    source_position: Some(DVec3::ZERO),
+                },
+            ),
+            Step::Tick(n) => {
+                for _ in 0..n {
+                    app.world_mut().run_schedule(FixedPostUpdate);
+                }
+            }
+            Step::Respawn => deliver(
+                app,
+                conn,
+                &ClientboundRespawn {
+                    player_spawn_info: PlayerSpawnInfo::new(
+                        Id::checked(0, 1).unwrap(),
+                        OVERWORLD.into(),
+                        GameMode::Survival,
+                    ),
+                    data_to_keep: 0,
+                },
+            ),
+        }
+    }
+
     #[test]
     fn chh_src_003_and_chh_blk_001_track_absorption_and_hurt_cooldown() {
         let mut app = App::new();
@@ -267,53 +317,7 @@ mod tests {
             (Step::Health(10.0), 10.0, 0.0, 0),
         ];
         for (step, expected_hp, expected_abs, expected_k) in cases {
-            match step {
-                Step::Health(health) => deliver(
-                    &mut app,
-                    conn,
-                    &ClientboundSetHealth {
-                        health,
-                        food: VarInt(20),
-                        saturation: 5.0,
-                    },
-                ),
-                Step::Data(id, entries) => deliver(
-                    &mut app,
-                    conn,
-                    &ClientboundSetEntityData {
-                        entity_id: VarInt(id),
-                        metadata: Metadata(entries.iter().map(|&(i, v)| meta(i, v)).collect()),
-                    },
-                ),
-                Step::Damage(id) => deliver(
-                    &mut app,
-                    conn,
-                    &ClientboundDamageEvent {
-                        entity_id: VarInt(id),
-                        damage_type: VarInt(0),
-                        cause_entity_id: VarInt(0),
-                        direct_entity_id: VarInt(0),
-                        source_position: Some(DVec3::ZERO),
-                    },
-                ),
-                Step::Tick(n) => {
-                    for _ in 0..n {
-                        app.world_mut().run_schedule(FixedPostUpdate);
-                    }
-                }
-                Step::Respawn => deliver(
-                    &mut app,
-                    conn,
-                    &ClientboundRespawn {
-                        player_spawn_info: PlayerSpawnInfo::new(
-                            Id::checked(0, 1).unwrap(),
-                            OVERWORLD.into(),
-                            GameMode::Survival,
-                        ),
-                        data_to_keep: 0,
-                    },
-                ),
-            }
+            apply_step(&mut app, conn, step);
             app.world_mut().run_schedule(Update);
             let state = *app.world().get::<Health>(player).unwrap().state();
             let k = app.world().get::<HealthHurtCooldown>(player).unwrap().ticks;
