@@ -33,7 +33,7 @@ use mcrs_minecraft_dimension_environment::environment::DimensionEnvironment;
 use mcrs_minecraft_engine_block::{
     BlockBreakPlugin, BlockSimulationConfig, DimensionBlockRules, RandomTickSpeed,
 };
-use mcrs_minecraft_engine_column_lifecycle::{ColumnTraceLog, ColumnTraceSink};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnTraceLog, ColumnTraceSender};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_columns::{
     BlockHeightmapPredicates, ColumnStoreLink, ColumnStorePlugin, DimHeightmapPlugin,
@@ -109,7 +109,7 @@ fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, 
             dimension_type: request.dimension_type,
         });
 
-    let traces_columns = app.world().contains_resource::<ColumnTraceSink>();
+    let traces_columns = app.world().contains_resource::<ColumnTraceSender>();
     let cell = CellContext {
         type_config,
         has_sky,

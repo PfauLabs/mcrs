@@ -80,7 +80,6 @@ fn server() -> LocalServerPlugin {
         username: "Player".to_owned(),
         open_to_lan: false,
         settings: ServerSettings::default(),
-        column_traces: None,
         extend_server: |_| {},
     }
 }
