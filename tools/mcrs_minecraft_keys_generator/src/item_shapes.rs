@@ -328,13 +328,47 @@ pub(crate) struct ShapeDelta {
     changed: BTreeMap<String, Box<RawValue>>,
     #[serde(default)]
     added: BTreeMap<String, Box<RawValue>>,
+    #[serde(default)]
+    nodes: BTreeMap<String, Box<RawValue>>,
+}
+
+#[derive(Default)]
+pub(crate) struct Nodes(Vec<(String, Box<RawValue>)>);
+
+impl<'de> Deserialize<'de> for Nodes {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Ordered;
+        impl<'de> serde::de::Visitor<'de> for Ordered {
+            type Value = Nodes;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a map of named nodes")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Nodes, A::Error> {
+                let mut nodes = Vec::new();
+                while let Some(entry) = map.next_entry()? {
+                    nodes.push(entry);
+                }
+                Ok(Nodes(nodes))
+            }
+        }
+        deserializer.deserialize_map(Ordered)
+    }
+}
+
+impl Serialize for Nodes {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_map(self.0.iter().map(|(name, node)| (name, node)))
+    }
 }
 
 type Roots = BTreeMap<String, Box<RawValue>>;
 
 #[derive(Deserialize, Serialize)]
 pub(crate) struct RawFile {
-    nodes: Box<RawValue>,
+    nodes: Nodes,
     predicates: Roots,
     roots: Box<RawValue>,
     types: Roots,
@@ -446,6 +480,24 @@ impl ShapeDelta {
             }
         }
         types.retain(|name, _| known.contains(name));
+        for (name, shape) in &self.nodes {
+            let held = file
+                .nodes
+                .0
+                .iter_mut()
+                .find_map(|(held, node)| (held == name).then_some(node))
+                .ok_or_else(|| KeysError::DeltaChangesAbsentNode {
+                    protocol,
+                    name: name.clone(),
+                })?;
+            if same(held, shape) {
+                return Err(KeysError::DeltaNoOp {
+                    protocol,
+                    name: name.clone(),
+                });
+            }
+            held.clone_from(shape);
+        }
         let predicates = names(report, PREDICATE_TYPE);
         file.predicates.retain(|name, _| predicates.contains(name));
         Ok(())

@@ -344,5 +344,50 @@
         }
       ]
     }
+  },
+  "nodes": {
+    "item_predicate": {
+      "record": [
+        {
+          "name": "items",
+          "shape": {
+            "optional": {
+              "entry_set": "item"
+            }
+          }
+        },
+        {
+          "name": "count",
+          "shape": {
+            "bounds": "int"
+          },
+          "default": {}
+        },
+        {
+          "name": "components",
+          "shape": {
+            "keyed_map": {
+              "keys": [
+                "data_component_type"
+              ],
+              "value": "own"
+            }
+          },
+          "default": {}
+        },
+        {
+          "name": "predicates",
+          "shape": {
+            "keyed_map": {
+              "keys": [
+                "data_component_predicate_type"
+              ],
+              "value": "predicate"
+            }
+          },
+          "default": {}
+        }
+      ]
+    }
   }
 }

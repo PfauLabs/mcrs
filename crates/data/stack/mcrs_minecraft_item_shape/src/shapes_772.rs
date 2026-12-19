@@ -6,7 +6,7 @@ use crate::shape::{
 };
 use crate::shape_table::ShapeTable;
 
-static NODES: [Shape; 279] = [
+static NODES: [Shape; 281] = [
     Shape::Record {
         fields: &[
             Field::new("attribute", NodeId(34), FieldDefault::Absent),
@@ -561,7 +561,7 @@ static NODES: [Shape; 279] = [
     Shape::Record {
         fields: &[
             Field::new("asset_name", NodeId(42), FieldDefault::Absent),
-            Field::new("overrides", NodeId(271), FieldDefault::Absent),
+            Field::new("override_armor_assets", NodeId(271), FieldDefault::Absent),
             Field::new("description", NodeId(79), FieldDefault::Absent),
         ],
         bare: None,
@@ -842,7 +842,7 @@ static NODES: [Shape; 279] = [
                 NodeId(91),
                 FieldDefault::Constant(&[66, 180, 0, 0]),
             ),
-            Field::new("type", NodeId(166), FieldDefault::Absent),
+            Field::new("type", NodeId(280), FieldDefault::Absent),
             Field::new("base", NodeId(116), FieldDefault::Absent),
             Field::new("factor", NodeId(116), FieldDefault::Absent),
         ],
@@ -909,7 +909,7 @@ static NODES: [Shape; 279] = [
     Shape::List {
         item: NodeId(149),
         min: 0,
-        max: 1024,
+        max: 4294967295,
         single: Single::List,
     },
     Shape::List {
@@ -1343,6 +1343,8 @@ static NODES: [Shape; 279] = [
         order: None,
         cases: &[NodeId(35), NodeId(31)],
     },
+    Shape::EntrySet(NameTable::DamageType),
+    Shape::Optional(NodeId(279)),
 ];
 
 const fn walk(node: u16) -> Root {

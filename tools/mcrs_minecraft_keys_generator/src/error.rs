@@ -183,6 +183,8 @@ pub enum KeysError {
     DeltaUnknownRoot { protocol: u32, name: String },
     #[error("{DELTAS}: {protocol}: {name}: the file of the newer protocol has no such root")]
     DeltaChangesAbsent { protocol: u32, name: String },
+    #[error("{DELTAS}: {protocol}: {name}: the file of the newer protocol has no such node")]
+    DeltaChangesAbsentNode { protocol: u32, name: String },
     #[error("{DELTAS}: {protocol}: {name}: the file of the newer protocol has the root already")]
     DeltaAddsPresent { protocol: u32, name: String },
     #[error("{DELTAS}: {protocol}: {name}: the entry changes nothing")]
