@@ -284,7 +284,7 @@ impl Clients {
             Action::Join(name) => self.join(address, name, LoadSignal::Send).await,
             Action::JoinDeferred(name) => self.join(address, name, LoadSignal::Defer).await,
             Action::Leave(name) => self.leave(name).await,
-            Action::Command { client, line } => self.command(client, line).await,
+            Action::Command { client, line } => self.command(client, line, host).await,
             Action::Suggest { client, line } => self.suggest(client, line).await,
             Action::Console { lines } => self.console(lines, host).await,
             Action::Wait { ms } => {
@@ -387,13 +387,30 @@ impl Clients {
         Ok(Observed::Left)
     }
 
-    async fn command(&mut self, sender: &str, line: &str) -> anyhow::Result<Observed> {
+    async fn command<H: Host>(
+        &mut self,
+        sender: &str,
+        line: &str,
+        host: &mut H,
+    ) -> anyhow::Result<Observed> {
         self.order_written(sender, Order::Command(line.to_owned()))
             .await?;
+        let deadline = time::Instant::now() + FIRST_EVENT;
+        let since = self.step_start.into_std();
+        let completed = tokio::task::block_in_place(|| {
+            host.await_command_completion(sender, since, deadline.into_std())
+        })?;
+        let first_event = if completed {
+            self.sink.quiet
+        } else {
+            deadline
+                .saturating_duration_since(time::Instant::now())
+                .max(self.sink.quiet)
+        };
         let mut replies = Vec::new();
         let mut chat = Vec::new();
         let mut disconnects = Vec::new();
-        for event in self.settle(FIRST_EVENT).await? {
+        for event in self.settle(first_event).await? {
             match event.signal {
                 Signal::Chat(text) if event.client == sender => replies.push(text),
                 Signal::Chat(text) if self.sink.observe.chat => chat.push(ChatMessage {

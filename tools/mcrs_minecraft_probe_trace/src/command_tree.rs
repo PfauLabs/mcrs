@@ -29,7 +29,6 @@ pub struct TreeNode {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "node", rename_all = "snake_case")]
 pub enum TreeNodeKind {
-    Root,
     Literal {
         name: String,
     },
@@ -78,7 +77,7 @@ fn subtree(nodes: &[CommandNode<'_>], index: i32, depth: usize) -> anyhow::Resul
     );
     let source = node(nodes, index)?;
     let kind = match &source.kind {
-        CommandNodeKind::Root => TreeNodeKind::Root,
+        CommandNodeKind::Root => anyhow::bail!("the node {index} is a second root"),
         CommandNodeKind::Literal(name) => TreeNodeKind::Literal {
             name: name.to_string(),
         },
