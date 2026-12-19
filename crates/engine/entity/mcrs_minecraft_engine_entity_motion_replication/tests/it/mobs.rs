@@ -12,6 +12,7 @@ use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::Dying;
+use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
@@ -171,15 +172,14 @@ fn ticks(scene: &mut TestScene, count: usize) -> Vec<Seen> {
 fn hurt(scene: &mut TestScene, pig: Entity, amount: f32) {
     let tick = scene.tick;
     let world = scene.app.world_mut();
-    let position = world
-        .get::<MotionState>(pig)
-        .expect("a body")
-        .0
-        .body
-        .position;
+    let state = world.get::<MotionState>(pig).expect("a body").0;
+    let target = HitTarget {
+        entity: pig,
+        key: state.key,
+        position: state.body.position,
+    };
     world.resource_mut::<PendingHits>().push(
-        pig,
-        position,
+        target,
         WriterKey::Command { sequence: 0 },
         tick,
         Hit::new(amount, DamageSource::of(7)),

@@ -22,6 +22,7 @@ use mcrs_minecraft_engine_damage::CrowdMember;
 use mcrs_minecraft_engine_damage::DamagePlugin;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_damage::Damaged;
+use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::spawn_health;
@@ -118,30 +119,36 @@ pub(crate) fn request(target: Entity, amount: f32, damage_type: u32, writer: Wri
     }
 }
 
-type Places<'w, 's> = Query<'w, 's, (Option<&'static MotionState>, Option<&'static Transform>)>;
+type Places<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static EntityUuid,
+        Option<&'static MotionState>,
+        Option<&'static Transform>,
+    ),
+>;
 
 fn push_to(pending: &mut PendingHits, places: &Places, request: &Request) {
+    let (&key, motion, transform) = places.get(request.target).expect("a hit target");
     let position = request.position.unwrap_or_else(|| {
-        let (motion, transform) = places.get(request.target).expect("a hit target");
         motion
             .map(|motion| motion.0.body.position)
             .or(transform.map(|transform| transform.translation))
             .expect("a target with a position")
     });
+    let target = HitTarget {
+        entity: request.target,
+        key,
+        position,
+    };
     let crowd = request.crowd.as_ref().map(|crowd| Crowd {
         members: &crowd.members,
         candidates: crowd.candidates,
         free: crowd.free,
         limit: crowd.limit,
     });
-    pending.push(
-        request.target,
-        position,
-        request.writer,
-        0,
-        request.hit,
-        crowd,
-    );
+    pending.push(target, request.writer, 0, request.hit, crowd);
 }
 
 pub(crate) fn push(app: &mut App, request: Request) {

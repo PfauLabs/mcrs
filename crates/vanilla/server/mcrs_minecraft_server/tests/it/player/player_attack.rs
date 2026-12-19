@@ -48,7 +48,7 @@ const DEFAULT_KNOCKBACK: f64 = 0.4000000059604645;
 struct Cancelled;
 
 fn cancel_hits(mut pending: ResMut<PendingHits>, cancelled: Query<(), With<Cancelled>>) {
-    pending.retain(|request| !cancelled.contains(request.target));
+    pending.retain(|request| !cancelled.contains(request.target.entity));
 }
 
 fn cancel_plugin(app: &mut App) {

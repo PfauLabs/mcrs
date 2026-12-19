@@ -276,27 +276,16 @@ fn crw_002_a_crowd_of_30_loses_exactly_6() {
     assert_eq!(living, 24, "the dead mobs left");
 }
 
-fn strike_the_first_pig_outside_the_crowd(
-    states: Query<&MotionState>,
-    mut pending: ResMut<PendingHits>,
-) {
+fn strike_the_first_pig_outside_the_crowd(mut pending: ResMut<PendingHits>) {
     let first = (pending.requests().iter())
-        .filter_map(|request| Some((states.get(request.target).ok()?.0.key, request)))
-        .min_by_key(|(key, _)| *key)
-        .map(|(_, request)| (request.target, request.position, request.tick));
-    let Some((victim, position, tick)) = first else {
+        .min_by_key(|request| request.target.key)
+        .map(|request| (request.target, request.tick));
+    let Some((victim, tick)) = first else {
         return;
     };
-    pending.retain(|request| request.target != victim);
+    pending.retain(|request| request.target.entity != victim.entity);
     let hit = Hit::new(100.0, DamageSource::of(*CRAMMING));
-    pending.push(
-        victim,
-        position,
-        WriterKey::Command { sequence: 0 },
-        tick,
-        hit,
-        None,
-    );
+    pending.push(victim, WriterKey::Command { sequence: 0 }, tick, hit, None);
 }
 
 const VICTIM: EntityUuid = EntityUuid::from_u128(2);

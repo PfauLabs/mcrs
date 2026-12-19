@@ -1,11 +1,10 @@
-use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
-use glam::DVec3;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_entity_key::WriterKey;
 
 use crate::DamageRequest;
+use crate::HitTarget;
 use crate::crowd_count::{Crowd, CrowdCount, CrowdMember};
 
 #[derive(Resource, Clone, Debug, Default)]
@@ -21,8 +20,7 @@ pub struct CommandHits(pub PendingHits);
 impl PendingHits {
     pub fn push(
         &mut self,
-        target: Entity,
-        position: DVec3,
+        target: HitTarget,
         writer: WriterKey,
         tick: u64,
         hit: Hit,
@@ -43,7 +41,6 @@ impl PendingHits {
         self.next_sequence = sequence.saturating_add(1);
         self.requests.push(DamageRequest {
             target,
-            position,
             hit,
             writer,
             tick,

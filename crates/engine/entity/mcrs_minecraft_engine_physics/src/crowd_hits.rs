@@ -4,6 +4,7 @@ use mcrs_minecraft_body_grid::CROWD_DAMAGE;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_damage::Crowd;
+use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion::CrowdCandidates;
@@ -45,9 +46,13 @@ pub(crate) fn hit_crowds(
             free: candidate.free,
             limit,
         };
+        let target = HitTarget {
+            entity: candidate.entity,
+            key: candidate.key,
+            position: candidate.position,
+        };
         pending.push(
-            candidate.entity,
-            candidate.position,
+            target,
             WriterKey::Entity { key: candidate.key },
             clock.0,
             hit,

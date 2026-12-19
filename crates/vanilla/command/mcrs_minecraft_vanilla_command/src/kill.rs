@@ -67,20 +67,24 @@ pub(crate) fn run(
             targets,
         )?;
         for victim in targets.iter() {
-            let Some(target) = victim.entity() else {
+            let Some(target) = victim.hit_target() else {
                 continue;
             };
             if let EntityView::Body { view, .. } = victim
                 && !view.is_living()
             {
-                output.effect(&mut removals, RemoveEntity { target });
+                output.effect(
+                    &mut removals,
+                    RemoveEntity {
+                        target: target.entity,
+                    },
+                );
                 continue;
             }
             output.effect(
                 &mut hits,
                 HitMob {
                     target,
-                    position: victim.position(),
                     hit: Hit::new(f32::MAX, DamageSource::of(damage_type)),
                 },
             );

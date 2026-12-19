@@ -21,6 +21,7 @@ use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_damage::DamagePlugin;
 use mcrs_minecraft_engine_damage::Dying;
+use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::spawn_health;
@@ -256,10 +257,14 @@ fn an_intent_turns_a_mob_once() {
 }
 
 fn kill(app: &mut App, entity: Entity) {
-    let position = state(app, entity).body.position;
-    app.world_mut().resource_mut::<PendingHits>().push(
+    let state = state(app, entity);
+    let target = HitTarget {
         entity,
-        position,
+        key: state.key,
+        position: state.body.position,
+    };
+    app.world_mut().resource_mut::<PendingHits>().push(
+        target,
         WriterKey::Command { sequence: 0 },
         0,
         Hit::new(f32::MAX, DamageSource::of(0)),

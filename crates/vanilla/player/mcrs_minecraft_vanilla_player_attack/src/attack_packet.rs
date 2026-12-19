@@ -10,7 +10,7 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_damage::{DamageSource, Hit, Knockback};
 use mcrs_minecraft_engine_block::eye_position;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
-use mcrs_minecraft_engine_damage::{Dying, PendingHits};
+use mcrs_minecraft_engine_damage::{Dying, HitTarget, PendingHits};
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_replication::{Appearance, NetworkIds};
@@ -57,13 +57,23 @@ type Attackers<'w, 's> = Query<
     ),
 >;
 
-type PlayerTargets<'w, 's> =
-    Query<'w, 's, (&'static Transform, PlayerBody, Has<Dying>), With<Owner>>;
+type PlayerTargets<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static EntityUuid,
+        &'static Transform,
+        PlayerBody,
+        Has<Dying>,
+    ),
+    With<Owner>,
+>;
 
 type OtherTargets<'w, 's> = Query<
     'w,
     's,
     (
+        &'static EntityUuid,
         AnyOf<(&'static Appearance, &'static Mob)>,
         &'static MotionState,
         &'static MotionKind,
@@ -81,6 +91,7 @@ enum TargetClass {
 #[derive(Clone, Copy, Debug)]
 struct Target {
     entity: Entity,
+    key: EntityUuid,
     kind: EntityType,
     alive: bool,
     position: DVec3,
@@ -108,23 +119,25 @@ fn find_target(
     others: &OtherTargets,
 ) -> Option<Target> {
     let entity = ids.get(id)?;
-    if let Ok((transform, body, dying)) = players.get(entity) {
+    if let Ok((&key, transform, body, dying)) = players.get(entity) {
         let dimensions = body.dimensions();
         return Some(Target {
             entity,
+            key,
             kind: EntityType::Player,
             alive: !dying,
             position: transform.translation,
             bounds: Aabb::of_body(transform.translation, dimensions.width, dimensions.height),
         });
     }
-    let ((appearance, mob), MotionState(state), MotionKind(row), dying) =
+    let (&key, (appearance, mob), MotionState(state), MotionKind(row), dying) =
         others.get(entity).ok()?;
     let kind = mob
         .map(|mob| mob.kind)
         .or(appearance.map(|appearance| appearance.kind))?;
     Some(Target {
         entity,
+        key,
         kind: kind.entity_type,
         alive: !dying,
         position: state.body.position,
@@ -243,9 +256,13 @@ pub(crate) fn on_attack(
     let Some(source) = attack_source(registries.as_deref(), *uuid, mode.0) else {
         return;
     };
+    let hit_target = HitTarget {
+        entity: target.entity,
+        key: target.key,
+        position: target.position,
+    };
     pending.push(
-        target.entity,
-        target.position,
+        hit_target,
         WriterKey::Entity { key: *uuid },
         now,
         Hit::new(amount, source),

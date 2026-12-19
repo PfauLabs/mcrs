@@ -213,7 +213,7 @@ fn the_settle_of_a_command_applies_the_hits_of_commands_and_keeps_the_others() {
         .resource::<PendingHits>()
         .requests()
         .iter()
-        .map(|request| request.target)
+        .map(|request| request.target.entity)
         .collect();
     scene::tick(&mut app);
     let health = |entity| {

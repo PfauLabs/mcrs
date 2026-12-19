@@ -11,6 +11,7 @@ use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
+use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange};
 use mcrs_minecraft_engine_entity_motion_state::MobIntent;
@@ -355,15 +356,14 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
 
     let tick = scene.tick;
     let world = scene.app.world_mut();
-    let position = world
-        .get::<MotionState>(first)
-        .expect("a body")
-        .0
-        .body
-        .position;
+    let state = world.get::<MotionState>(first).expect("a body").0;
+    let target = HitTarget {
+        entity: first,
+        key: state.key,
+        position: state.body.position,
+    };
     world.resource_mut::<PendingHits>().push(
-        first,
-        position,
+        target,
         WriterKey::Command { sequence: 0 },
         tick,
         Hit::new(100.0, DamageSource::of(0)),

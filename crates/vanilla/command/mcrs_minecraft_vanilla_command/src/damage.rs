@@ -1,7 +1,6 @@
 use crate::select::{DeadPlayers, SelectionBuffers, select};
 use bevy_ecs::prelude::*;
 use bevy_ecs::world::World;
-use bevy_math::DVec3;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::FloatArgument;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
@@ -12,7 +11,7 @@ use mcrs_minecraft_command_effects::{
     Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
 };
 use mcrs_minecraft_damage::{DamageSource, DamageTypeRules, Defence, Hit, HitOutcome, preview};
-use mcrs_minecraft_engine_damage::{CommandHits, Health, HurtTimers};
+use mcrs_minecraft_engine_damage::{CommandHits, Health, HitTarget, HurtTimers};
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
@@ -23,19 +22,11 @@ const DAMAGE_TYPE: ResourceLocation<'static> = rl!("minecraft:damage_type");
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HitMob {
-    pub target: Entity,
-    pub position: DVec3,
+    pub target: HitTarget,
     pub hit: Hit,
 }
 
-pub(crate) fn apply(
-    worlds: &mut Worlds,
-    HitMob {
-        target,
-        position,
-        hit,
-    }: HitMob,
-) {
+pub(crate) fn apply(worlds: &mut Worlds, HitMob { target, hit }: HitMob) {
     let world: &mut World = worlds.world_mut();
     let tick = world
         .get_resource::<BirthClock>()
@@ -44,14 +35,8 @@ pub(crate) fn apply(
         tracing::debug!(?target, "a command hit finds no hit queue; it does nothing");
         return;
     };
-    hits.0.push(
-        target,
-        position,
-        WriterKey::Command { sequence: 0 },
-        tick,
-        hit,
-        None,
-    );
+    hits.0
+        .push(target, WriterKey::Command { sequence: 0 }, tick, hit, None);
 }
 
 #[derive(Clone, Copy)]
@@ -137,11 +122,13 @@ pub(crate) fn run(
         let view = targets
             .first()
             .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))?;
-        let Some((target, health, timers, defence)) =
-            view.entity().filter(|_| view.alive()).and_then(|entity| {
-                let (health, timers, defence) = living.get(entity).ok()?;
+        let Some((target, health, timers, defence)) = view
+            .hit_target()
+            .filter(|_| view.alive())
+            .and_then(|target| {
+                let (health, timers, defence) = living.get(target.entity).ok()?;
                 let defence = defence.copied().unwrap_or_default();
-                Some((entity, health.state(), timers.state(), defence))
+                Some((target, health.state(), timers.state(), defence))
             })
         else {
             return Err(CommandFailure::translate(
@@ -150,15 +137,7 @@ pub(crate) fn run(
             ));
         };
         let hit = Hit::new(amount, DamageSource::of(damage_type));
-        let position = view.position();
-        output.effect(
-            &mut hits,
-            HitMob {
-                target,
-                position,
-                hit,
-            },
-        );
+        output.effect(&mut hits, HitMob { target, hit });
         let no_rules = DamageTypeRules::default();
         let types = types.as_deref().unwrap_or(&no_rules);
         let report = preview(health, timers, &defence, types, hit);

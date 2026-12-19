@@ -4,6 +4,8 @@ use mcrs_minecraft_command_argument_vanilla::{Candidate, EntityBounds};
 use mcrs_minecraft_command_context::{CommandTargets, PlayerEntry};
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_channel::SourceState;
+use mcrs_minecraft_engine_damage::HitTarget;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -32,6 +34,14 @@ impl EntityView<'_> {
             Self::Player(player) => player.transform.translation,
             Self::Body { view, .. } => view.position(),
         }
+    }
+
+    pub(crate) fn hit_target(&self) -> Option<HitTarget> {
+        Some(HitTarget {
+            entity: self.entity()?,
+            key: EntityUuid(self.uuid()),
+            position: self.position(),
+        })
     }
 
     pub(crate) fn eye_height(&self) -> f64 {

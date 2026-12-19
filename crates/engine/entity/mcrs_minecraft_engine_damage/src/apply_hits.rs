@@ -37,7 +37,6 @@ type Targets<'w, 's> = Query<
     'w,
     's,
     (
-        &'static EntityUuid,
         &'static mut Health,
         &'static mut HurtTimers,
         &'static mut HitRecord,
@@ -105,11 +104,11 @@ impl HitApply<'_, '_> {
         order.clear();
         dead.clear();
         for (index, request) in pending.requests().iter().enumerate() {
-            let Ok((&target, ..)) = targets.get(request.target) else {
+            if !targets.contains(request.target.entity) {
                 continue;
-            };
+            }
             order.push(HitOrder {
-                target,
+                target: request.target.key,
                 writer: request.writer,
                 tick: request.tick,
                 sequence: request.sequence,
@@ -158,8 +157,8 @@ fn apply_group(
         {
             continue;
         }
-        let Ok((_, mut health, mut timers, mut record, dying, player, defence)) =
-            targets.get_mut(request.target)
+        let Ok((mut health, mut timers, mut record, dying, player, defence)) =
+            targets.get_mut(request.target.entity)
         else {
             continue;
         };
@@ -184,7 +183,7 @@ fn apply_group(
         follow_health(
             reports.commands.reborrow(),
             Some(reports.work),
-            request.target,
+            request.target.entity,
             player,
             &next_health,
             &next_timers,
@@ -192,14 +191,14 @@ fn apply_group(
         );
         let source = request.hit.source;
         reports.damaged.write(Damaged {
-            target: request.target,
+            target: request.target.entity,
             source,
             report,
         });
         if report.died {
             reports.died.write(Died {
-                target: request.target,
-                position: request.position,
+                target: request.target.entity,
+                position: request.target.position,
                 source,
             });
             dead.push(order.target);
