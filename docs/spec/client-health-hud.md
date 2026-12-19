@@ -163,9 +163,9 @@ plus `base=60` (`30` hearts). Kind: semantic. Confidence: high.
 - **Postconditions:** the effect `absorption` gives 4 points for each level (`status-effects.md`).
   Thus the level 1 gives `A = 4` and two absorption hearts.
 
-Provenance: `source_suggested_black_box_confirmed` for index 17 (`f32`), level 2 giving 4 golden
-hearts, and odd `A = 3` giving 1 full and 1 half golden heart; `source_suggested` for the default
-before the first packet. Kind: wire. Confidence: high.
+Provenance: `source_suggested_black_box_confirmed` for index 17 (`f32`), default 0 before the first
+packet (fresh join omits index 17 and draws 0 golden hearts), level 2 giving 4 golden hearts, and
+odd `A = 3` giving 1 full and 1 half golden heart. Kind: wire. Confidence: high.
 
 ### CHH-SRC-004: The hardcore flag
 
@@ -196,9 +196,9 @@ packet. Kind: wire. Confidence: high.
 
 Provenance: `source_suggested_black_box_confirmed` for `update_mob_effect` (136),
 `remove_mob_effect` (80), index 7 advancing to 140 ticks in powder snow and showing frozen hearts,
-and death `respawn` clearing `poison` immediately; `source_suggested` for duration-end persistence.
-Kind: semantic. Confidence: high for wire IDs, freeze threshold and death clearing, medium for
-duration-end persistence.
+death `respawn` clearing `poison` immediately, and duration-end persistence (dropping
+`remove_mob_effect` keeps `poison` hearts olive-green 6.5 s after a 2 s effect expires).
+Kind: semantic. Confidence: high.
 
 ---
 
@@ -401,9 +401,9 @@ and lower-row-on-top draw order up to `R = 10` (`Y = 3`). Kind: layout. Confiden
 - **Postconditions:** the health value at the join and after a respawn does not start a blink.
 
 Provenance: `source_suggested_black_box_confirmed` for `damage_event` (26) triggering the damage
-blink and for a visible shorter heal blink after `instant_health`; `source_suggested` for exact
-join/respawn suppression and tick decrement. Steps 3 and 4 for the index 9 are a deviation
-(CHH-DEV-001). Kind: semantic. Confidence: high for damage and heal triggers.
+blink, a visible shorter heal blink after `instant_health`, and join suppression (rewriting the
+initial `set_health` on join to 12.0 draws 6 full hearts with 0 blink flashes). Steps 3 and 4 for
+the index 9 are a deviation (CHH-DEV-001). Kind: semantic. Confidence: high.
 
 ### CHH-BLK-002: The start of a blink and the old health
 
@@ -426,10 +426,9 @@ join/respawn suppression and tick decrement. Steps 3 and 4 for the index 9 are a
   - `L` does not restart for a new local player.
 
 Provenance: `source_suggested_black_box_confirmed` for the damage blink burst (white-outlined
-containers and pink fills) settling after 1000 ms, and for blink ticks and the 1000 ms refresh
-advancing independently of server `/tick freeze`; `source_suggested` for singleplayer pause and
-exact `t` clock boundary. Kind: semantic. Confidence: high for client-side progression, medium for
-singleplayer pause.
+containers and pink fills) settling after 1000 ms, blink ticks and the 1000 ms refresh advancing
+independently of server `/tick freeze`, and singleplayer pause freezing the HUD animation
+(`61` unique heart-ROI hashes unpaused, `1` paused, `66` resumed). Kind: semantic. Confidence: high.
 
 ### CHH-BLK-003: The blink phase
 
@@ -448,10 +447,11 @@ singleplayer pause.
     containers have the blink form, the hearts 7 to 9 show a full fill in the blink form, and
     the heart 6 shows the normal half fill over the full fill in the blink form.
 
-Provenance: `source_suggested_black_box_confirmed` for the damage blink burst (white-outlined
-containers and pink fills), settling after loss, and the shorter heal blink burst;
-`source_suggested` for exact 20/10-tick lengths, 3-tick period, 1000 ms boundary and singleplayer
-pause. Kind: layout. Confidence: high for visible bursts, medium for exact tick counts.
+Provenance: `source_suggested_black_box_confirmed` for the damage blink burst (3 flashes of
+~124–145 ms at `385–519 ms`, `693–817 ms`, `979–1124 ms` matching 20 ticks and 3-tick period with
+old-health pink fills settling past 1000 ms), the heal blink burst (2 flashes of ~75 ms and
+~117 ms at `185–260 ms` and `431–548 ms` matching 10 ticks), and singleplayer pause freezing the
+animation. Kind: layout. Confidence: high.
 
 ---
 
@@ -492,10 +492,10 @@ unspecified. Confidence: high. Reason: a player sees the shake, but not the choi
   - The level of the effect does not change the wave.
   - A heart can have a shake and a lift in the same frame.
 
-Provenance: `source_suggested_black_box_confirmed` for the visible regeneration wave moving across
-health hearts while absorption hearts stay still and scaling down in row-0 frequency as `M` rises
-from 20 to 40; `source_suggested` for the exact `ceil(M + 5)` period constant. Kind: layout.
-Confidence: high for the wave and `M` dependence, medium for the exact constant.
+Provenance: `source_suggested_black_box_confirmed` for the regeneration wave moving across
+health hearts while absorption hearts stay still with period `ceil(M + 5)` ticks (`M = 20`:
+20/20 periods in `1230–1259 ms` vs 1250 ms; `M = 40`: 10/10 periods in `2250–2275 ms` vs 2250 ms).
+Kind: layout. Confidence: high.
 
 ---
 
@@ -538,9 +538,8 @@ bar while showing horse hearts. Kind: semantic. Confidence: high.
   - The food icon `j` covers the left column of the food icon `j − 1`.
 
 Provenance: `source_suggested_black_box_confirmed` for the ten food icons on row 0, normal icons,
-and green-tinted hunger icons under the `hunger` effect; `source_suggested` for half-icon rounding
-and exact overlap order. Kind: layout. Confidence: high for placement and hunger tint, medium for
-half-icon edge cases.
+green-tinted hunger icons under the `hunger` effect, and odd food level `f = 7` drawing 3 full,
+1 half and 6 empty icons. Kind: layout. Confidence: high.
 
 ### CHH-FOOD-003: The shake of the food bar
 
@@ -557,9 +556,9 @@ half-icon edge cases.
   value is unspecified.
 
 Provenance: `source_suggested_black_box_confirmed` for independent vertical food-icon shaking at
-`f = 0` and saturation `0` across consecutive frames; `source_suggested` for the exact
-`T mod (3 · f + 1)` period. Kind: unspecified. Confidence: high for shaking, medium for exact
-period. Reason: a player sees the shake, but not the choice for each icon.
+saturation `0` with period `T mod (3 · f + 1)` (`f = 3`: inter-pulse intervals `499–502 ms` vs
+500 ms; `f = 0`: `39` changes in 2 s ≈ `19.5 Hz` vs `20 Hz`). Kind: unspecified. Confidence: high.
+Reason: a player sees the shake, but not the choice for each icon.
 
 ---
 
