@@ -1,6 +1,4 @@
 use crate::data::saved_data;
-use crate::entity_view::EntityView;
-use crate::select::{DeadPlayers, SelectionBuffers, select};
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
 use bevy_math::DVec3;
@@ -27,7 +25,9 @@ use mcrs_minecraft_engine_dimension::LevelRandom;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::LootContext;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_vanilla_command_set::EntityView;
 use mcrs_minecraft_vanilla_command_set::{CommandLootHost, DimensionView, unloaded};
+use mcrs_minecraft_vanilla_command_set::{DeadPlayers, SelectionBuffers, select};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,4 +1,3 @@
-use crate::select::{DeadPlayers, SelectionBuffers, select};
 use bevy_ecs::prelude::*;
 use bevy_ecs::world::World;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
@@ -18,6 +17,7 @@ use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
+use mcrs_minecraft_vanilla_command_set::{DeadPlayers, SelectionBuffers, select};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 const DAMAGE_TYPE: ResourceLocation<'static> = rl!("minecraft:damage_type");
