@@ -7,7 +7,7 @@ use mcrs_minecraft_worldgen_generator::features::FeatureTables;
 use crate::feature_programs::corpus_features;
 use crate::feature_programs::one_step;
 
-pub fn every_placed_feature() -> FeatureTables {
+pub(crate) fn every_placed_feature() -> FeatureTables {
     let corpus = corpus_features();
     let step = corpus
         .placed_features

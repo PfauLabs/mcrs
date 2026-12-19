@@ -47,7 +47,7 @@ pub fn ore_tables() -> (FeatureTables, Vec<String>) {
     (one_step(step, BIOME), named)
 }
 
-pub fn one_biome_registry() -> Registries {
+pub(crate) fn one_biome_registry() -> Registries {
     biome_registry(&[
         BIOME,
         "minecraft:eroded_badlands",

@@ -982,36 +982,6 @@
       "fingerprint": "47581f72c6f7da23"
     },
     {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_worldgen_generator_fixtures::corpus_generators::every_placed_feature",
-      "fingerprint": "83b03bfab2248875"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_worldgen_generator_fixtures::corpus_ores::one_biome_registry",
-      "fingerprint": "23204b6daf2c0445"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::modern_program",
-      "fingerprint": "b6a3321c569ac448"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_worldgen_generator_fixtures::structures::variant_inputs",
-      "fingerprint": "68716bf2b9448883"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_worldgen_generator_fixtures::trees::biome_registry",
-      "fingerprint": "83fa7f82acc12a11"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_worldgen_generator_fixtures::trees::dimension_with",
-      "fingerprint": "1133f8a29496b806"
-    },
-    {
       "rule": "shim-reexport",
       "key": "mcrs_minecraft_engine_server::BoundAddress",
       "fingerprint": "be61be89969bfbe8"

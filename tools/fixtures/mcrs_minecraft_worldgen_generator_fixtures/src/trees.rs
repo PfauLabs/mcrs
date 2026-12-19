@@ -39,7 +39,7 @@ pub const CHECKPOINT: [(&str, &str); 3] = [
     ("minecraft:taiga", "minecraft:trees_taiga"),
 ];
 
-pub fn biome_registry() -> Registries {
+pub(crate) fn biome_registry() -> Registries {
     let mut names: Vec<&str> = vec![
         "minecraft:badlands",
         "minecraft:eroded_badlands",
@@ -97,7 +97,7 @@ pub fn dimension_over(
     )
 }
 
-pub fn dimension_with(
+pub(crate) fn dimension_with(
     biome: &str,
     program: impl FnOnce(&Registries) -> FeatureProgram,
     seed: u64,

@@ -73,7 +73,7 @@ fn variant_selectors(
         .collect()
 }
 
-pub fn variant_inputs() -> VariantInputs<'static> {
+pub(crate) fn variant_inputs() -> VariantInputs<'static> {
     static CATS: LazyLock<
         BTreeMap<ResourceLocationBuf, Vec<SpawnSelector<mcrs_minecraft_registries::Named>>>,
     > = LazyLock::new(|| variant_selectors("cat_variant"));

@@ -108,7 +108,7 @@ pub fn fill_context_with(
     )
 }
 
-pub fn modern_program() -> mcrs_minecraft_worldgen_terrain::ColumnProgram {
+pub(crate) fn modern_program() -> mcrs_minecraft_worldgen_terrain::ColumnProgram {
     mcrs_minecraft_worldgen_terrain::ColumnProgram {
         generator: mcrs_minecraft_worldgen_terrain::ColumnGenerator::Modern {
             surface: None,
