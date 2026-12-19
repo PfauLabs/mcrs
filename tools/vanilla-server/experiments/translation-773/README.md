@@ -21,6 +21,8 @@ A file with the suffix `-773` is for 1.21.10, and a file with the suffix `-774` 
 | Command tree | `commands-tree.txt` | none | both releases |
 | Client decode | `commands-client.txt` | none | 1.21.10, `VANILLA_CLIENT_NAME=spec773 CLIENT_INPUT=client-input.txt DATAPACK=pack774` |
 | Client injection | `commands-kin.txt` | none | 1.21.10, `VANILLA_CLIENT_NAME=spec773 CLIENT_INPUT=client-kin-input.txt INJECT=inject-kin.txt` |
+| Body forms | `commands-forms.txt` | none | 1.21.10 or 1.21.11, `BOT_SECONDS=10 DATAPACK=<good pack>` |
+| Client forms | `commands-client-forms.txt` | none | 1.21.10, `VANILLA_CLIENT_NAME=spec773 CLIENT_INPUT=client-input.txt NO_TEE=1 INJECT=inject-none.txt DATAPACK=<good pack>` |
 
 The actions of `actions-773.txt`, `actions-774.txt` and `actions-near.txt` name the entity ids of the
 golden and the camel as `@<id>`. The server numbers these entities in the order of the summons, so
@@ -28,6 +30,18 @@ read the ids in the report `list` of a first run and change the files when they 
 
 `pack774` is the data pack of the client decode run. It has the eight enchantments in the 1.21.11 form
 and the item tags and the enchantment tags of these bodies.
+
+## Body forms
+
+    MINECRAFT_EULA=true ./forms.sh RELEASE OUT
+    python3 -I forms.py DIR good RELEASE
+
+`forms.sh` starts the server of 1.21.8, 1.21.10 or 1.21.11 with a data pack from `forms.py`. Each
+biome and dimension type of the pack omits or renames one key of the body. For 1.21.8 and 1.21.10
+the pack also has an enchantment with no effect map and one with an empty list of effects. The script prints
+`loaded` or `rejected` for each entry, with the first cause of the rejection. It stops the server
+when the server is ready or has stopped. `forms.py DIR good RELEASE` writes only the valid entries
+to `DIR/forms773`. That directory is the `<good pack>` of the runs above.
 
 ## Analysis scripts
 

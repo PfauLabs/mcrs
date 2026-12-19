@@ -214,6 +214,10 @@ experiment. A rule cites an experiment by its name. To compare two captures, dec
   not have, and then a `ping`. At the second marker, it sends `container_set_slot` with the
   `minecraft:container` predicate of the predicate form run, and then a `ping`. The control run
   with `inject-unknown-control.txt` sends the same slot with `minecraft:iron_nugget`.
+- **Body forms:** run `forms.sh` of `tools/vanilla-server/experiments/translation-773/` for 1.21.8
+  and for 1.21.10, as `translation-773.md`, section 0.3, states. Compare the entries that each
+  loader rejects. Compare the biomes and the dimension types of the built-in data packs of the two
+  server jars.
 
 ### 0.4 ID prefixes
 
@@ -471,6 +475,12 @@ Confidence: medium.
      enchantment and the texts of a dialog.
   4. **Other source-only keys:** each other reference by key maps by section 3.
 - **Behavior:** each other part of a body has the same form in both versions.
+- **Biome and dimension type:** the down hop does not change the form of these bodies. The written
+  form of `translation-773.md`, TR773-CFG-004 and TR773-CFG-005, is also the form of 772. A music
+  of a biome is a list of compounds `{data, weight}`, and `data` has `sound`, `min_delay`,
+  `max_delay` and `replace_current_music`. A particle of a biome has `options` and `probability`.
+  The client of 772 requires the same keys as the client of 773. A body of an enchantment with no
+  effect map, or with an empty list of effects, is valid in both versions.
 - **Tags in a body:** a tag name in a body does not change. The update tags packet keeps the tag
   (TR772-CFG-004), also when 772 has no tag of that name.
 - **Source of rule 2:** a server of 773 does not load an enchantment with such a target when the
@@ -494,8 +504,11 @@ Confidence: medium.
   error.
 - **Experiment, client join:** the client of 1.21.8 accepts the direct form of a sound key that
   only 773 has, and the tag of pack 5.
+- **Experiment, body forms:** the loaders of 1.21.8 and of 1.21.10 reject the same entries of
+  the pack, each with the same missing key. They load the same smallest forms. The 65 biomes and
+  the 4 dimension types of the two built-in data packs have the same keys at each level.
 
-Provenance: `black_box_confirmed` (server capture, pack load, client join) for the forms, `design`
+Provenance: `black_box_confirmed` (server capture, pack load, client join, body forms) for the forms, `design`
 for the changes. Reason: an unknown value stops the decode of the client of 772. Kind: wire.
 Confidence: high.
 

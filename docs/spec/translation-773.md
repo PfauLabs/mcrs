@@ -116,6 +116,16 @@ experiment. A rule cites an experiment by its name.
   event 2 for the entity of the player.
 - **Client jars:** read the atlas definitions and the environment textures of the client jars of
   1.21.10 and 1.21.11.
+- **Body forms:** run `forms.sh` for 1.21.8, 1.21.10 and 1.21.11. Its data pack has one biome and
+  one dimension type for each key of the body. Each such entry omits that key, or renames it. The
+  pack also has the smallest valid forms, and for 1.21.8 and 1.21.10 two enchantments with no
+  effect map and with an empty list of effects. Read which entries the loader rejects and the
+  missing key of each error. Then run `run.sh` with the bot and the valid entries of `forms.py`, and decode the
+  bodies of these entries with the report `registries`. Also read the biomes and the dimension
+  types of the built-in data packs of the server jars.
+- **Client forms:** run `run.sh` for 1.21.10 with the valid entries of `forms.py`, the vanilla
+  client and an injector with no frames. The client gets the bodies of these entries, joins and
+  leaves at the end of its input with no registry error.
 
 No experiment of this document observes what a player sees on the screen.
 
@@ -318,6 +328,13 @@ Kind: wire. Confidence: high.
   pattern, enchantment, jukebox song, instrument, test environment, test instance, dialog.
 - **Behavior:** `minecraft:zombie_nautilus_variant` and `minecraft:timeline` have no form in 773.
   The server sends no registry data packet for them.
+- **Witness:** the vanilla server of 774 sends both registries. It sends
+  `minecraft:zombie_nautilus_variant` with 2 entries after `minecraft:chicken_variant`, and
+  `minecraft:timeline` with 4 entries as the last registry. The update tags packet of 774 has 4
+  tags of `minecraft:timeline`. TR773-CFG-008 removes them.
+- **References to removed registries:** the field `timelines` of a dimension type names a tag of
+  `minecraft:timeline`, and TR773-CFG-004 removes that field. The entity data of a zombie nautilus
+  names a variant, and TR773-ENT-004 removes that value.
 - **Held packets:** the hop holds the registry data packets by TR773-CFG-005. It writes them in the
   order in which it gets them. Thus the client gets the order of this rule.
 - **Count:** each registry that the hop removes adds 1 to `pruned` (TR777-GEN-004, step 4).
@@ -329,8 +346,8 @@ Kind: wire. Confidence: high.
   packet, for example the damage type of `damage_event`, needs no map.
 - **Other entries:** each other entry has the same key and the same place in both versions.
 
-Provenance: `black_box_confirmed` (server capture) for the order and the entries. Kind: wire.
-Confidence: high.
+Provenance: `black_box_confirmed` (server capture) for the order, the entries and the witness.
+Kind: wire. Confidence: high.
 
 ### TR773-CFG-003: What the client of 773 accepts in a body
 
@@ -357,6 +374,19 @@ does this. Kind: client agreement. Confidence: medium.
 - **Source form:** 774 states the climate of a dimension type as environment attributes. The
   fields are `has_fixed_time`, `skybox`, `cardinal_light`, `attributes` and `timelines`, and the
   fields that 773 also has.
+- **Absent source fields:** 774 can omit `has_fixed_time`, `skybox`, `cardinal_light`,
+  `attributes` and `timelines`. The down hop reads an absent field as its default:
+
+| 774 field | Value when absent |
+|-----------|-------------------|
+| `has_fixed_time` | `false` |
+| `skybox` | `overworld` |
+| `cardinal_light` | `default`, which is not `nether` |
+| `attributes` | an empty map |
+| `timelines` | no timeline |
+
+- **Witness:** the vanilla 774 body of `minecraft:overworld` has no `has_fixed_time`, `skybox` and
+  `cardinal_light`. Its 773 body has `natural` `true`, a `cloud_height` and no `fixed_time`.
 - **Kept fields:** `has_skylight`, `has_ceiling`, `coordinate_scale`, `min_y`, `height`,
   `logical_height`, `infiniburn`, `ambient_light`, `monster_spawn_light_level` and
   `monster_spawn_block_light_limit` do not change.
@@ -371,11 +401,21 @@ does this. Kind: client agreement. Confidence: medium.
 | Attribute | Default in 774 |
 |-----------|----------------|
 | `minecraft:gameplay/water_evaporates` | `false` |
-| `minecraft:gameplay/bed_rule` | a rule that does not explode the bed |
+| `minecraft:gameplay/bed_rule` | a rule with `explodes` `false` |
 | `minecraft:gameplay/respawn_anchor_works` | `false` |
 | `minecraft:gameplay/piglins_zombify` | `true` |
 | `minecraft:gameplay/can_start_raid` | `true` |
 | `minecraft:visual/cloud_height` | 192.33 |
+
+- **Form of the bed rule:** the value of `minecraft:gameplay/bed_rule` is a compound with these
+  fields. The down hop reads only `explodes`.
+
+| Field | Value | When absent |
+|-------|-------|-------------|
+| `can_sleep` | `always`, `when_dark` or `never` | required |
+| `can_set_spawn` | `always`, `when_dark` or `never` | required |
+| `explodes` | a Boolean | `false` |
+| `error_message` | a text component | no message |
 
 - **Fields of the absent attributes:** `bed_works`, `respawn_anchor_works` and `has_raids` come from
   the three attributes that are not in the body. For each of these fields, the down hop applies the
@@ -405,7 +445,7 @@ does this. Kind: client agreement. Confidence: medium.
 | `fixed_time` | absent when `has_fixed_time` is `false`; otherwise 18000 when `effects` is `minecraft:the_nether`, and 6000 for each other value |
 | `ultrawarm` | `minecraft:gameplay/water_evaporates` |
 | `natural` | `true` when `skybox` is `overworld` |
-| `bed_works` | `false` when the bed rule explodes the bed, `true` otherwise |
+| `bed_works` | `false` when `explodes` of the bed rule is `true`, `true` otherwise |
 | `respawn_anchor_works` | `minecraft:gameplay/respawn_anchor_works` |
 | `piglin_safe` | the inverse of `minecraft:gameplay/piglins_zombify` |
 | `has_raids` | `minecraft:gameplay/can_start_raid` |
@@ -414,6 +454,10 @@ does this. Kind: client agreement. Confidence: medium.
 
 - **Removed fields:** the down hop removes `has_fixed_time`, `skybox`, `cardinal_light`,
   `attributes` and `timelines`.
+- **Written form:** the 773 body has the 10 kept fields and the fields of the table "Written
+  fields". The client of 773 requires each of them, except `fixed_time`, `cloud_height` and
+  `effects`. 774 also requires each kept field. Thus the down hop writes each required field for
+  each body that it gets.
 - **Count:** some attributes of the removed map go to no field of this rule and to no field of
   TR773-CFG-005. Each such attribute adds 1 to `pruned` (TR777-GEN-004, step 4). Each other change of
   this rule adds to no counter.
@@ -426,7 +470,10 @@ does this. Kind: client agreement. Confidence: medium.
   773.
 
 Provenance: `black_box_confirmed` (server capture, body comparison) for the forms, the attributes
-in the body, the table "Vanilla dimension types" and the result. `source_suggested` for the
+in the body, the table "Vanilla dimension types" and the result. `black_box_confirmed` (body
+forms) for the absent source fields, the form of the bed rule and the written form. The built-in
+data pack of 1.21.11 omits `explodes` in the bed rule of `minecraft:overworld`, and the bed rule
+of the nether and of the end has `explodes` `true`. `source_suggested` for the
 defaults of the three gameplay attributes that are not in the body. Reason: no packet of a 774
 server carries them, so no experiment of section 0.3 observes them. `design` for the values and the
 steps. Reason: each 773 field gets the attribute that controls the same behaviour. The floor of the
@@ -439,6 +486,11 @@ cloud height 192.33 of 774 gives the 192 of 773. Without step 2, the vanilla net
 - **Source form:** in 774, the effects of a biome keep only the water colour, the foliage colour,
   the dry foliage colour, the grass colour and the grass colour modifier. The other values are
   environment attributes of the biome.
+- **Written form:** the 773 body has the fields `has_precipitation`, `temperature`, `downfall`,
+  `temperature_modifier` and `effects`. The down hop copies the first four fields with no change.
+  Both versions require `has_precipitation`, `temperature`, `downfall` and `effects`.
+  `temperature_modifier` is optional in both versions. The down hop writes `effects` for each body
+  by the table "Written effects".
 - **Value of an attribute:** the down hop starts with the default of the attribute. It applies the
   entry of the dimension type of the biome, and then the entry of the biome. Each entry applies its
   modifier to the value before it. The modifiers are those of `environment-attributes.md`,
@@ -465,23 +517,58 @@ cloud height 192.33 of 774 gives the 192 of 773. Without step 2, the vanilla net
   - a biome of a level whose dimension type is not the dimension type of the biome. An example is
     a level of a data pack with its own dimension type;
   - a biome that two levels with different dimension types generate.
-- **Colours:** 774 can write a colour as a string `#rrggbb`. 773 requires an Int. The down hop
-  writes the Int of the red, green and blue parts. It drops the alpha part.
-- **Written effects:**
+- **Colours:** 774 can write a colour as a string `#rrggbb`, as an Int, or as a list of three
+  floats. 773 requires an Int `0xRRGGBB`. The down hop computes each colour in the float channels
+  of `environment-attributes.md`, ENVA-TYPE-002 and ENVA-MOD-006. It writes each byte by
+  ENVA-TYPE-003: `floor(clamp(c, 0, 1) · 255)`, in float arithmetic. It drops the alpha part.
+- **Same bytes:** a string or an Int that no modifier changes keeps its red, green and blue bytes.
+  An example is `#9e814d`, which becomes the Int 10387789. Each of the 256 bytes keeps its value
+  through the steps of the item "Colours" in float arithmetic.
+- **Witness of the floor:** the server of 774 loads the list `[0.5, 0.25, 1.0]` as a colour. It
+  writes `#7f3fff` in the body. Thus 127.5 becomes 127, and 63.75 becomes 63.
+- **Written effects:** the 773 effects have the keys of this table. The column "773" tells
+  whether the client of 773 requires the key.
 
-| 773 effect | Value |
-|------------|-------|
-| `fog_color` | `minecraft:visual/fog_color` |
-| `sky_color` | `minecraft:visual/sky_color` |
-| `water_fog_color` | `minecraft:visual/water_fog_color` |
-| `water_color` | the water colour of the effects of 774 |
-| foliage, dry foliage, grass colour and grass modifier | the same field of the effects of 774 |
-| `particle` | the first entry of `minecraft:visual/ambient_particles`; absent when the list is empty |
-| `ambient_sound` | the loop of `minecraft:audio/ambient_sounds` |
-| `mood_sound` | the mood of `minecraft:audio/ambient_sounds` |
-| `additions_sound` | the first entry of the additions of `minecraft:audio/ambient_sounds` |
-| `music` | the `default` entry of `minecraft:audio/background_music`, as one entry of weight 1; an empty list when the value has no `default` entry |
-| `music_volume` | `minecraft:audio/music_volume` |
+| 773 effect | 773 | Value |
+|------------|-----|-------|
+| `fog_color` | required | `minecraft:visual/fog_color` |
+| `sky_color` | required | `minecraft:visual/sky_color` |
+| `water_fog_color` | required | `minecraft:visual/water_fog_color` |
+| `water_color` | required | `water_color` of the effects of 774; 774 also requires it |
+| `foliage_color`, `dry_foliage_color`, `grass_color`, `grass_color_modifier` | optional | the same field of the effects of 774; absent when 774 has none |
+| `particle` | optional | the compound of the item "Particle"; absent when `minecraft:visual/ambient_particles` is empty |
+| `ambient_sound` | optional | the `loop` of `minecraft:audio/ambient_sounds`; absent when it has no `loop` |
+| `mood_sound` | optional | the `mood` of `minecraft:audio/ambient_sounds`, with the same four fields; absent when it has no `mood` |
+| `additions_sound` | optional | the first entry of the `additions` of `minecraft:audio/ambient_sounds`, with the same two fields; absent when it has no entry |
+| `music` | optional | the list of the item "Music" |
+| `music_volume` | optional | `minecraft:audio/music_volume`, a Float |
+
+- **Each required key:** the four required colours get a value in each case. A colour attribute
+  with no entry gets its default from the table "Defaults". Thus a body of 774 with no attribute
+  map gives a body that the client of 773 decodes.
+- **Particle:** an entry of `minecraft:visual/ambient_particles` has the fields `particle` and
+  `probability`. The 773 `particle` has the fields `options` and `probability`, and the client of
+  773 requires both. The down hop writes the `particle` of the first entry as `options`, and the
+  `probability` of that entry as `probability`. The particle keeps its `type` and its options.
+- **Mood and additions:** a mood has the fields `sound`, `tick_delay`, `block_search_extent` and
+  `offset`. An addition has the fields `sound` and `tick_chance`. Both versions require each of
+  these fields. The `additions` of 774 is one compound or a list of compounds.
+- **Music:** the client of 773 requires a list, never one compound. Each entry of the list is a
+  compound with the fields `data` and `weight`, and the client requires both. `data` has the fields
+  `sound`, `min_delay`, `max_delay` and `replace_current_music`, and the client of 773 requires
+  each of them. The down hop writes the list by these steps:
+  1. The value of `minecraft:audio/background_music` has no `default` entry. The list is empty.
+  2. Otherwise the list has one entry with the `weight` 1. Its `data` has the `sound`, the
+     `min_delay` and the `max_delay` of the `default` entry.
+  3. `replace_current_music` of `data` is the Boolean of the `default` entry. When the `default`
+     entry has no such field, it is `false`.
+- **Music of 774:** a music of 774 has the same four fields. 774 requires `sound`, `min_delay` and
+  `max_delay`. `replace_current_music` is optional in 774, and its default is `false`. The
+  vanilla server of 774 omits the field when it is `false`.
+- **Empty list:** the down hop always writes `music`. The client of 773 selects the music by its
+  own rules only when `music` is absent (item "Differences from the vanilla bodies of 773"). A
+  774 value with no `default` entry gives no music, so the down hop writes an empty list. The
+  vanilla 773 body of `minecraft:pale_garden` also has an empty list.
 
 - **Defaults:** when no entry gives a value, the value is the default of the attribute in 774.
 
@@ -501,11 +588,17 @@ cloud height 192.33 of 774 gives the 192 of 773. Without step 2, the vanilla net
   its own rules (TR773-CFG-008).
 - **End sky:** the client of 773 multiplies the fog colour by 0.15 in a dimension with the effects
   `minecraft:the_end`. 774 sends the fog colour after this product. For a biome whose dimension
-  type has the end skybox, the down hop divides each part of the fog colour by 0.15. It rounds the
-  result, and it limits the result to 255.
+  type has the end skybox, the down hop changes the fog colour by these steps:
+  1. It computes the byte `b` of each part by the item "Colours".
+  2. It writes the integer that is nearest to `b / 0.15`, with a maximum of 255. The value
+     `b / 0.15` is never halfway between two integers, so the result is the same in float and in
+     double arithmetic.
+- **Example of the end sky:** the 774 fog colour `#181318` of `minecraft:the_end` gives `#a07fa0`.
 - **Removed field:** the down hop removes `attributes`.
 - **Count:** each attribute of the removed map that this rule and TR773-CFG-008 do not read adds 1
   to `pruned` (TR777-GEN-004, step 4). Each other change of this rule adds to no counter.
+- **Count of the music:** the value `false` for an absent `replace_current_music` is the default
+  of 774. It keeps the meaning and adds to no counter (TR777-GEN-004, step 7).
 - **Sounds:** each sound maps by TR773-SUB-004.
 - **Differences from the vanilla bodies of 773:**
   - The end biomes get `#a07fa0` as the fog colour, and 773 has `#a080a0`. After the product of
@@ -515,10 +608,20 @@ cloud height 192.33 of 774 gives the 192 of 773. Without step 2, the vanilla net
   - In 773, 28 biomes with the dimension type `minecraft:overworld` and each biome of the end have
     no music. One of the 28 is `minecraft:the_void`. The client then selects the music by its own
     rules. The down hop gives these biomes `minecraft:music.game` and `minecraft:music.end`.
+  - The music of the end has `replace_current_music` `true` in the body of the dimension type
+    `minecraft:the_end` of 774. The other vanilla music of 774 has no such field, so the down hop
+    writes `false` for it, as 773 has.
 
 Provenance: `black_box_confirmed` (body comparison) for the forms, the defaults and the
-differences. `black_box_confirmed` (server capture) for the order of the CONFIGURATION packets and
-for the biomes of the three tags. `design` for the values and for the selection by tags. Reason:
+differences. `black_box_confirmed` (body forms) for the written form, for the keys that each
+version requires, for the form of the particle and of the music, and for the floor of a float
+colour. The data pack loader of each release is the observer of a required key, as in
+`translation-772.md`, TR772-CFG-002. `black_box_confirmed` (client forms) for the smallest 773
+body: the client of 1.21.10 decodes it. `design` for the clamp of a float colour, as
+ENVA-TYPE-003 states. The server of 774 does not clamp: it writes the list `[1.5, -0.5, 0.5]` as
+`#7e807f`. A vanilla server of 774 always writes a string, so only a value after a modifier or a
+body of another server reaches the clamp. `black_box_confirmed` (server capture) for the order of
+the CONFIGURATION packets and for the biomes of the three tags. `design` for the values and for the selection by tags. Reason:
 the client of 773 shows the climate only from the biome. So each value comes from the attribute that
 a client of 774 reads at a position in that biome. The configuration packets do not tell which
 level generates a biome, and the three tags are the nearest data that they carry. Kind: wire.
@@ -551,11 +654,15 @@ Confidence: medium.
     `#minecraft:enchantable/sweeping` of 774. 773 names `#minecraft:enchantable/sword`. The down
     hop keeps the names of 774, and the update tags packet carries these tags (TR773-CFG-008).
 - **Result:** the client of 773 decodes each vanilla body of 774 after the removal.
+- **Empty parts:** the effect map is optional in 773, and a list of effects can be empty. Thus a
+  body is valid after the removal of each part of its effect map. The down hop keeps an empty list
+  and an empty effect map.
 - **Count:** each removed part adds 1 to `degraded` (TR777-GEN-004, step 6). A part inside a
   removed part adds nothing more.
 
 Provenance: `black_box_confirmed` (`registries.json`) for the keys, `black_box_confirmed` (body
-comparison, client decode) for the vanilla bodies and the result, `design` for the removal.
+comparison, client decode) for the vanilla bodies and the result, `black_box_confirmed` (body
+forms) for the empty parts, `design` for the removal.
 Reason: an unknown type stops the decode of the client (TR773-CFG-003), and the client uses an
 effect of an enchantment only for its own predictions. Kind: wire. Confidence: high.
 
@@ -930,6 +1037,14 @@ medium.
   writer copy (TR773-GEN-005).
 - **Behavior:** the down hop writes the end time minus the game time of the hop (TR773-GEN-005),
   with a minimum of 0 and a maximum of 2147483647. For an end time of 0 or less, it writes 0.
+- **Only these indices:** the down hop changes a Long to an Int only at index 18 of an id with the
+  kept type `minecraft:bee`, and at index 21 of an id with the kept type `minecraft:wolf`
+  (TR773-ENT-005). It also changes the serializer id 2 to 1 there. Each other Long keeps the
+  serializer id 2 and its value (TR773-ENT-002).
+- **Substitutes and ids with no type:** a bee and a wolf are never a substitute and never a
+  source-only type. TR773-ENT-004 removes each index of a substitute whose serializer of 773 is not
+  in the layout of the substitute type. An id with no kept type gets no anger map: TR773-ENT-005
+  drops the packet when it has an index of 16 or more.
 - **Accuracy:** the game time of the hop is never more than the game time of the server
   (TR773-GEN-005). Thus the value is never less than the remaining time on the server. It is too
   large by the difference that TR773-GEN-005 states. A value of 0 never comes before

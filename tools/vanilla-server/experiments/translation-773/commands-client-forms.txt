@@ -1,0 +1,4 @@
+JOIN
+WAIT 8
+say still here
+WAIT 4
