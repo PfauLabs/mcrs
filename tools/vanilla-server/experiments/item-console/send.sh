@@ -47,19 +47,29 @@ for _ in $(seq 1 300); do
 done
 grep -q 'Done (' "$log" || { echo "server did not start, see $log" >&2; exit 2; }
 
+pause() {
+    sleep "$1"
+    kill -0 "$server" 2>/dev/null || { echo "server exited early, see $log" >&2; exit 2; }
+}
+
 start=$(wc -l <"$log")
 while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in
         "") continue ;;
-        "wait "*) sleep "${line#wait }" ;;
+        "wait "*) pause "${line#wait }" ;;
         *)
             echo "> $line"
             echo "$line" >&3
-            sleep 0.3
+            pause 0.3
             ;;
     esac
 done <"$commands"
-sleep 1
+pause 1
 echo stop >&3
+for _ in $(seq 1 60); do
+    kill -0 "$server" 2>/dev/null || break
+    sleep 1
+done
+kill -0 "$server" 2>/dev/null && { echo "server did not stop in 60 s, see $log" >&2; exit 2; }
 wait "$server" || true
-tail -n "+$((start + 1))" "$log" | grep 'Server thread/INFO\|WARN\|ERROR'
+tail -n "+$((start + 1))" "$log" | grep 'Server thread/INFO\|WARN\|ERROR' || true

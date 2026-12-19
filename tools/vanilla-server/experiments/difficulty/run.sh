@@ -3,6 +3,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../.." && pwd)
 bot="$here/../translation-776/bot.py"
+[ -n "${1:-}" ] || { echo "usage: run.sh <output directory>" >&2; exit 2; }
 out=$(mkdir -p "$1" && cd "$1" && pwd)
 [ "${MINECRAFT_EULA:-}" = true ] || { echo "set MINECRAFT_EULA=true" >&2; exit 3; }
 port=${BOT_PORT:-25881}
@@ -53,7 +54,11 @@ await_exit() {
     kill $holder 2>/dev/null || true
     wait $holder 2>/dev/null || true
 }
-console() { for c in "$@"; do echo "$c" >in; sleep 0.5; done; }
+pause() {
+    sleep "$1"
+    kill -0 $server 2>/dev/null || { echo "the server exited early" >&2; exit 4; }
+}
+console() { for c in "$@"; do echo "$c" >in; pause 0.5; done; }
 stop_server() {
     console stop
     await_exit
@@ -69,18 +74,18 @@ python3 -I "$bot" "$port" 778 "$packets" "$out/bot-1.cap" Bot 36 "$here/actions-
 await_log server-1.log "Bot joined the game" $op
 console "op Bot" "scoreboard objectives add d dummy" "execute store result score #query d run difficulty" \
     "scoreboard players get #query d"
-sleep 16
+pause 16
 console "difficulty" "difficulty hard" "difficulty hard" \
     "execute store result score #set d store success score #ok d run difficulty peaceful" \
     "scoreboard players get #set d" "scoreboard players get #ok d"
-sleep 12
+pause 12
 stop_server
 
 start 2
 python3 -I "$bot" "$port" 778 "$packets" "$out/bot-2.cap" Bot 6 >"$out/bot-2.out" 2>&1 & op=$!
 await_log server-2.log "Bot joined the game" $op
 console "difficulty"
-sleep 2
+pause 2
 stop_server
 
 rm -rf world
@@ -89,5 +94,5 @@ start 3
 python3 -I "$bot" "$port" 778 "$packets" "$out/bot-3.cap" Bot 8 >"$out/bot-3.out" 2>&1 & op=$!
 await_log server-3.log "Bot joined the game" $op
 console "difficulty" "difficulty easy" "difficulty"
-sleep 2
+pause 2
 stop_server
