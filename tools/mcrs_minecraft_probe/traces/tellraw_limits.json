@@ -51,7 +51,7 @@
       "observed": {
         "console": {
           "output": [
-            "Killed Slime",
+            "No entity was found",
             "Created new objective [tl_r]",
             "Set [tl_r] for tlgmprobe to 5",
             "Changed the default number format of objective tl_r",
@@ -61,39 +61,6 @@
             "Summoned new Marker"
           ],
           "chat": [
-            {
-              "client": "tlgmprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
-                    "translate": "commands.kill.success.single",
-                    "with": [
-                      {
-                        "translate": "entity.minecraft.slime",
-                        "hover_event": {
-                          "action": "show_entity",
-                          "id": "minecraft:slime",
-                          "uuid": [
-                            -1732383650,
-                            -1611773917,
-                            -1650987963,
-                            -848870135
-                          ],
-                          "name": {
-                            "translate": "entity.minecraft.slime"
-                          }
-                        },
-                        "insertion": "98bdec5e-9fee-4823-9d97-ec45cd674509"
-                      }
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
             {
               "client": "tlgmprobe",
               "text": {
@@ -229,16 +196,16 @@
                           "action": "show_entity",
                           "id": "minecraft:marker",
                           "uuid": [
-                            1529081918,
-                            -2088746379,
-                            -1911965559,
-                            1207258497
+                            1243884235,
+                            11422984,
+                            -1771784162,
+                            1475442443
                           ],
                           "name": {
                             "translate": "entity.minecraft.marker"
                           }
                         },
-                        "insertion": "5b23f03e-8380-4275-8e09-b88947f54d81"
+                        "insertion": "4a242acb-00ae-4d08-9664-b81e57f1770b"
                       }
                     ]
                   }
@@ -262,16 +229,16 @@
                           "action": "show_entity",
                           "id": "minecraft:marker",
                           "uuid": [
-                            -1012985212,
-                            600523193,
-                            -1356707792,
-                            1123025546
+                            1037548302,
+                            677793123,
+                            -1582183223,
+                            -1440010706
                           ],
                           "name": {
                             "translate": "entity.minecraft.marker"
                           }
                         },
-                        "insertion": "c39f1284-23cb-41b9-af22-483042f0028a"
+                        "insertion": "3dd7bb0e-2866-4d63-a1b1-ccc9aa2b2e2e"
                       }
                     ]
                   }
@@ -411,16 +378,16 @@
                     "action": "show_entity",
                     "id": "minecraft:marker",
                     "uuid": [
-                      1529081918,
-                      -2088746379,
-                      -1911965559,
-                      1207258497
+                      1243884235,
+                      11422984,
+                      -1771784162,
+                      1475442443
                     ],
                     "name": {
                       "translate": "entity.minecraft.marker"
                     }
                   },
-                  "insertion": "5b23f03e-8380-4275-8e09-b88947f54d81"
+                  "insertion": "4a242acb-00ae-4d08-9664-b81e57f1770b"
                 },
                 {
                   "text": ", ",
@@ -432,16 +399,16 @@
                     "action": "show_entity",
                     "id": "minecraft:marker",
                     "uuid": [
-                      -1012985212,
-                      600523193,
-                      -1356707792,
-                      1123025546
+                      1037548302,
+                      677793123,
+                      -1582183223,
+                      -1440010706
                     ],
                     "name": {
                       "translate": "entity.minecraft.marker"
                     }
                   },
-                  "insertion": "c39f1284-23cb-41b9-af22-483042f0028a"
+                  "insertion": "3dd7bb0e-2866-4d63-a1b1-ccc9aa2b2e2e"
                 }
               ]
             }

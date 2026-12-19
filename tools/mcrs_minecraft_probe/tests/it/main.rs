@@ -1,6 +1,6 @@
 use mcrs_minecraft_probe_trace::{
-    KnownDifference, Observed, PacketKind, PacketObserved, ProbeHand, Scenario, StepTrace,
-    SwingObserved, Trace,
+    KnownDifference, MenuEvent, MenuPacket, Observed, PacketKind, PacketObserved, ProbeHand,
+    Scenario, StepTrace, SwingObserved, Trace,
 };
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use std::collections::BTreeSet;
@@ -126,8 +126,24 @@ fn operator_levels_validate_range_and_membership() {
 }
 
 #[test]
-fn normalize_per_client_removes_cross_client_interleaving_while_preserving_order() {
-    let make_step = |packets: Vec<PacketObserved>, swings: Vec<SwingObserved>| {
+fn normalize_per_client_groups_in_declared_client_order_and_keeps_arrival_order() {
+    let clients = ["Charlie".to_owned(), "Bob".to_owned()];
+    let close = |client: &str, container| MenuEvent {
+        client: client.to_owned(),
+        packet: MenuPacket::ContainerClose { container },
+    };
+    let packet = |client: &str, packet| PacketObserved {
+        client: client.to_owned(),
+        packet,
+    };
+    let swing = |client: &str| SwingObserved {
+        client: client.to_owned(),
+        subject: "Alice".to_owned(),
+        hand: ProbeHand::Main,
+        animation: SwingAnimationKind::Stab,
+        duration: 6,
+    };
+    let make_step = |inventory: Vec<MenuEvent>, packets: Vec<PacketObserved>, swings| {
         let mut step = StepTrace {
             id: "step".to_owned(),
             deviation: None,
@@ -136,7 +152,7 @@ fn normalize_per_client_removes_cross_client_interleaving_while_preserving_order
                 console_output: Vec::new(),
             },
             player_bans: None,
-            inventory: None,
+            inventory: Some(inventory),
             sounds: None,
             command_trees: None,
             swings: Some(swings),
@@ -146,88 +162,43 @@ fn normalize_per_client_removes_cross_client_interleaving_while_preserving_order
             checkpoints: Vec::new(),
             player_file: None,
         };
-        step.normalize_per_client();
+        step.normalize_per_client(&clients);
         step
     };
 
-    let swing_bob = SwingObserved {
-        client: "Bob".to_owned(),
-        subject: "Alice".to_owned(),
-        hand: ProbeHand::Main,
-        animation: SwingAnimationKind::Stab,
-        duration: 6,
-    };
-    let swing_charlie = SwingObserved {
-        client: "Charlie".to_owned(),
-        subject: "Alice".to_owned(),
-        hand: ProbeHand::Main,
-        animation: SwingAnimationKind::Stab,
-        duration: 6,
-    };
-
     let run_a = make_step(
+        vec![close("Bob", 1), close("Charlie", 2), close("Bob", 3)],
         vec![
-            PacketObserved {
-                client: "Charlie".to_owned(),
-                packet: PacketKind::SwingAnimation,
-            },
-            PacketObserved {
-                client: "Bob".to_owned(),
-                packet: PacketKind::Sound,
-            },
-            PacketObserved {
-                client: "Bob".to_owned(),
-                packet: PacketKind::SwingAnimation,
-            },
-            PacketObserved {
-                client: "Charlie".to_owned(),
-                packet: PacketKind::Sound,
-            },
+            packet("Bob", PacketKind::Sound),
+            packet("Charlie", PacketKind::SwingAnimation),
+            packet("Bob", PacketKind::SwingAnimation),
+            packet("Charlie", PacketKind::Sound),
         ],
-        vec![swing_charlie.clone(), swing_bob.clone()],
+        vec![swing("Bob"), swing("Charlie")],
     );
     let run_b = make_step(
+        vec![close("Charlie", 2), close("Bob", 1), close("Bob", 3)],
         vec![
-            PacketObserved {
-                client: "Bob".to_owned(),
-                packet: PacketKind::Sound,
-            },
-            PacketObserved {
-                client: "Bob".to_owned(),
-                packet: PacketKind::SwingAnimation,
-            },
-            PacketObserved {
-                client: "Charlie".to_owned(),
-                packet: PacketKind::SwingAnimation,
-            },
-            PacketObserved {
-                client: "Charlie".to_owned(),
-                packet: PacketKind::Sound,
-            },
+            packet("Charlie", PacketKind::SwingAnimation),
+            packet("Charlie", PacketKind::Sound),
+            packet("Bob", PacketKind::Sound),
+            packet("Bob", PacketKind::SwingAnimation),
         ],
-        vec![swing_bob.clone(), swing_charlie.clone()],
+        vec![swing("Charlie"), swing("Bob")],
     );
 
     assert_eq!(run_a, run_b);
     assert_eq!(
+        run_a.inventory.unwrap(),
+        [close("Charlie", 2), close("Bob", 1), close("Bob", 3)]
+    );
+    assert_eq!(
         run_a.packets.unwrap(),
-        vec![
-            PacketObserved {
-                client: "Bob".to_owned(),
-                packet: PacketKind::Sound,
-            },
-            PacketObserved {
-                client: "Bob".to_owned(),
-                packet: PacketKind::SwingAnimation,
-            },
-            PacketObserved {
-                client: "Charlie".to_owned(),
-                packet: PacketKind::SwingAnimation,
-            },
-            PacketObserved {
-                client: "Charlie".to_owned(),
-                packet: PacketKind::Sound,
-            },
+        [
+            packet("Charlie", PacketKind::SwingAnimation),
+            packet("Charlie", PacketKind::Sound),
+            packet("Bob", PacketKind::Sound),
+            packet("Bob", PacketKind::SwingAnimation),
         ]
     );
 }

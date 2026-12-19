@@ -267,7 +267,7 @@ impl Clients {
             checkpoints: mem::take(&mut self.sink.checkpoints),
             player_file,
         };
-        step_trace.normalize_per_client();
+        step_trace.normalize_per_client(&self.known_players);
         Ok(step_trace)
     }
 

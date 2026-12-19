@@ -495,6 +495,231 @@
           ],
           "chat": [
             {
+              "client": "chatownerprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.difficulty.success",
+                    "with": [
+                      {
+                        "translate": "options.difficulty.peaceful"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "chatownerprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.multiple",
+                    "with": [
+                      5
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "chatownerprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "chat_r",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "chat_r"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "chatownerprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "chat_s",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "chat_s"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "chatownerprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.set.success.single",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "chat_r",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "chat_r"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "text": "chatgmprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell chatgmprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_text",
+                          "value": "chatgmprobe"
+                        },
+                        "insertion": "chatgmprobe"
+                      },
+                      5
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "chatownerprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.set.success.single",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "chat_r",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "chat_r"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "text": "chatplainprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell chatplainprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_text",
+                          "value": "chatplainprobe"
+                        },
+                        "insertion": "chatplainprobe"
+                      },
+                      7
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "chatownerprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:chat"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "chatownerprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:chat"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "chatownerprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:chat"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
               "client": "chatadminprobe",
               "text": {
                 "translate": "chat.type.admin",
@@ -929,231 +1154,6 @@
             },
             {
               "client": "chatgmprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
-                    "translate": "commands.data.storage.modified",
-                    "with": [
-                      "mcrs:chat"
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
-                    "translate": "commands.difficulty.success",
-                    "with": [
-                      {
-                        "translate": "options.difficulty.peaceful"
-                      }
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
-                    "translate": "commands.kill.success.multiple",
-                    "with": [
-                      5
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
-                    "translate": "commands.scoreboard.objectives.add.success",
-                    "with": [
-                      {
-                        "translate": "chat.square_brackets",
-                        "with": [
-                          {
-                            "text": "chat_r",
-                            "hover_event": {
-                              "action": "show_text",
-                              "value": "chat_r"
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
-                    "translate": "commands.scoreboard.objectives.add.success",
-                    "with": [
-                      {
-                        "translate": "chat.square_brackets",
-                        "with": [
-                          {
-                            "text": "chat_s",
-                            "hover_event": {
-                              "action": "show_text",
-                              "value": "chat_s"
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
-                    "translate": "commands.scoreboard.players.set.success.single",
-                    "with": [
-                      {
-                        "translate": "chat.square_brackets",
-                        "with": [
-                          {
-                            "text": "chat_r",
-                            "hover_event": {
-                              "action": "show_text",
-                              "value": "chat_r"
-                            }
-                          }
-                        ]
-                      },
-                      {
-                        "text": "chatgmprobe",
-                        "click_event": {
-                          "action": "suggest_command",
-                          "command": "/tell chatgmprobe "
-                        },
-                        "hover_event": {
-                          "action": "show_text",
-                          "value": "chatgmprobe"
-                        },
-                        "insertion": "chatgmprobe"
-                      },
-                      5
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
-                    "translate": "commands.scoreboard.players.set.success.single",
-                    "with": [
-                      {
-                        "translate": "chat.square_brackets",
-                        "with": [
-                          {
-                            "text": "chat_r",
-                            "hover_event": {
-                              "action": "show_text",
-                              "value": "chat_r"
-                            }
-                          }
-                        ]
-                      },
-                      {
-                        "text": "chatplainprobe",
-                        "click_event": {
-                          "action": "suggest_command",
-                          "command": "/tell chatplainprobe "
-                        },
-                        "hover_event": {
-                          "action": "show_text",
-                          "value": "chatplainprobe"
-                        },
-                        "insertion": "chatplainprobe"
-                      },
-                      7
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
-                    "translate": "commands.data.storage.modified",
-                    "with": [
-                      "mcrs:chat"
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
-                    "translate": "commands.data.storage.modified",
-                    "with": [
-                      "mcrs:chat"
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
-            {
-              "client": "chatownerprobe",
               "text": {
                 "translate": "chat.type.admin",
                 "with": [
@@ -1942,7 +1942,7 @@
           ],
           "chat": [
             {
-              "client": "chatadminprobe",
+              "client": "chatownerprobe",
               "text": {
                 "text": "chatgmprobe",
                 "click_event": {
@@ -1964,7 +1964,7 @@
               }
             },
             {
-              "client": "chatownerprobe",
+              "client": "chatadminprobe",
               "text": {
                 "text": "chatgmprobe",
                 "click_event": {
@@ -2115,11 +2115,11 @@
           ],
           "chat": [
             {
-              "client": "chatadminprobe",
+              "client": "chatownerprobe",
               "text": ""
             },
             {
-              "client": "chatownerprobe",
+              "client": "chatadminprobe",
               "text": ""
             },
             {
@@ -2532,6 +2532,24 @@
           ],
           "chat": [
             {
+              "client": "chatownerprobe",
+              "text": ""
+            },
+            {
+              "client": "chatownerprobe",
+              "text": {
+                "text": "<",
+                "extra": [
+                  "",
+                  ">"
+                ]
+              }
+            },
+            {
+              "client": "chatownerprobe",
+              "text": "counted"
+            },
+            {
               "client": "chatadminprobe",
               "text": ""
             },
@@ -2565,24 +2583,6 @@
             },
             {
               "client": "chatgmprobe",
-              "text": "counted"
-            },
-            {
-              "client": "chatownerprobe",
-              "text": ""
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "text": "<",
-                "extra": [
-                  "",
-                  ">"
-                ]
-              }
-            },
-            {
-              "client": "chatownerprobe",
               "text": "counted"
             },
             {
@@ -2802,7 +2802,7 @@
           ],
           "chat": [
             {
-              "client": "chatgmprobe",
+              "client": "chatownerprobe",
               "text": {
                 "translate": "chat.type.admin",
                 "with": [
@@ -2880,7 +2880,7 @@
               }
             },
             {
-              "client": "chatgmprobe",
+              "client": "chatownerprobe",
               "text": {
                 "translate": "multiplayer.player.left",
                 "with": [
@@ -2908,7 +2908,7 @@
               }
             },
             {
-              "client": "chatownerprobe",
+              "client": "chatgmprobe",
               "text": {
                 "translate": "chat.type.admin",
                 "with": [
@@ -2986,7 +2986,7 @@
               }
             },
             {
-              "client": "chatownerprobe",
+              "client": "chatgmprobe",
               "text": {
                 "translate": "multiplayer.player.left",
                 "with": [
@@ -3187,7 +3187,7 @@
           ],
           "chat": [
             {
-              "client": "chatgmprobe",
+              "client": "chatownerprobe",
               "text": {
                 "translate": "chat.type.admin",
                 "with": [
@@ -3243,7 +3243,7 @@
               }
             },
             {
-              "client": "chatgmprobe",
+              "client": "chatownerprobe",
               "text": {
                 "translate": "multiplayer.player.left",
                 "with": [
@@ -3271,7 +3271,7 @@
               }
             },
             {
-              "client": "chatownerprobe",
+              "client": "chatgmprobe",
               "text": {
                 "translate": "chat.type.admin",
                 "with": [
@@ -3327,7 +3327,7 @@
               }
             },
             {
-              "client": "chatownerprobe",
+              "client": "chatgmprobe",
               "text": {
                 "translate": "multiplayer.player.left",
                 "with": [
@@ -3457,6 +3457,70 @@
           ],
           "chat": [
             {
+              "client": "chatownerprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kick.success",
+                    "with": [
+                      {
+                        "text": "chatplainprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell chatplainprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -562876617,
+                            -1781647579,
+                            -1542764630,
+                            -630185792
+                          ],
+                          "name": "chatplainprobe"
+                        },
+                        "insertion": "chatplainprobe"
+                      },
+                      "from console"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "chatownerprobe",
+              "text": {
+                "translate": "multiplayer.player.left",
+                "with": [
+                  {
+                    "text": "chatplainprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell chatplainprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -562876617,
+                        -1781647579,
+                        -1542764630,
+                        -630185792
+                      ],
+                      "name": "chatplainprobe"
+                    },
+                    "insertion": "chatplainprobe"
+                  }
+                ],
+                "color": "yellow"
+              }
+            },
+            {
               "client": "chatadminprobe",
               "text": {
                 "translate": "chat.type.admin",
@@ -3558,70 +3622,6 @@
             },
             {
               "client": "chatgmprobe",
-              "text": {
-                "translate": "multiplayer.player.left",
-                "with": [
-                  {
-                    "text": "chatplainprobe",
-                    "click_event": {
-                      "action": "suggest_command",
-                      "command": "/tell chatplainprobe "
-                    },
-                    "hover_event": {
-                      "action": "show_entity",
-                      "id": "minecraft:player",
-                      "uuid": [
-                        -562876617,
-                        -1781647579,
-                        -1542764630,
-                        -630185792
-                      ],
-                      "name": "chatplainprobe"
-                    },
-                    "insertion": "chatplainprobe"
-                  }
-                ],
-                "color": "yellow"
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
-                    "translate": "commands.kick.success",
-                    "with": [
-                      {
-                        "text": "chatplainprobe",
-                        "click_event": {
-                          "action": "suggest_command",
-                          "command": "/tell chatplainprobe "
-                        },
-                        "hover_event": {
-                          "action": "show_entity",
-                          "id": "minecraft:player",
-                          "uuid": [
-                            -562876617,
-                            -1781647579,
-                            -1542764630,
-                            -630185792
-                          ],
-                          "name": "chatplainprobe"
-                        },
-                        "insertion": "chatplainprobe"
-                      },
-                      "from console"
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
-            {
-              "client": "chatownerprobe",
               "text": {
                 "translate": "multiplayer.player.left",
                 "with": [
@@ -3660,7 +3660,7 @@
           "replies": [],
           "chat": [
             {
-              "client": "chatgmprobe",
+              "client": "chatownerprobe",
               "text": {
                 "translate": "chat.type.admin",
                 "with": [
@@ -3714,7 +3714,7 @@
               }
             },
             {
-              "client": "chatgmprobe",
+              "client": "chatownerprobe",
               "text": {
                 "translate": "multiplayer.player.left",
                 "with": [
@@ -3742,7 +3742,7 @@
               }
             },
             {
-              "client": "chatownerprobe",
+              "client": "chatgmprobe",
               "text": {
                 "translate": "chat.type.admin",
                 "with": [
@@ -3796,7 +3796,7 @@
               }
             },
             {
-              "client": "chatownerprobe",
+              "client": "chatgmprobe",
               "text": {
                 "translate": "multiplayer.player.left",
                 "with": [

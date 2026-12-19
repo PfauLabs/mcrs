@@ -682,14 +682,6 @@
       },
       "inventory": [
         {
-          "client": "clearcharlie",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 2,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "clearalpha",
           "kind": "container_set_slot",
           "container": 0,
@@ -699,6 +691,14 @@
         },
         {
           "client": "clearbravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "clearcharlie",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 2,
@@ -2709,22 +2709,6 @@
       },
       "inventory": [
         {
-          "client": "clearcharlie",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 3,
-          "slot": 0,
-          "stack": null
-        },
-        {
-          "client": "clearcharlie",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 4,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "clearalpha",
           "kind": "container_set_slot",
           "container": 0,
@@ -2750,6 +2734,22 @@
         },
         {
           "client": "clearbravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 4,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "clearcharlie",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "clearcharlie",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 4,
@@ -3026,14 +3026,6 @@
       },
       "inventory": [
         {
-          "client": "clearcharlie",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 5,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "clearalpha",
           "kind": "container_set_slot",
           "container": 0,
@@ -3069,6 +3061,14 @@
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 7,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "clearcharlie",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 5,
           "slot": 0,
           "stack": null
         }
@@ -3326,10 +3326,10 @@
           "stack": null
         },
         {
-          "client": "clearcharlie",
+          "client": "clearbravo",
           "kind": "container_set_slot",
           "container": 0,
-          "state_id": 6,
+          "state_id": 8,
           "slot": 36,
           "stack": {
             "item": "minecraft:stone",
@@ -3344,7 +3344,46 @@
           "client": "clearbravo",
           "kind": "container_set_slot",
           "container": 0,
-          "state_id": 8,
+          "state_id": 9,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearbravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 10,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "clearbravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 11,
+          "slot": 36,
+          "stack": null
+        },
+        {
+          "client": "clearbravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 12,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "clearcharlie",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 6,
           "slot": 36,
           "stack": {
             "item": "minecraft:stone",
@@ -3391,45 +3430,6 @@
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 10,
-          "slot": 0,
-          "stack": null
-        },
-        {
-          "client": "clearbravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 9,
-          "slot": 36,
-          "stack": {
-            "item": "minecraft:stone",
-            "count": 1,
-            "components": {
-              "added": [],
-              "removed": []
-            }
-          }
-        },
-        {
-          "client": "clearbravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 10,
-          "slot": 0,
-          "stack": null
-        },
-        {
-          "client": "clearbravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 11,
-          "slot": 36,
-          "stack": null
-        },
-        {
-          "client": "clearbravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 12,
           "slot": 0,
           "stack": null
         }

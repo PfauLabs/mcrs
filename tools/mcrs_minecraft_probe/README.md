@@ -126,10 +126,15 @@ Its header has the name and the protocol number of the game version. Each step h
 
 Each `observe.*` flag of the scenario adds one list to every step: `inventory`, `sound`,
 `commands`, `swing`, `animate` and `packet_order`. Each entry names its `client` and holds the
-fields of the packet, in the order of arrival. A stack is `null` or `{ "item", "count",
+fields of the packet. A stack is `null` or `{ "item", "count",
 "components" }`; `components` lists the names of the added and the removed component types, never
 their values. The seed of a sound is random in each run. A packet with an inline sound event stops
 the run with an error.
+
+The trace groups the entries of each such list, and the `chat` of a `command` or a `console`
+step, by client. The clients come in the order of their first `join` or `join_deferred` step in
+the scenario. The entries of one client keep their order of arrival. Thus two recordings of a
+scenario do not differ in the order of the packets of separate clients.
 
 `await_packet`, `advance_ticks` and `await_player_ticks` add a checkpoint to the step, in action
 order. A packet that a checkpoint skips stays available to later checkpoints of the step. A failed

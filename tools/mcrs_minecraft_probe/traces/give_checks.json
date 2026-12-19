@@ -729,7 +729,7 @@
       },
       "inventory": [
         {
-          "client": "givecheckbravo",
+          "client": "givecheckalpha",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 2,
@@ -737,7 +737,7 @@
           "stack": null
         },
         {
-          "client": "givecheckalpha",
+          "client": "givecheckbravo",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 2,
@@ -2657,14 +2657,6 @@
       },
       "inventory": [
         {
-          "client": "givecheckbravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 4,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "givecheckalpha",
           "kind": "container_set_slot",
           "container": 0,
@@ -2957,6 +2949,14 @@
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 81,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "givecheckbravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 4,
           "slot": 0,
           "stack": null
         }

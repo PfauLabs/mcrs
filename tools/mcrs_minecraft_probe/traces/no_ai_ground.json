@@ -1,7 +1,7 @@
 {
   "version": {
-    "name": "26.4 Snapshot 7",
-    "protocol": 1073742169
+    "name": "26.4",
+    "protocol": 778
   },
   "steps": [
     {
@@ -129,16 +129,16 @@
                           "action": "show_entity",
                           "id": "minecraft:pig",
                           "uuid": [
-                            -864884537,
-                            -341359147,
-                            -1491692406,
-                            -129442739
+                            519100949,
+                            -1495970537,
+                            -1194732429,
+                            -1625199532
                           ],
                           "name": {
                             "translate": "entity.minecraft.pig"
                           }
                         },
-                        "insertion": "cc72e8c7-eba7-45d5-a716-948af848dc4d"
+                        "insertion": "1ef0da15-a6d5-4d17-b8c9-d4739f216c54"
                       }
                     ]
                   }
@@ -162,16 +162,16 @@
                           "action": "show_entity",
                           "id": "minecraft:sheep",
                           "uuid": [
-                            -211531393,
-                            1586318404,
-                            -1174092809,
-                            -79582261
+                            1133809443,
+                            -666287500,
+                            -2072572803,
+                            1011161196
                           ],
                           "name": {
                             "translate": "entity.minecraft.sheep"
                           }
                         },
-                        "insertion": "f364497f-5e8d-4c44-ba04-c3f7fb41abcb"
+                        "insertion": "43948f23-d849-4274-8477-0c7d3c45186c"
                       }
                     ]
                   }
@@ -195,16 +195,16 @@
                           "action": "show_entity",
                           "id": "minecraft:cow",
                           "uuid": [
-                            -162806369,
-                            1247758792,
-                            -1159512625,
-                            -636793374
+                            -574885677,
+                            775766965,
+                            -1110698102,
+                            -1854777144
                           ],
                           "name": {
                             "translate": "entity.minecraft.cow"
                           }
                         },
-                        "insertion": "f64bc59f-4a5f-49c8-bae3-3dcfda0b4de2"
+                        "insertion": "ddbbf0d3-2e3d-43b5-bdcc-178a917258c8"
                       }
                     ]
                   }
@@ -228,16 +228,16 @@
                           "action": "show_entity",
                           "id": "minecraft:cow",
                           "uuid": [
-                            -1147386040,
-                            355356620,
-                            -2146047177,
-                            -1754091242
+                            -450644522,
+                            1677608436,
+                            -1187645338,
+                            -1671715801
                           ],
                           "name": {
                             "translate": "entity.minecraft.cow"
                           }
                         },
-                        "insertion": "bb9c4748-152e-4fcc-8015-eb379772b116"
+                        "insertion": "e523b5d6-63fe-45f4-b935-f8669c5ba427"
                       }
                     ]
                   }
@@ -338,47 +338,7 @@
           ]
         }
       },
-      "sounds": [
-        {
-          "client": "noaiprobealice",
-          "sound": "minecraft:entity.cow.ambient",
-          "source": 6,
-          "position": [
-            -20,
-            -480,
-            -20
-          ],
-          "volume": 0.4,
-          "pitch": 0.88276595,
-          "seed": 8970283158579849935
-        },
-        {
-          "client": "noaiprobealice",
-          "sound": "minecraft:entity.pig.ambient",
-          "source": 6,
-          "position": [
-            4,
-            -480,
-            20
-          ],
-          "volume": 1.0,
-          "pitch": 1.0054319,
-          "seed": 6981722452269319318
-        },
-        {
-          "client": "noaiprobealice",
-          "sound": "minecraft:entity.cow.ambient",
-          "source": 6,
-          "position": [
-            -12,
-            -480,
-            4
-          ],
-          "volume": 0.4,
-          "pitch": 0.94879216,
-          "seed": -4376855821221003710
-        }
-      ],
+      "sounds": [],
       "swings": [],
       "checkpoints": [
         {
@@ -406,8 +366,8 @@
             20
           ],
           "volume": 1.0,
-          "pitch": 1.022929,
-          "seed": -341559228765357677
+          "pitch": 1.0313632,
+          "seed": -1786490618256069312
         },
         {
           "client": "noaiprobealice",
@@ -420,7 +380,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 3658425487602041314
+          "seed": 8738735590557407974
         }
       ],
       "swings": []
@@ -466,8 +426,8 @@
             4
           ],
           "volume": 1.0,
-          "pitch": 1.0576544,
-          "seed": -1296890135995700275
+          "pitch": 0.97618544,
+          "seed": 2445354551905277050
         },
         {
           "client": "noaiprobealice",
@@ -480,7 +440,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -2262153387818663515
+          "seed": 2693602070249269754
         }
       ],
       "swings": []
@@ -511,7 +471,47 @@
           ]
         }
       },
-      "sounds": [],
+      "sounds": [
+        {
+          "client": "noaiprobealice",
+          "sound": "minecraft:entity.cow.step",
+          "source": 6,
+          "position": [
+            -10,
+            -480,
+            -29
+          ],
+          "volume": 0.15,
+          "pitch": 1.0,
+          "seed": -5601216622821256331
+        },
+        {
+          "client": "noaiprobealice",
+          "sound": "minecraft:entity.cow.ambient",
+          "source": 6,
+          "position": [
+            -12,
+            -480,
+            4
+          ],
+          "volume": 0.4,
+          "pitch": 1.0032363,
+          "seed": 527311283315261008
+        },
+        {
+          "client": "noaiprobealice",
+          "sound": "minecraft:entity.cow.ambient",
+          "source": 6,
+          "position": [
+            -5,
+            -480,
+            -34
+          ],
+          "volume": 0.4,
+          "pitch": 1.0500178,
+          "seed": 7769524645809683140
+        }
+      ],
       "swings": [],
       "checkpoints": [
         {
@@ -549,8 +549,8 @@
             4
           ],
           "volume": 0.4,
-          "pitch": 1.0006313,
-          "seed": -8561972560739574098
+          "pitch": 1.0488316,
+          "seed": -5142188150875759155
         },
         {
           "client": "noaiprobealice",
@@ -563,7 +563,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 8892629246706990701
+          "seed": 5603354235582920975
         }
       ],
       "swings": []

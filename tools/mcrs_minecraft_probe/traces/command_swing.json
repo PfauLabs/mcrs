@@ -1,7 +1,7 @@
 {
   "version": {
-    "name": "26.4 Snapshot 7",
-    "protocol": 1073742169
+    "name": "26.4",
+    "protocol": 778
   },
   "steps": [
     {
@@ -23,7 +23,7 @@
       "command_trees": [
         {
           "client": "Alice",
-          "node_count": 2399,
+          "node_count": 2467,
           "roots": [
             {
               "index": 37,
@@ -42,39 +42,9 @@
                   "restricted": false,
                   "children": [
                     {
-                      "index": 637,
-                      "node": "literal",
-                      "name": "mainhand",
-                      "executable": true,
-                      "restricted": false,
-                      "children": [
-                        {
-                          "index": 911,
-                          "node": "argument",
-                          "name": "animation",
-                          "parser": "minecraft:swing_animation",
-                          "properties": "None",
-                          "executable": true,
-                          "restricted": false,
-                          "children": [
-                            {
-                              "index": 1154,
-                              "node": "argument",
-                              "name": "duration",
-                              "parser": "minecraft:time",
-                              "properties": "Time(1)",
-                              "executable": true,
-                              "restricted": false,
-                              "children": []
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
                       "index": 638,
                       "node": "literal",
-                      "name": "offhand",
+                      "name": "mainhand",
                       "executable": true,
                       "restricted": false,
                       "children": [
@@ -92,7 +62,37 @@
                               "node": "argument",
                               "name": "duration",
                               "parser": "minecraft:time",
-                              "properties": "Time(1)",
+                              "properties": "Time(NumberRange { min: Some(1), max: None })",
+                              "executable": true,
+                              "restricted": false,
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "index": 639,
+                      "node": "literal",
+                      "name": "offhand",
+                      "executable": true,
+                      "restricted": false,
+                      "children": [
+                        {
+                          "index": 913,
+                          "node": "argument",
+                          "name": "animation",
+                          "parser": "minecraft:swing_animation",
+                          "properties": "None",
+                          "executable": true,
+                          "restricted": false,
+                          "children": [
+                            {
+                              "index": 1156,
+                              "node": "argument",
+                              "name": "duration",
+                              "parser": "minecraft:time",
+                              "properties": "Time(NumberRange { min: Some(1), max: None })",
                               "executable": true,
                               "restricted": false,
                               "children": []
@@ -116,7 +116,7 @@
       "command_trees": [
         {
           "client": "Bob",
-          "node_count": 2399,
+          "node_count": 2467,
           "roots": [
             {
               "index": 37,
@@ -135,39 +135,9 @@
                   "restricted": false,
                   "children": [
                     {
-                      "index": 637,
-                      "node": "literal",
-                      "name": "mainhand",
-                      "executable": true,
-                      "restricted": false,
-                      "children": [
-                        {
-                          "index": 911,
-                          "node": "argument",
-                          "name": "animation",
-                          "parser": "minecraft:swing_animation",
-                          "properties": "None",
-                          "executable": true,
-                          "restricted": false,
-                          "children": [
-                            {
-                              "index": 1154,
-                              "node": "argument",
-                              "name": "duration",
-                              "parser": "minecraft:time",
-                              "properties": "Time(1)",
-                              "executable": true,
-                              "restricted": false,
-                              "children": []
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
                       "index": 638,
                       "node": "literal",
-                      "name": "offhand",
+                      "name": "mainhand",
                       "executable": true,
                       "restricted": false,
                       "children": [
@@ -185,7 +155,37 @@
                               "node": "argument",
                               "name": "duration",
                               "parser": "minecraft:time",
-                              "properties": "Time(1)",
+                              "properties": "Time(NumberRange { min: Some(1), max: None })",
+                              "executable": true,
+                              "restricted": false,
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "index": 639,
+                      "node": "literal",
+                      "name": "offhand",
+                      "executable": true,
+                      "restricted": false,
+                      "children": [
+                        {
+                          "index": 913,
+                          "node": "argument",
+                          "name": "animation",
+                          "parser": "minecraft:swing_animation",
+                          "properties": "None",
+                          "executable": true,
+                          "restricted": false,
+                          "children": [
+                            {
+                              "index": 1156,
+                              "node": "argument",
+                              "name": "duration",
+                              "parser": "minecraft:time",
+                              "properties": "Time(NumberRange { min: Some(1), max: None })",
                               "executable": true,
                               "restricted": false,
                               "children": []
@@ -1428,7 +1428,7 @@
       "command_trees": [
         {
           "client": "Dan",
-          "node_count": 2333,
+          "node_count": 2401,
           "roots": [
             {
               "index": 35,
@@ -1447,39 +1447,9 @@
                   "restricted": false,
                   "children": [
                     {
-                      "index": 583,
-                      "node": "literal",
-                      "name": "mainhand",
-                      "executable": true,
-                      "restricted": false,
-                      "children": [
-                        {
-                          "index": 846,
-                          "node": "argument",
-                          "name": "animation",
-                          "parser": "minecraft:swing_animation",
-                          "properties": "None",
-                          "executable": true,
-                          "restricted": false,
-                          "children": [
-                            {
-                              "index": 1088,
-                              "node": "argument",
-                              "name": "duration",
-                              "parser": "minecraft:time",
-                              "properties": "Time(1)",
-                              "executable": true,
-                              "restricted": false,
-                              "children": []
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
                       "index": 584,
                       "node": "literal",
-                      "name": "offhand",
+                      "name": "mainhand",
                       "executable": true,
                       "restricted": false,
                       "children": [
@@ -1497,7 +1467,37 @@
                               "node": "argument",
                               "name": "duration",
                               "parser": "minecraft:time",
-                              "properties": "Time(1)",
+                              "properties": "Time(NumberRange { min: Some(1), max: None })",
+                              "executable": true,
+                              "restricted": false,
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "index": 585,
+                      "node": "literal",
+                      "name": "offhand",
+                      "executable": true,
+                      "restricted": false,
+                      "children": [
+                        {
+                          "index": 848,
+                          "node": "argument",
+                          "name": "animation",
+                          "parser": "minecraft:swing_animation",
+                          "properties": "None",
+                          "executable": true,
+                          "restricted": false,
+                          "children": [
+                            {
+                              "index": 1090,
+                              "node": "argument",
+                              "name": "duration",
+                              "parser": "minecraft:time",
+                              "properties": "Time(NumberRange { min: Some(1), max: None })",
                               "executable": true,
                               "restricted": false,
                               "children": []
@@ -7227,7 +7227,7 @@
       "command_trees": [
         {
           "client": "Alice",
-          "node_count": 2399,
+          "node_count": 2467,
           "roots": [
             {
               "index": 37,
@@ -7246,39 +7246,9 @@
                   "restricted": false,
                   "children": [
                     {
-                      "index": 637,
-                      "node": "literal",
-                      "name": "mainhand",
-                      "executable": true,
-                      "restricted": false,
-                      "children": [
-                        {
-                          "index": 911,
-                          "node": "argument",
-                          "name": "animation",
-                          "parser": "minecraft:swing_animation",
-                          "properties": "None",
-                          "executable": true,
-                          "restricted": false,
-                          "children": [
-                            {
-                              "index": 1154,
-                              "node": "argument",
-                              "name": "duration",
-                              "parser": "minecraft:time",
-                              "properties": "Time(1)",
-                              "executable": true,
-                              "restricted": false,
-                              "children": []
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
                       "index": 638,
                       "node": "literal",
-                      "name": "offhand",
+                      "name": "mainhand",
                       "executable": true,
                       "restricted": false,
                       "children": [
@@ -7296,7 +7266,37 @@
                               "node": "argument",
                               "name": "duration",
                               "parser": "minecraft:time",
-                              "properties": "Time(1)",
+                              "properties": "Time(NumberRange { min: Some(1), max: None })",
+                              "executable": true,
+                              "restricted": false,
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "index": 639,
+                      "node": "literal",
+                      "name": "offhand",
+                      "executable": true,
+                      "restricted": false,
+                      "children": [
+                        {
+                          "index": 913,
+                          "node": "argument",
+                          "name": "animation",
+                          "parser": "minecraft:swing_animation",
+                          "properties": "None",
+                          "executable": true,
+                          "restricted": false,
+                          "children": [
+                            {
+                              "index": 1156,
+                              "node": "argument",
+                              "name": "duration",
+                              "parser": "minecraft:time",
+                              "properties": "Time(NumberRange { min: Some(1), max: None })",
                               "executable": true,
                               "restricted": false,
                               "children": []
@@ -8432,7 +8432,7 @@
       "command_trees": [
         {
           "client": "Bob",
-          "node_count": 2399,
+          "node_count": 2467,
           "roots": [
             {
               "index": 37,
@@ -8451,39 +8451,9 @@
                   "restricted": false,
                   "children": [
                     {
-                      "index": 637,
-                      "node": "literal",
-                      "name": "mainhand",
-                      "executable": true,
-                      "restricted": false,
-                      "children": [
-                        {
-                          "index": 911,
-                          "node": "argument",
-                          "name": "animation",
-                          "parser": "minecraft:swing_animation",
-                          "properties": "None",
-                          "executable": true,
-                          "restricted": false,
-                          "children": [
-                            {
-                              "index": 1154,
-                              "node": "argument",
-                              "name": "duration",
-                              "parser": "minecraft:time",
-                              "properties": "Time(1)",
-                              "executable": true,
-                              "restricted": false,
-                              "children": []
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
                       "index": 638,
                       "node": "literal",
-                      "name": "offhand",
+                      "name": "mainhand",
                       "executable": true,
                       "restricted": false,
                       "children": [
@@ -8501,7 +8471,37 @@
                               "node": "argument",
                               "name": "duration",
                               "parser": "minecraft:time",
-                              "properties": "Time(1)",
+                              "properties": "Time(NumberRange { min: Some(1), max: None })",
+                              "executable": true,
+                              "restricted": false,
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "index": 639,
+                      "node": "literal",
+                      "name": "offhand",
+                      "executable": true,
+                      "restricted": false,
+                      "children": [
+                        {
+                          "index": 913,
+                          "node": "argument",
+                          "name": "animation",
+                          "parser": "minecraft:swing_animation",
+                          "properties": "None",
+                          "executable": true,
+                          "restricted": false,
+                          "children": [
+                            {
+                              "index": 1156,
+                              "node": "argument",
+                              "name": "duration",
+                              "parser": "minecraft:time",
+                              "properties": "Time(NumberRange { min: Some(1), max: None })",
                               "executable": true,
                               "restricted": false,
                               "children": []
@@ -8721,7 +8721,7 @@
       "command_trees": [
         {
           "client": "Bob",
-          "node_count": 2399,
+          "node_count": 2467,
           "roots": [
             {
               "index": 37,
@@ -8740,39 +8740,9 @@
                   "restricted": false,
                   "children": [
                     {
-                      "index": 637,
-                      "node": "literal",
-                      "name": "mainhand",
-                      "executable": true,
-                      "restricted": false,
-                      "children": [
-                        {
-                          "index": 911,
-                          "node": "argument",
-                          "name": "animation",
-                          "parser": "minecraft:swing_animation",
-                          "properties": "None",
-                          "executable": true,
-                          "restricted": false,
-                          "children": [
-                            {
-                              "index": 1154,
-                              "node": "argument",
-                              "name": "duration",
-                              "parser": "minecraft:time",
-                              "properties": "Time(1)",
-                              "executable": true,
-                              "restricted": false,
-                              "children": []
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
                       "index": 638,
                       "node": "literal",
-                      "name": "offhand",
+                      "name": "mainhand",
                       "executable": true,
                       "restricted": false,
                       "children": [
@@ -8790,7 +8760,37 @@
                               "node": "argument",
                               "name": "duration",
                               "parser": "minecraft:time",
-                              "properties": "Time(1)",
+                              "properties": "Time(NumberRange { min: Some(1), max: None })",
+                              "executable": true,
+                              "restricted": false,
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "index": 639,
+                      "node": "literal",
+                      "name": "offhand",
+                      "executable": true,
+                      "restricted": false,
+                      "children": [
+                        {
+                          "index": 913,
+                          "node": "argument",
+                          "name": "animation",
+                          "parser": "minecraft:swing_animation",
+                          "properties": "None",
+                          "executable": true,
+                          "restricted": false,
+                          "children": [
+                            {
+                              "index": 1156,
+                              "node": "argument",
+                              "name": "duration",
+                              "parser": "minecraft:time",
+                              "properties": "Time(NumberRange { min: Some(1), max: None })",
                               "executable": true,
                               "restricted": false,
                               "children": []
