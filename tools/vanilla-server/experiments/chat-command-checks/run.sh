@@ -8,6 +8,7 @@ sport=${CHAT_CHECKS_PORT:-25871} tport=$((${CHAT_CHECKS_PORT:-25871} + 1))
 tee_bin="$root/target/release/mcrs_minecraft_client_recorder"
 [ -x "$tee_bin" ] || (cd "$root" && cargo build --release -p mcrs_minecraft_client_recorder)
 jar=$("$root/tools/vanilla-server/run.sh" fetch)
+client_dir="$root/target/vanilla-client/$(basename "$(dirname "$jar")")"
 work="$out/server"
 rm -rf "$work"; mkdir -p "$work"; cp "$jar" "$work/"
 cd "$work"
@@ -61,7 +62,7 @@ wait $tee_pid || true
 kill $client 2>/dev/null || true
 echo stop >in; sleep 5
 cp server.log "$out/server.log"
-cp "$root/target/vanilla-client/"*/game-ChatChecker/logs/latest.log "$out/vanilla-client.log" 2>/dev/null || true
+cp "$client_dir/game-ChatChecker/logs/latest.log" "$out/vanilla-client.log" || echo "no client log of ChatChecker" >&2
 python3 -I "$here/../say-broadcast/decode.py" "$out/vanilla.cap" "$root/assets/mcrs/reports/packets.json" \
     >"$out/vanilla.jsonl"
 python3 -I "$here/serverbound.py" "$out/vanilla.cap" "$root/assets/mcrs/reports/packets.json" \
