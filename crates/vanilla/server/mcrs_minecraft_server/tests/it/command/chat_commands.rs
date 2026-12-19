@@ -4,7 +4,7 @@ use crate::support::{chats, reply};
 
 use bytes::BytesMut;
 use mcrs_minecraft_engine_bridge::SessionConnection;
-use mcrs_minecraft_engine_bus::{PacketPayload, WallClock};
+use mcrs_minecraft_engine_bus::{PacketPayload, WallClockStart};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{
@@ -29,6 +29,8 @@ const EMPTY: MessageSignature = MessageSignature {
 };
 
 const ZERO_SIGNATURE: [u8; 256] = [0; 256];
+
+const START: u64 = 1_000_000_000_000;
 
 fn last_seen(offset: i32, acknowledged: [u8; 3], checksum: u8) -> MessageSignature {
     MessageSignature {
@@ -191,7 +193,9 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
                 signature: &ZERO_SIGNATURE,
             })
             .collect();
-        let before = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+        server
+            .app
+            .insert_resource(WallClockStart { unix_millis: START });
         let sent = server.send(
             op,
             &ServerboundChatCommandSigned {
@@ -243,11 +247,10 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             other => panic!("{case}: {other:?} {sent:?}"),
         };
         assert_eq!(found, expected, "{case}");
-        let after = server.app.world().resource::<WallClock>().unix_millis;
         for packet in &sent {
             if let PacketPayload::PlayerChat(chat) = packet {
                 assert!(
-                    (before.as_millis()..=u128::from(after)).contains(&u128::from(chat.timestamp)),
+                    (START..START + 60_000).contains(&chat.timestamp),
                     "{case}: the message has the wall clock of the server, not the time of the packet"
                 );
             }

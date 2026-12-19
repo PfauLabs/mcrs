@@ -1,5 +1,6 @@
 use crate::PacketPayload;
 use bevy_ecs::prelude::{Event, Resource};
+use core::time::Duration;
 use mcrs_minecraft_environment::{ClockEdit, ClockTime, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_protocol::{VarInt, VarLong};
@@ -20,6 +21,21 @@ pub struct GameTime(pub i64);
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WallClock {
     pub unix_millis: u64,
+}
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WallClockStart {
+    pub unix_millis: u64,
+}
+
+impl WallClockStart {
+    #[must_use]
+    pub fn after(self, elapsed: Duration) -> WallClock {
+        let elapsed = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
+        WallClock {
+            unix_millis: self.unix_millis.saturating_add(elapsed),
+        }
+    }
 }
 
 #[must_use]

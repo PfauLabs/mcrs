@@ -19,6 +19,7 @@ bevy_asset.workspace = true
 bevy_ecs.workspace = true
 bevy_platform.workspace = true
 bevy_tasks.workspace = true
+bevy_time.workspace = true
 mcrs_engine_cell = { workspace = true, features = ["bevy"] }
 mcrs_engine_link.workspace = true
 mcrs_engine_store.workspace = true
