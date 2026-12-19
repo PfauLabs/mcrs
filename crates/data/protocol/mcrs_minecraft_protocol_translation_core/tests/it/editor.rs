@@ -159,6 +159,108 @@ fn finish_applies_absorption_boundaries_and_conflicts() {
     }
 }
 
+fn entry<'a>(e: &mut Editor<'a, '_>, value: usize) -> Result<Part<'a, ()>, TranslateError> {
+    let at = e.rest();
+    let id = take(e, 1)?;
+    e.replace(&id, &raw(&[0x77]))?;
+    if value > 1 {
+        e.bytes(1)?;
+        let inner = take(e, 1)?;
+        e.replace(&inner, &raw(&[0xEE]))?;
+        e.bytes(value - 2)?;
+    } else {
+        e.bytes(value)?;
+    }
+    e.between(at, e.rest())
+}
+
+fn drop_entry(e: &mut Editor<'_, '_>, value: usize, written: &[u8]) -> Result<(), TranslateError> {
+    let field = entry(e, value)?;
+    let collapsed = e.collapse(&field)?;
+    assert_eq!(collapsed.output(), written);
+    let field = collapsed.field();
+    e.remove(&field)
+}
+
+#[test]
+fn a_removal_absorbs_a_collapsed_entry() {
+    let cases: [(&str, Rule, Result<Vec<u8>, TranslateError>); 6] = [
+        (
+            "a removal absorbs the type id and the inner edits of a collapsed entry",
+            |e| {
+                e.bytes(2)?;
+                drop_entry(e, 3, &[0x77, 3, 0xEE, 5])
+            },
+            Ok(vec![0, 1, 6, 7, 8, 9]),
+        ),
+        (
+            "a removal absorbs the type id of an entry with an empty value",
+            |e| {
+                e.bytes(2)?;
+                drop_entry(e, 0, &[0x77])
+            },
+            Ok(vec![0, 1, 3, 4, 5, 6, 7, 8, 9]),
+        ),
+        (
+            "a kept collapse writes the output of its entry",
+            |e| {
+                e.bytes(2)?;
+                let field = entry(e, 3)?;
+                let collapsed = e.collapse(&field)?;
+                assert_eq!(collapsed.output(), [0x77, 3, 0xEE, 5]);
+                let tail = take(e, 1)?;
+                e.replace(&tail, &raw(&[0xAA]))
+            },
+            Ok(vec![0, 1, 0x77, 3, 0xEE, 5, 0xAA, 7, 8, 9]),
+        ),
+        (
+            "a collapse with no edits inside writes the input and adds no edit",
+            |e| {
+                let head = take(e, 1)?;
+                e.replace(&head, &raw(&[0xAA]))?;
+                let field = take(e, 2)?;
+                let collapsed = e.collapse(&field)?;
+                assert_eq!(collapsed.output(), [1, 2]);
+                let field = collapsed.field();
+                e.remove(&field)
+            },
+            Ok(vec![0xAA, 3, 4, 5, 6, 7, 8, 9]),
+        ),
+        (
+            "a removal in the sub-editor of a second source keeps the outer edits",
+            |e| {
+                let head = take(e, 1)?;
+                e.replace(&head, &raw(&[0xAA]))?;
+                let rest = take(e, 9)?;
+                e.replace_source(&rest, &[10, 11, 12, 13, 14], |source| {
+                    let empty = source.here();
+                    let collapsed = source.collapse(&empty)?;
+                    assert!(collapsed.output().is_empty());
+                    drop_entry(source, 3, &[0x77, 11, 0xEE, 13])
+                })
+            },
+            Ok(vec![0xAA, 14]),
+        ),
+        (
+            "an earlier edit that overlaps the collapsed field is an internal error",
+            |e| {
+                let at = e.rest();
+                let head = take(e, 2)?;
+                e.replace(&head, &raw(&[0xAA]))?;
+                e.bytes(2)?;
+                let tail = take(e, 1)?;
+                e.replace(&tail, &raw(&[0xBB]))?;
+                let field = e.between(at.get(1..).unwrap_or_default(), e.rest())?;
+                e.collapse(&field).map(drop)
+            },
+            Err(TranslateError::Internal),
+        ),
+    ];
+    for (name, rule, expected) in cases {
+        assert_eq!(edited(&BODY, rule), expected, "{name}");
+    }
+}
+
 #[derive(Clone, Debug)]
 enum Action {
     Keep,

@@ -107,7 +107,27 @@ pub struct Editor<'a, 'e> {
     input: &'a [u8],
     read: usize,
     edits: &'e mut Edits,
+    base: usize,
+    checks: usize,
     failure: Option<TranslateError>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Collapsed<'a, 'r> {
+    field: Part<'a, ()>,
+    output: &'r [u8],
+}
+
+impl<'a, 'r> Collapsed<'a, 'r> {
+    #[must_use]
+    pub fn field(&self) -> Part<'a, ()> {
+        self.field
+    }
+
+    #[must_use]
+    pub fn output(&self) -> &'r [u8] {
+        self.output
+    }
 }
 
 impl<'a, 'e> Editor<'a, 'e> {
@@ -120,6 +140,8 @@ impl<'a, 'e> Editor<'a, 'e> {
             input,
             read: 0,
             edits,
+            base: 0,
+            checks: 0,
             failure: None,
         }
     }
@@ -232,6 +254,16 @@ impl<'a, 'e> Editor<'a, 'e> {
         u32::try_from(target).map_err(|_| TranslateError::Internal)
     }
 
+    pub fn map_optional_block_state(&mut self, states: &Remap) -> Result<(), TranslateError> {
+        let source = self.read::<VarInt>()?;
+        let state = u32::try_from(source.value.0).map_err(|_| MALFORMED)?;
+        let mapped = if state == 0 { 0 } else { states.wire(state)? };
+        if mapped != source.value.0 {
+            self.replace(&source, &VarInt(mapped))?;
+        }
+        Ok(())
+    }
+
     pub fn holder_set(&mut self, remap: &Remap) -> Result<(), TranslateError> {
         match self.read::<VarInt>()?.value.0 {
             0 => self.read::<&[u8]>().map(drop),
@@ -289,6 +321,8 @@ impl<'a, 'e> Editor<'a, 'e> {
             input,
             read: 0,
             edits: &mut *self.edits,
+            base,
+            checks,
             failure: None,
         };
         let value = rule(&mut source)?;
@@ -302,22 +336,73 @@ impl<'a, 'e> Editor<'a, 'e> {
         }
         let from = bytes.len();
         let inner = list.get_mut(base..).ok_or(TranslateError::Internal)?;
-        apply(input, inner, base, |piece| match piece {
-            Piece::Input(kept) => {
-                bytes.extend_from_slice(kept);
-                Ok(())
-            }
-            Piece::Written { from, to } => {
-                if from > to || to > bytes.len() {
-                    return Err(TranslateError::Internal);
-                }
-                bytes.extend_from_within(from..to);
-                Ok(())
-            }
-        })?;
+        apply(input, 0, inner, base, |piece| write_piece(bytes, piece))?;
         list.truncate(base);
         self.push(field.start, end, from, field.scope);
         Ok(value)
+    }
+
+    pub fn collapse<T>(
+        &mut self,
+        field: &Part<'a, T>,
+    ) -> Result<Collapsed<'a, '_>, TranslateError> {
+        let end = self.owned(field)?;
+        let start = field.start;
+        let Edits {
+            list,
+            bytes,
+            checks,
+        } = &mut *self.edits;
+        let own = list.get(self.base..).ok_or(TranslateError::Internal)?;
+        let kept = own
+            .iter()
+            .rposition(|edit| edit.start < start || edit.end > end)
+            .map_or(0, |last| last.saturating_add(1));
+        let run = self.base.saturating_add(kept);
+        let earlier = own.get(..kept).ok_or(TranslateError::Internal)?;
+        let checked = checks.get(self.checks..).ok_or(TranslateError::Internal)?;
+        if earlier.iter().any(|edit| overlaps(edit, start, end))
+            || checked
+                .iter()
+                .any(|check| check.start < end && start < check.end)
+        {
+            return Err(TranslateError::Internal);
+        }
+        if run == list.len() {
+            let scope = Scope::empty(run);
+            return Ok(Collapsed {
+                field: Part {
+                    value: (),
+                    bytes: field.bytes,
+                    start,
+                    scope,
+                },
+                output: field.bytes,
+            });
+        }
+        let from = bytes.len();
+        let input = self.input.get(..end).ok_or(TranslateError::Internal)?;
+        let inner = list.get_mut(run..).ok_or(TranslateError::Internal)?;
+        apply(input, start, inner, run, |piece| write_piece(bytes, piece))?;
+        list.truncate(run);
+        self.push(start, end, from, Scope::empty(run));
+        let output = self
+            .edits
+            .bytes
+            .get(from..)
+            .ok_or(TranslateError::Internal)?;
+        Ok(Collapsed {
+            field: Part {
+                value: (),
+                bytes: field.bytes,
+                start,
+                scope: Scope {
+                    from: run,
+                    to: run.saturating_add(1),
+                },
+            },
+            output,
+        })
     }
 
     #[must_use]
@@ -350,7 +435,7 @@ impl<'a, 'e> Editor<'a, 'e> {
             checks,
         } = self.edits;
         let start = out.len();
-        apply(self.input, list, 0, |piece| {
+        apply(self.input, 0, list, 0, |piece| {
             let written = match piece {
                 Piece::Input(kept) => kept,
                 Piece::Written { from, to } => {
@@ -432,8 +517,25 @@ impl<'a, 'e> Editor<'a, 'e> {
     }
 }
 
+fn write_piece(bytes: &mut Vec<u8>, piece: Piece<'_>) -> Result<(), TranslateError> {
+    match piece {
+        Piece::Input(kept) => {
+            bytes.extend_from_slice(kept);
+            Ok(())
+        }
+        Piece::Written { from, to } => {
+            if from > to || to > bytes.len() {
+                return Err(TranslateError::Internal);
+            }
+            bytes.extend_from_within(from..to);
+            Ok(())
+        }
+    }
+}
+
 fn apply<'i>(
     input: &'i [u8],
+    start: usize,
     list: &mut [Edit],
     base: usize,
     mut emit: impl FnMut(Piece<'i>) -> Result<(), TranslateError>,
@@ -458,7 +560,7 @@ fn apply<'i>(
             edit.added,
         )
     });
-    let mut copied = 0;
+    let mut copied = start;
     let mut cover: Option<(usize, usize)> = None;
     for edit in list.iter_mut().filter(|edit| !edit.absorbed) {
         if cover.is_some_and(|(start, end)| inside(edit, start, end)) {
@@ -505,6 +607,14 @@ fn output_offset(list: &[Edit], at: usize) -> Result<usize, TranslateError> {
     at.checked_add(added)
         .and_then(|offset| offset.checked_sub(removed))
         .ok_or(TranslateError::Internal)
+}
+
+fn overlaps(edit: &Edit, start: usize, end: usize) -> bool {
+    if edit.start == edit.end {
+        start < edit.start && edit.start < end
+    } else {
+        edit.start < end && start < edit.end
+    }
 }
 
 fn inside(edit: &Edit, start: usize, end: usize) -> bool {

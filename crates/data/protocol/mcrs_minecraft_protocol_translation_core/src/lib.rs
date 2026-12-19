@@ -28,6 +28,7 @@ pub use block_rule::apply_rule;
 pub use block_rule::child_mut;
 pub use data::Fingerprint;
 pub use data::ids;
+pub use editor::Collapsed;
 pub use editor::Editor;
 pub use editor::Edits;
 pub use editor::Part;
