@@ -42,6 +42,7 @@ pub struct ColumnCoverage {
 pub enum CoverageChange {
     Entered,
     Left,
+    Unlit,
 }
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]

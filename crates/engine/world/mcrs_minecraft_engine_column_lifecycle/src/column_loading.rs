@@ -12,9 +12,12 @@ use crate::pending_spawn::PendingSpawn;
 
 pub const LOADING_RINGS: i32 = 2;
 
+const LIT_RINGS: i32 = LOADING_RINGS - 1;
+
 #[derive(Component, Debug)]
 pub struct ColumnLoading {
     tickets: Coverage<ColumnPos>,
+    lit: Coverage<ColumnPos>,
     covered: Coverage<ColumnPos>,
     section_y: RangeInclusive<i32>,
     pending_spawn: IndexSet<SectionPos, FxBuildHasher>,
@@ -25,6 +28,7 @@ impl ColumnLoading {
     pub fn bounded(section_y: RangeInclusive<i32>) -> Self {
         Self {
             tickets: Coverage::default(),
+            lit: Coverage::default(),
             covered: Coverage::default(),
             section_y,
             pending_spawn: IndexSet::default(),
@@ -47,12 +51,14 @@ impl ColumnLoading {
     ) {
         let Self {
             tickets,
+            lit,
             covered,
             section_y,
             pending_spawn,
             pending_release,
         } = self;
         tickets.raise(once(column), |column| {
+            lit.raise(column.square(LIT_RINGS), |_| {});
             covered.raise(column.square(LOADING_RINGS), |loaded| {
                 coverage(ColumnCoverage {
                     column: loaded,
@@ -73,6 +79,7 @@ impl ColumnLoading {
     ) {
         let Self {
             tickets,
+            lit,
             covered,
             section_y,
             pending_spawn,
@@ -81,6 +88,22 @@ impl ColumnLoading {
         tickets.lower(
             once(column),
             |ticket| {
+                lit.lower(
+                    ticket.square(LIT_RINGS),
+                    |unlit| {
+                        coverage(ColumnCoverage {
+                            column: unlit,
+                            change: CoverageChange::Unlit,
+                        });
+                    },
+                    |column| {
+                        tracing::error!(
+                            ?column,
+                            ?ticket,
+                            "lowered a lit column that was never raised"
+                        );
+                    },
+                );
                 covered.lower(
                     ticket.square(LOADING_RINGS),
                     |unloaded| {
@@ -115,9 +138,7 @@ impl ColumnLoading {
     }
 
     pub fn lights(&self, column: ColumnPos) -> bool {
-        column
-            .square(LOADING_RINGS - 1)
-            .any(|near| self.tickets.contains(near))
+        self.lit.contains(column)
     }
 
     pub fn is_loaded(&self, pos: SectionPos) -> bool {

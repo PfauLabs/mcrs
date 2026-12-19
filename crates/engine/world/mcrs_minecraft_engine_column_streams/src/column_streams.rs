@@ -15,8 +15,8 @@ use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_engine_column_lifecycle as column_trace;
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnAwaitsLight, ColumnCoverage, ColumnLightGate, ColumnLightSettled, ColumnLoading,
-    ColumnStage, ColumnTicket, ColumnTicketSet, ColumnTraceLog, CoverageChange, LOADING_RINGS,
-    LightGated, SectionRelit, TicketChange,
+    ColumnStage, ColumnTicket, ColumnTicketSet, ColumnTraceLog, CoverageChange, LightGated,
+    SectionRelit,
 };
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, HasSkyLight, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
@@ -71,7 +71,6 @@ impl Plugin for ColumnStreamPlugin {
                     take_column_requests.run_if(column_requests_pending),
                     report_player_views.before(ColumnProductionSet),
                     land_viewed_columns.after(ColumnProductionSet),
-                    requeue_unlit_columns.run_if(on_message::<ColumnTicket>),
                     take_unproduced_columns.run_if(on_message::<ColumnUnproduced>),
                     requeue_covered_columns.run_if(on_message::<ColumnCoverage>),
                     raise_wanted_columns.run_if(columns_queued),
@@ -384,34 +383,6 @@ pub(crate) fn land_viewed_columns(
     encode_ready(&mut taken, direct_bits, &blocks, light, &mut versions);
 }
 
-fn requeue_unlit_columns(
-    mut tickets: MessageReader<ColumnTicket>,
-    dims: Option<Single<(&mut ColumnStreams, &ColumnLoading)>>,
-    mut unlit: Local<Vec<ColumnPos>>,
-) {
-    let Some(dims) = dims else {
-        tickets.clear();
-        return;
-    };
-    let (mut streams, loading) = dims.into_inner();
-    let lowered = tickets
-        .read()
-        .filter(|ticket| ticket.change == TicketChange::Lower);
-    for ticket in lowered {
-        unlit.extend(ticket.column.square(LOADING_RINGS - 1).filter(|&column| {
-            matches!(
-                streams.state(column),
-                Some(Pending::Awaiting | Pending::Lighting)
-            ) && !loading.lights(column)
-        }));
-    }
-    unlit.sort_unstable();
-    unlit.dedup();
-    for column in unlit.drain(..) {
-        streams.set(column, Pending::Queued);
-    }
-}
-
 fn take_unproduced_columns(
     mut unproduced: MessageReader<ColumnUnproduced>,
     dims: Option<Single<(&mut ColumnStreams, &ColumnLoading)>>,
@@ -444,9 +415,15 @@ fn requeue_covered_columns(
         return;
     };
     for change in coverage.read() {
-        if change.change == CoverageChange::Entered
-            && streams.state(change.column) == Some(Pending::Unavailable)
-        {
+        let requeue = matches!(
+            (change.change, streams.state(change.column)),
+            (CoverageChange::Entered, Some(Pending::Unavailable))
+                | (
+                    CoverageChange::Unlit,
+                    Some(Pending::Awaiting | Pending::Lighting)
+                )
+        );
+        if requeue {
             streams.set(change.column, Pending::Queued);
         }
     }
