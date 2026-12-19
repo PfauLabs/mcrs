@@ -73,6 +73,7 @@ each question that no experiment answers yet.
   default components of each item.
 - The built-in data pack of each version. It is not in the repository.
 - The client jar of each version and its asset index. They are not in the repository.
+- The version report of 26.1.2 and the version report of 1.21.11. They are not in the repository.
 
 No translation of this hop exists, so each experiment below runs 1.21.11 and 26.1.2 side by side
 with the same input, or it changes frames between a client and a server of one release. A server
@@ -138,6 +139,9 @@ experiment. A rule cites an experiment by its name.
   client holds a brush and uses it on suspicious sand until the brush is complete. Compare the
   level event 3008.
 - **Client jars:** read the textures and `en_us.json` of each client jar.
+- **Reports:** make the version report of 26.1.2 and of 1.21.11 with the data generator of each
+  server jar. Compare the registries of the two data pack reports. Read each resource argument of
+  the two command reports.
 
 ### 0.4 ID prefixes
 
@@ -177,11 +181,18 @@ packet.
   - PLAY, serverbound: 26.1 adds `minecraft:attack` at `0x01`, `minecraft:set_game_rule` at `0x39`
     and `minecraft:spectate_entity` at `0x3e`. Each id from `0x01` moves.
   - HANDSHAKE, STATUS, LOGIN and CONFIGURATION: the tables are equal.
-- **Serverbound packets of 26.1 only:** the 1.21.11 client never sends `set_game_rule`. The up hop
-  makes `attack` and `spectate_entity` from `interact` (TR774-SB-001, TR774-SB-002).
+- **Serverbound packets of 26.1 only:** the up hop makes `attack` and `spectate_entity` from
+  `interact` (TR774-SB-001, TR774-SB-002). It never sends `set_game_rule`.
+- **Input of the up hop:** the up hop reads each serverbound packet by its id in the 1.21.11 table.
+  That table has no `set_game_rule`, so no input of the up hop is a `set_game_rule` packet. The up
+  hop needs no rule for it.
+- **Unknown id:** a serverbound frame with an id that the 1.21.11 table does not have is an error of
+  the client. The server closes the session as a protocol close (TR777-GEN-003, item "Wire of the
+  client"). It is never an internal close.
 
 Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/775/packets.json`,
-`assets/mcrs/protocol_translation/774/packets.json`). Kind: wire. Confidence: medium.
+`assets/mcrs/protocol_translation/774/packets.json`), `design` for the unknown id. Reason: the
+client controls each byte of a serverbound frame. Kind: wire. Confidence: medium.
 
 ### TR774-GEN-002: Ids of registry entries
 
@@ -239,11 +250,16 @@ Confidence: medium.
 - **Claims:** a never-matching claim from a lower hop stays a never-matching claim
   (`translation-claims.md`, TRC-CLM-003). This hop counts only its own changes, by the counters of
   `translation-777.md`, TR777-GEN-004.
+- **Counters:** a counted degradation of this document adds 1 to `dropped` when the hop does not
+  deliver the packet. In each other case, it adds 1 to `degraded` (TR777-GEN-004, item "Older
+  hops"). Each other change follows the steps of TR777-GEN-004.
 - **Complete tables:** in each registry of TR774-GEN-002, each source-only key has a substitute or a
   rule of section 3.
-- **Dropped serverbound packet:** TR774-SB-001 drops one "interact" of 1.21.11. It adds 1 to
-  `dropped`. This is the only exception to the rule that each serverbound packet keeps or changes
-  its body.
+- **Removed serverbound packet:** TR774-SB-001 removes the second packet of a pair of "interact
+  at" and "interact". The 1.21.11 client sends such a pair for many uses on an entity in normal
+  play. The 26.1 server gives both steps of the use from one `interact`. Thus the removal adds to
+  no counter (TR777-GEN-004, step 1). This is the only exception to the rule that each serverbound
+  packet keeps or changes its body.
 - **State of the hop:** for each session, the hop keeps these values:
   - the keys of the world clocks (TR774-PLAY-002);
   - the clock states and the last day time that it wrote (TR774-PLAY-003);
@@ -506,7 +522,10 @@ Confidence: medium.
   1. **Source-only types:** it removes `minecraft:additional_trade_cost`, `minecraft:dye`,
      `minecraft:pig/sound_variant`, `minecraft:cow/sound_variant`,
      `minecraft:chicken/sound_variant` and `minecraft:cat/sound_variant`. It removes them from the
-     added components and from the removed component types.
+     added components and from the removed component types. Each removed added component adds 1 to
+     `degraded`. A removed component type adds 1 only when the item has a default of that type in
+     26.1 (TR777-GEN-004, item "Same meaning"). Of the six types, only `minecraft:dye` is such a
+     default, of the 16 dyes.
   2. **Entry reference or key:** in 1.21.11, `minecraft:jukebox_playable`, `minecraft:instrument`
      and `minecraft:provides_trim_material` start with a Boolean. With `true`, an entry reference
      follows. With `false`, a key follows. 26.1 has the entry reference only. The down hop writes
@@ -603,15 +622,45 @@ tests a villager variant. Kind: wire. Confidence: medium.
 
 ### TR774-SUB-010: Text components
 
-- **Observer:** a player.
-- **Behavior:** the text components have the same wire form in both versions. They do not change.
+- **Observer:** the 1.21.11 client and a player.
+- **Behavior:** the text components have the same wire form in both versions. The down hop changes
+  only the hover of a text, by the items "Hover" and "Count".
 - **Fields of 26.1 only:** `plain` of an NBT component and `fallback` of an object component are in
-  26.1 only. The 1.21.11 client ignores them.
-- **Hover item:** the item of `show_item` is in the persistent form. The 26.1 server omits a count
-  of 1. The 1.21.11 client reads an absent count as 1 (TR774-SUB-007).
+  26.1 only. The 1.21.11 client ignores them. They do not change.
+- **Hover item count:** the item of `show_item` is in the persistent form. The 26.1 server omits a
+  count of 1. The 1.21.11 client reads an absent count as 1 (TR774-SUB-007).
+- **Hover:** the forms of a hover are those of `translation-775.md`, TR775-SUB-015. They are the
+  same in 26.1 and in 1.21.11. The down hop maps each hover by its field. It never maps a String of
+  a text by its value.
+  1. `id` of `show_item` maps by TR774-SUB-003. Thus `minecraft:golden_dandelion` becomes
+     `minecraft:dandelion`.
+  2. `components` of `show_item` is a patch in the persistent form. It changes by TR774-SUB-006,
+     rules 1, 3 and 5, as the patch of an item stack. Each key of a static registry in it maps by
+     section 3, at each depth. An example is the item of a stack in `minecraft:container`.
+  3. Rules 2 and 4 of TR774-SUB-006 change only the network form. The persistent forms are equal
+     (TR774-SB-004, item "Equal hashes"), so these rules do not apply in a hover.
+  4. `id` of `show_entity` does not change. `minecraft:entity_type` has the same keys in both
+     versions (TR774-GEN-002).
+- **No removal:** each source-only key of `minecraft:item` has a substitute, so the down hop never
+  removes a hover.
+- **Count:** the substitute of `id` adds to no counter (TR777-GEN-004, step 5). A change of
+  `components` adds to the same counter as the same change of a patch by TR774-SUB-006. An example
+  is the count of rule 1 of TR774-SUB-006.
+- **Where:** the rule applies to each text and each style of the places of `translation-775.md`,
+  TR775-SUB-016. The items "Depth", "Dialog in a click event", "Style", "Chat", "Chat type" and
+  "Signed parts" of TR775-SUB-015 apply also. In a place with NBT, the rule applies to each text in
+  the NBT. Examples are a body of a dialog and the NBT of a sign.
+- **Text in a stack:** the rule applies also to each text in a component of an item stack in the
+  network form, at each depth.
+- **Result for a player:** the tooltip of the hover shows the substitute. The 1.21.11 client has no
+  translation for the name of a golden dandelion, so it shows the key
+  `item.minecraft.golden_dandelion`.
 
-Provenance: `source_suggested_black_box_confirmed` (body acceptance, client capture). Kind: client
-agreement. Confidence: medium.
+Provenance: `source_suggested_black_box_confirmed` (body acceptance, client capture) for the forms,
+`black_box_confirmed` (client jars) for the translation key, `design` for the map by field and the
+count. Reason: the 1.21.11 client does not have a source-only key (TR774-GEN-002, postcondition),
+and the field of a hover gives its registry. A map by value changes the text that a player reads.
+Kind: wire. Confidence: medium.
 
 ---
 
@@ -634,7 +683,8 @@ agreement. Confidence: medium.
   change.
 - **Biomes:** the biome container has the same layout in both versions. The ids of the biomes do not
   change (TR774-CFG-002). This applies to `level_chunk_with_light` and to `chunks_biomes`.
-- **Other parts:** the heightmaps, the block entities and the light data do not change.
+- **Other parts:** the heightmaps and the light data do not change. Each text in the NBT of a block
+  entity changes by TR774-SUB-010. Each other value of that NBT does not change (`unresolved`).
 - **Beds:** the input of this hop has a bed entry for each block with a bed state
   (`translation-775.md`, TR775-CHK-002). Each entry keeps its place, and its type maps by a join
   by key. This hop adds no bed entry.
@@ -816,7 +866,10 @@ Provenance: `source_suggested_black_box_confirmed` (summon sweep). Kind: wire. C
 | `minecraft:zombie_villager` | 21 | the villager data is final |
 
 - **Behavior:** each of these indices is the last index of its type. No other index moves.
-- **Empty packet:** a `set_entity_data` packet with only removed indices is a counted degradation.
+- **Empty packet:** after the removal, a `set_entity_data` packet can have no index. The down hop
+  does not send such a packet. Each such packet adds 1 to `dropped`, and its removed indices add
+  nothing more (TR777-GEN-004, step 1). The 1.21.11 client loses the values of the packet, for
+  example the particles of an age lock.
 - **Baby:** index 16 is "baby" in both versions. The 1.21.11 client shows a baby with the texture
   of the adult variant (TR774-CFG-004).
 
@@ -840,13 +893,31 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 - **Observer:** the 1.21.11 client.
 - **Behavior:** the argument types have the same keys and ids in both versions. Their properties
   have the same form.
-- **Registry of a resource argument:** a resource argument names a registry. When the registry is
-  absent in 1.21.11, the argument becomes `minecraft:resource_location`. In 26.1, the command
-  `time` has such an argument for `minecraft:world_clock`.
+- **Resource argument:** the down hop changes each resource argument by `translation-777.md`,
+  TR777-CMD-005, with 1.21.11 in place of 26.3. The three cases apply, in their order:
+  1. **Held:** the 1.21.11 client holds the registry. The argument does not change.
+  2. **In 1.21.11, not held:** the type changes by the table of case 2 of TR777-CMD-005.
+  3. **Absent:** the registry is not a registry of 1.21.11. The argument becomes
+     `minecraft:resource_location` with no properties.
+- **Data:** the held registries of the 1.21.11 client are the static registries of
+  `assets/mcrs/protocol_translation/774/registries.json` and the 23 synchronized registries of
+  TR774-CFG-002. The registries of 1.21.11 are the registries of its version report.
+- **Absent registries:** 26.1 has seven registries that 1.21.11 does not have. They are the five
+  registries of TR774-CFG-002, `minecraft:trade_set` and `minecraft:villager_trade`.
+- **Vanilla tree:** in the 26.1 tree, case 3 applies only to the argument of `time of`. Its registry
+  is `minecraft:world_clock`. Each other resource argument of the 26.1 tree is in case 1, or it has
+  the type `minecraft:resource_key` or `minecraft:resource_or_tag_key` with a registry of 1.21.11.
+  Such an argument does not change. Thus each node that both trees have gets the type that a
+  1.21.11 server sends.
+- **Plugin commands:** case 2, and case 3 for another registry, apply only to a command of a plugin
+  or a data pack.
+- **Counters:** no case adds to a loss counter, as TR777-CMD-005 states.
 
 Provenance: `black_box_confirmed` for the ids (`assets/mcrs/protocol_translation/775/registries.json`,
-`assets/mcrs/protocol_translation/774/registries.json`), `source_suggested_black_box_confirmed` (server
-capture) for the properties, `design` for the resource argument. Reason: as TR777-CMD-005, case 3. Kind: wire. Confidence: medium.
+`assets/mcrs/protocol_translation/774/registries.json`), `black_box_confirmed` (reports) for the
+absent registries and the vanilla tree, `source_suggested_black_box_confirmed` (server capture) for
+the properties, `design` for the cases. Reason: as TR777-CMD-005. A static registry, for example
+`minecraft:mob_effect`, is a held registry, so case 1 applies to it. Kind: wire. Confidence: medium.
 
 ---
 
@@ -875,8 +946,9 @@ capture) for the properties, `design` for the resource argument. Reason: as TR77
 - **Behavior:**
   - "interact at" becomes `interact` with the same entity id, hand and Boolean. The location is the
     three Floats.
-  - "interact" right after "interact at" with the same entity id and hand is a counted degradation.
-    "Right after" means that no other serverbound PLAY packet comes between the two packets.
+  - The up hop removes "interact" right after "interact at" with the same entity id and hand.
+    "Right after" means that no other serverbound PLAY packet comes between the two packets. The
+    removal adds to no counter (TR774-GEN-003).
   - Another "interact" becomes `interact` with the location `(0, 0, 0)`.
   - "attack" becomes `attack` or `spectate_entity` by TR774-SB-002. Its Boolean is dropped.
 
@@ -983,7 +1055,7 @@ Each row is a result that a 1.21.11 player sees, and the rule that states it.
 
 | Result | Rule |
 |--------|------|
-| a golden dandelion looks like a dandelion | TR774-SUB-002, TR774-SUB-003 |
+| a golden dandelion looks like a dandelion, also in the tooltip of a hover | TR774-SUB-002, TR774-SUB-003, TR774-SUB-010 |
 | a note block on a copper block plays the harp | TR774-SUB-001, TR774-SUB-004 |
 | the sounds of baby animals and of the new sound variants are those of the adult | TR774-SUB-004 |
 | a golden dandelion on a baby animal shows no particles, and a particle command of a source-only type shows another particle | TR774-SUB-005 |
@@ -1004,4 +1076,7 @@ None.
 
 ## 11. Unresolved
 
-None.
+- **Keys in the NBT of a block entity:** the NBT of a block entity can name a source-only key
+  outside a text. An example is the item `minecraft:golden_dandelion` of a decorated pot, which the
+  26.1 server sends to the client. TR774-CHK-001 does not state a map for such a key. Must the down
+  hop map it by its value, as `translation-775.md`, TR775-CFG-007, states for its hop?
