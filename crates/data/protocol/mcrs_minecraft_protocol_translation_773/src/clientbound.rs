@@ -10,8 +10,8 @@ use mcrs_minecraft_protocol_translation_776::stack::Stacks;
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, Editor, FilterMask, HopContext, MALFORMED, Records, Registry, Remap, SessionState,
-    TextPacket, TranslateError,
+    Domain, Editor, Edits, FilterMask, HopContext, MALFORMED, Records, Registry, Remap, Remaps,
+    SessionState, TextPacket, TranslateError,
 };
 
 use crate::body::HOVERS;
@@ -122,6 +122,20 @@ pub(crate) fn down(
             session.count_degraded(u64::from(degraded));
             Ok(())
         }
+        source::UPDATE_MOB_EFFECT => mob_effect(
+            &mut session.edits,
+            down,
+            target::UPDATE_MOB_EFFECT,
+            body,
+            out,
+        ),
+        source::REMOVE_MOB_EFFECT => mob_effect(
+            &mut session.edits,
+            down,
+            target::REMOVE_MOB_EFFECT,
+            body,
+            out,
+        ),
         _ => {
             let Some((target, layout)) = text_packet(id) else {
                 return Ok(false);
@@ -135,6 +149,19 @@ pub(crate) fn down(
         }
     };
     written.map(|()| true)
+}
+
+fn mob_effect(
+    edits: &mut Edits,
+    down: &Remaps,
+    id: i32,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    out.edit(edits, id, body, |e| {
+        e.read::<VarInt>()?;
+        e.map_var_int(&down.mob_effect).map(drop)
+    })
 }
 
 fn text_packet(id: i32) -> Option<(i32, TextPacket)> {
