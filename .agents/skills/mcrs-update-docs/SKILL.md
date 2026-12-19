@@ -69,7 +69,7 @@ Make a work list from this. It holds:
 4. A page with an `Example` whose file was renamed or deleted, or whose anchor text changed (the build fails by itself, but check before).
 5. The references that mirror the whole code: `reference/env-vars` (a new or removed `MCRS_*`), `reference/commands` (a new command), `crates/overview` (a new, removed or renamed crate, and the fact `crates`), `reference/specs` (a new file in `docs/spec/`).
 6. A new frozen entry in `docs-site/src/data/news.yml` and its heading in `project/news`, by the section "News entry" below.
-7. A changed `assets/minecraft/version.json`: go through `contributing/new-snapshot.mdx`, section "Docs checklist".
+7. A changed `assets/minecraft/version.json`: go through `contributing/new-snapshot.mdx`, section "Update the docs in the same PR".
 
 For each item read the diff (`git diff $BASE..origin/main -- <file>`) or the description of the pull request (`gh pr view N -R PfauLabs/mcrs`). The commit title is not enough.
 

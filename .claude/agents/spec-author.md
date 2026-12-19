@@ -37,7 +37,7 @@ in a rule, then remove it from "Unresolved".
 - One specification or one section for each job.
 - You are not the implementer of the same behaviour.
 
-The report has at most 30 lines:
+The report is short enough for the orchestrator to read in full, and holds:
 
 - the file, and the rule ids you added or changed;
 - the questions you answered from the reference;

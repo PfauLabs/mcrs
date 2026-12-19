@@ -166,7 +166,7 @@ Each boundary has one mechanism. Do not add another.
   A buffer moves in an extract system that takes `ResMut<MainWorld>`, as
   `extract_entities` does in `mcrs_minecraft_entity_render`.
 - Background work to a world: a task that a system polls with `check_ready`, as
-  `mcrs_minecraft_client_world` does for columns. A stage that runs inline or on a
+  `mcrs_minecraft_client_column_cache` does for columns. A stage that runs inline or on a
   thread uses `Link` of `mcrs_engine_link`.
 - A new `Arc<Mutex<..>>` queue between worlds is not allowed. A real cross-thread
   seam, such as a GPU map callback or a thread of another runtime, stays behind one
@@ -217,7 +217,7 @@ around a rule with an equivalent in disguise.
 See the skill `rust-style`.
 
 - Crate boundaries follow RFD 51 (`docs/rfd/0051-crate-boundaries.md`).
-- `src/` is flat; `wide-directory` of `xtask` checks it. A subdirectory, a
+- `src/` is flat; the `wide-directory` check of `korsai` enforces it. A subdirectory, a
   module behind `cfg`, a merge of files or a cut of a crate only for the count
   is an evasion.
 - `lib.rs` and every module with submodules hold only `mod` lines and

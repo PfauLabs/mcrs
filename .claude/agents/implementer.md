@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Implements one scoped change in mcrs from a specification or an issue - code and tests in one crate or a few named files, one commit. Use for each implementation step of a plan. Give it one item, the files, the check and the stop condition.
+description: Implements one scoped change in mcrs from a specification or an issue - code in one crate or a few named files, one commit; tests only when the brief asks. Use for each implementation step of a plan. Give it one item, the files, the check and the stop condition.
 model: sonnet
 effort: medium
 skills:
@@ -45,5 +45,5 @@ Stop when the item is done, or when one of these holds:
 - a hook or a permission blocks you and only the owner can clear it. Report it once; do not
   repeat the attempt.
 
-The report has at most 30 lines: the commit, the files changed, the tail of the check output,
-the open points and the questions. State what you did not verify.
+The report holds the commit, the files changed, the tail of the check output, the open points
+and the questions, short enough for the orchestrator to read in full. State what you did not verify.
