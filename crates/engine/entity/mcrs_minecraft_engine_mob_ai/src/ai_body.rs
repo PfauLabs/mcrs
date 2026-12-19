@@ -1,5 +1,6 @@
 use crate::ai_panic_causes::AiPanicCauses;
 use bevy_ecs::component::Component;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::LastHit;
 use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_entity::EntityTypeData;
@@ -84,12 +85,12 @@ impl AiBody {
         sensed: Sensed<'_>,
     ) -> Observed {
         let state = sensed.state;
-        let living = state.living.unwrap_or_default();
         let position = state.body.position;
-        self.turned = self.travelled.take().map(|input| {
-            self.control
-                .after_travel(&input, position, living.orientation)
-        });
+        let orientation = state.orientation;
+        self.turned = self
+            .travelled
+            .take()
+            .map(|input| self.control.after_travel(&input, position, orientation));
         let hits = sensed.hits.copied().unwrap_or_default();
         let hit = hits.last();
         let strikes = hits.strikes();
@@ -156,7 +157,9 @@ impl AiBody {
         steering: &mut Steering,
     ) -> Option<MobIntent> {
         let state = sensed.state;
-        let living = state.living.filter(|_| sensed.is_alive())?;
+        if !state.is_living() || !sensed.is_alive() {
+            return None;
+        }
         let head_yaw_limit = self.kind.mob()?.head_yaw_limit;
         let position = state.body.position;
         let turned = self.turned.take();
@@ -164,11 +167,11 @@ impl AiBody {
         let input = ControlInput {
             tick,
             position,
-            rotations: turned.unwrap_or(living.orientation),
+            rotations: turned.unwrap_or(state.orientation),
             body: BodyData {
                 width: self.kind.width,
                 eye_height: self.kind.eye_height,
-                step_height: living.attributes.step_height as f32,
+                step_height: sensed.attribute(Attribute::StepHeight) as f32,
                 head_yaw_limit,
             },
             flags: if on_ground {
@@ -178,7 +181,7 @@ impl AiBody {
             },
             sideways: steering.input.sideways,
             speed: steering.speed,
-            movement_speed: living.attributes.movement_speed,
+            movement_speed: sensed.attribute(Attribute::MovementSpeed),
             feet_block_top: world.feet_top(BlockPos::from(position)),
         };
         let out = self.control.before_travel(&input);

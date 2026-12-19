@@ -29,10 +29,12 @@ impl<'a> BodyView<'a> {
     }
 
     pub fn look(&self) -> Look {
-        let living = self.state.living.unwrap_or_default();
+        if !self.is_living() {
+            return Look::default();
+        }
         Look {
-            yaw: living.orientation.yaw,
-            pitch: living.orientation.pitch,
+            yaw: self.state.orientation.yaw,
+            pitch: self.state.orientation.pitch,
         }
     }
 
@@ -44,7 +46,7 @@ impl<'a> BodyView<'a> {
     }
 
     pub fn is_living(&self) -> bool {
-        self.state.living.is_some()
+        self.state.is_living()
     }
 
     pub fn alive(&self) -> bool {

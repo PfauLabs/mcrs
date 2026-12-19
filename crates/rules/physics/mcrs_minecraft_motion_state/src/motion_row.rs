@@ -14,7 +14,6 @@ pub struct MotionRow {
     pub powder_snow_needs_inside: bool,
     pub powder_snow_solid: bool,
     pub block_bounce_factor: f32,
-    pub step_height: f64,
     pub lifetime: Option<u32>,
 }
 
@@ -29,7 +28,6 @@ impl MotionRow {
             powder_snow_needs_inside: true,
             powder_snow_solid: false,
             block_bounce_factor: 1.0,
-            step_height: 0.6,
             lifetime: None,
         }
     }
@@ -44,7 +42,6 @@ impl MotionRow {
             powder_snow_needs_inside: false,
             powder_snow_solid: false,
             block_bounce_factor: 0.8,
-            step_height: 0.0,
             lifetime: None,
         }
     }
@@ -59,13 +56,10 @@ impl MotionRow {
 
     #[must_use]
     pub fn armor_stand() -> Self {
-        Self {
-            step_height: 0.0,
-            ..Self::living(
-                Category::Walker,
-                Dimensions::scalable(0.5, 1.975).with_eye_height(1.7775),
-            )
-        }
+        Self::living(
+            Category::Walker,
+            Dimensions::scalable(0.5, 1.975).with_eye_height(1.7775),
+        )
     }
 
     #[must_use]

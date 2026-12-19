@@ -21,6 +21,8 @@ pub struct PlayerState {
     pub swimming: bool,
     pub item_use: ItemUse,
     pub attributes: MotionAttributes,
+    pub walking_speed: WalkingSpeed,
+    pub sneaking_speed: SneakingSpeed,
     pub sprint_speed: SprintSpeed,
     pub effects: MotionEffects,
     pub may_fly: bool,
@@ -74,6 +76,24 @@ impl PlayerState {
             powder_snow_solid: false,
             walks_on_powder_snow: false,
         }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WalkingSpeed(pub f64);
+
+impl Default for WalkingSpeed {
+    fn default() -> Self {
+        Self(f64::from(0.1_f32))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SneakingSpeed(pub f64);
+
+impl Default for SneakingSpeed {
+    fn default() -> Self {
+        Self(0.3)
     }
 }
 

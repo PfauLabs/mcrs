@@ -266,7 +266,7 @@ fn movement_speed(state: &PlayerState, sprint: bool) -> f32 {
     let value = if sprint {
         state.sprint_speed.0
     } else {
-        state.attributes.movement_speed
+        state.walking_speed.0
     };
     value as f32
 }
@@ -291,7 +291,7 @@ fn input_vector(keys: &Keys, state: &PlayerState, facts: &PlayerFacts) -> MoveIn
     }
     let crawling = state.pose == Pose::Swimming && !state.swimming;
     if state.crouching || crawling {
-        let factor = state.attributes.sneaking_speed as f32;
+        let factor = state.sneaking_speed.0 as f32;
         left *= factor;
         forward *= factor;
     }

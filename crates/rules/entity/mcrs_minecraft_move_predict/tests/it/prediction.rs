@@ -18,7 +18,10 @@ use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_motion_state::Relative;
+use mcrs_minecraft_player_motion_state::SneakingSpeed;
+use mcrs_minecraft_player_motion_state::SprintSpeed;
 use mcrs_minecraft_player_motion_state::Teleport;
+use mcrs_minecraft_player_motion_state::WalkingSpeed;
 use mcrs_minecraft_player_motion_state::apply_teleport;
 use mcrs_minecraft_player_tick::Keys;
 use mcrs_minecraft_player_tick::PlayerInput;
@@ -158,6 +161,17 @@ fn apply(change: &Change, state: &mut PlayerState) {
     match *change {
         Change::Motion(velocity) => state.body.velocity = velocity,
         Change::Impulse(impulse) => state.body.velocity += impulse,
+        Change::Attributes {
+            attributes,
+            walking_speed,
+            sneaking_speed,
+            sprint_speed,
+        } => {
+            state.attributes = attributes;
+            state.walking_speed = walking_speed;
+            state.sneaking_speed = sneaking_speed;
+            state.sprint_speed = sprint_speed;
+        }
         _ => {}
     }
 }
@@ -757,4 +771,62 @@ fn rsp_004_the_buffer_decays_in_each_tick_without_a_violation() {
         outcome.offset.is_some() && outcome.setback.is_none(),
         "1000 ticks shrink the buffer of 0.99 by the factor 0.999^1000: {outcome:?}"
     );
+}
+
+#[test]
+fn phy_att_001_a_replay_moves_with_each_speed_that_the_log_changes() {
+    let sneak = Keys {
+        shift: true,
+        ..FORWARD
+    };
+    let sprint = Keys {
+        sprint: true,
+        ..FORWARD
+    };
+    let cases: [(&str, Keys, fn(&mut PlayerState)); 3] = [
+        ("walking", FORWARD, |state| {
+            state.walking_speed = WalkingSpeed(0.2);
+        }),
+        ("sneaking", sneak, |state| {
+            state.sneaking_speed = SneakingSpeed(0.9);
+        }),
+        ("sprint", sprint, |state| {
+            state.sprint_speed = SprintSpeed(0.3);
+        }),
+    ];
+    for (name, keys, set) in cases {
+        for (client_follows, in_window) in [(true, false), (true, true), (false, false)] {
+            let mut session = Session::new();
+            for _ in 0..5 {
+                assert!(passes(session.step(keys)), "{name}: before the change");
+            }
+            let before = session.changes.len();
+            let mut changed = session.client;
+            set(&mut changed);
+            session.send(Change::Attributes {
+                attributes: changed.attributes,
+                walking_speed: changed.walking_speed,
+                sneaking_speed: changed.sneaking_speed,
+                sprint_speed: changed.sprint_speed,
+            });
+            let all = session.changes.len() as u64;
+            let states = ChangeStates {
+                applied: if in_window { before as u64 } else { all },
+                seen: all,
+            };
+            let client_applies = if client_follows {
+                session.changes.len()
+            } else {
+                before
+            };
+            let outcomes: Vec<Outcome> = (0..5)
+                .map(|_| session.tick(keys, states, client_applies, DVec3::ZERO, |_| {}))
+                .collect();
+            assert_eq!(
+                outcomes.iter().all(|outcome| passes(*outcome)),
+                client_follows,
+                "{name}, follows {client_follows}, in the window {in_window}: {outcomes:?}"
+            );
+        }
+    }
 }

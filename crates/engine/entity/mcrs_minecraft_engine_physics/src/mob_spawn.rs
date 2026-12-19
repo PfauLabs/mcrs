@@ -29,8 +29,6 @@ use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::Category;
-use mcrs_minecraft_motion_state::Living;
-use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::Travel;
 use mcrs_minecraft_pose::Dimensions;
@@ -90,12 +88,10 @@ pub(crate) fn spawn_mob_entities(
             break;
         };
         let row = mob_row(request.kind);
-        let mut state = mob_body(request.kind, &row, key, request.position);
+        let mut state = mob_body(key, request.position);
         state.body.flags.on_ground = request.extras.on_ground;
-        if request.extras.no_ai
-            && let Some(living) = state.living.as_mut()
-        {
-            living.travel = Travel::Closed;
+        if request.extras.no_ai {
+            state.travel = Travel::Closed;
         }
         let health = mob_health(request.kind);
         let mut looks = match request.setup {
@@ -163,27 +159,12 @@ pub fn mob_row(kind: &EntityTypeData) -> MotionRow {
 }
 
 #[must_use]
-pub fn mob_body(
-    kind: &EntityTypeData,
-    row: &MotionRow,
-    key: EntityUuid,
-    position: DVec3,
-) -> EntityState {
-    let mut living = Living::of(row);
-    if let Some(bases) = kind.attribute_bases() {
-        for attribute in bases.attributes() {
-            if let Some(field) = MotionAttributes::field(attribute)
-                && let Some(base) = bases.base(attribute)
-            {
-                *field(&mut living.attributes) = base;
-            }
-        }
-    }
+pub fn mob_body(key: EntityUuid, position: DVec3) -> EntityState {
     let body = Body {
         position,
         ..Body::default()
     };
-    let mut state = EntityState::new(key, body, Some(living));
+    let mut state = EntityState::living(key, body);
     state.phase = key.phase_offset();
     state
 }

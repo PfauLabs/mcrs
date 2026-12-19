@@ -41,7 +41,7 @@ pub(crate) fn begin_falls(
             position: start.position,
             ..Body::default()
         };
-        let mut state = EntityState::new(key, body, None);
+        let mut state = EntityState::other(key, body);
         state.phase = key.phase_offset();
         commands.entity(entity).remove::<PendingFall>().insert((
             MotionState(state),

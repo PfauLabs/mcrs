@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::Has;
 use glam::DVec3;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_body_grid::TileBodies;
 use mcrs_minecraft_body_grid::grid_row;
@@ -15,6 +16,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::RequestOrder;
@@ -144,16 +146,25 @@ fn the_grid_that_the_pass_keeps_equals_a_rebuild() {
     ] {
         let (_, mut scene) = run(start, WriteOrder::Forward);
         let world = scene.app.world_mut();
-        let mut query = world.query::<(&MotionState, &MotionKind, &MotionId, Has<Dying>)>();
+        let mut query = world.query::<(
+            &MotionState,
+            &MotionKind,
+            &MotionId,
+            Option<&Attributes>,
+            Has<Dying>,
+        )>();
         let rows: Vec<GridRow> = query
             .iter(world)
-            .filter_map(|(state, kind, id, dying)| {
+            .filter_map(|(state, kind, id, attributes, dying)| {
                 let flags = if dying {
                     GridFlags::empty()
                 } else {
                     GridFlags::PUSHABLE
                 };
-                grid_row(&state.0, &kind.0, id.0, flags)
+                let scale = attributes
+                    .and_then(|attributes| attributes.instances().value(Attribute::Scale))
+                    .unwrap_or(Attribute::Scale.definition().default);
+                grid_row(&state.0, &kind.0, scale, id.0, flags)
             })
             .collect();
         scene.step();

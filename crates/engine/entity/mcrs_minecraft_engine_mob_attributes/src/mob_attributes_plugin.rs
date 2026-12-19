@@ -4,7 +4,6 @@ use crate::attribute_edit::AttributeEdit;
 use crate::attributes::Attributes;
 use crate::mob_defence::fill_defence;
 use crate::mob_defence::project_defence;
-use crate::project_motion::project_motion;
 use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
@@ -41,7 +40,7 @@ impl Plugin for MobAttributesPlugin {
             FixedUpdate,
             (
                 apply_attribute_edits.run_if(on_message::<AttributeEdit>),
-                (project_motion, project_defence).run_if(on_message::<AttributeChanged>),
+                project_defence.run_if(on_message::<AttributeChanged>),
             )
                 .chain()
                 .in_set(AttributeEdits),

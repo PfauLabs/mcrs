@@ -15,9 +15,10 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::Liveness;
-use mcrs_minecraft_entity_tick::Moving;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::tick_entity;
+use mcrs_minecraft_motion_state::MotionAttributes;
+use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics_fixtures::ListedBodies;
 use mcrs_minecraft_physics_fixtures::TestWorld;
@@ -35,6 +36,8 @@ struct Simulated<'a> {
     recorded: &'a Recorded,
     row: MotionRow,
     state: EntityState,
+    attributes: MotionAttributes,
+    effects: MotionEffects,
     failure: Failure,
 }
 
@@ -76,19 +79,14 @@ fn replay(
             };
             let own = grid_row(entity, index);
             actions.clear();
-            tick_entity(
-                view,
-                SERVER,
-                Moving {
-                    kind: &entity.row,
-                    state: &mut entity.state,
-                    steering: None,
-                    liveness: Liveness::Alive,
-                },
-                true,
-                &mut actions,
-                &mut scratch,
-            );
+            let mut moving =
+                entity
+                    .state
+                    .moving(&entity.row, None, entity.attributes, Liveness::Alive);
+            if let Some(living) = moving.living.as_mut() {
+                living.effects = entity.effects;
+            }
+            tick_entity(view, SERVER, moving, true, &mut actions, &mut scratch);
             if let Some(own) = own {
                 let stream = KeyedStream::new(&own.key, tick as u64);
                 push_entity(
@@ -168,10 +166,16 @@ fn server_entities_follow_the_vanilla_fixtures() {
                     .filter_map(|(recorded, row)| {
                         let first = recorded.ticks.first().copied().flatten()?;
                         let key = EntityUuid::from_u128(0);
+                        let start = start_state(recorded, &row, key, &first, phase);
                         Some(Simulated {
                             recorded,
                             row,
-                            state: start_state(recorded, &row, key, &first, phase),
+                            state: start.state,
+                            attributes: start
+                                .instances
+                                .as_ref()
+                                .map_or_else(MotionAttributes::default, MotionAttributes::of),
+                            effects: start.effects,
                             failure: None,
                         })
                     })

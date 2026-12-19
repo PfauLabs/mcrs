@@ -263,10 +263,10 @@ fn viewed(
         bounced: outcome.bounced,
         ..MobState::default()
     };
-    if let Some(living) = &state.living {
-        view.yaw = living.orientation.yaw;
-        view.pitch = living.orientation.pitch;
-        view.head_yaw = living.orientation.head_yaw;
+    if state.is_living() {
+        view.yaw = state.orientation.yaw;
+        view.pitch = state.orientation.pitch;
+        view.head_yaw = state.orientation.head_yaw;
         if let Some(health) = health {
             view.health = health.health;
             view.dying = dying.is_some_and(Dying::died);

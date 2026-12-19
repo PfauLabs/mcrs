@@ -3,6 +3,7 @@ use std::hash::Hash;
 use std::hash::Hasher;
 
 use bevy_ecs::entity::Entity;
+use bevy_ecs::system::EntityCommands;
 use glam::DVec3;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
@@ -22,6 +23,7 @@ use mcrs_minecraft_engine_mob_ai::AiDriver;
 use mcrs_minecraft_engine_mob_ai::AiPanicCauses;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
+use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics::mob_health;
 use mcrs_minecraft_engine_physics::mob_row;
@@ -30,6 +32,7 @@ use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -117,7 +120,7 @@ impl Run {
             let key = EntityUuid::from_u128(u128::from(index));
             let entity = world
                 .spawn((
-                    MotionState(mob_body(&EntityTypeData::PIG, &row, key, position)),
+                    MotionState(mob_body(key, position)),
                     MotionKind(row),
                     MotionId(EntityId(u64::from(index))),
                     MobIntent::default(),
@@ -130,6 +133,7 @@ impl Run {
                     },
                 ))
                 .id();
+            spawn_pig_attributes(world.commands().entity(entity));
             spawn_health(
                 world.commands().entity(entity),
                 InitialHealth::new(mob_health(&EntityTypeData::PIG).health),
@@ -175,7 +179,7 @@ impl Run {
         let mut query = world.query::<(&MotionId, &MotionState)>();
         let mut mobs: Vec<(EntityId, MotionState)> = query
             .iter(world)
-            .filter(|(_, state)| state.0.living.is_some())
+            .filter(|(_, state)| state.0.is_living())
             .map(|(id, state)| (id.0, *state))
             .collect();
         mobs.sort_by_key(|(_, state)| state.0.key);
@@ -193,12 +197,12 @@ impl Run {
                 .to_array()
                 .map(f64::to_bits)
                 .hash(&mut hasher);
-            if let Some(living) = state.living {
+            if state.is_living() {
                 [
-                    living.orientation.yaw,
-                    living.orientation.pitch,
-                    living.orientation.head_yaw,
-                    living.orientation.body_yaw,
+                    state.orientation.yaw,
+                    state.orientation.pitch,
+                    state.orientation.head_yaw,
+                    state.orientation.body_yaw,
                 ]
                 .map(f32::to_bits)
                 .hash(&mut hasher);
@@ -324,12 +328,7 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
         .app
         .world_mut()
         .spawn((
-            MotionState(mob_body(
-                &EntityTypeData::PIG,
-                &row,
-                key,
-                DVec3::new(0.5, f64::from(FLOOR), 0.5),
-            )),
+            MotionState(mob_body(key, DVec3::new(0.5, f64::from(FLOOR), 0.5))),
             MotionKind(row),
             MotionId(EntityId(1)),
             MobIntent::default(),
@@ -343,6 +342,7 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
         ))
         .id();
     let world = scene.app.world_mut();
+    spawn_pig_attributes(world.commands().entity(pig));
     spawn_health(
         world.commands().entity(pig),
         InitialHealth::new(mob_health(&EntityTypeData::PIG).health),
@@ -383,8 +383,6 @@ fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
         .world_mut()
         .spawn((
             MotionState(mob_body(
-                &EntityTypeData::PIG,
-                &row,
                 EntityUuid::from_u128(1),
                 DVec3::new(0.5, f64::from(FLOOR), 0.5),
             )),
@@ -402,6 +400,7 @@ fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
         ))
         .id();
     let world = scene.app.world_mut();
+    spawn_pig_attributes(world.commands().entity(pig));
     spawn_health(
         world.commands().entity(pig),
         InitialHealth::new(mob_health(&EntityTypeData::PIG).health),
@@ -611,5 +610,11 @@ mod exhaustive {
     #[test]
     fn the_ai_of_a_crowd_ends_on_the_golden_state_at_16_threads_in_a_long_run() {
         assert_long_crowd(16);
+    }
+}
+
+fn spawn_pig_attributes(entity: EntityCommands) {
+    if let Some(bases) = EntityTypeData::PIG.attribute_bases() {
+        spawn_attributes(entity, AttributeInstances::new(bases));
     }
 }

@@ -23,6 +23,10 @@ mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_attribute.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_motion_state.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_fixtures.workspace = true

@@ -28,7 +28,6 @@ use mcrs_minecraft_entity_tick::Rest;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::Category;
-use mcrs_minecraft_motion_state::Living;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
@@ -125,7 +124,7 @@ fn pen() -> TestScene {
             ..Body::default()
         };
         let key = EntityUuid::from_u128(u128::from(index));
-        let state = EntityState::new(key, body, Some(Living::of(&motion)));
+        let state = EntityState::living(key, body);
         scene.spawn(EntityId(u64::from(index)), state, motion);
     }
     scene
@@ -139,7 +138,7 @@ fn a_dense_crowd_with_room_to_spread_comes_to_rest() {
         scene.step();
     }
     let states = scene.states();
-    let living = states.iter().filter(|(_, state)| state.living.is_some());
+    let living = states.iter().filter(|(_, state)| state.is_living());
     let rows = living.clone().count();
     let resting = living
         .filter(|(_, state)| matches!(state.rest, Rest::Resting(_)))
@@ -163,12 +162,11 @@ static CRAMMING: LazyLock<u32> = LazyLock::new(|| {
 
 fn add_pig(scene: &mut TestScene, index: u32, position: DVec3, health: f32) -> Entity {
     let motion = MotionRow::living(Category::Walker, Dimensions::scalable(0.9, 0.9));
-    let living = Living::of(&motion);
     let body = Body {
         position,
         ..Body::default()
     };
-    let state = EntityState::new(EntityUuid::from_u128(u128::from(index)), body, Some(living));
+    let state = EntityState::living(EntityUuid::from_u128(u128::from(index)), body);
     scene.spawn_with_health(
         EntityId(u64::from(index)),
         state,
@@ -182,7 +180,7 @@ fn alive(scene: &mut TestScene) -> usize {
     let mut query = world.query::<(&MotionState, Has<Dying>)>();
     query
         .iter(world)
-        .filter(|(state, dying)| state.0.living.is_some() && !dying)
+        .filter(|(state, dying)| state.0.is_living() && !dying)
         .count()
 }
 
@@ -208,7 +206,7 @@ fn a_stack_at_one_point_spreads_once_one_body_moves() {
     let positions: Vec<DVec3> = scene
         .states()
         .iter()
-        .filter(|(_, state)| state.living.is_some())
+        .filter(|(_, state)| state.is_living())
         .map(|(_, state)| state.body.position)
         .collect();
     let width = 2.0 * f64::from(0.45_f32);

@@ -35,15 +35,18 @@ use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_tick::PaceEdit;
 use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::attribute_bases;
+use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, WriterKey};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 
 fn pig(scene: &mut TestScene, id: u64, position: DVec3) -> Entity {
     let row = mob_row(&EntityTypeData::PIG);
     let key = EntityUuid::from_u128(u128::from(id));
-    let state = mob_body(&EntityTypeData::PIG, &row, key, position);
+    let state = mob_body(key, position);
     let health = mob_health(&EntityTypeData::PIG);
     scene.spawn_with_health(EntityId(id), state, row, health)
 }
@@ -179,11 +182,8 @@ fn spawn_gives_each_mob_the_step_height_and_jump_strength_of_its_type() {
         (EntityType::CamelHusk, 1.5, JUMP),
     ];
     for (entity_type, step_height, jump_strength) in cases {
-        let mut kind = EntityTypeData::PIG;
-        kind.entity_type = entity_type;
-        let row = mob_row(&kind);
-        let state = mob_body(&kind, &row, EntityUuid::from_u128(1), DVec3::ZERO);
-        let attributes = state.living.expect("a mob is living").attributes;
+        let bases = attribute_bases(entity_type).expect("a mob has attribute bases");
+        let attributes = MotionAttributes::of(&AttributeInstances::new(bases));
         assert_eq!(
             (attributes.step_height, attributes.jump_strength),
             (step_height, jump_strength),

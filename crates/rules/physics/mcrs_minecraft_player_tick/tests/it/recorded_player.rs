@@ -104,8 +104,7 @@ fn replay(name: &str, recording: &Recording) -> Result<(), String> {
                 }
                 Event::Attribute(attribute) => {
                     set_attribute(
-                        &mut state.attributes,
-                        &mut state.sprint_speed,
+                        &mut state,
                         &attribute.name,
                         attribute.base,
                         attribute.parsed_modifiers(),

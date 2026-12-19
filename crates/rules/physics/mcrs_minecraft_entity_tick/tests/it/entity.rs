@@ -14,7 +14,6 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::Liveness;
-use mcrs_minecraft_entity_tick::Moving;
 use mcrs_minecraft_entity_tick::Rest;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::TickOutcome;
@@ -22,7 +21,7 @@ use mcrs_minecraft_entity_tick::in_open_air;
 use mcrs_minecraft_entity_tick::same_bits;
 use mcrs_minecraft_entity_tick::tick_entity;
 use mcrs_minecraft_motion_state::Body;
-use mcrs_minecraft_motion_state::Living;
+use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestFixture;
@@ -57,12 +56,7 @@ fn tick_on(
     let outcome = tick_entity(
         View::new(&fixture.world, &NoBodies, &fixture.tables),
         side,
-        Moving {
-            kind: row,
-            state: entity,
-            steering: None,
-            liveness: Liveness::Alive,
-        },
+        entity.moving(row, None, MotionAttributes::default(), Liveness::Alive),
         wake,
         &mut fixture.actions,
         &mut fixture.scratch,
@@ -77,8 +71,12 @@ fn entity(position: DVec3, velocity: DVec3, living: bool) -> EntityState {
         velocity,
         ..Body::default()
     };
-    let living = living.then(Living::default);
-    EntityState::new(EntityUuid::from_u128(0), body, living)
+    let key = EntityUuid::from_u128(0);
+    if living {
+        EntityState::living(key, body)
+    } else {
+        EntityState::other(key, body)
+    }
 }
 
 fn velocity_after(
@@ -275,12 +273,12 @@ fn fall_004_a_block_acts_inside_a_masked_section_without_an_inside_action() {
         tick_entity(
             View::new(&world, &NoBodies, &tables),
             SERVER,
-            Moving {
-                kind: &MotionRow::item(),
-                state: &mut item,
-                steering: None,
-                liveness: Liveness::Alive,
-            },
+            item.moving(
+                &MotionRow::item(),
+                None,
+                MotionAttributes::default(),
+                Liveness::Alive,
+            ),
             true,
             &mut Vec::new(),
             &mut Scratch::new(),
@@ -333,10 +331,19 @@ fn grv_002_slow_falling_reads_the_vertical_velocity_after_the_move() {
         .world
         .set(BlockPos::new(0, 3, 0), fixture.blocks.stone);
     let mut zombie = entity(DVec3::new(0.5, 1.0, 0.5), DVec3::new(0.0, 0.3, 0.0), true);
-    if let Some(living) = zombie.living.as_mut() {
+    let row = MotionRow::zombie();
+    let mut moving = zombie.moving(&row, None, MotionAttributes::default(), Liveness::Alive);
+    if let Some(living) = moving.living.as_mut() {
         living.effects.slow_falling = true;
     }
-    tick(&mut fixture, &MotionRow::zombie(), &mut zombie, true);
+    tick_entity(
+        View::new(&fixture.world, &NoBodies, &fixture.tables),
+        SERVER,
+        moving,
+        true,
+        &mut fixture.actions,
+        &mut fixture.scratch,
+    );
     assert!(
         zombie.body.flags.vertical_collision,
         "the head hits the block"
@@ -490,18 +497,23 @@ fn the_open_air_path_equals_the_general_path() {
             general.rest = Rest::Candidate(general.body);
         }
         let mut fast = general;
-        assert!(in_open_air(fast_view, &row, &fast, &mut entities));
-        assert!(!in_open_air(general_view, &row, &general, &mut entities));
+        let alive = Liveness::Alive;
+        let attributes = MotionAttributes::default();
+        assert!(in_open_air(
+            fast_view,
+            &fast.moving(&row, None, attributes, alive),
+            &mut entities
+        ));
+        assert!(!in_open_air(
+            general_view,
+            &general.moving(&row, None, attributes, alive),
+            &mut entities
+        ));
         for (view, state) in [(general_view, &mut general), (fast_view, &mut fast)] {
             tick_entity(
                 view,
                 SERVER,
-                Moving {
-                    kind: &row,
-                    state,
-                    steering: None,
-                    liveness: Liveness::Alive,
-                },
+                state.moving(&row, None, attributes, alive),
                 false,
                 &mut fixture.actions,
                 &mut fixture.scratch,

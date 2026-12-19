@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_mob_attributes"
-description = "The attribute instances of the players and the mobs: the component, the apply system of their edits and the motion values of the mob bodies"
+description = "The attribute instances of the players and the mobs: the component and the apply system of their edits"
 version.workspace = true
 edition.workspace = true
 
@@ -12,7 +12,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_motion_state.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_minecraft_attribute_key.workspace = true

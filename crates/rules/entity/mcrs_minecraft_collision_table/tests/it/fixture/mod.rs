@@ -2,12 +2,17 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use glam::DVec3;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_world::WorldBorder;
+use mcrs_minecraft_entity::attribute_bases;
+use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::EntityState;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_fixtures::FixtureFile;
 use mcrs_minecraft_motion_state::Body;
-use mcrs_minecraft_motion_state::Living;
+use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::Travel;
@@ -147,13 +152,27 @@ fn row_of(kind: &str) -> Option<MotionRow> {
     })
 }
 
+fn living_type(kind: &str) -> Option<EntityType> {
+    match kind {
+        "armor_stand" => Some(EntityType::ArmorStand),
+        "zombie" => Some(EntityType::Zombie),
+        _ => None,
+    }
+}
+
+pub struct Start {
+    pub state: EntityState,
+    pub instances: Option<AttributeInstances>,
+    pub effects: MotionEffects,
+}
+
 pub fn start_state(
     recorded: &Recorded,
     row: &MotionRow,
     key: EntityUuid,
     sample: &Sample,
     phase: u8,
-) -> EntityState {
+) -> Start {
     let body = Body {
         position: DVec3::from_array(sample.pos),
         velocity: DVec3::from_array(sample.motion),
@@ -165,33 +184,48 @@ pub fn start_state(
         ..Body::default()
     };
     let no_gravity = recorded.nbt.contains("NoGravity:1b");
-    let living = row.category.is_living().then(|| {
-        let mut living = Living::of(row);
-        for (name, value) in &recorded.attributes {
-            let attributes = &mut living.attributes;
-            match name.as_str() {
-                "step_height" => attributes.step_height = *value,
-                "bounciness" => attributes.bounciness = *value,
-                "friction_modifier" => attributes.friction_modifier = *value,
-                "air_drag_modifier" => attributes.air_drag_modifier = *value,
-                "movement_efficiency" => attributes.movement_efficiency = *value,
-                other => panic!("no attribute {other}"),
+    let mut state = if row.category.is_living() {
+        EntityState::living(key, body)
+    } else {
+        EntityState::other(key, body)
+    };
+    let instances = living_type(&recorded.kind)
+        .and_then(attribute_bases)
+        .map(|bases| {
+            let mut instances = AttributeInstances::new(bases);
+            for (name, value) in &recorded.attributes {
+                let attribute = match name.as_str() {
+                    "step_height" => Attribute::StepHeight,
+                    "bounciness" => Attribute::Bounciness,
+                    "friction_modifier" => Attribute::FrictionModifier,
+                    "air_drag_modifier" => Attribute::AirDragModifier,
+                    "movement_efficiency" => Attribute::MovementEfficiency,
+                    other => panic!("no attribute {other}"),
+                };
+                let _ = instances
+                    .apply(attribute, &InstanceEdit::SetBase(*value))
+                    .expect("a recorded attribute is in range");
             }
-        }
-        living.effects.slow_falling = recorded
+            instances
+        });
+    let effects = MotionEffects {
+        slow_falling: recorded
             .effects
             .iter()
-            .any(|effect| effect == "slow_falling");
-        let no_ai = recorded.nbt.contains("NoAI:1b");
-        if no_gravity || no_ai {
-            living.travel = Travel::Closed;
-        }
-        living
-    });
-    let mut state = EntityState::new(key, body, living);
+            .any(|effect| effect == "slow_falling"),
+        ..MotionEffects::default()
+    };
+    let no_ai = recorded.nbt.contains("NoAI:1b");
+    if row.category.is_living() && (no_gravity || no_ai) {
+        state.travel = Travel::Closed;
+    }
     state.no_gravity = no_gravity;
     state.phase = phase;
-    state
+    Start {
+        state,
+        instances,
+        effects,
+    }
 }
 
 pub fn compare(body: &Body, expected: &Sample) -> Option<String> {

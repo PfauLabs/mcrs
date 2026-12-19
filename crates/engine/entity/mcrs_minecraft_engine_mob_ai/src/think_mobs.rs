@@ -19,6 +19,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::PhysicsTables;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_mob_ai::MobAi;
@@ -45,6 +46,7 @@ type Thinkers<'w, 's, A> = Query<
     (
         &'static MotionId,
         &'static MotionState,
+        Option<&'static Attributes>,
         Has<Dying>,
         Option<&'static HitRecord>,
         Has<MotionHold>,
@@ -58,6 +60,7 @@ type Thinkers<'w, 's, A> = Query<
 type Thinker<'a, A> = (
     &'a MotionId,
     &'a MotionState,
+    Option<&'a Attributes>,
     bool,
     Option<&'a HitRecord>,
     bool,
@@ -141,9 +144,11 @@ where
     A: MobAi + Send + Sync + 'static,
 {
     fn think(&self, thinker: Thinker<'_, A>) {
-        let (id, state, dying, hits, held, body, mut intent, mut steering, mob_ai) = thinker;
+        let (id, state, attributes, dying, hits, held, body, mut intent, mut steering, mob_ai) =
+            thinker;
         let sensed = Sensed {
             state: &state.0,
+            attributes: attributes.map(Attributes::instances),
             dying,
             hits: hits.map(HitRecord::state),
         };

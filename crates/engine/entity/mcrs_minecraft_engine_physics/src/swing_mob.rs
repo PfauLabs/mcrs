@@ -49,7 +49,7 @@ pub fn swing_mob(
     spec: MobSwingSpec,
     tick: u64,
 ) -> bool {
-    if state.living.is_none() {
+    if !state.is_living() {
         return false;
     }
     if dying.is_some_and(|dying| dying.death_time >= CORPSE_REMOVAL_TICKS) {
@@ -72,16 +72,15 @@ mod tests {
     use super::*;
     use glam::DVec3;
     use mcrs_minecraft_entity_key::EntityUuid;
-    use mcrs_minecraft_motion_state::{Body, Living};
+    use mcrs_minecraft_motion_state::Body;
 
     fn living_state() -> EntityState {
-        EntityState::new(
+        EntityState::living(
             EntityUuid::from_u128(1),
             Body {
                 position: DVec3::new(3.5, 64.0, 3.5),
                 ..Body::default()
             },
-            Some(Living::default()),
         )
     }
 
@@ -92,7 +91,7 @@ mod tests {
     #[test]
     fn swing_mob_checks_living_and_corpse_removal_eligibility() {
         let entity = Entity::from_raw_u32(7).expect("entity");
-        let non_living = EntityState::new(EntityUuid::from_u128(2), Body::default(), None);
+        let non_living = EntityState::other(EntityUuid::from_u128(2), Body::default());
         let living = living_state();
         let default_spec = MobSwingSpec::new(Hand::Main, SwingAnimationKind::Whack, 6);
         let removed = dying_state(CORPSE_REMOVAL_TICKS);

@@ -1,8 +1,8 @@
 use glam::DVec3;
 use mcrs_voxel::SectionPos;
 
-use crate::EntityState;
 use crate::MovePath;
+use crate::Moving;
 use crate::Rest;
 use mcrs_minecraft_collision_query::BodyView;
 use mcrs_minecraft_collision_query::EntityCollider;
@@ -14,24 +14,23 @@ use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_collision_world::SectionLookup;
 use mcrs_minecraft_collision_world::floor_block;
-use mcrs_minecraft_motion_state::MotionRow;
 
 #[must_use]
 pub fn in_open_air<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
-    row: &MotionRow,
-    entity: &EntityState,
+    moving: &Moving<'_>,
     scratch_entities: &mut Vec<EntityCollider>,
 ) -> bool {
-    let body = &entity.body;
+    let row = moving.kind;
+    let body = &*moving.body;
     if row.category.is_living()
         || body.flags.on_ground
         || body.stuck != DVec3::ZERO
-        || !matches!(entity.rest, Rest::Awake | Rest::Candidate(_))
+        || !matches!(moving.rest, Rest::Awake | Rest::Candidate(_))
     {
         return false;
     }
-    let gravity = if entity.no_gravity { 0.0 } else { row.gravity };
+    let gravity = if moving.no_gravity { 0.0 } else { row.gravity };
     let d = DVec3::new(body.velocity.x, body.velocity.y - gravity, body.velocity.z);
     let bounds = Aabb::of_body(body.position, row.dimensions.width, row.dimensions.height);
     let zone = bounds.read_zone(d, 0.0);
@@ -46,7 +45,7 @@ pub fn in_open_air<W: CollisionWorld, B: BodyView>(
     }
     scratch_entities.clear();
     let entity_query = QueryEntity {
-        key: entity.key,
+        key: moving.key,
         position: body.position,
         fall_distance: body.fall_distance,
         shift: false,
@@ -57,10 +56,14 @@ pub fn in_open_air<W: CollisionWorld, B: BodyView>(
     scratch_entities.is_empty()
 }
 
-pub(crate) fn air_step(row: &MotionRow, entity: &mut EntityState) {
+pub(crate) fn air_step(moving: &mut Moving<'_>) {
     let drag = f64::from(0.98_f32);
-    let gravity = if entity.no_gravity { 0.0 } else { row.gravity };
-    let body = &mut entity.body;
+    let gravity = if moving.no_gravity {
+        0.0
+    } else {
+        moving.kind.gravity
+    };
+    let body = &mut *moving.body;
     body.velocity.y -= gravity;
     let start = body.position;
     body.position += body.velocity;
@@ -75,7 +78,7 @@ pub(crate) fn air_step(row: &MotionRow, entity: &mut EntityState) {
     body.flags.on_ground = false;
     body.support = None;
     body.support_missed = false;
-    entity.last_path = MovePath {
+    *moving.last_path = MovePath {
         start,
         end: body.position,
     };

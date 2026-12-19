@@ -9,6 +9,7 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::SystemParam;
 use bevy_ecs::world::Mut;
+use bevy_ecs::world::Ref;
 use bevy_utils::Parallel;
 use glam::DVec3;
 use glam::IVec3;
@@ -40,6 +41,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::BlockAction;
@@ -52,8 +54,9 @@ use mcrs_minecraft_entity_tick::same_bits;
 use mcrs_minecraft_entity_tick::tick_entity;
 use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::CORPSE_REMOVAL_TICKS;
-use mcrs_minecraft_motion_state::Living;
+use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionRow;
+use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
@@ -85,6 +88,7 @@ type Moving<'a> = (
     Mut<'a, StepOutcome>,
     Option<Mut<'a, MobIntent>>,
     Option<&'a Steering>,
+    Option<Ref<'a, Attributes>>,
     Option<&'a MotionId>,
     Option<&'a HurtTimers>,
     Option<&'a Dying>,
@@ -115,6 +119,7 @@ pub struct MotionStep<'w, 's> {
             &'static mut StepOutcome,
             Option<&'static mut MobIntent>,
             Option<&'static Steering>,
+            Option<Ref<'static, Attributes>>,
             Option<&'static MotionId>,
             Option<&'static HurtTimers>,
             Option<&'static Dying>,
@@ -197,17 +202,18 @@ struct Stepping<'a> {
     start: Body,
     looked: Option<[u32; 3]>,
     steering: Option<&'a Steering>,
+    attributes: MotionAttributes,
     wake: bool,
     external: bool,
 }
 
 fn step<W: CollisionWorld>(
-    (entity, mut state, kind, mut outcome, intent, steering, id, timers, dying, held): Moving<'_>,
+    (entity, mut state, kind, mut outcome, intent, steering, attributes, id, timers, dying, held): Moving<'_>,
     pass: &PassInput<'_, W>,
     scratch: &mut Scratch,
     actions: &mut Vec<BlockAction>,
 ) {
-    if intent.is_none() && state.0.living.is_none() {
+    if intent.is_none() && !state.0.is_living() {
         let drifting = Drifting {
             entity,
             state,
@@ -219,14 +225,18 @@ fn step<W: CollisionWorld>(
     }
     let written = state.is_changed();
     let external = written && !state.is_added();
+    let reread = attributes.as_ref().is_some_and(DetectChanges::is_changed);
+    let attributes = attributes.map_or_else(MotionAttributes::default, |attributes| {
+        MotionAttributes::of(attributes.instances())
+    });
     let motion = &mut state.bypass_change_detection().0;
-    let looked = motion.living.as_ref().map(rotations);
+    let looked = motion.is_living().then(|| rotations(&motion.orientation));
     let death_time = dying.map(|dying| dying.state().death_time);
     let flags = living_flags(death_time.is_some());
     let steering = steering.filter(|_| death_time.is_none());
     let counting =
         death_time.is_some() || timers.is_some_and(|timers| timers.state().is_counting());
-    if steer(motion, death_time.is_some(), intent.as_deref(), steering) || counting {
+    if steer(motion, death_time.is_some(), intent.as_deref(), steering) || counting || reread {
         motion.rest = Rest::Awake;
     }
     if let Some(mut intent) = intent {
@@ -237,11 +247,12 @@ fn step<W: CollisionWorld>(
         entity,
         kind: &kind.0,
         death_time,
-        own: id.and_then(|id| grid_row(motion, &kind.0, id.0, flags)),
+        own: id.and_then(|id| grid_row(motion, &kind.0, attributes.scale, id.0, flags)),
         start,
         looked,
         steering,
-        wake: written || pass.stirred.wakes(TileKey::at(start.position)),
+        attributes,
+        wake: written || reread || pass.stirred.wakes(TileKey::at(start.position)),
         external,
     };
     let cache = SectionCache::cover(pass.world, start.position);
@@ -280,7 +291,7 @@ fn step<W: CollisionWorld>(
             start: start.position,
             end: motion.body.position,
         };
-        grid_row(motion, &kind.0, own.id, flags)
+        grid_row(motion, &kind.0, at.attributes.scale, own.id, flags)
     });
     if changed || at.own.is_some() && row != at.own {
         state.set_changed();
@@ -326,12 +337,7 @@ fn drift<W: CollisionWorld>(
         return skipped(motion);
     }
     let view = View::new(&cache, &NoBodies, pass.tables);
-    let moving = mcrs_minecraft_entity_tick::Moving {
-        kind: &kind.0,
-        state: motion,
-        steering: None,
-        liveness: Liveness::Alive,
-    };
+    let moving = motion.moving(&kind.0, None, MotionAttributes::default(), Liveness::Alive);
     let kernel = tick_entity(view, pass.side, moving, wake, actions, scratch);
     actions.clear();
     motion.age = motion.age.wrapping_add(1);
@@ -381,16 +387,12 @@ fn simulate<W: CollisionWorld>(
         .own
         .and_then(|own| Some((own, push(pass, at, &own, motion, scratch)?)));
     let view = View::new(cache, pass.grid, pass.tables);
-    let moving = mcrs_minecraft_entity_tick::Moving {
-        kind: at.kind,
-        state: motion,
-        steering: at.steering,
-        liveness: if at.death_time.is_some() {
-            Liveness::Dying
-        } else {
-            Liveness::Alive
-        },
+    let liveness = if at.death_time.is_some() {
+        Liveness::Dying
+    } else {
+        Liveness::Alive
     };
+    let moving = motion.moving(at.kind, at.steering, at.attributes, liveness);
     let kernel = tick_entity(view, pass.side, moving, at.wake, actions, scratch);
     actions.clear();
     if let Some((own, crowd)) = crowd {
@@ -456,12 +458,12 @@ fn push<W>(
     if pushed.pushed || crowded {
         motion.rest = Rest::Awake;
     }
-    let alive = motion.living.is_some() && at.death_time.is_none();
+    let alive = motion.is_living() && at.death_time.is_none();
     (pushed.crowd_damage && pass.crowding.damage_type.is_some() && alive).then_some(pushed)
 }
 
 fn removed(at: &Stepping<'_>, motion: &EntityState) -> Option<Expiry> {
-    let living = motion.living.is_some();
+    let living = motion.is_living();
     let died = at
         .death_time
         .filter(|_| living)
@@ -488,24 +490,21 @@ fn steer(
     intent: Option<&MobIntent>,
     steering: Option<&Steering>,
 ) -> bool {
-    let Some(living) = motion.living.as_mut() else {
-        return false;
-    };
-    if dying {
+    if !motion.is_living() || dying {
         return false;
     }
     if let Some(intent) = intent {
-        apply_intent(intent, living);
+        apply_intent(intent, &mut motion.orientation);
     }
     steering.is_some_and(|steering| steering.input.length_squared() >= STILL_INPUT || steering.jump)
 }
 
-fn apply_intent(intent: &MobIntent, living: &mut Living) {
+fn apply_intent(intent: &MobIntent, orientation: &mut Orientation) {
     let turns = [
-        (intent.yaw, &mut living.orientation.yaw),
-        (intent.pitch, &mut living.orientation.pitch),
-        (intent.head_yaw, &mut living.orientation.head_yaw),
-        (intent.body_yaw, &mut living.orientation.body_yaw),
+        (intent.yaw, &mut orientation.yaw),
+        (intent.pitch, &mut orientation.pitch),
+        (intent.head_yaw, &mut orientation.head_yaw),
+        (intent.body_yaw, &mut orientation.body_yaw),
     ];
     for (turn, angle) in turns {
         if let Some(turn) = turn {
@@ -515,17 +514,13 @@ fn apply_intent(intent: &MobIntent, living: &mut Living) {
 }
 
 fn turned(at: &Stepping<'_>, motion: &EntityState) -> bool {
-    at.looked
-        .is_some_and(|looked| motion.living.as_ref().map(rotations) != Some(looked))
+    at.looked.is_some_and(|looked| {
+        motion.is_living().then(|| rotations(&motion.orientation)) != Some(looked)
+    })
 }
 
-fn rotations(living: &Living) -> [u32; 3] {
-    [
-        living.orientation.yaw,
-        living.orientation.pitch,
-        living.orientation.head_yaw,
-    ]
-    .map(f32::to_bits)
+fn rotations(orientation: &Orientation) -> [u32; 3] {
+    [orientation.yaw, orientation.pitch, orientation.head_yaw].map(f32::to_bits)
 }
 
 pub fn takes_step<W: CollisionWorld>(world: &W, position: DVec3, held: bool) -> bool {

@@ -85,11 +85,11 @@ fn speed_modifier_reaches_motion_and_removal_restores_base() {
     let pig = spawn_pig(&mut scene, 7);
     let motion_speed = |scene: &TestScene| {
         scene
-            .state(pig)
-            .and_then(|state| state.living)
-            .expect("a pig is living")
-            .attributes
-            .movement_speed
+            .app
+            .world()
+            .get::<Attributes>(pig)
+            .and_then(|attributes| attributes.instances().value(Attribute::MovementSpeed))
+            .expect("a pig has a movement speed")
     };
     let half_more = InstanceEdit::Put(InstanceModifier::new(
         id(),
@@ -132,7 +132,12 @@ fn a_new_gravity_wakes_a_resting_mob() {
         Attribute::Gravity,
         InstanceEdit::SetBase(0.01),
     );
+    tick(&mut scene);
 
     let rest = scene.state(pig).map(|state| state.rest);
-    assert_eq!(rest, Some(Rest::Awake));
+    assert_eq!(
+        rest,
+        Some(Rest::Awake),
+        "the next pass reads the new gravity"
+    );
 }

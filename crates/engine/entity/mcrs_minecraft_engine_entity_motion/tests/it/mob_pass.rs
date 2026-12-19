@@ -10,6 +10,7 @@ use bevy_ecs::system::ResMut;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
 use glam::DVec3;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_body_grid::PushRules;
 use mcrs_minecraft_body_grid::TileBodies;
@@ -38,6 +39,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -48,7 +50,6 @@ use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::Category;
-use mcrs_minecraft_motion_state::Living;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
@@ -98,13 +99,12 @@ fn app(crowding: Crowding) -> App {
 
 fn mob(app: &mut App, index: u32, position: DVec3) -> Entity {
     let motion = MotionRow::zombie();
-    let mut state = EntityState::new(
+    let mut state = EntityState::living(
         EntityUuid::from_u128(u128::from(index)),
         Body {
             position,
             ..Body::default()
         },
-        Some(Living::of(&motion)),
     );
     state.no_gravity = true;
     let id = MotionId(EntityId(u64::from(index)));
@@ -197,17 +197,26 @@ fn assert_grid_rebuilt(app: &mut App) {
 
 fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
     let world = app.world_mut();
-    let rows: Vec<GridRow> = (world.query::<(&MotionState, &MotionKind, &MotionId, Has<Dying>)>())
-        .iter(world)
-        .filter_map(|(state, kind, id, dying)| {
-            let flags = if dying {
-                GridFlags::empty()
-            } else {
-                GridFlags::PUSHABLE
-            };
-            grid_row(&state.0, &kind.0, id.0, flags)
-        })
-        .collect();
+    let rows: Vec<GridRow> = (world.query::<(
+        &MotionState,
+        &MotionKind,
+        &MotionId,
+        Option<&Attributes>,
+        Has<Dying>,
+    )>())
+    .iter(world)
+    .filter_map(|(state, kind, id, attributes, dying)| {
+        let flags = if dying {
+            GridFlags::empty()
+        } else {
+            GridFlags::PUSHABLE
+        };
+        let scale = attributes
+            .and_then(|attributes| attributes.instances().value(Attribute::Scale))
+            .unwrap_or(Attribute::Scale.definition().default);
+        grid_row(&state.0, &kind.0, scale, id.0, flags)
+    })
+    .collect();
     let rebuild = |tile: TileKey| {
         let inside: Vec<GridRow> = (rows.iter())
             .filter(|row| TileKey::at(row.position) == tile)
@@ -235,15 +244,12 @@ fn an_intent_turns_a_mob_once() {
     });
     tick(&mut app);
     let yaw = |app: &App| {
-        state(app, zombie)
-            .living
-            .map(|living| living.orientation.yaw)
+        let state = state(app, zombie);
+        state.is_living().then_some(state.orientation.yaw)
     };
     assert_eq!(yaw(&app), Some(90.0));
     edit(&mut app, zombie, |state| {
-        if let Some(living) = state.living.as_mut() {
-            living.orientation.yaw = 10.0;
-        }
+        state.orientation.yaw = 10.0;
     });
     tick(&mut app);
     assert_eq!(yaw(&app), Some(10.0));
@@ -366,9 +372,7 @@ fn a_dying_body_falls_as_a_walker_without_input() {
             spawned.insert(steering);
         }
         edit(&mut app, entity, |state| {
-            if let Some(living) = state.living.as_mut() {
-                living.travel = travel;
-            }
+            state.travel = travel;
         });
         kill(&mut app, entity);
         let velocities: Vec<DVec3> = (0..2)

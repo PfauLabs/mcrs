@@ -25,7 +25,7 @@ use mcrs_minecraft_collision_world::entity_shape;
 use mcrs_minecraft_collision_world::floor_block;
 use mcrs_minecraft_collision_world::state_at;
 use mcrs_minecraft_motion_state::Body;
-use mcrs_minecraft_motion_state::Living;
+use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::StuckIgnore;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,7 +44,7 @@ pub fn apply<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     context: &EffectContext<'_>,
     body: &mut Body,
-    living: Option<&mut Living>,
+    gait: Option<&mut GaitState>,
     actions: &mut Vec<BlockAction>,
 ) {
     let table = &view.tables.collision;
@@ -63,8 +63,8 @@ pub fn apply<W: CollisionWorld, B: BodyView>(
         }
     }
     let touched_powder_snow = inside_blocks(view, context, body, actions);
-    if let Some(living) = living {
-        living.in_powder_snow = touched_powder_snow;
+    if let Some(gait) = gait {
+        gait.in_powder_snow = touched_powder_snow;
     }
     if context.updates_fall {
         fall_distance(view, context, body, actions);

@@ -125,8 +125,8 @@ fn hash_state(hasher: &mut DefaultHasher, hashed: &Hashed) {
     body.support.map(<[i32; 3]>::from).hash(hasher);
     body.support_missed.hash(hasher);
     hasher.write_u64(body.fall_distance.to_bits());
-    state.living.is_some().hash(hasher);
-    if let Some(living) = &state.living {
+    state.is_living().hash(hasher);
+    if let Some(gait) = &state.gait {
         let input = steering.input;
         for component in [
             input.sideways,
@@ -137,9 +137,9 @@ fn hash_state(hasher: &mut DefaultHasher, hashed: &Hashed) {
             hasher.write_u32(component.to_bits());
         }
         steering.jump.hash(hasher);
-        living.jump_delay.hash(hasher);
-        living.in_powder_snow.hash(hasher);
-        let orientation = living.orientation;
+        gait.jump_delay.hash(hasher);
+        gait.in_powder_snow.hash(hasher);
+        let orientation = state.orientation;
         for angle in [
             orientation.yaw,
             orientation.pitch,
@@ -148,7 +148,7 @@ fn hash_state(hasher: &mut DefaultHasher, hashed: &Hashed) {
         ] {
             hasher.write_u32(angle.to_bits());
         }
-        living.travel.hash(hasher);
+        state.travel.hash(hasher);
     }
     state.no_gravity.hash(hasher);
     state.age.hash(hasher);

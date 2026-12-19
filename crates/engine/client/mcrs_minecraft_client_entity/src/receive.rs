@@ -428,7 +428,7 @@ fn simulated_motion(
         velocity,
         ..Body::default()
     };
-    let mut state = EntityState::new(key, body, None);
+    let mut state = EntityState::other(key, body);
     state.phase = key.phase_offset();
     Some((MotionState(state), MotionKind(row)))
 }

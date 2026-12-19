@@ -2,7 +2,9 @@ use glam::DVec3;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_player_motion_state::PlayerState;
+use mcrs_minecraft_player_motion_state::SneakingSpeed;
 use mcrs_minecraft_player_motion_state::SprintSpeed;
+use mcrs_minecraft_player_motion_state::WalkingSpeed;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -18,6 +20,8 @@ pub enum Change {
     },
     Attributes {
         attributes: MotionAttributes,
+        walking_speed: WalkingSpeed,
+        sneaking_speed: SneakingSpeed,
         sprint_speed: SprintSpeed,
     },
     Effects(MotionEffects),
@@ -45,9 +49,13 @@ impl Change {
             }
             Change::Attributes {
                 attributes,
+                walking_speed,
+                sneaking_speed,
                 sprint_speed,
             } => {
                 state.attributes = attributes;
+                state.walking_speed = walking_speed;
+                state.sneaking_speed = sneaking_speed;
                 state.sprint_speed = sprint_speed;
             }
             Change::Effects(effects) => state.effects = effects,

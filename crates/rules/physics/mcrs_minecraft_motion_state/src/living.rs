@@ -1,23 +1,5 @@
-use crate::{MotionAttributes, MotionRow, Orientation};
-
 pub const CORPSE_REMOVAL_TICKS: u8 = 20;
 const INPUT_DECAY: f32 = 0.98;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Living {
-    pub attributes: MotionAttributes,
-    pub effects: MotionEffects,
-    pub jump_delay: u8,
-    pub orientation: Orientation,
-    pub travel: Travel,
-    pub in_powder_snow: bool,
-    pub walks_on_powder_snow: bool,
-}
-
-const _: () = assert!(
-    size_of::<Living>() == 112,
-    "a mob row pays nothing for its attribute instances: they live in a side table"
-);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct MoveInput {
@@ -39,15 +21,6 @@ pub enum Travel {
     #[default]
     Open,
     Closed,
-}
-
-impl Living {
-    #[must_use]
-    pub fn of(row: &MotionRow) -> Self {
-        let mut living = Self::default();
-        living.attributes.step_height = row.step_height;
-        living
-    }
 }
 
 impl Steering {

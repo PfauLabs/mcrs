@@ -11,11 +11,14 @@ use mcrs_minecraft_motion_state::MotionRow;
 pub fn grid_row(
     state: &EntityState,
     motion: &MotionRow,
+    scale: f64,
     id: EntityId,
     flags: GridFlags,
 ) -> Option<GridRow> {
-    let living = state.living?;
-    let dimensions = motion.dimensions.scaled(living.attributes.scale as f32);
+    if !state.is_living() {
+        return None;
+    }
+    let dimensions = motion.dimensions.scaled(scale as f32);
     let position = state.body.position;
     let previous = if state.last_path.end == position {
         state.last_path.start

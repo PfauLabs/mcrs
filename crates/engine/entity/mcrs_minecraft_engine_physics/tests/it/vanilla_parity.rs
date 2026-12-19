@@ -1,7 +1,9 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
+use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::SectionPos;
@@ -49,12 +51,18 @@ fn fill(scene: &mut TestScene, min: BlockPos, max: BlockPos, state: BlockStateId
 fn replay(fixture: &Fixture, phase: u8) -> Vec<Failure> {
     let mut scene = scene_of(fixture);
     let recorded: Vec<_> = fixture::simulated(fixture).collect();
-    let mut entities: Vec<Entity> = Vec::new();
+    let mut entities: Vec<(Entity, bool)> = Vec::new();
     for (index, (entity, row)) in recorded.iter().enumerate() {
         let first = entity.ticks.first().copied().flatten().unwrap();
         let key = EntityUuid::from_u128(u128::from(index as u32));
-        let state = start_state(entity, row, key, &first, phase);
-        entities.push(scene.spawn(EntityId(index as u64 + 1), state, *row));
+        let start = start_state(entity, row, key, &first, phase);
+        let spawned = scene.spawn(EntityId(index as u64 + 1), start.state, *row);
+        if let Some(instances) = start.instances {
+            let world = scene.app.world_mut();
+            spawn_attributes(world.commands().entity(spawned), instances);
+            world.flush();
+        }
+        entities.push((spawned, start.effects == MotionEffects::default()));
     }
     let mut failures: Vec<Failure> = vec![None; recorded.len()];
     let ticks = recorded.iter().map(|(entity, _)| entity.ticks.len()).max();
@@ -63,9 +71,12 @@ fn replay(fixture: &Fixture, phase: u8) -> Vec<Failure> {
             fill(&mut scene, min, max, state);
         }
         scene.step();
-        for (((entity, _), failure), &spawned) in recorded.iter().zip(&mut failures).zip(&entities)
+        for (((entity, _), failure), &(spawned, compared)) in
+            recorded.iter().zip(&mut failures).zip(&entities)
         {
-            let (None, Some(Some(expected))) = (&failure, entity.ticks.get(tick).copied()) else {
+            let (true, None, Some(Some(expected))) =
+                (compared, &failure, entity.ticks.get(tick).copied())
+            else {
                 continue;
             };
             *failure = match scene.state(spawned) {

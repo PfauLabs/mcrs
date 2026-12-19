@@ -99,7 +99,7 @@ fn spawn(world: &mut World, row: MotionRow, position: DVec3) -> Entity {
     };
     world
         .spawn((
-            MotionState(EntityState::new(EntityUuid::from_u128(7), body, None)),
+            MotionState(EntityState::other(EntityUuid::from_u128(7), body)),
             MotionKind(row),
             Appearance {
                 kind: &EntityTypeData::ITEM,

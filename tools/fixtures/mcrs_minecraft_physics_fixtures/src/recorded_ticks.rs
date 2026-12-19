@@ -6,38 +6,39 @@ use mcrs_voxel::BlockStateId;
 
 use crate::TestBlocks;
 use crate::movement_speeds::movement_speeds;
-use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
+use mcrs_minecraft_player_motion_state::PlayerState;
+use mcrs_minecraft_player_motion_state::SneakingSpeed;
 use mcrs_minecraft_player_motion_state::SprintSpeed;
+use mcrs_minecraft_player_motion_state::WalkingSpeed;
 
 const MOVEMENT_SPEED_RANGE: ValueRange = ValueRange {
     min: 0.0,
     max: 1024.0,
 };
 
-pub fn set_attribute<'a, I>(
-    attributes: &mut MotionAttributes,
-    sprint_speed: &mut SprintSpeed,
-    name: &str,
-    base: f64,
-    modifiers: I,
-) where
+pub fn set_attribute<'a, I>(state: &mut PlayerState, name: &str, base: f64, modifiers: I)
+where
     I: IntoIterator<Item = AttributeModifier<'a>>,
     I::IntoIter: Clone,
 {
     if name == "minecraft:movement_speed" {
         let speeds = movement_speeds(base, modifiers, MOVEMENT_SPEED_RANGE);
-        attributes.movement_speed = speeds.walking;
-        *sprint_speed = SprintSpeed(speeds.sprinting);
+        state.walking_speed = WalkingSpeed(speeds.walking);
+        state.sprint_speed = SprintSpeed(speeds.sprinting);
         return;
     }
     let value = fold(base, modifiers.into_iter().map(Modifier::from));
+    if name == "minecraft:sneaking_speed" {
+        state.sneaking_speed = SneakingSpeed(value);
+        return;
+    }
+    let attributes = &mut state.attributes;
     let field = match name {
         "minecraft:gravity" => &mut attributes.gravity,
         "minecraft:step_height" => &mut attributes.step_height,
         "minecraft:jump_strength" => &mut attributes.jump_strength,
         "minecraft:scale" => &mut attributes.scale,
-        "minecraft:sneaking_speed" => &mut attributes.sneaking_speed,
         "minecraft:movement_efficiency" => &mut attributes.movement_efficiency,
         "minecraft:bounciness" => &mut attributes.bounciness,
         "minecraft:friction_modifier" => &mut attributes.friction_modifier,

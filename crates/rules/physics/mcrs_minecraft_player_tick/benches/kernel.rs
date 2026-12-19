@@ -29,11 +29,10 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::Liveness;
-use mcrs_minecraft_entity_tick::Moving;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::tick_entity;
 use mcrs_minecraft_motion_state::Body;
-use mcrs_minecraft_motion_state::Living;
+use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_physics_fixtures::ListedBodies;
@@ -184,14 +183,13 @@ fn bench_entities(c: &mut Criterion) {
     let mut actions = Vec::new();
     let key = EntityUuid::from_u128(0);
     let walker_row = MotionRow::zombie();
-    let mut walker = EntityState::new(
+    let mut walker = EntityState::living(
         key,
         Body {
             position: DVec3::new(20.5, f64::from(floor + 1), 20.5),
             velocity: DVec3::new(0.1, -0.0784, 0.05),
             ..Body::default()
         },
-        Some(Living::default()),
     );
     walker.body.flags.on_ground = true;
     c.bench_function("tick_entity/walker_on_ground", |b| {
@@ -202,12 +200,12 @@ fn bench_entities(c: &mut Criterion) {
             tick_entity(
                 view,
                 SERVER,
-                Moving {
-                    kind: &walker_row,
-                    state: black_box(&mut state),
-                    steering: None,
-                    liveness: Liveness::Alive,
-                },
+                black_box(&mut state).moving(
+                    &walker_row,
+                    None,
+                    MotionAttributes::default(),
+                    Liveness::Alive,
+                ),
                 true,
                 &mut actions,
                 &mut scratch,
@@ -215,14 +213,13 @@ fn bench_entities(c: &mut Criterion) {
         });
     });
     let item_row = MotionRow::item();
-    let item = EntityState::new(
+    let item = EntityState::other(
         key,
         Body {
             position: DVec3::new(32.5, 50.0, 32.5),
             velocity: DVec3::new(0.01, 0.2, -0.01),
             ..Body::default()
         },
-        None,
     );
     c.bench_function("tick_entity/item_in_air", |b| {
         b.iter(|| {
@@ -231,12 +228,12 @@ fn bench_entities(c: &mut Criterion) {
             tick_entity(
                 view,
                 SERVER,
-                Moving {
-                    kind: &item_row,
-                    state: black_box(&mut state),
-                    steering: None,
-                    liveness: Liveness::Alive,
-                },
+                black_box(&mut state).moving(
+                    &item_row,
+                    None,
+                    MotionAttributes::default(),
+                    Liveness::Alive,
+                ),
                 false,
                 &mut actions,
                 &mut scratch,

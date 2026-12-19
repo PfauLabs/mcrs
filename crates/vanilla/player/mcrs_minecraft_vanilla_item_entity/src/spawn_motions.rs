@@ -108,7 +108,7 @@ pub(crate) fn spawn_motions(
             velocity: start.velocity,
             ..Body::default()
         };
-        let mut state = EntityState::new(key, body, None);
+        let mut state = EntityState::other(key, body);
         state.phase = key.phase_offset();
         let motion = (
             MotionState(state),

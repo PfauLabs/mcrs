@@ -136,7 +136,7 @@ impl BenchScene {
                     velocity: DVec3::new(rng.range(-0.1, 0.1), 0.2, rng.range(-0.1, 0.1)),
                     ..Body::default()
                 };
-                let mut state = EntityState::new(key, body, None);
+                let mut state = EntityState::other(key, body);
                 state.phase = (index % 4) as u8;
                 let motion = MotionRow {
                     lifetime: None,

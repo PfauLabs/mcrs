@@ -112,6 +112,7 @@ struct Case {
     abilities: Option<ClientboundPlayerAbilities>,
     respawn: Option<ClientboundRespawn>,
     attributes: MotionAttributes,
+    walking_speed: f64,
     sprint_speed: f64,
     may_fly: bool,
     flight_speed: f32,
@@ -126,17 +127,14 @@ fn cases() -> Option<[Case; 6]> {
         sprint: true,
         ..MovementInput::EMPTY
     };
-    let attributes = |movement_speed: f64| MotionAttributes {
-        movement_speed,
-        ..MotionAttributes::default()
-    };
     let base = || Case {
         name: "a new player",
         input: MovementInput::EMPTY,
         entries: Vec::new(),
         abilities: None,
         respawn: None,
-        attributes: attributes(walking),
+        attributes: MotionAttributes::default(),
+        walking_speed: walking,
         sprint_speed: with_sprint(walking),
         may_fly: false,
         flight_speed: 0.05_f32,
@@ -153,7 +151,7 @@ fn cases() -> Option<[Case; 6]> {
         Case {
             name: "an entry gives the modifier to a player that does not sprint",
             entries: vec![movement_speed(walking, true)],
-            attributes: attributes(with_sprint(walking)),
+            walking_speed: with_sprint(walking),
             sprint_speed: with_sprint(walking),
             ..base()
         },
@@ -167,7 +165,7 @@ fn cases() -> Option<[Case; 6]> {
                 }],
                 ..movement_speed(walking, false)
             }],
-            attributes: attributes(walking * 1.5),
+            walking_speed: walking * 1.5,
             sprint_speed: with_sprint(walking),
             ..base()
         },
@@ -180,7 +178,7 @@ fn cases() -> Option<[Case; 6]> {
             attributes: MotionAttributes {
                 gravity: 0.05,
                 step_height: 1.0,
-                ..attributes(walking)
+                ..MotionAttributes::default()
             },
             ..base()
         },
@@ -206,7 +204,7 @@ fn cases() -> Option<[Case; 6]> {
                 player_spawn_info: spawn_info(GameMode::Survival).ok()?,
                 data_to_keep: 0,
             }),
-            attributes: attributes(0.2),
+            walking_speed: 0.2,
             sprint_speed: with_sprint(0.2),
             ..base()
         },
@@ -220,6 +218,11 @@ fn attribute_entries_the_sprint_state_and_abilities_reach_the_kernel_state() {
             after_two_ticks(case.input, &case.entries, case.abilities, case.respawn).unwrap();
         let name = case.name;
         assert_eq!(state.attributes, case.attributes, "{name}");
+        assert_eq!(
+            state.walking_speed.0.to_bits(),
+            case.walking_speed.to_bits(),
+            "{name}"
+        );
         assert_eq!(
             state.sprint_speed.0.to_bits(),
             case.sprint_speed.to_bits(),

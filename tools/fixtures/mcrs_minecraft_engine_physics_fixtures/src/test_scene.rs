@@ -30,6 +30,7 @@ use mcrs_minecraft_engine_mob_ai::AiDriver;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiSet;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_random::WorldSeed;
 
@@ -49,7 +50,6 @@ use mcrs_minecraft_entity_attribute::ModifierKind;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_motion_state::Body;
-use mcrs_minecraft_motion_state::Living;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
@@ -93,10 +93,9 @@ impl TestScene {
             let key = EntityUuid::from_u128(u128::from(index));
             let x = rng.range(-range, range);
             let z = rng.range(-range, range);
-            let (motion, body, living, steering) = if index < walkers {
+            let (motion, body, yaw, steering) = if index < walkers {
                 let motion = MotionRow::zombie();
-                let mut living = Living::of(&motion);
-                living.orientation.yaw = rng.range(0.0, 360.0) as f32;
+                let yaw = rng.range(0.0, 360.0) as f32;
                 let steering = (index % 2 == 0).then_some(Steering {
                     input: MoveInput {
                         forward: 1.0,
@@ -109,7 +108,7 @@ impl TestScene {
                     position: DVec3::new(x, f64::from(FLOOR), z),
                     ..Body::default()
                 };
-                (motion, body, Some(living), steering)
+                (motion, body, Some(yaw), steering)
             } else {
                 let body = Body {
                     position: DVec3::new(x, f64::from(FLOOR) + rng.range(0.0, 8.0), z),
@@ -118,7 +117,14 @@ impl TestScene {
                 };
                 (MotionRow::item(), body, None, None)
             };
-            let mut state = EntityState::new(key, body, living);
+            let mut state = match yaw {
+                Some(yaw) => {
+                    let mut state = EntityState::living(key, body);
+                    state.orientation.yaw = yaw;
+                    state
+                }
+                None => EntityState::other(key, body),
+            };
             state.phase = (index % 4) as u8;
             spawns.push((EntityId(u64::from(index)), state, motion, steering));
         }
@@ -236,7 +242,7 @@ impl TestScene {
         health: HealthState,
     ) -> Entity {
         let world = self.app.world_mut();
-        let kind = if state.living.is_some() {
+        let kind = if state.is_living() {
             &EntityTypeData::PIG
         } else {
             &EntityTypeData::ITEM
@@ -254,7 +260,7 @@ impl TestScene {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
         spawned.insert((MotionState(state), MotionKind(motion), MotionId(id), mob));
-        if state.living.is_some() {
+        if state.is_living() {
             spawned.insert(MobIntent::default());
             spawn_health(spawned.reborrow(), InitialHealth::new(health.health));
         }
@@ -432,9 +438,13 @@ impl TestScene {
             let Some(state) = world.get::<MotionState>(entity).map(|state| state.0) else {
                 continue;
             };
-            let Some(living) = state.living else {
+            if !state.is_living() {
                 continue;
-            };
+            }
+            let speed = world
+                .get::<Attributes>(entity)
+                .and_then(|attributes| attributes.instances().value(Attribute::MovementSpeed))
+                .unwrap_or(Attribute::MovementSpeed.definition().default);
             if world.get::<Dying>(entity).is_some() {
                 continue;
             }
@@ -443,7 +453,7 @@ impl TestScene {
                 next.decay();
                 next.input.forward = 1.0;
                 next.jump = false;
-                next.speed = living.attributes.movement_speed as f32;
+                next.speed = speed as f32;
                 steering.set_if_neq(next);
             }
             let Some(mut intent) = world.get_mut::<MobIntent>(entity) else {
@@ -466,7 +476,7 @@ impl TestScene {
             .into_iter()
             .map(|(index, position)| {
                 let key = EntityUuid::from_u128(u128::from(index));
-                let state = mob_body(kind, &row, key, position);
+                let state = mob_body(key, position);
                 let id = EntityId(u64::from(index));
                 (
                     index,

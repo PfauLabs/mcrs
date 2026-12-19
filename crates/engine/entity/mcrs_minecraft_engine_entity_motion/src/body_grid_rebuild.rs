@@ -8,6 +8,7 @@ use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::ParallelSliceMut;
 use bevy_tasks::TaskPool;
 use bevy_utils::Parallel;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_body_grid::TileRows;
 use mcrs_minecraft_body_grid::grid_row;
@@ -15,6 +16,7 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 
 use crate::living_flags::living_flags;
 
@@ -34,7 +36,13 @@ pub(crate) fn rebuild_pending(bodies: Query<(), Bodies>, grid: Res<BodyGrid>) ->
 
 pub(crate) fn rebuild_body_grid(
     mut grid: ResMut<BodyGrid>,
-    bodies: Query<(&MotionState, &MotionKind, &MotionId, Has<Dying>)>,
+    bodies: Query<(
+        &MotionState,
+        &MotionKind,
+        &MotionId,
+        Option<&Attributes>,
+        Has<Dying>,
+    )>,
     mut buffers: Local<RebuildParts>,
 ) {
     let RebuildParts { gathered, parts } = &mut *buffers;
@@ -42,8 +50,11 @@ pub(crate) fn rebuild_body_grid(
     let gathering = &*gathered;
     bodies.par_iter().for_each_init(
         || gathering.borrow_local_mut(),
-        |part, (state, kind, id, dying)| {
-            if let Some(row) = grid_row(&state.0, &kind.0, id.0, living_flags(dying)) {
+        |part, (state, kind, id, attributes, dying)| {
+            let scale = attributes
+                .and_then(|attributes| attributes.instances().value(Attribute::Scale))
+                .unwrap_or(Attribute::Scale.definition().default);
+            if let Some(row) = grid_row(&state.0, &kind.0, scale, id.0, living_flags(dying)) {
                 located.stage(part, row);
             }
         },
