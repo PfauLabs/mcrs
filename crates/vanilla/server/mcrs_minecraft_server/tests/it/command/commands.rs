@@ -2197,6 +2197,7 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
             "environmentattribute",
             "effect",
             "difficulty",
+            "kick",
             "stop"
         ]
     );

@@ -65,6 +65,8 @@ impl CommandSet for VanillaCommands {
         "environmentattribute",
         "effect",
         "difficulty",
+        "kick",
+        "stop",
     ];
 }
 

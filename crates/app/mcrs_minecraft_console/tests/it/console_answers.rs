@@ -1,9 +1,10 @@
 use crate::embedded_server::EmbeddedServer;
 use mcrs_minecraft_engine_access::BanList;
+use mcrs_minecraft_probe_trace::Target;
 
 #[test]
 fn a_console_line_returns_its_feedback_and_its_parse_error_in_english() {
-    let server = EmbeddedServer::start(&[], BanList::default());
+    let server = EmbeddedServer::start(&Target::default(), BanList::default());
 
     let feedback = server
         .console(&["kill @e[type=!player]".to_owned()])
