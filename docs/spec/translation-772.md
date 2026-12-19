@@ -223,10 +223,11 @@ experiment. A rule cites an experiment by its name. To compare two captures, dec
   8. `minecraft:instrument` with a direct instrument, with and without `durability_damage`.
 
   Compare the stacks of `container_set_slot` of the two captures, and the results of `data get`.
-- **Component sweep:** run `run.sh` for each release with `commands-component-sweep.txt`. For each
-  component type of 772 with a sample in `docs/spec/fixtures/item-component-samples.json`, the
-  console clears the inventory, says the name of the type, gives one stone with the sample and
-  reads the inventory with `data get`. The sweep has 93 types. The fixture has no sample for
+- **Component sweep:** run `run.sh` for each release with `commands-component-sweep.txt`. The sweep
+  takes each component type of 772 with a sample in
+  `docs/spec/fixtures/item-component-samples.json`. For each type, the console clears the
+  inventory and says the name of the type. Then it gives one stone with the sample, and reads the
+  inventory with `data get`. The sweep has 93 types. The fixture has no sample for
   `minecraft:creative_slot_lock`, `minecraft:map_color` and `minecraft:map_post_processing`.
   Compare the stack of each type in `container_set_slot` of the two captures, and the results of
   `data get`. The second part, `commands-component-sweep-2.txt`, gives a valid value for each
@@ -1402,9 +1403,9 @@ replacement. Reason: a client of 772 cannot decode an object content. Kind: wire
   4. `id` of `show_entity` maps by TR772-SUB-004. `minecraft:mannequin` becomes
      `minecraft:player`, the type of the NPC of TR772-EMU-002.
   5. The text of `show_text` maps by TR772-TXT-001 and by this rule.
-- **Exception, entity data:** `minecraft:entity_data`, `minecraft:block_entity_data` and the
-  entity data of each occupant of `minecraft:bees` have the 772 form in the persistent form of both
-  versions (TR772-ITEM-003, item "Saved form"). Their key `id` keeps the 773 key, as in
+- **Exception, entity data:** these values have the 772 form in the persistent form of both
+  versions (TR772-ITEM-003, item "Saved form"): `minecraft:entity_data`,
+  `minecraft:block_entity_data` and the entity data of each occupant of `minecraft:bees`. Their key `id` keeps the 773 key, as in
   TR772-ITEM-003, item "Down hop". The other keys of their Compound do not change.
 - **No removal:** each source-only key of `minecraft:item` and `minecraft:entity_type` has a
   substitute or the type of the NPC. Thus the down hop never removes a hover.
@@ -1501,7 +1502,7 @@ Provenance: `black_box_confirmed` (`item_defaults.json` of both versions) for th
 `black_box_confirmed` (item patch) for the client, `design` for the patch of the down hop and for
 a default that differs. Reason: an entry that changes nothing in the stack of the client is not
 part of the smallest patch. An added entry for a default that differs stays in the stack of the
-client, so each hash of that stack differs from the hash of the server (TRC-CLM-005). Kind: wire.
+client. Each hash of that stack then differs from the hash of the server (TRC-CLM-005). Kind: wire.
 Confidence: high.
 
 ### TR772-ITEM-003: Entity data and block entity data
@@ -1524,8 +1525,11 @@ Confidence: high.
   VarInt `ticks_in_hive` and the VarInt `min_ticks_in_hive`. The entity data of an occupant has the
   773 form or the 772 form of `minecraft:entity_data`. The down hop and the up hop change it as
   they change `minecraft:entity_data`. They do not change the other fields of an occupant.
-- **Where:** the rule applies to the two components and to `minecraft:bees` in each stack, also in
-  a nested stack and in a stack of entity data.
+- **Where:** the rule applies to the two components and to `minecraft:bees` in each stack. This
+  includes a nested stack and a stack in entity data.
+- **Key with no namespace:** the up hop reads `id` as a resource location. A key with no
+  namespace has the namespace `minecraft`. Thus `bee` joins as `minecraft:bee`. The loader of
+  1.21.8 keeps such a key, as the component sweep shows.
 - **Error of the up hop:** a Compound with no String `id`, or with a key that is not in the
   registry of 773, has no 773 form. For `minecraft:entity_data` and `minecraft:block_entity_data`,
   the hop removes the component from the stack. For `minecraft:bees`, the hop removes the occupant
@@ -1666,9 +1670,11 @@ own stack. Kind: wire. Confidence: high.
     `range` and `description` in both versions. Both loaders drop the key `durability_damage`.
 - **Experiment, component forms:** the stacks of these types have the same bytes in both versions,
   except the ids of items and of sound events. `data get` shows the same persistent forms.
-- **Experiment, component sweep:** both versions give a stack for the same 82 types, and reject
-  the same 11 samples with the same error. `minecraft:bees` with no key `id` is the one more stack
-  of 1.21.8 (TR772-ITEM-003).
+- **Experiment, component sweep:** both versions give a stack for the same 81 types, and reject
+  the same 11 samples with the same error. The sample of `minecraft:bees` gives a stack only in
+  1.21.8. It has the entity data of the bee as a String. The loader of 1.21.8 reads that String as
+  a Compound, and the loader of 1.21.10 rejects it. This difference is in the loader, not in the
+  network form.
   - 72 stacks have the same bytes in both versions.
   - The stacks of `minecraft:consumable`, `minecraft:use_remainder`, `minecraft:equippable`,
     `minecraft:charged_projectiles` and `minecraft:instrument` differ only in the ids of items and
@@ -1687,11 +1693,14 @@ own stack. Kind: wire. Confidence: high.
   - `minecraft:bundle_contents` and `minecraft:pot_decorations` differ only in the ids of items.
   - `data get` gives the same persistent forms.
   - Both versions reject `minecraft:creative_slot_lock` and `minecraft:map_post_processing` as an
-    unknown item component. These two types have no persistent form. No experiment observes
-    their network form, and the rule assumes the same form from the equal registry of component
-    types.
+    unknown item component. These two types have no persistent form.
+- **Types with no persistent form:** the down hop does not change the value of
+  `minecraft:creative_slot_lock` and of `minecraft:map_post_processing`. The registry of the
+  component types is equal in both versions (TR772-ITEM-005, item "Equal registries"). No
+  experiment observes the network form of these two types (TQ-09).
 
-Provenance: `black_box_confirmed` (component forms, component sweep). Kind: wire. Confidence:
+Provenance: `black_box_confirmed` (component forms, component sweep) for each type with a
+persistent form, `design` for the two types with no persistent form. Kind: wire. Confidence:
 high.
 
 ---
@@ -1876,3 +1885,9 @@ Each item names the experiment that decides it, and the reason that it is not ru
   stays in the session. The experiment client injection sends each packet with an unknown id and
   then a `ping`, as the experiment unknown keys does. It is not run, because it decides only a row
   of section 11 and the hop sends the same packets for each answer.
+- **TQ-09: Network form of two components** (TR772-ITEM-006). Confirm that the client of 1.21.8
+  decodes `minecraft:creative_slot_lock` and `minecraft:map_post_processing` in the form that a
+  server of 1.21.10 writes. These types have no persistent form, so `give` cannot make them. An
+  injection of a slot with each type, then a `ping`, as in the experiment unknown keys, decides
+  it. It is not run, because the registry of the component types is equal in both versions, and
+  the hop sends the same packets for each answer.

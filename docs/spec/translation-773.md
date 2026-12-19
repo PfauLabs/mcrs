@@ -126,8 +126,8 @@ experiment. A rule cites an experiment by its name.
 - **Client forms:** run `run.sh` for 1.21.10 with the valid entries of `forms.py`, the vanilla
   client and an injector with no frames. The client gets the bodies of these entries, joins and
   leaves at the end of its input with no registry error.
-- **Item patch:** run `run.sh` for 1.21.10 with the vanilla client of 1.21.10 in creative mode,
-  and with `inject-log.py` of `translation-772/` between the client and the server. The inputs are
+- **Item patch:** run `run.sh` for 1.21.10 with the vanilla client of 1.21.10 in creative mode.
+  Put `inject-log.py` of `translation-772/` between the client and the server. The inputs are
   `commands-item-creative.txt`, `client-input-item.txt` and `inject-item.txt` of
   `tools/vanilla-server/experiments/translation-772/`. When the client sends the chat text `slot`,
   the injector sends `container_set_slot` for the container 0 and the slot 36. The stack is 1
