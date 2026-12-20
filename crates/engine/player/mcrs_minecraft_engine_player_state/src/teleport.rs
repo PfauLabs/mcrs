@@ -2,8 +2,8 @@ use bevy_ecs::component::Component;
 use bevy_math::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
-use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_player_motion_state::{PlayerState, Relative, Teleport};
+use mcrs_minecraft_motion_state::{BodyState, OrientationState};
+use mcrs_minecraft_player_motion_state::{Relative, Teleport};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::PositionFlags;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -169,11 +169,14 @@ pub fn teleport_to(known: Transform, destination: Transform) -> Teleport {
 
 #[must_use]
 pub fn landing(known: Transform, teleport: &Teleport) -> Transform {
-    let mut state = PlayerState::new(known.translation);
+    let mut body = BodyState {
+        position: known.translation,
+        ..BodyState::default()
+    };
     let mut rotation = OrientationState::facing(known.rotation.yaw(), known.rotation.pitch());
-    mcrs_minecraft_player_motion_state::apply_teleport(&mut state.body, &mut rotation, teleport);
+    mcrs_minecraft_player_motion_state::apply_teleport(&mut body, &mut rotation, teleport);
     Transform {
-        translation: state.body.position,
+        translation: body.position,
         rotation: Rotation::new(rotation.yaw, rotation.pitch),
     }
 }
