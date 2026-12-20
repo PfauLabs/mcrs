@@ -37,6 +37,50 @@ fn explosion(item: &str) -> Vec<u8> {
     )
 }
 
+fn merchant_offer() -> Vec<u8> {
+    let emerald = registry_id(778, "minecraft:item", "minecraft:emerald");
+    packet(
+        v778::play_clientbound::MERCHANT_OFFERS,
+        &[
+            var_int(3),
+            var_int(1),
+            var_int(registry_id(778, "minecraft:item", "minecraft:stone")),
+            var_int(3),
+            var_int(1),
+            var_int(registry_id(
+                778,
+                "minecraft:data_component_type",
+                "minecraft:map_id",
+            )),
+            var_int(7),
+            var_int(5),
+            var_int(emerald),
+            vec![0, 0],
+            vec![0, 0],
+            [1i32, 4, 2, 0].map(i32::to_be_bytes).concat(),
+            0.05f32.to_be_bytes().to_vec(),
+            0i32.to_be_bytes().to_vec(),
+            var_int(2),
+            var_int(10),
+            vec![1, 0],
+        ]
+        .concat(),
+    )
+}
+
+fn award_stats() -> Vec<u8> {
+    packet(
+        v778::play_clientbound::AWARD_STATS,
+        &[
+            var_int(1),
+            var_int(registry_id(778, "minecraft:stat_type", "minecraft:mined")),
+            var_int(registry_id(778, "minecraft:block", "minecraft:stone")),
+            var_int(4),
+        ]
+        .concat(),
+    )
+}
+
 struct Targets {
     keep_alive: i32,
     block_update: i32,
@@ -109,6 +153,11 @@ fn a_warm_chain_translates_without_allocating() {
                     packet(v778::play_clientbound::SHOW_DIALOG, &var_int(3)),
                     v777::play_clientbound::SHOW_DIALOG,
                 ),
+                (
+                    "merchant offer with a required component",
+                    merchant_offer(),
+                    v777::play_clientbound::MERCHANT_OFFERS,
+                ),
             ],
         ),
         (
@@ -133,11 +182,19 @@ fn a_warm_chain_translates_without_allocating() {
         ),
         (
             Hop::V775,
-            plain(Targets {
-                keep_alive: v775::play_clientbound::KEEP_ALIVE,
-                block_update: v775::play_clientbound::BLOCK_UPDATE,
-                entity_data: v775::play_clientbound::SET_ENTITY_DATA,
-            }),
+            [
+                plain(Targets {
+                    keep_alive: v775::play_clientbound::KEEP_ALIVE,
+                    block_update: v775::play_clientbound::BLOCK_UPDATE,
+                    entity_data: v775::play_clientbound::SET_ENTITY_DATA,
+                }),
+                vec![(
+                    "award stats that the hops merge",
+                    award_stats(),
+                    v775::play_clientbound::AWARD_STATS,
+                )],
+            ]
+            .concat(),
         ),
         (
             Hop::V774,
@@ -208,6 +265,110 @@ fn a_warm_chain_translates_without_allocating() {
             assert!(patched >= plain + 3, "{patched} {plain}");
         }
     }
+}
+
+const BIOMES: i32 = 4;
+const BIOME_CELLS: usize = 4096;
+const BIOME_BITS: usize = 8;
+
+fn registry_data(registry: &str, entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    let string = |value: &str| [var_int(value.len() as i32), value.as_bytes().to_vec()].concat();
+    let count = var_int(i32::try_from(entries.len()).unwrap());
+    let entries: Vec<u8> = entries
+        .iter()
+        .flat_map(|(key, nbt)| [string(key), vec![1], nbt.clone()].concat())
+        .collect();
+    packet(
+        v778::configuration_clientbound::REGISTRY_DATA,
+        &[string(registry), count, entries].concat(),
+    )
+}
+
+fn int_tag(name: &str, value: i32) -> Vec<u8> {
+    [
+        vec![3],
+        u16::try_from(name.len()).unwrap().to_be_bytes().to_vec(),
+        name.as_bytes().to_vec(),
+        value.to_be_bytes().to_vec(),
+    ]
+    .concat()
+}
+
+fn level_configuration() -> Vec<Vec<u8>> {
+    let dimension = [
+        vec![10],
+        int_tag("min_y", 0),
+        int_tag("height", 16),
+        vec![0],
+    ]
+    .concat();
+    let biomes: Vec<(String, Vec<u8>)> = (0..BIOMES)
+        .map(|index| (format!("minecraft:biome_{index}"), vec![10, 0]))
+        .collect();
+    let biomes: Vec<(&str, Vec<u8>)> = biomes
+        .iter()
+        .map(|(key, nbt)| (key.as_str(), nbt.clone()))
+        .collect();
+    vec![
+        registry_data(
+            "minecraft:dimension_type",
+            &[("minecraft:overworld", dimension)],
+        ),
+        registry_data("minecraft:worldgen/biome", &biomes),
+    ]
+}
+
+fn mixed_biome_chunk() -> Vec<u8> {
+    let per_long = 64 / BIOME_BITS;
+    let words: Vec<u8> = (0..BIOME_CELLS / per_long)
+        .flat_map(|word| {
+            let packed = (0..per_long).fold(0u64, |packed, slot| {
+                let cell = word * per_long + slot;
+                packed | (((cell & 1) as u64) << (slot * BIOME_BITS))
+            });
+            packed.to_be_bytes()
+        })
+        .collect();
+    let section = [
+        vec![0, 0, 0, 0, 0],
+        var_int(0),
+        vec![BIOME_BITS as u8],
+        var_int(2),
+        var_int(0),
+        var_int(1),
+        words,
+    ]
+    .concat();
+    packet(
+        v778::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+        &[
+            0i32.to_be_bytes().to_vec(),
+            0i32.to_be_bytes().to_vec(),
+            var_int(0),
+            var_int(i32::try_from(section.len()).unwrap()),
+            section,
+            var_int(0),
+            vec![0; 4],
+        ]
+        .concat(),
+    )
+}
+
+#[test]
+fn a_warm_chunk_with_a_biome_resample_translates_without_allocating() {
+    let session = Hop::V777.session(Settings::default()).unwrap();
+    let mut pipeline = Pipeline::configured(Hop::V777.route(), session, &level_configuration());
+    let chunk = mixed_biome_chunk();
+    pipeline.pump(&chunk);
+    pipeline.pump(&chunk);
+
+    let before = allocations();
+    pipeline.pump(&chunk);
+    let allocated = allocations() - before;
+
+    assert_eq!(allocated, 0);
+    let ids: Vec<_> = pipeline.sent().iter().map(|(id, _)| *id).collect();
+    assert_eq!(ids, [v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT]);
 }
 
 #[test]

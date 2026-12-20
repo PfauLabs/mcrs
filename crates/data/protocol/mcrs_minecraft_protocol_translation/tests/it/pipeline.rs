@@ -78,6 +78,14 @@ pub struct Pipeline<'a> {
 
 impl<'a> Pipeline<'a> {
     pub fn play(route: &'a [HopRules], state: SessionState) -> Self {
+        Self::configured(route, state, &[])
+    }
+
+    pub fn configured(
+        route: &'a [HopRules],
+        state: SessionState,
+        configuration: &[Vec<u8>],
+    ) -> Self {
         let mut pipeline = Self {
             route,
             queue: state.clone(),
@@ -87,6 +95,9 @@ impl<'a> Pipeline<'a> {
         };
         let profile = [vec![0; 16], var_int(1), b"p".to_vec(), var_int(0)].concat();
         pipeline.pump(&packet(v778::login_clientbound::LOGIN_FINISHED, &profile));
+        for packet in configuration {
+            pipeline.pump(packet);
+        }
         pipeline.pump(&packet(
             v778::configuration_clientbound::FINISH_CONFIGURATION,
             &[],
