@@ -1,7 +1,7 @@
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_damage::Hit;
-use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 
 use crate::DamageRequest;
 use crate::HitTarget;
@@ -10,7 +10,7 @@ use crate::crowd_count::{Crowd, CrowdCount, CrowdMember};
 #[derive(Resource, Clone, Debug, Default)]
 pub struct PendingHits {
     requests: Vec<DamageRequest>,
-    pub(crate) members: Vec<CrowdMember>,
+    members: Vec<CrowdMember>,
     next_sequence: u32,
 }
 
@@ -30,10 +30,8 @@ impl PendingHits {
             let start = self.members.len();
             self.members.extend_from_slice(crowd.members);
             CrowdCount {
-                start,
-                end: self.members.len(),
-                candidates: crowd.candidates,
-                free: crowd.free,
+                members: start..self.members.len(),
+                counts: crowd.counts,
                 limit: crowd.limit,
             }
         });
@@ -61,6 +59,13 @@ impl PendingHits {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.requests.is_empty()
+    }
+
+    pub(crate) fn spared_by_crowd(&self, request: &DamageRequest, dead: &[EntityUuid]) -> bool {
+        request
+            .crowd
+            .as_ref()
+            .is_some_and(|crowd| !crowd.overcrowded(&self.members, dead))
     }
 
     pub(crate) fn clear(&mut self) {

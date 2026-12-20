@@ -6,7 +6,6 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player::HiddenPlayer;
 use mcrs_minecraft_engine_player::PlayerSignal;
-use mcrs_minecraft_motion_state::CORPSE_REMOVAL_TICKS;
 use mcrs_minecraft_replication::MobSignal;
 
 pub(crate) fn hide_dead_players(
@@ -15,7 +14,7 @@ pub(crate) fn hide_dead_players(
     mut commands: Commands,
 ) {
     for (player, dying) in &players {
-        if dying.state().death_time >= CORPSE_REMOVAL_TICKS {
+        if dying.state().corpse_removed() {
             signals.write(PlayerSignal::new(player, MobSignal::Removed));
             commands.entity(player).insert(HiddenPlayer);
         }

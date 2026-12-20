@@ -5,6 +5,8 @@ use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_world::floor_block;
 
+use crate::bucket_sort::bucket_sort;
+
 const BUCKET: i32 = 1;
 pub(crate) const BUCKETS: usize = (TILE_WIDTH.get() / BUCKET.unsigned_abs()) as usize;
 
@@ -21,34 +23,13 @@ pub(crate) static NO_BODIES: TileBodies = TileBodies {
 
 impl TileBodies {
     pub fn fill(&mut self, tile: TileKey, bodies: &[GridRow]) -> f32 {
-        self.starts.clear();
-        self.starts.resize(BUCKETS * BUCKETS + 1, 0);
-        for body in bodies {
-            if let Some(count) = self.starts.get_mut(bucket(tile, body.position)) {
-                *count += 1;
-            }
-        }
-        let mut total = 0;
-        for start in &mut self.starts {
-            let count = *start;
-            *start = total;
-            total += count;
-        }
-        self.rows.clear();
-        self.rows.extend_from_slice(bodies);
-        for body in bodies {
-            let Some(cursor) = self.starts.get_mut(bucket(tile, body.position)) else {
-                continue;
-            };
-            if let Some(slot) = self.rows.get_mut(*cursor) {
-                *slot = *body;
-            }
-            *cursor += 1;
-        }
-        self.starts.rotate_right(1);
-        if let Some(first) = self.starts.first_mut() {
-            *first = 0;
-        }
+        bucket_sort(
+            bodies,
+            bodies.iter().map(|body| bucket(tile, body.position)),
+            BUCKETS * BUCKETS,
+            &mut self.rows,
+            &mut self.starts,
+        );
         for cell in self.starts.windows(2) {
             if let [start, end] = *cell
                 && end > start.saturating_add(1)

@@ -6,7 +6,7 @@ use mcrs_minecraft_entity_key::WriterKey;
 
 use crate::crowd_count::CrowdCount;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct DamageRequest {
     pub target: HitTarget,

@@ -1,4 +1,3 @@
-use bevy_ecs::query::Has;
 use bevy_ecs::query::With;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
@@ -21,7 +20,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 
 use crate::Body;
 use crate::Gait;
-use crate::living_flags::living_flags;
+use crate::living_flags::{liveness, living_flags};
 
 const BATCHES_PER_THREAD: usize = 4;
 
@@ -47,7 +46,7 @@ pub(crate) fn rebuild_body_grid(
             &MotionKind,
             &MotionId,
             Option<&Attributes>,
-            Has<Dying>,
+            Option<&Dying>,
         ),
         With<Gait>,
     >,
@@ -62,7 +61,7 @@ pub(crate) fn rebuild_body_grid(
             let scale = attributes
                 .and_then(|attributes| attributes.instances().value(Attribute::Scale))
                 .unwrap_or(Attribute::Scale.definition().default);
-            let flags = living_flags(dying);
+            let flags = living_flags(liveness(dying));
             let row = grid_row(
                 *key,
                 body.state(),

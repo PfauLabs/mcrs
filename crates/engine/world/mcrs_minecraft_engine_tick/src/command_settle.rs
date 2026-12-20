@@ -5,7 +5,6 @@ pub struct CommandSettle;
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SettleSet {
-    Health,
     Hits,
     Report,
     Body,

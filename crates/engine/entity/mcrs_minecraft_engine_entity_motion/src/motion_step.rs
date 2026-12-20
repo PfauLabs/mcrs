@@ -39,10 +39,10 @@ use mcrs_minecraft_collision_world::SectionLookup;
 use mcrs_minecraft_collision_world::SectionMasks;
 use mcrs_minecraft_collision_world::WorldBorder;
 use mcrs_minecraft_collision_world::block_at;
-use mcrs_minecraft_engine_damage::CrowdMember;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HurtTimers;
 use mcrs_minecraft_engine_damage::Seat;
+use mcrs_minecraft_engine_damage::{CrowdCounts, CrowdMember};
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
@@ -68,7 +68,6 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::ClientEntity;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::CORPSE_REMOVAL_TICKS;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
@@ -81,7 +80,6 @@ use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
 
 use crate::Body;
-use crate::CrowdCandidate;
 use crate::CrowdCandidates;
 use crate::Expired;
 use crate::Expiry;
@@ -94,9 +92,9 @@ use crate::Rest;
 use crate::StirredTiles;
 use crate::Travel;
 use crate::crowd_candidates::CrowdList;
-use crate::living_flags::living_flags;
+use crate::living_flags::{liveness, living_flags};
 use crate::motion_collection::MoverQueues;
-use crate::pass_queue::QueueWriter;
+use crate::pass_queue::PassQueue;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Crowding {
@@ -226,6 +224,7 @@ impl BlockPass for ServerPass<'_, '_, '_, '_, '_> {
                     step(stepped, body, age, pass, scratch, actions);
                 },
             );
+        self.parts.recount();
     }
 }
 
@@ -259,12 +258,13 @@ impl BlockPass for ViewerPass<'_, '_, '_, '_, '_> {
                     step(stepped, body, &mut steps, pass, scratch, actions);
                 },
             );
+        self.parts.recount();
     }
 }
 
 impl PassParts<'_, '_> {
     fn input<'a, W>(
-        &'a mut self,
+        &'a self,
         world: &'a W,
         tables: &'a Tables,
         side: Side,
@@ -287,11 +287,17 @@ impl PassParts<'_, '_> {
             crowding,
             stirred,
             grid,
-            movers: movers.0.writer(),
-            crowds: crowds.writer(),
-            expired: expired.queues.writer(),
+            movers: &movers.0,
+            crowds: crowds.queues(),
+            expired: &expired.queues,
         };
         (pass, &**buffers)
+    }
+
+    fn recount(&mut self) {
+        self.movers.0.recount();
+        self.crowds.recount();
+        self.expired.queues.recount();
     }
 }
 
@@ -303,9 +309,9 @@ struct PassInput<'a, W> {
     crowding: &'a Crowding,
     stirred: &'a StirredTiles,
     grid: &'a BodyGrid,
-    movers: QueueWriter<'a, Vec<Entity>>,
-    crowds: QueueWriter<'a, CrowdList>,
-    expired: QueueWriter<'a, Vec<Expiry>>,
+    movers: &'a PassQueue<Vec<Entity>>,
+    crowds: &'a PassQueue<CrowdList>,
+    expired: &'a PassQueue<Vec<Expiry>>,
 }
 
 impl<W> PassInput<'_, W> {
@@ -324,7 +330,8 @@ struct Stepping<'a> {
     key: EntityUuid,
     head_yaw_limit: Option<f32>,
     kind: &'a MotionRow,
-    death_time: Option<u8>,
+    dying: Option<&'a Dying>,
+    liveness: Liveness,
     own: Option<GridRow>,
     start: BodyState,
     looked: [u32; 3],
@@ -394,11 +401,11 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
         MotionAttributes::of(attributes.instances())
     });
     let looked = rotations(orientation.state());
-    let death_time = dying.map(|dying| dying.state().death_time);
-    let flags = living_flags(death_time.is_some());
-    let steering = steering.filter(|_| death_time.is_none());
+    let liveness = liveness(dying);
+    let flags = living_flags(liveness);
+    let steering = steering.filter(|_| liveness == Liveness::Alive);
     let counting =
-        death_time.is_some() || timers.is_some_and(|timers| timers.state().is_counting());
+        liveness == Liveness::Dying || timers.is_some_and(|timers| timers.state().is_counting());
     if let Some(steering) = steering {
         let wanted = steering.wanted;
         let orientation = orientation.step();
@@ -418,7 +425,8 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
         key,
         head_yaw_limit,
         kind: &kind.0,
-        death_time,
+        dying,
+        liveness,
         own: id.map(|id| grid_row(key, &start, path, &kind.0, attributes.scale, id.0, flags)),
         start,
         looked,
@@ -614,11 +622,6 @@ fn simulate<W: CollisionWorld, A: DerefMut<Target = Age>>(
         .own
         .and_then(|own| Some((own, push(pass, at, &own, lent, scratch)?)));
     let view = View::new(cache, pass.grid, pass.tables);
-    let liveness = if at.death_time.is_some() {
-        Liveness::Dying
-    } else {
-        Liveness::Alive
-    };
     let moving = Moving {
         key: at.key,
         kind: at.kind,
@@ -636,7 +639,7 @@ fn simulate<W: CollisionWorld, A: DerefMut<Target = Age>>(
             effects: MotionEffects::default(),
             travel: at.travel,
             walks_on_powder_snow: false,
-            liveness,
+            liveness: at.liveness,
         }),
     };
     let kernel = tick_entity(view, pass.side, moving, at.wake, actions, scratch);
@@ -657,15 +660,13 @@ fn simulate<W: CollisionWorld, A: DerefMut<Target = Age>>(
                     Seat::Free
                 },
             });
+        let counts = CrowdCounts {
+            candidates: crowd.candidates,
+            free: crowd.free_candidates,
+        };
         let position = lent.body.position;
-        let candidate = CrowdCandidate::new(
-            at.entity,
-            own.key,
-            position,
-            crowd.candidates,
-            crowd.free_candidates,
-        );
-        pass.crowds.scope(|list| list.push(candidate, members));
+        pass.crowds
+            .scope(|list| list.push(at.entity, own.key, position, counts, members));
     }
     let body = *lent.body;
     let changed = !same_bits(&at.start, &body) || turned(at, lent.orientation.state());
@@ -720,14 +721,12 @@ fn push<W>(
     if pushed.pushed || crowded {
         *lent.rest = RestState::Awake;
     }
-    let alive = at.death_time.is_none();
+    let alive = at.liveness == Liveness::Alive;
     (pushed.crowd_damage && pass.crowding.damage_type.is_some() && alive).then_some(pushed)
 }
 
 fn removed(at: &Stepping<'_>) -> Option<Expiry> {
-    let died = at
-        .death_time
-        .is_some_and(|ticks| ticks >= CORPSE_REMOVAL_TICKS);
+    let died = at.dying.is_some_and(|dying| dying.state().corpse_removed());
     died.then_some(Expiry {
         entity: at.entity,
         key: at.key,

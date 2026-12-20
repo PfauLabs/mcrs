@@ -1,13 +1,15 @@
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_entity_key::TileKey;
 
+use crate::bucket_sort::bucket_sort;
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TileRows {
     rows: Vec<GridRow>,
     tiles: Vec<usize>,
     missed: Vec<GridRow>,
     sorted: Vec<GridRow>,
-    ends: Vec<usize>,
+    starts: Vec<usize>,
 }
 
 impl TileRows {
@@ -33,41 +35,18 @@ impl TileRows {
             rows,
             tiles,
             sorted,
-            ends,
+            starts,
             ..
         } = self;
-        ends.clear();
-        let tile_count = tiles.iter().max().map_or(0, |last| last.saturating_add(1));
-        ends.resize(tile_count, 0);
-        for &tile in &*tiles {
-            if let Some(end) = ends.get_mut(tile) {
-                *end += 1;
-            }
-        }
-        let mut start = 0;
-        for end in &mut *ends {
-            let count = *end;
-            *end = start;
-            start += count;
-        }
-        sorted.clear();
-        sorted.extend_from_slice(rows);
-        for (&tile, row) in tiles.iter().zip(&*rows) {
-            let Some(end) = ends.get_mut(tile) else {
-                continue;
-            };
-            if let Some(slot) = sorted.get_mut(*end) {
-                *slot = *row;
-            }
-            *end += 1;
-        }
+        let count = tiles.iter().max().map_or(0, |last| last.saturating_add(1));
+        bucket_sort(rows, tiles.iter().copied(), count, sorted, starts);
     }
 
     pub(crate) fn rows_of(&self, tile: usize) -> &[GridRow] {
-        let start = tile.checked_sub(1).and_then(|before| self.ends.get(before));
-        let end = self.ends.get(tile);
-        match (start.copied().unwrap_or_default(), end) {
-            (start, Some(&end)) => self.sorted.get(start..end).unwrap_or_default(),
+        let start = self.starts.get(tile);
+        let end = tile.checked_add(1).and_then(|next| self.starts.get(next));
+        match (start, end) {
+            (Some(&start), Some(&end)) => self.sorted.get(start..end).unwrap_or_default(),
             _ => &[],
         }
     }
@@ -77,6 +56,6 @@ impl TileRows {
         self.tiles.clear();
         self.missed.clear();
         self.sorted.clear();
-        self.ends.clear();
+        self.starts.clear();
     }
 }

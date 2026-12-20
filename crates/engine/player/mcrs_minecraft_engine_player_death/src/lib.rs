@@ -6,7 +6,6 @@ mod death_message;
 mod hide_dead_players;
 mod player_death_plugin;
 mod player_death_set;
-mod player_invulnerability;
 mod respawn_players;
 mod send_health;
 mod send_kill;

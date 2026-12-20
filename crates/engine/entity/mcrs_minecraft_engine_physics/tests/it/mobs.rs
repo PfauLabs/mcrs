@@ -47,7 +47,7 @@ use mcrs_minecraft_motion_state::WantedRotation;
 fn pig(scene: &mut TestScene, id: u64, position: DVec3) -> Entity {
     let row = mob_row(&EntityTypeData::PIG);
     let key = EntityUuid::from_u128(u128::from(id));
-    let health = mob_health(&EntityTypeData::PIG);
+    let health = mob_health(&EntityTypeData::PIG).health;
     scene.spawn_with_health(EntityId(id), key, mob_body(position), row, health)
 }
 

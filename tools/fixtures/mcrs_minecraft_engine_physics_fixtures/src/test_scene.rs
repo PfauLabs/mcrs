@@ -15,10 +15,9 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
-use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_damage::{Dying, InitialHealth, spawn_health};
+use mcrs_minecraft_engine_damage::{Dying, InitialHealth, spawn_health_now};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
@@ -245,7 +244,13 @@ impl TestScene {
         start: BodyStart,
         motion: MotionRow,
     ) -> Entity {
-        self.spawn_with_health(id, key, start, motion, mob_health(&EntityTypeData::PIG))
+        self.spawn_with_health(
+            id,
+            key,
+            start,
+            motion,
+            mob_health(&EntityTypeData::PIG).health,
+        )
     }
 
     pub fn spawn_with_health(
@@ -254,7 +259,7 @@ impl TestScene {
         key: EntityUuid,
         start: BodyStart,
         motion: MotionRow,
-        health: HealthState,
+        health: f32,
     ) -> Entity {
         let world = self.app.world_mut();
         let living = start.gait.is_some();
@@ -276,11 +281,11 @@ impl TestScene {
         spawned.insert((MotionKind(motion), MotionId(id), Age::new(0)));
         spawn_server_body(spawned.reborrow(), key, kind.entity_type, start);
         spawned.insert(mob);
-        if living {
-            spawn_health(spawned.reborrow(), InitialHealth::new(health.health));
-        }
         let entity = spawned.id();
         world.flush();
+        if living {
+            spawn_health_now(&mut world.entity_mut(entity), InitialHealth::new(health));
+        }
         entity
     }
 
@@ -501,7 +506,13 @@ impl TestScene {
                 let id = EntityId(u64::from(index));
                 (
                     index,
-                    self.spawn_with_health(id, key, mob_body(position), row, mob_health(kind)),
+                    self.spawn_with_health(
+                        id,
+                        key,
+                        mob_body(position),
+                        row,
+                        mob_health(kind).health,
+                    ),
                 )
             })
             .collect();

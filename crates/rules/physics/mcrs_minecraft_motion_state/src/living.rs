@@ -1,4 +1,3 @@
-pub const CORPSE_REMOVAL_TICKS: u8 = 20;
 use crate::OrientationState;
 
 const INPUT_DECAY: f32 = 0.98;

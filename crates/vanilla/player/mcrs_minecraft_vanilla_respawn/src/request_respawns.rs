@@ -1,6 +1,8 @@
+use alloc::vec::Vec;
+use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::query::With;
-use bevy_ecs::system::{Commands, Query};
+use bevy_ecs::system::{Commands, Local, Query};
 use mcrs_minecraft_engine_damage::{Health, RespawnRequest};
 use mcrs_minecraft_engine_entity::Player;
 
@@ -14,8 +16,13 @@ pub(crate) fn request_respawns(
     site: SpawnSite,
     mut requests: MessageWriter<RespawnRequest>,
     mut placements: Commands,
+    mut requested: Local<Vec<Entity>>,
 ) {
+    requested.clear();
     for command in commands.read() {
+        if requested.contains(&command.player) {
+            continue;
+        }
         let Ok(health) = players.get(command.player) else {
             continue;
         };
@@ -34,6 +41,7 @@ pub(crate) fn request_respawns(
                 .entity(command.player)
                 .try_insert(PendingSpawnSearch);
         }
+        requested.push(command.player);
         requests.write(RespawnRequest {
             player: command.player,
             dimension: respawn.dimension,

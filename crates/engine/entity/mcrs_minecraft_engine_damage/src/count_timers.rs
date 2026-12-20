@@ -32,21 +32,6 @@ pub(crate) fn count_timers(
     });
 }
 
-pub(crate) fn tick_player_cooldown(
-    mut work: ResMut<TimerWork>,
-    mut players: Query<&mut HurtTimers>,
-) {
-    let mut iter = players.iter_many_mut(work.players().entities());
-    while let Some(next) = iter.fetch_next() {
-        let Ok(mut timers) = next else {
-            continue;
-        };
-        let mut next = *timers.state();
-        next.decrease_damage_cooldown();
-        timers.set_if_neq(HurtTimers::new(next));
-    }
-}
-
 pub(crate) fn count_player_timers(
     mut work: ResMut<TimerWork>,
     mut players: Query<(&mut HurtTimers, Option<&mut Dying>)>,
@@ -56,6 +41,7 @@ pub(crate) fn count_player_timers(
             return false;
         };
         let mut next = *timers.state();
+        next.decrease_damage_cooldown();
         next.decrease_hurt_time();
         timers.set_if_neq(HurtTimers::new(next));
         advance(dying) || next.is_counting()

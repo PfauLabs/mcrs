@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use bevy_ecs::entity::Entity;
+use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
@@ -8,6 +9,7 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_channel::ToDim;
+use mcrs_minecraft_engine_damage::RespawnRequest;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuParts, Menus};
@@ -382,6 +384,52 @@ fn a_dying_player_drops_what_the_rules_select() {
             case.name
         );
     }
+}
+
+#[test]
+fn two_respawn_packets_of_one_tick_respawn_once_and_drop_the_cursor_once() {
+    let case = CASES
+        .iter()
+        .find(|case| matches!(case.before_removal, Some(Exit::Respawn)))
+        .unwrap();
+    let (mut server, anchor, _) = start(case);
+    pick_up(&mut server, anchor, MENU_SLOT_OF_MAIN_3);
+    server.queue(
+        anchor,
+        &ServerboundChatCommand {
+            command: Bounded("kill @s"),
+        },
+    );
+    server.ticks(anchor, 2);
+    for _ in 0..2 {
+        server.queue(
+            anchor,
+            &ServerboundClientCommand {
+                action: ClientCommandAction::PerformRespawn,
+            },
+        );
+    }
+    let mut cursor = server
+        .world()
+        .resource::<Messages<RespawnRequest>>()
+        .get_cursor_current();
+    let mut requests = 0;
+    let mut respawns = 0;
+    for _ in 0..2 {
+        respawns += server
+            .ticks(anchor, 1)
+            .iter()
+            .filter(|packet| matches!(packet, PacketPayload::Respawn(_)))
+            .count();
+        requests += cursor
+            .read(server.world().resource::<Messages<RespawnRequest>>())
+            .count();
+    }
+    assert_eq!(
+        (requests, respawns, dropped(server.world())),
+        (1, 1, sorted(case.dropped_at_removal)),
+        "one request and one respawn, and the cursor stack drops once"
+    );
 }
 
 const MENU_CASES: [Case; 2] = [

@@ -27,7 +27,7 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
-use mcrs_minecraft_engine_damage::spawn_health;
+use mcrs_minecraft_engine_damage::spawn_health_now;
 use mcrs_minecraft_engine_entity_motion::BlockPass;
 use mcrs_minecraft_engine_entity_motion::BlockSource;
 use mcrs_minecraft_engine_entity_motion::Body;
@@ -130,8 +130,8 @@ fn spawn_mob(app: &mut App, index: u32, start: BodyStart) -> Entity {
         EntityType::Zombie,
         start,
     );
-    spawn_health(world.commands().entity(entity), InitialHealth::new(20.0));
     world.flush();
+    spawn_health_now(&mut world.entity_mut(entity), InitialHealth::new(20.0));
     entity
 }
 

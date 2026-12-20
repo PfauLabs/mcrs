@@ -488,11 +488,6 @@
     },
     {
       "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_body_grid::tile_bodies::TileBodies::fill",
-      "fingerprint": "c106fbe017a77490"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
       "key": "mcrs_minecraft_chat_message::normalize::normalize",
       "fingerprint": "3dd096a4d3e1f39b"
     },

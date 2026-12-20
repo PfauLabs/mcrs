@@ -1,3 +1,5 @@
+use core::ops::Range;
+
 use mcrs_minecraft_entity_key::EntityUuid;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -12,28 +14,31 @@ pub struct CrowdMember {
     pub seat: Seat,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CrowdCounts {
+    pub candidates: u32,
+    pub free: u32,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Crowd<'a> {
     pub members: &'a [CrowdMember],
-    pub candidates: u32,
-    pub free: u32,
+    pub counts: CrowdCounts,
     pub limit: i64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct CrowdCount {
-    pub(crate) start: usize,
-    pub(crate) end: usize,
-    pub(crate) candidates: u32,
-    pub(crate) free: u32,
+    pub(crate) members: Range<usize>,
+    pub(crate) counts: CrowdCounts,
     pub(crate) limit: i64,
 }
 
 impl CrowdCount {
     pub(crate) fn overcrowded(&self, members: &[CrowdMember], dead: &[EntityUuid]) -> bool {
-        let mut count = i64::from(self.candidates);
-        let mut free = i64::from(self.free);
-        let listed = members.get(self.start..self.end).unwrap_or_default();
+        let mut count = i64::from(self.counts.candidates);
+        let mut free = i64::from(self.counts.free);
+        let listed = members.get(self.members.clone()).unwrap_or_default();
         for member in listed {
             if dead.binary_search(&member.key).is_ok() {
                 count -= 1;

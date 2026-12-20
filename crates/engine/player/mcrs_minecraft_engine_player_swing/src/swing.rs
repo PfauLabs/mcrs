@@ -12,7 +12,6 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_motion_state::CORPSE_REMOVAL_TICKS;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_replication::SwingRecipients;
@@ -145,11 +144,7 @@ fn player_can_swing(
             let spectator = mode.is_some_and(|mode| mode.0 == GameMode::Spectator);
             !spectator && dying.is_none()
         }
-        SwingEligibility::CommandTarget => {
-            let corpse_removed =
-                dying.is_some_and(|dying| dying.death_time >= CORPSE_REMOVAL_TICKS);
-            !corpse_removed
-        }
+        SwingEligibility::CommandTarget => !dying.is_some_and(DyingState::corpse_removed),
     }
 }
 

@@ -42,8 +42,7 @@ pub(crate) fn hit_crowds(
         }
         let crowd = Crowd {
             members: crowds.members(candidate),
-            candidates: candidate.candidates,
-            free: candidate.free,
+            counts: candidate.counts,
             limit,
         };
         let target = HitTarget {

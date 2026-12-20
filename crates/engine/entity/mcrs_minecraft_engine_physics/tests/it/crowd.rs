@@ -11,7 +11,6 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use glam::DVec3;
 use mcrs_minecraft_damage::DamageSource;
-use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_damage::Damaged;
@@ -179,7 +178,7 @@ fn add_pig(scene: &mut TestScene, index: u32, position: DVec3, health: f32) -> E
         EntityUuid::from_u128(u128::from(index)),
         BodyStart::living(body),
         motion,
-        HealthState::new(health),
+        health,
     )
 }
 

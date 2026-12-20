@@ -19,14 +19,16 @@ use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_damage::CommandHits;
 use mcrs_minecraft_engine_damage::Crowd;
+use mcrs_minecraft_engine_damage::CrowdCounts;
 use mcrs_minecraft_engine_damage::CrowdMember;
 use mcrs_minecraft_engine_damage::DamagePlugin;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_damage::Damaged;
+use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
-use mcrs_minecraft_engine_damage::spawn_health;
+use mcrs_minecraft_engine_damage::spawn_health_now;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -89,8 +91,7 @@ pub(crate) fn with_health(app: &mut App, entity: Entity, health: f32) {
 
 pub(crate) fn with_initial_health(app: &mut App, entity: Entity, initial: InitialHealth) {
     let world = app.world_mut();
-    spawn_health(world.commands().entity(entity), initial);
-    world.flush();
+    spawn_health_now(&mut world.entity_mut(entity), initial);
 }
 
 #[derive(Clone, Debug)]
@@ -105,8 +106,7 @@ pub(crate) struct Request {
 #[derive(Clone, Debug)]
 pub(crate) struct CrowdHit {
     pub(crate) members: Vec<CrowdMember>,
-    pub(crate) candidates: u32,
-    pub(crate) free: u32,
+    pub(crate) counts: CrowdCounts,
     pub(crate) limit: i64,
 }
 
@@ -145,8 +145,7 @@ fn push_to(pending: &mut PendingHits, places: &Places, request: &Request) {
     };
     let crowd = request.crowd.as_ref().map(|crowd| Crowd {
         members: &crowd.members,
-        candidates: crowd.candidates,
-        free: crowd.free,
+        counts: crowd.counts,
         limit: crowd.limit,
     });
     pending.push(target, request.writer, 0, request.hit, crowd);
@@ -181,6 +180,12 @@ pub(crate) fn push_in_pass(app: &mut App, request: Request) {
 
 pub(crate) fn tick(app: &mut App) {
     app.world_mut().run_schedule(FixedUpdate);
+}
+
+pub(crate) fn health(app: &App, entity: Entity) -> Option<f32> {
+    app.world()
+        .get::<Health>(entity)
+        .map(|health| health.state().health)
 }
 
 pub(crate) fn uuid(app: &App, entity: Entity) -> EntityUuid {

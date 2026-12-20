@@ -7,7 +7,9 @@ use mcrs_minecraft_engine_damage::{
     Died, Dying, Health, HealthRequest, HealthWrite, HurtTimers, InitialHealth, PendingHits,
 };
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_tick::{CommandSettle, GameTickSystems};
+use mcrs_minecraft_engine_tick::{
+    CommandSettle, GamePause, GameTickSystems, PaceEdit, TickPace, game_tick_runs,
+};
 use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 
 use crate::scene;
@@ -94,28 +96,50 @@ fn a_spawn_with_a_running_timer_or_a_death_time_enters_the_work_list() {
     );
 }
 
+#[derive(Clone, Copy, Debug)]
+enum Halt {
+    Frozen,
+    Paused,
+}
+
 #[test]
-fn a_player_counts_in_a_frozen_tick_and_a_mob_does_not() {
-    let mut app = scene::app(Executor::Single);
-    app.configure_sets(FixedUpdate, GameTickSystems.run_if(|| false));
-    let mob = scene::living(&mut app, 1, 10.0);
-    let player = app
-        .world_mut()
-        .spawn((Player, EntityUuid::from_u128(2), Transform::default()))
-        .id();
-    scene::with_health(&mut app, player, 10.0);
-    let writer = WriterKey::Command { sequence: 0 };
-    for target in [mob, player] {
-        scene::push(&mut app, scene::request(target, 100.0, 0, writer));
+fn a_frozen_tick_counts_only_a_player_and_a_paused_game_counts_no_one() {
+    for (halt, player_counters) in [
+        (Halt::Frozen, (7, 17, Some(3))),
+        (Halt::Paused, (10, 20, Some(0))),
+    ] {
+        let mut app = scene::app(Executor::Single);
+        app.configure_sets(FixedUpdate, GameTickSystems.run_if(game_tick_runs));
+        match halt {
+            Halt::Frozen => {
+                let mut pace = TickPace::new(20);
+                pace.edit(PaceEdit::Freeze);
+                pace.begin_tick();
+                app.insert_resource(pace);
+            }
+            Halt::Paused => {
+                app.insert_resource(GamePause::Paused);
+            }
+        }
+        let mob = scene::living(&mut app, 1, 10.0);
+        let player = app
+            .world_mut()
+            .spawn((Player, EntityUuid::from_u128(2), Transform::default()))
+            .id();
+        scene::with_health(&mut app, player, 10.0);
+        let writer = WriterKey::Command { sequence: 0 };
+        for target in [mob, player] {
+            scene::push(&mut app, scene::request(target, 100.0, 0, writer));
+        }
+        for _ in 0..3 {
+            scene::tick(&mut app);
+        }
+        assert_eq!(
+            [counters(&app, mob), counters(&app, player)],
+            [(10, 20, Some(0)), player_counters],
+            "{halt:?}: a mob never counts, a player counts only in a frozen tick"
+        );
     }
-    for _ in 0..3 {
-        scene::tick(&mut app);
-    }
-    assert_eq!(
-        [counters(&app, mob), counters(&app, player)],
-        [(10, 20, Some(0)), (7, 17, Some(3))],
-        "the frozen game stops the counters of a mob and not those of a player"
-    );
 }
 
 #[test]
@@ -130,11 +154,11 @@ fn an_entity_without_motion_state_takes_hits_and_dies_at_the_position_of_the_hit
     let writer = WriterKey::Command { sequence: 0 };
     scene::push(&mut app, scene::request(player, 4.0, 0, writer));
     scene::tick(&mut app);
-    let health = app
-        .world()
-        .get::<Health>(player)
-        .map(|health| health.state().health);
-    assert_eq!(health, Some(16.0), "a hit of 4 lowers 20 health to 16");
+    assert_eq!(
+        scene::health(&app, player),
+        Some(16.0),
+        "a hit of 4 lowers 20 health to 16"
+    );
     for _ in 0..10 {
         scene::tick(&mut app);
     }
@@ -216,16 +240,14 @@ fn the_settle_of_a_command_applies_the_hits_of_commands_and_keeps_the_others() {
         .map(|request| request.target.entity)
         .collect();
     scene::tick(&mut app);
-    let health = |entity| {
-        app.world()
-            .get::<Health>(entity)
-            .expect("a living entity")
-            .state()
-            .health
-    };
     assert_eq!(
-        (settled, waiting, health(struck), health(commanded)),
-        (vec![commanded], vec![struck], 9.0, 9.0),
+        (
+            settled,
+            waiting,
+            scene::health(&app, struck),
+            scene::health(&app, commanded)
+        ),
+        (vec![commanded], vec![struck], Some(9.0), Some(9.0)),
         "the settle applies only the hit of the command, and the tick applies the other hit"
     );
 }
@@ -240,7 +262,7 @@ fn the_requests_of_one_target_in_one_run_end_in_one_dying_state() {
                 HealthWrite::Set { health: 0.0 },
                 HealthWrite::Reset { max_health: 20.0 },
             ],
-            (20.0, false),
+            (Some(20.0), false),
         ),
         (
             "reset then set to zero on a dying target",
@@ -249,7 +271,7 @@ fn the_requests_of_one_target_in_one_run_end_in_one_dying_state() {
                 HealthWrite::Reset { max_health: 20.0 },
                 HealthWrite::Set { health: 0.0 },
             ],
-            (0.0, true),
+            (Some(0.0), true),
         ),
     ] {
         let mut app = scene::app(Executor::Single);
@@ -261,14 +283,9 @@ fn the_requests_of_one_target_in_one_run_end_in_one_dying_state() {
             });
         }
         scene::tick(&mut app);
-        let world = app.world();
         let seen = (
-            world
-                .get::<Health>(entity)
-                .expect("a living entity")
-                .state()
-                .health,
-            world.get::<Dying>(entity).is_some(),
+            scene::health(&app, entity),
+            app.world().get::<Dying>(entity).is_some(),
         );
         assert_eq!(seen, expected, "{case}");
     }
@@ -293,5 +310,39 @@ fn an_entity_queued_again_while_it_counts_counts_once_per_tick() {
         (counters(&app, first), counters(&app, second)),
         ((7, 17, None), (4, 14, None)),
         "a second hit inside the cooldown keeps one decrement for each tick"
+    );
+}
+
+#[test]
+fn a_spawn_with_health_ends_the_dying_state_of_an_earlier_spawn() {
+    let mut app = scene::app(Executor::Single);
+    let entity = scene::living(&mut app, 1, 0.0);
+    scene::with_health(&mut app, entity, 10.0);
+    assert!(
+        !app.world().entity(entity).contains::<Dying>(),
+        "the dying state follows the health of the latest spawn"
+    );
+}
+
+#[test]
+fn a_reset_and_a_lethal_set_in_one_batch_start_a_fresh_death() {
+    let mut app = scene::app(Executor::Single);
+    let entity = scene::living(&mut app, 1, 10.0);
+    scene::with_initial_health(
+        &mut app,
+        entity,
+        InitialHealth {
+            death_time: 5,
+            ..InitialHealth::new(0.0)
+        },
+    );
+    let world = app.world_mut();
+    world.write_message(HealthRequest::reset(entity, 20.0));
+    world.write_message(HealthRequest::set(entity, 0.0));
+    scene::tick(&mut app);
+    assert_eq!(
+        counters(&app, entity),
+        (0, 0, Some(1)),
+        "the reset drops the old death time, and the new death counts its first tick"
     );
 }

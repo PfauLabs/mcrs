@@ -159,15 +159,15 @@ sweep hit names its primary hit. `apply_hits` applies the primary hit first. Whe
 sweep hits of a rejected primary hit.
 
 Each of the three counters has one function: the decrease of `damage_cooldown`, the decrease of
-`hurt_time`, and the advance of `death_time`. Three systems of the damage plugin call them.
+`hurt_time`, and the advance of `death_time`. Two systems of the damage plugin call them.
 
 - `count_timers` counts for an entity that is not a player. It runs in `DamageSet::Count`, after
   `DamageSet::PacketReport` and before the AI and the motion pass. It is the base entity tick of
   that entity (DMG-HIT-006, DMG-DTH-003). It skips an entity with `MotionHold`.
-- A player counts in two places of each server tick (DMG-PLR-002). `tick_player_cooldown`
-  decreases its `damage_cooldown` in `DamageSet::PlayerCooldown`, after `DamageSet::Report`.
-  `count_player_timers` then decreases its `hurt_time` and advances its `death_time` in
-  `DamageSet::PlayerCount`. Both sets are in `TickSet::WorldWrite`.
+- A player counts in two parts of each server tick in the game (DMG-PLR-002). No system of the
+  engine runs between the two parts, so one system does both. `count_player_timers` decreases the
+  `damage_cooldown`, then decreases the `hurt_time` and advances the `death_time`. It runs in
+  `DamageSet::PlayerCount`, after `DamageSet::Report`, in `TickSet::WorldWrite`.
 - `DamageSet::Requests` follows `DamageSet::PlayerCount`. There `apply_health_requests` applies the
   reset of a respawn.
 
@@ -177,9 +177,12 @@ on `HurtTimers` add an entity to the list. The list stays sorted and without dup
 ticks. Before they count, the count systems sort only the entries added since the last count and
 merge them into the list.
 
-In a frozen game, a player counts in both places, because the two player sets are outside
-`GameTickSystems`. An entity that does not tick keeps its counters, because `DamageSet::Count` is
-inside `GameTickSystems` (CMD-TICK-012). RFD 58 states the systems and their sets.
+Two gates stop the counters. `tick_runs_normally` is the gate of the tick command: it is false in
+a frozen tick. `GameTickSystems` is the gate of the pause of an integrated server. In a frozen
+tick, a player counts in both places, because the two player sets have no freeze gate. An entity
+that does not tick keeps its counters, because `DamageSet::Count` has the freeze gate
+(CMD-TICK-012). All three count sets are in `GameTickSystems`, so no entity counts while the game
+is paused. RFD 58 states the systems and their sets.
 
 Rules:
 
@@ -188,7 +191,7 @@ Rules:
   before the motion pass. A hit of the pass applies in `Apply`, in the same tick.
 - A hit of a command applies in the run of `CommandSettle` after that command, before the next
   command (DMG-ORD-004). A command writes its hit to `CommandHits`, its own hit list, and that run
-  applies only this list. The run starts only when a command queued a hit or a health request.
+  applies only this list. The run starts when the outbox of a command had an effect, and it names no damage type.
 - The handlers of the client packets run in the order of PHY-ORD-018. A handler of one packet kind
   must not run for all packets of that kind before the packets of another kind.
 - Every hit source writes a request to a hit list. A command writes to `CommandHits`. Each other

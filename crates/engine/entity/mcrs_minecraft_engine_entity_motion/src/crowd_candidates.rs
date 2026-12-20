@@ -1,50 +1,28 @@
 use core::fmt;
+use core::ops::Range;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use glam::DVec3;
-use mcrs_minecraft_engine_damage::CrowdMember;
+use mcrs_minecraft_engine_damage::{CrowdCounts, CrowdMember};
 use mcrs_minecraft_entity_key::EntityUuid;
 
 use crate::pass_queue::PassQueue;
 use crate::pass_queue::QueueList;
-use crate::pass_queue::QueueWriter;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct CrowdCandidate {
     pub entity: Entity,
     pub key: EntityUuid,
     pub position: DVec3,
-    pub candidates: u32,
-    pub free: u32,
-    start: usize,
-    end: usize,
+    pub counts: CrowdCounts,
+    members: Range<usize>,
 }
 
 #[derive(Default)]
 pub(crate) struct CrowdList {
     entries: Vec<CrowdCandidate>,
     members: Vec<CrowdMember>,
-}
-
-impl CrowdCandidate {
-    pub(crate) fn new(
-        entity: Entity,
-        key: EntityUuid,
-        position: DVec3,
-        candidates: u32,
-        free: u32,
-    ) -> Self {
-        Self {
-            entity,
-            key,
-            position,
-            candidates,
-            free,
-            start: 0,
-            end: 0,
-        }
-    }
 }
 
 impl QueueList for CrowdList {
@@ -56,15 +34,20 @@ impl QueueList for CrowdList {
 impl CrowdList {
     pub(crate) fn push(
         &mut self,
-        candidate: CrowdCandidate,
+        entity: Entity,
+        key: EntityUuid,
+        position: DVec3,
+        counts: CrowdCounts,
         members: impl Iterator<Item = CrowdMember>,
     ) {
         let start = self.members.len();
         self.members.extend(members);
         self.entries.push(CrowdCandidate {
-            start,
-            end: self.members.len(),
-            ..candidate
+            entity,
+            key,
+            position,
+            counts,
+            members: start..self.members.len(),
         });
     }
 }
@@ -85,12 +68,16 @@ impl CrowdCandidates {
     #[must_use]
     pub fn members(&self, candidate: &CrowdCandidate) -> &[CrowdMember] {
         self.members
-            .get(candidate.start..candidate.end)
+            .get(candidate.members.clone())
             .unwrap_or_default()
     }
 
-    pub(crate) fn writer(&mut self) -> QueueWriter<'_, CrowdList> {
-        self.queues.writer()
+    pub(crate) fn queues(&self) -> &PassQueue<CrowdList> {
+        &self.queues
+    }
+
+    pub(crate) fn recount(&mut self) {
+        self.queues.recount();
     }
 
     pub(crate) fn is_queued(&self) -> bool {
@@ -109,8 +96,7 @@ impl CrowdCandidates {
             let base = members.len();
             members.append(&mut list.members);
             sorted.extend(list.entries.drain(..).map(|entry| CrowdCandidate {
-                start: entry.start + base,
-                end: entry.end + base,
+                members: entry.members.start + base..entry.members.end + base,
                 ..entry
             }));
         }

@@ -1,4 +1,5 @@
 use bevy_ecs::system::EntityCommands;
+use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_damage::{DyingState, HealthState, HitRecordState, HurtTimersState};
 
 use crate::health::{Dying, DyingCause, Health, HitRecord, HurtTimers};
@@ -25,26 +26,54 @@ impl InitialHealth {
     }
 }
 
-pub fn spawn_health(mut entity: EntityCommands, initial: InitialHealth) {
-    let health = HealthState {
-        health: initial.health,
-        absorption: initial.absorption,
-    };
-    let timers = HurtTimersState {
-        hurt_time: initial.hurt_time,
-        ..HurtTimersState::default()
-    };
-    entity.insert((
-        Health::new(health),
-        HurtTimers::new(timers),
-        HitRecord::new(HitRecordState::default()),
-    ));
-    if !health.has_health() {
-        entity.insert(Dying::new(
-            DyingState {
-                death_time: initial.death_time,
-            },
-            initial.dying,
-        ));
+struct HealthParts {
+    components: (Health, HurtTimers, HitRecord),
+    dying: Option<Dying>,
+}
+
+impl HealthParts {
+    fn new(initial: InitialHealth) -> Self {
+        let health = HealthState {
+            health: initial.health,
+            absorption: initial.absorption,
+        };
+        let timers = HurtTimersState {
+            hurt_time: initial.hurt_time,
+            ..HurtTimersState::default()
+        };
+        let dying = (!health.has_health()).then(|| {
+            Dying::new(
+                DyingState {
+                    death_time: initial.death_time,
+                },
+                initial.dying,
+            )
+        });
+        Self {
+            components: (
+                Health::new(health),
+                HurtTimers::new(timers),
+                HitRecord::new(HitRecordState::default()),
+            ),
+            dying,
+        }
     }
+}
+
+pub fn spawn_health(mut entity: EntityCommands, initial: InitialHealth) {
+    let parts = HealthParts::new(initial);
+    entity.insert(parts.components);
+    match parts.dying {
+        Some(dying) => entity.insert(dying),
+        None => entity.remove::<Dying>(),
+    };
+}
+
+pub fn spawn_health_now(entity: &mut EntityWorldMut, initial: InitialHealth) {
+    let parts = HealthParts::new(initial);
+    entity.insert(parts.components);
+    match parts.dying {
+        Some(dying) => entity.insert(dying),
+        None => entity.remove::<Dying>(),
+    };
 }

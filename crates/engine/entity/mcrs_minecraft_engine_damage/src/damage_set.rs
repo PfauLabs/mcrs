@@ -12,7 +12,6 @@ pub enum DamageSet {
     Filter,
     Apply,
     Report,
-    PlayerCooldown,
     PlayerCount,
     Requests,
     FrameRequests,

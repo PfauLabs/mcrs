@@ -1,6 +1,6 @@
 use bevy_app::{App, FixedUpdate};
 use bevy_ecs::entity::Entity;
-use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest};
+use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, InitialHealth, spawn_health_now};
 use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_player::PlayerSignal;
@@ -153,4 +153,22 @@ fn a_dead_saved_player_loads_dying_and_its_death_time_counts_on() {
         "the saved death time goes on counting from the value of the save"
     );
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn an_entity_that_becomes_a_player_keeps_the_health_it_has() {
+    let mut app = App::new();
+    app.add_plugins(PlayerDeathPlugin);
+    let entity = app.world_mut().spawn(Transform::default()).id();
+    let world = app.world_mut();
+    spawn_health_now(&mut world.entity_mut(entity), InitialHealth::new(7.0));
+    world.entity_mut(entity).insert(Player);
+    world.flush();
+    assert_eq!(
+        world
+            .get::<Health>(entity)
+            .map(|health| health.state().health),
+        Some(7.0),
+        "the health of a player spawn does not replace the health the entity has"
+    );
 }

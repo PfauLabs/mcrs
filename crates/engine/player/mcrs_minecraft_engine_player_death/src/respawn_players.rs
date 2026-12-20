@@ -3,7 +3,7 @@ use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::query::{Has, With};
-use bevy_ecs::system::{Commands, Local, Query, Res};
+use bevy_ecs::system::{Commands, Query, Res};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_damage::{Health, HealthRequest, RespawnRequest};
 use mcrs_minecraft_engine_dimension::DimensionLabel;
@@ -17,7 +17,6 @@ use mcrs_minecraft_engine_player_state::{
     UnloadedClient, respawn_packet,
 };
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_entity_key::RequestRun;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 
 use crate::send_health::SentHealth;
@@ -55,9 +54,9 @@ pub(crate) fn respawn_players(
     mut health: MessageWriter<HealthRequest>,
     mut placements: MessageWriter<PlayerRequest>,
     mut commands: Commands,
-    mut batch: Local<RequestRun<RespawnRequest>>,
 ) {
-    for (player, group) in batch.groups(requests.read().copied(), |request| (request.player, ())) {
+    for request in requests.read() {
+        let player = request.player;
         let Ok((
             current,
             mut file_state,
@@ -75,24 +74,16 @@ pub(crate) fn respawn_players(
         if current.has_health() {
             continue;
         }
-        let Some((request, dimension)) = group
-            .filter_map(|request| {
-                let dimension = running.as_deref().and_then(|running| {
-                    running
-                        .iter()
-                        .find(|found| found.label == request.dimension)
-                });
-                if dimension.is_none() {
-                    tracing::error!(
-                        ?player,
-                        dimension = ?request.dimension,
-                        "a player does not respawn in a dimension that does not run"
-                    );
-                }
-                dimension.map(|dimension| (request, dimension))
-            })
-            .next()
-        else {
+        let Some(dimension) = running.as_deref().and_then(|running| {
+            running
+                .iter()
+                .find(|found| found.label == request.dimension)
+        }) else {
+            tracing::error!(
+                ?player,
+                dimension = ?request.dimension,
+                "a player does not respawn in a dimension that does not run"
+            );
             continue;
         };
         health.write(HealthRequest::reset(player, max_health(attributes)));

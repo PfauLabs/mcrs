@@ -76,9 +76,11 @@ pub(crate) fn apply_health_requests(
         let mut next_health = *health.state();
         let mut next_timers = *timers.state();
         let mut next_record = *record.state();
+        let mut reset = false;
         for request in group {
             match request.write {
                 HealthWrite::Reset { max_health } => {
+                    reset = true;
                     next_health = HealthState::new(max_health);
                     next_timers = HurtTimersState::default();
                     next_record = HitRecordState::default();
@@ -96,7 +98,7 @@ pub(crate) fn apply_health_requests(
             player,
             &next_health,
             &next_timers,
-            dying,
+            dying.filter(|_| !reset || next_health.has_health()),
         );
     }
 }

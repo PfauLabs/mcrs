@@ -1,6 +1,5 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_damage::DyingState;
-use mcrs_minecraft_motion_state::CORPSE_REMOVAL_TICKS;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
@@ -52,7 +51,7 @@ pub fn swing_mob(
     if gait.is_none() {
         return false;
     }
-    if dying.is_some_and(|dying| dying.death_time >= CORPSE_REMOVAL_TICKS) {
+    if dying.is_some_and(DyingState::corpse_removed) {
         return false;
     }
     let base_duration = spec.duration.max(0);
@@ -70,6 +69,7 @@ pub fn swing_mob(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_damage::CORPSE_REMOVAL_TICKS;
 
     fn dying_state(death_time: u8) -> DyingState {
         DyingState { death_time }

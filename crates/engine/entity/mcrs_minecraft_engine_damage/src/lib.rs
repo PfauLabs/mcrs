@@ -13,7 +13,8 @@ mod pending_hits;
 mod respawn_request;
 mod spawn_health;
 
-pub use crowd_count::{Crowd, CrowdMember, Seat};
+pub use apply_hits::current_defence;
+pub use crowd_count::{Crowd, CrowdCounts, CrowdMember, Seat};
 pub use damage_plugin::{DamagePlugin, HealthRequestPlugin};
 pub use damage_request::{DamageRequest, HitTarget};
 pub use damage_set::DamageSet;
@@ -23,4 +24,4 @@ pub use health::{Dying, DyingCause, Health, HitRecord, HurtTimers};
 pub use health_request::{HealthRequest, HealthWrite};
 pub use pending_hits::{CommandHits, PendingHits};
 pub use respawn_request::RespawnRequest;
-pub use spawn_health::{InitialHealth, spawn_health};
+pub use spawn_health::{InitialHealth, spawn_health, spawn_health_now};

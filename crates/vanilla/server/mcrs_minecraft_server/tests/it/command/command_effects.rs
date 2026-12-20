@@ -118,3 +118,45 @@ fn a_player_that_a_command_kills_is_not_selected_by_the_next_command() {
         "the dead player stays in place"
     );
 }
+
+#[test]
+fn a_hit_reads_the_game_mode_that_an_earlier_command_of_the_tick_set() {
+    for (before, after, answer, health) in [
+        (
+            "survival",
+            "creative",
+            ("commands.damage.invulnerable", true),
+            20.0,
+        ),
+        (
+            "creative",
+            "survival",
+            ("commands.damage.success", false),
+            15.0,
+        ),
+    ] {
+        let mut server = start();
+        let (operator, _) = server.join(OPERATOR, "op");
+        let (victim, _) = server.join(VICTIM, "Victim");
+        server.ticks(operator, 5);
+        in_one_tick(
+            &mut server,
+            operator,
+            &[&format!("gamemode {before} Victim")],
+        );
+        let switch = format!("gamemode {after} Victim");
+        let answers = in_one_tick(&mut server, operator, &[&switch, "damage Victim 5"]);
+        let player = server.player(victim);
+        assert_eq!(
+            (
+                answers.last().cloned(),
+                server
+                    .world()
+                    .get::<Health>(player)
+                    .map(|health| health.state().health),
+            ),
+            (Some((answer.0.to_owned(), answer.1)), Some(health)),
+            "{before} to {after}: the hit in the same tick sees the new game mode"
+        );
+    }
+}

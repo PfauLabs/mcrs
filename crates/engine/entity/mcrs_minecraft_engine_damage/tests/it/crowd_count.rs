@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_engine_damage::{CrowdMember, Seat};
+use mcrs_minecraft_engine_damage::{CrowdCounts, CrowdMember, Seat};
 use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 
 use crate::scene;
@@ -40,8 +40,7 @@ fn crowd_hit_lands(members: &[(u128, Seat)], killed: &[u128], candidates: u32, f
         scene::Request {
             crowd: Some(CrowdHit {
                 members,
-                candidates,
-                free,
+                counts: CrowdCounts { candidates, free },
                 limit: LIMIT,
             }),
             ..scene::request(crowded, 1.0, 0, writer)
@@ -112,4 +111,43 @@ fn the_crowd_count_leaves_out_only_the_listed_lower_keys_that_died_in_the_apply(
             "{case}"
         );
     }
+}
+
+#[test]
+fn a_packet_crowd_hit_leaves_out_a_listed_key_that_died_before_a_lower_key() {
+    let mut app = scene::app(Executor::Single);
+    let lower = scene::living(&mut app, 1, 1.0);
+    let crowded = scene::living(&mut app, CROWDED, 20.0);
+    let higher = scene::living(&mut app, 3, 1.0);
+    let command = WriterKey::Command { sequence: 0 };
+    for target in [higher, lower] {
+        scene::push(&mut app, scene::request(target, 100.0, 0, command));
+    }
+    let writer = WriterKey::Entity {
+        key: EntityUuid::from_u128(CROWDED),
+    };
+    scene::push(
+        &mut app,
+        scene::Request {
+            crowd: Some(CrowdHit {
+                members: vec![CrowdMember {
+                    key: EntityUuid::from_u128(3),
+                    seat: Seat::Free,
+                }],
+                counts: CrowdCounts {
+                    candidates: 24,
+                    free: 24,
+                },
+                limit: LIMIT,
+            }),
+            ..scene::request(crowded, 1.0, 0, writer)
+        },
+    );
+    scene::tick(&mut app);
+    assert!(
+        !scene::damaged(&app)
+            .iter()
+            .any(|damaged| damaged.target == crowded),
+        "the listed key died earlier in the queue, so the crowd is not over the limit"
+    );
 }

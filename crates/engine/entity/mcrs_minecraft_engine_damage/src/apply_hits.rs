@@ -15,11 +15,11 @@ use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_game_mode::{Abilities, PlayerGameMode};
 
 use crate::Damaged;
 use crate::Died;
 use crate::PendingHits;
-use crate::crowd_count::CrowdMember;
 use crate::health::TimerWork;
 use crate::health::{Dying, Health, HitRecord, HurtTimers, follow_health};
 use crate::pending_hits::CommandHits;
@@ -43,9 +43,19 @@ type Targets<'w, 's> = Query<
         Option<&'static Dying>,
         Has<Player>,
         Option<&'static Defence>,
+        Option<&'static PlayerGameMode>,
     ),
     Or<(With<StepOutcome>, With<Transform>)>,
 >;
+
+#[must_use]
+pub fn current_defence(defence: Option<&Defence>, mode: Option<&PlayerGameMode>) -> Defence {
+    let mut current = defence.copied().unwrap_or_default();
+    if let Some(mode) = mode {
+        current.ability_invulnerable = Abilities::new(mode.0).invulnerable;
+    }
+    current
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ApplyOrder {
@@ -53,17 +63,43 @@ pub(crate) enum ApplyOrder {
     Target,
 }
 
+impl ApplyOrder {
+    fn fill(
+        self,
+        pending: &PendingHits,
+        targets: &Targets,
+        order: &mut Vec<HitOrder>,
+        indices: &mut Vec<usize>,
+    ) {
+        order.clear();
+        indices.clear();
+        match self {
+            Self::Queue => indices.extend(0..pending.requests().len()),
+            Self::Target => {
+                for (index, request) in pending.requests().iter().enumerate() {
+                    if !targets.contains(request.target.entity) {
+                        continue;
+                    }
+                    order.push(HitOrder {
+                        target: request.target.key,
+                        writer: request.writer,
+                        tick: request.tick,
+                        sequence: request.sequence,
+                        index,
+                    });
+                }
+                order.sort_unstable();
+                indices.extend(order.iter().map(|order| order.index));
+            }
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct ApplyScratch {
     order: Vec<HitOrder>,
+    indices: Vec<usize>,
     dead: Vec<EntityUuid>,
-}
-
-pub(crate) struct Reports<'a, 'd, 'e, 'c, 's> {
-    damaged: MessageWriter<'d, Damaged>,
-    died: MessageWriter<'e, Died>,
-    work: &'a mut TimerWork,
-    commands: Commands<'c, 's>,
 }
 
 #[derive(SystemParam)]
@@ -94,114 +130,79 @@ impl HitApply<'_, '_> {
         let HitApply {
             types,
             mut targets,
-            damaged,
-            died,
+            mut damaged,
+            mut died,
             mut work,
             mut scratch,
-            commands,
+            mut commands,
         } = self;
-        let ApplyScratch { order, dead } = &mut *scratch;
-        order.clear();
+        let ApplyScratch {
+            order,
+            indices,
+            dead,
+        } = &mut *scratch;
         dead.clear();
-        for (index, request) in pending.requests().iter().enumerate() {
-            if !targets.contains(request.target.entity) {
+        let mut dead_sorted = true;
+        apply_order.fill(pending, &targets, order, indices);
+        for &index in indices.iter() {
+            let Some(request) = pending.requests().get(index) else {
+                continue;
+            };
+            if request.crowd.is_some() && !dead_sorted {
+                dead.sort_unstable();
+                dead_sorted = true;
+            }
+            if pending.spared_by_crowd(request, dead) {
                 continue;
             }
-            order.push(HitOrder {
-                target: request.target.key,
-                writer: request.writer,
-                tick: request.tick,
-                sequence: request.sequence,
-                index,
-            });
-        }
-        if apply_order == ApplyOrder::Target {
-            order.sort_unstable();
-        }
-        let mut reports = Reports {
-            damaged,
-            died,
-            work: &mut work,
-            commands,
-        };
-        for group in order.chunk_by(|left, right| left.target == right.target) {
-            apply_group(
-                group,
-                pending,
+            let Ok((mut health, mut timers, mut record, dying, player, defence, mode)) =
+                targets.get_mut(request.target.entity)
+            else {
+                continue;
+            };
+            let mut next_health = *health.state();
+            let mut next_timers = *timers.state();
+            let mut next_record = *record.state();
+            let report = mcrs_minecraft_damage::hurt(
+                &mut next_health,
+                &mut next_timers,
+                &mut next_record,
+                &current_defence(defence, mode),
                 &types,
-                targets.reborrow(),
-                dead,
-                &mut reports,
+                request.hit,
+                request.tick,
             );
+            health.set_if_neq(Health::new(next_health));
+            timers.set_if_neq(HurtTimers::new(next_timers));
+            record.set_if_neq(HitRecord::new(next_record));
+            if report.outcome == HitOutcome::Rejected {
+                continue;
+            }
+            follow_health(
+                commands.reborrow(),
+                Some(&mut work),
+                request.target.entity,
+                player,
+                &next_health,
+                &next_timers,
+                dying,
+            );
+            let source = request.hit.source;
+            damaged.write(Damaged {
+                target: request.target.entity,
+                source,
+                report,
+            });
+            if report.died {
+                died.write(Died {
+                    target: request.target.entity,
+                    position: request.target.position,
+                    source,
+                });
+                dead.push(request.target.key);
+                dead_sorted = false;
+            }
         }
         pending.clear();
-    }
-}
-
-fn apply_group(
-    group: &[HitOrder],
-    pending: &PendingHits,
-    types: &DamageTypeRules,
-    mut targets: Targets<'_, '_>,
-    dead: &mut Vec<EntityUuid>,
-    reports: &mut Reports<'_, '_, '_, '_, '_>,
-) {
-    for order in group {
-        let Some(request) = pending.requests().get(order.index) else {
-            continue;
-        };
-        let members: &[CrowdMember] = &pending.members;
-        if request
-            .crowd
-            .is_some_and(|crowd| !crowd.overcrowded(members, dead))
-        {
-            continue;
-        }
-        let Ok((mut health, mut timers, mut record, dying, player, defence)) =
-            targets.get_mut(request.target.entity)
-        else {
-            continue;
-        };
-        let mut next_health = *health.state();
-        let mut next_timers = *timers.state();
-        let mut next_record = *record.state();
-        let report = mcrs_minecraft_damage::hurt(
-            &mut next_health,
-            &mut next_timers,
-            &mut next_record,
-            &defence.copied().unwrap_or_default(),
-            types,
-            request.hit,
-            request.tick,
-        );
-        health.set_if_neq(Health::new(next_health));
-        timers.set_if_neq(HurtTimers::new(next_timers));
-        record.set_if_neq(HitRecord::new(next_record));
-        if report.outcome == HitOutcome::Rejected {
-            continue;
-        }
-        follow_health(
-            reports.commands.reborrow(),
-            Some(reports.work),
-            request.target.entity,
-            player,
-            &next_health,
-            &next_timers,
-            dying,
-        );
-        let source = request.hit.source;
-        reports.damaged.write(Damaged {
-            target: request.target.entity,
-            source,
-            report,
-        });
-        if report.died {
-            reports.died.write(Died {
-                target: request.target.entity,
-                position: request.target.position,
-                source,
-            });
-            dead.push(order.target);
-        }
     }
 }
