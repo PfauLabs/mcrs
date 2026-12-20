@@ -663,6 +663,35 @@ pub(crate) fn packet_ids(schemas: &[Schema]) -> Result<String> {
     Ok(out)
 }
 
+pub(crate) fn packet_names(schemas: &[Schema]) -> Result<String> {
+    let mut out = String::new();
+    for schema in schemas {
+        writeln!(
+            out,
+            "pub static PACKET_NAMES_{}: &[PacketNames] = &[",
+            schema.protocol
+        )
+        .map_err(invalid)?;
+        for table in PACKET_TABLES {
+            let Some(names) = schema.domains.get(&format!("packets:{table}")) else {
+                continue;
+            };
+            let names = names
+                .iter()
+                .map(|name| format!("{:?}", name.strip_prefix("minecraft:").unwrap_or(name)))
+                .collect::<Vec<_>>()
+                .join(", ");
+            writeln!(
+                out,
+                "PacketNames {{ key: {table:?}, names: &[{names}] }},"
+            )
+            .map_err(invalid)?;
+        }
+        writeln!(out, "];").map_err(invalid)?;
+    }
+    Ok(out)
+}
+
 const GATED_TABLES: [(&str, &str, &str); 4] = [
     (
         "configuration",

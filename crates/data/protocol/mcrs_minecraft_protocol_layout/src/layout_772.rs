@@ -21,6 +21,7 @@ use crate::layout::STRING;
 use crate::layout::TEXT;
 use crate::layout::UUID;
 use crate::layout::When;
+use crate::packet_names::PACKET_NAMES_772;
 use mcrs_minecraft_item_shape::SHAPES_772;
 
 const VEC3: Layout = Layout::Repeat(3, &F64);
@@ -597,6 +598,8 @@ const PLAY_SERVERBOUND: &[PacketLayout] = &[
 ];
 
 pub static LAYOUTS_772: Layouts = Layouts {
+    base: None,
+    names: PACKET_NAMES_772,
     stacks: SHAPES_772,
     tables: &[
         PacketTable {

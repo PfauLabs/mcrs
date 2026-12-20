@@ -149,11 +149,11 @@ fn decode(protocol: i32, layouts: &Layouts) -> Decoded {
 fn every_item_stack_of_a_session_decodes_with_the_component_shapes_of_its_version() {
     let layouts_776 = Layouts {
         stacks: SHAPES_776,
-        tables: LAYOUTS_778.tables,
+        ..LAYOUTS_778
     };
     let layouts_777 = Layouts {
         stacks: SHAPES_777,
-        tables: LAYOUTS_778.tables,
+        ..LAYOUTS_778
     };
     for (protocol, layouts, expected) in [
         (772, &LAYOUTS_772, COMPONENTS_772),
@@ -173,12 +173,12 @@ fn every_item_stack_of_a_session_decodes_with_the_component_shapes_of_its_versio
 fn the_component_shapes_of_another_version_reject_the_stacks_of_a_session() {
     let crossed = Layouts {
         stacks: SHAPES,
-        tables: LAYOUTS_772.tables,
+        ..LAYOUTS_772
     };
     assert_ne!(decode(772, &crossed).failures, BTreeMap::new());
     let newer = Layouts {
         stacks: SHAPES_777,
-        tables: LAYOUTS_778.tables,
+        ..LAYOUTS_778
     };
     assert_ne!(decode(776, &newer).failures, BTreeMap::new());
 }

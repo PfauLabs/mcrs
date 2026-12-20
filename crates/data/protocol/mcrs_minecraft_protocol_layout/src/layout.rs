@@ -16,6 +16,9 @@ use crate::entity_data::IdValue;
 pub enum Layout {
     Bool,
     Fixed(u16),
+    Text(TextForm),
+    Id(IdKind),
+    IdHolder(IdKind, &'static Layout),
     VarInt,
     VarLong,
     String(u32),
@@ -70,21 +73,159 @@ pub const F64: Layout = I64;
 pub const POSITION: Layout = I64;
 pub const IDENTIFIER: Layout = Layout::String(32767);
 pub const STRING: Layout = Layout::String(32767);
-pub const TEXT: Layout = Layout::Nbt;
+pub const TEXT: Layout = Layout::Text(TextForm::Component);
+pub const JSON_TEXT_LENGTH: u32 = 262_144;
 pub const EMPTY: Layout = Layout::Record(&[]);
 pub const ANGLE: Layout = I8;
 pub const BYTE: Layout = I8;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextForm {
+    Component,
+    Json,
+    Dialog,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IdKind {
+    Block,
+    BlockState,
+    Item,
+    EntityType,
+    SoundEvent,
+    ParticleType,
+    Menu,
+    MobEffect,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Leaf {
+    Text(TextForm),
+    Id(IdKind),
+    IdHolder(IdKind),
+    Stack,
+    Template,
+    EntityData(EntityDataTable),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Visited {
+    Read,
+    Skipped,
+}
+
+pub trait Visit<'a> {
+    type Error: From<LayoutError>;
+
+    fn leaf(&mut self, leaf: Leaf, input: &mut &'a [u8]) -> Result<Visited, Self::Error> {
+        let _ = (leaf, input);
+        Ok(Visited::Skipped)
+    }
+
+    fn component(&mut self, kind: u16) {
+        let _ = kind;
+    }
+}
+
+impl<F: FnMut(u16)> Visit<'_> for F {
+    type Error = LayoutError;
+
+    fn component(&mut self, kind: u16) {
+        self(kind);
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct PacketLayout {
     pub name: &'static str,
     pub layout: Layout,
+    pub edited: bool,
 }
 
 impl PacketLayout {
     #[must_use]
     pub const fn new(name: &'static str, layout: Layout) -> Self {
-        Self { name, layout }
+        Self {
+            name,
+            layout,
+            edited: edited(&layout, LEAF_DEPTH),
+        }
+    }
+}
+
+const LEAF_DEPTH: u8 = 12;
+
+const fn leaf(layout: &Layout) -> bool {
+    matches!(
+        layout,
+        Layout::Text(_)
+            | Layout::Id(_)
+            | Layout::IdHolder(..)
+            | Layout::Stack
+            | Layout::Template
+            | Layout::EntityData(_)
+    )
+}
+
+const fn any_leaf(layouts: &[Layout]) -> bool {
+    let mut rest = layouts;
+    while let [layout, tail @ ..] = rest {
+        if leaf(layout) {
+            return true;
+        }
+        rest = tail;
+    }
+    false
+}
+
+const fn any_edited(layouts: &[Layout], depth: u8) -> bool {
+    if any_leaf(layouts) {
+        return true;
+    }
+    let mut rest = layouts;
+    while let [layout, tail @ ..] = rest {
+        if edited(layout, depth) {
+            return true;
+        }
+        rest = tail;
+    }
+    false
+}
+
+const fn any_when(fields: &[When], depth: u8) -> bool {
+    let mut rest = fields;
+    while let [field, tail @ ..] = rest {
+        if edited(&field.layout, depth) {
+            return true;
+        }
+        rest = tail;
+    }
+    false
+}
+
+const fn edited(layout: &Layout, depth: u8) -> bool {
+    if leaf(layout) {
+        return true;
+    }
+    let Some(depth) = depth.checked_sub(1) else {
+        return false;
+    };
+    match layout {
+        Layout::Optional(item)
+        | Layout::List(item)
+        | Layout::Repeat(_, item)
+        | Layout::Holder(item)
+        | Layout::Continued(item)
+        | Layout::Sized(item)
+        | Layout::UntilEnd(item)
+        | Layout::Terminated { item, .. } => edited(item, depth),
+        Layout::Record(fields) | Layout::Switch(fields) => any_edited(fields, depth),
+        Layout::Flags { fields, .. } => any_when(fields, depth),
+        Layout::Masked { head, fields, .. } => edited(head, depth) || any_edited(fields, depth),
+        Layout::Counted {
+            none, head, item, ..
+        } => edited(none, depth) || edited(head, depth) || edited(item, depth),
+        _ => false,
     }
 }
 
@@ -95,7 +236,15 @@ pub struct PacketTable {
 }
 
 #[derive(Clone, Copy, Debug)]
+pub struct PacketNames {
+    pub key: &'static str,
+    pub names: &'static [&'static str],
+}
+
+#[derive(Clone, Copy, Debug)]
 pub struct Layouts {
+    pub base: Option<&'static Layouts>,
+    pub names: &'static [PacketNames],
     pub stacks: ShapeTable<'static>,
     pub tables: &'static [PacketTable],
 }
@@ -103,13 +252,27 @@ pub struct Layouts {
 impl Layouts {
     #[must_use]
     pub fn find(&self, table: &str, name: &str) -> Option<&'static Layout> {
+        self.named(table, name).map(|packet| &packet.layout)
+    }
+
+    #[must_use]
+    pub fn packet(&self, table: &str, id: i32) -> Option<&'static PacketLayout> {
+        let index = usize::try_from(id).ok()?;
+        let name = self
+            .names
+            .iter()
+            .find(|names| names.key == table)?
+            .names
+            .get(index)?;
+        self.named(table, name)
+    }
+
+    fn named(&self, table: &str, name: &str) -> Option<&'static PacketLayout> {
         self.tables
             .iter()
-            .find(|candidate| candidate.key == table)?
-            .packets
-            .iter()
-            .find(|packet| packet.name == name)
-            .map(|packet| &packet.layout)
+            .find(|candidate| candidate.key == table)
+            .and_then(|table| table.packets.iter().find(|packet| packet.name == name))
+            .or_else(|| self.base?.named(table, name))
     }
 }
 
@@ -211,45 +374,78 @@ impl fmt::Display for LayoutError {
 
 impl core::error::Error for LayoutError {}
 
-pub struct Walker<'t, F> {
+pub struct Walker<'t, V> {
     stacks: ShapeTable<'t>,
-    component: F,
+    visitor: V,
 }
 
-impl<'t, F: FnMut(u16)> Walker<'t, F> {
-    pub fn new(stacks: ShapeTable<'t>, component: F) -> Self {
-        Self { stacks, component }
+impl<'t, V> Walker<'t, V> {
+    pub fn new(stacks: ShapeTable<'t>, visitor: V) -> Self {
+        Self { stacks, visitor }
     }
 
-    pub fn body(&mut self, layout: &Layout, mut input: &[u8]) -> Result<(), LayoutError> {
+    pub fn visitor(&mut self) -> &mut V {
+        &mut self.visitor
+    }
+
+    pub fn body<'a>(&mut self, layout: &Layout, mut input: &'a [u8]) -> Result<(), V::Error>
+    where
+        V: Visit<'a>,
+    {
         self.walk(layout, &mut input)?;
         if input.is_empty() {
             Ok(())
         } else {
-            Err(LayoutError::Leftover(input.len()))
+            Err(LayoutError::Leftover(input.len()).into())
         }
     }
 
-    pub fn walk(&mut self, layout: &Layout, input: &mut &[u8]) -> Result<(), LayoutError> {
+    fn visit<'a>(
+        &mut self,
+        leaf: Leaf,
+        input: &mut &'a [u8],
+        read: impl FnOnce(&mut Self, &mut &'a [u8]) -> Result<(), V::Error>,
+    ) -> Result<(), V::Error>
+    where
+        V: Visit<'a>,
+    {
+        match self.visitor.leaf(leaf, input)? {
+            Visited::Read => Ok(()),
+            Visited::Skipped => read(self, input),
+        }
+    }
+
+    pub fn walk<'a>(&mut self, layout: &Layout, input: &mut &'a [u8]) -> Result<(), V::Error>
+    where
+        V: Visit<'a>,
+    {
         match layout {
-            Layout::Bool => match take(input, 1)? {
-                [0 | 1] => Ok(()),
-                [byte, ..] => Err(LayoutError::BadBool(*byte)),
-                [] => Err(LayoutError::UnexpectedEnd),
-            },
-            Layout::Fixed(count) => take(input, usize::from(*count)).map(drop),
-            Layout::VarInt => var_int(input).map(drop),
-            Layout::VarLong => VarLong::decode(input)
-                .map(drop)
-                .map_err(|_| LayoutError::UnexpectedEnd),
-            Layout::String(max) => string(input, *max),
-            Layout::Bytes => {
-                let count = length(input)?;
-                take(input, count).map(drop)
+            Layout::Text(form) => self.visit(Leaf::Text(*form), input, |walker, input| {
+                let raw = match form {
+                    TextForm::Component | TextForm::Dialog => Layout::Nbt,
+                    TextForm::Json => Layout::String(JSON_TEXT_LENGTH),
+                };
+                walker.walk(&raw, input)
+            }),
+            Layout::Id(kind) => self.visit(Leaf::Id(*kind), input, |_, input| {
+                Ok(var_int(input).map(drop)?)
+            }),
+            Layout::IdHolder(kind, inline) => {
+                self.visit(Leaf::IdHolder(*kind), input, |walker, input| {
+                    walker.walk(&Layout::Holder(inline), input)
+                })
             }
-            Layout::Nbt => nbt::split_wire(input)
-                .map(drop)
-                .map_err(|_| LayoutError::Nbt),
+            Layout::Stack => self.visit(Leaf::Stack, input, |walker, input| walker.stack(input)),
+            Layout::Template => self.visit(Leaf::Template, input, |walker, input| {
+                walker.template(input)
+            }),
+            Layout::EntityData(table) => {
+                self.visit(Leaf::EntityData(*table), input, |walker, input| {
+                    let tag = var_int(input)?;
+                    let value = table.value(tag).ok_or(LayoutError::BadTag(tag))?;
+                    walker.entity_data(value, input)
+                })
+            }
             Layout::NbtOrEnd => match input.split_first() {
                 Some((0, rest)) => {
                     *input = rest;
@@ -257,8 +453,6 @@ impl<'t, F: FnMut(u16)> Walker<'t, F> {
                 }
                 _ => self.walk(&Layout::Nbt, input),
             },
-            Layout::Stack => self.stack(input),
-            Layout::Template => self.template(input),
             Layout::Optional(item) => {
                 if boolean(input)? {
                     self.walk(item, input)?;
@@ -274,12 +468,7 @@ impl<'t, F: FnMut(u16)> Walker<'t, F> {
             Layout::Holder(inline) => match var_int(input)? {
                 0 => self.walk(inline, input),
                 id if id > 0 => Ok(()),
-                id => Err(LayoutError::BadTag(id)),
-            },
-            Layout::HolderSet => match var_int(input)? {
-                0 => string(input, 32767),
-                size if size > 0 => (1..size).try_for_each(|_| var_int(input).map(drop)),
-                size => Err(LayoutError::BadLength(size)),
+                id => Err(LayoutError::BadTag(id).into()),
             },
             Layout::Switch(cases) => {
                 let tag = var_int(input)?;
@@ -288,11 +477,6 @@ impl<'t, F: FnMut(u16)> Walker<'t, F> {
                     .and_then(|index| cases.get(index))
                     .ok_or(LayoutError::BadTag(tag))?;
                 self.walk(case, input)
-            }
-            Layout::EntityData(table) => {
-                let tag = var_int(input)?;
-                let value = table.value(tag).ok_or(LayoutError::BadTag(tag))?;
-                self.entity_data(value, input)
             }
             Layout::Flags { width, fields } => self.flags(*width, fields, input),
             Layout::Masked { bits, head, fields } => self.masked(*bits, head, fields, input),
@@ -322,24 +506,46 @@ impl<'t, F: FnMut(u16)> Walker<'t, F> {
                 }
                 Ok(())
             }
-            Layout::Paletted(palette) => paletted(palette, input),
-            Layout::PackedVector => packed_vector(input),
+            Layout::Bool => match take(input, 1)? {
+                [0 | 1] => Ok(()),
+                [byte, ..] => Err(LayoutError::BadBool(*byte).into()),
+                [] => Err(LayoutError::UnexpectedEnd.into()),
+            },
+            Layout::Fixed(count) => Ok(take(input, usize::from(*count)).map(drop)?),
+            Layout::VarInt => Ok(var_int(input).map(drop)?),
+            Layout::VarLong => Ok(VarLong::decode(input)
+                .map(drop)
+                .map_err(|_| LayoutError::UnexpectedEnd)?),
+            Layout::String(max) => Ok(string(input, *max)?),
+            Layout::Bytes => {
+                let count = length(input)?;
+                Ok(take(input, count).map(drop)?)
+            }
+            Layout::Nbt => Ok(nbt::split_wire(input)
+                .map(drop)
+                .map_err(|_| LayoutError::Nbt)?),
+            Layout::HolderSet => Ok(holder_set(input)?),
+            Layout::Paletted(palette) => Ok(paletted(palette, input)?),
+            Layout::PackedVector => Ok(packed_vector(input)?),
             Layout::Rest => {
                 *input = &[];
                 Ok(())
             }
-            Layout::Undescribed(what) => Err(LayoutError::Undescribed(what)),
+            Layout::Undescribed(what) => Err(LayoutError::Undescribed(what).into()),
         }
     }
 
-    fn entity_data(
+    fn entity_data<'a>(
         &mut self,
         value: EntityDataValue,
-        input: &mut &[u8],
-    ) -> Result<(), LayoutError> {
+        input: &mut &'a [u8],
+    ) -> Result<(), V::Error>
+    where
+        V: Visit<'a>,
+    {
         match value {
             EntityDataValue::Bool => self.walk(&Layout::Bool, input),
-            EntityDataValue::Fixed(count) => take(input, count).map(drop),
+            EntityDataValue::Fixed(count) => Ok(take(input, count).map(drop)?),
             EntityDataValue::OptionalFixed(count) => {
                 if boolean(input)? {
                     take(input, count)?;
@@ -348,34 +554,39 @@ impl<'t, F: FnMut(u16)> Walker<'t, F> {
             }
             EntityDataValue::VarInt
             | EntityDataValue::Id(IdValue::BlockState | IdValue::OptionalBlockState) => {
-                var_int(input).map(drop)
+                Ok(var_int(input).map(drop)?)
             }
             EntityDataValue::VarInts(count) => self.repeat(&Layout::VarInt, count, input),
             EntityDataValue::VarLong => self.walk(&Layout::VarLong, input),
             EntityDataValue::String => self.walk(&STRING, input),
-            EntityDataValue::Text => self.walk(&TEXT, input),
-            EntityDataValue::OptionalText => self.walk(&Layout::Optional(&TEXT), input),
+            EntityDataValue::Text => self.walk(&Layout::Nbt, input),
+            EntityDataValue::OptionalText => self.walk(&Layout::Optional(&Layout::Nbt), input),
             EntityDataValue::OptionalGlobalPos => self.walk(
                 &Layout::Optional(&Layout::Record(&[IDENTIFIER, POSITION])),
                 input,
             ),
             EntityDataValue::Id(IdValue::Stack) => self.stack(input),
             EntityDataValue::Id(IdValue::Particle) => {
-                Err(LayoutError::Undescribed("the options of a particle"))
+                Err(LayoutError::Undescribed("the options of a particle").into())
             }
-            EntityDataValue::Particles => Err(LayoutError::Undescribed("a list of particles")),
+            EntityDataValue::Particles => {
+                Err(LayoutError::Undescribed("a list of particles").into())
+            }
             EntityDataValue::Id(IdValue::Profile) => {
-                Err(LayoutError::Undescribed("a resolvable profile"))
+                Err(LayoutError::Undescribed("a resolvable profile").into())
             }
         }
     }
 
-    fn flags(
+    fn flags<'a>(
         &mut self,
         width: FlagWidth,
         fields: &[When],
-        input: &mut &[u8],
-    ) -> Result<(), LayoutError> {
+        input: &mut &'a [u8],
+    ) -> Result<(), V::Error>
+    where
+        V: Visit<'a>,
+    {
         let flags = match width {
             FlagWidth::Byte => u32::from(byte(input)?),
             FlagWidth::Int => u32::from_be_bytes(array(input)?),
@@ -386,12 +597,15 @@ impl<'t, F: FnMut(u16)> Walker<'t, F> {
             .try_for_each(|field| self.walk(&field.layout, input))
     }
 
-    fn counted(
+    fn counted<'a>(
         &mut self,
         shift: u8,
         [none, head, item]: [&Layout; 3],
-        input: &mut &[u8],
-    ) -> Result<(), LayoutError> {
+        input: &mut &'a [u8],
+    ) -> Result<(), V::Error>
+    where
+        V: Visit<'a>,
+    {
         let packed = var_int(input)?;
         let count = u32::from_ne_bytes(packed.to_ne_bytes())
             .checked_shr(u32::from(shift))
@@ -404,33 +618,42 @@ impl<'t, F: FnMut(u16)> Walker<'t, F> {
         self.repeat(item, count, input)
     }
 
-    fn sized(&mut self, inner: &Layout, input: &mut &[u8]) -> Result<(), LayoutError> {
+    fn sized<'a>(&mut self, inner: &Layout, input: &mut &'a [u8]) -> Result<(), V::Error>
+    where
+        V: Visit<'a>,
+    {
         let count = length(input)?;
         let mut region = take(input, count)?;
         self.walk(inner, &mut region)?;
         if region.is_empty() {
             Ok(())
         } else {
-            Err(LayoutError::SizedLeftover(region.len()))
+            Err(LayoutError::SizedLeftover(region.len()).into())
         }
     }
 
-    fn repeat(
+    fn repeat<'a>(
         &mut self,
         item: &Layout,
         count: usize,
-        input: &mut &[u8],
-    ) -> Result<(), LayoutError> {
+        input: &mut &'a [u8],
+    ) -> Result<(), V::Error>
+    where
+        V: Visit<'a>,
+    {
         (0..count).try_for_each(|_| self.walk(item, input))
     }
 
-    fn masked(
+    fn masked<'a>(
         &mut self,
         bits: u8,
         head: &Layout,
         fields: &[Layout],
-        input: &mut &[u8],
-    ) -> Result<(), LayoutError> {
+        input: &mut &'a [u8],
+    ) -> Result<(), V::Error>
+    where
+        V: Visit<'a>,
+    {
         let mask_bytes = take(input, usize::from((u16::from(bits) + 7) >> 3))?;
         let selected = |index: usize| {
             mask_bytes
@@ -449,24 +672,38 @@ impl<'t, F: FnMut(u16)> Walker<'t, F> {
         Ok(())
     }
 
-    fn template(&mut self, input: &mut &[u8]) -> Result<(), LayoutError> {
+    fn template<'a>(&mut self, input: &mut &'a [u8]) -> Result<(), V::Error>
+    where
+        V: Visit<'a>,
+    {
         let mut peek = *input;
         match var_int(&mut peek)? {
             item if item > 0 => self.stack(input),
-            item => Err(LayoutError::BadTag(item)),
+            item => Err(LayoutError::BadTag(item).into()),
         }
     }
 
-    fn stack(&mut self, input: &mut &[u8]) -> Result<(), LayoutError> {
-        let component = &mut self.component;
+    fn stack<'a>(&mut self, input: &mut &'a [u8]) -> Result<(), V::Error>
+    where
+        V: Visit<'a>,
+    {
+        let visitor = &mut self.visitor;
         scan_wire(
             &self.stacks,
             input,
-            &mut |kind, _| component(kind.0),
+            &mut |kind, _| visitor.component(kind.0),
             &mut |_| {},
         )
         .map(drop)
-        .map_err(LayoutError::Stack)
+        .map_err(|error| LayoutError::Stack(error).into())
+    }
+}
+
+fn holder_set(input: &mut &[u8]) -> Result<(), LayoutError> {
+    match var_int(input)? {
+        0 => string(input, 32767),
+        size if size > 0 => (1..size).try_for_each(|_| var_int(input).map(drop)),
+        size => Err(LayoutError::BadLength(size)),
     }
 }
 

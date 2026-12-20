@@ -760,7 +760,8 @@ registry id or rewrite a text. This work is the same in each hop.
    1. the phase hook of the direction, if one exists;
    2. the packet hook for `(phase, id)`, if one exists;
    3. in the down direction, the item packet walk of the play phase;
-   4. the layout walk, if the layout of the packet has a leaf that the engine edits;
+   4. in the down direction, the layout walk, if the layout of the packet has a leaf that the
+      engine edits;
    5. in the down direction, the text row for `(phase, id)`, until the last hop moves;
    6. the renumber by name through the `Plan`. A packet with no target id is a counted drop.
 7. **The layout walk.** The engine takes the target id from the `Plan` before it writes. The
@@ -769,7 +770,7 @@ registry id or rewrite a text. This work is the same in each hop.
    - an Id leaf and an IdHolder leaf with the remap of its kind. A sound event that has no
      target id becomes a direct sound;
    - a Stack leaf and a Template leaf with the stack walks of the hop.
-   When no leaf changes, the engine copies the renumbered packet. It counts the degraded texts
+   A tail that no specification describes is `Layout::Rest`, and the engine copies it. When no leaf changes, the engine copies the renumbered packet. It counts the degraded texts
    only when a leaf changes. An EntityData leaf in a walked packet is an error, until a step
    moves the entity data rules of the hops onto the engine.
 8. **A hook stays only for a rule.** A hop keeps a hook where the layout differs between the

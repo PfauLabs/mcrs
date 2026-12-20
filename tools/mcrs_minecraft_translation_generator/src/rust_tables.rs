@@ -12,7 +12,7 @@ use crate::error::TranslationError;
 use crate::remap::{
     BLOCK, Generated, ITEM, PACKET_TABLES, Result, Schema, VersionFile, attach_substitutes,
     bed_states, block_rules, check_hop_complete, empty_sounds, flowing_fluids, invalid, key_index,
-    key_renames, key_substitutes, packet_ids, pair_sounds, read_json, read_schema,
+    key_renames, key_substitutes, packet_ids, packet_names, pair_sounds, read_json, read_schema,
     source_only_entity_blocks, source_only_sounds,
 };
 use serde::de::IgnoredAny;
@@ -919,6 +919,10 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
         Output {
             path: format!("{LAYOUT_CRATE}/generated/particles.rs"),
             bytes: rustfmt(&particle_tables(&schemas)?)?,
+        },
+        Output {
+            path: format!("{LAYOUT_CRATE}/generated/packet_names.rs"),
+            bytes: rustfmt(&packet_names(&schemas)?)?,
         },
         Output {
             path: format!("{LAYOUT_CRATE}/generated/command_arguments.rs"),

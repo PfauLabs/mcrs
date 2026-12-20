@@ -136,7 +136,7 @@ fn layout_776(name: &str) -> Option<&'static Layout> {
     own.or_else(|| {
         Layouts {
             stacks: SHAPES_776,
-            tables: LAYOUTS_778.tables,
+            ..LAYOUTS_778
         }
         .find("play/clientbound", name)
     })

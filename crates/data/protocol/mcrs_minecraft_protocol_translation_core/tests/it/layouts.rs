@@ -87,21 +87,26 @@ fn decode(bytes: &[u8], protocol: i32, layouts: &Layouts) -> Decoded {
     decoded
 }
 
-fn undescribed() -> BTreeSet<String> {
+fn undescribed(extra: &[&str]) -> BTreeSet<String> {
     [
         "configuration/clientbound update_enabled_features",
         "play/clientbound initialize_border",
-        "play/clientbound server_data",
     ]
-    .map(String::from)
-    .into()
+    .iter()
+    .chain(extra)
+    .map(|key| String::from(*key))
+    .collect()
 }
 
 #[test]
 fn every_frame_of_a_session_walks_to_its_end_with_the_layouts_of_its_version() {
-    for (protocol, layouts) in [
-        (reports::oldest().protocol(), &LAYOUTS_772),
-        (Schema::native().protocol(), &LAYOUTS_778),
+    for (protocol, layouts, extra) in [
+        (
+            reports::oldest().protocol(),
+            &LAYOUTS_772,
+            &["play/clientbound server_data"][..],
+        ),
+        (Schema::native().protocol(), &LAYOUTS_778, &[][..]),
     ] {
         let decoded = decode(&capture(protocol), protocol, layouts);
         assert!(
@@ -109,7 +114,7 @@ fn every_frame_of_a_session_walks_to_its_end_with_the_layouts_of_its_version() {
             "the fixture of {protocol} has frames"
         );
         assert_eq!(decoded.failures, BTreeMap::new(), "{protocol}");
-        assert_eq!(decoded.undescribed, undescribed(), "{protocol}");
+        assert_eq!(decoded.undescribed, undescribed(extra), "{protocol}");
     }
 }
 
