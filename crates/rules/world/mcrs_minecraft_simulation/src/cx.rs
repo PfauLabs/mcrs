@@ -19,9 +19,9 @@ use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
 use mcrs_minecraft_simulation_queue::{BlockEvent, QueuedEvent};
 use mcrs_minecraft_simulation_queue::{ChainOrder, OrderingPolicy};
 use mcrs_minecraft_simulation_queue::{PositionedTick, TickQueue};
-use mcrs_minecraft_volume::{Access, SectionBlocks, Unavailable};
+use mcrs_minecraft_volume::{Access, Denied, SectionBlocks, Unavailable};
 use mcrs_minecraft_voxel_shape::Aabb as ShapeBox;
-use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 use Direction::{Down, East, North, South, Up, West};
 
@@ -45,6 +45,44 @@ fn event_lane(access: Access) -> Lane {
         Access::Write | Access::Unloaded => Lane::Own,
         Access::Read | Access::Foreign => Lane::Away,
         Access::Outside => Lane::Dropped,
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum SetOutcome {
+    Written { state: BlockStateId, changed: bool },
+    Sent,
+    Refused(WriteRefusal),
+    Skipped,
+}
+
+impl SetOutcome {
+    pub(crate) fn changed(self) -> bool {
+        matches!(self, Self::Written { changed: true, .. })
+    }
+
+    fn into_result(self) -> WriteResult {
+        match self {
+            Self::Written { state, changed } => WriteResult::Written { state, changed },
+            Self::Refused(refusal) => WriteResult::Refused(refusal),
+            Self::Sent | Self::Skipped => WriteResult::Refused(WriteRefusal::NotWritable),
+        }
+    }
+}
+
+fn set_message<K: Kinds>(
+    pos: BlockPos,
+    state: BlockStateId,
+    flags: BlockUpdateFlags,
+    limit: u16,
+) -> MessageBody<K> {
+    MessageBody::Set {
+        id: None,
+        kind: WriteKind::Set,
+        pos,
+        state,
+        flags,
+        limit,
     }
 }
 
@@ -309,7 +347,7 @@ where
         flags: BlockUpdateFlags,
         limit: u16,
     ) -> bool {
-        self.set(pos, state, flags, limit)
+        self.set(pos, state, flags, limit).changed()
     }
 }
 
@@ -411,32 +449,28 @@ where
         state: BlockStateId,
         flags: BlockUpdateFlags,
         limit: u16,
-    ) -> bool {
+    ) -> SetOutcome {
         if self.task.as_ref().is_some_and(|task| task.overflowed) {
-            return false;
+            return SetOutcome::Skipped;
         }
-        match self.volume.access(SectionPos::from(pos)) {
-            Access::Write => self.write_block(pos, state, flags, limit),
-            Access::Read | Access::Foreign => {
+        match self.volume.access(SectionPos::from(pos)).check_write() {
+            Ok(()) => self.write_block(pos, state, flags, limit),
+            Err(denied) => self.deny(denied, set_message(pos, state, flags, limit)),
+        }
+    }
+
+    fn deny(&mut self, denied: Denied, message: MessageBody<K>) -> SetOutcome {
+        let refusal = match denied {
+            Denied::ReadOnly | Denied::Foreign => {
                 let stamp = self.shard.clock.stamp(self.now);
-                self.send(
-                    stamp,
-                    MessageBody::Set {
-                        id: None,
-                        kind: WriteKind::Set,
-                        pos,
-                        state,
-                        flags,
-                        limit,
-                    },
-                );
-                false
+                self.send(stamp, message);
+                return SetOutcome::Sent;
             }
-            Access::Unloaded | Access::Outside => {
-                bump(&mut self.out.report.refused_sets);
-                false
-            }
-        }
+            Denied::Unloaded => WriteRefusal::Unloaded,
+            Denied::Outside => WriteRefusal::OutsideWorld,
+        };
+        bump(&mut self.out.report.refused_sets);
+        SetOutcome::Refused(refusal)
     }
 
     pub(crate) fn write(
@@ -511,14 +545,11 @@ where
         };
         match resolved {
             Ok(state) => {
-                let changed = self.set(pos, state, flags, limit);
-                if changed && matches!(kind, WriteKind::Adapt { .. }) {
+                let outcome = self.set(pos, state, flags, limit);
+                if outcome.changed() && matches!(kind, WriteKind::Adapt { .. }) {
                     self.shard.follow_ups.push((id, pos));
                 }
-                WriteResult::Written {
-                    state: self.state(pos).unwrap_or(state),
-                    changed,
-                }
+                outcome.into_result()
             }
             Err(refusal) => WriteResult::Refused(refusal),
         }
@@ -589,11 +620,8 @@ where
         let result = if let Some(refusal) = refusal {
             WriteResult::Refused(refusal)
         } else {
-            let changed = self.set(target, placement.state, BlockUpdateFlags::ALL, limit);
-            WriteResult::Written {
-                state: self.state(target).unwrap_or(placement.state),
-                changed,
-            }
+            self.set(target, placement.state, BlockUpdateFlags::ALL, limit)
+                .into_result()
         };
         (target, result)
     }
@@ -627,21 +655,26 @@ where
         obstructed
     }
 
-    fn section_is_air(&mut self, pos: BlockPos) -> bool {
+    fn held_air(&mut self, pos: BlockPos) -> Option<BlockStateId> {
         let facts = self.facts;
         let Ok(section) = self.volume.section(SectionPos::from(pos)) else {
-            return false;
+            return None;
         };
         section
             .palette(&mut self.shard.palette)
             .iter()
             .all(|(state, _)| facts.is_air(state))
+            .then(|| section.get(LocalPos::from(pos)))
     }
 
-    fn holds_block_of(&self, pos: BlockPos, state: BlockStateId) -> bool {
-        self.volume
-            .block(pos)
-            .is_ok_and(|now| self.facts.block_of(now) == self.facts.block_of(state))
+    fn stored_after(&self, written: usize, pos: BlockPos, state: BlockStateId) -> BlockStateId {
+        self.out
+            .writes
+            .iter()
+            .skip(written)
+            .rev()
+            .find(|write| write.pos == pos)
+            .map_or(state, |write| write.new)
     }
 
     fn write_block(
@@ -650,15 +683,24 @@ where
         state: BlockStateId,
         flags: BlockUpdateFlags,
         limit: u16,
-    ) -> bool {
-        if self.facts.is_air(state) && self.section_is_air(pos) {
-            return false;
+    ) -> SetOutcome {
+        if self.facts.is_air(state)
+            && let Some(held) = self.held_air(pos)
+        {
+            return SetOutcome::Written {
+                state: held,
+                changed: false,
+            };
         }
-        let Ok(old) = self.volume.set_block(pos, state) else {
-            return false;
+        let old = match self.volume.set_block(pos, state) {
+            Ok(old) => old,
+            Err(denied) => return self.deny(denied, set_message(pos, state, flags, limit)),
         };
         if old == state {
-            return false;
+            return SetOutcome::Written {
+                state,
+                changed: false,
+            };
         }
         self.out.writes.push(BlockWrite {
             pos,
@@ -666,6 +708,7 @@ where
             new: state,
             flags,
         });
+        let written = self.out.writes.len();
         let behaviour = self.behaviour;
         let moved_by_piston = flags.contains(BlockUpdateFlags::MOVE_BY_PISTON);
         let type_changed = self.facts.block_of(old) != self.facts.block_of(state);
@@ -674,13 +717,17 @@ where
         if (type_changed || self.facts.is_rail(state)) && removal && self.fits(pos, old) {
             behaviour.removed(self, pos, old, moved_by_piston);
         }
-        if !self.holds_block_of(pos, state) {
-            return false;
+        let held = self.stored_after(written, pos, state);
+        if self.facts.block_of(held) != self.facts.block_of(state) {
+            return SetOutcome::Written {
+                state: held,
+                changed: false,
+            };
         }
         if !flags.contains(BlockUpdateFlags::SKIP_ON_PLACE) && self.fits(pos, state) {
             behaviour.placed(self, pos, state, old, moved_by_piston);
         }
-        if self.volume.block(pos).is_ok_and(|now| now == state) {
+        if self.stored_after(written, pos, state) == state {
             if flags.contains(BlockUpdateFlags::NEIGHBORS) {
                 self.update_neighbours(pos, self.facts.block_of(old), None);
                 if self.facts.has_analog_output(state) {
@@ -693,7 +740,10 @@ where
                 self.emit_indirect_shape_updates(pos, state, flags, limit);
             }
         }
-        true
+        SetOutcome::Written {
+            state: self.stored_after(written, pos, state),
+            changed: true,
+        }
     }
 
     pub(crate) fn destroy(&mut self, pos: BlockPos, drops: bool, limit: u16) -> bool {
@@ -715,6 +765,7 @@ where
             BlockUpdateFlags::from_bits_retain(3),
             limit,
         )
+        .changed()
     }
 
     pub(crate) fn emit_shape_updates(
