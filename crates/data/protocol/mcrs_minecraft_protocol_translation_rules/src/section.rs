@@ -66,10 +66,26 @@ pub fn map_block_states(
     WireContainer::read::<Blocks>(input, DirectWidth::Declared)
         .map_err(|_| MALFORMED)?
         .write_mapped(out, |id| states.map_cell(id))
-        .map_err(|error| match error {
-            MapError::Map(error) => error,
-            MapError::Container(_) => TranslateError::Internal,
-        })
+        .map_err(translate_error)
+}
+
+pub fn map_block_states_direct(
+    input: &mut &[u8],
+    out: &mut Vec<u8>,
+    states: &Remap,
+    direct_bits: u32,
+) -> Result<(), TranslateError> {
+    WireContainer::read::<Blocks>(input, DirectWidth::Declared)
+        .map_err(|_| MALFORMED)?
+        .write_mapped_direct(out, direct_bits, |id| states.map_cell(id))
+        .map_err(translate_error)
+}
+
+fn translate_error(error: MapError<TranslateError>) -> TranslateError {
+    match error {
+        MapError::Map(error) => error,
+        MapError::Container(_) => TranslateError::Internal,
+    }
 }
 
 pub fn map_section_updates(e: &mut Editor<'_, '_>, states: &Remap) -> Result<(), TranslateError> {

@@ -4,7 +4,6 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_layout::POSITION_BYTES;
 
 use mcrs_minecraft_chunk::direct_bits;
-use mcrs_minecraft_chunk::section::{Blocks, SectionKind};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
@@ -14,18 +13,14 @@ use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, HopContext, MALFORMED, Records, Remap, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    SECTION_COUNTS_BYTES, copy_biomes, map_block_states,
+    SECTION_COUNTS_BYTES, copy_biomes, map_block_states_direct,
 };
 
 use crate::block_entity;
 
-const CELLS: usize = Blocks::ENTRY_COUNT;
-
 const BLOCK_ENTITY_HEADER_BYTES: usize = 3;
 
 const WORD_BYTES: usize = 8;
-
-const MAX_DIRECT_BITS: u32 = 16;
 
 const END_TAG: u8 = 0;
 
@@ -118,7 +113,7 @@ fn level_chunk(
             .ok_or(MALFORMED)?;
         input = rest;
         sections.extend_from_slice(counts);
-        block_states(&mut input, sections, states, width)?;
+        map_block_states_direct(&mut input, sections, states, width)?;
         copy_biomes(&mut input, sections)?;
     }
     let len = i32::try_from(sections.len()).map_err(|_| MALFORMED)?;
@@ -129,69 +124,6 @@ fn level_chunk(
         nbt(e, degraded)?;
     }
     light(e)
-}
-
-fn block_states(
-    input: &mut &[u8],
-    out: &mut Vec<u8>,
-    states: &Remap,
-    width: u32,
-) -> Result<(), TranslateError> {
-    let declared = u32::from(*input.first().ok_or(MALFORMED)?);
-    if declared > Blocks::MAX_INDIRECT_BITS {
-        return direct_block_states(input, out, declared, width, states);
-    }
-    map_block_states(input, out, states)
-}
-
-fn direct_block_states(
-    input: &mut &[u8],
-    out: &mut Vec<u8>,
-    declared: u32,
-    width: u32,
-    states: &Remap,
-) -> Result<(), TranslateError> {
-    if declared > MAX_DIRECT_BITS {
-        return Err(MALFORMED);
-    }
-    *input = input.get(1..).ok_or(MALFORMED)?;
-    let source_per_long = usize::try_from(u64::BITS / declared).map_err(|_| MALFORMED)?;
-    let longs = CELLS
-        .checked_add(source_per_long.saturating_sub(1))
-        .and_then(|cells| cells.checked_div(source_per_long))
-        .ok_or(MALFORMED)?;
-    let (words, rest) = input
-        .split_at_checked(longs.checked_mul(WORD_BYTES).ok_or(MALFORMED)?)
-        .ok_or(MALFORMED)?;
-    *input = rest;
-    let mask = (1u64 << declared) - 1;
-    let target_per_long = usize::try_from(
-        u64::BITS
-            .checked_div(width)
-            .ok_or(TranslateError::Internal)?,
-    )
-    .map_err(|_| TranslateError::Internal)?;
-    out.push(u8::try_from(width).map_err(|_| TranslateError::Internal)?);
-    let mut packed = 0u64;
-    let mut slot = 0usize;
-    for cell in 0..CELLS {
-        let word = words
-            .get(cell / source_per_long * WORD_BYTES..)
-            .and_then(|rest| rest.first_chunk::<WORD_BYTES>())
-            .ok_or(MALFORMED)?;
-        let shift = u32::try_from(cell % source_per_long).map_err(|_| MALFORMED)? * declared;
-        let id = u16::try_from((u64::from_be_bytes(*word) >> shift) & mask)
-            .map_err(|_| TranslateError::Internal)?;
-        let slot_shift = u32::try_from(slot).map_err(|_| TranslateError::Internal)? * width;
-        packed |= u64::from(states.map_cell(id)?) << slot_shift;
-        slot += 1;
-        if slot == target_per_long || cell + 1 == CELLS {
-            out.extend_from_slice(&packed.to_be_bytes());
-            packed = 0;
-            slot = 0;
-        }
-    }
-    Ok(())
 }
 
 fn nbt(e: &mut Editor<'_, '_>, degraded: &mut u64) -> Result<(), TranslateError> {

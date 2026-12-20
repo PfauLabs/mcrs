@@ -246,7 +246,25 @@ impl<'a> WireContainer<'a> {
 
     pub fn write_mapped<E>(
         &self,
+        w: impl Write,
+        map: impl FnMut(u16) -> Result<u16, E>,
+    ) -> Result<(), MapError<E>> {
+        self.write_mapped_at(w, None, map)
+    }
+
+    pub fn write_mapped_direct<E>(
+        &self,
+        w: impl Write,
+        direct_bits: u32,
+        map: impl FnMut(u16) -> Result<u16, E>,
+    ) -> Result<(), MapError<E>> {
+        self.write_mapped_at(w, Some(direct_bits), map)
+    }
+
+    fn write_mapped_at<E>(
+        &self,
         mut w: impl Write,
+        direct_bits: Option<u32>,
         mut map: impl FnMut(u16) -> Result<u16, E>,
     ) -> Result<(), MapError<E>> {
         match self.form {
@@ -266,8 +284,15 @@ impl<'a> WireContainer<'a> {
                     .map_err(|error| MapError::Container(ContainerError::Write(error.kind())))
             }
             Form::Direct(words) => {
-                write_byte(self.declared, &mut w).map_err(MapError::Container)?;
-                words.write_mapped(w, map)
+                let (declared, target) = match direct_bits {
+                    Some(bits) => (
+                        bits,
+                        Bits::new(bits).ok_or(MapError::Container(ContainerError::Width(bits)))?,
+                    ),
+                    None => (u32::from(self.declared), words.bits),
+                };
+                write_width(declared, &mut w).map_err(MapError::Container)?;
+                words.write_mapped(w, target, map)
             }
         }
     }
@@ -396,29 +421,40 @@ impl<'a> PackedWords<'a> {
     fn write_mapped<E>(
         self,
         mut w: impl Write,
+        target: Bits,
         mut map: impl FnMut(u16) -> Result<u16, E>,
     ) -> Result<(), MapError<E>> {
         let per_long = self.bits.entries_per_long().get();
         let bits = self.bits.get();
         let mask = (1u64 << bits) - 1;
+        let target_per_long = target.entries_per_long().get();
+        let target_bits = target.get();
+        let target_mask = (1u64 << target_bits) - 1;
         let mut left = self.entry_count;
+        let mut mapped = 0u64;
+        let mut slot = 0usize;
         for word in self.bytes.as_chunks::<8>().0 {
             let mut packed = u64::from_be_bytes(*word);
-            let mut mapped = 0u64;
-            for slot in 0..per_long.min(left) {
+            for _ in 0..per_long.min(left) {
                 let id = map((packed & mask) as u16).map_err(MapError::Map)?;
-                if u64::from(id) > mask {
+                if u64::from(id) > target_mask {
                     return Err(MapError::Container(ContainerError::MappedWidth {
                         id,
-                        bits,
+                        bits: target_bits,
                     }));
                 }
-                mapped |= u64::from(id) << (slot as u32 * bits);
+                mapped |= u64::from(id) << (slot as u32 * target_bits);
                 packed >>= bits;
+                slot += 1;
+                left = left.saturating_sub(1);
+                if slot == target_per_long || left == 0 {
+                    w.write_all(&mapped.to_be_bytes()).map_err(|error| {
+                        MapError::Container(ContainerError::Write(error.kind()))
+                    })?;
+                    mapped = 0;
+                    slot = 0;
+                }
             }
-            left = left.saturating_sub(per_long);
-            w.write_all(&mapped.to_be_bytes())
-                .map_err(|error| MapError::Container(ContainerError::Write(error.kind())))?;
         }
         Ok(())
     }
