@@ -4,7 +4,7 @@ use std::num::NonZeroUsize;
 use bevy_app::{App, FixedPostUpdate, FixedUpdate, Plugin, SubApp};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
-use bevy_ecs::prelude::{Has, Query, With};
+use bevy_ecs::prelude::{Query, With};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::common_conditions::{not, on_message, resource_exists};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition, SystemSet};
@@ -20,13 +20,12 @@ use mcrs_minecraft_engine_block_update::{
     BlockBroken, BlockDrops, BlockPlaced, BlockSetRequest, DroppingBlock, ItemDropped, NoBlockLoot,
     VoxelUpdateSet,
 };
-use mcrs_minecraft_engine_column_lifecycle::BlockTicking;
+use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
 use mcrs_minecraft_engine_section::{
-    EntityTicking, RandomListing, RandomTickIndex, RandomTickIndexPlugin, SectionIndex, WorldView,
-    WorldViewMut,
+    RandomListing, RandomTickIndex, SectionIndex, WorldView, WorldViewMut,
 };
-use mcrs_minecraft_engine_tick::{GamePause, TickPace, TickSet};
+use mcrs_minecraft_engine_tick::{GamePause, TickSet, TickState};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_numeric::Divisor;
 use mcrs_minecraft_protocol::VarInt;
@@ -111,12 +110,12 @@ where
         app.init_resource::<NoBlockLoot>();
         app.init_resource::<BlockSimulationConfig>();
         app.init_resource::<BlockSimulation>();
+        app.init_resource::<BlockTickTables>();
         app.init_resource::<RandomTickSpeed>();
         app.init_resource::<ScheduledTicks>();
         app.init_resource::<BroadcastMarks>();
         app.add_message::<ItemDropped>();
         app.add_message::<BlockBroken>();
-        app.add_plugins(RandomTickIndexPlugin);
         app.add_systems(
             FixedUpdate,
             (
@@ -148,11 +147,19 @@ where
 #[derive(Resource, Default)]
 pub struct BlockSimulation {
     shard: BlockShard<WorldKinds>,
+}
+
+#[derive(Resource, Default)]
+struct BlockTickTables {
+    random: RandomTickTable,
+    footprints: Footprints,
+}
+
+#[derive(Default)]
+struct StepScratch {
     tiles: TileScratch<WorldKinds>,
     out: StepOutput<WorldKinds>,
     inbound: Vec<Message<WorldKinds>>,
-    random_table: Option<RandomTickTable>,
-    footprints: Footprints,
     random_seed: Option<StreamSeed>,
     random_listing: RandomListing,
     drops: Vec<ItemStack>,
@@ -161,6 +168,7 @@ pub struct BlockSimulation {
 #[derive(SystemParam)]
 struct Kernel<'w, B: BlockBehaviour<WorldKinds> + Send + 'static> {
     simulation: ResMut<'w, BlockSimulation>,
+    tables: Res<'w, BlockTickTables>,
     scheduled: ResMut<'w, ScheduledTicks>,
     rules: Res<'w, BlockRules<B>>,
     definitions: Option<Res<'w, Blocks>>,
@@ -172,7 +180,7 @@ struct Kernel<'w, B: BlockBehaviour<WorldKinds> + Send + 'static> {
 struct RandomTicking<'w> {
     speed: Res<'w, RandomTickSpeed>,
     seed: Option<Res<'w, WorldSeed>>,
-    pace: Option<Res<'w, TickPace>>,
+    tick_state: Option<Res<'w, TickState>>,
     pause: Option<Res<'w, GamePause>>,
 }
 
@@ -182,7 +190,12 @@ impl RandomTicking<'_> {
     }
 
     fn runs_normally(&self) -> bool {
-        !self.paused() && self.pace.as_deref().is_none_or(TickPace::runs_normally)
+        !self.paused()
+            && self
+                .tick_state
+                .as_deref()
+                .copied()
+                .is_none_or(TickState::runs_normally)
     }
 
     fn speed(&self) -> u32 {
@@ -264,18 +277,25 @@ fn run_block_simulation<B, D>(
     mut requests: MessageReader<BlockSetRequest>,
     mut blocks: WorldViewMut,
     mut placed: MessageWriter<BlockPlaced>,
-    ticking: Query<(), With<BlockTicking>>,
-    dims: Query<(Entity, Option<&ResourceKeyBuf<DimensionKey>>), With<Dimension>>,
+    dims: Query<
+        (
+            Entity,
+            Option<&ResourceKeyBuf<DimensionKey>>,
+            Option<&SectionSimulation>,
+        ),
+        With<Dimension>,
+    >,
     mut kernel: Kernel<B>,
     drop_rules: Res<BlockDropRules<D>>,
     loot: Option<Res<D::Loot>>,
     random: RandomTicking,
     mut outlets: StepOutlets,
+    mut scratch: Local<StepScratch>,
 ) where
     B: BlockBehaviour<WorldKinds> + Send + 'static,
     D: BlockDrops + Send + Sync + 'static,
 {
-    let Ok((dimension, dimension_key)) = dims.single() else {
+    let Ok((dimension, dimension_key, section_simulation)) = dims.single() else {
         requests.clear();
         return;
     };
@@ -298,9 +318,10 @@ fn run_block_simulation<B, D>(
     };
     let now = GameTick(kernel.time.0);
     let partition = ShardId(0);
-    let simulation = &mut *kernel.simulation;
-    let mut inbound = mem::take(&mut simulation.inbound);
-    let mut out = mem::take(&mut simulation.out);
+    let shard = &mut kernel.simulation.shard;
+    let scratch = &mut *scratch;
+    let mut inbound = mem::take(&mut scratch.inbound);
+    let mut out = mem::take(&mut scratch.out);
 
     let mut counter: u32 = 0;
     for request in requests.read() {
@@ -331,7 +352,7 @@ fn run_block_simulation<B, D>(
     };
     let mut volume = CellVolume {
         view,
-        ticking: &ticking,
+        simulation: section_simulation,
     };
     let scheduled = &mut *kernel.scheduled;
     scheduled.activate(now, |section| {
@@ -341,11 +362,11 @@ fn run_block_simulation<B, D>(
     });
 
     let rules = &kernel.rules.0;
-    let table = simulation.random_table.get_or_insert_default();
+    let tables = &*kernel.tables;
     let paused = random.paused();
     let runs_normally = random.runs_normally();
     let speed = random.speed();
-    let seed = *simulation
+    let seed = *scratch
         .random_seed
         .get_or_insert_with(|| random.stream_seed(dimension_key));
 
@@ -373,22 +394,22 @@ fn run_block_simulation<B, D>(
                     |_| true,
                     speed,
                     seed.sections(now),
-                    &mut simulation.random_listing,
+                    &mut scratch.random_listing,
                     &spread,
                 ),
-                None => simulation.random_listing = RandomListing::default(),
+                None => scratch.random_listing = RandomListing::default(),
             }
             let picks = RandomPicks {
-                columns: &simulation.random_listing.columns,
-                hits: &simulation.random_listing.hits,
+                columns: &scratch.random_listing.columns,
+                hits: &scratch.random_listing.hits,
                 speed,
-                table,
-                footprints: &simulation.footprints,
+                table: &tables.random,
+                footprints: &tables.footprints,
                 seed,
             };
             mcrs_minecraft_simulation::random_step(
                 StepState {
-                    shard: &mut simulation.shard,
+                    shard: &mut *shard,
                     block_ticks: &mut scheduled.block_ticks,
                     fluid_ticks: &mut scheduled.fluid_ticks,
                 },
@@ -398,7 +419,7 @@ fn run_block_simulation<B, D>(
                 picks,
                 &mut out,
                 TileRun {
-                    scratch: &mut simulation.tiles,
+                    scratch: &mut scratch.tiles,
                     spread: &spread,
                 },
             );
@@ -417,7 +438,7 @@ fn run_block_simulation<B, D>(
         let at = StepAt { now, phase };
         if let Err(error) = mcrs_minecraft_simulation::step(
             StepState {
-                shard: &mut simulation.shard,
+                shard: &mut *shard,
                 block_ticks: &mut scheduled.block_ticks,
                 fluid_ticks: &mut scheduled.fluid_ticks,
             },
@@ -470,15 +491,15 @@ fn run_block_simulation<B, D>(
                 loot,
                 &dropping,
                 |pos| view.block(pos).ok(),
-                &mut simulation.drops,
+                &mut scratch.drops,
             );
-            outlets.dropped.write(block.pos, simulation.drops.drain(..));
+            outlets.dropped.write(block.pos, scratch.drops.drain(..));
         }
     }
     out.clear();
-    simulation.out = out;
+    scratch.out = out;
     inbound.clear();
-    simulation.inbound = inbound;
+    scratch.inbound = inbound;
 }
 
 fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
@@ -554,15 +575,8 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
 #[cfg_attr(
     mcrs_lint,
     expect(
-        mcrs::missed_set_if_neq,
-        reason = "runs once, because its run condition stops it as soon as the index exists"
-    )
-)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
         mcrs::exclusive_system,
-        reason = "the observers of `EntityTicking` and of section despawns read the index, so it must exist before any later command applies"
+        reason = "the observers of simulation tickets and of section despawns write the index, so it must exist before any later command applies"
     )
 )]
 fn index_random_ticks<B: BlockBehaviour<WorldKinds> + Send + Sync + 'static>(world: &mut World) {
@@ -576,24 +590,19 @@ fn index_random_ticks<B: BlockBehaviour<WorldKinds> + Send + Sync + 'static>(wor
     let table = RandomTickTable::new(definitions.states(), |state| rules.random_ticks(state));
     let footprints = Footprints::new(definitions.states(), |state| rules.reach(state));
     let mut index = RandomTickIndex::new(table.clone());
-    let mut dimensions = world.query::<&SectionIndex>();
-    let mut ticking = world.query::<Has<EntityTicking>>();
-    for section_index in dimensions.iter(world) {
-        for (pos, entity, blocks) in section_index.loaded() {
-            let random_ticked = match ticking.get(world, entity) {
-                Ok(ticking) => ticking,
-                Err(error) => {
-                    tracing::warn!(?entity, "indexed section is not an entity: {error}");
-                    false
-                }
-            };
+    let mut dimensions = world.query::<(&SectionIndex, Option<&SectionSimulation>)>();
+    for (section_index, simulation) in dimensions.iter(world) {
+        for (pos, _, blocks) in section_index.with_blocks() {
+            let random_ticked =
+                simulation.is_some_and(|simulation| simulation.is_entity_ticking(pos));
             index.insert(pos, &PalettedSection(&blocks.0.0), random_ticked);
         }
     }
     world.insert_resource(index);
-    let mut simulation = world.resource_mut::<BlockSimulation>();
-    simulation.random_table = Some(table);
-    simulation.footprints = footprints;
+    world.insert_resource(BlockTickTables {
+        random: table,
+        footprints,
+    });
 }
 
 const TASKS_PER_THREAD: NonZeroUsize = NonZeroUsize::new(4).unwrap();

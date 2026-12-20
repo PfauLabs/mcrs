@@ -28,7 +28,7 @@
         "console": {
           "output": [
             "The difficulty has been set to Peaceful",
-            "Killed 3 entities",
+            "Killed 13 entities",
             "Game rule immediate_respawn is already set to false",
             "Summoned new Pig",
             "Summoned new Marker"
@@ -62,7 +62,7 @@
                   {
                     "translate": "commands.kill.success.multiple",
                     "with": [
-                      3
+                      13
                     ]
                   }
                 ],
@@ -414,7 +414,7 @@
       "observed": {
         "console": {
           "output": [
-            "Killed Raw Porkchop",
+            "Killed 5 entities",
             "No entity was found",
             "Summoned new Armor Stand"
           ],
@@ -426,25 +426,9 @@
                 "with": [
                   "Server",
                   {
-                    "translate": "commands.kill.success.single",
+                    "translate": "commands.kill.success.multiple",
                     "with": [
-                      {
-                        "translate": "item.minecraft.porkchop",
-                        "hover_event": {
-                          "action": "show_entity",
-                          "id": "minecraft:item",
-                          "uuid": [
-                            -1089080961,
-                            947801097,
-                            -1225839592,
-                            883533212
-                          ],
-                          "name": {
-                            "translate": "item.minecraft.porkchop"
-                          }
-                        },
-                        "insertion": "bf15f17f-387e-4c09-b6ef-2c1834a9a59c"
-                      }
+                      5
                     ]
                   }
                 ],

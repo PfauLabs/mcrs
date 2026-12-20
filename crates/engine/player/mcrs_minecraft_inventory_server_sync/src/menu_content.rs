@@ -11,12 +11,21 @@ use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetContent;
 use mcrs_minecraft_wire::VarInt;
 
+use crate::menu_sync::MenuSync;
 use crate::slot_stack::slot_stack;
+use mcrs_minecraft_inventory_server::ContainerId;
 use mcrs_minecraft_inventory_server::MenuSlots;
-use mcrs_minecraft_inventory_server::MenuSync;
+
+pub(crate) struct SyncedMenu<'a> {
+    pub(crate) container_id: ContainerId,
+    pub(crate) sync: &'a mut MenuSync,
+}
 
 pub(crate) fn menu_content(
-    sync: &mut MenuSync,
+    SyncedMenu {
+        container_id: ContainerId(container_id),
+        sync,
+    }: SyncedMenu,
     menu: MenuSlots,
     cursor: Option<SlotRef>,
     holders: &Query<&Slots>,
@@ -47,7 +56,7 @@ pub(crate) fn menu_content(
         *view = SlotView::Stack(cursor);
     }
     ClientboundContainerSetContent {
-        container_id: VarInt(i32::from(sync.container_id())),
+        container_id: VarInt(i32::from(container_id)),
         state_seqno: VarInt(i32::from(state_id.get())),
         slot_data,
         carried_item,

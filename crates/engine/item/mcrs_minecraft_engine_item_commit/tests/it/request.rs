@@ -1,8 +1,5 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
-use bevy_ecs::observer::On;
-use bevy_ecs::resource::Resource;
-use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item_commit::Refusal;
@@ -278,15 +275,9 @@ fn a_rejected_request_changes_nothing_and_reports_its_reason() {
     }
 }
 
-#[derive(Resource, Default)]
-struct Observed(Vec<RequestResult>);
-
 #[test]
 fn an_applied_request_moves_merges_splits_and_swaps_and_keeps_the_entities() {
     let mut app = app();
-    app.init_resource::<Observed>().add_observer(
-        |result: On<RequestResult>, mut observed: ResMut<Observed>| observed.0.push(*result),
-    );
     let world = app.world_mut();
     let id = request_id(world);
     let player = world.spawn(Slots::new(5)).id();
@@ -334,7 +325,6 @@ fn an_applied_request_moves_merges_splits_and_swaps_and_keeps_the_entities() {
         outcome: Ok(()),
     };
     assert_eq!(results, [expected]);
-    assert_eq!(world.resource::<Observed>().0, [expected]);
     let [Some(kept), Some(filled), None, Some(split), None] = slots(world, player)[..] else {
         panic!("slots of the player: {:?}", slots(world, player));
     };

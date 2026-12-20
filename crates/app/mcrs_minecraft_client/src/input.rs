@@ -3,7 +3,6 @@ use bevy::input::mouse::{AccumulatedMouseMotion, MouseWheel};
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
-use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_item::LAST_HOTBAR_SLOT;
@@ -13,6 +12,7 @@ use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_player::{LocalPlayerTick, MovementInput};
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::attack_input::AttackInput;
+use mcrs_minecraft_client_world::hotbar_sync::{ApplySelectedSlot, SelectSlot};
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_gui_container::click_state::notches_per_unit;
 use mcrs_minecraft_gui_container::item_key_codes;
@@ -35,14 +35,17 @@ impl Plugin for ClientInputPlugin {
         #[cfg(feature = "dev")]
         let read_movement = read_movement.before(mcrs_minecraft_client_dev::ScriptedFlightSystems);
         app.init_resource::<AttackInput>()
+            .add_message::<SelectSlot>()
             .add_systems(PreUpdate, track_cursor_focus)
             .add_systems(FixedUpdate, read_movement)
             .add_systems(
                 RunFixedMainLoop,
                 (
                     read_attack_input,
-                    read_hotbar_keys.run_if(cursor_grabbed_without_screen),
-                    read_wheel,
+                    read_hotbar_keys
+                        .run_if(cursor_grabbed_without_screen)
+                        .before(ApplySelectedSlot),
+                    read_wheel.before(ApplySelectedSlot),
                 )
                     .in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop),
             )
@@ -136,15 +139,6 @@ fn take_notches(sum: &mut f64, value: f64) -> i32 {
     notches as i32
 }
 
-fn slot_after(slot: u8, wheel: i32) -> u8 {
-    match wheel.signum() {
-        1 => slot.checked_sub(1).unwrap_or(LAST_HOTBAR_SLOT),
-        -1 if slot < LAST_HOTBAR_SLOT => slot + 1,
-        -1 => 0,
-        _ => slot,
-    }
-}
-
 fn fly_speed_after(speed: f32, vertical_notches: i32) -> f32 {
     (speed + vertical_notches as f32 * FLY_SPEED_PER_NOTCH).clamp(FLY_SPEED_MIN, FLY_SPEED_MAX)
 }
@@ -154,11 +148,12 @@ fn read_wheel(
     mut sums: Local<WheelSums>,
     screens: OpenScreens,
     window: Single<(&CursorOptions, &Window), With<PrimaryWindow>>,
-    mut player: Query<(&mut Abilities, &mut Selected, Option<&PlayerGameMode>), With<Player>>,
+    mut player: Query<(&mut Abilities, Option<&PlayerGameMode>), With<Player>>,
+    mut requests: MessageWriter<SelectSlot>,
 ) {
     let (cursor, window) = *window;
     let screen_open = cursor.grab_mode == CursorGrabMode::None || !screens.none();
-    let Ok((mut abilities, mut selected, game_mode)) = player.single_mut() else {
+    let Ok((mut abilities, game_mode)) = player.single_mut() else {
         wheel.clear();
         return;
     };
@@ -168,7 +163,6 @@ fn read_wheel(
     }
     let spectator = game_mode.is_some_and(|mode| mode.0 == GameMode::Spectator);
     let mut speed = abilities.flying_speed;
-    let mut slot = selected.0;
     for event in wheel.read() {
         let per_unit = notches_per_unit(event.unit, window.scale_factor());
         let notches = sums.add(f64::from(event.x) * per_unit, f64::from(event.y) * per_unit);
@@ -178,12 +172,11 @@ fn read_wheel(
         if spectator {
             speed = fly_speed_after(speed, notches.vertical);
         } else if notches.vertical != 0 {
-            slot = slot_after(slot, notches.vertical);
+            requests.write(SelectSlot::Scroll(notches.vertical));
         } else {
-            slot = slot_after(slot, -notches.horizontal);
+            requests.write(SelectSlot::Scroll(-notches.horizontal));
         }
     }
-    selected.set_if_neq(Selected(slot));
     let next = Abilities {
         flying_speed: speed,
         ..*abilities
@@ -193,7 +186,8 @@ fn read_wheel(
 
 fn read_hotbar_keys(
     keys: Res<ButtonInput<KeyCode>>,
-    mut player: Query<(&mut Selected, Option<&Abilities>, Option<&PlayerGameMode>), With<Player>>,
+    player: Query<(Option<&Abilities>, Option<&PlayerGameMode>), With<Player>>,
+    mut requests: MessageWriter<SelectSlot>,
 ) {
     let Some(slot) = (0..=LAST_HOTBAR_SLOT)
         .zip(item_key_codes::HOTBAR)
@@ -201,7 +195,7 @@ fn read_hotbar_keys(
     else {
         return;
     };
-    let Ok((mut selected, abilities, game_mode)) = player.single_mut() else {
+    let Ok((abilities, game_mode)) = player.single() else {
         return;
     };
     if game_mode.is_some_and(|mode| mode.0 == GameMode::Spectator) {
@@ -212,7 +206,7 @@ fn read_hotbar_keys(
     {
         return;
     }
-    selected.set_if_neq(Selected(slot));
+    requests.write(SelectSlot::Slot(slot));
 }
 
 fn grab_cursor_on_click(
@@ -339,20 +333,6 @@ mod tests {
             sums.horizontal, 0.0,
             "a horizontal value of 0 resets its sum"
         );
-    }
-
-    #[test]
-    fn each_notch_moves_the_slot_by_one_and_wraps_at_the_ends() {
-        for (slot, wheel, after) in [
-            (3, 1, 2),
-            (3, -1, 4),
-            (0, 1, 8),
-            (8, -1, 0),
-            (5, 3, 4),
-            (5, 0, 5),
-        ] {
-            assert_eq!(slot_after(slot, wheel), after, "slot {slot}, wheel {wheel}");
-        }
     }
 
     #[test]

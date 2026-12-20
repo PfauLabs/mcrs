@@ -11,13 +11,11 @@ use mcrs_minecraft_engine_item_request::RequestSourceAppExt;
 use mcrs_minecraft_inventory_input::HandInput;
 use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_inventory_input::MenuInput;
+use mcrs_minecraft_inventory_player::CreativeDrops;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
 use crate::apply_menu_inputs::apply_menu_inputs;
 use crate::click_request_id::ClickSource;
-use crate::creative_drop_counter::CreativeDropCounter;
-use crate::creative_drop_counter::count_down_creative_drops;
-use crate::creative_drop_counter::creative_drops_pending;
 use crate::empty_creative_cursor::empty_creative_cursor;
 use crate::outbox::Outbox;
 use crate::outbox::outbox_has_packets;
@@ -43,9 +41,7 @@ impl Plugin for InventoryPredictPlugin {
             }
             Err(error) => tracing::warn!(%error, "the client predicts no click"),
         }
-        if let Err(error) =
-            app.try_register_required_components::<PlayerHolders, CreativeDropCounter>()
-        {
+        if let Err(error) = app.try_register_required_components::<PlayerHolders, CreativeDrops>() {
             tracing::warn!(%error, "the client counts no creative drop");
         }
         app.add_message::<MenuInput>()
@@ -73,7 +69,6 @@ impl Plugin for InventoryPredictPlugin {
                     predict_hands
                         .run_if(on_message::<HandInput>)
                         .in_set(InventoryClientSet::Predict),
-                    count_down_creative_drops.run_if(creative_drops_pending),
                     send_outbox
                         .in_set(InventoryClientSet::Send)
                         .run_if(outbox_has_packets),

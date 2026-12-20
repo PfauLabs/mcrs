@@ -63,7 +63,7 @@
         "console": {
           "output": [
             "The difficulty has been set to Peaceful",
-            "Killed 2 entities",
+            "Killed 6 entities",
             "Created new objective [say_result]",
             "Created new objective [say_success]"
           ],
@@ -96,7 +96,7 @@
                   {
                     "translate": "commands.kill.success.multiple",
                     "with": [
-                      2
+                      6
                     ]
                   }
                 ],
@@ -188,7 +188,7 @@
                   {
                     "translate": "commands.kill.success.multiple",
                     "with": [
-                      2
+                      6
                     ]
                   }
                 ],

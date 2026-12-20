@@ -108,7 +108,7 @@ impl Plugin for DebugScreenPlugin {
             ));
         }
         app.add_plugins(DebugOverlayPlugin)
-            .init_resource::<mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink>()
+            .init_resource::<mcrs_minecraft_engine_column_lifecycle::ColumnTraceBook>()
             .init_resource::<DebugScreenDisplayer>()
             .init_resource::<UiNeeded>()
             .add_plugins(ExtractResourcePlugin::<UiNeeded>::default())

@@ -34,7 +34,7 @@ use mcrs_minecraft_engine_shared::{
     EditOps, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OpList,
     OutboundPlayerReleased, ServerEdit, TileEvents, Weather,
 };
-use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace};
+use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickState, TickTiming};
 
 #[derive(ScheduleLabel, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TickDimensions;
@@ -59,7 +59,8 @@ pub struct DimInput {
     pub(crate) whitelist: Option<Whitelist>,
     pub(crate) bans: Option<BanList>,
     pub(crate) game_rules: Option<GameRules>,
-    pub(crate) tick_pace: Option<TickPace>,
+    pub(crate) tick_state: Option<TickState>,
+    pub(crate) tick_timing: Option<TickTiming>,
     pub(crate) registries: Option<Versioned<RegistrySnapshot>>,
     pub(crate) dimensions: Option<RunningDimensions>,
     pub(crate) players: Option<Vec<RosterRow>>,
@@ -195,8 +196,11 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     if let Some(game_rules) = input.game_rules {
         world.insert_resource(game_rules);
     }
-    if let Some(tick_pace) = input.tick_pace {
-        world.insert_resource(tick_pace);
+    if let Some(tick_state) = input.tick_state {
+        world.insert_resource(tick_state);
+    }
+    if let Some(tick_timing) = input.tick_timing {
+        world.insert_resource(tick_timing);
     }
     if let Some(registries) = input.registries {
         mcrs_minecraft_engine_registries::apply_registries(world, registries);
@@ -353,7 +357,8 @@ mod tests {
             whitelist: None,
             bans: None,
             game_rules: None,
-            tick_pace: None,
+            tick_state: None,
+            tick_timing: None,
             registries: None,
             dimensions: None,
             players: None,

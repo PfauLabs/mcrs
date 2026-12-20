@@ -153,7 +153,7 @@ pub(crate) fn creative_app() -> App {
     app.insert_resource::<ItemTable>(*TABLE)
         .add_plugins((
             GuiScreenPlugin,
-            ItemPlugin::default(),
+            ItemPlugin,
             PlayerHoldersPlugin,
             SlotIconPlugin,
         ))

@@ -1,0 +1,821 @@
+{
+  "version": {
+    "name": "26.4",
+    "protocol": 778
+  },
+  "steps": [
+    {
+      "id": "join-snbtprobe",
+      "observed": "joined"
+    },
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st",
+            "Modified storage mcrs:st"
+          ],
+          "chat": [
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "snbtprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:st"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "text-b",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[{\"text\":\"-1\",\"color\":\"gold\"},{\"text\":\"b\",\"color\":\"red\"}]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-s",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[{\"text\":\"2\",\"color\":\"gold\"},{\"text\":\"s\",\"color\":\"red\"}]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-l",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[{\"text\":\"3\",\"color\":\"gold\"},{\"text\":\"L\",\"color\":\"red\"}]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-f",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[{\"text\":\"1.5\",\"color\":\"gold\"},{\"text\":\"f\",\"color\":\"red\"}]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-d",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[{\"text\":\"2.5\",\"color\":\"gold\"},{\"text\":\"d\",\"color\":\"red\"}]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-i",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[{\"text\":\"7\",\"color\":\"gold\"}]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-str",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"\\\"\",{\"text\":\"it's \\\\\\\"q\\\\\\\"\",\"color\":\"green\"},\"\\\"\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-estr",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"\\\"\",{\"text\":\"\",\"color\":\"green\"},\"\\\"\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-ba",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"[\",{\"text\":\"B\",\"color\":\"red\"},\";\",\" \",{\"text\":\"1\",\"color\":\"gold\"},{\"text\":\"b\",\"color\":\"red\"},\",\",\" \",{\"text\":\"2\",\"color\":\"gold\"},{\"text\":\"b\",\"color\":\"red\"},\"]\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-ia",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"[\",{\"text\":\"I\",\"color\":\"red\"},\";\",\" \",{\"text\":\"1\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"2\",\"color\":\"gold\"},\"]\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-la",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"[\",{\"text\":\"L\",\"color\":\"red\"},\";\",\" \",{\"text\":\"1\",\"color\":\"gold\"},{\"text\":\"L\",\"color\":\"red\"},\",\",\" \",{\"text\":\"2\",\"color\":\"gold\"},{\"text\":\"L\",\"color\":\"red\"},\"]\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-ea",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"[\",{\"text\":\"B\",\"color\":\"red\"},\";\",\"]\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-big",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"[\",{\"text\":\"I\",\"color\":\"red\"},\";\",\" \",{\"text\":\"0\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"1\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"2\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"3\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"4\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"5\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"6\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"7\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"8\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"9\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"10\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"11\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"12\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"13\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"14\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"15\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"16\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"17\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"18\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"19\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"20\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"21\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"22\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"23\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"24\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"25\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"26\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"27\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"28\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"29\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"30\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"31\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"32\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"33\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"34\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"35\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"36\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"37\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"38\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"39\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"40\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"41\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"42\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"43\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"44\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"45\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"46\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"47\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"48\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"49\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"50\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"51\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"52\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"53\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"54\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"55\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"56\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"57\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"58\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"59\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"60\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"61\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"62\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"63\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"64\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"65\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"66\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"67\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"68\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"69\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"70\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"71\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"72\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"73\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"74\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"75\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"76\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"77\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"78\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"79\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"80\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"81\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"82\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"83\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"84\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"85\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"86\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"87\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"88\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"89\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"90\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"91\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"92\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"93\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"94\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"95\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"96\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"97\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"98\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"99\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"100\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"101\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"102\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"103\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"104\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"105\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"106\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"107\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"108\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"109\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"110\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"111\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"112\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"113\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"114\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"115\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"116\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"117\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"118\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"119\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"120\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"121\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"122\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"123\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"124\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"125\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"126\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"127\",\"color\":\"gold\"},\",\",{\"text\":\"<...>\",\"color\":\"gray\"},\"]\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-el",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"[\",\"]\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-ec",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"{\",\"}\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-nl",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"[\",{\"text\":\"1\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"2\",\"color\":\"gold\"},\",\",\" \",{\"text\":\"3\",\"color\":\"gold\"},\"]\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-sl",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"[\",\"\",\"\\\"\",{\"text\":\"a\",\"color\":\"green\"},\"\\\"\",\",\",\" \",\"\",\"\\\"\",{\"text\":\"b\",\"color\":\"green\"},\"\\\"\",\"]\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-sl8",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"[\",\"\\\"\",{\"text\":\"a\",\"color\":\"green\"},\"\\\"\",\",\",\" \",\"\\\"\",{\"text\":\"b\",\"color\":\"green\"},\"\\\"\",\",\",\" \",\"\\\"\",{\"text\":\"c\",\"color\":\"green\"},\"\\\"\",\",\",\" \",\"\\\"\",{\"text\":\"d\",\"color\":\"green\"},\"\\\"\",\",\",\" \",\"\\\"\",{\"text\":\"e\",\"color\":\"green\"},\"\\\"\",\",\",\" \",\"\\\"\",{\"text\":\"f\",\"color\":\"green\"},\"\\\"\",\",\",\" \",\"\\\"\",{\"text\":\"g\",\"color\":\"green\"},\"\\\"\",\",\",\" \",\"\\\"\",{\"text\":\"h\",\"color\":\"green\"},\"\\\"\",\"]\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-ll",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"[\",\"\",\"[\",{\"text\":\"1\",\"color\":\"gold\"},\"]\",\",\",\" \",\"\",\"[\",{\"text\":\"2\",\"color\":\"gold\"},\"]\",\"]\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-cl",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"[\",\"\",\"{\",\"\",{\"text\":\"a\",\"color\":\"aqua\"},\":\",\" \",{\"text\":\"1\",\"color\":\"gold\"},\"}\",\"]\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-qk",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"{\",\"\",{\"text\":\"\\\"\",\"extra\":[{\"text\":\"a b\",\"color\":\"aqua\"},\"\\\"\"]},\":\",\" \",{\"text\":\"1\",\"color\":\"gold\"},\"}\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-tk",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"{\",\"\",{\"text\":\"true\",\"color\":\"aqua\"},\":\",\" \",{\"text\":\"1\",\"color\":\"gold\"},\"}\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-nest",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"{\",\"\",{\"text\":\"a\",\"color\":\"aqua\"},\":\",\" \",\"{\",\"\",{\"text\":\"b\",\"color\":\"aqua\"},\":\",\" \",{\"text\":\"1\",\"color\":\"gold\"},\"}\",\"}\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-deep",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",\"\",\"[\",{\"text\":\"<...>\",\"color\":\"gray\"},\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\",\"]\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "text-bl",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"[\",{\"text\":\"1\",\"color\":\"gold\"},{\"text\":\"b\",\"color\":\"red\"},\",\",\" \",{\"text\":\"2\",\"color\":\"gold\"},{\"text\":\"b\",\"color\":\"red\"},\"]\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "plain-sl",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"[\",\"\",\"\\\"\",\"a\",\"\\\"\",\",\",\" \",\"\",\"\\\"\",\"b\",\"\\\"\",\"]\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "plain-qk",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"{\",\"\",{\"text\":\"\\\"\",\"extra\":[\"a b\",\"\\\"\"]},\":\",\" \",\"1\",\"}\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "plain-ba",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"[\",\"B\",\";\",\" \",\"1\",\"b\",\",\",\" \",\"2\",\"b\",\"]\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "data-get-nest",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"translate\":\"commands.data.storage.query\",\"with\":[\"mcrs:st\",{\"text\":\"\",\"extra\":[\"{\",\"\",{\"text\":\"a\",\"color\":\"aqua\"},\":\",\" \",\"{\",\"\",{\"text\":\"b\",\"color\":\"aqua\"},\":\",\" \",{\"text\":\"1\",\"color\":\"gold\"},\"}\",\"}\"]}]}"
+          ],
+          "disconnects": []
+        }
+      }
+    }
+  ]
+}

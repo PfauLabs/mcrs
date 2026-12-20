@@ -1,5 +1,4 @@
-use bevy_ecs::prelude::{Query, With};
-use mcrs_minecraft_engine_column_lifecycle::BlockTicking;
+use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_section::DimensionViewMut;
 use mcrs_minecraft_random_tick::TickingSectionMut;
 use mcrs_minecraft_simulation::{SectionProperties, SimulatedSections};
@@ -11,10 +10,8 @@ use mcrs_voxel::{BoundingBox, SectionPos};
 
 pub struct CellVolume<'v, 'a> {
     pub view: DimensionViewMut<'a>,
-    pub ticking: &'v TickingSections<'v, 'v>,
+    pub simulation: Option<&'v SectionSimulation>,
 }
-
-pub(crate) type TickingSections<'w, 's> = Query<'w, 's, (), With<BlockTicking>>;
 
 impl Volume for CellVolume<'_, '_> {
     fn bounds(&self) -> BoundingBox {
@@ -37,9 +34,8 @@ impl SimulatedSections for CellVolume<'_, '_> {
         }
         let loaded = SectionProperties::ACCEPTS_TICKS | SectionProperties::BROADCASTS_CHANGES;
         let ticking = self
-            .view
-            .section_entity(section)
-            .is_some_and(|entity| self.ticking.contains(entity));
+            .simulation
+            .is_some_and(|simulation| simulation.is_block_ticking(section));
         if ticking {
             loaded
                 | SectionProperties::RUNS_SCHEDULED_TICKS

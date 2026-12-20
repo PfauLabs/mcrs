@@ -9,8 +9,27 @@ use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetHeldSlot;
 use mcrs_minecraft_wire::VarInt;
 
-use mcrs_minecraft_inventory_server::SentSelected;
+use crate::sent_selected::SentSelected;
+use mcrs_minecraft_inventory_player::HOTBAR;
+use mcrs_minecraft_inventory_server::InventoryInput;
 use mcrs_minecraft_player_holders::HeldSlotResend;
+
+pub(crate) fn note_client_selection(
+    mut inputs: MessageReader<InventoryInput>,
+    mut players: Query<&mut SentSelected>,
+) {
+    for input in inputs.read() {
+        let &InventoryInput::SelectSlot { player, slot } = input else {
+            continue;
+        };
+        if let Ok(slot) = u8::try_from(slot)
+            && HOTBAR.contains(&u16::from(slot))
+            && let Ok(mut sent) = players.get_mut(player)
+        {
+            sent.set_if_neq(SentSelected(slot));
+        }
+    }
+}
 
 pub(crate) fn sync_held_slot(
     mut players: Query<(&Owner, &Selected, &mut SentSelected), Changed<Selected>>,

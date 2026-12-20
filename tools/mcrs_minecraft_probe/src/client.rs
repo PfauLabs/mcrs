@@ -1,3 +1,4 @@
+use crate::decode_error::redact_decode_error;
 use crate::menu_view::MenuView;
 use crate::pose::Pose;
 use anyhow::Context;
@@ -246,6 +247,7 @@ pub(crate) async fn log_in(address: SocketAddr, name: &str) -> anyhow::Result<Lo
             ConnectionState::Play => None,
         };
         if reason.is_some() {
+            let reason = reason.map(redact_decode_error);
             return Ok(Login::Refused { state, reason });
         }
     }
@@ -768,7 +770,9 @@ async fn read_game_packet(
         }
     } else if id == ClientboundDisconnect::ID {
         let packet: ClientboundDisconnect = decode(body)?;
-        return Ok(Some(Signal::Disconnected(packet.reason)));
+        return Ok(Some(Signal::Disconnected(redact_decode_error(
+            packet.reason,
+        ))));
     } else if id == ClientboundCommandSuggestions::ID {
         let packet: ClientboundCommandSuggestions<'_> = decode(body)?;
         return Ok(Some(Signal::Suggestions {

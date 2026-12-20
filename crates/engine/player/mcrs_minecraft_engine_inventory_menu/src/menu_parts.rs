@@ -6,6 +6,11 @@ use mcrs_minecraft_inventory_menu::MenuEntry;
 pub const MAX_PARTS: usize = 4;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+#[component(
+    immutable,
+    on_insert = crate::holder_menus::index_parts,
+    on_discard = crate::holder_menus::unindex_parts
+)]
 pub struct MenuParts {
     holders: [Entity; MAX_PARTS],
     len: usize,

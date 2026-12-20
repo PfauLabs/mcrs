@@ -18,11 +18,13 @@ use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetHeldSlot;
 use mcrs_minecraft_wire::VarInt;
 
+use crate::menu_content::SyncedMenu;
 use crate::menu_content::menu_content;
+use crate::menu_sync::MenuSync;
+use crate::sent_selected::SentSelected;
 use crate::wire_names::WireNames;
+use mcrs_minecraft_inventory_server::ContainerId;
 use mcrs_minecraft_inventory_server::MenuSlots;
-use mcrs_minecraft_inventory_server::MenuSync;
-use mcrs_minecraft_inventory_server::SentSelected;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
 #[derive(Resource, Debug, Default)]
@@ -44,7 +46,7 @@ pub(crate) fn send_full_state(
     mut sends: ResMut<FullSends>,
     players: Query<(&Owner, &Selected, &Menus, Option<&PlayerHolders>)>,
     holders: Query<&Slots>,
-    mut menus: Query<(&MenuLayout, &MenuParts, &mut MenuSync)>,
+    mut menus: Query<(&MenuLayout, &MenuParts, &ContainerId, &mut MenuSync)>,
     mut stacks: Stacks,
     wire_names: WireNames,
     mut packets: MessageWriter<OutboundPlayerPacket>,
@@ -60,11 +62,14 @@ pub(crate) fn send_full_state(
         let Some(first) = player_menus.iter().next() else {
             continue;
         };
-        let Ok((layout, parts, mut sync)) = menus.get_mut(first) else {
+        let Ok((layout, parts, &container_id, mut sync)) = menus.get_mut(first) else {
             continue;
         };
         let content = menu_content(
-            &mut sync,
+            SyncedMenu {
+                container_id,
+                sync: &mut sync,
+            },
             MenuSlots { layout, parts },
             player_holders.map(PlayerHolders::cursor_slot),
             &holders,

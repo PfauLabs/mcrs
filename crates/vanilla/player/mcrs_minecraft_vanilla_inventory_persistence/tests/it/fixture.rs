@@ -81,7 +81,7 @@ pub fn gameplay_app() -> App {
     let mut app = App::new();
     app.insert_resource(CurrentRegistries::new(test_registries().clone()))
         .insert_resource(*TABLE)
-        .add_plugins((ItemPlugin::default(), VanillaInventoryPlugin));
+        .add_plugins((ItemPlugin, VanillaInventoryPlugin));
     app
 }
 

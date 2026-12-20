@@ -63,7 +63,7 @@ fn moved_to(kind: Kind, from: u16, occupied: &[u16]) -> Vec<u16> {
         r#"{"minecraft:max_stack_size": 1, "minecraft:equippable": {"slot": "offhand"}}"#,
     ]);
     app.insert_resource(table)
-        .add_plugins((ItemPlugin::default(), MenuPlugin, MenuClickPlugin));
+        .add_plugins((ItemPlugin, MenuPlugin, MenuClickPlugin));
     let source = app.allocate_request_source().unwrap();
     let world = app.world_mut();
     let viewer = world

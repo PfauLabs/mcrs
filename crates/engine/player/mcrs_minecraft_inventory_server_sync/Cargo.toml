@@ -24,6 +24,7 @@ mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_item_registries.workspace = true
 mcrs_minecraft_inventory_client_view.workspace = true
 mcrs_minecraft_inventory_menu = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_inventory_player.workspace = true
 mcrs_minecraft_inventory_server.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_stack_hash.workspace = true

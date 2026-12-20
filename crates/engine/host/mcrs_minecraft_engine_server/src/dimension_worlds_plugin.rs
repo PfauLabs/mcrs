@@ -4,7 +4,7 @@ use crate::engine_plugin::EnginePlugin;
 use bevy_app::{App, AppExit, Plugin, PreStartup};
 use bevy_math::DVec3;
 use mcrs_minecraft_engine_cells::{ChunkRecordCompression, SynchronousChunkWrites};
-use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
+use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSender;
 use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
 use mcrs_minecraft_engine_dimension::{LevelEntropy, WorldSave};
 use mcrs_minecraft_engine_shared::{
@@ -27,7 +27,7 @@ use crate::world_options::{
 
 pub struct DimensionWorldsPlugin {
     pub world: Option<PathBuf>,
-    pub column_traces: Option<ColumnTraceSink>,
+    pub column_traces: Option<ColumnTraceSender>,
     pub seed: u64,
     pub level_entropy: Option<u64>,
     pub preset: String,

@@ -69,11 +69,19 @@ Provenance: `black_box_confirmed` (experiment KICK-E1: the trees of `join-chatow
     `argument.player.entities` (`argument-entity.md`, ARG-ENT-DEV-002 for its position).
   - When the search finds no player, the command fails with `argument.entity.notfound.player`.
     Examples: `kick nobody`, `kick @a[name=nobody]`.
+  - The command does not test whether a target is alive. Only the search of the selector can
+    remove a player with health 0, who sees the death screen until the respawn
+    (`argument-entity.md`, ARG-ENT-023).
 - **Postconditions:** an error disconnects no player and sends no feedback.
+- **Edge cases:** the console runs the command. The only online player `B` has health 0 and has
+  not respawned. `kick B`, `kick @a` and `kick @p` find `B`, and the command disconnects `B`.
+  `kick @e[type=minecraft:player]` does not find `B`, because `@e` has the alive test. It fails
+  with `argument.entity.notfound.player`.
 
 Provenance: `source_suggested_black_box_confirmed` (experiment KICK-E1: `kick-gm-denied`,
 `kick-admin-no-target`; experiment KICK-E2: `kick-no-target`, `kick-entities`,
-`kick-none-matched`). Kind: client agreement. Confidence: high.
+`kick-none-matched`). `source_suggested` for the targets with health 0; ARG-ENT-023 has the
+experiment of the search. Kind: client agreement. Confidence: high.
 
 ### KICK-003: The reason
 

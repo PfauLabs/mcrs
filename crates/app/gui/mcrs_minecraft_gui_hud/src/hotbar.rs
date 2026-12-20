@@ -186,7 +186,7 @@ mod tests {
     fn player_stacks(filled: &[u16]) -> MenuStacks {
         let mut app = App::new();
         app.insert_resource(*TABLE)
-            .add_plugins((ItemPlugin::default(), PlayerHoldersPlugin));
+            .add_plugins((ItemPlugin, PlayerHoldersPlugin));
         let world = app.world_mut();
         let player = world.spawn_empty().id();
         world
@@ -266,7 +266,7 @@ mod tests {
                     gui_test_assets::GUI.height.unsigned_abs(),
                 ),
             })
-            .add_plugins((ItemPlugin::default(), SlotIconPlugin, PlayerHoldersPlugin));
+            .add_plugins((ItemPlugin, SlotIconPlugin, PlayerHoldersPlugin));
         let world = app.world_mut();
         world.spawn(HotbarLayer);
         let player = world.spawn_empty().id();

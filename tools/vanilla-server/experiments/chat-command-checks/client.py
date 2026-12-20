@@ -233,6 +233,25 @@ def signed_command(command, timestamp=None, salt=None, entries=(), offset=0, ack
 
 JUNK = bytes(256)
 HOUR = 3600 * 1000
+SELF_MADE_KEY = bytes.fromhex(
+    '30819f300d06092a864886f70d010101050003818d0030818902818100c056346da54fe3a2cc088647dd8d8abea2a8ef9049ff2617476a251778336fcf8f049e52dd2e27fd172af8faf84d1c71309b73dcefad190d9a0a4ff85923ccc73397bfa221b8a47c9671dcd8c3ed31274fe09de92a21340ef8f6e3486822c813330fd54ccb8ee247aea7da6702424c8cf0951a39bf08d000f3452d7e0ff5548f0203010001')
+
+
+def chat(message, signature=None):
+    body = string(message) + struct.pack('>qq', int(time.time() * 1000), struct.unpack('>q', os.urandom(8))[0])
+    body += b'\x00' if signature is None else b'\x01' + signature
+    return body + varint(0) + b'\x00\x00\x00' + struct.pack('>b', 1)
+
+
+def client_information(chat_mode):
+    return (string('en_us') + bytes([2]) + varint(chat_mode) + b'\x01' + bytes([0x7F])
+            + varint(1) + b'\x00' + b'\x01' + varint(0))
+
+
+def session_update(key_signature):
+    expiry = int(time.time() * 1000) + 24 * HOUR
+    return (os.urandom(16) + struct.pack('>q', expiry) + varint(len(SELF_MADE_KEY)) + SELF_MADE_KEY
+            + varint(len(key_signature)) + key_signature)
 
 CASES = [
     ('valid', 8, lambda: signed_command('say c-valid')),
@@ -257,15 +276,27 @@ CASES = [
     ('illegal-character', 8, lambda: signed_command('say a§b')),
     ('illegal-character-checksum-two', 8, lambda: signed_command('say a§b', checksum=2)),
     ('unsigned-packet-illegal-character', 7, lambda: string('say a§b')),
+    ('ack-offset-zero', 6, lambda: varint(0)),
+    ('ack-offset-one', 6, lambda: varint(1)),
+    ('chat', 9, lambda: chat('c-chat')),
+    ('chat-signature-junk', 9, lambda: chat('c-chat-signature-junk', JUNK)),
+    ('visibility-hidden', 14, lambda: client_information(2)),
+    ('chat-hidden', 9, lambda: chat('c-chat-hidden')),
+    ('command-hidden', 8, lambda: signed_command('say c-command-hidden')),
+    ('visibility-full', 14, lambda: client_information(0)),
+    ('session-self-made-key', 10, lambda: session_update(bytes(512))),
     ('valid-last', 8, lambda: signed_command('say c-valid-last')),
 ]
 
 RESPAWN = [
     ('keep-inventory', 'gamerule keep_inventory true'),
     ('give', 'give @s minecraft:stone 5'),
+    ('say-before-kill', 'say r-before-kill'),
     ('kill', 'kill @s'),
     ('respawn', None),
+    ('say-after-respawn', 'say r-after-respawn'),
     ('nether', 'execute in minecraft:the_nether run tp @s 0 100 0'),
+    ('say-in-nether', 'say r-in-nether'),
     ('overworld', 'execute in minecraft:overworld run tp @s 0 100 0'),
 ]
 
@@ -292,6 +323,8 @@ def main():
         for step, command in RESPAWN:
             if command is None:
                 c.send(12, varint(0))
+            elif command.startswith('say '):
+                c.send(8, signed_command(command))
             else:
                 c.send(7, string(command))
             alive = c.pump(3)

@@ -41,6 +41,7 @@ fn a_slot_from_the_server_goes_back_once() {
         ClientboundSetHeldSlot { slot: VarInt(4) },
     )
     .unwrap();
+    app.world_mut().run_schedule(RunFixedMainLoop);
     for _ in 0..2 {
         app.world_mut().run_schedule(FixedUpdate);
     }

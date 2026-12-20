@@ -213,6 +213,11 @@ A row with no position gives one red `system_chat` packet and no `command.contex
 | `stone[damage=1,damage=2]` | `arguments.item.component.repeated` with `minecraft:damage` | none |
 | `stone[!damage,damage=1]` | `arguments.item.component.repeated` with `minecraft:damage` | none |
 | `stone[!damage,!damage]` | `arguments.item.component.repeated` with `minecraft:damage` | none |
+| `stone[damage=1,damage=x]` | `arguments.item.component.repeated` with `minecraft:damage` | none |
+| `stone[damage=1,!damage]` | `arguments.item.component.repeated` with `minecraft:damage` | none |
+| `stone[damage=1,damage]` | `arguments.item.component.repeated` with `minecraft:damage` | none |
+| `stone[damage=1,damage` | `arguments.item.component.repeated` with `minecraft:damage` | none |
+| `stone[damage=x,damage=1]` | `arguments.item.component.malformed` with `minecraft:damage` | `stone[damage=` |
 | `Stone` | `argument.item.id.invalid` with `minecraft:` | before `Stone` |
 | `minecraft:` | `argument.item.id.invalid` with `minecraft:` | before `minecraft:` |
 | `Minecraft:stone` | `argument.item.id.invalid` with `minecraft:` | before `Minecraft:stone` |
@@ -224,15 +229,15 @@ A row with no position gives one red `system_chat` packet and no `command.contex
 | `stone[damage=1]x` | `command.expected.separator` | `stone[damage=1]` |
 | `stone[damage=1]]` | `command.expected.separator` | `stone[damage=1]` |
 
-A component type that the saved form does not have is an unknown component, also in a removal entry.
-`minecraft:creative_slot_lock` and `minecraft:map_post_processing` are two such types.
+A component type without a saved form is an unknown component, also in a removal entry
+(`item-stack.md`, STK-CMD-002).
 An identifier ends before the first character that is not an identifier character
 (`argument-resource.md`, ARG-RES-001). An upper-case letter is such a character. When the
 identifier before it is empty or ends with `:`, its path is empty, and no item has that
 identifier. When the identifier before it names an item, the item argument ends there, and the
 next character is not a separator.
 
-- **Provenance**: `black_box_confirmed` (`give_item_form.json`, one step for each row: `open-bracket`, `no-equals`, `no-value`, `no-close`, `comma-at-end`, `comma-before-close`, `comma-space-before-close`, `spaces`, `removal-absent`, `only-comma`, `only-space`, `upper-component`, `removal-unknown`, `transient`, `transient-removal`, `no-comma`, `repeated-value`, `repeated-mixed`, `repeated-removal`, `upper-item`, `empty-path`, `space-before-bracket`, `trailing-text`, `double-close`; `identifier_case.json`: `namespace-upper-first`, `path-upper-after-namespace`, `path-upper-after-prefix`, `namespaced-path-upper-after-prefix`, `component-upper-after-prefix`).
+- **Provenance**: `black_box_confirmed` (`give_item_form.json`, one step for each row: `open-bracket`, `no-equals`, `no-value`, `no-close`, `comma-at-end`, `comma-before-close`, `comma-space-before-close`, `spaces`, `removal-absent`, `only-comma`, `only-space`, `upper-component`, `removal-unknown`, `transient`, `transient-removal`, `no-comma`, `repeated-value`, `repeated-mixed`, `repeated-removal`, `repeated-before-value`, `repeated-value-removal`, `repeated-no-equals`, `repeated-at-end`, `malformed-before-repeated`, `upper-item`, `empty-path`, `space-before-bracket`, `trailing-text`, `double-close`; `identifier_case.json`: `namespace-upper-first`, `path-upper-after-namespace`, `path-upper-after-prefix`, `namespaced-path-upper-after-prefix`, `component-upper-after-prefix`).
 - **Kind**: `client agreement`.
 - **Confidence**: high.
 
@@ -325,7 +330,6 @@ The display item entity of the same part starts at the eye height minus `0.3` (h
 The server draws the pitch once for each sound event.
 Let `a` and `b` be two independent uniform values in `[0, 1)` from the random source of the target.
 Then `pitch = ((a - b) * 0.7 + 1) * 2`, with range `(0.6, 3.4)`.
-The captured pitch `2.3423` (`give.json`, step `default`) is in this range.
 
 The server draws the `seed` once for each sound event from the random source of the world.
 All viewers of that event get the same value.

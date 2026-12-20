@@ -87,7 +87,7 @@ fn inv_slt_001_002_003_a_new_player_holds_four_holders_and_the_slot_policy_gates
     let mut app = App::new();
     app.insert_resource(CurrentRegistries::new(test_registries().clone()))
         .insert_resource(*TABLE)
-        .add_plugins((ItemPlugin::default(), PlayerHoldersPlugin));
+        .add_plugins((ItemPlugin, PlayerHoldersPlugin));
     let world = app.world_mut();
     let player = world.spawn(Player).id();
     world.flush();

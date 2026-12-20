@@ -103,8 +103,7 @@ pub fn count(count: u8) -> Count {
 
 pub fn app() -> App {
     let mut app = App::new();
-    app.insert_resource(*TABLE)
-        .add_plugins(ItemPlugin::default());
+    app.insert_resource(*TABLE).add_plugins(ItemPlugin);
     app
 }
 

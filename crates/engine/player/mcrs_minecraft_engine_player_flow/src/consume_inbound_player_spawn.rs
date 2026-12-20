@@ -30,7 +30,7 @@ use mcrs_minecraft_engine_shared::{
     OutboundPlayerAttached, PersistedSnapshot, PlayerFlying, PlayerOpLevel, SavedSpawn,
     SpawnOverride,
 };
-use mcrs_minecraft_engine_tick::TickPace;
+use mcrs_minecraft_engine_tick::TickState;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -90,7 +90,7 @@ pub(crate) fn consume_inbound_player_spawn(
     world_time: WorldTime,
     game_rules: Option<Res<GameRules>>,
     saved_spawn: Option<Res<SavedSpawn>>,
-    pace: Option<Res<TickPace>>,
+    tick_state: Option<Res<TickState>>,
 ) {
     for spawn in reader.read() {
         let Some((dim, dim_key, dimension_type)) = dims.iter().next() else {
@@ -199,7 +199,7 @@ pub(crate) fn consume_inbound_player_spawn(
                     .as_deref()
                     .is_none_or(|advance| advance.0),
             ),
-            pace.as_deref(),
+            tick_state.as_deref().copied(),
             |packet| {
                 packet_writer.write(packet);
             },

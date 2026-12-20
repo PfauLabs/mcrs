@@ -1,4 +1,5 @@
 use bevy_app::App;
+use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
@@ -37,11 +38,7 @@ struct TestSource(RequestSource);
 fn app() -> App {
     let mut app = App::new();
     app.insert_resource(ItemTable::leak((0..3).map(|_| Vec::new())))
-        .add_plugins((
-            ItemPlugin::default(),
-            VanillaInventoryPlugin,
-            ArenaRulesPlugin,
-        ));
+        .add_plugins((ItemPlugin, VanillaInventoryPlugin, ArenaRulesPlugin));
     let source = app.allocate_request_source().unwrap();
     app.insert_resource(TestSource(source));
     app
@@ -87,6 +84,7 @@ fn move_one(world: &mut World, player: Entity, from: u16) -> Result<(), Refusal>
             count: 1,
         }));
     world.flush();
+    world.run_schedule(FixedUpdate);
     let results: Vec<RequestResult> = world
         .resource_mut::<Messages<RequestResult>>()
         .drain()

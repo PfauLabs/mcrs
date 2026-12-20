@@ -106,25 +106,34 @@ online, one of them in creative mode, run `scoreboard objectives add r dummy` an
 ### CMD-GM-009: Targets in other dimensions
 
 - **Behavior:** the selector finds targets in every dimension unless it is world limited
-  (`argument-entity.md`, ARG-ENT-018). A target in another dimension than the source dimension
-  changes as CMD-GM-003 states. The dimension of the source has no effect on the change.
+  (`argument-entity.md`, ARG-ENT-018). The targets in the source dimension change at once, as
+  CMD-GM-003 states. For a target in another dimension than the source dimension, the whole
+  outcome is an open question of `command-execute.md`, section 10: the change of the target,
+  the result and the messages. The answer is a change of CMD-EX-072 or a read of CMD-EX-073.
 - **Postconditions:**
-  - The target receives `game_event` and `player_abilities` in its own dimension.
-  - Every player of the server, in every dimension, receives `player_info_update`.
-  - The sleep count of the dimension of the target changes, not that of the source dimension.
+  - The targets in the source dimension change in the order of the selector. For each such
+    target, the change and then its messages occur before the next such target changes.
   - The game rule `send_command_feedback` is one value for the whole server. Thus the
     dimension does not change the messages of CMD-GM-004.
-  - The targets change in the order of the selector. For each target, the change and then its
-    messages occur before the next target changes. The result is known when the command
-    returns (CMD-GM-005).
   - The order of the packets on two connections is unspecified, as in `command-teleport.md`,
     CMD-TP-014.
+  - The next postconditions apply only when a target in another dimension changes, that is,
+    when the answer of section 10 is CMD-EX-072:
+    - The target receives `game_event` and `player_abilities` in its own dimension.
+    - Every player of the server, in every dimension, receives `player_info_update`.
+    - The sleep count of the dimension of the target changes, not that of the source dimension.
+    - The target changes later in the same tick, in the order of the selector within its
+      dimension. Thus it changes after each target in the source dimension, also when the
+      selector gives it first, for example with `sort=nearest`.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: put the player
-`A` in the Overworld and the player `B` in the Nether, both in survival mode. `A` runs
-`gamemode creative @a`. Both players change. `A` receives `commands.gamemode.success.self` and
-`commands.gamemode.success.other` for `B`, in the order of the player list. `B` receives
-`gameMode.changed`. The result is 2.
+Provenance: `source_suggested`. Kind: semantic. The time and the order of a change of a
+target in another dimension are `design`, kind deviation (`command-execute.md`,
+CMD-EX-DEV-003). Confidence: medium. Experiment: put the player `A` in the Overworld and the
+player `B` in the Nether, both in survival mode. `A` runs `gamemode creative @a`. Both players
+change. `B` receives `gameMode.changed`. The reference also sends `A` the message
+`commands.gamemode.success.self` and `commands.gamemode.success.other` for `B`, in the order of
+the player list, and gives the result 2. For mcrs, these messages and the result are the open
+question of `command-execute.md`, section 10.
 
 ### CMD-GM-007: Abilities of each mode
 

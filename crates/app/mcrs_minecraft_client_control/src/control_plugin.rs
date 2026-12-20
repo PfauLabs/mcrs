@@ -3,7 +3,7 @@ use bevy_ecs::prelude::*;
 use bevy_input::InputSystems;
 use mcrs_minecraft_client_player::LocalPlayerTick;
 use mcrs_minecraft_client_session::world_ticks_run;
-use mcrs_minecraft_client_world::hotbar_sync::SendSelectedSlot;
+use mcrs_minecraft_client_world::hotbar_sync::ApplySelectedSlot;
 
 use crate::control;
 use crate::control::Control;
@@ -15,7 +15,7 @@ impl Plugin for ControlPlugin {
         app.add_systems(
             FixedUpdate,
             control::serve
-                .before(SendSelectedSlot)
+                .before(ApplySelectedSlot)
                 .before(LocalPlayerTick)
                 .run_if(resource_exists::<Control>),
         )
@@ -23,6 +23,7 @@ impl Plugin for ControlPlugin {
             RunFixedMainLoop,
             control::serve
                 .in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop)
+                .before(ApplySelectedSlot)
                 .run_if(resource_exists::<Control>.and_then(not(world_ticks_run))),
         )
         .add_systems(

@@ -19,11 +19,13 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundOpenScreen;
 use mcrs_minecraft_text::RawText;
 use mcrs_minecraft_wire::VarInt;
 
+use crate::menu_content::SyncedMenu;
 use crate::menu_content::menu_content;
+use crate::menu_sync::MenuSync;
 use crate::send_full_state::FullSends;
 use crate::wire_names::WireNames;
+use mcrs_minecraft_inventory_server::ContainerId;
 use mcrs_minecraft_inventory_server::MenuSlots;
-use mcrs_minecraft_inventory_server::MenuSync;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
 const INVENTORY_CONTAINER_ID: u8 = 0;
@@ -66,8 +68,10 @@ pub(crate) fn open_menu_sync(
     };
     let Some(kind) = layout.kind() else {
         if viewer_menus.iter().next() == Some(menu) {
-            let sync = MenuSync::new(INVENTORY_CONTAINER_ID, layout.len());
-            commands.entity(menu).insert(sync);
+            commands.entity(menu).insert((
+                ContainerId(INVENTORY_CONTAINER_ID),
+                MenuSync::new(layout.len()),
+            ));
             commands
                 .entity(viewer)
                 .insert_if_new(LastContainerId::default());
@@ -81,7 +85,7 @@ pub(crate) fn open_menu_sync(
         return;
     };
     let container_id = last.advance();
-    let mut sync = MenuSync::new(container_id, layout.len());
+    let mut sync = MenuSync::new(layout.len());
     if let Some(&Owner(session)) = owner
         && let Some(title) = title
             .and_then(|MenuTitle(text)| RawText::from_text(text).ok())
@@ -94,7 +98,10 @@ pub(crate) fn open_menu_sync(
         };
         packets.write(to(session, PacketPayload::OpenScreen(screen)));
         let content = menu_content(
-            &mut sync,
+            SyncedMenu {
+                container_id: ContainerId(container_id),
+                sync: &mut sync,
+            },
             MenuSlots { layout, parts },
             player_holders.map(PlayerHolders::cursor_slot),
             &holders,
@@ -104,5 +111,7 @@ pub(crate) fn open_menu_sync(
         );
         packets.write(to(session, PacketPayload::ContainerSetContent(content)));
     }
-    commands.entity(menu).insert(sync);
+    commands
+        .entity(menu)
+        .insert((ContainerId(container_id), sync));
 }

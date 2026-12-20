@@ -6,13 +6,15 @@ mod column_production;
 mod column_snapshot;
 mod column_store;
 mod column_store_plugin;
+mod column_unproduced;
 mod heightmap;
 mod scheduled_ticks;
+mod section_edits;
 mod stored_column;
 mod stored_columns_landing;
 
 pub use advance_production::{ForeignViews, HeldColumns, NoHeldColumns};
-pub use cold_columns::{SaveRequest, SectionChanged, columns_cooling};
+pub use cold_columns::SaveRequest;
 pub use column_generation::{
     GenerationAnswer, GenerationAsk, GenerationOutcome, GenerationPin, GenerationWant,
 };
@@ -26,10 +28,12 @@ pub use column_store_plugin::{
     ColdStageLandSet, ColumnProductionSet, ColumnSaveSet, ColumnStorePlugin, ColumnStreamSet,
     StoredColumnLandSet,
 };
+pub use column_unproduced::ColumnUnproduced;
 pub use heightmap::{
     BlockHeightmapPredicates, DimHeightmapPlugin, HeightmapPredicatesPlugin,
     PendingColumnHeightmaps, prime_column_heightmaps, update_column_heightmaps,
 };
 pub use scheduled_ticks::ScheduledTicks;
+pub use section_edits::SectionEdits;
 pub use stored_column::{ColumnRecord, ColumnStructures};
 pub use stored_columns_landing::{PendingColumnFacts, TakenFromStore};

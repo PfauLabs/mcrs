@@ -93,11 +93,6 @@
     },
     {
       "rule": "dependency-for-one-item",
-      "key": "mcrs_minecraft_engine_block -> mcrs_minecraft_engine_column_lifecycle",
-      "fingerprint": "d6f2f0192c002e26"
-    },
-    {
-      "rule": "dependency-for-one-item",
       "key": "mcrs_minecraft_engine_block -> mcrs_minecraft_engine_player",
       "fingerprint": "e0a1a34b1a85ac52"
     },
@@ -720,11 +715,6 @@
       "rule": "panic-reachable-from-pub",
       "key": "mcrs_minecraft_protocol::frame::insert_before_packet",
       "fingerprint": "3c1f2805fe9e0b5a"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_random::random::shuffle",
-      "fingerprint": "19ad91f3976a7950"
     },
     {
       "rule": "panic-reachable-from-pub",

@@ -62,7 +62,7 @@ fn two_drag_clicks_in_one_system_see_each_other() {
     let mut app = App::new();
     let table = table(&[r#"{"minecraft:max_stack_size": 64}"#]);
     app.insert_resource(table)
-        .add_plugins((ItemPlugin::default(), MenuPlugin, MenuClickPlugin));
+        .add_plugins((ItemPlugin, MenuPlugin, MenuClickPlugin));
     let source = app.allocate_request_source().unwrap();
     let world = app.world_mut();
     let viewer = world

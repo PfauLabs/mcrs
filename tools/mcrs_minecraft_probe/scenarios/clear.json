@@ -1,0 +1,261 @@
+{
+  "target": {
+    "operators": [
+      "clearalpha",
+      "clearbravo"
+    ]
+  },
+  "observe": {
+    "inventory": true,
+    "chat": true,
+    "commands": [
+      "clear"
+    ]
+  },
+  "steps": [
+    {
+      "id": "join-alpha",
+      "join": "clearalpha"
+    },
+    {
+      "id": "join-bravo",
+      "join": "clearbravo"
+    },
+    {
+      "id": "join-charlie",
+      "join": "clearcharlie"
+    },
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "difficulty peaceful",
+          "fill -3 99 -3 3 99 3 stone",
+          "execute in minecraft:overworld run tp clearalpha 0 100 0",
+          "execute in minecraft:overworld run tp clearbravo 2 100 0",
+          "execute in minecraft:overworld run tp clearcharlie -2 100 0",
+          "gamemode survival @a",
+          "scoreboard objectives add clr dummy",
+          "clear @a"
+        ]
+      }
+    },
+    {
+      "id": "no-permission",
+      "command": {
+        "client": "clearcharlie",
+        "line": "clear"
+      }
+    },
+    {
+      "id": "fill-holders",
+      "console": {
+        "lines": [
+          "give clearalpha minecraft:stone 70",
+          "item replace entity clearalpha armor.head with minecraft:iron_helmet",
+          "item replace entity clearalpha weapon.offhand with minecraft:stone 5",
+          "item replace entity clearalpha armor.body with minecraft:wolf_armor",
+          "item replace entity clearalpha saddle with minecraft:saddle",
+          "item replace entity clearalpha player.crafting.0 with minecraft:stone 3",
+          "item replace entity clearalpha player.cursor with minecraft:stone 2"
+        ]
+      }
+    },
+    {
+      "id": "query-self",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @s minecraft:stone 0"
+      }
+    },
+    {
+      "id": "limit-main",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @s stone 66"
+      }
+    },
+    {
+      "id": "limit-order",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @s stone 10"
+      }
+    },
+    {
+      "id": "after-order",
+      "console": {
+        "lines": [
+          "data get entity clearalpha Inventory",
+          "data get entity clearalpha equipment",
+          "execute store result score #q clr run clear clearalpha stone 0",
+          "scoreboard players get #q clr"
+        ]
+      }
+    },
+    {
+      "id": "tag",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @s #minecraft:head_armor"
+      }
+    },
+    {
+      "id": "any-query",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @s * 0"
+      }
+    },
+    {
+      "id": "all",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear"
+      }
+    },
+    {
+      "id": "after-all",
+      "console": {
+        "lines": [
+          "data get entity clearalpha Inventory",
+          "data get entity clearalpha equipment"
+        ]
+      }
+    },
+    {
+      "id": "none-single",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @s"
+      }
+    },
+    {
+      "id": "none-query",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @s stone 0"
+      }
+    },
+    {
+      "id": "none-multiple",
+      "console": {
+        "lines": [
+          "clear @a stone",
+          "execute store result score #f clr run clear @a stone",
+          "scoreboard players get #f clr"
+        ]
+      }
+    },
+    {
+      "id": "one-non-zero",
+      "console": {
+        "lines": [
+          "give clearbravo minecraft:stone 3",
+          "clear @a stone 0",
+          "clear @a stone"
+        ]
+      }
+    },
+    {
+      "id": "multiple",
+      "console": {
+        "lines": [
+          "give @a minecraft:stone 2",
+          "clear @a stone 0",
+          "clear @a stone 1",
+          "execute store result score #m clr run clear @a stone",
+          "scoreboard players get #m clr"
+        ]
+      }
+    },
+    {
+      "id": "id-ignores-components",
+      "console": {
+        "lines": [
+          "give clearalpha minecraft:stone[minecraft:custom_name=\"x\"] 2",
+          "clear clearalpha minecraft:stone"
+        ]
+      }
+    },
+    {
+      "id": "air",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @s minecraft:air"
+      }
+    },
+    {
+      "id": "console-no-target",
+      "console": {
+        "lines": [
+          "clear"
+        ]
+      }
+    },
+    {
+      "id": "unknown-item",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @s minecraft:nope"
+      }
+    },
+    {
+      "id": "unknown-tag",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @s #minecraft:nope"
+      }
+    },
+    {
+      "id": "unknown-item-position",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @s nope 1"
+      }
+    },
+    {
+      "id": "unknown-tag-position",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @s #nope 1"
+      }
+    },
+    {
+      "id": "negative-count",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @s stone -1"
+      }
+    },
+    {
+      "id": "not-players",
+      "deviation": "ARG-ENT-DEV-002",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @e"
+      }
+    },
+    {
+      "id": "no-match",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @a[name=nobody]"
+      }
+    },
+    {
+      "id": "trailing",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @s stone 1 x"
+      }
+    },
+    {
+      "id": "no-space-after-item",
+      "command": {
+        "client": "clearalpha",
+        "line": "clear @s stone,1"
+      }
+    }
+  ]
+}
