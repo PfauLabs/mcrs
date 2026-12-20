@@ -46,6 +46,21 @@ the pack also has an enchantment with no effect map and one with an empty list o
 when the server is ready or has stopped. `forms.py DIR good RELEASE` writes only the valid entries
 to `DIR/forms773`. That directory is the `<good pack>` of the runs above.
 
+## Load of attribute values
+
+    MINECRAFT_EULA=true ./ranges.sh RELEASE OUT
+    python3 -I ranges.py DIR good OVERWORLD_JSON DATA_MAJOR DATA_MINOR
+
+This is the load experiment of `docs/spec/environment-attributes.md`. `ranges.sh` starts the
+server of RELEASE with a data pack from `ranges.py`. Each dimension type of the pack is the
+built-in overworld of the release with one attribute entry. The script prints `loaded` or
+`rejected` for each entry, with the first cause of the rejection. `ranges.py DIR good ...` writes
+only the entries that load to `DIR/ranges773`. `OVERWORLD_JSON` is the dimension type
+`minecraft:overworld` of the built-in data pack, and the last two arguments are the data pack
+version of the release. To read the bodies of these entries, run
+`BOT_SECONDS=10 DATAPACK=DIR/ranges773 ../translation-776/run.sh 1.21.11 commands-forms.txt OUT`
+and decode the capture with the report `registry-nbt`.
+
 ## Analysis scripts
 
 `DECODE_PY` is `../translation-776/decode.py`, and `ROOT` is the repository root.

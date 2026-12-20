@@ -429,8 +429,8 @@ does this. Kind: client agreement. Confidence: medium.
   synchronizes. `minecraft:gameplay/bed_rule`, `minecraft:gameplay/respawn_anchor_works` and
   `minecraft:gameplay/can_start_raid` are not in the body of a 774 server. The hop does not see
   their values.
-- **Value of an attribute:** the value is the entry of the attribute map of the body. When the map
-  has no entry, the value is the default of the attribute in the table "Defaults".
+- **Value of an attribute:** the value is the value of TR773-CFG-009 for the dimension type. The
+  table "Defaults" gives the default of each attribute that this rule reads.
 - **Defaults:**
 
 | Attribute | Default in 774 |
@@ -456,7 +456,7 @@ does this. Kind: client agreement. Confidence: medium.
   the three attributes that are not in the body. For each of these fields, the down hop applies the
   first step that gives a value:
   1. The attribute map has an entry for the attribute of the field. The field gets its value by the
-     table "Written fields".
+     table "Written fields", from the value of TR773-CFG-009.
   2. The key of the dimension type is in the table "Vanilla dimension types". The field gets the
      value of that table.
   3. The field gets its value by the table "Written fields", from the default of the attribute.
@@ -526,10 +526,8 @@ cloud height 192.33 of 774 gives the 192 of 773. Without step 2, the vanilla net
   Both versions require `has_precipitation`, `temperature`, `downfall` and `effects`.
   `temperature_modifier` is optional in both versions. The down hop writes `effects` for each body
   by the table "Written effects".
-- **Value of an attribute:** the down hop starts with the default of the attribute. It applies the
-  entry of the dimension type of the biome, and then the entry of the biome. Each entry applies its
-  modifier to the value before it. The modifiers are those of `environment-attributes.md`,
-  ENVA-MOD-001 to ENVA-MOD-008.
+- **Value of an attribute:** the value is the value of TR773-CFG-009 for the biome, with the
+  dimension type of the biome.
 - **Dimension type of a biome:** the down hop selects it by the biome tags of the update tags packet
   of CONFIGURATION. It applies the first step that matches:
   1. The biome is in `#minecraft:is_overworld`: the dimension type `minecraft:overworld`.
@@ -766,6 +764,62 @@ entries and the added tags. Reason: the client of 773
 predicts with the tags of its own entries, so a substitute must not change them. The names of the
 two added tags state a behaviour of the client: the water fog and the music. Kind: wire.
 Confidence: medium.
+
+### TR773-CFG-009: Value of an attribute in a body
+
+- **Observer:** the client of 773 and a player, through the fields of TR773-CFG-004 and
+  TR773-CFG-005 and the tags of TR773-CFG-008. A user of the library, through the counters and
+  the internal close.
+- **Inputs:** an attribute that TR773-CFG-004, TR773-CFG-005 or TR773-CFG-008 reads, and a body. The
+  body is a dimension type, or a biome with the dimension type of TR773-CFG-005.
+- **Read of an entry:** the down hop reads each entry of these attributes by the network form of
+  `environment-attributes.md`, ENVA-MAP-002, "Behavior on read". ENVA-MOD-001 gives the modifiers
+  and the arguments that are valid.
+- **Value:** the down hop computes the value by these steps:
+  1. The value is the default of the attribute (ENVA-TYPE-006). The tables "Defaults" of
+     TR773-CFG-004 and TR773-CFG-005 give these defaults.
+  2. When the dimension type has an entry for the attribute, the down hop applies that entry.
+  3. For a biome only: when the biome has an entry for the attribute, the down hop applies that
+     entry.
+  4. The down hop sanitizes the value (ENVA-TYPE-004, item 3).
+  5. TR773-CFG-004 and TR773-CFG-005 write the value in the fields of 773.
+- **Modifiers:** each step applies an entry by ENVA-MOD-002 to ENVA-MOD-008. The float modifiers
+  keep the sign of a zero (ENVA-MOD-003). A colour argument of `alpha_blend` on an `rgb_color` is
+  an `argb_color` in each form of ENVA-TYPE-002.
+- **Sanitize:** step 4 changes only `minecraft:audio/music_volume`, to `[0, 1]`, and
+  `minecraft:visual/water_fog_end_distance`, to `[0, +∞]`. The other attributes of this rule have
+  no range. A change of step 4 adds to no counter.
+- **Colour channels:** a colour channel outside `[0, 1]` after step 3 is not an error. The write of
+  TR773-CFG-005, item "Colours", clamps it, as ENVA-TYPE-003 states. This clamp adds to no counter.
+- **Zero:** a Float zero in the 773 body is +0, as ENVA-MAP-002, write item 2, states.
+- **Entry that does not read:** an entry of an attribute of this rule can fail the read of
+  ENVA-MAP-002. Examples are an `alpha` of a float `alpha_blend` outside `[0, 1]`, a `factor` of
+  `blend_to_gray` outside `[0, 1]`, an `override` value of `minecraft:audio/music_volume` outside
+  `[0, 1]`, and a modifier that ENVA-MOD-001 does not allow for the type. Such an entry is an
+  untranslatable value (TR773-GEN-004). The down hop does not clamp it and does not skip it.
+- **Other attributes:** the down hop does not read an entry of another attribute. It removes it
+  and counts it by TR773-CFG-004 and TR773-CFG-005. An attribute id that the hop does not know is
+  such an attribute.
+- **Equality:** the value after step 4 is equal to the value of ENVA-LAYER-001 with these inputs:
+  - the attribute maps of the 774 bodies of the session, that is the view of a client of 774;
+  - no layer 3, 4 or 5 of ENVA-LAYER-001;
+  - for a biome, the biome layer of ENVA-LAYER-003, item 2, in a level of the dimension type of
+    the biome;
+  - for a dimension type, the dimension value of ENVA-LAYER-002.
+- **Equality with the server:** this value is also the value of the server for the same inputs,
+  when each colour in the files of the server is a hex string or an integer. A colour in the list
+  form can be off the grid of 1/255. The server writes such a colour in the body as a hex string
+  (ENVA-MAP-002, write item 4), so the down hop reads a near colour. In each comparison of this
+  item, −0 is equal to +0.
+
+Provenance: `design` for the steps, the policy of an entry that does not read, and the equality.
+Reason: the client of 773 shows the value that a client of 774 computes from the same bodies with no
+timeline and no weather. A client of 774 also stops at an entry that does not read (ENVA-MAP-002),
+so a clamp or a skip gives the client of 773 a value that no client of 774 shows.
+`black_box_confirmed` (load experiment of `environment-attributes.md`) for the entries that the
+server of 774 refuses in a file. `source_suggested` for the refusal of the same entries in the
+network form. Reason: a vanilla server never writes them, and no tool of `README.md` changes a body
+on the way to a client. Kind: wire. Confidence: medium.
 
 ---
 

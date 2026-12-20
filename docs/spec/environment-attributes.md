@@ -45,6 +45,17 @@ document does not restate them.
   `crates/data/world/mcrs_minecraft_environment/tests/fixtures/vanilla/environment.json`. The task
   `dumpEnvironment` of `tools/vanilla-oracle` writes it. Floats in it are JSON numbers that are
   exactly the binary32 values.
+- **File form**: the JSON of an attribute map in a file of a data pack (ENVA-MAP-001).
+- **Network form**: the NBT of an attribute map in the body of a registry data packet
+  (ENVA-MAP-002).
+- **Numeric tag**: an NBT tag of the type Byte, Short, Int, Long, Float or Double.
+- **Load experiment**: run `ranges.sh` of `tools/vanilla-server/experiments/translation-773/` for a
+  release. Its data pack has one dimension type for each case of `ranges.py`. Each case adds one
+  attribute entry to the built-in `minecraft:overworld` of that release. The script prints whether
+  the server loads or rejects each case. Then start the bot with the cases that load, and decode
+  the bodies of the registry data. The `README.md` of that directory gives the commands. The
+  experiment ran for 1.21.11 and for the release of `assets/minecraft/version.json`. Both give the
+  same results.
 
 ### 0.2 Provenance and confidence
 
@@ -67,8 +78,8 @@ section "Semantics, not accidents". A rule that cites the environment artefact a
 
 ### 0.4 Scope
 
-In scope: the value types, the attribute table, the modifiers, the layers, timeline tracks, and
-the clock of the client. The server clock and the commands that change a clock are in
+In scope: the value types, the attribute table, the modifiers, the file form and the network
+form of an attribute map, the layers, timeline tracks, and the clock of the client. The server clock and the commands that change a clock are in
 `command-time.md`, CMD-TIME-005 to CMD-TIME-019. This document cites them.
 
 Out of scope: what each consumer does with a value, for example how the sky renderer uses
@@ -115,10 +126,18 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: high.
   5. A hex string starts with `#`. After `#`, an `rgb_color` has exactly 6 hex digits and an
      `argb_color` has exactly 8 hex digits. A digit can be a capital letter or a small letter.
      Another string is a content error.
+  6. A list for an `rgb_color` has exactly 3 numbers, and a list for an `argb_color` has exactly
+     4 numbers. A list of another length is a content error.
 - **Postconditions:** `"#78a7ff"` reads as `(120/255, 167/255, 1)`. `[1.5, -0.5, 0.5]` reads as
-  `(1.5, −0.5, 0.5)`.
+  `(1.5, −0.5, 0.5)`. `"#ff112233"` and `[0.1, 0.2, 0.3, 1.0]` are not an `rgb_color`. `"#112233"`
+  and `[0.1, 0.2, 0.3]` are not an `argb_color`. The integer `2130706432` is the `argb_color`
+  `#7f000000`.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: high.
+Provenance: `source_suggested_black_box_confirmed` (load experiment, the cases `rgb_*`) for items
+3 to 6: the server rejects the 8-digit string and the list of 4 for `visual/fog_color`, and the
+6-digit string and the list of 3 for the argument of `alpha_blend` on `visual/sky_color`. It writes
+the argument `[0.1, 0.2, 0.3, 0.5]` as `#7f19334c` and the argument `2130706432` as `#7f000000`.
+`source_suggested` for the other items. Kind: semantic. Confidence: high.
 
 ### ENVA-TYPE-003: Colour on write
 
@@ -143,12 +162,17 @@ choice is free (ENVA-DEV-001). Kind: semantic. Confidence: high.
      attribute.
   3. After the last layer, the value is sanitized. A float outside the range becomes the
      nearer bound. A NaN stays NaN. A value of another type does not change.
+  4. For items 1 and 3, −0 is in a range whose lower bound is 0. Sanitize keeps −0. A NaN is in no
+     range, so item 1 rejects it.
 - **Postconditions:** `{"modifier": "multiply", "argument": 0.85}` is valid for
   `visual/water_fog_end_distance`. A sum of layers that is less than 0 for
-  `visual/fog_end_distance` gives 0.
+  `visual/fog_end_distance` gives 0. For `audio/music_volume`, the value `1.5` and the entry
+  `{"modifier": "override", "argument": 1.5}` fail the load. The value `-0.0`, the entry
+  `{"modifier": "add", "argument": 0.5}` and the entry `{"modifier": "minimum", "argument": -3}`
+  load.
 
-Provenance: `source_suggested_black_box_confirmed` (environment artefact, `range_clamp`). Kind:
-semantic. Confidence: high. Experiment: ENVA-TEST-001.
+Provenance: `source_suggested_black_box_confirmed` (environment artefact, `range_clamp`; load
+experiment, the cases `volume_*`). Kind: semantic. Confidence: high. Experiment: ENVA-TEST-001.
 
 ### ENVA-TYPE-005: Interpolation functions
 
@@ -275,11 +299,22 @@ client shows the default of this table.
 | `ambient_particles` | `append` | a value of the type |
 | `mob_spawn_settings` | `overlay` | a value of the type |
 
-- **Validation:** a modifier that is not in the row of the attribute type fails the load. An
-  `alpha`, a `brightness` or a `factor` outside `[0, 1]` fails the load. The JSON forms are in
-  REG-FLD-255.
+- **Validation:** a modifier that is not in the row of the attribute type fails the load. The JSON
+  forms are in REG-FLD-255.
+- **Unit arguments:** the `alpha` of a float `alpha_blend`, the `brightness` and the `factor` must
+  be in `[0, 1]`. Another value fails the load of the file form and of the network form. A NaN is
+  not in `[0, 1]`. −0 is in `[0, 1]` (ENVA-DEV-003).
+- **Alpha of a colour:** the alpha of an `argb_color` argument is a channel. No rule checks it
+  against `[0, 1]` (ENVA-TYPE-001).
+- **Postconditions:** the alphas 1.5 and `-0.0` of a float `alpha_blend` fail the load in the
+  reference. The alpha 0 and the bare argument `0.5` load. The `brightness` 1.5 fails the load. The
+  colour argument `[0.1, 0.2, 0.3, 1.5]` of `alpha_blend` on `visual/sky_color` loads. The entry
+  `{"modifier": "append", "argument": 1}` for `audio/music_volume` fails the load.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: high.
+Provenance: `source_suggested_black_box_confirmed` (load experiment, the cases `alpha_*`, `gray_*`,
+`rgb_blend_alpha_over` and `volume_unknown_modifier`) for the file form. `source_suggested` for
+the network form. Reason: a vanilla server never sends a unit argument outside `[0, 1]`, and no
+tool of `README.md` changes a body on the way to a client. Kind: semantic. Confidence: high.
 
 ### ENVA-MOD-002: `override`
 
@@ -295,6 +330,10 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: high.
   - `minimum`: the smaller of `s` and `a`. `maximum`: the larger. When one input is NaN, the
     result is NaN. For these two modifiers, −0 is smaller than +0.
   - `alpha_blend`: `lerp(alpha, s, value)`.
+- **Each reader:** these results apply to each reader of a value: the server, a client and a
+  translation of a body. Each result keeps the sign of a zero.
+- **Notes:** the network form writes and reads each zero as +0 (ENVA-MAP-002). Thus the sign of a
+  zero changes no value of a body that a client gets.
 
 Provenance: `source_suggested_black_box_confirmed` (environment artefact, `modifiers.float`).
 Kind: semantic. Confidence: high. Experiment: ENVA-TEST-001.
@@ -408,17 +447,56 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: high.
      it.
   4. The reader ignores an unknown field of an object, as REG-ENTRY-003 states. This applies
      to each object of a value, of an argument and of a time marker.
-  5. The JSON numbers `1` and `0` are valid values of a `boolean`. `1` is `true` and `0` is
-     `false`. Another number for a `boolean` is outside the domain.
+  5. A `boolean` is a JSON `true` or `false`. A JSON number for a `boolean` fails the load, also
+     as the argument of a boolean modifier.
   6. A JSON number keeps the sign of a zero: `-0.0` reads as `−0`. ENVA-DEV-002 states an
      allowed difference.
 - **Postconditions:** an object for `audio/background_music` is always a value, because each
   field of that value is optional. `{"argument": {}, "modifier": "override"}` for that
-  attribute is a value with no fields.
+  attribute is a value with no fields. `{"modifier": "override", "argument": {"default": …}}` is
+  also a value with no fields, so it gives no music. `"minecraft:gameplay/water_evaporates": 1`
+  fails the load.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment:
-add a data pack whose dimension type has
-`"minecraft:audio/background_music": {"argument": {}, "modifier": "override"}`. The pack loads.
+Provenance: `source_suggested_black_box_confirmed` (load experiment, the cases `bool_*` and
+`music_override_object`): the server rejects `1` and `{"modifier": "and", "argument": 1}` for
+`gameplay/water_evaporates`. It loads the music entry and writes `audio/background_music` as an
+empty compound. `source_suggested` for the other items. Kind: semantic. Confidence: high.
+
+### ENVA-MAP-002: Network form of an attribute map
+
+- **Inputs:** an attribute map in the body of a registry data packet (REG-FLD-253).
+- **Behavior on read:** a reader of the network form applies ENVA-MAP-001, items 1 to 4,
+  ENVA-MOD-001 and ENVA-TYPE-004, item 1. These differences apply:
+  1. A `float` or `angle_degrees` value, and each float of an argument, reads from each numeric
+     tag. The float is the binary32 value nearest to the number of the tag.
+  2. A Float tag or a Double tag that holds a zero reads as +0.
+  3. A `boolean` reads from each numeric tag. A zero is `false`, and each other number is `true`.
+  4. A colour reads from a String by ENVA-TYPE-002, item 5. It reads from a numeric tag by
+     ENVA-TYPE-002, items 2 and 3. A numeric tag that is not an Int first converts to a 32-bit
+     integer as item 6 states.
+  5. A colour reads from a List tag or from a numeric array tag. The length is that of
+     ENVA-TYPE-002, item 6, and each element reads by item 1.
+  6. A number of an integer type inside a value reads from each numeric tag. A Long gives its low
+     32 bits. A Float or a Double gives its integer part toward zero, limited to the 32-bit
+     range. A NaN gives 0.
+- **Behavior on write:** the writer of the network form writes these forms:
+  1. An `override` entry is the bare value. Each other entry is a compound with `modifier` and
+     `argument`.
+  2. A float is a Float tag. A zero is +0.
+  3. A `boolean` is a Byte 0 or 1.
+  4. A colour is the hex String of ENVA-TYPE-003.
+  5. A float `alpha_blend` argument with the alpha 1 is a bare Float. Another one is a compound
+     with `value` and `alpha`.
+- **Class of input:** a vanilla server writes only the forms of "Behavior on write". The other
+  forms of "Behavior on read" come only from a body of another server.
+- **Postconditions:** an entry that does not read fails the read of the body. A client then
+  stops the configuration with an error.
+
+Provenance: `source_suggested_black_box_confirmed` (load experiment, the bodies of the cases that
+load) for "Behavior on write": the server writes the file value `-0.0` of `audio/music_volume` as
+the Float +0, the bare argument `0.5` as a Float, and the alpha 0 as a compound. `source_suggested`
+for "Behavior on read". Reason: a vanilla server writes only the forms of "Behavior on write", and
+no tool of `README.md` changes a body on the way to a client. Kind: wire. Confidence: medium.
 
 ---
 
@@ -861,7 +939,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 - **Rule:** ENVA-TYPE-003.
 - **Reference:** the reference writes `floor(c · 255)` modulo 256 for each channel. A channel of
-  1.5 becomes the byte 126.
+  1.5 becomes the byte 126. In the load experiment, the server writes the argument
+  `[0.1, 0.2, 0.3, 1.5]` of `alpha_blend` as `#7e19334c`.
 - **Visible to the client:** only for a data pack that gives a colour in the list form with a
   channel outside `[0, 1]`. The client then shows the clamped colour.
 
@@ -872,6 +951,19 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 - **mcrs:** the client can read `-0.0` in a file of a data pack as `+0`.
 - **Visible to the client:** no. Only the modifiers `minimum` and `maximum` compare zeros
   (ENVA-MOD-003), and a vanilla file has no `-0.0`.
+
+### ENVA-DEV-003: −0 as a unit argument
+
+- **Rule:** ENVA-MOD-001, item "Unit arguments".
+- **Reference:** the reference compares a unit argument in a total order in which −0 is less
+  than +0. Thus it rejects the `alpha` `-0.0` of a float `alpha_blend` and the `factor` `-0.0` of
+  `blend_to_gray` in a file. The load experiment shows both rejections.
+- **Reason:** −0 is equal to 0, and a data pack author expects 0 to be valid. The value of the
+  modifier is the same for −0 and +0, except for the sign of a zero result.
+- **Visible to the client:** no. The network form writes and reads a zero as +0 (ENVA-MAP-002),
+  so a client never gets −0. A vanilla file has no `-0.0`.
+- **Bug reference:** none.
+- **Test:** a differential test of a data pack load ignores a unit argument of −0.
 
 ---
 
