@@ -528,3 +528,16 @@ The work landed in this order. Each step kept the native client working.
 - Issue #537: one implemented version, and the network edge translates client protocols.
 - Issue #412: one targeted version at a time, with no backward compatibility.
 - This RFD was drafted as RFD 4 in pull request #1145.
+
+## Status
+
+2026-12-20: a note of RFD 62, Amendment 3. The rules that two or more hops share leave the core for
+a new crate, `mcrs_minecraft_protocol_translation_rules`. The determination "One crate for each
+hop" keeps its direction: the engine is now two crates, and each hop is one crate. The row of the
+core in the table "Crates" loses the shared rules of the hops. The new row is:
+
+| Crate | Layer | Content |
+|---|---|---|
+| `mcrs_minecraft_protocol_translation_rules` | 4 | the rules that two or more hops share: text and hover walks, key substitutes, block state rules, saved entry names, chunk sections, hashed claims and tag joins |
+
+The top crate with no hop feature takes the core without this crate.

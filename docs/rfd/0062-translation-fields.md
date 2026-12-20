@@ -527,6 +527,100 @@ decided them.
 2. A lock with no 772 form in another place goes away from its direct holder, and the holder
    stays (TR772-ITEM-005, item "Lock in other places"). It is not `Untranslatable`.
 
+## Amendment 3
+
+The maintainer decided two points on 2026-12-20. The saved walks of 772 and 773 recurse through a
+callback that the caller gives. The core is split by the rules of RFD 51, and this amendment
+proposes the split before the code. The agent proposes points 50 to 57. Each point that says
+"proposed" waits for a ruling.
+
+### The callback of a hover item
+
+50. **Callback.** The callback of `Hovers` becomes `item: fn(&Hovers, &mut NbtCompound) ->
+    HoverItem`. `Hovers` gives itself to the callback. The saved walks of 772 and 773 map a text
+    inside a hover item with that `Hovers`, not with the static of the hop. The walk of a hover
+    item, of a lock and of a saved text thus does not name its own entry point. The hops 774 to
+    777 ignore the argument. This replaces the signature of point 46, item "The hover". The
+    behaviour does not change, and the warm stack walk allocates nothing.
+
+### The split of the core
+
+51. **Problem.** `mcrs_minecraft_protocol_translation_core` has 20 entries in `src/`, and the limit
+    of RFD 51 is 15. The hops 772 and 773 added `editor`, `facts`, `npc`, `object_content`,
+    `saved_entry` and `sound_holder`. The answer is the redesign of RFD 51, section "A 16th entry".
+52. **Capability.** The core gives two capabilities. The chain of the top crate uses the first:
+    schema identity, id remaps, plans, the record sink, the field editor, the session state with
+    its facts, and the error type. Only the hops use the second: the rules that two or more hops
+    share over the field editor and over decoded NBT.
+53. **Steps 2 to 4.** Each item of the core has a user. No two files hold code that a reader
+    follows together. Each concept belongs to the translation, so no other crate owns it.
+54. **Cut (proposed).** A new crate `mcrs_minecraft_protocol_translation_rules` in
+    `crates/data/protocol/`, in layer 4, takes these modules. The core keeps the rest.
+
+    | Module | What it holds | Users |
+    |---|---|---|
+    | `block_rule` | the block state rules of a block entity and `child_mut` | 772 to 777 |
+    | `hashed` | the bounds of a hashed patch and the claim map of 775 and 776 | 775 to 777 |
+    | `key_substitute` | `Hovers`, the key substitutes, the component defaults and the text packets | 772 to 777 |
+    | `object_content` | the literal form of an object text | 772 to 777, through `Hovers` |
+    | `saved_entry` | the down form of one entry name of saved NBT | 772, 773 |
+    | `section` | the block states and biomes of a chunk section | 772, 774 to 777 |
+    | `tag_join` | the join of a tag by key and the fluid tags | 772 to 777 |
+
+    - **Reason.** Row 1 of the table of RFD 51: a user takes a capability without the rest. The
+      witness is `mcrs_minecraft_protocol_translation` with its default features. It compiles no
+      hop, as RFD 59 says in section "Features", and it uses no item of the modules above. Row
+      "Several crates share a contract" also holds: the six hop crates use the moved items.
+    - **Evidence.** After the cut, the stand-alone tree of the witness holds the core and does
+      not hold the new crate. The command is `cargo tree -p mcrs_minecraft_protocol_translation
+      -e normal --prefix none --config 'resolver.feature-unification="selected"'`.
+    - **Direction.** The new crate depends on the core for `Editor`, `Edits`, `Part`, `Records`,
+      `Remap`, `Schema`, `SessionState` and `TranslateError`. No module of the core uses a moved
+      module. Each hop depends on both crates.
+    - **Dependencies.** Only `section` uses `mcrs_minecraft_chunk`, so the core loses that
+      dependency. `mcrs_minecraft_text` and `mcrs_minecraft_nbt_serde` stay in the tree of the
+      core through `mcrs_minecraft_protocol` and `mcrs_minecraft_item_shape`. No profile refuses
+      `mcrs_minecraft_chunk`, and no measurement exists, so this is not a second reason.
+    - **Cost.** `Hovers::rewrite` calls `Editor::changed`, which is private to the core today.
+      The cut makes it public. RFD 51 names this a signal for a merge, and it changes point 17.
+      The method only tells whether the rule added an edit.
+    - **Target.** The new crate is `#![no_std]` with `alloc`, because the moved code uses no
+      `std`. The core keeps `std` for `std::io::Write` and `HashMap`.
+    - **Counts.** The core gets 13 entries, and the new crate gets 8. `crates/data/protocol/`
+      gets 15 crates.
+    - **No re-export.** The moved items leave the core. Each hop imports them from the new crate.
+55. **The cut not taken.** A crate for the field editor apart from a crate for the session state
+    has no witness. `SessionState` owns the `Edits` (point 3), and `Records::edit` takes an
+    `Editor`. The top crate and each hop use both.
+
+### The hop 773
+
+56. **Problem.** `mcrs_minecraft_protocol_translation_773` has 18 entries in `src/`. It must lose
+    three. The agent tested each module by ownership, not by the count.
+    1. **`climate`.** It folds the modifiers of `environment-attributes.md`, as TR773-CFG-005
+       asks. `mcrs_minecraft_environment_attribute` implements the same modifiers. The two differ: the crate keeps the sign of a zero in `minimum` and `maximum`,
+       and it refuses an `alpha`, a `brightness` or a `factor` outside 0 to 1 at the read. The
+       crate uses `std` and depends on `mcrs_minecraft_registries`, and RFD 59 says that no
+       translation crate depends on the registries. So the one home is a new `no_std` crate below
+       both, with the arithmetic of `Operation` on plain values. This needs a ruling on the form
+       that a 773 client sees, from the specification author. It also changes
+       `mcrs_minecraft_environment_attribute` and the users of its `Operation`. It removes one
+       entry.
+    2. **`items`.** The dispatch of the item packets is the same in 772, 773 and 775, except the
+       ids and the stack rules. 774 adds three lines. Its home is the stack rules of 776, with a
+       table of packet ids for each hop. It removes one entry from each of the four hops.
+    3. **`biome` and `dimension`.** Each is a step of the registry rule of `configuration`, and
+       `dimension` reads `biome::READ`. A merge into one file is possible by cohesion. The agent
+       cannot show that the merge happens without the count, so it does not propose it.
+    4. **The other modules.** Each one holds the rules of the hop for one packet family. No other
+       crate owns them.
+57. **Stop (proposed).** Options 1 and 2 give 16 entries by `ls`, one above the limit. Option 1
+    also waits for a ruling of the specification. The agent thus does not change 773 and gives the
+    maintainer these options:
+    1. Options 1 and 2, and an exception for one entry until a later hop moves a module.
+    2. Options 1, 2 and 3.
+    3. An exception for 773 as it is, until the next hop below 772 changes its rules.
+
 ## References
 
 - RFD 2: Mission, principles and values.
