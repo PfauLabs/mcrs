@@ -26,24 +26,42 @@ type OwnPlayers<'w, 's> = Query<
     ),
 >;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Reason {
+    Changed,
+    Announced,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Owed {
+    player: Entity,
+    attribute: Attribute,
+    reason: Reason,
+}
+
+impl Owed {
+    const fn new(player: Entity, attribute: Attribute, reason: Reason) -> Self {
+        Self {
+            player,
+            attribute,
+            reason,
+        }
+    }
+}
+
 pub(crate) fn send_own_attributes(
     mut changes: MessageReader<AttributeChanged>,
     mut announced: MessageReader<OpLevelAnnounced>,
     players: OwnPlayers,
     mut writer: MessageWriter<OutboundPlayerPacket>,
     mut events: Option<ResMut<TileEvents>>,
-    mut owed: Local<Vec<(Entity, Attribute)>>,
+    mut owed: Local<Vec<Owed>>,
 ) {
     owed.clear();
     for change in changes.read() {
         if change.attribute.definition().syncable && players.contains(change.target) {
-            owed.push((change.target, change.attribute));
+            owed.push(Owed::new(change.target, change.attribute, Reason::Changed));
         }
-    }
-    owed.sort_unstable();
-    owed.dedup();
-    if let Some(events) = events.as_deref_mut() {
-        publish_changes(&owed, &players, events);
     }
     for announcement in announced.read() {
         let Ok((attributes, ..)) = players.get(announcement.player) else {
@@ -54,14 +72,21 @@ pub(crate) fn send_own_attributes(
         }
         for instance in attributes.instances().set().instances() {
             if instance.attribute().definition().syncable {
-                owed.push((announcement.player, instance.attribute()));
+                owed.push(Owed::new(
+                    announcement.player,
+                    instance.attribute(),
+                    Reason::Announced,
+                ));
             }
         }
     }
     owed.sort_unstable();
-    owed.dedup();
-    for entries in owed.chunk_by(|left, right| left.0 == right.0) {
-        let Some(&(player, _)) = entries.first() else {
+    owed.dedup_by_key(|owed| (owed.player, owed.attribute));
+    if let Some(events) = events.as_deref_mut() {
+        publish_changes(&owed, &players, events);
+    }
+    for entries in owed.chunk_by(|left, right| left.player == right.player) {
+        let Some(&Owed { player, .. }) = entries.first() else {
             continue;
         };
         let Ok((attributes, &Owner(session), _)) = players.get(player) else {
@@ -70,7 +95,7 @@ pub(crate) fn send_own_attributes(
         let instances = attributes.instances();
         let snapshots: Vec<AttributeSnapshot<'_>> = entries
             .iter()
-            .filter_map(|&(_, attribute)| instances.snapshot(attribute))
+            .filter_map(|owed| instances.snapshot(owed.attribute))
             .collect();
         if snapshots.is_empty() {
             continue;
@@ -83,8 +108,16 @@ pub(crate) fn send_own_attributes(
     }
 }
 
-fn publish_changes(owed: &[(Entity, Attribute)], players: &OwnPlayers, events: &mut TileEvents) {
-    for &(player, attribute) in owed {
+fn publish_changes(owed: &[Owed], players: &OwnPlayers, events: &mut TileEvents) {
+    for &Owed {
+        player,
+        attribute,
+        reason,
+    } in owed
+    {
+        if reason != Reason::Changed {
+            continue;
+        }
         let Ok((attributes, _, Some(replicated))) = players.get(player) else {
             continue;
         };
