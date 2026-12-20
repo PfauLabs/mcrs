@@ -12,7 +12,7 @@ migration.
 | Value | Kind | Owner |
 |-------|------|-------|
 | `Health` on a living entity | authoritative truth: `health`, `absorption` | the damage plugin: `apply_hits`, `apply_health_requests`, `spawn_health` |
-| `HurtTimers` on a living entity | authoritative truth: `last_damage`, `damage_cooldown`, `hurt_time` | the damage plugin: `apply_hits`, `apply_health_requests`, `spawn_health`, the three count systems |
+| `HurtTimers` on a living entity | authoritative truth: `last_damage`, `damage_cooldown`, `hurt_time` | the damage plugin: `apply_hits`, `apply_health_requests`, `spawn_health`, the two count systems of `HurtTimerCountPlugin` |
 | `Dying` on a living entity in the dying state | authoritative truth: `death_time` and a `DyingCause` (`Death` or `NoHealth`) | the damage plugin: it inserts and removes the component with the health; the count systems advance `death_time` |
 | `HitRecord` on a living entity | authoritative truth: the last accepted hit and the strike count | the damage plugin: `apply_hits`, `apply_health_requests`, `spawn_health` |
 | maximum health | derived from the attribute `max_health` on each read | none |
@@ -39,11 +39,24 @@ health fields. The motion step reads the dying state from `Has<Dying>`.
 - `Dying::died` is true only for the cause `Death`: the entity died (DMG-DTH-001, DMG-DTH-005).
   An entity spawned with a health of 0 is in the dying state, but it did not die. The pose
   `dying` follows `died` (DMG-DTH-006).
-- A `HealthRequest` is a reset or a set. A respawn sends a reset with the maximum health. The
-  client sends a set from its health packets. `HealthRequest::set` and `HealthRequest::reset`
-  make the two requests. A request holds no order tag. `apply_health_requests` sorts the requests
-  by target with a stable sort, so the requests of one target keep their order of arrival. It
-  writes one result for each target.
+- A `HealthRequest` holds one `HealthWrite`. The five writes are these:
+  - `Reset` sets the maximum health and clears the timers and `HitRecord`. A respawn on the server
+    sends it.
+  - `Set` sets the health and keeps the timers.
+  - `Received` sets the health, and sets the damage cooldown when the health changes. A lower
+    health sets the hurt cooldown, and a higher health sets the heal cooldown.
+  - `SetAbsorption` sets the absorption.
+  - `SetDamageCooldown` sets the damage cooldown. A damage event packet sets the hurt cooldown.
+- `HealthRequest::reset`, `set`, `received`, `set_absorption`, `set_damage_cooldown` and
+  `damage_event` make the requests. A request holds no order tag. `apply_health_requests` sorts
+  the requests by target with a stable sort, so the requests of one target keep their order of
+  arrival. It applies the writes of one target in that order and writes one result for each
+  target.
+- On the client, the first health of the own player after a login or a respawn is a `Set`. Each
+  later health is a `Received`. A login packet that decodes sends a `Reset` with the health of a
+  new player and sets the food of a new player. A login packet that does not decode changes
+  nothing. A respawn packet that keeps no entity data does the same as a login. A respawn packet
+  that keeps the entity data sets the food of a new player and sends a `SetDamageCooldown` of 0.
 - The apply of a hit and `apply_health_requests` call one function after the write of the health.
   It inserts `Dying` with the cause `Death` when the health becomes 0 or less, and removes it when
   the health becomes more than 0. It adds the entity to the timer work list when a timer is above 0
@@ -55,13 +68,13 @@ health fields. The motion step reads the dying state from `Has<Dying>`.
 |-------|-------|---------|
 | `mcrs_minecraft_entity_key` (`no_std`) | 3, data | `EntityUuid`, `WriterKey`, `Cause { causing, direct }` |
 | `mcrs_minecraft_damage` (`no_std`, feature `bevy` for derives only) | 3, rules | `HealthState`, `HurtTimersState`, `DyingState`, `HitRecordState`, `Hit`, `DamageSource`, `Defence`, `DamageTypeRules`, `HurtRules`, `HitReport`, `HitOutcome`, `hurt`, `preview`, `knockback`, `Footing`, `fall_damage` |
-| `mcrs_minecraft_engine_damage` (new) | 4 | `DamagePlugin`, `HealthRequestPlugin`, `DamageSet`, `PendingHits`, `CommandHits`, `DamageRequest`, `Damaged`, `Died`, `RespawnRequest`; the components `Health`, `HurtTimers`, `Dying` (with `DyingCause`) and `HitRecord`; `spawn_health`, `InitialHealth`, `HealthRequest`, `HealthWrite`; no vanilla behaviour |
+| `mcrs_minecraft_engine_damage` (new) | 4 | `DamagePlugin`, `HealthRequestPlugin`, `HurtTimerCountPlugin`, `DamageSet`, `PendingHits`, `CommandHits`, `DamageRequest`, `Damaged`, `Died`, `RespawnRequest`; the components `Health`, `HurtTimers`, `Dying` (with `DyingCause`) and `HitRecord`; `spawn_health`, `InitialHealth`, `HealthRequest`, `HealthWrite`; no vanilla behaviour |
 | `mcrs_minecraft_engine_player_death` (new) | 4 | `PlayerDeathPlugin`, `DeathMessage`, `PlayerDeathSet`; gives a player `Defence` and calls `spawn_health` for it; sends the health packet, the hit and death packets and the kill packet; removes a dead player from its viewers at death time 20; restores the player from a `RespawnRequest` |
 | `mcrs_minecraft_vanilla_player_attack` (new) | 5 | the attack packet becomes a `DamageRequest` and a knockback |
 | `mcrs_minecraft_vanilla_death` (new) | 5 | death drops and death messages, two plugins |
 | `mcrs_minecraft_vanilla_respawn` (new) | 5 | the respawn packet becomes a `RespawnRequest`; the respawn position rules |
 | `mcrs_minecraft_vanilla_command` | 5 | `/damage` and `/kill` write a `DamageRequest` |
-| `mcrs_minecraft_client_player` | 4 | adds `HealthRequestPlugin`; the health packets of the own player send a `HealthRequest` set, and a respawn packet that keeps no entity data sends a reset |
+| `mcrs_minecraft_client_player` | 4 | adds `HealthRequestPlugin` and `HurtTimerCountPlugin`; the health, absorption and damage event packets of the own player send a `HealthRequest`; a login and a respawn send a reset or a damage cooldown of 0, and set the food of a new player |
 | `mcrs_minecraft_gui_in_world` | 6 | death screen plugin |
 
 `mcrs_minecraft_damage` stops its dependency on `mcrs_minecraft_motion_state`. A balance tool takes
@@ -159,7 +172,11 @@ sweep hit names its primary hit. `apply_hits` applies the primary hit first. Whe
 sweep hits of a rejected primary hit.
 
 Each of the three counters has one function: the decrease of `damage_cooldown`, the decrease of
-`hurt_time`, and the advance of `death_time`. Two systems of the damage plugin call them.
+`hurt_time`, and the advance of `death_time`. Two systems call them. `HurtTimerCountPlugin` owns
+the two systems, the timer work list and the gates of their sets. `DamagePlugin` adds it on the
+server, and `ClientPlayerPlugin` adds it on the client. Each plugin adds it only when the app does
+not have it, so an app counts each tick one time. On the client, the own player has no engine
+`Player` component, so `count_timers` counts it in `DamageSet::Count`.
 
 - `count_timers` counts for an entity that is not a player. It runs in `DamageSet::Count`, after
   `DamageSet::PacketReport` and before the AI and the motion pass. It is the base entity tick of
@@ -181,7 +198,7 @@ Two gates stop the counters. `tick_runs_normally` is the gate of the tick comman
 a frozen tick. `GameTickSystems` is the gate of the pause of an integrated server. In a frozen
 tick, a player counts in both places, because the two player sets have no freeze gate. An entity
 that does not tick keeps its counters, because `DamageSet::Count` has the freeze gate
-(CMD-TICK-012). All three count sets are in `GameTickSystems`, so no entity counts while the game
+(CMD-TICK-012). Both count sets are in `GameTickSystems`, so no entity counts while the game
 is paused. RFD 58 states the systems and their sets.
 
 Rules:

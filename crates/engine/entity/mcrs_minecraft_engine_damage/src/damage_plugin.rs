@@ -1,5 +1,4 @@
 use bevy_app::App;
-use bevy_app::FixedLast;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_app::Update;
@@ -22,10 +21,7 @@ use crate::RespawnRequest;
 use crate::apply_hits::ApplyOrder;
 use crate::apply_hits::{apply_command_hits, apply_hits};
 use crate::bake_damage_types::bake_damage_types;
-use crate::count_timers::{
-    count_player_timers, count_received_cooldowns, count_timers, has_other_timers,
-    has_player_timers, has_received_cooldowns,
-};
+use crate::count_timers::{count_player_timers, count_timers, has_other_timers, has_player_timers};
 use crate::health::TimerWork;
 use crate::health_request::{apply_health_requests, has_health_requests};
 use crate::pending_hits::{CommandHits, has_command_hits, has_pending_hits};
@@ -35,7 +31,6 @@ pub struct HealthRequestPlugin;
 
 impl Plugin for HealthRequestPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<TimerWork>();
         app.add_message::<HealthRequest>();
         app.add_systems(
             Update,
@@ -43,9 +38,32 @@ impl Plugin for HealthRequestPlugin {
                 .run_if(has_health_requests)
                 .in_set(DamageSet::FrameRequests),
         );
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HurtTimerCountPlugin;
+
+impl Plugin for HurtTimerCountPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<TimerWork>();
+        app.configure_sets(
+            FixedUpdate,
+            DamageSet::Count
+                .run_if(tick_runs_normally)
+                .in_set(GameTickSystems),
+        );
+        app.configure_sets(FixedUpdate, DamageSet::PlayerCount.in_set(GameTickSystems));
         app.add_systems(
-            FixedLast,
-            count_received_cooldowns.run_if(has_received_cooldowns),
+            FixedUpdate,
+            (
+                count_timers
+                    .run_if(has_other_timers)
+                    .in_set(DamageSet::Count),
+                count_player_timers
+                    .run_if(has_player_timers)
+                    .in_set(DamageSet::PlayerCount),
+            ),
         );
     }
 }
@@ -58,7 +76,9 @@ impl Plugin for DamagePlugin {
         app.init_resource::<PendingHits>();
         app.init_resource::<CommandHits>();
         app.init_resource::<DamageTypeRules>();
-        app.init_resource::<TimerWork>();
+        if !app.is_plugin_added::<HurtTimerCountPlugin>() {
+            app.add_plugins(HurtTimerCountPlugin);
+        }
         app.add_message::<Damaged>();
         app.add_message::<Died>();
         app.add_message::<HealthRequest>();
@@ -81,9 +101,7 @@ impl Plugin for DamagePlugin {
             DamageSet::Count
                 .after(DamageSet::PacketReport)
                 .before(TickSet::Simulate)
-                .before(MotionPass)
-                .run_if(tick_runs_normally)
-                .in_set(GameTickSystems),
+                .before(MotionPass),
         );
         app.configure_sets(
             FixedUpdate,
@@ -105,7 +123,6 @@ impl Plugin for DamagePlugin {
                 .in_set(TickSet::WorldWrite)
                 .after(DamageSet::Report),
         );
-        app.configure_sets(FixedUpdate, DamageSet::PlayerCount.in_set(GameTickSystems));
         add_command_settle(app);
         app.add_systems(
             FixedUpdate,
@@ -120,16 +137,10 @@ impl Plugin for DamagePlugin {
                     .with_input(ApplyOrder::Queue)
                     .run_if(has_pending_hits)
                     .in_set(DamageSet::PacketApply),
-                count_timers
-                    .run_if(has_other_timers)
-                    .in_set(DamageSet::Count),
                 apply_hits
                     .with_input(ApplyOrder::Target)
                     .run_if(has_pending_hits)
                     .in_set(DamageSet::Apply),
-                count_player_timers
-                    .run_if(has_player_timers)
-                    .in_set(DamageSet::PlayerCount),
                 apply_health_requests
                     .run_if(has_health_requests)
                     .in_set(DamageSet::Requests),

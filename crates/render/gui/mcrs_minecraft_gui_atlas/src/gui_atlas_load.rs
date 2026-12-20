@@ -402,6 +402,7 @@ mod tests {
     use mcrs_minecraft_resource::ResourceLocation;
     use mcrs_minecraft_resource_set::resource_set::ResourceSet;
     use mcrs_minecraft_resource_set::vanilla_source::resource_files;
+    use std::sync::LazyLock;
 
     const GUI_FOLDERS: [&str; 4] = [
         "minecraft/font/",
@@ -410,34 +411,37 @@ mod tests {
         "minecraft/textures/misc/",
     ];
 
-    fn gui_files() -> impl Iterator<Item = (String, Vec<u8>)> {
-        resource_files()
-            .iter()
-            .filter(|(path, _)| GUI_FOLDERS.iter().any(|folder| path.starts_with(folder)))
-            .cloned()
-    }
-
-    fn png_width(bytes: &[u8]) -> Option<u32> {
-        Some(u32::from_be_bytes(bytes.get(16..20)?.try_into().ok()?))
-    }
-
-    #[test]
-    fn a_requested_sprite_wider_than_the_atlas_is_dropped_and_the_core_atlas_is_kept() {
-        let font = Font::load(
+    static FONT: LazyLock<Font> = LazyLock::new(|| {
+        Font::load(
             ResourceSet::corpus().unwrap().files(),
             FontOptions::default(),
             inflate_zip,
         )
         .unwrap()
-        .font;
-        let (_, wide) = gui_files()
+        .font
+    });
+
+    static GUI_FILES: LazyLock<Vec<(String, Vec<u8>)>> = LazyLock::new(|| {
+        resource_files()
+            .iter()
+            .filter(|(path, _)| GUI_FOLDERS.iter().any(|folder| path.starts_with(folder)))
+            .cloned()
+            .collect()
+    });
+
+    #[test]
+    fn a_requested_sprite_wider_than_the_atlas_is_dropped_and_the_core_atlas_is_kept() {
+        let font = &*FONT;
+        let (_, wide) = GUI_FILES
+            .iter()
             .find(|(path, bytes)| {
-                path.ends_with(".png") && png_width(bytes).is_some_and(|width| width > ATLAS_WIDTH)
+                path.ends_with(".png")
+                    && RgbaImage::decode_png(bytes).is_ok_and(|image| image.width > ATLAS_WIDTH)
             })
             .unwrap();
-        let pack = ResourceSet::from_files(gui_files().chain([(
+        let pack = ResourceSet::from_files(GUI_FILES.iter().cloned().chain([(
             "minecraft/textures/gui/sprites/oversized.png".to_owned(),
-            wide,
+            wide.clone(),
         )]))
         .unwrap();
         let requests = |paths: &[&'static str]| {
@@ -448,10 +452,10 @@ mod tests {
             requests
         };
         let GuiAtlasParts { layout: core, .. } =
-            build_gui_atlas(pack.files(), &font, &requests(&["hud/heart/full"])).unwrap();
+            build_gui_atlas(pack.files(), font, &requests(&["hud/heart/full"])).unwrap();
         let GuiAtlasParts { layout: atlas, .. } = build_gui_atlas(
             pack.files(),
-            &font,
+            font,
             &requests(&["oversized", "hud/heart/full"]),
         )
         .unwrap();
@@ -465,16 +469,10 @@ mod tests {
 
     #[test]
     fn every_sprite_id_is_stitched_and_a_sprite_the_pack_lacks_is_the_missing_sprite() {
-        let font = Font::load(
-            ResourceSet::corpus().unwrap().files(),
-            FontOptions::default(),
-            inflate_zip,
-        )
-        .unwrap()
-        .font;
+        let font = &*FONT;
         let GuiAtlasParts { layout: atlas, .. } = build_gui_atlas(
             ResourceSet::corpus().unwrap().files(),
-            &font,
+            font,
             &StitchRequests::default(),
         )
         .unwrap();
@@ -485,11 +483,14 @@ mod tests {
             assert!(atlas.regions.contains_key(id.name()), "{}", id.name());
         }
         let without_button = ResourceSet::from_files(
-            gui_files().filter(|(path, _)| !path.contains("sprites/widget/button.png")),
+            GUI_FILES
+                .iter()
+                .filter(|(path, _)| !path.contains("sprites/widget/button.png"))
+                .cloned(),
         )
         .unwrap();
         let GuiAtlasParts { layout: atlas, .. } =
-            build_gui_atlas(without_button.files(), &font, &StitchRequests::default()).unwrap();
+            build_gui_atlas(without_button.files(), font, &StitchRequests::default()).unwrap();
         assert_eq!(atlas.sprite(GuiSpriteId::Button), atlas.missing);
         assert_ne!(atlas.sprite(GuiSpriteId::ButtonHighlighted), atlas.missing);
     }

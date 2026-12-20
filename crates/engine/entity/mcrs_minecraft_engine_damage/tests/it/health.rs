@@ -1,10 +1,11 @@
-use bevy_app::FixedUpdate;
+use bevy_app::{FixedMain, FixedUpdate};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use glam::DVec3;
 use mcrs_minecraft_engine_damage::{
-    Died, Dying, Health, HealthRequest, HealthWrite, HurtTimers, InitialHealth, PendingHits,
+    Died, Dying, Health, HealthRequest, HealthRequestPlugin, HealthWrite, HurtTimerCountPlugin,
+    HurtTimers, InitialHealth, PendingHits,
 };
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_tick::{
@@ -65,6 +66,25 @@ fn a_lethal_hit_dies_once_and_the_counters_run_down_on_the_hit_mob_only() {
         idle_before,
         "an untouched mob is never written"
     );
+}
+
+#[test]
+fn the_client_plugins_beside_the_damage_plugin_count_once_per_tick_until_the_death_ends() {
+    let mut app = scene::app_after(
+        Executor::Single,
+        (HealthRequestPlugin, HurtTimerCountPlugin),
+    );
+    let doomed = scene::living(&mut app, 1, 10.0);
+    scene::push(
+        &mut app,
+        scene::request(doomed, 100.0, 0, WriterKey::Command { sequence: 0 }),
+    );
+    for (ticks, expected) in [(12, (0, 8, Some(12))), (13, (0, 0, Some(25)))] {
+        for _ in 0..ticks {
+            app.world_mut().run_schedule(FixedMain);
+        }
+        assert_eq!(counters(&app, doomed), expected, "after {ticks} more ticks");
+    }
 }
 
 #[test]

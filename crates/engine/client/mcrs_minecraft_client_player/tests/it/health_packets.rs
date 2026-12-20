@@ -1,4 +1,4 @@
-use bevy::app::FixedLast;
+use bevy::app::FixedUpdate;
 use bevy::math::DVec3;
 use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_engine_damage::{Dying, Health, HurtTimers};
@@ -123,7 +123,7 @@ fn apply(session: &mut TestSession, step: Step) {
             .unwrap(),
         Step::Ticks(count) => {
             for _ in 0..count {
-                session.app.world_mut().run_schedule(FixedLast);
+                session.app.world_mut().run_schedule(FixedUpdate);
             }
         }
         Step::Respawn => session

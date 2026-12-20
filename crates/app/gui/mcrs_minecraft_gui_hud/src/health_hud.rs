@@ -1,10 +1,10 @@
 use bevy::math::IVec2;
 use bevy::prelude::*;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_client_player::{FoodLevel, HardcoreMode};
+use mcrs_minecraft_client_player::{FoodLevel, HardcoreMode, LocalPlayerTick};
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::GuiTick;
-use mcrs_minecraft_engine_damage::{Health, HurtTimers};
+use mcrs_minecraft_engine_damage::{DamageSet, Health, HurtTimers};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -105,8 +105,12 @@ impl Plugin for HealthHudPlugin {
             .get_resource_or_init::<StitchRequests>()
             .extend(heart_stitch_requests());
         app.add_systems(
-            FixedPostUpdate,
-            tick_health_hud.run_if(resource_changed::<GuiTick>.and_then(health_hud_behind)),
+            FixedUpdate,
+            tick_health_hud
+                .run_if(resource_changed::<GuiTick>.and_then(health_hud_behind))
+                .after(LocalPlayerTick)
+                .before(DamageSet::Count)
+                .before(DamageSet::PlayerCount),
         );
         app.add_systems(
             PostUpdate,
@@ -277,31 +281,57 @@ fn absorbing_sprite(hardcore: HardcoreMode, shape: HeartShape) -> &'static str {
     of_shape(of_hardcore(ABSORBING, hardcore), shape)
 }
 
-fn held_or(
-    held: &impl Fn(&str) -> bool,
-    sprite: &'static str,
-    ordinary: &'static str,
-) -> &'static str {
-    if held(sprite) { sprite } else { ordinary }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct HeartSprites {
+    container: &'static str,
+    fill: [&'static str; 2],
+    blink: [Option<&'static str>; 2],
+    absorbing: [&'static str; 2],
 }
 
-fn held_fill(
-    held: &impl Fn(&str) -> bool,
-    kind: HeartKind,
-    hardcore: HardcoreMode,
-    shape: HeartShape,
-    form: BlinkForm,
-) -> &'static str {
-    held_or(
-        held,
-        fill_sprite(kind, hardcore, shape, form),
+const SHAPES: [HeartShape; 2] = [HeartShape::Full, HeartShape::Half];
+
+fn heart_sprites(hearts: &Hearts, held: impl Fn(&str) -> bool) -> HeartSprites {
+    let first_held = |candidates: [&'static str; 4]| candidates.into_iter().find(|name| held(name));
+    let hardcore = hearts.hardcore;
+    let fills = |shape, form| {
+        [
+            fill_sprite(hearts.kind, hardcore, shape, form),
+            fill_sprite(hearts.kind, HardcoreMode::Off, shape, form),
+            fill_sprite(HeartKind::Normal, hardcore, shape, form),
+            fill_sprite(HeartKind::Normal, HardcoreMode::Off, shape, form),
+        ]
+    };
+    let ordinary = |shape| {
         fill_sprite(
             HeartKind::Normal,
             HardcoreMode::Off,
             shape,
             BlinkForm::Plain,
-        ),
-    )
+        )
+    };
+    let plain_container = container_sprite(HardcoreMode::Off, BlinkForm::Plain);
+    HeartSprites {
+        container: first_held([
+            container_sprite(hardcore, hearts.blinking),
+            container_sprite(HardcoreMode::Off, hearts.blinking),
+            container_sprite(hardcore, BlinkForm::Plain),
+            plain_container,
+        ])
+        .unwrap_or(plain_container),
+        fill: SHAPES
+            .map(|shape| first_held(fills(shape, BlinkForm::Plain)).unwrap_or(ordinary(shape))),
+        blink: SHAPES.map(|shape| first_held(fills(shape, BlinkForm::Blinking))),
+        absorbing: SHAPES.map(|shape| {
+            first_held([
+                absorbing_sprite(hardcore, shape),
+                absorbing_sprite(HardcoreMode::Off, shape),
+                fill_sprite(HeartKind::Normal, hardcore, shape, BlinkForm::Plain),
+                ordinary(shape),
+            ])
+            .unwrap_or(ordinary(shape))
+        }),
+    }
 }
 
 fn heart_stitch_requests() -> impl Iterator<Item = StitchRequest> {
@@ -451,12 +481,12 @@ fn draw_health_hud(
         blinking: blink_phase(ticks.0, blink_end.0),
         tick: ticks.0,
     };
-    let held = |name: &str| {
+    let sprites = heart_sprites(&hearts, |name| {
         atlas
             .as_deref()
             .is_none_or(|atlas| atlas.find_region(name).is_some())
-    };
-    push_hearts(hearts, &held, *size, &mut out);
+    });
+    push_hearts(hearts, sprites, *size, &mut out);
     push_food_bar(*food, ticks.0, *size, &mut out);
     last.set_if_neq(LastDraw {
         motion: motion_of(&hearts, *food),
@@ -478,12 +508,7 @@ fn motion_of(hearts: &Hearts, food: FoodLevel) -> Motion {
     }
 }
 
-fn push_hearts(
-    hearts: Hearts,
-    held: &impl Fn(&str) -> bool,
-    size: GuiSize,
-    quads: &mut impl QuadSink,
-) {
+fn push_hearts(hearts: Hearts, sprites: HeartSprites, size: GuiSize, quads: &mut impl QuadSink) {
     let limit = max_health_limit();
     let health = ceil_health(hearts.health);
     let absorption = ceil_absorption(hearts.absorption);
@@ -498,11 +523,6 @@ fn push_hearts(
     let total_hearts = health_hearts.saturating_add(absorption_hearts);
     let rows = ((health_limit + absorption as f32) / HEALTH_PER_ROW).ceil() as i32;
     let row_height = (ROW_HEIGHT_BASE - rows).max(MIN_ROW_HEIGHT);
-    let container = held_or(
-        held,
-        container_sprite(hearts.hardcore, hearts.blinking),
-        container_sprite(HardcoreMode::Off, BlinkForm::Plain),
-    );
     let is_shaking = shakes(health, absorption);
     let left = (size.width >> 1) - HALF_HOTBAR_WIDTH;
     let bottom = size.height - ROW_ZERO_ABOVE_BOTTOM;
@@ -516,46 +536,24 @@ fn push_hearts(
             left + ICON_STEP * (index % ICONS_PER_ROW),
             bottom - row_height * (index / ICONS_PER_ROW) + shake,
         );
-        quads.push(sprite(at, ICON, container));
+        quads.push(sprite(at, ICON, sprites.container));
         if index >= health_hearts {
             let absorbed_points = 2 * (index - health_hearts);
             if absorbed_points < absorption {
                 let shape = shape_for(absorbed_points, absorption);
-                let absorbing = held_or(
-                    held,
-                    absorbing_sprite(hearts.hardcore, shape),
-                    fill_sprite(
-                        HeartKind::Normal,
-                        HardcoreMode::Off,
-                        shape,
-                        BlinkForm::Plain,
-                    ),
-                );
-                quads.push(sprite(at, ICON, absorbing));
+                quads.push(sprite(at, ICON, of_shape(sprites.absorbing, shape)));
             }
         }
         let points = 2 * index;
-        if hearts.blinking == BlinkForm::Blinking && points < old_health {
-            let shape = shape_for(points, old_health);
-            quads.push(sprite(
-                at,
-                ICON,
-                held_fill(
-                    held,
-                    hearts.kind,
-                    hearts.hardcore,
-                    shape,
-                    BlinkForm::Blinking,
-                ),
-            ));
+        if hearts.blinking == BlinkForm::Blinking
+            && points < old_health
+            && let Some(blink) = of_shape(sprites.blink, shape_for(points, old_health))
+        {
+            quads.push(sprite(at, ICON, blink));
         }
         if points < health {
             let shape = shape_for(points, health);
-            quads.push(sprite(
-                at,
-                ICON,
-                held_fill(held, hearts.kind, hearts.hardcore, shape, BlinkForm::Plain),
-            ));
+            quads.push(sprite(at, ICON, of_shape(sprites.fill, shape)));
         }
     }
 }
@@ -695,7 +693,9 @@ mod tests {
         };
         let mut quads = Vec::new();
         match bar {
-            Bar::Hearts(hearts) => push_hearts(hearts, &held, size, &mut quads),
+            Bar::Hearts(hearts) => {
+                push_hearts(hearts, heart_sprites(&hearts, held), size, &mut quads);
+            }
             Bar::Food(food, tick) => push_food_bar(food, tick, size, &mut quads),
         }
         quads
@@ -903,11 +903,17 @@ mod tests {
 
     #[test]
     fn chh_spr_001_002_hardcore_frozen_and_absorption_fill_variants() {
+        let all: fn(&str) -> bool = |_| true;
+        let no_hardcore: fn(&str) -> bool = |name| !name.contains("hardcore");
+        let no_frozen_no_blinking_fill: fn(&str) -> bool = |name| {
+            !name.contains("frozen") && (name.contains("container") || !name.ends_with("_blinking"))
+        };
         let cases = [
             (
                 HeartKind::Normal,
                 HardcoreMode::Off,
                 BlinkForm::Plain,
+                all,
                 &[
                     "hud/heart/container",
                     "hud/heart/absorbing_full",
@@ -919,6 +925,7 @@ mod tests {
                 HeartKind::Frozen,
                 HardcoreMode::On,
                 BlinkForm::Blinking,
+                all,
                 &[
                     "hud/heart/container_hardcore_blinking",
                     "hud/heart/absorbing_hardcore_full",
@@ -927,9 +934,34 @@ mod tests {
                     "hud/heart/frozen_hardcore_half",
                 ][..],
             ),
+            (
+                HeartKind::Frozen,
+                HardcoreMode::On,
+                BlinkForm::Blinking,
+                no_hardcore,
+                &[
+                    "hud/heart/container_blinking",
+                    "hud/heart/absorbing_full",
+                    "hud/heart/container_blinking",
+                    "hud/heart/frozen_full_blinking",
+                    "hud/heart/frozen_half",
+                ][..],
+            ),
+            (
+                HeartKind::Frozen,
+                HardcoreMode::On,
+                BlinkForm::Blinking,
+                no_frozen_no_blinking_fill,
+                &[
+                    "hud/heart/container_hardcore_blinking",
+                    "hud/heart/absorbing_hardcore_full",
+                    "hud/heart/container_hardcore_blinking",
+                    "hud/heart/hardcore_half",
+                ][..],
+            ),
         ];
-        for (kind, hardcore, blinking, expected) in cases {
-            let drawn = draw_bar(
+        for (kind, hardcore, blinking, held, expected) in cases {
+            let drawn = draw_bar_holding(
                 Bar::Hearts(Hearts {
                     health: 1.0,
                     max_health: 2.0,
@@ -942,40 +974,11 @@ mod tests {
                 }),
                 480,
                 270,
+                held,
             );
             let names: Vec<_> = drawn.iter().map(|q| q.2).collect();
-            assert_eq!(names, expected);
+            assert_eq!(names, expected, "{kind:?} {hardcore:?} {blinking:?}");
         }
-    }
-
-    #[test]
-    fn chh_spr_002_a_variant_the_atlas_lacks_falls_back_to_the_ordinary_heart() {
-        let drawn = draw_bar_holding(
-            Bar::Hearts(Hearts {
-                health: 1.0,
-                max_health: 2.0,
-                absorption: 2.0,
-                old_health: 2,
-                hardcore: HardcoreMode::On,
-                kind: HeartKind::Frozen,
-                blinking: BlinkForm::Blinking,
-                tick: 0,
-            }),
-            480,
-            270,
-            |name| !name.contains("hardcore"),
-        );
-        let names: Vec<_> = drawn.iter().map(|q| q.2).collect();
-        assert_eq!(
-            names,
-            [
-                "hud/heart/container",
-                "hud/heart/full",
-                "hud/heart/container",
-                "hud/heart/full",
-                "hud/heart/half",
-            ]
-        );
     }
 
     #[test]

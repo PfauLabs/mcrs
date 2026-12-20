@@ -1,5 +1,4 @@
 use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::entity::Entity;
 use bevy_ecs::query::Has;
 use bevy_ecs::system::{Query, Res, ResMut};
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
@@ -47,27 +46,6 @@ pub(crate) fn count_player_timers(
         timers.set_if_neq(HurtTimers::new(next));
         advance(dying) || next.is_counting()
     });
-}
-
-pub(crate) fn has_received_cooldowns(work: Res<TimerWork>) -> bool {
-    work.has_others() || work.has_players()
-}
-
-pub(crate) fn count_received_cooldowns(
-    mut work: ResMut<TimerWork>,
-    mut counted: Query<&mut HurtTimers>,
-) {
-    let mut count = |&entity: &Entity| {
-        let Ok(mut timers) = counted.get_mut(entity) else {
-            return false;
-        };
-        let mut next = *timers.state();
-        next.decrease_damage_cooldown();
-        timers.set_if_neq(HurtTimers::new(next));
-        next.damage_cooldown > 0
-    };
-    work.others().retain(&mut count);
-    work.players().retain(&mut count);
 }
 
 fn advance(dying: Option<bevy_ecs::change_detection::Mut<Dying>>) -> bool {

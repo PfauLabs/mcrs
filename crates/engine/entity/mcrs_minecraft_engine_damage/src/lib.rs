@@ -15,7 +15,7 @@ mod spawn_health;
 
 pub use apply_hits::current_defence;
 pub use crowd_count::{Crowd, CrowdCounts, CrowdMember, Seat};
-pub use damage_plugin::{DamagePlugin, HealthRequestPlugin};
+pub use damage_plugin::{DamagePlugin, HealthRequestPlugin, HurtTimerCountPlugin};
 pub use damage_request::DamageRequest;
 pub use damage_set::DamageSet;
 pub use damaged::Damaged;
