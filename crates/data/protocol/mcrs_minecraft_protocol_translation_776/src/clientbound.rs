@@ -1,15 +1,15 @@
-use alloc::vec::Vec;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 
-use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, Edits, HopContext, MALFORMED, Records, Registry, Remap, Remaps, SessionState,
     TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::{TextPacket, map_section_updates, map_sound};
+use mcrs_minecraft_protocol_translation_rules::{
+    TextPacket, award_stats_merged, map_section_updates, map_sound,
+};
 
 use crate::body::HOVERS;
 use crate::chunk::bit_set;
@@ -373,61 +373,24 @@ fn award_stats(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
-    let down = &hop.down;
     let custom = Registry::named(CUSTOM_STAT).ok_or(TranslateError::Internal)?;
     let custom = Remap::new(hop.newer, hop.older, Domain::Registry(custom))
         .map_err(|_| TranslateError::Internal)?;
-    let mut input = body;
-    let entries = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let mut kept: Vec<(i32, u32, i32)> = Vec::new();
-    for _ in 0..entries {
-        let stat_type = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-        let value = u32::try_from(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0)
-            .map_err(|_| MALFORMED)?;
-        let amount = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-        let kind = u16::try_from(stat_type)
-            .ok()
-            .and_then(StatType::from_protocol_id)
-            .ok_or(MALFORMED)?;
-        let mapped = match kind {
-            StatType::Mined => down.block.get(value),
-            StatType::Crafted
-            | StatType::Used
-            | StatType::Broken
-            | StatType::PickedUp
-            | StatType::Dropped => down.item.get(value),
-            StatType::Killed | StatType::KilledBy => down.entity_type.get(value),
-            StatType::Custom => custom.get(if value == newer::custom_stat::SLEEP_IN_STRAW_BED {
+    award_stats_merged(
+        &hop.down,
+        &mut session.edits,
+        &mut session.scratch,
+        target::AWARD_STATS,
+        body,
+        out,
+        |value| {
+            custom.get(if value == newer::custom_stat::SLEEP_IN_STRAW_BED {
                 newer::custom_stat::SLEEP_IN_BED
             } else {
                 value
-            }),
-        };
-        let Some(mapped) = mapped else { continue };
-        match kept
-            .iter_mut()
-            .find(|entry| entry.0 == stat_type && entry.1 == mapped)
-        {
-            Some(entry) => entry.2 = entry.2.saturating_add(amount),
-            None => kept.push((stat_type, mapped, amount)),
-        }
-    }
-    if !input.is_empty() {
-        return Err(MALFORMED);
-    }
-    out.edit(&mut session.edits, target::AWARD_STATS, &[], |e| {
-        let here = e.here();
-        let entries = i32::try_from(kept.len()).map_err(|_| TranslateError::Internal)?;
-        e.insert(&here, &VarInt(entries))?;
-        for (stat_type, mapped, amount) in &kept {
-            let mapped = i32::try_from(*mapped).map_err(|_| TranslateError::Internal)?;
-            e.insert(
-                &here,
-                &(VarInt(*stat_type), VarInt(mapped), VarInt(*amount)),
-            )?;
-        }
-        Ok(())
-    })?;
+            })
+        },
+    )?;
     Ok(true)
 }
 

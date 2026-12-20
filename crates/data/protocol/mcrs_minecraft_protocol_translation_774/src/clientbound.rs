@@ -86,9 +86,15 @@ pub(crate) fn down(
                 explosion(&mut stacks, e)
             })
         }
-        source::AWARD_STATS => {
-            award_stats_merged(down, &mut session.edits, target::AWARD_STATS, body, out)
-        }
+        source::AWARD_STATS => award_stats_merged(
+            down,
+            &mut session.edits,
+            &mut session.scratch,
+            target::AWARD_STATS,
+            body,
+            out,
+            Some,
+        ),
         source::COMMANDS => command_tree(hop, session, target::COMMANDS, body, out),
         source::ADD_ENTITY => add_entity(
             down,
