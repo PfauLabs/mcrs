@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
-use crate::hop::State;
+use crate::state::State;
 
 use crate::data::SOURCE_ONLY_ATTRIBUTES;
 use crate::data::SOURCE_ONLY_COMPONENTS;

@@ -8,6 +8,7 @@ mod data;
 mod hop;
 mod serverbound;
 mod stack;
+mod state;
 
 pub use hop::HOP;
-pub use hop::State;
+pub use state::State;

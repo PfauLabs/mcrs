@@ -3,8 +3,8 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v778 as registry;
 
-use crate::hop::State;
 use crate::stack;
+use crate::state::State;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::ids::v778;

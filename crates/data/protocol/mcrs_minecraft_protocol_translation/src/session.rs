@@ -7,11 +7,11 @@ use mcrs_minecraft_protocol_translation_rules::Ctx;
 #[derive(Clone, Debug)]
 pub struct Session {
     pub shared: SessionState,
-    states: HopStates,
+    pub states: HopStates,
 }
 
 #[derive(Clone, Debug, Default)]
-struct HopStates {
+pub struct HopStates {
     #[cfg(feature = "oldest-777")]
     v777: mcrs_minecraft_protocol_translation_777::State,
     #[cfg(feature = "oldest-776")]

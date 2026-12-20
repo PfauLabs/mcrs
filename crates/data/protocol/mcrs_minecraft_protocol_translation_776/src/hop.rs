@@ -1,5 +1,3 @@
-use alloc::vec::Vec;
-
 use mcrs_minecraft_protocol::PROTOCOL_26_2;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_core::ids::v776::configuration_clientbound as configuration_target;
@@ -13,14 +11,8 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::body::HOVERS;
-use crate::serverbound::InboundState;
+use crate::state::State;
 use crate::{chunk, clientbound, commands, configuration, entity, particle, serverbound, stack};
-
-#[derive(Clone, Debug, Default)]
-pub struct State {
-    pub(crate) decorated_pot_patterns: Vec<Option<u16>>,
-    pub(crate) inbound: InboundState,
-}
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_26_2,

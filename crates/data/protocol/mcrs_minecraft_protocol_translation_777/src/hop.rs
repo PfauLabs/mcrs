@@ -1,5 +1,3 @@
-use alloc::vec::Vec;
-
 use mcrs_minecraft_protocol::PROTOCOL_26_3;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_core::ids::v777::configuration_clientbound as configuration_target;
@@ -11,17 +9,10 @@ use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_rules::{
     FilterMask, HookRow, Hooks, Hop, PhaseHook, TextPacket, TextRow, dropped,
 };
-use mcrs_minecraft_random::zoom::FiddleCache;
 
 use crate::configuration::HOVERS;
+use crate::state::State;
 use crate::{chunk, clientbound, commands, configuration, serverbound, stack};
-
-#[derive(Clone, Debug, Default)]
-pub struct State {
-    pub(crate) jukebox_windows: Vec<i32>,
-    pub(crate) fiddles: FiddleCache,
-    pub(crate) held: Vec<u8>,
-}
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_26_3,

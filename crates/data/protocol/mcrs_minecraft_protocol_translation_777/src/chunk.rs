@@ -16,7 +16,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     Ctx, SECTION_COUNTS_BYTES, SectionCounts, map_section_updates, map_sections_with,
 };
 
-use crate::hop::State;
+use crate::state::State;
 
 const CELLS: usize = Blocks::ENTRY_COUNT;
 

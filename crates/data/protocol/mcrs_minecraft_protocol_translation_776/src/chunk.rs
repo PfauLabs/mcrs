@@ -18,7 +18,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::block_entity;
-use crate::hop::State;
+use crate::state::State;
 
 const BLOCK_ENTITY_HEADER_BYTES: usize = 3;
 

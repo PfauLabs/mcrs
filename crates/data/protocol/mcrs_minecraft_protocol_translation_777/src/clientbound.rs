@@ -23,7 +23,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::configuration::HOVERS;
-use crate::hop::State;
+use crate::state::State;
 
 const INTENTIONALLY_EMPTY_777: i32 = 1119;
 

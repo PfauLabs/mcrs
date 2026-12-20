@@ -11,8 +11,8 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_claim_with};
 
-use crate::hop::State;
 use crate::stack;
+use crate::state::State;
 use mcrs_minecraft_protocol_translation_core::registry_ids::{v776 as older, v777 as newer};
 use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Stacks, creative_slot};
 
@@ -330,19 +330,4 @@ fn component(remaps: &Remaps, id: u32) -> Result<i32, TranslateError> {
         return Ok(i32::from(newer::data_component_type::ATTACK_ANIMATION));
     }
     remaps.data_component_type.wire(id)
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct InboundState {
-    pending_teleport: Option<i32>,
-    ticks_since_use: u8,
-}
-
-impl Default for InboundState {
-    fn default() -> Self {
-        Self {
-            pending_teleport: None,
-            ticks_since_use: u8::MAX,
-        }
-    }
 }

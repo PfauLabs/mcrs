@@ -15,8 +15,8 @@ use mcrs_minecraft_protocol_translation_rules::{
 
 use crate::body::HOVERS;
 use crate::chunk::bit_set;
-use crate::hop::State;
 use crate::particle;
+use crate::state::State;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 
