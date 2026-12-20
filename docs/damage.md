@@ -33,8 +33,8 @@ health fields. The motion step reads the dying state from `Has<Dying>`.
 - `Health` requires `HurtTimers` and `HitRecord`. An insert hook of `Health` inserts `Dying` with
   the cause `NoHealth` when the health is 0 or less, and removes `Dying` when the health is more
   than 0. The hook covers each insert and each replace of `Health`. A write in place gives no
-  hook: the apply of the hits and the apply of the health requests insert `Dying` with the cause
-  `Death`, or remove it, after the write.
+  hook: the apply of the hits, the apply of the health requests and `clamp_health` insert `Dying`
+  with the cause `Death`, or remove it, after the write.
 - `DamagePlugin` adds `MobAttributesPlugin` when the app does not have it. `HealthRequestPlugin`
   adds `HurtTimerCountPlugin` when the app does not have it.
 - An observer of `DamagePlugin` gives the start health to an entity when its `Attributes` arrive.

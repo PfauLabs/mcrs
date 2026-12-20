@@ -122,12 +122,16 @@ The reasons:
   whose components its systems read, when that plugin is not in the app. `EntityPhysicsPlugin`,
   `DamagePlugin` and `PlayerDeathPlugin` add `MobAttributesPlugin`. `HealthRequestPlugin` adds
   `HurtTimerCountPlugin`.
+- A host adds only the plugin that it needs, and not the plugins that this plugin adds. Bevy panics
+  when a host adds `MobAttributesPlugin` after a plugin that added it.
 - A system whose population always has `Attributes` reads it as a required term of its query. It
   uses no default for an entity without `Attributes`. Open question 13 lists the readers that are
   not checked.
 - The start of a body has two types. `LivingStart` holds the orientation and the gait, and
   `LifelessStart` does not. `spawn_body` and `spawn_server_body` compare the start with the motion
   row of the entity type. On a mismatch they insert nothing and return a `BodyStartError`.
+- A spawner calls `StartKind::check` before it changes the world. On a mismatch it changes
+  nothing. The `BodyStartError` of `spawn_server_body` is the last guard.
 - No bundle with an owned component leaves the owner crate. No macro and no generic wrapper makes
   these types.
 - No public function and no public system parameter of an owner crate holds mutable access to an
@@ -177,8 +181,8 @@ temporal fact. A command is truth with one source.
 | `AiMemory` | `mcrs_minecraft_engine_mob_ai`, private | `think_mobs` | truth of the AI |
 | `PreviousPosition` | `mcrs_minecraft_client_local_player` | the capture system, after the apply systems | materialized, until one position |
 
-The spawn functions of the motion crate take the entity type. They add `Orientation` and `Gait`
-when the motion row of the type is living, so a caller does not select them. A reader of a
+The spawn functions of the motion crate take the entity type. The caller gives a start of the kind
+of the motion row of the type. On a mismatch, the functions insert nothing. A reader of a
 rotation takes `Option<&Orientation>`, and `None` tells a body that is not living.
 
 These values are derived at each read, and no component holds them:
@@ -345,7 +349,7 @@ reader of the health.
     spawn, `spawn_health` and the start health. It gives the cause `NoHealth`. It keeps a `Dying`
     that is present while the health is 0 or less.
   - `follow_health` covers each write in place by the owner, which gives no hook: the apply of the
-    hits and the apply of the health requests. It gives the cause `Death`.
+    hits, the apply of the health requests and `clamp_health`. It gives the cause `Death`.
 - The dying test is `Has<Dying>`, for the pass, the AI and the pose.
 - The timers are counts, not end ticks. The save keeps counts (DMG-HIT-006), and a body that does
   not tick must not count.
