@@ -200,7 +200,7 @@ const RULES_771: HopRules = HopRules {
         rules::up(&hop771::HOP, &mut session.v771(hop, out), phase, frame)
     },
     session_scope: |phase, id| hop771::HOP.is_session(phase, id),
-    level_end: Some(|hop, session, out| hop772::level_end(&mut session.v772(hop, out))),
+    level_end: None,
 };
 
 #[cfg(feature = "oldest-771")]

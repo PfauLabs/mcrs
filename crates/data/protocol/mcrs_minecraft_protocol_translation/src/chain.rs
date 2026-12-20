@@ -196,22 +196,54 @@ fn end_level(
     session: &mut Session,
     records: &mut BytesMut,
 ) -> Result<bool, TranslateError> {
-    let Some(level_end) = route.last().and_then(|rules| rules.level_end) else {
-        return Ok(false);
-    };
+    if route.len() != session.shared.hops.len() {
+        return Err(TranslateError::Internal);
+    }
     let hops = core::mem::take(&mut session.shared.hops);
     let mut buffers = core::mem::take(&mut session.shared.chain);
-    let [out, _] = &mut buffers;
-    out.clear();
-    let ended = hops
-        .last()
-        .ok_or(TranslateError::Internal)
-        .and_then(|hop| level_end(hop, session, Records { buf: out }));
-    let written = !out.is_empty();
-    records.extend_from_slice(out);
+    let ended = end_level_records(route, &hops, session, &mut buffers, records);
     session.shared.hops = hops;
     session.shared.chain = buffers;
-    ended.map(|()| written)
+    ended
+}
+
+fn end_level_records(
+    route: &[HopRules],
+    hops: &[HopContext],
+    session: &mut Session,
+    buffers: &mut [Vec<u8>; 2],
+    records: &mut BytesMut,
+) -> Result<bool, TranslateError> {
+    let mut written = false;
+    for (index, (rules, hop)) in route.iter().zip(hops).enumerate() {
+        let Some(level_end) = rules.level_end else {
+            continue;
+        };
+        let [out, _] = &mut *buffers;
+        out.clear();
+        level_end(hop, session, Records { buf: out })?;
+        if out.is_empty() {
+            continue;
+        }
+        let rest = route.get(index + 1..).ok_or(TranslateError::Internal)?;
+        let rest_hops = hops.get(index + 1..).ok_or(TranslateError::Internal)?;
+        let ran = run(
+            rest.iter().zip(rest_hops),
+            session,
+            Pass::SessionDown,
+            Phase::Game,
+            Ran::Records(Side::First),
+            &[],
+            buffers,
+        )?;
+        let Ran::Records(side) = ran else {
+            return Err(TranslateError::Internal);
+        };
+        let ended = buffer(buffers, side);
+        written |= !ended.is_empty();
+        records.extend_from_slice(ended);
+    }
+    Ok(written)
 }
 
 pub fn up(
@@ -309,9 +341,25 @@ fn chain(
     let mut buffers = core::mem::take(&mut session.shared.chain);
     let steps = route.iter().zip(&hops);
     let ran = if pass == Pass::Up {
-        run(steps.rev(), session, pass, phase, frame, &mut buffers)
+        run(
+            steps.rev(),
+            session,
+            pass,
+            phase,
+            Ran::Frame(frame.id),
+            frame.body,
+            &mut buffers,
+        )
     } else {
-        run(steps, session, pass, phase, frame, &mut buffers)
+        run(
+            steps,
+            session,
+            pass,
+            phase,
+            Ran::Frame(frame.id),
+            frame.body,
+            &mut buffers,
+        )
     };
     session.shared.hops = hops;
     session.shared.chain = buffers;
@@ -323,19 +371,17 @@ fn run<'a>(
     session: &mut Session,
     pass: Pass,
     phase: Phase,
-    frame: Frame<'_>,
+    start: Ran,
+    body: &[u8],
     buffers: &mut [Vec<u8>; 2],
 ) -> Result<Ran, TranslateError> {
-    let mut held = Ran::Frame(frame.id);
+    let mut held = start;
     for (rules, hop) in steps {
         held = match held {
             Ran::Frame(id) => {
                 let [out, _] = &mut *buffers;
                 out.clear();
-                let frame = Frame {
-                    id,
-                    body: frame.body,
-                };
+                let frame = Frame { id, body };
                 match step(rules, hop, session, pass, phase, frame, out)? {
                     Step::Renumbered(id) => Ran::Frame(id),
                     Step::Written => Ran::Records(Side::First),
