@@ -252,21 +252,17 @@ fn every_packet_name_of_both_schemas_has_one_row_in_its_state_and_direction() {
     assert!(empty.is_empty(), "rows without a name: {empty:?}");
 }
 
-#[test]
-fn no_row_is_unclassified_and_no_outbound_row_is_unsupported() {
-    let wrong = violations(|row| {
-        row.class != Class::Unclassified
-            && !(row.class == Class::Unsupported && row.direction == Direction::ClientboundDown)
-    });
-    assert!(
-        wrong.is_empty(),
-        "an unclassified row or an outbound unsupported row has no rule: {wrong:?}"
-    );
-}
+type RowRule = (&'static str, fn(&Row) -> bool);
 
-#[test]
-fn the_outcome_of_each_row_follows_its_class_and_direction() {
-    let wrong = violations(|row| {
+const ROW_RULES: [RowRule; 7] = [
+    (
+        "an unclassified row or an outbound unsupported row has no rule",
+        |row| {
+            row.class != Class::Unclassified
+                && !(row.class == Class::Unsupported && row.direction == Direction::ClientboundDown)
+        },
+    ),
+    ("the outcome follows the class and the direction", |row| {
         let outbound = row.direction == Direction::ClientboundDown;
         match row.class {
             Class::Identity
@@ -283,69 +279,40 @@ fn the_outcome_of_each_row_follows_its_class_and_direction() {
             }
             Class::Unclassified => false,
         }
-    });
-    assert!(
-        wrong.is_empty(),
-        "the outcome follows the class and the direction: {wrong:?}"
-    );
-}
-
-#[test]
-fn outbound_rows_have_a_scope_and_inbound_rows_have_none() {
-    let wrong =
-        violations(|row| row.scope.is_some() == (row.direction == Direction::ClientboundDown));
-    assert!(
-        wrong.is_empty(),
-        "a stage needs the scope of an outbound row, and an inbound row runs in the reader: {wrong:?}"
-    );
-}
-
-#[test]
-fn degrade_and_emulation_rows_state_a_limitation() {
-    let wrong = violations(|row| {
-        !matches!(row.class, Class::Degrade | Class::Emulation)
-            || row
-                .limitation
-                .as_deref()
-                .is_some_and(|text| !text.trim().is_empty())
-    });
-    assert!(
-        wrong.is_empty(),
-        "the operator page lists the limitation of each degrade and emulation row: {wrong:?}"
-    );
-}
-
-#[test]
-fn state_transition_and_keep_alive_rows_are_identity_or_renumber() {
-    let wrong = violations(|row| {
-        !row.names().any(|name| PROTOCOL_CONTROL.contains(&name))
-            || matches!(row.class, Class::Identity | Class::Renumber)
-            || (row.packet.as_deref() == Some("minecraft:login_finished")
-                && row.class == Class::Structural)
-    });
-    assert!(
-        wrong.is_empty(),
-        "a state transition or a keep-alive packet keeps its body on each hop, except a login_finished that changes its layout: {wrong:?}"
-    );
-}
-
-#[test]
-fn each_row_names_its_rule_and_an_implemented_row_names_a_test() {
-    let wrong = violations(|row| {
-        !row.rule.is_empty()
-            && row.rule_revision >= 1
-            && (!matches!(row.status, Status::Implemented | Status::Tested)
-                || !row.tests.is_empty())
-    });
-    assert!(
-        wrong.is_empty(),
-        "a row names its rule, and an implemented row names the test that runs it: {wrong:?}"
-    );
-}
-
-#[test]
-fn the_values_of_carries_and_profiles_are_known() {
-    let wrong = violations(|row| {
+    }),
+    (
+        "a stage needs the scope of an outbound row, and an inbound row runs in the reader",
+        |row| row.scope.is_some() == (row.direction == Direction::ClientboundDown),
+    ),
+    (
+        "the operator page lists the limitation of each degrade and emulation row",
+        |row| {
+            !matches!(row.class, Class::Degrade | Class::Emulation)
+                || row
+                    .limitation
+                    .as_deref()
+                    .is_some_and(|text| !text.trim().is_empty())
+        },
+    ),
+    (
+        "a state transition or a keep-alive packet keeps its body on each hop, except a login_finished that changes its layout",
+        |row| {
+            !row.names().any(|name| PROTOCOL_CONTROL.contains(&name))
+                || matches!(row.class, Class::Identity | Class::Renumber)
+                || (row.packet.as_deref() == Some("minecraft:login_finished")
+                    && row.class == Class::Structural)
+        },
+    ),
+    (
+        "a row names its rule, and an implemented row names the test that runs it",
+        |row| {
+            !row.rule.is_empty()
+                && row.rule_revision >= 1
+                && (!matches!(row.status, Status::Implemented | Status::Tested)
+                    || !row.tests.is_empty())
+        },
+    ),
+    ("carries and profiles take only known values", |row| {
         !row.profiles.is_empty()
             && row
                 .profiles
@@ -355,11 +322,15 @@ fn the_values_of_carries_and_profiles_are_known() {
                 .carries
                 .iter()
                 .all(|carry| CARRIES.contains(&carry.as_str()))
-    });
-    assert!(
-        wrong.is_empty(),
-        "carries and profiles take only known values: {wrong:?}"
-    );
+    }),
+];
+
+#[test]
+fn every_row_of_the_manifest_follows_its_rules() {
+    for (rule, check) in ROW_RULES {
+        let wrong = violations(check);
+        assert!(wrong.is_empty(), "{rule}: {wrong:?}");
+    }
 }
 
 #[test]

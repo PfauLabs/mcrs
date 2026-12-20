@@ -434,61 +434,51 @@ fn a_warm_chunk_with_a_biome_resample_translates_without_allocating() {
 }
 
 #[test]
-fn a_warm_inbound_rewrite_translates_without_allocating() {
-    let route = Hop::V776.route();
-    let mut session = Hop::V776.session(Settings::default()).unwrap();
-    session.shared.phase = Phase::Game;
-    let click = PacketFrame {
-        id: serverbound_v776::play_serverbound::CONTAINER_CLICK,
-        body: Bytes::from(
-            [
-                var_int(3),
-                var_int(41),
-                vec![0, 5, 1],
-                var_int(0),
-                var_int(0),
-                vec![0],
-            ]
-            .concat(),
+fn a_warm_inbound_packet_translates_without_allocating() {
+    let click = [
+        var_int(3),
+        var_int(41),
+        vec![0, 5, 1],
+        var_int(0),
+        var_int(0),
+        vec![0],
+    ]
+    .concat();
+    let cases = [
+        (
+            "rewrite",
+            serverbound_v776::play_serverbound::CONTAINER_CLICK,
+            click,
+            serverbound_v778::play_serverbound::CONTAINER_CLICK,
         ),
-    };
-    let mut out = Vec::new();
-    for _ in 0..2 {
+        (
+            "swing",
+            serverbound_v776::play_serverbound::SWING,
+            vec![0],
+            serverbound_v778::play_serverbound::PUNCH,
+        ),
+    ];
+    for (name, id, body, target) in cases {
+        let route = Hop::V776.route();
+        let mut session = Hop::V776.session(Settings::default()).unwrap();
+        session.shared.phase = Phase::Game;
+        let frame = PacketFrame {
+            id,
+            body: Bytes::from(body),
+        };
+        let mut out = Vec::new();
+        for _ in 0..2 {
+            out.clear();
+            up(route, &mut session, &frame, &mut out).unwrap();
+        }
+
         out.clear();
-        up(route, &mut session, &click, &mut out).unwrap();
+        let before = allocations();
+        up(route, &mut session, &frame, &mut out).unwrap();
+        let allocated = allocations() - before;
+
+        assert_eq!(allocated, 0, "{name}");
+        let ids: Vec<_> = out.iter().map(|frame| frame.id).collect();
+        assert_eq!(ids, [target], "{name}");
     }
-
-    out.clear();
-    let before = allocations();
-    up(route, &mut session, &click, &mut out).unwrap();
-    let allocated = allocations() - before;
-
-    assert_eq!(allocated, 0);
-    let ids: Vec<_> = out.iter().map(|frame| frame.id).collect();
-    assert_eq!(ids, [serverbound_v778::play_serverbound::CONTAINER_CLICK]);
-}
-
-#[test]
-fn a_warm_inbound_swing_translates_without_allocating() {
-    let route = Hop::V776.route();
-    let mut session = Hop::V776.session(Settings::default()).unwrap();
-    session.shared.phase = Phase::Game;
-    let swing = PacketFrame {
-        id: serverbound_v776::play_serverbound::SWING,
-        body: Bytes::from_static(&[0]),
-    };
-    let mut out = Vec::new();
-    for _ in 0..2 {
-        out.clear();
-        up(route, &mut session, &swing, &mut out).unwrap();
-    }
-
-    out.clear();
-    let before = allocations();
-    up(route, &mut session, &swing, &mut out).unwrap();
-    let allocated = allocations() - before;
-
-    assert_eq!(allocated, 0);
-    let ids: Vec<_> = out.iter().map(|frame| frame.id).collect();
-    assert_eq!(ids, [serverbound_v778::play_serverbound::PUNCH]);
 }
