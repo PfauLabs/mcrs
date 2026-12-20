@@ -1,11 +1,11 @@
 use std::borrow::Cow;
 
+use crate::driver::down;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, Encode};
-use mcrs_minecraft_protocol_translation_775::down;
 use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,

@@ -229,7 +229,11 @@ fn items<S>(
         return Ok(Handled::Pass);
     };
     let session = &mut *ctx.session;
-    let mut stacks = Stacks::new(&ctx.hop.down, &[], &mut session.counters.degraded);
+    let mut stacks = Stacks::new(
+        &ctx.hop.down,
+        &session.writer_facts.get().holder_ids,
+        &mut session.counters.degraded,
+    );
     let (edits, scratch) = (&mut session.edits, &mut session.scratch);
     item_packet(
         hop.stacks,

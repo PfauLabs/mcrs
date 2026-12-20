@@ -19,18 +19,15 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Domain;
 use mcrs_minecraft_protocol_translation_core::Editor;
+use mcrs_minecraft_protocol_translation_core::Frame;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Registry;
 use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::ids::v775::play_serverbound as older_serverbound;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_serverbound as newer_serverbound;
-use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
-use mcrs_minecraft_protocol_translation_rules::{
-    CreativeTarget, creative_slot, item_packet, item_route,
-};
+use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Ctx, Handled, creative_slot};
 
 use crate::body;
 use crate::data::DEFAULT_PATCHES;
@@ -48,7 +45,7 @@ const STACK_COMPONENTS_LEVEL: u32 = 2;
 const ATTRIBUTE: &str = "minecraft:attribute";
 const BLOCK_ENTITY_TYPE: &str = "minecraft:block_entity_type";
 
-pub(crate) static RULES_775: StackRules = StackRules {
+pub(crate) static RULES: StackRules = StackRules {
     stack: down,
     template: template_down,
     required: required_down,
@@ -59,52 +56,26 @@ pub(crate) static RULES_775: StackRules = StackRules {
     text: |e, field| body::HOVERS.text(e, field),
 };
 
-pub(crate) fn item_packets(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    let Some(route) = item_route(&hop.plans, id)? else {
-        return Ok(false);
-    };
-    let mut stacks = Stacks::new(
-        &hop.down,
-        &session.writer_facts.get().holder_ids,
-        &mut session.counters.degraded,
-    );
-    let (edits, scratch) = (&mut session.edits, &mut session.scratch);
-    item_packet(&RULES_775, route, &mut stacks, edits, scratch, body, out).map(|()| true)
-}
-
-pub(crate) fn creative_mode_slot(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    if id != older_serverbound::SET_CREATIVE_MODE_SLOT {
-        return Ok(false);
-    }
-    let mut stacks = Stacks::new(&hop.up, &[], &mut session.counters.pruned);
-    let edits = &mut session.edits;
-    let scratch = &mut session.scratch;
+pub(crate) fn creative_slot_packet(
+    c: &mut Ctx<'_, ()>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let session = &mut *c.session;
+    let mut stacks = Stacks::new(&c.hop.up, &[], &mut session.counters.pruned);
     let target = newer_serverbound::SET_CREATIVE_MODE_SLOT;
     creative_slot(
         &mut stacks,
-        edits,
-        scratch,
+        &mut session.edits,
+        &mut session.scratch,
         CreativeTarget {
             packet: target,
             shapes: &SHAPES_776,
         },
-        body,
-        out,
+        frame.body,
+        &mut c.out,
         up,
-    )?;
-    Ok(true)
+    )
+    .map(|()| Handled::Done)
 }
 
 pub(crate) fn down(

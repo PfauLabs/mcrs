@@ -1,53 +1,16 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
-use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
-use mcrs_minecraft_protocol_translation_core::{
-    Edits, Frame, HopContext, MALFORMED, Phase, Records, SessionState, TranslateError,
-};
-use mcrs_minecraft_protocol_translation_rules::container_click;
+use mcrs_minecraft_protocol_translation_core::ids::v776;
+use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, container_click};
 
 const SUBSCRIPTIONS: usize = 16;
 const MAX_KNOWN_PACKS: usize = 64;
 
-pub(crate) fn up(
-    hop: &HopContext,
-    session: &mut SessionState,
-    phase: Phase,
-    frame: Frame<'_>,
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    if phase == Phase::Configuration
-        && frame.id == v775::configuration_serverbound::SELECT_KNOWN_PACKS
-    {
-        return no_known_packs(session, frame.body, out).map(|()| true);
-    }
-    if phase != Phase::Game {
-        return Ok(false);
-    }
-    match frame.id {
-        v775::play_serverbound::SPECTATE_ENTITY => spectate(session, frame.body, out),
-        v775::play_serverbound::CONTAINER_CLICK => container_click(
-            &hop.up,
-            &mut session.edits,
-            v776::play_serverbound::CONTAINER_CLICK,
-            frame.body,
-            out,
-        )
-        .map(|()| true),
-        v775::play_serverbound::DEBUG_SUBSCRIPTION_REQUEST => {
-            debug_subscriptions(&mut session.edits, frame.body, out).map(|()| true)
-        }
-        _ => Ok(false),
-    }
-}
-
-fn spectate(
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    let mut input = body;
+pub(crate) fn spectate(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
+    let (session, out) = (&mut *c.session, &mut c.out);
+    let mut input = frame.body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     if !input.is_empty() {
         return Err(MALFORMED);
@@ -64,15 +27,15 @@ fn spectate(
         )?,
         None => session.count_drop(),
     }
-    Ok(true)
+    Ok(Handled::Done)
 }
 
-fn no_known_packs(
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    let mut input = body;
+pub(crate) fn no_known_packs(
+    c: &mut Ctx<'_, ()>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let (session, out) = (&mut *c.session, &mut c.out);
+    let mut input = frame.body;
     let answer = ServerboundSelectKnownPacks::decode(&mut input).map_err(|_| MALFORMED)?;
     if !input.is_empty() || answer.known_packs.len() > MAX_KNOWN_PACKS {
         return Err(MALFORMED);
@@ -87,15 +50,15 @@ fn no_known_packs(
         },
     )?;
     session.count_pruned(u64::try_from(answer.known_packs.len()).unwrap_or(u64::MAX));
-    Ok(())
+    Ok(Handled::Done)
 }
 
-fn debug_subscriptions(
-    edits: &mut Edits,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    let mut input = body;
+pub(crate) fn debug_subscriptions(
+    c: &mut Ctx<'_, ()>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let (edits, out) = (&mut c.session.edits, &mut c.out);
+    let mut input = frame.body;
     let count = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     if count < 0 {
         return Err(MALFORMED);
@@ -133,4 +96,19 @@ fn debug_subscriptions(
             ids.iter().try_for_each(|id| e.insert(&here, &VarInt(*id)))
         },
     )
+    .map(|()| Handled::Done)
+}
+
+pub(crate) fn container_click_packet(
+    c: &mut Ctx<'_, ()>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    container_click(
+        &c.hop.up,
+        &mut c.session.edits,
+        v776::play_serverbound::CONTAINER_CLICK,
+        frame.body,
+        &mut c.out,
+    )
+    .map(|()| Handled::Done)
 }

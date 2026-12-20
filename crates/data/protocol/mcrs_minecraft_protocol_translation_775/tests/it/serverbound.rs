@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
+use crate::driver::up;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_layout::{LAYOUTS_778, Walker};
-use mcrs_minecraft_protocol_translation_775::up;
 use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
 use mcrs_minecraft_protocol_translation_core::registry_ids;
 use mcrs_minecraft_protocol_translation_core::{

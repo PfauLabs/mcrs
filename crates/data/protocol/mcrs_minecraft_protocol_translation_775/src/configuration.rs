@@ -9,11 +9,10 @@ use mcrs_minecraft_resource::rl;
 
 use mcrs_minecraft_protocol_translation_core::HolderId;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
-use mcrs_minecraft_protocol_translation_core::{Domain, HopContext, Registry};
+use mcrs_minecraft_protocol_translation_core::ids::v775;
+use mcrs_minecraft_protocol_translation_core::{Domain, Frame, HopContext, Registry};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, Records, SessionState};
-use mcrs_minecraft_protocol_translation_rules::DefaultValue;
-use mcrs_minecraft_protocol_translation_rules::TextPacket;
+use mcrs_minecraft_protocol_translation_rules::{Ctx, DefaultValue, Handled};
 use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
 
 use crate::body;
@@ -23,69 +22,20 @@ const SULFUR_CUBE_ARCHETYPE: &str = "minecraft:sulfur_cube_archetype";
 const BLOCK: &str = "minecraft:block";
 const CONCRETE_POWDERS: &str = "minecraft:concrete_powders";
 
-pub(crate) fn down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    if id == v776::configuration_clientbound::REGISTRY_DATA {
-        registry_data(hop, session, body, out)?;
-        return Ok(true);
-    }
-    if id == v776::configuration_clientbound::UPDATE_TAGS {
-        let target = v775::configuration_clientbound::UPDATE_TAGS;
-        tags(hop, session, target, body, out)?;
-        return Ok(true);
-    }
-    let Some((target, layout)) = text_packet(id) else {
-        return Ok(false);
-    };
-    let Some(degraded) = body::HOVERS.rewrite(out, &mut session.edits, target, layout, body)?
-    else {
-        return Ok(false);
-    };
-    session.count_degraded(degraded);
-    Ok(true)
+pub(crate) fn registry_data_packet(
+    c: &mut Ctx<'_, ()>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    c.session.dimensions.read_dimension_types(frame.body)?;
+    registry_data(c.hop, c.session, frame.body, &mut c.out).map(|()| Handled::Done)
 }
 
-fn text_packet(id: i32) -> Option<(i32, TextPacket)> {
-    let packet = match id {
-        v776::configuration_clientbound::DISCONNECT => (
-            v775::configuration_clientbound::DISCONNECT,
-            TextPacket::Text,
-        ),
-        v776::configuration_clientbound::SERVER_LINKS => (
-            v775::configuration_clientbound::SERVER_LINKS,
-            TextPacket::ServerLinks,
-        ),
-        v776::configuration_clientbound::SHOW_DIALOG => (
-            v775::configuration_clientbound::SHOW_DIALOG,
-            TextPacket::Dialog,
-        ),
-        v776::configuration_clientbound::RESOURCE_PACK_PUSH => (
-            v775::configuration_clientbound::RESOURCE_PACK_PUSH,
-            TextPacket::ResourcePackPush,
-        ),
-        _ => return None,
-    };
-    Some(packet)
-}
-
-pub(crate) fn play_down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
+pub(crate) fn tags_packet(
+    c: &mut Ctx<'_, ()>,
+    target: i32,
     body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    if id == v776::play_clientbound::UPDATE_TAGS {
-        let target = v775::play_clientbound::UPDATE_TAGS;
-        tags(hop, session, target, body, out)?;
-        return Ok(true);
-    }
-    Ok(false)
+) -> Result<Handled, TranslateError> {
+    tags(c.hop, c.session, target, body, &mut c.out).map(|()| Handled::Done)
 }
 
 fn registry_data(

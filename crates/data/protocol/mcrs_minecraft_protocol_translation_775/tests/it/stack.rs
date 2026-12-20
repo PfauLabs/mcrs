@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use crate::driver::{down, up};
 use mcrs_minecraft_item_shape::{SHAPES_775, SHAPES_776, ShapeTable};
 use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_protocol::Decode;
@@ -10,7 +11,6 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol_layout::{FlagWidth, LAYOUTS_778, Layout, Walker, When};
-use mcrs_minecraft_protocol_translation_775::{down, up};
 use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
 use mcrs_minecraft_protocol_translation_core::registry_ids::{v775 as older, v776 as newer};
 use mcrs_minecraft_protocol_translation_core::{

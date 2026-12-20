@@ -5,13 +5,12 @@ use mcrs_minecraft_protocol_layout::{BLOCK_EVENT_HEAD, BLOCK_STATE_EVENTS, POSIT
 use mcrs_minecraft_protocol::{Decode, VarLong};
 use mcrs_voxel::{LocalPos, SectionPos};
 
-use mcrs_minecraft_protocol_translation_core::ids::{v775 as target, v776 as source};
+use mcrs_minecraft_protocol_translation_core::ids::v775 as target;
 use mcrs_minecraft_protocol_translation_core::{
-    Dimensions, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
+    Edits, Frame, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    SECTION_COUNTS_BYTES, block_entities, block_entity_data, block_entity_types,
-    map_section_updates,
+    Ctx, Handled, SECTION_COUNTS_BYTES, block_entities, block_entity_types, map_section_updates,
 };
 use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_sections};
 
@@ -30,60 +29,7 @@ const SECTIONS: SectionCounts = SectionCounts {
     kept: SECTION_COUNTS_BYTES,
 };
 
-pub(crate) fn configure(
-    dimensions: &mut Dimensions,
-    id: i32,
-    body: &[u8],
-) -> Result<(), TranslateError> {
-    if id == source::configuration_clientbound::REGISTRY_DATA {
-        dimensions.read_dimension_types(body)?;
-    }
-    Ok(())
-}
-
-pub(crate) fn down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    match id {
-        source::play_clientbound::LOGIN => {
-            session.dimensions.enter_login(body)?;
-            Ok(false)
-        }
-        source::play_clientbound::RESPAWN => {
-            session.dimensions.enter_respawn(body)?;
-            Ok(false)
-        }
-        source::play_clientbound::LEVEL_CHUNK_WITH_LIGHT => {
-            level_chunk(hop, session, body, out).map(|()| true)
-        }
-        source::play_clientbound::BLOCK_ENTITY_DATA => block_entity_data(
-            hop,
-            session,
-            target::play_clientbound::BLOCK_ENTITY_DATA,
-            body::keys,
-            body,
-            out,
-        )
-        .map(|()| true),
-        source::play_clientbound::BLOCK_UPDATE => {
-            block_update(hop, &mut session.edits, body, out).map(|()| true)
-        }
-        source::play_clientbound::SECTION_BLOCKS_UPDATE => {
-            section_blocks_update(hop, &mut session.edits, body, out).map(|()| true)
-        }
-        source::play_clientbound::BLOCK_EVENT => block_event(hop, session, body, out),
-        source::play_clientbound::LEVEL_EVENT => {
-            level_event(hop, &mut session.edits, body, out).map(|()| true)
-        }
-        _ => Ok(false),
-    }
-}
-
-fn level_chunk(
+pub(crate) fn level_chunk(
     hop: &HopContext,
     session: &mut SessionState,
     body: &[u8],
@@ -129,7 +75,7 @@ fn level_chunk(
     written
 }
 
-fn block_update(
+pub(crate) fn block_update(
     hop: &HopContext,
     edits: &mut Edits,
     body: &[u8],
@@ -149,7 +95,7 @@ fn block_update(
     Ok(())
 }
 
-fn section_blocks_update(
+pub(crate) fn section_blocks_update(
     hop: &HopContext,
     edits: &mut Edits,
     body: &[u8],
@@ -177,18 +123,17 @@ fn section_blocks_update(
     Ok(())
 }
 
-fn block_event(
-    hop: &HopContext,
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+pub(crate) fn block_event(
+    c: &mut Ctx<'_, ()>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let (hop, session, out, body) = (c.hop, &mut *c.session, &mut c.out, frame.body);
     let mut input = body.get(BLOCK_EVENT_HEAD..).ok_or(MALFORMED)?;
     let block = u32::try_from(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0)
         .map_err(|_| MALFORMED)?;
     if SOURCE_ONLY_ENTITY_BLOCKS.binary_search(&block).is_ok() {
         session.count_drop();
-        return Ok(true);
+        return Ok(Handled::Done);
     }
     out.edit(
         &mut session.edits,
@@ -199,10 +144,10 @@ fn block_event(
             e.map_var_int(&hop.down.block).map(drop)
         },
     )?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
-fn level_event(
+pub(crate) fn level_event(
     hop: &HopContext,
     edits: &mut Edits,
     body: &[u8],

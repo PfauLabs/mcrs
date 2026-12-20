@@ -4,10 +4,8 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_layout::{ENTITY_DATA_776, IdValue};
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::{
-    HopContext, MALFORMED, Records, SessionState, TranslateError,
-};
-use mcrs_minecraft_protocol_translation_rules::Stacks;
+use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
 use mcrs_minecraft_protocol_translation_rules::{entity_type, entity_value};
 
 use crate::body::HOVERS;
@@ -25,11 +23,10 @@ const TNT_MINECART_FUSE: u8 = 70;
 const MINECART_FUSE: u8 = 10;
 
 pub(crate) fn entity_data(
-    hop: &HopContext,
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
+    c: &mut Ctx<'_, ()>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let (hop, session, out, body) = (c.hop, &mut *c.session, &mut c.out, frame.body);
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     let kind = entity_type(hop, session, entity, newer::PLAYER)?;
@@ -101,20 +98,19 @@ pub(crate) fn entity_data(
     } else {
         session.count_degraded(degraded);
     }
-    Ok(())
+    Ok(Handled::Done)
 }
 
 pub(crate) fn entity_event(
-    hop: &HopContext,
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+    ctx: &mut Ctx<'_, ()>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let (hop, session, out, body) = (ctx.hop, &mut *ctx.session, &mut ctx.out, frame.body);
     let [a, b, c, d, event] = body else {
         return Err(MALFORMED);
     };
     if *event != TNT_MINECART_FUSE {
-        return Ok(false);
+        return Ok(Handled::Pass);
     }
     match entity_type(
         hop,
@@ -130,7 +126,7 @@ pub(crate) fn entity_event(
                 e.replace(&event, &MINECART_FUSE)
             })?;
         }
-        Some(_) => return Ok(false),
+        Some(_) => return Ok(Handled::Pass),
     }
-    Ok(true)
+    Ok(Handled::Done)
 }
