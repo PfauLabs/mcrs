@@ -69,8 +69,8 @@ const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: u32 = 7;
 const HIT_TICK: u64 = 50;
-const SHORT_GOLDEN: u64 = 12_270_199_354_612_721_764;
-const LONG_GOLDEN: u64 = 17_132_910_322_984_128_023;
+const SHORT_GOLDEN: u64 = 16_873_991_375_526_666_677;
+const LONG_GOLDEN: u64 = 8_169_988_307_916_700_924;
 
 fn pig_goals(kind: &'static EntityTypeData) -> Option<PigGoals> {
     (kind.entity_type == EntityType::Pig).then(PigGoals::default)

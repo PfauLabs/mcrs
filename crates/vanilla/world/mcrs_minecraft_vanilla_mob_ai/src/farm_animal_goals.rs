@@ -91,7 +91,6 @@ struct GoalStates {
     path: PathTrack,
     look_at_player: LookAtPlayerGoal,
     look_around: LookAroundGoal,
-    published: Panic,
 }
 
 impl<A: FarmAnimal> FarmAnimalGoals<A> {
@@ -119,15 +118,11 @@ impl<A: FarmAnimal> MobAi for FarmAnimalGoals<A> {
             animal: PhantomData,
         };
         self.selector.evaluate(&mut goals, turn.view.disabled);
-        let panic = if self.selector.is_running(PANIC) {
+        intents.panic = Some(if self.selector.is_running(PANIC) {
             Panic::Panicking
         } else {
             Panic::Calm
-        };
-        if panic != self.goals.published {
-            self.goals.published = panic;
-            intents.panic = Some(panic);
-        }
+        });
     }
 }
 
