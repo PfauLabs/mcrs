@@ -26,7 +26,6 @@ pub type LevelEnd = fn(&HopContext, &mut Session, Records<'_>) -> Result<(), Tra
 pub struct HopRules {
     pub profile: fn() -> Option<&'static EndpointProfile>,
     pub down: Stage,
-    pub session_down: Stage,
     pub up: Stage,
     pub session_scope: fn(Phase, i32) -> bool,
     pub level_end: Option<LevelEnd>,
@@ -373,7 +372,7 @@ fn step(
             return Err(TranslateError::Internal);
         }
         Pass::Down => (rules.down, hop.plans.down(phase)),
-        Pass::SessionDown => (rules.session_down, hop.plans.down(phase)),
+        Pass::SessionDown => (rules.down, hop.plans.down(phase)),
         Pass::Up => (rules.up, hop.plans.up(phase)),
     };
     let start = out.len();

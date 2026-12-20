@@ -358,7 +358,8 @@ before it receives the packet can get the new fact. Results:
 
 ### The end of a level
 
-Two steps run at the end of a level: the `level_end` of `HopRules` and `SessionState::leave_game`.
+Three steps run at the end of a level: the `level_end` of `HopRules`, `SessionState::leave_game` and
+`HopStates::leave_game`.
 Only the writer copy runs them, in `chain::session_down`. The queue copy and the reader copy never
 run them.
 
@@ -368,15 +369,15 @@ run them.
   - the `login` packet of the target schema.
 - **Level end.** `chain::session_down` calls `level_end` of the last hop of the route only. A
   `level_end` of another hop does not run. Today only hop 772 has a `level_end`. It removes the list
-  entry of each NPC.
+  entry of each NPC. It takes the session, so it reaches the state of its hop.
 - **Order.** The records of `level_end` go to the socket before the trigger packet. When `level_end`
   writes a record, the chain writes the trigger packet after it and returns `Written`. Otherwise the
   chain returns `Unchanged`, and the writer encodes the trigger packet. An error removes the records
   of the call.
 - **Leave the game.** After the chain sets the new phase, it calls `leave_game` when the phase goes
-  from the game phase to the configuration phase. `leave_game` clears the entity types, the player
-  id, the game time, the angers, the hidden mount screen and the clock states of hop 774. The
-  next configuration can send new world clocks, so a clock state of the last level does not
+  from the game phase to the configuration phase. `SessionState::leave_game` clears the entity types and the player
+  id. `HopStates::leave_game` clears the game time, the angers and the hidden mount screen of hop 773
+  and the clock state of hop 774. The next configuration can send new world clocks, so a clock state of the last level does not
   apply to them. A `login` packet does not call
   `leave_game`. It sets the player id from its body.
 - **Other copies.** The queue copy and the reader copy do not clear these values at the end of a

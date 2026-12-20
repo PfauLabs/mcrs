@@ -58,7 +58,6 @@ const COMPILED: &[Hop] = &[
 const RULES_777: HopRules = HopRules {
     profile: || EndpointProfile::of(hop777::HOP.protocol),
     down: down_777,
-    session_down: down_777,
     up: |hop, session, phase, frame, out| {
         rules::up(&hop777::HOP, &mut session.v777(hop, out), phase, frame)
     },
@@ -81,7 +80,6 @@ fn down_777(
 const RULES_776: HopRules = HopRules {
     profile: || EndpointProfile::of(hop776::HOP.protocol),
     down: down_776,
-    session_down: down_776,
     up: |hop, session, phase, frame, out| {
         rules::up(&hop776::HOP, &mut session.v776(hop, out), phase, frame)
     },
@@ -104,7 +102,6 @@ fn down_776(
 const RULES_775: HopRules = HopRules {
     profile: || EndpointProfile::of(hop775::HOP.protocol),
     down: down_775,
-    session_down: down_775,
     up: |hop, session, phase, frame, out| {
         rules::up(&hop775::HOP, &mut session.v775(hop, out), phase, frame)
     },
@@ -127,7 +124,6 @@ fn down_775(
 const RULES_774: HopRules = HopRules {
     profile: || EndpointProfile::of(hop774::HOP.protocol),
     down: down_774,
-    session_down: down_774,
     up: |hop, session, phase, frame, out| {
         rules::up(&hop774::HOP, &mut session.v774(hop, out), phase, frame)
     },
@@ -150,7 +146,6 @@ fn down_774(
 const RULES_773: HopRules = HopRules {
     profile: || EndpointProfile::of(hop773::HOP.protocol),
     down: down_773,
-    session_down: down_773,
     up: |hop, session, phase, frame, out| {
         rules::up(&hop773::HOP, &mut session.v773(hop, out), phase, frame)
     },
@@ -173,7 +168,6 @@ fn down_773(
 const RULES_772: HopRules = HopRules {
     profile: || EndpointProfile::of(hop772::HOP.protocol),
     down: down_772,
-    session_down: down_772,
     up: |hop, session, phase, frame, out| {
         rules::up(&hop772::HOP, &mut session.v772(hop, out), phase, frame)
     },

@@ -56,7 +56,6 @@ fn older_keep_alive(phase: Phase, id: i32) -> bool {
 const SPLIT: HopRules = HopRules {
     profile: no_profile,
     down: split,
-    session_down: split,
     up: split,
     session_scope: never,
     level_end: None,
@@ -87,7 +86,6 @@ fn a_packet_that_a_later_hop_holds_for_stage_two_runs_no_earlier_hop_in_stage_on
     let first = HopRules {
         profile: no_profile,
         down: emulate,
-        session_down: emulate,
         up: emulate,
         session_scope: never,
         level_end: None,

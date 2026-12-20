@@ -17,7 +17,6 @@ use crate::data::ids::v778::{
 };
 use crate::editor::Edits;
 use crate::facts::{ReaderFacts, Tracked, WriterFacts};
-use crate::npc::{Npcs, PlayerRotation};
 use crate::plan::Plan;
 use crate::remap::Remaps;
 use crate::schema::Schema;
@@ -290,33 +289,6 @@ pub enum RegistryHold {
     Absent,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ClockState {
-    pub game_time: i64,
-    pub total: i64,
-    pub partial: f32,
-    pub rate: f32,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct WorldClock {
-    pub state: Option<ClockState>,
-    pub day_time: i64,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Anger {
-    pub entity: i32,
-    pub index: u8,
-    pub end: i64,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct InteractAt {
-    pub entity: i32,
-    pub hand: i32,
-}
-
 #[derive(Clone, Debug)]
 pub struct SessionState {
     pub hashed_seed: Option<i64>,
@@ -329,17 +301,6 @@ pub struct SessionState {
     pub dimensions: Dimensions,
     pub player: Option<i32>,
     pub entities: HashMap<i32, u32>,
-    pub game_time: i64,
-    pub angers: Vec<Anger>,
-    pub hidden_mount_screen: Option<i32>,
-    pub held_registry_data: Vec<u8>,
-    pub closer_water_fog: Vec<i32>,
-    pub underwater_music: Vec<i32>,
-    pub world_clock: WorldClock,
-    pub spectator: bool,
-    pub interact_at: Option<InteractAt>,
-    pub player_rotation: PlayerRotation,
-    pub npcs: Npcs,
     pub reader_facts: Tracked<ReaderFacts>,
     pub scratch: Vec<u8>,
     pub writer_facts: Tracked<WriterFacts>,
@@ -378,17 +339,6 @@ impl SessionState {
             dimensions: Dimensions::default(),
             player: None,
             entities: HashMap::new(),
-            game_time: 0,
-            angers: Vec::new(),
-            hidden_mount_screen: None,
-            held_registry_data: Vec::new(),
-            closer_water_fog: Vec::new(),
-            underwater_music: Vec::new(),
-            world_clock: WorldClock::default(),
-            spectator: false,
-            interact_at: None,
-            player_rotation: PlayerRotation::default(),
-            npcs: Npcs::default(),
             reader_facts: Tracked::default(),
             scratch: Vec::new(),
             writer_facts: Tracked::default(),
@@ -403,10 +353,6 @@ impl SessionState {
     pub fn leave_game(&mut self) {
         self.entities.clear();
         self.player = None;
-        self.game_time = 0;
-        self.angers.clear();
-        self.hidden_mount_screen = None;
-        self.world_clock = WorldClock::default();
     }
 
     pub fn note_synced_registry(&mut self, target: Schema, registry: &str) {
