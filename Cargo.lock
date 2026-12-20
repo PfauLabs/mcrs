@@ -11900,7 +11900,6 @@ dependencies = [
  "mcrs_minecraft_engine_player_state",
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_tick",
- "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_key",

@@ -15,9 +15,7 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::{ClientOnGround, PlayerRequest, player_network_id};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::BirthClock;
-use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream};
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityMotion;
 use mcrs_minecraft_protocol_field::LpVec3;
@@ -67,7 +65,7 @@ pub(crate) fn knock_back(
     rules: Option<Res<DamageTypeRules>>,
     clock: Option<Res<BirthClock>>,
     players: Players,
-    mobs: Query<(&EntityUuid, &Body, &EntityType), With<Mob>>,
+    mobs: Query<(&EntityUuid, &Body, Option<&Attributes>), With<Mob>>,
     mut bodies: MessageWriter<BodyRequest>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut sprint_stops: MessageWriter<PlayerRequest>,
@@ -107,7 +105,7 @@ pub(crate) fn knock_back(
                 };
                 send_own_entity_state(&mut packets, owner.0, &packet, "knockback");
             }
-        } else if let Ok((key, body, &entity_type)) = mobs.get(hit.target) {
+        } else if let Ok((key, body, attributes)) = mobs.get(hit.target) {
             let state = body.state();
             let earlier = composed
                 .iter_mut()
@@ -118,8 +116,10 @@ pub(crate) fn knock_back(
             let after = attack.knockback.push(
                 before,
                 full.then_some(state.position),
-                attribute_bases(entity_type)
-                    .and_then(|bases| bases.base(Attribute::KnockbackResistance))
+                attributes
+                    .and_then(|attributes| {
+                        attributes.instances().value(Attribute::KnockbackResistance)
+                    })
                     .unwrap_or(0.0),
                 footing(state.flags.on_ground),
                 &KeyedStream::new(key, tick),

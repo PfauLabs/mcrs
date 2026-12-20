@@ -773,3 +773,29 @@ fn a_knockback_in_a_frozen_tick_moves_the_velocity_and_reaches_the_viewers() {
         "ATK-KB-005: the frozen tick sends the undamped knockback: {pushed} != {away}"
     );
 }
+
+#[test]
+fn a_pig_with_a_full_knockback_resistance_from_an_edit_keeps_its_velocity() {
+    let mut arena = Arena::start();
+    arena.set_mode(arena.alice_player, GameMode::Survival);
+    let near = DVec3::new(6.5, 64.0, 10.5);
+    let (pig, id) = arena.summon_pig(near, Summoned::Ai);
+    arena.server.world().write_message(AttributeEdit::instance(
+        pig,
+        Attribute::KnockbackResistance,
+        InstanceEdit::SetBase(1.0),
+    ));
+    let mut pace = TickPace::new(20);
+    pace.edit(PaceEdit::Freeze);
+    pace.begin_tick();
+    arena.server.app.insert_resource(pace.state());
+    arena.server.app.insert_resource(pace);
+    let _ = arena.server.ticks_all(2);
+    let body = |arena: &mut Arena| *arena.server.world().get::<Body>(pig).unwrap().state();
+    let before = body(&mut arena);
+
+    let attack = arena.attack(pig, id);
+
+    assert!(attack.after_hit.is_some(), "the attack hits the pig");
+    assert_eq!(body(&mut arena).velocity, before.velocity);
+}
