@@ -18,22 +18,16 @@ use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
 use crate::body;
 use crate::enchantment;
 use crate::state::State;
+use mcrs_minecraft_item::dialog_field::{
+    BODY, CAN_CLOSE_WITH_ESCAPE, CONTENTS, LABEL, NO, TITLE, YES,
+};
+use mcrs_minecraft_text::field_name::{ACTION, ID, TYPE};
 
 const ENCHANTMENT: &str = "minecraft:enchantment";
-const TYPE: &str = "type";
 const CONFIRMATION: &str = "minecraft:confirmation";
-const TITLE: &str = "title";
 const RULES_TITLE: &str = "Rules of this server";
-const BODY: &str = "body";
 const PLAIN_MESSAGE: &str = "minecraft:plain_message";
-const CONTENTS: &str = "contents";
-const CAN_CLOSE_WITH_ESCAPE: &str = "can_close_with_escape";
-const YES: &str = "yes";
-const NO: &str = "no";
-const LABEL: &str = "label";
-const ACTION: &str = "action";
 const CUSTOM: &str = "minecraft:custom";
-const ID: &str = "id";
 const ACCEPT_LABEL: &str = "Accept";
 const DECLINE_LABEL: &str = "Decline";
 pub(crate) const ACCEPT: &str = "mcrs:code_of_conduct/accept";

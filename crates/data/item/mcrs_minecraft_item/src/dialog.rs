@@ -12,6 +12,7 @@ use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
 use mcrs_minecraft_registries::{
     Named, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, dispatch, registry_value,
 };
+use mcrs_minecraft_text::field_name;
 type ClickEvent<M> = mcrs_minecraft_text::ClickEvent<ItemValue<M>>;
 use mcrs_minecraft_item_component_key::dialog_action_type_keys::DialogActionType;
 use serde::de::value::StrDeserializer;
@@ -416,7 +417,7 @@ impl Serialize for Action<Named> {
                 let mut written = to_nbt_compound(event).map_err(S::Error::custom)?;
                 let (_, name) = written
                     .child_tags
-                    .extract_if(.., |(key, _)| key == "action")
+                    .extract_if(.., |(key, _)| key == field_name::ACTION)
                     .next()
                     .ok_or_else(|| S::Error::custom("a click event writes no action"))?;
                 let NbtTag::String(name) = name else {
@@ -424,7 +425,7 @@ impl Serialize for Action<Named> {
                 };
                 let mut child_tags = Vec::with_capacity(written.child_tags.len() + 1);
                 child_tags.push((
-                    "type".to_owned(),
+                    field_name::TYPE.to_owned(),
                     NbtTag::String(format!("minecraft:{name}")),
                 ));
                 child_tags.append(&mut written.child_tags);
@@ -440,9 +441,9 @@ impl<'de> Deserialize<'de> for Action<Named> {
         let mut compound = NbtCompound::deserialize(d)?;
         let (_, kind) = compound
             .child_tags
-            .extract_if(.., |(key, _)| key == "type")
+            .extract_if(.., |(key, _)| key == field_name::TYPE)
             .next()
-            .ok_or_else(|| D::Error::missing_field("type"))?;
+            .ok_or_else(|| D::Error::missing_field(field_name::TYPE))?;
         let NbtTag::String(kind) = kind else {
             return Err(D::Error::custom("'type' is not a string"));
         };
@@ -451,7 +452,7 @@ impl<'de> Deserialize<'de> for Action<Named> {
         match entry {
             DialogActionType::DynamicRunCommand | DialogActionType::DynamicCustom => {
                 compound.child_tags.push((
-                    "type".to_owned(),
+                    field_name::TYPE.to_owned(),
                     NbtTag::String(entry.as_static_str().to_owned()),
                 ));
                 return from_tag(NbtTag::Compound(compound))
@@ -474,9 +475,10 @@ impl<'de> Deserialize<'de> for Action<Named> {
             .iter()
             .map(|(key, _)| key.clone())
             .collect();
-        compound
-            .child_tags
-            .push(("action".to_owned(), NbtTag::String(name.to_owned())));
+        compound.child_tags.push((
+            field_name::ACTION.to_owned(),
+            NbtTag::String(name.to_owned()),
+        ));
         let event: ClickEvent<Named> =
             from_tag(NbtTag::Compound(compound)).map_err(D::Error::custom)?;
         let written = to_nbt_compound(&event).map_err(D::Error::custom)?;

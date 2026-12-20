@@ -1,5 +1,6 @@
 pub mod definition;
 pub mod dialog;
+pub mod dialog_field;
 mod dispense_behavior;
 mod dye_color;
 pub mod inventory;

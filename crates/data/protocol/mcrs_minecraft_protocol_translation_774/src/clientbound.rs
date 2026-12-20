@@ -2,6 +2,7 @@ use alloc::string::ToString;
 use alloc::vec;
 use mcrs_minecraft_environment::ClockTime;
 use mcrs_minecraft_protocol_clientbound::head;
+use mcrs_minecraft_text::field_name::EXTRA;
 
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
@@ -29,7 +30,6 @@ const BLOCK_PARTICLE_FACTORS: usize = 8;
 
 const TEXT: &str = "text";
 const TRANSLATE: &str = "translate";
-const EXTRA: &str = "extra";
 const LOW_DISK_SPACE: &str = "chunk.toast.lowDiskSpace";
 const LOW_DISK_SPACE_DESCRIPTION: &str = "chunk.toast.lowDiskSpace.description";
 const SEPARATOR: &str = " ";

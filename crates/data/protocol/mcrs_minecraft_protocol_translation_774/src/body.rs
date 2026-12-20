@@ -1,6 +1,7 @@
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
+use mcrs_minecraft_text::field_name::COMPONENTS;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
@@ -38,7 +39,6 @@ const ALL_OF: &str = "minecraft:all_of";
 const DEFINITIONS: &str = "definitions";
 
 const SOUND_ID: &str = "sound_id";
-const COMPONENTS: &str = "components";
 const PREDICATES: &str = "predicates";
 const REMOVED: char = '!';
 const ID: &str = "id";

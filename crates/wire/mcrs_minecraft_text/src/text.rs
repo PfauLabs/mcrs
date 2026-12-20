@@ -1,3 +1,4 @@
+use crate::field_name;
 use std::borrow::Cow;
 use std::fmt;
 use std::io::Write;
@@ -165,7 +166,10 @@ impl<A: TextTypes> Text<A> {
             .extra
             .iter()
             .enumerate()
-            .map(|(at, text)| text.map(map).map_err(|e| e.at_index(at).at("extra")))
+            .map(|(at, text)| {
+                text.map(map)
+                    .map_err(|e| e.at_index(at).at(field_name::EXTRA))
+            })
             .collect::<Result<_, _>>()?;
         Ok(Text(Box::new(TextNode {
             content: self.content.map(map)?,
@@ -342,7 +346,7 @@ impl<'de, I: TextSerde> Visitor<'de> for TextVisitor<I> {
         }
         while let Some(key) = map.next_key::<String>()? {
             match key.as_str() {
-                "extra" => style!(extra, NonEmpty<Text<I>>, |v: NonEmpty<Text<I>>| v.0),
+                field_name::EXTRA => style!(extra, NonEmpty<Text<I>>, |v: NonEmpty<Text<I>>| v.0),
                 "color" => style!(style.color, Color, Some),
                 "shadow_color" => style!(style.shadow_color, ArgbInt, Some),
                 "bold" => style!(style.bold, Flag, |v: Flag| v.0),
@@ -352,16 +356,33 @@ impl<'de, I: TextSerde> Visitor<'de> for TextVisitor<I> {
                     style!(style.strikethrough, Flag, |v: Flag| v.0);
                 }
                 "obfuscated" => style!(style.obfuscated, Flag, |v: Flag| v.0),
-                "click_event" => style!(style.click_event, ClickEvent<I>, Some),
-                "hover_event" => style!(style.hover_event, HoverEvent<I>, Some),
+                field_name::CLICK_EVENT => style!(style.click_event, ClickEvent<I>, Some),
+                field_name::HOVER_EVENT => style!(style.hover_event, HoverEvent<I>, Some),
                 "insertion" => {
                     style!(style.insertion, String, |v: String| Some(Cow::Owned(v)));
                 }
                 "font" => style!(style.font, ResourceLocationBuf, Some),
-                "with" => with = map.next_value()?,
-                "type" | "text" | "translate" | "fallback" | "keybind" | "score" | "selector"
-                | "separator" | "nbt" | "interpret" | "plain" | "source" | "entity" | "block"
-                | "storage" | "object" | "atlas" | "sprite" | "player" | "hat" => {
+                field_name::WITH => with = map.next_value()?,
+                field_name::TYPE
+                | field_name::TEXT
+                | field_name::TRANSLATE
+                | field_name::FALLBACK
+                | field_name::KEYBIND
+                | field_name::SCORE
+                | field_name::SELECTOR
+                | field_name::SEPARATOR
+                | field_name::NBT
+                | field_name::INTERPRET
+                | field_name::PLAIN
+                | field_name::SOURCE
+                | field_name::ENTITY
+                | field_name::BLOCK
+                | field_name::STORAGE
+                | field_name::OBJECT
+                | field_name::ATLAS
+                | field_name::SPRITE
+                | field_name::PLAYER
+                | field_name::HAT => {
                     fields.put(&key, map.next_value::<NbtTag>()?);
                 }
                 _ => {
@@ -369,7 +390,7 @@ impl<'de, I: TextSerde> Visitor<'de> for TextVisitor<I> {
                 }
             }
         }
-        text.content = match fields.get("type") {
+        text.content = match fields.get(field_name::TYPE) {
             Some(NbtTag::String(kind)) => TextContent::read(kind, &fields)?,
             Some(_) => return Err(de::Error::custom("'type' is not a string")),
             None => TYPES
@@ -540,12 +561,12 @@ impl<A: TextTypes> Style<A> {
         let click_event = self
             .click_event
             .as_ref()
-            .map(|event| event.map(map).map_err(|e| e.at("click_event")))
+            .map(|event| event.map(map).map_err(|e| e.at(field_name::CLICK_EVENT)))
             .transpose()?;
         let hover_event = self
             .hover_event
             .as_ref()
-            .map(|event| event.map(map).map_err(|e| e.at("hover_event")))
+            .map(|event| event.map(map).map_err(|e| e.at(field_name::HOVER_EVENT)))
             .transpose()?;
         Ok(Style {
             color: self.color,
@@ -642,28 +663,28 @@ impl<I: TextSerde> TextContent<I> {
     fn read<E: de::Error>(kind: &str, fields: &NbtCompound) -> Result<Self, E> {
         let content = match kind {
             "text" => TextContent::Text {
-                text: required::<String, E>(fields, "text")?.into(),
+                text: required::<String, E>(fields, field_name::TEXT)?.into(),
             },
             "translatable" => TextContent::Translate {
-                translate: required::<String, E>(fields, "translate")?.into(),
-                fallback: lenient::<String>(fields, "fallback").map(Cow::Owned),
+                translate: required::<String, E>(fields, field_name::TRANSLATE)?.into(),
+                fallback: lenient::<String>(fields, field_name::FALLBACK).map(Cow::Owned),
                 with: Vec::new(),
             },
             "keybind" => TextContent::Keybind {
-                keybind: required::<String, E>(fields, "keybind")?.into(),
+                keybind: required::<String, E>(fields, field_name::KEYBIND)?.into(),
             },
             "score" => TextContent::ScoreboardValue {
-                score: required(fields, "score")?,
+                score: required(fields, field_name::SCORE)?,
             },
             "selector" => TextContent::EntityNames {
-                selector: required::<String, E>(fields, "selector")?.into(),
-                separator: field::<Text<I>, E>(fields, "separator")?,
+                selector: required::<String, E>(fields, field_name::SELECTOR)?.into(),
+                separator: field::<Text<I>, E>(fields, field_name::SEPARATOR)?,
             },
             "nbt" => {
-                let nbt = required::<String, E>(fields, "nbt")?;
-                let interpret = lenient(fields, "interpret").unwrap_or(false);
-                let plain = lenient(fields, "plain").unwrap_or(false);
-                let separator = lenient::<Text<I>>(fields, "separator");
+                let nbt = required::<String, E>(fields, field_name::NBT)?;
+                let interpret = lenient(fields, field_name::INTERPRET).unwrap_or(false);
+                let plain = lenient(fields, field_name::PLAIN).unwrap_or(false);
+                let separator = lenient::<Text<I>>(fields, field_name::SEPARATOR);
                 let source = from_tag(NbtTag::Compound(fields.clone())).map_err(E::custom)?;
                 if interpret && plain {
                     return Err(E::custom("'interpret' and 'plain' flags can't be both on"));
@@ -678,7 +699,7 @@ impl<I: TextSerde> TextContent<I> {
             }
             "object" => TextContent::Object {
                 object: from_tag(NbtTag::Compound(fields.clone())).map_err(E::custom)?,
-                fallback: field::<Text<I>, E>(fields, "fallback")?,
+                fallback: field::<Text<I>, E>(fields, field_name::FALLBACK)?,
             },
             other => {
                 return Err(E::custom(format_args!("Unknown element id: {other}")));
@@ -696,7 +717,7 @@ impl<A: TextTypes> TextContent<A> {
         let separator = |separator: &Option<Text<A>>| {
             separator
                 .as_ref()
-                .map(|text| text.map(map).map_err(|e| e.at("separator")))
+                .map(|text| text.map(map).map_err(|e| e.at(field_name::SEPARATOR)))
                 .transpose()
         };
         Ok(match self {
@@ -716,7 +737,8 @@ impl<A: TextTypes> TextContent<A> {
                             TranslateArg::Bool(v) => TranslateArg::Bool(*v),
                             TranslateArg::Number(tag) => TranslateArg::Number(tag.clone()),
                             TranslateArg::Text(text) => TranslateArg::Text(
-                                text.map(map).map_err(|e| e.at_index(at).at("with"))?,
+                                text.map(map)
+                                    .map_err(|e| e.at_index(at).at(field_name::WITH))?,
                             ),
                         })
                     })
@@ -752,7 +774,7 @@ impl<A: TextTypes> TextContent<A> {
                 object: object.clone(),
                 fallback: fallback
                     .as_ref()
-                    .map(|text| text.map(map).map_err(|e| e.at("fallback")))
+                    .map(|text| text.map(map).map_err(|e| e.at(field_name::FALLBACK)))
                     .transpose()?,
             },
         })
@@ -840,24 +862,28 @@ pub enum HoverEvent<I: TextTypes> {
 
 impl<'de, I: TextSerde> Deserialize<'de> for HoverEvent<I> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let (action, fields) = tagged_compound(d, "action")?;
+        let (action, fields) = tagged_compound(d, field_name::ACTION)?;
         Ok(match action.as_str() {
-            "show_text" => HoverEvent::ShowText {
-                value: required(&fields, "value")?,
+            field_name::SHOW_TEXT => HoverEvent::ShowText {
+                value: required(&fields, field_name::VALUE)?,
             },
-            "show_item" => HoverEvent::ShowItem(Box::new(variant::<D, I>(fields)?)),
-            "show_entity" => HoverEvent::ShowEntity {
-                id: required(&fields, "id")?,
-                uuid: match fields.get("uuid") {
+            field_name::SHOW_ITEM => HoverEvent::ShowItem(Box::new(variant::<D, I>(fields)?)),
+            field_name::SHOW_ENTITY => HoverEvent::ShowEntity {
+                id: required(&fields, field_name::ID)?,
+                uuid: match fields.get(field_name::UUID) {
                     Some(tag) => read_uuid(tag.clone())?,
-                    None => return Err(de::Error::missing_field("uuid")),
+                    None => return Err(de::Error::missing_field(field_name::UUID)),
                 },
-                name: field::<Text<I>, D::Error>(&fields, "name")?,
+                name: field::<Text<I>, D::Error>(&fields, field_name::NAME)?,
             },
             other => {
                 return Err(de::Error::unknown_variant(
                     other,
-                    &["show_text", "show_item", "show_entity"],
+                    &[
+                        field_name::SHOW_TEXT,
+                        field_name::SHOW_ITEM,
+                        field_name::SHOW_ENTITY,
+                    ],
                 ));
             }
         })
@@ -871,15 +897,15 @@ impl<A: TextTypes> HoverEvent<A> {
     ) -> Result<HoverEvent<B>, ResolveError> {
         Ok(match self {
             HoverEvent::ShowText { value } => HoverEvent::ShowText {
-                value: value.map(map).map_err(|e| e.at("value"))?,
+                value: value.map(map).map_err(|e| e.at(field_name::VALUE))?,
             },
             HoverEvent::ShowItem(item) => HoverEvent::ShowItem(Box::new(map.item(item)?)),
             HoverEvent::ShowEntity { id, uuid, name } => HoverEvent::ShowEntity {
-                id: map.entity(id).map_err(|e| e.at("id"))?,
+                id: map.entity(id).map_err(|e| e.at(field_name::ID))?,
                 uuid: *uuid,
                 name: name
                     .as_ref()
-                    .map(|name| name.map(map).map_err(|e| e.at("name")))
+                    .map(|name| name.map(map).map_err(|e| e.at(field_name::NAME)))
                     .transpose()?,
             },
         })

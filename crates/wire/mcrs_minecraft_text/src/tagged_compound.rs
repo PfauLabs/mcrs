@@ -1,3 +1,4 @@
+use crate::field_name;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
@@ -13,7 +14,7 @@ pub(crate) fn tagged_compound<'de, D: Deserializer<'de>>(
         .extract_if(.., |(key, _)| key == tag)
         .next()
     else {
-        return Err(de::Error::missing_field("action"));
+        return Err(de::Error::missing_field(field_name::ACTION));
     };
     match value {
         NbtTag::String(name) => Ok((name, compound)),

@@ -1,6 +1,10 @@
 use crate::chunk::child_mut;
 use alloc::format;
 use alloc::string::{String, ToString};
+use mcrs_minecraft_item::dialog_field::{
+    ACTIONS, BODY, CONTENTS, DESCRIPTION, DIALOG, DIALOGS, DISPLAY, EXIT_ACTION, EXTERNAL_TITLE,
+    INPUTS, LABEL, NO, OPTIONS, TITLE, TOOLTIP, YES,
+};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -8,51 +12,22 @@ use mcrs_minecraft_protocol::nbt::{WireNbt, WireString, split_wire_strings, with
 use mcrs_minecraft_protocol::wire::VarInt;
 use mcrs_minecraft_protocol_translation_core::{Editor, Part};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
+use mcrs_minecraft_text::field_name::{
+    ACTION, ATLAS, CLICK_EVENT, COMPONENTS, EXTRA, HAT, HOVER_EVENT, ID, KEYBIND, NAME, NBT,
+    OBJECT, PLAYER, SCORE, SELECTOR, SEPARATOR, SHOW_DIALOG, SHOW_ENTITY, SHOW_ITEM, SHOW_TEXT,
+    SPRITE, TEXT, TRANSLATE, TYPE, UUID, VALUE, WITH,
+};
 use mcrs_minecraft_text::{ItemHover, Text, parse_hyphenated_uuid};
 
 const UUID_INTS: usize = 4;
 const SOUND_ID: &str = "sound_id";
 
-const HOVER_EVENT: &str = "hover_event";
-const ACTION: &str = "action";
-const SHOW_ITEM: &str = "show_item";
-const SHOW_ENTITY: &str = "show_entity";
-const SHOW_TEXT: &str = "show_text";
-const ID: &str = "id";
-const COMPONENTS: &str = "components";
-const NAME: &str = "name";
-const UUID: &str = "uuid";
-const VALUE: &str = "value";
-const EXTRA: &str = "extra";
-const WITH: &str = "with";
-const SEPARATOR: &str = "separator";
 const ITEM: &str = "minecraft:item";
 const SIGNATURE_BYTES: usize = 256;
 const FILTER_PARTIAL: i32 = 2;
 const ENTITY_TYPE: &str = "minecraft:entity_type";
-const CLICK_EVENT: &str = "click_event";
-const SHOW_DIALOG: &str = "show_dialog";
-const ATLAS: &str = "atlas";
 const NAMESPACE: &str = "minecraft:";
 const REMOVED: char = '!';
-const TYPE: &str = "type";
-const DIALOG: &str = "dialog";
-const DIALOGS: &str = "dialogs";
-const TITLE: &str = "title";
-const EXTERNAL_TITLE: &str = "external_title";
-const BODY: &str = "body";
-const CONTENTS: &str = "contents";
-const DESCRIPTION: &str = "description";
-const ITEM_FIELD: &str = "item";
-const INPUTS: &str = "inputs";
-const LABEL: &str = "label";
-const OPTIONS: &str = "options";
-const DISPLAY: &str = "display";
-const TOOLTIP: &str = "tooltip";
-const YES: &str = "yes";
-const NO: &str = "no";
-const ACTIONS: &str = "actions";
-const EXIT_ACTION: &str = "exit_action";
 const CHAT_DECORATIONS: usize = 2;
 
 pub struct KeySubstitute {
@@ -445,7 +420,7 @@ impl Hovers {
         for (name, child) in &mut element.child_tags {
             match (name.as_str(), child) {
                 (CONTENTS, text) => self.walk(text, mapped),
-                (ITEM_FIELD, NbtTag::Compound(item)) => {
+                (mcrs_minecraft_item::dialog_field::ITEM, NbtTag::Compound(item)) => {
                     self.item(item, mapped);
                 }
                 (DESCRIPTION, NbtTag::Compound(message)) if message.get(CONTENTS).is_some() => {
@@ -521,13 +496,9 @@ fn marks_rewrite(string: WireString<'_>) -> bool {
     }
 }
 
-const OBJECT: &str = "object";
-const TEXT: &str = "text";
-const SPRITE: &str = "sprite";
-const PLAYER: &str = "player";
 pub(crate) const OBJECT_KEYS: [&str; 3] = [OBJECT, SPRITE, PLAYER];
-const OTHER_CONTENTS: [&str; 6] = [TEXT, "translate", "score", "selector", "keybind", "nbt"];
-const OBJECT_FIELDS: [&str; 6] = [TYPE, OBJECT, SPRITE, "atlas", PLAYER, "hat"];
+const OTHER_CONTENTS: [&str; 6] = [TEXT, TRANSLATE, SCORE, SELECTOR, KEYBIND, NBT];
+const OBJECT_FIELDS: [&str; 6] = [TYPE, OBJECT, SPRITE, ATLAS, PLAYER, HAT];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum ObjectContent {

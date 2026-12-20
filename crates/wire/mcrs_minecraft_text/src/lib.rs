@@ -11,6 +11,7 @@ mod click_event;
 mod color;
 mod data_source;
 mod discriminator;
+pub mod field_name;
 mod format_code;
 mod into_text;
 mod item_hover;

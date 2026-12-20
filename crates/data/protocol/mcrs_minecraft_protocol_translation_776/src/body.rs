@@ -1,5 +1,6 @@
 use alloc::format;
 use alloc::string::{String, ToString};
+use mcrs_minecraft_text::field_name::COMPONENTS;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
@@ -34,7 +35,6 @@ const MAP_DECORATION_TYPE: &str = "minecraft:map_decoration_type";
 const REMOVED: char = '!';
 const ATTACK_ANIMATION: &str = "minecraft:attack_animation";
 const SWING_ANIMATION: &str = "minecraft:swing_animation";
-const COMPONENTS: &str = "components";
 const ID: &str = "id";
 
 const DARKER_MATERIALS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];

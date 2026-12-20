@@ -1,3 +1,4 @@
+use crate::field_name;
 use std::borrow::Cow;
 
 use mcrs_minecraft_codec::int_value;
@@ -85,7 +86,7 @@ impl<'de, I: TextSerde> Deserialize<'de> for ClickEvent<I> {
             payload: Option<NbtTag>,
         }
 
-        let (action, compound) = tagged_compound(d, "action")?;
+        let (action, compound) = tagged_compound(d, field_name::ACTION)?;
         Ok(match action.as_str() {
             "open_url" => ClickEvent::OpenUrl {
                 url: variant::<D, Url>(compound)?.url.into(),
@@ -96,7 +97,7 @@ impl<'de, I: TextSerde> Deserialize<'de> for ClickEvent<I> {
             "suggest_command" => ClickEvent::SuggestCommand {
                 command: variant::<D, Command>(compound)?.command.into(),
             },
-            "show_dialog" => ClickEvent::ShowDialog {
+            field_name::SHOW_DIALOG => ClickEvent::ShowDialog {
                 dialog: variant::<D, Dialog<I>>(compound)?.dialog,
             },
             "change_page" => ClickEvent::ChangePage {
@@ -116,7 +117,7 @@ impl<'de, I: TextSerde> Deserialize<'de> for ClickEvent<I> {
                         "open_url",
                         "run_command",
                         "suggest_command",
-                        "show_dialog",
+                        field_name::SHOW_DIALOG,
                         "change_page",
                         "copy_to_clipboard",
                         "custom",

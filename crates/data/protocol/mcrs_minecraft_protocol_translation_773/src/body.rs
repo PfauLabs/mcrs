@@ -1,4 +1,5 @@
 use alloc::string::{String, ToString};
+use mcrs_minecraft_text::field_name::COMPONENTS;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
@@ -14,7 +15,6 @@ pub(crate) static ATLASES: [AtlasSubstitute; 1] = [AtlasSubstitute {
     substitute: "minecraft:blocks",
 }];
 
-const COMPONENTS: &str = "components";
 const CONSUMABLE: &str = "minecraft:consumable";
 const ANIMATION: &str = "animation";
 const SPEAR_ANIMATIONS: [&str; 2] = ["trident", "spear"];
