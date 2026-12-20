@@ -3,6 +3,7 @@
 #[cfg(feature = "std")]
 extern crate std;
 
+mod key_order;
 mod static_entry;
 #[cfg(feature = "std")]
 mod static_registry;
@@ -10,6 +11,7 @@ mod static_registry_core;
 #[cfg(feature = "std")]
 mod unknown_entry;
 
+pub use key_order::KeyOrder;
 pub use static_entry::StaticEntry;
 #[cfg(feature = "std")]
 #[doc(hidden)]

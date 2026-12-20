@@ -19,3 +19,122 @@ mcrs_minecraft_static_registry::static_registry! {
 impl Registered for SlotDisplayType {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:slot_display"));
 }
+
+use mcrs_minecraft_static_registry::KeyOrder;
+
+#[rustfmt::skip]
+pub static SLOT_DISPLAY_772: KeyOrder<SlotDisplayType> = KeyOrder::new(
+    &[
+        "minecraft:empty", "minecraft:any_fuel", "minecraft:item", "minecraft:item_stack",
+        "minecraft:tag", "minecraft:smithing_trim", "minecraft:with_remainder",
+        "minecraft:composite",
+    ],
+    &[
+        Some(SlotDisplayType::Empty), Some(SlotDisplayType::AnyFuel), Some(SlotDisplayType::Item),
+        Some(SlotDisplayType::ItemStack), Some(SlotDisplayType::Tag),
+        Some(SlotDisplayType::SmithingTrim), Some(SlotDisplayType::WithRemainder),
+        Some(SlotDisplayType::Composite),
+    ],
+    &[
+        Some(0), Some(1), None, None, Some(2), Some(3), Some(4), None, Some(5), Some(6), Some(7),
+    ],
+);
+
+#[rustfmt::skip]
+pub static SLOT_DISPLAY_773: KeyOrder<SlotDisplayType> = KeyOrder::new(
+    &[
+        "minecraft:empty", "minecraft:any_fuel", "minecraft:item", "minecraft:item_stack",
+        "minecraft:tag", "minecraft:smithing_trim", "minecraft:with_remainder",
+        "minecraft:composite",
+    ],
+    &[
+        Some(SlotDisplayType::Empty), Some(SlotDisplayType::AnyFuel), Some(SlotDisplayType::Item),
+        Some(SlotDisplayType::ItemStack), Some(SlotDisplayType::Tag),
+        Some(SlotDisplayType::SmithingTrim), Some(SlotDisplayType::WithRemainder),
+        Some(SlotDisplayType::Composite),
+    ],
+    &[
+        Some(0), Some(1), None, None, Some(2), Some(3), Some(4), None, Some(5), Some(6), Some(7),
+    ],
+);
+
+#[rustfmt::skip]
+pub static SLOT_DISPLAY_774: KeyOrder<SlotDisplayType> = KeyOrder::new(
+    &[
+        "minecraft:empty", "minecraft:any_fuel", "minecraft:item", "minecraft:item_stack",
+        "minecraft:tag", "minecraft:smithing_trim", "minecraft:with_remainder",
+        "minecraft:composite",
+    ],
+    &[
+        Some(SlotDisplayType::Empty), Some(SlotDisplayType::AnyFuel), Some(SlotDisplayType::Item),
+        Some(SlotDisplayType::ItemStack), Some(SlotDisplayType::Tag),
+        Some(SlotDisplayType::SmithingTrim), Some(SlotDisplayType::WithRemainder),
+        Some(SlotDisplayType::Composite),
+    ],
+    &[
+        Some(0), Some(1), None, None, Some(2), Some(3), Some(4), None, Some(5), Some(6), Some(7),
+    ],
+);
+
+#[rustfmt::skip]
+pub static SLOT_DISPLAY_775: KeyOrder<SlotDisplayType> = KeyOrder::new(
+    &[
+        "minecraft:empty", "minecraft:any_fuel", "minecraft:with_any_potion",
+        "minecraft:only_with_component", "minecraft:item", "minecraft:item_stack", "minecraft:tag",
+        "minecraft:dyed", "minecraft:smithing_trim", "minecraft:with_remainder",
+        "minecraft:composite",
+    ],
+    &[
+        Some(SlotDisplayType::Empty), Some(SlotDisplayType::AnyFuel),
+        Some(SlotDisplayType::WithAnyPotion), Some(SlotDisplayType::OnlyWithComponent),
+        Some(SlotDisplayType::Item), Some(SlotDisplayType::ItemStack), Some(SlotDisplayType::Tag),
+        Some(SlotDisplayType::Dyed), Some(SlotDisplayType::SmithingTrim),
+        Some(SlotDisplayType::WithRemainder), Some(SlotDisplayType::Composite),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), Some(6), Some(7), Some(8), Some(9),
+        Some(10),
+    ],
+);
+
+#[rustfmt::skip]
+pub static SLOT_DISPLAY_776: KeyOrder<SlotDisplayType> = KeyOrder::new(
+    &[
+        "minecraft:empty", "minecraft:any_fuel", "minecraft:with_any_potion",
+        "minecraft:only_with_component", "minecraft:item", "minecraft:item_stack", "minecraft:tag",
+        "minecraft:dyed", "minecraft:smithing_trim", "minecraft:with_remainder",
+        "minecraft:composite",
+    ],
+    &[
+        Some(SlotDisplayType::Empty), Some(SlotDisplayType::AnyFuel),
+        Some(SlotDisplayType::WithAnyPotion), Some(SlotDisplayType::OnlyWithComponent),
+        Some(SlotDisplayType::Item), Some(SlotDisplayType::ItemStack), Some(SlotDisplayType::Tag),
+        Some(SlotDisplayType::Dyed), Some(SlotDisplayType::SmithingTrim),
+        Some(SlotDisplayType::WithRemainder), Some(SlotDisplayType::Composite),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), Some(6), Some(7), Some(8), Some(9),
+        Some(10),
+    ],
+);
+
+#[rustfmt::skip]
+pub static SLOT_DISPLAY_777: KeyOrder<SlotDisplayType> = KeyOrder::new(
+    &[
+        "minecraft:empty", "minecraft:any_fuel", "minecraft:with_any_potion",
+        "minecraft:only_with_component", "minecraft:item", "minecraft:item_stack", "minecraft:tag",
+        "minecraft:dyed", "minecraft:smithing_trim", "minecraft:with_remainder",
+        "minecraft:composite",
+    ],
+    &[
+        Some(SlotDisplayType::Empty), Some(SlotDisplayType::AnyFuel),
+        Some(SlotDisplayType::WithAnyPotion), Some(SlotDisplayType::OnlyWithComponent),
+        Some(SlotDisplayType::Item), Some(SlotDisplayType::ItemStack), Some(SlotDisplayType::Tag),
+        Some(SlotDisplayType::Dyed), Some(SlotDisplayType::SmithingTrim),
+        Some(SlotDisplayType::WithRemainder), Some(SlotDisplayType::Composite),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), Some(6), Some(7), Some(8), Some(9),
+        Some(10),
+    ],
+);

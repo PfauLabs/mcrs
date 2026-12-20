@@ -15,6 +15,7 @@ mod target;
 pub use crate_dirs::CrateDirs;
 pub use error::KeysError;
 pub use item_shapes::{add_historical_file, add_key_files, historical_protocols};
+pub use key_module::{ProtocolRegistries, add_history, protocol_registries};
 pub use shape_file::{SHAPES, ShapeFile};
 pub use shapes_file::parse;
 pub use target::CATALOG_CRATE;
