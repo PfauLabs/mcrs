@@ -51,6 +51,7 @@ mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_atlas.workspace = true
+mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_gui_item_icon.workspace = true
 mcrs_minecraft_gui_primitives.workspace = true
 mcrs_minecraft_gui_scene.workspace = true
@@ -78,7 +79,6 @@ bevy = { version = "0.20.1", default-features = false, features = [
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_item_model.workspace = true
-mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_gui_debug.workspace = true
 mcrs_minecraft_inventory_file.workspace = true
 mcrs_minecraft_gui_primitives = { workspace = true, features = ["test-support"] }

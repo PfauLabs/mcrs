@@ -1,5 +1,6 @@
 use bevy::math::IVec2;
 use bevy::prelude::*;
+use bevy::time::TimeSystems;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_player::{FoodLevel, HardcoreMode, HealthHurtCooldown, HurtCooldownSet};
 use mcrs_minecraft_client_session::Player;
@@ -8,6 +9,8 @@ use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_gui_atlas::{GUI_TEXTURES, StitchRequest, StitchRequests};
+use mcrs_minecraft_resource::ResourceLocation;
 
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
@@ -44,13 +47,18 @@ impl Plugin for HealthHudPlugin {
         app.init_resource::<HealthBlinkState>()
             .init_resource::<RealClockMs>();
         app.world_mut().spawn(HealthLayer);
+        app.world_mut()
+            .get_resource_or_init::<StitchRequests>()
+            .extend(heart_stitch_requests());
         app.configure_sets(
             FixedPostUpdate,
             HurtCooldownSet.run_if(resource_changed::<GuiTick>),
         );
         app.add_systems(
             First,
-            record_real_clock.run_if(resource_exists_and_changed::<Time<Real>>),
+            record_real_clock
+                .after(TimeSystems)
+                .run_if(resource_exists_and_changed::<Time<Real>>),
         );
         app.add_systems(
             FixedPostUpdate,
@@ -248,6 +256,40 @@ const fn absorbing_sprite(
         (HardcoreMode::On, HeartShape::Full) => "hud/heart/absorbing_hardcore_full",
         (HardcoreMode::On, HeartShape::Half) => "hud/heart/absorbing_hardcore_half",
     }
+}
+
+fn heart_stitch_requests() -> impl Iterator<Item = StitchRequest> {
+    const KINDS: [HeartKind; 4] = [
+        HeartKind::Normal,
+        HeartKind::Poisoned,
+        HeartKind::Withered,
+        HeartKind::Frozen,
+    ];
+    const HARDCORE: [HardcoreMode; 2] = [HardcoreMode::Off, HardcoreMode::On];
+    const SHAPES: [HeartShape; 2] = [HeartShape::Full, HeartShape::Half];
+    const FORMS: [BlinkForm; 2] = [BlinkForm::Plain, BlinkForm::Blinking];
+    let fills = KINDS.into_iter().flat_map(|kind| {
+        HARDCORE.into_iter().flat_map(move |hardcore| {
+            SHAPES.into_iter().flat_map(move |shape| {
+                FORMS.into_iter().flat_map(move |form| {
+                    [
+                        fill_sprite(kind, hardcore, shape, form),
+                        absorbing_sprite(kind, hardcore, shape),
+                    ]
+                })
+            })
+        })
+    });
+    let containers = HARDCORE.into_iter().flat_map(|hardcore| {
+        FORMS
+            .into_iter()
+            .map(move |form| container_sprite(hardcore, form))
+    });
+    fills
+        .chain(containers)
+        .filter(|path| !GUI_TEXTURES.contains(path))
+        .filter_map(|path| ResourceLocation::new("minecraft", path).ok())
+        .map(StitchRequest::Sprite)
 }
 
 const fn shape_for(points: i32, total: i32) -> HeartShape {
