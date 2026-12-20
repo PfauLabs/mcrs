@@ -1,12 +1,12 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_774;
+use mcrs_minecraft_particle::PARTICLES_774;
 use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::entity_data_index::{
     BABY, BEE_ANGER_END_774, WOLF_ANGER_END_774,
 };
 use mcrs_minecraft_protocol_field::{ENTITY_DATA_773, ENTITY_DATA_774, EntityDataKind, IdValue};
-use mcrs_minecraft_protocol_layout::PARTICLES_774;
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};

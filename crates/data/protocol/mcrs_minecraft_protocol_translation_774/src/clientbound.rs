@@ -9,7 +9,8 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
-use mcrs_minecraft_protocol_layout::{LEVEL_PARTICLES_HEAD_775, PARTICLES_775};
+use mcrs_minecraft_particle::PARTICLES_775;
+use mcrs_minecraft_protocol_layout::LEVEL_PARTICLES_HEAD_775;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::map_sound;

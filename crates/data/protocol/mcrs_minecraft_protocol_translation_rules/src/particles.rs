@@ -1,6 +1,6 @@
 use crate::stack::Stacks;
+use mcrs_minecraft_particle::{OptionsForm, OptionsTable, skip_options};
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_layout::{ParticleOptions, ParticleTable};
 use mcrs_minecraft_protocol_translation_core::{
     Editor, MALFORMED, Remap, TranslateError, sound_holder,
 };
@@ -9,34 +9,21 @@ use mcrs_minecraft_protocol_translation_core::{Edits, Records};
 pub fn particle_options(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
-    table: &ParticleTable,
+    table: &OptionsTable,
     id: u32,
     stack: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
 ) -> Result<(), TranslateError> {
-    let Some(options) = table.options(id) else {
+    let Some(form) = table.form(id) else {
         return Ok(());
     };
-    match options {
-        ParticleOptions::BlockState => e.map_var_int(&stacks.remaps().block_state).map(drop),
-        ParticleOptions::Stack => stack(stacks, e),
-        ParticleOptions::Fixed(len) => e.bytes(len).map(drop),
-        ParticleOptions::VarInt => e.read::<VarInt>().map(drop),
-        ParticleOptions::Vibration => {
-            match e.read::<VarInt>()?.value().0 {
-                0 => {
-                    e.bytes(8)?;
-                }
-                1 => {
-                    e.read::<VarInt>()?;
-                    e.bytes(4)?;
-                }
-                _ => return Err(MALFORMED),
-            }
-            e.read::<VarInt>().map(drop)
-        }
-        ParticleOptions::Trail => {
-            e.bytes(28)?;
-            e.read::<VarInt>().map(drop)
+    match form {
+        OptionsForm::BlockState => e.map_var_int(&stacks.remaps().block_state).map(drop),
+        OptionsForm::Stack => stack(stacks, e),
+        _ => {
+            let mut rest = e.rest();
+            let before = rest.len();
+            skip_options(form, &mut rest).map_err(|_| MALFORMED)?;
+            e.bytes(before - rest.len()).map(drop)
         }
     }
 }
@@ -44,7 +31,7 @@ pub fn particle_options(
 pub fn map_particle(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
-    table: &ParticleTable,
+    table: &OptionsTable,
     stack: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
 ) -> Result<(), TranslateError> {
     map_particle_with(stacks, e, |stacks, e, id| {

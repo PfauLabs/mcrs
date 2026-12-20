@@ -210,47 +210,14 @@ const PARTICLE_TYPE: &str = "minecraft:particle_type";
 const COMMAND_ARGUMENT_TYPE: &str = "minecraft:command_argument_type";
 const FIRST_PARTICLE_TABLE: i32 = 773;
 const COMMAND_ARGUMENT_TABLE: i32 = 777;
+const PARTICLE_CRATE: &str = "crates/data/variant/mcrs_minecraft_particle";
 
+#[derive(Deserialize)]
 struct ParticleRow {
-    name: &'static str,
-    options: &'static str,
+    name: String,
+    form: String,
     since: i32,
 }
-
-const fn particle(name: &'static str, options: &'static str, since: i32) -> ParticleRow {
-    ParticleRow {
-        name,
-        options,
-        since,
-    }
-}
-
-const PARTICLE_OPTIONS: [ParticleRow; 24] = [
-    particle("minecraft:block", "BlockState", 773),
-    particle("minecraft:block_marker", "BlockState", 773),
-    particle("minecraft:dragon_breath", "Fixed(4)", 773),
-    particle("minecraft:dust", "Fixed(8)", 773),
-    particle("minecraft:dust_color_transition", "Fixed(12)", 773),
-    particle("minecraft:effect", "Fixed(8)", 773),
-    particle("minecraft:entity_effect", "Fixed(4)", 773),
-    particle("minecraft:falling_dust", "BlockState", 773),
-    particle("minecraft:tinted_leaves", "Fixed(4)", 773),
-    particle("minecraft:sculk_charge", "Fixed(4)", 773),
-    particle("minecraft:flash", "Fixed(4)", 773),
-    particle("minecraft:instant_effect", "Fixed(8)", 773),
-    particle("minecraft:item", "Stack", 773),
-    particle("minecraft:vibration", "Vibration", 773),
-    particle("minecraft:trail", "Trail", 773),
-    particle("minecraft:shriek", "VarInt", 773),
-    particle("minecraft:dust_pillar", "BlockState", 773),
-    particle("minecraft:block_crumble", "BlockState", 773),
-    particle("minecraft:geyser", "Fixed(4)", 776),
-    particle("minecraft:geyser_base", "Fixed(8)", 776),
-    particle("minecraft:geyser_poof", "Fixed(8)", 776),
-    particle("minecraft:geyser_plume", "Fixed(4)", 776),
-    particle("minecraft:current_down", "Fixed(4)", 778),
-    particle("minecraft:bubble_column_up", "Fixed(4)", 778),
-];
 
 struct ArgumentRow {
     name: &'static str,
@@ -280,7 +247,7 @@ fn registry_id(schema: &Schema, registry: &str, key: &str) -> Result<usize> {
         .ok_or_else(|| invalid(format!("{key}: not in {registry} of {}", schema.protocol)))
 }
 
-fn particle_tables(schemas: &[Schema]) -> Result<String> {
+fn particle_tables(schemas: &[Schema], forms: &[ParticleRow]) -> Result<String> {
     let mut out = String::new();
     let mut previous: Option<(i32, String)> = None;
     for schema in schemas
@@ -288,18 +255,18 @@ fn particle_tables(schemas: &[Schema]) -> Result<String> {
         .filter(|schema| schema.protocol >= FIRST_PARTICLE_TABLE)
     {
         let mut rows = Vec::new();
-        for row in PARTICLE_OPTIONS
-            .iter()
-            .filter(|row| row.since <= schema.protocol)
-        {
-            rows.push((registry_id(schema, PARTICLE_TYPE, row.name)?, row.options));
+        for row in forms.iter().filter(|row| row.since <= schema.protocol) {
+            rows.push((
+                registry_id(schema, PARTICLE_TYPE, &row.name)?,
+                row.form.as_str(),
+            ));
         }
         rows.sort_unstable();
         let mut body = String::new();
         for (id, options) in rows {
             writeln!(
                 body,
-                "ParticleForm {{ id: {id}, options: ParticleOptions::{options} }},"
+                "OptionsRow {{ id: {id}, form: OptionsForm::{options} }},"
             )
             .map_err(invalid)?;
         }
@@ -310,11 +277,11 @@ fn particle_tables(schemas: &[Schema]) -> Result<String> {
             .map(|(older, _)| *older);
         let table = match same {
             Some(older) => format!("PARTICLES_{older}"),
-            None => format!("ParticleTable::new(&[\n{body}])"),
+            None => format!("OptionsTable::new(&[\n{body}])"),
         };
         writeln!(
             out,
-            "pub const PARTICLES_{protocol}: ParticleTable = {table};"
+            "pub const PARTICLES_{protocol}: OptionsTable = {table};"
         )
         .map_err(invalid)?;
         if same.is_none() {
@@ -865,6 +832,8 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
         .get(native)
         .ok_or_else(|| invalid("the native schema has no row"))?;
     let releases = endpoint_releases(root, &schemas, native_schema)?;
+    let particle_forms: Vec<ParticleRow> =
+        read_json(&root.join(PARTICLE_CRATE).join("data/option_forms.json"))?;
 
     let count = schemas.len();
     let hops = count.saturating_sub(1);
@@ -907,8 +876,8 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
             bytes: rustfmt(&registry_ids(&schemas)?)?,
         },
         Output {
-            path: format!("{LAYOUT_CRATE}/generated/particles.rs"),
-            bytes: rustfmt(&particle_tables(&schemas)?)?,
+            path: format!("{PARTICLE_CRATE}/generated/option_forms.rs"),
+            bytes: rustfmt(&particle_tables(&schemas, &particle_forms)?)?,
         },
         Output {
             path: format!("{LAYOUT_CRATE}/generated/packet_names.rs"),

@@ -12,9 +12,9 @@ use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v778 as registry;
 
+use mcrs_minecraft_particle::PARTICLES_778;
 use mcrs_minecraft_protocol_field::entity_data_index::ZOMBIE_FROSTBITE_CONVERSION_777;
 use mcrs_minecraft_protocol_field::{ENTITY_DATA_778, IdValue};
-use mcrs_minecraft_protocol_layout::PARTICLES_778;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v778::play_clientbound as source;

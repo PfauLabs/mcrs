@@ -1,4 +1,5 @@
-use mcrs_minecraft_protocol_layout::{LEVEL_PARTICLES_HEAD_776, PARTICLES_776};
+use mcrs_minecraft_particle::PARTICLES_776;
+use mcrs_minecraft_protocol_layout::LEVEL_PARTICLES_HEAD_776;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Editor, Edits, Records, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Stacks;

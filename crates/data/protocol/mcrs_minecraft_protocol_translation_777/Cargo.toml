@@ -22,6 +22,7 @@ mcrs_minecraft_predicate_key.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_particle.workspace = true
 mcrs_minecraft_protocol_layout.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_protocol_translation_core.workspace = true
