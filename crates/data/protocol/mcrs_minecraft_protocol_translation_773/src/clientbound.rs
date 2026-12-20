@@ -1,8 +1,6 @@
 use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
 use mcrs_minecraft_protocol_clientbound::head;
 
-use mcrs_minecraft_particle::PARTICLES_774;
-use mcrs_minecraft_protocol_layout::LEVEL_PARTICLES_HEAD_774;
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, Remap, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::command_tree;
@@ -71,10 +69,9 @@ pub(crate) fn level_particles(
         &mut stacks,
         &mut session.edits,
         target::LEVEL_PARTICLES,
-        LEVEL_PARTICLES_HEAD_774,
         frame.body,
         &mut c.out,
-        |stacks, e| map_particle(stacks, e, &PARTICLES_774, stack::down),
+        |stacks, e| map_particle(stacks, e, stack::down),
     )
     .map(|()| Handled::Done)
 }
@@ -170,12 +167,12 @@ fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<u64, Tra
     if *e.read::<u8>()?.value() != 0 {
         e.bytes(head::KNOCKBACK_BYTES)?;
     }
-    map_particle(stacks, e, &PARTICLES_774, stack::down)?;
+    map_particle(stacks, e, stack::down)?;
     let degraded = direct_sound(&down.sound_event, e.rest())?;
     map_sound(e, &down.sound_event)?;
     let block_particles = e.read::<VarInt>()?.value().0;
     for _ in 0..block_particles {
-        map_particle(stacks, e, &PARTICLES_774, stack::down)?;
+        map_particle(stacks, e, stack::down)?;
         e.bytes(BLOCK_PARTICLE_FACTORS)?;
         e.read::<VarInt>()?;
     }

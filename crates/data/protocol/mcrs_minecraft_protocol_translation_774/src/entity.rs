@@ -1,6 +1,5 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_775;
-use mcrs_minecraft_particle::PARTICLES_775;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
@@ -185,9 +184,7 @@ pub(crate) fn entity_data(
                             IdValue::OptionalBlockState => {
                                 e.map_optional_block_state(&down.block_state)
                             }
-                            IdValue::Particle => {
-                                map_particle(&mut stacks, e, &PARTICLES_775, stack::template_down)
-                            }
+                            IdValue::Particle => map_particle(&mut stacks, e, stack::template_down),
                         },
                     )?;
                 lost = lost.saturating_add(value_lost);

@@ -13,8 +13,6 @@ use crate::layout_778::CHAT_TYPE;
 use crate::layout_778::LAYOUTS_778;
 use crate::packet_names::PACKET_NAMES_776;
 
-pub const LEVEL_PARTICLES_HEAD_776: usize = 46;
-
 const PLAYER_CHAT: Layout = Layout::Record(&[
     Layout::VarInt,
     UUID,
@@ -31,6 +29,9 @@ const PLAYER_CHAT: Layout = Layout::Record(&[
 ]);
 
 pub static LAYOUTS_776: Layouts = Layouts {
+    protocol: 776,
+    level_particles_head: Some(46),
+    particles: Some(&mcrs_minecraft_particle::PARTICLES_776),
     base: Some(&LAYOUTS_778),
     names: PACKET_NAMES_776,
     stacks: SHAPES_776,

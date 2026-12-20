@@ -772,6 +772,9 @@ const PLAY_SERVERBOUND: &[PacketLayout] = &[
 ];
 
 pub static LAYOUTS_778: Layouts = Layouts {
+    protocol: 778,
+    level_particles_head: None,
+    particles: Some(&mcrs_minecraft_particle::PARTICLES_778),
     base: None,
     names: PACKET_NAMES_778,
     stacks: SHAPES,

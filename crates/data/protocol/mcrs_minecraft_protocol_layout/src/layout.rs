@@ -3,6 +3,7 @@ use core::fmt;
 use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_stack_wire::scan_wire;
+use mcrs_minecraft_particle::OptionsTable;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
@@ -250,10 +251,13 @@ pub struct PacketNames {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Layouts {
+    pub protocol: i32,
     pub base: Option<&'static Layouts>,
     pub names: &'static [PacketNames],
     pub stacks: ShapeTable<'static>,
     pub tables: &'static [PacketTable],
+    pub particles: Option<&'static OptionsTable>,
+    pub level_particles_head: Option<usize>,
 }
 
 impl Layouts {

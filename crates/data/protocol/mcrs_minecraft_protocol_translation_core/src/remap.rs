@@ -8,6 +8,7 @@ use crate::data::UP;
 use crate::schema::Schema;
 use crate::schema::{Domain, Registry};
 use crate::translate_error::TranslateError;
+use mcrs_minecraft_protocol_layout::{Layouts, layouts};
 
 #[derive(Clone, Copy, Debug)]
 enum Route {
@@ -136,6 +137,7 @@ impl Remap {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Remaps {
+    pub from: &'static Layouts,
     pub block: Remap,
     pub block_state: Remap,
     pub item: Remap,
@@ -157,6 +159,7 @@ impl Remaps {
                 .and_then(|registry| Remap::new(from, to, Domain::Registry(registry)).ok())
         };
         Some(Self {
+            from: layouts(from.protocol())?,
             block: registry("minecraft:block")?,
             block_state: Remap::new(from, to, Domain::BlockState).ok()?,
             item: registry("minecraft:item")?,

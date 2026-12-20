@@ -1,5 +1,4 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_9;
-use mcrs_minecraft_protocol_layout::LAYOUTS_774;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::ids::v774::configuration_clientbound as configuration_source;
@@ -24,7 +23,6 @@ pub static HOP: Hop<State> = Hop {
         source::CONTAINER_SET_SLOT,
         source::SET_TIME,
     ],
-    layouts: Some(&LAYOUTS_774),
     hovers: &HOVERS,
     stacks: &stack::RULES,
     down: Hooks {

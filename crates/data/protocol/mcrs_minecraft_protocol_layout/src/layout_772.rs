@@ -554,6 +554,9 @@ const PLAY_SERVERBOUND: &[PacketLayout] = &[
 ];
 
 pub static LAYOUTS_772: Layouts = Layouts {
+    protocol: 772,
+    level_particles_head: None,
+    particles: None,
     base: None,
     names: PACKET_NAMES_772,
     stacks: SHAPES_772,

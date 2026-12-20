@@ -10,12 +10,10 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_773;
-use mcrs_minecraft_particle::PARTICLES_773;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_field::{ENTITY_DATA_772, ENTITY_DATA_773, EntityDataKind, IdValue};
-use mcrs_minecraft_protocol_layout::LEVEL_PARTICLES_HEAD_773;
 use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
@@ -347,15 +345,7 @@ pub(crate) fn level_particles(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    map_level_particles(
-        stacks,
-        edits,
-        target::LEVEL_PARTICLES,
-        LEVEL_PARTICLES_HEAD_773,
-        body,
-        out,
-        particle,
-    )
+    map_level_particles(stacks, edits, target::LEVEL_PARTICLES, body, out, particle)
 }
 
 pub(crate) fn particle(
@@ -371,12 +361,11 @@ fn options(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>, id: u32) -> Result<(
         | newer_particle::FLASH
         | newer_particle::EFFECT
         | newer_particle::INSTANT_EFFECT => {
-            let options =
-                e.span(|e| particle_options(stacks, e, &PARTICLES_773, id, stack::down))?;
+            let options = e.span(|e| particle_options(stacks, e, id, stack::down))?;
             e.remove(&options)?;
             stacks.count(1);
             Ok(())
         }
-        _ => particle_options(stacks, e, &PARTICLES_773, id, stack::down),
+        _ => particle_options(stacks, e, id, stack::down),
     }
 }

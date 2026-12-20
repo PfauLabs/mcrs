@@ -1,5 +1,4 @@
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Plan, Records, SessionState, TranslateError, drop_unmapped,
 };
@@ -43,7 +42,6 @@ pub struct Hooks<S: 'static> {
 pub struct Hop<S: 'static> {
     pub protocol: i32,
     pub session: &'static [i32],
-    pub layouts: Option<&'static Layouts>,
     pub hovers: &'static Hovers,
     pub stacks: &'static StackRules,
     pub down: Hooks<S>,
@@ -208,9 +206,7 @@ fn leaves<S>(
     phase: Phase,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let Some(layouts) = hop.layouts else {
-        return Ok(Handled::Pass);
-    };
+    let layouts = ctx.hop.down.from;
     let table = match phase {
         Phase::Login => "login/clientbound",
         Phase::Configuration => "configuration/clientbound",

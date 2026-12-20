@@ -1,5 +1,4 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_7;
-use mcrs_minecraft_protocol_layout::LAYOUTS_773;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_core::ids::v772::{
     configuration_serverbound as older_configuration, play_serverbound as older,
@@ -27,7 +26,6 @@ pub static HOP: Hop<State> = Hop {
         source::TELEPORT_ENTITY,
         source::BUNDLE_DELIMITER,
     ],
-    layouts: Some(&LAYOUTS_773),
     hovers: &HOVERS,
     stacks: &stack::RULES,
     down: Hooks {

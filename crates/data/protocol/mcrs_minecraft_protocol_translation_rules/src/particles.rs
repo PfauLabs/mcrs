@@ -1,5 +1,5 @@
 use crate::stack::Stacks;
-use mcrs_minecraft_particle::{OptionsForm, OptionsTable, skip_options};
+use mcrs_minecraft_particle::{OptionsForm, skip_options};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, MALFORMED, Remap, TranslateError, sound_holder,
@@ -9,10 +9,14 @@ use mcrs_minecraft_protocol_translation_core::{Edits, Records};
 pub fn particle_options(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
-    table: &OptionsTable,
     id: u32,
     stack: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
 ) -> Result<(), TranslateError> {
+    let table = stacks
+        .remaps()
+        .from
+        .particles
+        .ok_or(TranslateError::Internal)?;
     let Some(form) = table.form(id) else {
         return Ok(());
     };
@@ -31,11 +35,10 @@ pub fn particle_options(
 pub fn map_particle(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
-    table: &OptionsTable,
     stack: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
 ) -> Result<(), TranslateError> {
     map_particle_with(stacks, e, |stacks, e, id| {
-        particle_options(stacks, e, table, id, stack)
+        particle_options(stacks, e, id, stack)
     })
 }
 
@@ -57,11 +60,15 @@ pub fn map_level_particles(
     stacks: &mut Stacks<'_>,
     edits: &mut Edits,
     target: i32,
-    head: usize,
     body: &[u8],
     out: &mut Records<'_>,
     particle: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
 ) -> Result<(), TranslateError> {
+    let head = stacks
+        .remaps()
+        .from
+        .level_particles_head
+        .ok_or(TranslateError::Internal)?;
     out.edit(edits, target, body, |e| {
         e.bytes(head)?;
         particle(stacks, e)?;

@@ -1,5 +1,4 @@
 use mcrs_minecraft_protocol::PROTOCOL_26_1;
-use mcrs_minecraft_protocol_layout::LAYOUTS_776;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_core::ids::v775::configuration_clientbound as configuration_target;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
@@ -18,7 +17,6 @@ use crate::{chunk, clientbound, configuration, entity, login, serverbound, stack
 pub static HOP: Hop<()> = Hop {
     protocol: PROTOCOL_26_1,
     session: &[source::ENTITY_EVENT],
-    layouts: Some(&LAYOUTS_776),
     hovers: &HOVERS,
     stacks: &stack::RULES,
     down: Hooks {

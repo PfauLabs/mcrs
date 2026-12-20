@@ -14,7 +14,6 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 
 use crate::body::POPLAR_LEAVES;
 use crate::stack;
-use mcrs_minecraft_particle::PARTICLES_777;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776::particle_type as older;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::particle_options;
@@ -163,7 +162,7 @@ pub(crate) fn particle(
     let id = u32::try_from(read.value().0).map_err(|_| MALFORMED)?;
     let Some(leaves) = POPLAR_LEAVES.iter().find(|leaves| leaves.id == id) else {
         e.replace(&read, &VarInt(down.particle_type.wire(id)?))?;
-        return particle_options(stacks, e, &PARTICLES_777, id, stack::down);
+        return particle_options(stacks, e, id, stack::down);
     };
     let tinted = i32::try_from(older::TINTED_LEAVES).map_err(|_| TranslateError::Internal)?;
     e.replace(&read, &VarInt(tinted))?;

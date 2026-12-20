@@ -10,8 +10,6 @@ use crate::layout::TEXT;
 use crate::layout_776::LAYOUTS_776;
 use crate::packet_names::PACKET_NAMES_775;
 
-pub const LEVEL_PARTICLES_HEAD_775: usize = 46;
-
 const TEAM: Layout = Layout::Record(&[
     TEXT,
     BYTE,
@@ -24,6 +22,9 @@ const TEAM: Layout = Layout::Record(&[
 ]);
 
 pub static LAYOUTS_775: Layouts = Layouts {
+    protocol: 775,
+    level_particles_head: Some(46),
+    particles: Some(&mcrs_minecraft_particle::PARTICLES_775),
     base: Some(&LAYOUTS_776),
     names: PACKET_NAMES_775,
     stacks: SHAPES_775,

@@ -1,6 +1,5 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_774;
-use mcrs_minecraft_particle::PARTICLES_774;
 use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::entity_data_index::{
@@ -286,7 +285,7 @@ fn mapped_value(
             }
             IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
             IdValue::OptionalBlockState => e.map_optional_block_state(&down.block_state),
-            IdValue::Particle => map_particle(stacks, e, &PARTICLES_774, stack::down),
+            IdValue::Particle => map_particle(stacks, e, stack::down),
         },
     )
 }
