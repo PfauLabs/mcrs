@@ -11,7 +11,7 @@ use std::process::{Command, Stdio};
 use crate::error::TranslationError;
 use crate::remap::{
     BLOCK, Generated, ITEM, PACKET_TABLES, Result, Schema, VersionFile, attach_substitutes,
-    bed_states, block_rules, empty_sounds, flowing_fluids, hop_complete, invalid, key_index,
+    bed_states, block_rules, check_hop_complete, empty_sounds, flowing_fluids, invalid, key_index,
     key_renames, key_substitutes, packet_ids, pair_sounds, read_json, read_schema,
     source_only_entity_blocks, source_only_sounds,
 };
@@ -729,11 +729,8 @@ fn source_only_lists(older: &Schema, newer: &Schema) -> Result<String> {
 }
 
 fn hop_tables(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
-    let mut source = format!(
-        "pub(crate) const HOP_COMPLETE: bool = {};\n",
-        hop_complete(translation, older, newer)?
-    );
-    source.push_str(&key_substitutes(older)?);
+    check_hop_complete(translation, older, newer)?;
+    let mut source = key_substitutes(older)?;
     source.push_str(&key_renames(older)?);
     source.push_str(&pair_sounds(older, newer)?);
     source.push_str(&block_rules(older, newer)?);

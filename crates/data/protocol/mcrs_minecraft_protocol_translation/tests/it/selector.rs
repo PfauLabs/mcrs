@@ -51,13 +51,3 @@ fn the_selector_picks_the_hop_of_the_profile_and_reports_its_faults_by_packet_id
         Some(0)
     );
 }
-
-#[test]
-fn a_complete_route_needs_no_admission_of_incomplete_routes() {
-    let older = EndpointProfile::of(PROTOCOL_1_21_7).unwrap();
-    for admit in [false, true] {
-        let selector = Selector::default().with_incomplete_routes(admit);
-        assert!(selector.select(older).is_some());
-        assert_eq!(selector.oldest().protocol(), PROTOCOL_1_21_7);
-    }
-}

@@ -9,17 +9,11 @@ use mcrs_minecraft_protocol_translation_rules::TextPacket;
 use crate::chunk;
 use crate::clientbound;
 use crate::configuration;
-use crate::data::HOP_COMPLETE;
 use crate::serverbound;
 
 #[must_use]
 pub fn profile() -> Option<&'static EndpointProfile> {
     EndpointProfile::of(PROTOCOL_26_3)
-}
-
-#[must_use]
-pub fn complete() -> bool {
-    HOP_COMPLETE
 }
 
 #[must_use]

@@ -99,55 +99,12 @@ impl Hop {
     }
 
     #[must_use]
-    pub fn oldest(admit_incomplete: bool) -> Option<Hop> {
+    pub fn oldest() -> Option<Hop> {
         COMPILED
             .iter()
             .rev()
             .copied()
-            .find(|hop| hop.profile().is_some() && (admit_incomplete || hop.complete()))
-    }
-
-    #[must_use]
-    pub fn complete(self) -> bool {
-        match self {
-            #[cfg(feature = "oldest-777")]
-            Self::V777 => mcrs_minecraft_protocol_translation_777::complete(),
-            #[cfg(feature = "oldest-776")]
-            Self::V776 => {
-                mcrs_minecraft_protocol_translation_777::complete()
-                    && mcrs_minecraft_protocol_translation_776::complete()
-            }
-            #[cfg(feature = "oldest-775")]
-            Self::V775 => {
-                mcrs_minecraft_protocol_translation_777::complete()
-                    && mcrs_minecraft_protocol_translation_776::complete()
-                    && mcrs_minecraft_protocol_translation_775::complete()
-            }
-            #[cfg(feature = "oldest-774")]
-            Self::V774 => {
-                mcrs_minecraft_protocol_translation_777::complete()
-                    && mcrs_minecraft_protocol_translation_776::complete()
-                    && mcrs_minecraft_protocol_translation_775::complete()
-                    && mcrs_minecraft_protocol_translation_774::complete()
-            }
-            #[cfg(feature = "oldest-773")]
-            Self::V773 => {
-                mcrs_minecraft_protocol_translation_777::complete()
-                    && mcrs_minecraft_protocol_translation_776::complete()
-                    && mcrs_minecraft_protocol_translation_775::complete()
-                    && mcrs_minecraft_protocol_translation_774::complete()
-                    && mcrs_minecraft_protocol_translation_773::complete()
-            }
-            #[cfg(feature = "oldest-772")]
-            Self::V772 => {
-                mcrs_minecraft_protocol_translation_777::complete()
-                    && mcrs_minecraft_protocol_translation_776::complete()
-                    && mcrs_minecraft_protocol_translation_775::complete()
-                    && mcrs_minecraft_protocol_translation_774::complete()
-                    && mcrs_minecraft_protocol_translation_773::complete()
-                    && mcrs_minecraft_protocol_translation_772::complete()
-            }
-        }
+            .find(|hop| hop.profile().is_some())
     }
 
     #[must_use]

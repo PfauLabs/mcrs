@@ -678,13 +678,16 @@ const GATED_TABLES: [(&str, &str, &str); 4] = [
     ("play", "serverbound-up", "play/serverbound"),
 ];
 
-pub(crate) fn hop_complete(translation: &Path, older: &Schema, newer: &Schema) -> Result<bool> {
+pub(crate) fn check_hop_complete(translation: &Path, older: &Schema, newer: &Schema) -> Result<()> {
     let path = translation.join(format!(
         "manifest/hops/{}-{}.json",
         older.protocol, newer.protocol
     ));
     if !path.exists() {
-        return Ok(false);
+        return Err(invalid(format!(
+            "{}: the hop has no manifest",
+            path.display()
+        )));
     }
     let hop: HopFile = read_json(&path)?;
     if hop.older != older.protocol || hop.newer != newer.protocol {
@@ -723,10 +726,20 @@ pub(crate) fn hop_complete(translation: &Path, older: &Schema, newer: &Schema) -
                 || newer_names.contains(name)
         });
         if !covered {
-            return Ok(false);
+            return Err(invalid(format!(
+                "{}: the hop has a {table} packet with no rule",
+                path.display()
+            )));
         }
     }
-    Ok(hop.packets.iter().all(done))
+    if hop.packets.iter().all(done) {
+        Ok(())
+    } else {
+        Err(invalid(format!(
+            "{}: the hop has a packet with no rule",
+            path.display()
+        )))
+    }
 }
 
 pub(crate) fn attach_substitutes(translation: &Path, schemas: &mut [Schema]) -> Result<()> {

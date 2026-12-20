@@ -225,7 +225,7 @@ fn network(
 }
 
 fn selector(settings: &ServerSettings, world: Option<&Path>) -> Selector {
-    let selector = Selector::default().with_incomplete_routes(settings.incomplete_translation);
+    let selector = Selector::default();
     if world.is_some_and(|folder| folder.join("level.dat").is_file()) {
         selector
     } else {

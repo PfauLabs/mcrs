@@ -17,7 +17,6 @@ mod saved;
 mod screen;
 mod stack;
 
-pub use hop::complete;
 pub use hop::down;
 pub use hop::profile;
 pub use hop::session_down;

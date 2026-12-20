@@ -1,4 +1,3 @@
-use crate::data::HOP_COMPLETE;
 use crate::serverbound;
 use crate::{body, chunk, clientbound, configuration};
 use mcrs_minecraft_protocol::frame::Translated;
@@ -13,11 +12,6 @@ use mcrs_minecraft_protocol_translation_rules::TextPacket;
 #[must_use]
 pub fn profile() -> Option<&'static EndpointProfile> {
     EndpointProfile::of(PROTOCOL_26_2)
-}
-
-#[must_use]
-pub fn complete() -> bool {
-    HOP_COMPLETE
 }
 
 #[must_use]

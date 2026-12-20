@@ -5,17 +5,11 @@ use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, SessionState, TranslateError, drop_unmapped,
 };
 
-use crate::data::HOP_COMPLETE;
 use crate::{chunk, clientbound, configuration, login, serverbound, stack};
 
 #[must_use]
 pub fn profile() -> Option<&'static EndpointProfile> {
     EndpointProfile::of(PROTOCOL_26_1)
-}
-
-#[must_use]
-pub fn complete() -> bool {
-    HOP_COMPLETE
 }
 
 #[must_use]
