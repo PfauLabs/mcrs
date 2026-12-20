@@ -34,6 +34,7 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_random::WorldSeed;
 
+use crate::moving_body::body_of;
 use crate::still_ai::still_ai;
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
@@ -288,10 +289,7 @@ impl TestScene {
 
     #[must_use]
     pub fn body(&self, entity: Entity) -> Option<BodyState> {
-        self.app
-            .world()
-            .get::<Body>(entity)
-            .map(|body| *body.state())
+        body_of(self.app.world(), entity)
     }
 
     #[must_use]
