@@ -320,9 +320,29 @@ struct PassInput<'a, W> {
     expired: &'a PassQueue<Vec<Expiry>>,
 }
 
-impl<W> PassInput<'_, W> {
+impl<'a, W> PassInput<'a, W> {
     fn moved(&self, entity: Entity) {
         self.movers.push(entity);
+    }
+
+    fn section_cache(&self, position: DVec3, held: bool) -> Option<SectionCache<'a, W>>
+    where
+        W: CollisionWorld,
+    {
+        if held {
+            return None;
+        }
+        let cache = SectionCache::cover(self.world, position);
+        loaded(&cache, position).then_some(cache)
+    }
+
+    fn stay(&self, entity: Entity, rest: Mut<'_, Rest>, wake: bool, external: bool) {
+        if wake {
+            awaken(rest);
+        }
+        if external {
+            self.moved(entity);
+        }
     }
 }
 
@@ -416,16 +436,8 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
     }
     let start = *body.state();
     let wake = written || reread || pass.stirred.wakes(TileKey::at(start.position));
-    let cache = (!held)
-        .then(|| SectionCache::cover(pass.world, start.position))
-        .filter(|cache| takes_step(cache, start.position, held));
-    let Some(cache) = cache else {
-        if wake {
-            awaken(rest.reborrow());
-        }
-        if external {
-            pass.moved(entity);
-        }
+    let Some(cache) = pass.section_cache(start.position, held) else {
+        pass.stay(entity, rest.reborrow(), wake, external);
         if id.is_some() {
             outcome
                 .map_unchanged(|outcome| &mut outcome.path)
@@ -526,7 +538,7 @@ fn advance<W: CollisionWorld, A: DerefMut<Target = Age>>(
         kernel,
         path,
     });
-    if let Some(expiry) = expire(at, age.get()) {
+    if let Some(expiry) = expire(at.entity, at.key, at.kind, age.get()) {
         pass.expired.push(expiry);
     }
 }
@@ -565,16 +577,8 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
     } = drifting;
     let start = *body.state();
     let wake = written || pass.stirred.wakes(TileKey::at(start.position));
-    let cache = (!held)
-        .then(|| SectionCache::cover(pass.world, start.position))
-        .filter(|cache| takes_step(cache, start.position, held));
-    let Some(cache) = cache else {
-        if wake {
-            awaken(rest.reborrow());
-        }
-        if external {
-            pass.moved(entity);
-        }
+    let Some(cache) = pass.section_cache(start.position, held) else {
+        pass.stay(entity, rest, wake, external);
         return;
     };
     let view = View::new(&cache, &NoBodies, pass.tables);
@@ -602,12 +606,7 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
         kernel,
         path,
     });
-    if kind.lifetime.is_some_and(|lifetime| age.get() >= lifetime) {
-        let expiry = Expiry {
-            entity,
-            key,
-            cause: ExpiryCause::Lifetime,
-        };
+    if let Some(expiry) = expire(entity, key, kind, age.get()) {
         pass.expired.push(expiry);
     }
     let body_after = *body.state();
@@ -797,11 +796,11 @@ fn removed(at: &Stepping<'_>) -> Option<Expiry> {
     })
 }
 
-fn expire(at: &Stepping<'_>, age: u32) -> Option<Expiry> {
-    let expires = at.kind.lifetime.is_some_and(|lifetime| age >= lifetime);
+fn expire(entity: Entity, key: EntityUuid, kind: &MotionRow, age: u32) -> Option<Expiry> {
+    let expires = kind.lifetime.is_some_and(|lifetime| age >= lifetime);
     expires.then_some(Expiry {
-        entity: at.entity,
-        key: at.key,
+        entity,
+        key,
         cause: ExpiryCause::Lifetime,
     })
 }
@@ -815,11 +814,14 @@ fn rotations(orientation: &OrientationState) -> [u32; 3] {
 }
 
 pub fn takes_step<W: CollisionWorld>(world: &W, position: DVec3, held: bool) -> bool {
-    !held
-        && !matches!(
-            world.section(SectionPos::from(block_at(position))),
-            SectionLookup::Unloaded
-        )
+    !held && loaded(world, position)
+}
+
+fn loaded<W: CollisionWorld>(world: &W, position: DVec3) -> bool {
+    !matches!(
+        world.section(SectionPos::from(block_at(position))),
+        SectionLookup::Unloaded
+    )
 }
 
 const WINDOW_SECTIONS: usize = 8;
