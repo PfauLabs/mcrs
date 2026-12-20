@@ -556,22 +556,49 @@ Confidence: high.
 
 ### LOGIN-CFG-002: Online mode
 
+- **Behavior:** a login is an owner login when all these conditions are true:
+  - the server is an integrated server;
+  - the name in `hello` is equal to the owner's name. The comparison ignores case;
+  - the connection is an in-process connection, or the client address is a loopback
+    address. A loopback address is as `loopback-operators.md`, section 0.1, defines it.
+    The check reads the client address after the PROXY protocol header, not the address of
+    the socket. So a proxy on the same machine does not make a remote client an owner login.
 - **Behavior:** the server uses online mode for a login when all these conditions
   are true:
   - the property `online-mode` is true (the default);
   - the connection is not an in-process connection;
-  - the name in `hello` is not equal to the owner's name. The comparison ignores
-    case.
+  - the login is not an owner login.
 - **Behavior:** in all other cases, the server uses offline mode.
 - **Behavior:** when proxy forwarding is on, the server never uses online mode
   (`proxy-forwarding.md`, FWD-CFG-002).
-- **Behavior:** when the name is equal to the owner's name, the server uses the
-  owner's profile. Otherwise, offline mode uses an offline profile (LOGIN-SEQ-001).
+- **Behavior:** an owner login uses the owner's profile. Otherwise, offline mode uses an
+  offline profile (LOGIN-SEQ-001).
   When proxy forwarding is on, the forwarded profile replaces both
   (`proxy-forwarding.md`, FWD-USE-001).
+- **Behavior:** a login from another address with the owner's name is not an owner login. It
+  goes through online mode as the login of each other name, and it gets its own profile.
+- **Behavior:** the server refuses a login when all these conditions are true:
+  - the server is an integrated server;
+  - the login uses offline mode, or the session server does not confirm the join, or the
+    session server is not available (LOGIN-ERR-005);
+  - the connection is not an in-process connection, and the client address is not a
+    loopback address;
+  - the offline id of the name from `hello` (LOGIN-SEQ-001) is equal to the id of the
+    owner's profile.
+- **Behavior:** the reason of this refusal is `multiplayer.disconnect.unverified_username`.
+  The server sends it in `login_disconnect` before LOGIN-SEQ-002, step 1.
+  - In offline mode, the frame is plain.
+  - After a failure of the session server, the frame is the frame of the row "the session
+    server does not confirm the join" of LOGIN-ERR-005: encrypted in 26.3, plain in 26.4. In
+    26.4 the server sends no `apply_options` for this login.
+- **Edge cases:** the id of the owner's profile can be equal to the offline id of the owner's
+  name. Then a login under the owner's exact name from another address gets that id in offline
+  mode, and the refusal applies. A name in other case gives another offline id, so the server
+  accepts it.
 
-Provenance: `source_suggested`, `documentation` for the property. Kind: semantic.
-Confidence: high.
+Provenance: `source_suggested`, `documentation` for the property, `design` for the loopback
+condition and the refusal. Kind: semantic, and deviation for the loopback condition and the
+refusal (LOGIN-CFG-DEV-001). Confidence: high.
 
 ### LOGIN-CFG-003: In-process connection
 
@@ -1010,11 +1037,21 @@ Provenance: `source_suggested`. Confidence: medium.
   `apply_options`.
 
 - **Behavior:** an integrated server does not reject the last two failures. It
-  continues with the offline profile of the name.
+  continues with the offline profile of the name from `hello` (LOGIN-SEQ-001).
+- **Behavior:** this applies to each login that reaches the call to the session server,
+  whatever its name and its client address. An owner login does not reach the call
+  (LOGIN-CFG-002), so this rule does not apply to it.
 - **Behavior:** in 26.4, the integrated server then sends `apply_options` as for a
   successful check.
+- **Behavior:** the integrated server does not continue when LOGIN-CFG-002 refuses the login.
+  The offline id of the name is then equal to the id of the owner's profile, and the client
+  address is not a loopback address.
+- **Behavior:** a dedicated server rejects the last two failures with the reasons of the
+  table.
 
-Provenance: `source_suggested`. Confidence: medium.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. The scope of the
+integrated server fallback has confidence high: the condition is that the server is an
+integrated server, not the name or the address of the client.
 
 ---
 
@@ -1417,7 +1454,9 @@ and record the request that arrives.
     (LOGIN-SEQ-006). In 26.3 it continues with LOGIN-SEQ-002;
   - not verified: the reason is `multiplayer.disconnect.unverified_username`;
   - unavailable: the reason is `multiplayer.disconnect.authservers_down`.
-- **Behavior:** an integrated server does not reject the last two classes (LOGIN-ERR-005).
+- **Behavior:** an integrated server does not reject the last two classes. This applies to
+  each login that calls the session server, and LOGIN-CFG-002 states the one exception
+  (LOGIN-ERR-005).
 
 Provenance: `source_suggested` for 26.4, `documentation` for 26.3, `design` for row 2. Reason for
 row 2: a cut or a dropped property changes what the player is, and `login_finished` cannot
@@ -1513,6 +1552,28 @@ log, a packet or a disconnect reason can reach other people. Kind: semantic. Con
 - **Test:** a stalled connection and a closed connection end as not completed, and no request
   repeats. A test of a slow body is not written.
 
+### LOGIN-CFG-DEV-001: Owner login only from the same machine
+
+- **Rule:** LOGIN-CFG-002.
+- **Reference:** an integrated server gives the owner's profile to each login whose name is
+  equal to the owner's name, with case ignored. The client address has no effect. The server
+  makes no key exchange and no call to the session server for that login. The reference
+  accepts each login with an offline profile, in offline mode and after the fallback of
+  LOGIN-ERR-005. It also accepts such a login when its id is equal to the id of the owner's
+  profile.
+- **Reason:** a world open to LAN accepts logins from other machines. A player on another
+  machine who sends the owner's name must not get the identity of the owner, the operator
+  entry of the owner or the owner rights of `difficulty.md`, DIFF-REQ-001 and DIFF-REQ-002.
+  A process on the same machine connects from a loopback address. The server trusts it as it
+  trusts the owner's client.
+- **Visible to the client:** yes. A client on another machine with the owner's name gets the
+  key exchange of online mode and its own profile. When its offline profile has the id of the
+  owner's profile, its disconnect screen shows the text of
+  `multiplayer.disconnect.unverified_username`.
+- **Bug reference:** none.
+- **Test:** a differential test does not compare a login under the owner's name from an
+  address that is not a loopback address.
+
 ### LOGIN-HS-DEV-001: Supported range in the version check
 
 - **Rule:** LOGIN-HS-003.
@@ -1532,9 +1593,6 @@ log, a packet or a disconnect reason can reach other people. Kind: semantic. Con
 - **LQ-02: Handshake decode errors in 26.3** (LOGIN-HS-001). It is not confirmed
   whether a 26.3 server sends any bytes before it closes the connection on an
   unknown intent. A 26.4 server sends none.
-- **LQ-03: Owner shortcut on a LAN world** (LOGIN-CFG-002). The name check ignores
-  case. It is not confirmed that a LAN guest with the owner's name in other case
-  gets the owner's profile without encryption.
 - **LQ-04: Text form of an IPv6 address in the has-joined request** (LOGIN-SES-005). It is not
   decided which text form of an IPv6 address the session server accepts in `ip`. The
   sources read for this document do not state it. An IPv4 address is four decimal numbers
