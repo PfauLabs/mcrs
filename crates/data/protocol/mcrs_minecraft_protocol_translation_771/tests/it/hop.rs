@@ -131,10 +131,10 @@ fn a_stack_of_the_new_disc_takes_the_disc_13_and_the_rare_rarity() {
     let mut twins = std::collections::BTreeMap::new();
     let mut disc = None;
     for id in 0..4096 {
-        if let Some(target) = run.hop.down.item.get(id) {
-            if twins.insert(target, id).is_some() {
-                disc = Some((id, target));
-            }
+        if let Some(target) = run.hop.down.item.get(id)
+            && twins.insert(target, id).is_some()
+        {
+            disc = Some((id, target));
         }
     }
     let (id, target) = disc.unwrap();
