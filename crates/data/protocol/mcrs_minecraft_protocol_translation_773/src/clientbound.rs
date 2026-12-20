@@ -3,6 +3,7 @@ use mcrs_minecraft_protocol_clientbound::head;
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, Remap, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::DownWalk;
 use mcrs_minecraft_protocol_translation_rules::command_tree;
 use mcrs_minecraft_protocol_translation_rules::map_sound;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks, award_stats_round_trip};
@@ -18,19 +19,18 @@ const MILLISECONDS_PER_TICK: i64 = 50;
 const TICKS_PER_SECOND: i32 = 20;
 
 pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    let session = &mut *c.session;
     let mut degraded = 0u64;
-    let mut stacks = Stacks::new(
-        &c.hop.down,
-        &session.writer_facts.get().holder_ids,
-        &mut session.counters.degraded,
-    );
-    c.out
-        .edit(&mut session.edits, target::EXPLODE, frame.body, |e| {
-            degraded = explosion(&mut stacks, e)?;
-            Ok(())
-        })?;
-    session.count_degraded(degraded);
+    let DownWalk {
+        mut stacks,
+        edits,
+        out,
+        ..
+    } = c.down_walk();
+    out.edit(edits, target::EXPLODE, frame.body, |e| {
+        degraded = explosion(&mut stacks, e)?;
+        Ok(())
+    })?;
+    c.session.count_degraded(degraded);
     Ok(Handled::Done)
 }
 
@@ -59,18 +59,18 @@ pub(crate) fn level_particles(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let session = &mut *c.session;
-    let mut stacks = Stacks::new(
-        &c.hop.down,
-        &session.writer_facts.get().holder_ids,
-        &mut session.counters.degraded,
-    );
+    let DownWalk {
+        mut stacks,
+        edits,
+        out,
+        ..
+    } = c.down_walk();
     map_level_particles(
         &mut stacks,
-        &mut session.edits,
+        edits,
         target::LEVEL_PARTICLES,
         frame.body,
-        &mut c.out,
+        out,
         |stacks, e| map_particle(stacks, e, stack::down),
     )
     .map(|()| Handled::Done)

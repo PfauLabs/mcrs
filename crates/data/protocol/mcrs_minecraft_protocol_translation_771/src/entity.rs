@@ -1,16 +1,14 @@
-use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_772, DataComponentType,
 };
-use mcrs_minecraft_item_shape::SHAPES_772;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as target;
+use mcrs_minecraft_protocol_field::ENTITY_DATA_772;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
-use mcrs_minecraft_protocol_field::{ENTITY_DATA_772, IdValue};
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::entity_value;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
+use mcrs_minecraft_protocol_translation_rules::{Walks, map_entity_value};
 
 use crate::body::HOVERS;
 use crate::particle::particle;
@@ -29,31 +27,20 @@ pub(crate) fn entity_data(
         &session.writer_facts.get().holder_ids,
         &mut degraded,
     );
-    let down = stacks.remaps();
     out.edit(&mut session.edits, target::SET_ENTITY_DATA, body, |e| {
         e.read::<VarInt>()?;
         while *e.read::<u8>()?.value() != METADATA_END {
             let serializer = e.read::<VarInt>()?.value().0;
-            let lost = entity_value(
+            let lost = map_entity_value(
+                &mut stacks,
                 e,
-                &ENTITY_DATA_772,
                 serializer,
+                &ENTITY_DATA_772,
+                DATA_COMPONENT_TYPE_772.id_u16(DataComponentType::Profile),
                 &HOVERS,
-                |e, value| match value {
-                    IdValue::Stack => stack::down(&mut stacks, e),
-                    IdValue::Profile => {
-                        let mut rest = e.rest();
-                        let profile = DATA_COMPONENT_TYPE_772
-                            .id_u16(DataComponentType::Profile)
-                            .ok_or(MALFORMED)?;
-                        SHAPES_772
-                            .check(ComponentType(profile), &mut rest, 0)
-                            .map_err(|_| MALFORMED)?;
-                        e.read_to(rest).map(drop)
-                    }
-                    IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
-                    IdValue::OptionalBlockState => e.map_optional_block_state(&down.block_state),
-                    IdValue::Particle => particle(&mut stacks, e),
+                Walks {
+                    stack: stack::down,
+                    particle,
                 },
             )?;
             stacks.count(lost);

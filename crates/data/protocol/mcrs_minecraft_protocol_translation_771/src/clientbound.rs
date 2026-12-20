@@ -1,6 +1,7 @@
 use mcrs_minecraft_protocol_clientbound::head;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::DownWalk;
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, Handled, Stacks, award_stats_merged, map_sound,
 };
@@ -8,17 +9,16 @@ use mcrs_minecraft_protocol_translation_rules::{
 use crate::particle;
 
 pub(crate) fn explode(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    let session = &mut *c.session;
-    let mut stacks = Stacks::new(
-        &c.hop.down,
-        &session.writer_facts.get().holder_ids,
-        &mut session.counters.degraded,
-    );
-    c.out
-        .edit(&mut session.edits, target::EXPLODE, frame.body, |e| {
-            explosion(&mut stacks, e)
-        })
-        .map(|()| Handled::Done)
+    let DownWalk {
+        mut stacks,
+        edits,
+        out,
+        ..
+    } = c.down_walk();
+    out.edit(edits, target::EXPLODE, frame.body, |e| {
+        explosion(&mut stacks, e)
+    })
+    .map(|()| Handled::Done)
 }
 
 fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
@@ -39,14 +39,13 @@ pub(crate) fn level_particles(
     c: &mut Ctx<'_, ()>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let session = &mut *c.session;
-    let mut stacks = Stacks::new(
-        &c.hop.down,
-        &session.writer_facts.get().holder_ids,
-        &mut session.counters.degraded,
-    );
-    particle::level_particles(&mut stacks, &mut session.edits, frame.body, &mut c.out)
-        .map(|()| Handled::Done)
+    let DownWalk {
+        mut stacks,
+        edits,
+        out,
+        ..
+    } = c.down_walk();
+    particle::level_particles(&mut stacks, edits, frame.body, out).map(|()| Handled::Done)
 }
 
 pub(crate) fn award_stats(

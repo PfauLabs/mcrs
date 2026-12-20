@@ -1,10 +1,13 @@
+use alloc::vec::Vec;
+
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol_layout::TableKey;
 use mcrs_minecraft_protocol_translation_core::{
-    Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState, TranslateError, drop_unmapped,
+    Edits, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState, TranslateError,
+    drop_unmapped,
 };
 
 use crate::item_packets::{item_packet, item_route};
@@ -17,6 +20,29 @@ pub struct Ctx<'c, S> {
     pub session: &'c mut SessionState,
     pub state: &'c mut S,
     pub out: Records<'c>,
+}
+
+pub struct DownWalk<'a, 'c> {
+    pub stacks: Stacks<'a>,
+    pub edits: &'a mut Edits,
+    pub scratch: &'a mut Vec<u8>,
+    pub out: &'a mut Records<'c>,
+}
+
+impl<'c, S> Ctx<'c, S> {
+    pub fn down_walk(&mut self) -> DownWalk<'_, 'c> {
+        let session = &mut *self.session;
+        DownWalk {
+            stacks: Stacks::new(
+                &self.hop.down,
+                &session.writer_facts.get().holder_ids,
+                &mut session.counters.degraded,
+            ),
+            edits: &mut session.edits,
+            scratch: &mut session.scratch,
+            out: &mut self.out,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -202,13 +228,12 @@ fn items<S>(
     let Some(route) = item_route(&ctx.hop.plans, frame.id)? else {
         return Ok(Handled::Pass);
     };
-    let session = &mut *ctx.session;
-    let mut stacks = Stacks::new(
-        &ctx.hop.down,
-        &session.writer_facts.get().holder_ids,
-        &mut session.counters.degraded,
-    );
-    let (edits, scratch) = (&mut session.edits, &mut session.scratch);
+    let DownWalk {
+        mut stacks,
+        edits,
+        scratch,
+        out,
+    } = ctx.down_walk();
     item_packet(
         hop.stacks,
         route,
@@ -216,7 +241,7 @@ fn items<S>(
         edits,
         scratch,
         frame.body,
-        &mut ctx.out,
+        out,
     )?;
     Ok(Handled::Done)
 }
@@ -243,15 +268,12 @@ fn leaves<S>(
     let Ok(target) = plan.map_or(Ok(frame.id), |plan| plan.renumber(frame.id)) else {
         return Ok(Handled::Pass);
     };
-    let session = &mut *ctx.session;
-    let stacks = Stacks::new(
-        &ctx.hop.down,
-        &session.writer_facts.get().holder_ids,
-        &mut session.counters.degraded,
-    );
-    let start = ctx.out.buf.len();
+    let DownWalk {
+        stacks, edits, out, ..
+    } = ctx.down_walk();
+    let start = out.buf.len();
     let mut degraded = None;
-    ctx.out.edit(&mut session.edits, target, frame.body, |e| {
+    out.edit(edits, target, frame.body, |e| {
         let count = walk(layouts, &packet.layout, hop.hovers, hop.stacks, stacks, e)?;
         if e.changed() {
             degraded = Some(count);
@@ -259,7 +281,7 @@ fn leaves<S>(
         Ok(())
     })?;
     let Some(degraded) = degraded else {
-        ctx.out.buf.truncate(start);
+        out.buf.truncate(start);
         return Ok(Handled::Pass);
     };
     ctx.session.count_degraded(degraded);

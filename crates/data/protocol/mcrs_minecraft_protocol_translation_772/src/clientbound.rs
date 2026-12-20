@@ -7,6 +7,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as t
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Frame, MALFORMED, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::DownWalk;
 use mcrs_minecraft_protocol_translation_rules::award_stats_round_trip;
 use mcrs_minecraft_protocol_translation_rules::command_tree;
 use mcrs_minecraft_protocol_translation_rules::map_sound;
@@ -17,16 +18,15 @@ use crate::npc::TEAM;
 use crate::state::{PlayerRotation, State};
 
 pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    let session = &mut *c.session;
-    let mut stacks = Stacks::new(
-        &c.hop.down,
-        &session.writer_facts.get().holder_ids,
-        &mut session.counters.degraded,
-    );
-    c.out
-        .edit(&mut session.edits, target::EXPLODE, frame.body, |e| {
-            explosion(&mut stacks, e)
-        })?;
+    let DownWalk {
+        mut stacks,
+        edits,
+        out,
+        ..
+    } = c.down_walk();
+    out.edit(edits, target::EXPLODE, frame.body, |e| {
+        explosion(&mut stacks, e)
+    })?;
     Ok(Handled::Done)
 }
 
@@ -66,13 +66,13 @@ pub(crate) fn level_particles_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let session = &mut *c.session;
-    let mut stacks = Stacks::new(
-        &c.hop.down,
-        &session.writer_facts.get().holder_ids,
-        &mut session.counters.degraded,
-    );
-    entity::level_particles(&mut stacks, &mut session.edits, frame.body, &mut c.out)?;
+    let DownWalk {
+        mut stacks,
+        edits,
+        out,
+        ..
+    } = c.down_walk();
+    entity::level_particles(&mut stacks, edits, frame.body, out)?;
     Ok(Handled::Done)
 }
 

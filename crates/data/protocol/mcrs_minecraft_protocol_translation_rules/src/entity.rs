@@ -1,4 +1,5 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt::WireNbt;
@@ -9,6 +10,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, MALFORMED, Records, Remaps, SessionState, TranslateError,
 };
 
+use crate::stack::{StackWalk, Stacks};
 use crate::text::Hovers;
 
 pub fn add_entity(
@@ -60,7 +62,40 @@ pub fn entity_type(
         .ok_or(TranslateError::Internal)
 }
 
-pub fn entity_value<'a>(
+#[derive(Clone, Copy)]
+pub struct Walks {
+    pub stack: StackWalk,
+    pub particle: StackWalk,
+}
+
+pub fn map_entity_value<'a>(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'a, '_>,
+    serializer: i32,
+    table: &EntityDataTable,
+    profile: Option<u16>,
+    hovers: &Hovers,
+    walks: Walks,
+) -> Result<u64, TranslateError> {
+    let down = stacks.remaps();
+    entity_value(e, table, serializer, hovers, |e, value| match value {
+        IdValue::Stack => (walks.stack)(stacks, e),
+        IdValue::Profile => {
+            let mut rest = e.rest();
+            let profile = profile.ok_or(MALFORMED)?;
+            down.from
+                .stacks
+                .check(ComponentType(profile), &mut rest, 0)
+                .map_err(|_| MALFORMED)?;
+            e.read_to(rest).map(drop)
+        }
+        IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
+        IdValue::OptionalBlockState => e.map_optional_block_state(&down.block_state),
+        IdValue::Particle => (walks.particle)(stacks, e),
+    })
+}
+
+fn entity_value<'a>(
     e: &mut Editor<'a, '_>,
     table: &EntityDataTable,
     serializer: i32,

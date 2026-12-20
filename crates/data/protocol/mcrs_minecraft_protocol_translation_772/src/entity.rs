@@ -9,19 +9,17 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
 };
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::{ENTITY_TYPE_773, EntityType};
-use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_shape::SHAPES_773;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_field::LpVec3;
-use mcrs_minecraft_protocol_field::{ENTITY_DATA_772, ENTITY_DATA_773, EntityDataKind, IdValue};
+use mcrs_minecraft_protocol_field::{ENTITY_DATA_772, ENTITY_DATA_773, EntityDataKind};
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
-    entity_type, entity_value, map_level_particles, map_particle_with, particle_options,
+    Walks, entity_type, map_entity_value, map_level_particles, map_particle_with, particle_options,
 };
 
 use crate::profile;
@@ -319,27 +317,16 @@ fn mapped_value(
     e: &mut Editor<'_, '_>,
     serializer: i32,
 ) -> Result<u64, TranslateError> {
-    let down = stacks.remaps();
-    entity_value(
+    map_entity_value(
+        stacks,
         e,
-        &ENTITY_DATA_773,
         serializer,
+        &ENTITY_DATA_773,
+        DATA_COMPONENT_TYPE_773.id_u16(DataComponentType::Profile),
         &HOVERS,
-        |e, value| match value {
-            IdValue::Stack => stack::down(stacks, e),
-            IdValue::Profile => {
-                let mut rest = e.rest();
-                let profile = DATA_COMPONENT_TYPE_773
-                    .id_u16(DataComponentType::Profile)
-                    .ok_or(MALFORMED)?;
-                SHAPES_773
-                    .check(ComponentType(profile), &mut rest, 0)
-                    .map_err(|_| MALFORMED)?;
-                e.read_to(rest).map(drop)
-            }
-            IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
-            IdValue::OptionalBlockState => e.map_optional_block_state(&down.block_state),
-            IdValue::Particle => particle(stacks, e),
+        Walks {
+            stack: stack::down,
+            particle,
         },
     )
 }

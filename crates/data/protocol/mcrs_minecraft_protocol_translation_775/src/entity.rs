@@ -1,16 +1,14 @@
-use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_shape::SHAPES_776;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as target;
+use mcrs_minecraft_protocol_field::ENTITY_DATA_776;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::entity_data_index::{
     CUBE_REMOVED_776, CUBE_SIZE_775, CUBE_SIZE_776,
 };
-use mcrs_minecraft_protocol_field::{ENTITY_DATA_776, IdValue};
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
-use mcrs_minecraft_protocol_translation_rules::{entity_type, entity_value};
+use mcrs_minecraft_protocol_translation_rules::{Walks, entity_type, map_entity_value};
 
 use crate::body::HOVERS;
 use crate::particle::particle;
@@ -44,53 +42,42 @@ pub(crate) fn entity_data(
         &session.writer_facts.get().holder_ids,
         &mut degraded,
     );
-    let down = stacks.remaps();
     let start = out.buf.len();
     let mut seen = 0usize;
     let mut kept = 0usize;
     out.edit(&mut session.edits, target::SET_ENTITY_DATA, body, |e| {
         e.read::<VarInt>()?;
         loop {
-            let entry =
-                e.span(|e| {
-                    let index_field = e.read::<u8>()?;
-                    let index = *index_field.value();
-                    if index == METADATA_END {
-                        return Ok(None);
-                    }
-                    if kind.is_none() && index >= CUBE_SIZE_775 {
-                        untyped_high = true;
-                        return Ok(None);
-                    }
-                    seen = seen.saturating_add(1);
-                    if cube && index == CUBE_SIZE_776 {
-                        e.replace(&index_field, &CUBE_SIZE_775)?;
-                    }
-                    let serializer = e.read::<VarInt>()?.value().0;
-                    let lost =
-                        entity_value(e, &ENTITY_DATA_776, serializer, &HOVERS, |e, value| {
-                            match value {
-                                IdValue::Stack => stack::down(&mut stacks, e),
-                                IdValue::Profile => {
-                                    let mut rest = e.rest();
-                                    let profile = DATA_COMPONENT_TYPE_776
-                                        .id_u16(DataComponentType::Profile)
-                                        .ok_or(MALFORMED)?;
-                                    SHAPES_776
-                                        .check(ComponentType(profile), &mut rest, 0)
-                                        .map_err(|_| MALFORMED)?;
-                                    e.read_to(rest).map(drop)
-                                }
-                                IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
-                                IdValue::OptionalBlockState => {
-                                    e.map_optional_block_state(&down.block_state)
-                                }
-                                IdValue::Particle => particle(&mut stacks, e),
-                            }
-                        })?;
-                    stacks.count(lost);
-                    Ok(Some(index))
-                })?;
+            let entry = e.span(|e| {
+                let index_field = e.read::<u8>()?;
+                let index = *index_field.value();
+                if index == METADATA_END {
+                    return Ok(None);
+                }
+                if kind.is_none() && index >= CUBE_SIZE_775 {
+                    untyped_high = true;
+                    return Ok(None);
+                }
+                seen = seen.saturating_add(1);
+                if cube && index == CUBE_SIZE_776 {
+                    e.replace(&index_field, &CUBE_SIZE_775)?;
+                }
+                let serializer = e.read::<VarInt>()?.value().0;
+                let lost = map_entity_value(
+                    &mut stacks,
+                    e,
+                    serializer,
+                    &ENTITY_DATA_776,
+                    DATA_COMPONENT_TYPE_776.id_u16(DataComponentType::Profile),
+                    &HOVERS,
+                    Walks {
+                        stack: stack::down,
+                        particle,
+                    },
+                )?;
+                stacks.count(lost);
+                Ok(Some(index))
+            })?;
             let Some(index) = *entry.value() else {
                 return Ok(());
             };

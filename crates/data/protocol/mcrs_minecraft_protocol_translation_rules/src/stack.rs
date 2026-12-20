@@ -657,7 +657,7 @@ pub enum AdvancementPosition {
     KeptAfterRequirements,
 }
 
-pub(crate) type StackWalk = fn(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>;
+pub type StackWalk = fn(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>;
 
 pub(crate) type RequiredWalk =
     fn(&mut Stacks<'_>, &mut Editor<'_, '_>, &mut Vec<u8>) -> Result<(), TranslateError>;
