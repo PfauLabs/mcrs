@@ -25,7 +25,6 @@ use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
-use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
@@ -115,7 +114,7 @@ pub(crate) fn spawn_mob_entities(
         if let Some(instances) = instances {
             spawn_attributes(spawned.reborrow(), instances);
         }
-        spawned.insert((MotionId(id), Age::new(0)));
+        spawned.insert(MotionId(id));
         spawn_server_body(spawned.reborrow(), key, request.kind.entity_type, start);
         spawned.insert(mob);
         let entity = spawned.id();

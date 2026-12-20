@@ -48,7 +48,6 @@ use mcrs_minecraft_entity_attribute::ModifierKind;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::OrientationState;
@@ -276,7 +275,7 @@ impl TestScene {
         if let Some(bases) = kind.attribute_bases() {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
-        spawned.insert((MotionId(id), Age::new(0)));
+        spawned.insert(MotionId(id));
         spawn_server_body(spawned.reborrow(), key, entity_type, start);
         spawned.insert(mob);
         let entity = spawned.id();
