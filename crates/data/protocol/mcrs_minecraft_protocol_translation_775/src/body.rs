@@ -7,11 +7,11 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
-    ComponentDefaults, HoverItem, Hovers, ObjectContent, apply_block_rules, child_mut, direct_sound,
+    HoverItem, Hovers, ObjectContent, apply_block_rules, child_mut, direct_sound,
 };
 use mcrs_minecraft_protocol_translation_rules::{source_only_sound, substitute_key};
 
-use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
 use mcrs_minecraft_attribute_key::attribute_keys::{ATTRIBUTE_775, ATTRIBUTE_776};
 use mcrs_minecraft_block_key::block_entity_type_keys::{
     BLOCK_ENTITY_TYPE_775, BLOCK_ENTITY_TYPE_776,
@@ -19,6 +19,7 @@ use mcrs_minecraft_block_key::block_entity_type_keys::{
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_775, DATA_COMPONENT_TYPE_776,
 };
+use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_775;
 use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::{
     ENTITY_SUB_PREDICATE_TYPE_776, EntitySubPredicateType,
 };
@@ -163,10 +164,8 @@ fn hover_item(_: &Hovers, item: &mut NbtCompound) -> HoverItem {
 }
 
 fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
-    components_down(components, |key| {
-        ComponentDefaults::counted(&HOVER_DEFAULTS, item, key)
-    })
-    .saturating_add(compound_keys(components))
+    components_down(components, |key| COMPONENT_DEFAULTS_775.counted(item, key))
+        .saturating_add(compound_keys(components))
 }
 
 fn components_down(components: &mut NbtCompound, counted: impl Fn(&str) -> bool) -> u64 {

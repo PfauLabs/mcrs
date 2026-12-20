@@ -14,6 +14,8 @@ pub enum TranslationError {
     },
     #[error("{0}")]
     Invalid(String),
+    #[error(transparent)]
+    Keys(#[from] mcrs_minecraft_keys_generator::KeysError),
 }
 
 impl TranslationError {

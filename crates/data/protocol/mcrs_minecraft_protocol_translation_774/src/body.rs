@@ -7,19 +7,20 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
-    ComponentDefaults, HoverItem, Hovers, ObjectContent, apply_block_rules, child_mut, direct_sound,
+    HoverItem, Hovers, ObjectContent, apply_block_rules, child_mut, direct_sound,
 };
 use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_sound, substitute_key};
 
 use crate::data::SOURCE_ONLY_ATTRIBUTES;
 use crate::data::SOURCE_ONLY_TEST_ENVIRONMENTS;
-use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::{
     DATA_COMPONENT_PREDICATE_TYPE_774, DATA_COMPONENT_PREDICATE_TYPE_775,
 };
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_774, DATA_COMPONENT_TYPE_775,
 };
+use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_774;
 
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &KEY_SUBSTITUTES,
@@ -318,7 +319,7 @@ fn components_down(item: &str, components: &mut NbtCompound) -> u64 {
             Some(removed) => !source_only_component(removed),
             None => !source_only_component(key) && !entry_list(key, value),
         };
-        if !kept && ComponentDefaults::counted(&HOVER_DEFAULTS, item, key) {
+        if !kept && COMPONENT_DEFAULTS_774.counted(item, key) {
             dropped = dropped.saturating_add(1);
         }
         kept

@@ -122,3 +122,10 @@ pub(crate) fn variant(constant: &str) -> String {
         })
         .collect()
 }
+
+pub fn key_variants(registry: &str, keys: &[String]) -> Result<Vec<String>, KeysError> {
+    Ok(constants(registry, keys.iter().map(String::as_str), &[])?
+        .into_iter()
+        .map(|(constant, _)| variant(&constant))
+        .collect())
+}

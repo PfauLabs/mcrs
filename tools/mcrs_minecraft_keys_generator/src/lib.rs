@@ -12,6 +12,7 @@ mod shape_file;
 mod shapes_file;
 mod target;
 
+pub use constant_name::key_variants;
 pub use crate_dirs::CrateDirs;
 pub use error::KeysError;
 pub use item_shapes::{

@@ -313,7 +313,69 @@ struct DefaultRules {
 }
 
 const DEFAULT_MASK_BITS: usize = 128;
-const STACK_CRATE: &str = "mcrs_minecraft_protocol_translation_rules";
+const ITEM_TABLE_CRATE: &str = "crates/data/item/mcrs_minecraft_item_table";
+const ITEM_KEY_TYPE: &str = "Item";
+const COMPONENT_KEY_TYPE: &str = "DataComponentType";
+
+struct NativeKeys<'a> {
+    kind: &'static str,
+    index: HashMap<&'a str, usize>,
+    variants: Vec<String>,
+    renames: &'a BTreeMap<String, String>,
+}
+
+impl<'a> NativeKeys<'a> {
+    fn new(
+        native: &'a Schema,
+        registry: &str,
+        kind: &'static str,
+        renames: &'a BTreeMap<String, String>,
+    ) -> Result<Self> {
+        let keys = registry_keys(native, registry)?;
+        let variants = mcrs_minecraft_keys_generator::key_variants(registry, keys)?;
+        Ok(Self {
+            kind,
+            index: key_index(keys),
+            variants,
+            renames,
+        })
+    }
+
+    fn pick(&self, key: &str) -> Result<(usize, String)> {
+        let mut key = key;
+        while !self.index.contains_key(key) {
+            let Some(newer) = self.renames.get(key) else {
+                break;
+            };
+            key = newer;
+        }
+        let at = *self
+            .index
+            .get(key)
+            .ok_or_else(|| invalid(format!("{key}: not a native {} key", self.kind)))?;
+        let variant = self
+            .variants
+            .get(at)
+            .ok_or_else(|| invalid(format!("{key}: no variant")))?;
+        Ok((at, format!("{}::{variant}", self.kind)))
+    }
+
+    fn list(&self, keys: &[&str]) -> Result<String> {
+        let mut picked = keys
+            .iter()
+            .map(|key| self.pick(key))
+            .collect::<Result<Vec<_>>>()?;
+        picked.sort_unstable();
+        let names: Vec<String> = picked.into_iter().map(|(_, name)| name).collect();
+        Ok(format!("&[{}]", names.join(", ")))
+    }
+}
+
+struct NativeTables<'a> {
+    protocol: i32,
+    items: NativeKeys<'a>,
+    components: NativeKeys<'a>,
+}
 
 type ItemDefaults = BTreeMap<String, BTreeMap<String, Box<RawValue>>>;
 
@@ -403,7 +465,12 @@ fn registry_keys<'a>(schema: &'a Schema, registry: &str) -> Result<&'a Vec<Strin
         .ok_or_else(|| invalid(format!("{}: no {registry}", schema.protocol)))
 }
 
-fn default_patches(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
+fn default_patches(
+    translation: &Path,
+    native: &NativeTables<'_>,
+    older: &Schema,
+    newer: &Schema,
+) -> Result<String> {
     let rules_path = translation.join(format!(
         "manifest/defaults/{}-{}.json",
         older.protocol, newer.protocol
@@ -440,9 +507,8 @@ fn default_patches(translation: &Path, older: &Schema, newer: &Schema) -> Result
             compared.push((id, new, old));
         }
     }
-    let mut rows = String::new();
-    let mut len = 0usize;
-    for (item, key) in new_items.iter().enumerate() {
+    let mut rows: Vec<(usize, usize, String)> = Vec::new();
+    for key in new_items {
         if rules.substitutes_only && item_index.contains_key(key.as_str()) {
             continue;
         }
@@ -480,27 +546,47 @@ fn default_patches(translation: &Path, older: &Schema, newer: &Schema) -> Result
                     )));
                 }
             };
-            writeln!(
-                rows,
-                "DefaultPatch {{ item: {item}, component: {component}, value: {value} }},"
-            )
-            .map_err(invalid)?;
-            len = len.saturating_add(1);
+            if old_type != new_type {
+                return Err(invalid(format!(
+                    "{key}: {old_type} is {new_type} in the native tables"
+                )));
+            }
+            let (item_at, item_name) = native.items.pick(key)?;
+            let (_, component_name) = native.components.pick(new_type)?;
+            rows.push((
+                item_at,
+                component,
+                format!(
+                    "DefaultPatch {{ item: {item_name}, component: {component_name}, value: {value} }},"
+                ),
+            ));
         }
     }
+    rows.sort_unstable();
+    let len = rows.len();
+    let rows: String = rows.into_iter().map(|(_, _, row)| row + "\n").collect();
     Ok(format!(
-        "use {STACK_CRATE}::{{DefaultPatch, DefaultValue}};\n\
-         pub(crate) static DEFAULT_PATCHES: [DefaultPatch; {len}] = [\n{rows}];\n"
+        "static PATCH_ROWS_{p}: [DefaultPatch; {len}] = [\n{rows}];\n\
+         pub static DEFAULT_PATCHES_{p}: DefaultPatches = DefaultPatches {{\n\
+         rows: &PATCH_ROWS_{p},\n\
+         items: &ITEM_{n},\n\
+         components: &DATA_COMPONENT_TYPE_{p},\n}};\n",
+        p = older.protocol,
+        n = newer.protocol
     ))
 }
 
-fn hover_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
+fn hover_defaults(
+    translation: &Path,
+    native: &NativeTables<'_>,
+    older: &Schema,
+    newer: &Schema,
+) -> Result<String> {
     let defaults: ItemDefaults =
         read_json(&translation.join(format!("{}/item_defaults.json", newer.protocol)))?;
     let items = registry_keys(newer, ITEM)?;
     let known = registry_keys(older, DATA_COMPONENT_TYPE)?;
-    let mut rows = String::new();
-    let mut len = 0usize;
+    let mut rows: Vec<(usize, String)> = Vec::new();
     for component in registry_keys(newer, DATA_COMPONENT_TYPE)? {
         if known.contains(component) {
             continue;
@@ -514,75 +600,49 @@ fn hover_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Result<
                 listed.push(item);
             }
         }
-        listed.sort_unstable();
         let set = if listed.len() == items.len() {
             "DefaultItems::Every".to_owned()
         } else {
-            format!("DefaultItems::Listed(&{listed:?})")
+            format!("DefaultItems::Listed({})", native.items.list(&listed)?)
         };
-        writeln!(
-            rows,
-            "ComponentDefaults {{ component: {component:?}, items: {set} }},"
-        )
-        .map_err(invalid)?;
-        len = len.saturating_add(1);
+        let (at, name) = native.components.pick(component)?;
+        rows.push((
+            at,
+            format!("ComponentDefaults {{ component: {name}, items: {set} }},"),
+        ));
     }
-    if len == 0 {
+    if rows.is_empty() {
         return Ok(String::new());
     }
+    rows.sort_unstable();
+    let len = rows.len();
+    let rows: String = rows.into_iter().map(|(_, row)| row + "\n").collect();
+    let (items, components, renamed) = if newer.protocol == native.protocol {
+        ("None".to_owned(), "None".to_owned(), "&[]".to_owned())
+    } else {
+        let mut renamed = String::new();
+        for name in registry_keys(newer, DATA_COMPONENT_TYPE)? {
+            if native.components.renames.contains_key(name.as_str()) {
+                let (_, key) = native.components.pick(name)?;
+                write!(renamed, "({name:?}, {key}), ")
+                    .map_err(|error| invalid(error.to_string()))?;
+            }
+        }
+        (
+            format!("Some(&ITEM_{})", newer.protocol),
+            format!("Some(&DATA_COMPONENT_TYPE_{})", newer.protocol),
+            format!("&[{renamed}]"),
+        )
+    };
     Ok(format!(
-        "use mcrs_minecraft_protocol_translation_rules::{{ComponentDefaults, DefaultItems}};\n\
-         pub(crate) static HOVER_DEFAULTS: [ComponentDefaults; {len}] = [\n{rows}];\n"
+        "static DEFAULT_ROWS_{p}: [ComponentDefaults; {len}] = [\n{rows}];\n\
+         pub static COMPONENT_DEFAULTS_{p}: DefaultHistory = DefaultHistory {{\n\
+         rows: &DEFAULT_ROWS_{p},\nitems: {items},\ncomponents: {components},\nrenamed: {renamed},\n}};\n",
+        p = older.protocol
     ))
 }
 
 const SOURCE_ONLY_ENTITY_BLOCK_HOPS: [i32; 1] = [775];
-
-const REMOVED_DEFAULT_HOPS: [i32; 3] = [773, 774, 776];
-
-fn removed_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
-    let defaults: ItemDefaults =
-        read_json(&translation.join(format!("{}/item_defaults.json", newer.protocol)))?;
-    let items = registry_keys(newer, ITEM)?;
-    let known = registry_keys(older, DATA_COMPONENT_TYPE)?;
-    let mut rows = String::new();
-    let mut len = 0usize;
-    for (component, key) in registry_keys(newer, DATA_COMPONENT_TYPE)?
-        .iter()
-        .enumerate()
-    {
-        if known.contains(key) {
-            continue;
-        }
-        let mut listed: Vec<usize> = Vec::new();
-        for (item, item_key) in items.iter().enumerate() {
-            let item_defaults = defaults
-                .get(item_key)
-                .ok_or_else(|| invalid(format!("{item_key}: no default components")))?;
-            if item_defaults.contains_key(key) {
-                listed.push(item);
-            }
-        }
-        if listed.is_empty() {
-            continue;
-        }
-        let set = if listed.len() == items.len() {
-            "RemovedItems::Every".to_owned()
-        } else {
-            format!("RemovedItems::Listed(&{listed:?})")
-        };
-        writeln!(
-            rows,
-            "RemovedDefault {{ component: {component}, items: {set} }},"
-        )
-        .map_err(invalid)?;
-        len = len.saturating_add(1);
-    }
-    Ok(format!(
-        "use {STACK_CRATE}::{{RemovedDefault, RemovedItems}};\n\
-         pub(crate) static REMOVED_DEFAULTS: [RemovedDefault; {len}] = [\n{rows}];\n"
-    ))
-}
 
 struct SourceOnlyList {
     hop: i32,
@@ -670,13 +730,78 @@ fn hop_tables(translation: &Path, older: &Schema, newer: &Schema) -> Result<Stri
     if SOURCE_ONLY_ENTITY_BLOCK_HOPS.contains(&older.protocol) {
         source.push_str(&source_only_entity_blocks(older, newer)?);
     }
-    source.push_str(&default_patches(translation, older, newer)?);
-    source.push_str(&hover_defaults(translation, older, newer)?);
-    if REMOVED_DEFAULT_HOPS.contains(&older.protocol) {
-        source.push_str(&removed_defaults(translation, older, newer)?);
-    }
     source.push_str(&source_only_lists(older, newer)?);
     Ok(source)
+}
+
+const DEFAULT_HISTORY_IMPORTS: &str = "use crate::{\n\
+     ComponentDefaults, DefaultHistory, DefaultItems, DefaultPatch, DefaultPatches, DefaultValue,\n\
+     };\n";
+
+fn component_renames(translation: &Path) -> Result<BTreeMap<String, String>> {
+    let directory = translation.join("manifest/defaults");
+    let mut renames = BTreeMap::new();
+    for entry in
+        fs::read_dir(&directory).map_err(|source| TranslationError::io(&directory, source))?
+    {
+        let path = entry
+            .map_err(|source| TranslationError::io(&directory, source))?
+            .path();
+        let rules: DefaultRules = read_json(&path)?;
+        for (newer, older) in rules.renamed {
+            renames.insert(older, newer);
+        }
+    }
+    Ok(renames)
+}
+
+fn item_default_history(
+    root: &Path,
+    translation: &Path,
+    schemas: &[Schema],
+    native: &Schema,
+) -> Result<String> {
+    let renames = component_renames(translation)?;
+    let tables = NativeTables {
+        protocol: native.protocol,
+        items: NativeKeys::new(native, ITEM, ITEM_KEY_TYPE, &renames)?,
+        components: NativeKeys::new(native, DATA_COMPONENT_TYPE, COMPONENT_KEY_TYPE, &renames)?,
+    };
+    let mut body = String::new();
+    let mut protocols = Vec::new();
+    for pair in schemas.windows(2) {
+        let [older, newer] = pair else {
+            continue;
+        };
+        if hop_crate(root, older).is_none() {
+            continue;
+        }
+        body.push_str(&default_patches(translation, &tables, older, newer)?);
+        body.push_str(&hover_defaults(translation, &tables, older, newer)?);
+        protocols.push(older.protocol);
+        protocols.push(newer.protocol);
+    }
+    let mut out = String::from(DEFAULT_HISTORY_IMPORTS);
+    protocols.sort_unstable();
+    protocols.dedup();
+    let used = |prefix: &str| -> Vec<String> {
+        protocols
+            .iter()
+            .map(|protocol| format!("{prefix}_{protocol}"))
+            .filter(|name| body.contains(&format!("&{name}")))
+            .collect()
+    };
+    let components = used("DATA_COMPONENT_TYPE");
+    let items = used("ITEM");
+    let _ = writeln!(
+        out,
+        "use mcrs_minecraft_item_component_key::data_component_type_keys::{{{}, DataComponentType}};\n\
+         use mcrs_minecraft_item_key::item_keys::{{{}, Item}};",
+        components.join(", "),
+        items.join(", ")
+    );
+    out.push_str(&body);
+    Ok(out)
 }
 
 fn hop_crate(root: &Path, older: &Schema) -> Option<String> {
@@ -871,6 +996,15 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
             bytes: out.blob,
         },
     ];
+    outputs.push(Output {
+        path: format!("{ITEM_TABLE_CRATE}/generated/default_history.rs"),
+        bytes: rustfmt(&item_default_history(
+            root,
+            &translation,
+            &schemas,
+            native_schema,
+        )?)?,
+    });
     outputs.extend(hop_outputs(root, &translation, &schemas)?);
     Ok(outputs)
 }

@@ -466,10 +466,5 @@ pub(crate) static BLOCK_RULES: [BlockRule; 3] = [
         mapped: &[],
     },
 ];
-use mcrs_minecraft_protocol_translation_rules::{ComponentDefaults, DefaultItems};
-pub(crate) static HOVER_DEFAULTS: [ComponentDefaults; 1] = [ComponentDefaults {
-    component: "minecraft:dispense_behavior",
-    items: DefaultItems::Every,
-}];
 pub(crate) const SOURCE_ONLY_COMPONENTS: [&str; 1] = ["minecraft:dispense_behavior"];
 pub(crate) const SOURCE_ONLY_ATTRIBUTES: [&str; 1] = ["minecraft:visual/has_sky_occluder"];

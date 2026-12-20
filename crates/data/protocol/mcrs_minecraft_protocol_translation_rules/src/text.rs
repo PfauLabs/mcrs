@@ -27,43 +27,12 @@ const SIGNATURE_BYTES: usize = 256;
 const FILTER_PARTIAL: i32 = 2;
 const ENTITY_TYPE: &str = "minecraft:entity_type";
 const NAMESPACE: &str = "minecraft:";
-const REMOVED: char = '!';
 const CHAT_DECORATIONS: usize = 2;
 
 pub struct KeySubstitute {
     pub key: &'static str,
     pub registry: &'static str,
     pub substitute: &'static str,
-}
-
-pub struct ComponentDefaults {
-    pub component: &'static str,
-    pub items: DefaultItems,
-}
-
-#[derive(Clone, Copy)]
-pub enum DefaultItems {
-    Every,
-    Listed(&'static [&'static str]),
-}
-
-impl ComponentDefaults {
-    #[must_use]
-    pub fn counted(table: &[Self], item: &str, key: &str) -> bool {
-        let Some(removed) = key.strip_prefix(REMOVED) else {
-            return true;
-        };
-        let item = bare(item);
-        table
-            .iter()
-            .find(|row| bare(row.component) == bare(removed))
-            .is_some_and(|row| match row.items {
-                DefaultItems::Every => true,
-                DefaultItems::Listed(items) => items
-                    .binary_search_by(|listed| bare(listed).cmp(item))
-                    .is_ok(),
-            })
-    }
 }
 
 impl KeySubstitute {

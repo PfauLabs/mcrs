@@ -1,7 +1,5 @@
 use crate::block_entity;
 use crate::body;
-use crate::data::DEFAULT_PATCHES;
-use crate::data::REMOVED_DEFAULTS;
 use alloc::vec::Vec;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::{
@@ -30,6 +28,8 @@ use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_item_stack_wire::scan_wire;
+use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_776;
+use mcrs_minecraft_item_table::DEFAULT_PATCHES_776;
 use mcrs_minecraft_nbt::COMPOUND_ID;
 use mcrs_minecraft_nbt::END_ID;
 use mcrs_minecraft_nbt::LIST_ID;
@@ -47,7 +47,6 @@ use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as older;
 use mcrs_minecraft_protocol_translation_rules::AdvancementPosition;
-use mcrs_minecraft_protocol_translation_rules::DefaultPatch;
 use mcrs_minecraft_protocol_translation_rules::StackForm;
 use mcrs_minecraft_protocol_translation_rules::StackRules;
 use mcrs_minecraft_protocol_translation_rules::StackSplice;
@@ -228,7 +227,7 @@ fn required(
 ) -> Result<(), TranslateError> {
     splice_required(
         stacks,
-        &DEFAULT_PATCHES,
+        Some(&DEFAULT_PATCHES_776),
         &SHAPES_777,
         editor,
         scratch,
@@ -248,9 +247,9 @@ fn walk(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    let table: &'static [DefaultPatch] = match hop {
-        Direction::Down => &DEFAULT_PATCHES,
-        Direction::Up => &[],
+    let table = match hop {
+        Direction::Down => Some(&DEFAULT_PATCHES_776),
+        Direction::Up => None,
     };
     let mut rest = editor.rest();
     let mut core = StackSplice::new(stacks, table, editor, rest);
@@ -788,9 +787,9 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
         let counted = match (kind, self.hop) {
-            (Cut::Removal(ComponentType(component)), Direction::Down) => {
-                self.core.has_default(&REMOVED_DEFAULTS, component)
-            }
+            (Cut::Removal(ComponentType(component)), Direction::Down) => self
+                .core
+                .has_default(&COMPONENT_DEFAULTS_776, u32::from(component)),
             _ => true,
         };
         if counted {

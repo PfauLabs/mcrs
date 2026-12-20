@@ -473,58 +473,6 @@ pub(crate) static BLOCK_RULES: [BlockRule; 1] = [BlockRule {
         ],
     }],
 }];
-use mcrs_minecraft_protocol_translation_rules::{ComponentDefaults, DefaultItems};
-pub(crate) static HOVER_DEFAULTS: [ComponentDefaults; 6] = [
-    ComponentDefaults {
-        component: "minecraft:additional_trade_cost",
-        items: DefaultItems::Listed(&[]),
-    },
-    ComponentDefaults {
-        component: "minecraft:dye",
-        items: DefaultItems::Listed(&[
-            "minecraft:black_dye",
-            "minecraft:blue_dye",
-            "minecraft:brown_dye",
-            "minecraft:cyan_dye",
-            "minecraft:gray_dye",
-            "minecraft:green_dye",
-            "minecraft:light_blue_dye",
-            "minecraft:light_gray_dye",
-            "minecraft:lime_dye",
-            "minecraft:magenta_dye",
-            "minecraft:orange_dye",
-            "minecraft:pink_dye",
-            "minecraft:purple_dye",
-            "minecraft:red_dye",
-            "minecraft:white_dye",
-            "minecraft:yellow_dye",
-        ]),
-    },
-    ComponentDefaults {
-        component: "minecraft:pig/sound_variant",
-        items: DefaultItems::Listed(&[]),
-    },
-    ComponentDefaults {
-        component: "minecraft:cow/sound_variant",
-        items: DefaultItems::Listed(&[]),
-    },
-    ComponentDefaults {
-        component: "minecraft:chicken/sound_variant",
-        items: DefaultItems::Listed(&[]),
-    },
-    ComponentDefaults {
-        component: "minecraft:cat/sound_variant",
-        items: DefaultItems::Listed(&[]),
-    },
-];
-use mcrs_minecraft_protocol_translation_rules::{RemovedDefault, RemovedItems};
-pub(crate) static REMOVED_DEFAULTS: [RemovedDefault; 1] = [RemovedDefault {
-    component: 43,
-    items: RemovedItems::Listed(&[
-        1067, 1068, 1069, 1070, 1071, 1072, 1073, 1074, 1075, 1076, 1077, 1078, 1079, 1080, 1081,
-        1082,
-    ]),
-}];
 pub(crate) const SOURCE_ONLY_ATTRIBUTES: [&str; 3] = [
     "minecraft:visual/ambient_light_color",
     "minecraft:visual/block_light_tint",

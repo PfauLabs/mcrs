@@ -6,16 +6,16 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
-    ComponentDefaults, HoverItem, Hovers, KeySubstitute, ObjectContent, apply_block_rules,
-    child_mut, direct_sound,
+    HoverItem, Hovers, KeySubstitute, ObjectContent, apply_block_rules, child_mut, direct_sound,
 };
 use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_sound};
 
 use crate::data::SOURCE_ONLY_ATTRIBUTES;
-use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_776, DATA_COMPONENT_TYPE_777,
 };
+use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_776;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 
 pub(crate) const DARKER_TRIM_ASSETS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];
@@ -375,7 +375,7 @@ fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
         if !source_only_component(name) {
             return true;
         }
-        if ComponentDefaults::counted(&HOVER_DEFAULTS, item, key) {
+        if COMPONENT_DEFAULTS_776.counted(item, key) {
             dropped = dropped.saturating_add(1);
         }
         false

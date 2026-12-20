@@ -446,17 +446,3 @@ pub(crate) static BED_STATES: [StateRange; 1] = [StateRange {
     len: 256,
 }];
 pub(crate) static SOURCE_ONLY_ENTITY_BLOCKS: [u32; 1] = [999];
-use mcrs_minecraft_protocol_translation_rules::{DefaultPatch, DefaultValue};
-pub(crate) static DEFAULT_PATCHES: [DefaultPatch; 1] = [DefaultPatch {
-    item: 1342,
-    component: 64,
-    value: DefaultValue::Holder {
-        registry: "minecraft:jukebox_song",
-        key: "minecraft:bounce",
-    },
-}];
-use mcrs_minecraft_protocol_translation_rules::{ComponentDefaults, DefaultItems};
-pub(crate) static HOVER_DEFAULTS: [ComponentDefaults; 1] = [ComponentDefaults {
-    component: "minecraft:sulfur_cube_content",
-    items: DefaultItems::Listed(&[]),
-}];

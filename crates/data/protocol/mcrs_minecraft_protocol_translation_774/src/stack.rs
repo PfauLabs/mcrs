@@ -18,6 +18,7 @@ use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_item_stack_wire::scan_wire;
+use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_774;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v775::play_serverbound as newer_serverbound;
@@ -40,7 +41,6 @@ use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Ctx, Handled, cr
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 
 use crate::body;
-use crate::data::REMOVED_DEFAULTS;
 use crate::state::State;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::{
     DATA_COMPONENT_PREDICATE_TYPE_775, DataComponentPredicateType,
@@ -157,7 +157,7 @@ fn required_down(
     editor: &mut Editor<'_, '_>,
     scratch: &mut Vec<u8>,
 ) -> Result<(), TranslateError> {
-    splice_required(stacks, &[], &SHAPES_775, editor, scratch, |core, input| {
+    splice_required(stacks, None, &SHAPES_775, editor, scratch, |core, input| {
         let mut splice = Splice::new(Direction::Down, core, &[]);
         SHAPES_775.patch(input, STACK_COMPONENTS_LEVEL, &mut splice)
     })
@@ -209,7 +209,7 @@ fn translate(
         Direction::Up => &SHAPES_774,
     };
     let mut rest = editor.rest();
-    let mut core = StackSplice::new(stacks, &[], editor, rest);
+    let mut core = StackSplice::new(stacks, None, editor, rest);
     splice_stack(&mut core, form, &mut rest, |core, input| {
         let mut splice = Splice::new(hop, core, keys);
         shapes.patch(input, STACK_COMPONENTS_LEVEL, &mut splice)
@@ -667,7 +667,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_, '_> {
             .is_some_and(|id| core::ptr::eq(id.at, from) && core::ptr::eq(id.rest, to));
         let counted = match kind {
             Cut::Removal(ComponentType(component)) => {
-                self.hop == Direction::Down && self.core.has_default(&REMOVED_DEFAULTS, component)
+                self.hop == Direction::Down
+                    && self
+                        .core
+                        .has_default(&COMPONENT_DEFAULTS_774, u32::from(component))
             }
             Cut::Entry | Cut::Value => !marker,
         };

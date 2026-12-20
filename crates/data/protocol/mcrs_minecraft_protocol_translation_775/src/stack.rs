@@ -14,6 +14,7 @@ use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_item_stack_wire::scan_wire;
+use mcrs_minecraft_item_table::DEFAULT_PATCHES_775;
 
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
@@ -31,12 +32,10 @@ use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Ctx, Handled, creative_slot};
 
 use crate::body;
-use crate::data::DEFAULT_PATCHES;
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_775, DATA_COMPONENT_TYPE_776, DataComponentType,
 };
 use mcrs_minecraft_item_shape::{SHAPES_775, SHAPES_776};
-use mcrs_minecraft_protocol_translation_rules::DefaultPatch;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
@@ -121,7 +120,7 @@ fn required_down(
 ) -> Result<(), TranslateError> {
     splice_required(
         stacks,
-        &DEFAULT_PATCHES,
+        Some(&DEFAULT_PATCHES_775),
         &SHAPES_776,
         editor,
         scratch,
@@ -165,9 +164,9 @@ fn translate(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    let (table, shapes): (&'static [DefaultPatch], _) = match hop {
-        Direction::Down => (&DEFAULT_PATCHES, &SHAPES_776),
-        Direction::Up => (&[], &SHAPES_775),
+    let (table, shapes) = match hop {
+        Direction::Down => (Some(&DEFAULT_PATCHES_775), &SHAPES_776),
+        Direction::Up => (None, &SHAPES_775),
     };
     let mut rest = editor.rest();
     let mut core = StackSplice::new(stacks, table, editor, rest);

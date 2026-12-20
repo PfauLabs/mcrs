@@ -739,8 +739,9 @@ mod delta_tests {
 
 const PACKED_WIDTH: usize = 92;
 
-const HISTORY_REGISTRIES: [&str; 14] = [
+const HISTORY_REGISTRIES: [&str; 15] = [
     "minecraft:entity_type",
+    "minecraft:item",
     "minecraft:data_component_type",
     "minecraft:slot_display",
     "minecraft:particle_type",

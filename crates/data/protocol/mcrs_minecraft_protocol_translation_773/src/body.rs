@@ -3,10 +3,11 @@ use mcrs_minecraft_text::field_name::COMPONENTS;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
-use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, ComponentDefaults, child_mut};
+use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_773;
+use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, child_mut};
 use mcrs_minecraft_protocol_translation_rules::{Nested, same_key, substitute_key};
 
-use crate::data::{HOVER_DEFAULTS, KEY_SUBSTITUTES};
+use crate::data::KEY_SUBSTITUTES;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DATA_COMPONENT_PREDICATE_TYPE_773;
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_773, DATA_COMPONENT_TYPE_774,
@@ -45,11 +46,15 @@ pub(crate) fn item_components(compound: &mut NbtCompound) -> u64 {
     degraded
 }
 
+fn counted(item: &str, key: &str) -> bool {
+    COMPONENT_DEFAULTS_773.counted(item, key)
+}
+
 pub(crate) fn components_down(item: &str, components: &mut NbtCompound) -> u64 {
     let mut degraded = 0u64;
     components.child_tags.retain_mut(|(key, value)| {
         let kept = !source_only_component(key.strip_prefix(REMOVED).unwrap_or(key));
-        if !kept && ComponentDefaults::counted(&HOVER_DEFAULTS, item, key) {
+        if !kept && counted(item, key) {
             degraded = degraded.saturating_add(1);
         }
         if kept && same_key(CONSUMABLE, key) {

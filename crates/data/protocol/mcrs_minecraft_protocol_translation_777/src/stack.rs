@@ -85,7 +85,7 @@ fn required(
     editor: &mut Editor<'_, '_>,
     scratch: &mut Vec<u8>,
 ) -> Result<(), TranslateError> {
-    splice_required(stacks, &[], &SHAPES, editor, scratch, |core, input| {
+    splice_required(stacks, None, &SHAPES, editor, scratch, |core, input| {
         SHAPES.patch(
             input,
             STACK_COMPONENTS_LEVEL,
@@ -101,7 +101,7 @@ fn walk(
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     let mut rest = editor.rest();
-    let mut core = StackSplice::new(stacks, &[], editor, rest);
+    let mut core = StackSplice::new(stacks, None, editor, rest);
     splice_stack(&mut core, form, &mut rest, |core, input| {
         shapes(hop).patch(input, STACK_COMPONENTS_LEVEL, &mut Splice::new(hop, core))
     })?;

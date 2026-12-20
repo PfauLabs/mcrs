@@ -16,6 +16,7 @@ use crate::state::State;
 
 use crate::data::SOURCE_ONLY_ATTRIBUTES;
 use crate::data::SOURCE_ONLY_COMPONENTS;
+use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_777;
 use mcrs_minecraft_protocol_translation_core::HopContext;
 use mcrs_minecraft_protocol_translation_core::{Domain, Registry};
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, Records, SessionState};
@@ -23,8 +24,8 @@ use mcrs_minecraft_protocol_translation_core::{MALFORMED, Malformed, TranslateEr
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::source_only_sound;
 use mcrs_minecraft_protocol_translation_rules::{
-    ComponentDefaults, Ctx, HoverItem, Hovers, KeySubstitute, ObjectContent, apply_block_rules,
-    child_mut, direct_sound,
+    Ctx, HoverItem, Hovers, KeySubstitute, ObjectContent, apply_block_rules, child_mut,
+    direct_sound,
 };
 use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
 
@@ -369,7 +370,7 @@ fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
         components
             .child_tags
             .iter()
-            .filter(|(key, _)| ComponentDefaults::counted(&crate::data::HOVER_DEFAULTS, item, key))
+            .filter(|(key, _)| COMPONENT_DEFAULTS_777.counted(item, key))
             .count()
     };
     let listed = counted(components);

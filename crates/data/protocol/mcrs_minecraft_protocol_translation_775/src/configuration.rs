@@ -12,11 +12,12 @@ use mcrs_minecraft_protocol_translation_core::HolderId;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::{Domain, Frame, HopContext, Registry};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, Records, SessionState};
-use mcrs_minecraft_protocol_translation_rules::{Ctx, DefaultValue, Handled};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
 
 use crate::body;
-use crate::data::DEFAULT_PATCHES;
+use mcrs_minecraft_item_table::DEFAULT_PATCHES_775;
+use mcrs_minecraft_item_table::DefaultValue;
 
 const SULFUR_CUBE_ARCHETYPE: &str = "minecraft:sulfur_cube_archetype";
 const BLOCK: &str = "minecraft:block";
@@ -69,7 +70,7 @@ fn registry_data(
 }
 
 fn record_holders(session: &mut SessionState, registry: &str, entries: &[Entry<'_>]) {
-    for row in &DEFAULT_PATCHES {
+    for row in DEFAULT_PATCHES_775.rows {
         let DefaultValue::Holder {
             registry: name,
             key,

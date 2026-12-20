@@ -12,6 +12,10 @@ use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
+use mcrs_minecraft_item_table::DefaultHistory;
+use mcrs_minecraft_item_table::DefaultPatch;
+use mcrs_minecraft_item_table::DefaultPatches;
+use mcrs_minecraft_item_table::DefaultValue;
 use mcrs_minecraft_nbt::split_wire_below;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
@@ -28,54 +32,10 @@ use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::entry;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DefaultValue {
-    Remove,
-    VarInt(u32),
-    Holder {
-        registry: &'static str,
-        key: &'static str,
-    },
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DefaultPatch {
-    pub item: u32,
-    pub component: u16,
-    pub value: DefaultValue,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RemovedItems {
-    Every,
-    Listed(&'static [u16]),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RemovedDefault {
-    pub component: u16,
-    pub items: RemovedItems,
-}
-
-impl RemovedDefault {
-    #[must_use]
-    pub fn has(table: &[Self], component: u16, item: u32) -> bool {
-        let Ok(index) = table.binary_search_by_key(&component, |row| row.component) else {
-            return false;
-        };
-        match table.get(index).map(|row| row.items) {
-            Some(RemovedItems::Every) => true,
-            Some(RemovedItems::Listed(items)) => {
-                u16::try_from(item).is_ok_and(|item| items.binary_search(&item).is_ok())
-            }
-            None => false,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug)]
 pub struct Defaults<M> {
     rows: &'static [DefaultPatch],
+    patches: Option<&'static DefaultPatches>,
     header: Header<M>,
     mentioned: u128,
 }
@@ -104,20 +64,19 @@ struct Pending<M> {
 
 impl<M: Copy + PartialEq> Default for Defaults<M> {
     fn default() -> Self {
-        Self::of(&[], None)
+        Self::of(None, None)
     }
 }
 
 impl<M: Copy + PartialEq> Defaults<M> {
     #[must_use]
-    pub fn of(table: &'static [DefaultPatch], item: Option<u32>) -> Self {
-        let rows = item.map_or(&[][..], |item| {
-            let start = table.partition_point(|row| row.item < item);
-            let end = table.partition_point(|row| row.item <= item);
-            table.get(start..end).unwrap_or(&[])
-        });
+    pub fn of(from: Option<&'static DefaultPatches>, item: Option<u32>) -> Self {
+        let rows = from
+            .zip(item)
+            .map_or(&[][..], |(patches, id)| patches.of(id));
         Self {
             rows,
+            patches: from,
             header: Header::Unseen,
             mentioned: 0,
         }
@@ -162,10 +121,11 @@ impl<M: Copy + PartialEq> Defaults<M> {
         &self,
         holders: &'h [HolderId],
     ) -> impl Iterator<Item = (u16, Option<u32>)> + use<'h, M> {
-        let (rows, mentioned) = (self.rows, self.mentioned);
+        let (rows, mentioned, patches) = (self.rows, self.mentioned, self.patches);
         rows.iter().filter_map(move |row| {
+            let component = patches?.component_id(row.component)?;
             let mentioned = 1u128
-                .checked_shl(u32::from(row.component))
+                .checked_shl(u32::from(component))
                 .is_some_and(|bit| mentioned & bit != 0);
             if mentioned {
                 return None;
@@ -179,7 +139,7 @@ impl<M: Copy + PartialEq> Defaults<M> {
                     .and_then(|holder| holder.id.checked_add(1))
                     .map(Some),
             };
-            value.map(|value| (row.component, value))
+            value.map(|value| (component, value))
         })
     }
 
@@ -283,7 +243,7 @@ pub enum StackForm {
 
 pub fn splice_required(
     stacks: &mut Stacks<'_>,
-    table: &'static [DefaultPatch],
+    defaults_source: Option<&'static DefaultPatches>,
     shapes: &ShapeTable<'_>,
     editor: &mut Editor<'_, '_>,
     scratch: &mut Vec<u8>,
@@ -323,7 +283,7 @@ pub fn splice_required(
     let input = scratch.as_slice();
     editor.replace_source(&listed, input, |source| {
         let mut rest = input;
-        let mut core = StackSplice::new(stacks, table, source, input);
+        let mut core = StackSplice::new(stacks, defaults_source, source, input);
         let walked = patch(&mut core, &mut rest);
         core.finish(walked, rest)?;
         let marker = input
@@ -377,7 +337,7 @@ pub struct StackSplice<'c, 'a, 'e> {
     remaps: &'c Remaps,
     holders: &'c [HolderId],
     counter: &'c mut u64,
-    table: &'static [DefaultPatch],
+    defaults_source: Option<&'static DefaultPatches>,
     source: &'a [u8],
     item: Option<u32>,
     defaults: Defaults<Part<'a, ()>>,
@@ -388,7 +348,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
     #[must_use]
     pub fn new(
         stacks: &'c mut Stacks<'_>,
-        table: &'static [DefaultPatch],
+        defaults_source: Option<&'static DefaultPatches>,
         editor: &'c mut Editor<'a, 'e>,
         source: &'a [u8],
     ) -> Self {
@@ -397,7 +357,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             remaps: stacks.remaps,
             holders: stacks.holders,
             counter: &mut *stacks.counter,
-            table,
+            defaults_source,
             source,
             item: None,
             defaults: Defaults::default(),
@@ -415,9 +375,8 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
     }
 
     #[must_use]
-    pub fn has_default(&self, table: &[RemovedDefault], component: u16) -> bool {
-        self.item
-            .is_some_and(|item| RemovedDefault::has(table, component, item))
+    pub fn has_default(&self, history: &DefaultHistory, component: u32) -> bool {
+        self.item.is_some_and(|item| history.has(item, component))
     }
 
     pub fn fail(&mut self, error: TranslateError) -> ShapeError {
@@ -644,7 +603,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             remaps: self.remaps,
             holders: self.holders,
             counter: &mut *self.counter,
-            table: self.table,
+            defaults_source: self.defaults_source,
             source: input,
             item: None,
             defaults: Defaults::default(),
@@ -658,7 +617,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
 
     fn set_item(&mut self, item: i32) {
         self.item = u32::try_from(item).ok();
-        self.defaults = Defaults::of(self.table, self.item);
+        self.defaults = Defaults::of(self.defaults_source, self.item);
     }
 
     fn finish(
