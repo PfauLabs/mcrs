@@ -1,8 +1,8 @@
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 
-use crate::body::same_key;
 use crate::data::SOURCE_ONLY_COMPONENTS;
 use crate::data::SOURCE_ONLY_TYPES;
+use mcrs_minecraft_protocol_translation_rules::same_key;
 
 const EFFECTS: &str = "effects";
 const TYPE: &str = "type";

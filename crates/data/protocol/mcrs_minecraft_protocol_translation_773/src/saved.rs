@@ -8,10 +8,10 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
     EntryChange, HoverItem, Hovers, ObjectContent, any_uuid, apply_block_rules, substitute_entry,
 };
+use mcrs_minecraft_protocol_translation_rules::{Nested, same_key, source_only_sound};
 
 use crate::body::{
-    self, ATLASES, Nested, child_sound, components_down, item_components, predicates_down,
-    same_key, string, substitute_atlas,
+    self, ATLASES, components_down, item_components, predicates_down, string, substitute_atlas,
 };
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
 use mcrs_minecraft_protocol_translation_core::Direction;
@@ -176,7 +176,7 @@ pub(crate) fn compound_keys(hovers: &Hovers, compound: &mut NbtCompound) -> u64 
                 substitute_atlas(atlas);
                 Nested::from(0)
             }
-            NbtTag::String(key) => string(key, child_sound(key)),
+            NbtTag::String(key) => string(key, source_only_sound(&SOURCE_ONLY_SOUNDS, key)),
             _ => Nested::from(keys(hovers, child)),
         };
         if let Some(direct) = nested.direct {
@@ -202,7 +202,7 @@ pub(crate) fn keys(hovers: &Hovers, tag: &mut NbtTag) -> u64 {
         NbtTag::List(list) => list.iter_mut().fold(0u64, |degraded, child| {
             let nested = match child {
                 NbtTag::String(key) => {
-                    let sound = child_sound(key);
+                    let sound = source_only_sound(&SOURCE_ONLY_SOUNDS, key);
                     string(key, sound)
                 }
                 _ => Nested::from(keys(hovers, child)),
@@ -213,7 +213,7 @@ pub(crate) fn keys(hovers: &Hovers, tag: &mut NbtTag) -> u64 {
             degraded.saturating_add(nested.degraded)
         }),
         NbtTag::String(key) => {
-            let sound = child_sound(key);
+            let sound = source_only_sound(&SOURCE_ONLY_SOUNDS, key);
             let nested = string(key, sound);
             if let Some(direct) = nested.direct {
                 *tag = direct;

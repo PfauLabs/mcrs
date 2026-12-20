@@ -1,9 +1,7 @@
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::ids::{v773 as target, v774 as source};
-use mcrs_minecraft_protocol_translation_core::{
-    Editor, HopContext, Records, SessionState, TranslateError,
-};
-use mcrs_minecraft_protocol_translation_rules::block_entity_nbt;
+use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::block_entity_counted;
 
 use crate::saved;
 
@@ -40,7 +38,7 @@ pub(crate) fn down(
                 for _ in 0..*e.length()?.value() {
                     e.bytes(ENTRY_HEADER_BYTES)?;
                     e.read::<VarInt>()?;
-                    block_entity(e, degraded)?;
+                    block_entity_counted(e, degraded, |tag| saved::keys(&saved::HOVERS, tag))?;
                 }
                 Ok(())
             },
@@ -52,16 +50,10 @@ pub(crate) fn down(
             |e| {
                 e.bytes(POSITION_BYTES)?;
                 e.read::<VarInt>()?;
-                block_entity(e, degraded)
+                block_entity_counted(e, degraded, |tag| saved::keys(&saved::HOVERS, tag))
             },
         ),
         _ => return Ok(false),
     };
     written.map(|()| true)
-}
-
-fn block_entity(e: &mut Editor<'_, '_>, degraded: &mut u64) -> Result<(), TranslateError> {
-    *degraded =
-        degraded.saturating_add(block_entity_nbt(e, |tag| saved::keys(&saved::HOVERS, tag))?);
-    Ok(())
 }

@@ -6,9 +6,9 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
-    ComponentDefaults, HoverItem, Hovers, KeySubstitute, ObjectContent, apply_block_rules,
-    child_mut, direct_sound,
+    ComponentDefaults, HoverItem, Hovers, ObjectContent, apply_block_rules, child_mut, direct_sound,
 };
+use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_sound, substitute_key};
 
 use crate::data::SOURCE_ONLY_ATTRIBUTES;
 use crate::data::SOURCE_ONLY_TEST_ENVIRONMENTS;
@@ -41,7 +41,6 @@ const SOUND_ID: &str = "sound_id";
 const COMPONENTS: &str = "components";
 const PREDICATES: &str = "predicates";
 const REMOVED: char = '!';
-const NAMESPACE: &str = "minecraft:";
 const ID: &str = "id";
 const TAG: char = '#';
 
@@ -252,12 +251,12 @@ pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
         }
         let nested = match child {
             NbtTag::String(_) if name == SOUND_ID => 0,
-            NbtTag::String(key) if source_only_sound(key) => {
+            NbtTag::String(key) if source_only_sound(&SOURCE_ONLY_SOUNDS, key) => {
                 *child = direct_sound(core::mem::take(key));
                 0
             }
             NbtTag::String(key) => {
-                substitute(key);
+                substitute_key(&KEY_SUBSTITUTES, key);
                 0
             }
             _ => keys(child),
@@ -274,14 +273,14 @@ pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
             let mut dropped = 0u64;
             for child in list {
                 match child {
-                    NbtTag::String(key) => substitute(key),
+                    NbtTag::String(key) => substitute_key(&KEY_SUBSTITUTES, key),
                     _ => dropped = dropped.saturating_add(keys(child)),
                 }
             }
             dropped
         }
         NbtTag::String(key) => {
-            substitute(key);
+            substitute_key(&KEY_SUBSTITUTES, key);
             0
         }
         _ => 0,
@@ -362,18 +361,4 @@ fn source_only_predicate(key: &str) -> bool {
 fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {
     let named = |keys: &[&str]| keys.iter().any(|known| same_key(known, key));
     named(newer) && !named(older)
-}
-
-pub(crate) fn same_key(known: &str, key: &str) -> bool {
-    known.strip_prefix(NAMESPACE).unwrap_or(known) == key.strip_prefix(NAMESPACE).unwrap_or(key)
-}
-
-fn source_only_sound(key: &str) -> bool {
-    SOURCE_ONLY_SOUNDS.binary_search(&key).is_ok()
-}
-
-fn substitute(key: &mut String) {
-    if let Some(row) = KeySubstitute::rows(&KEY_SUBSTITUTES, key).first() {
-        *key = row.substitute.to_string();
-    }
 }

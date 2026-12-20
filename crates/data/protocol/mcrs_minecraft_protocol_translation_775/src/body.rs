@@ -1,14 +1,14 @@
 use alloc::format;
-use alloc::string::{String, ToString};
+use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
-    ComponentDefaults, HoverItem, Hovers, KeySubstitute, ObjectContent, apply_block_rules,
-    child_mut, direct_sound,
+    ComponentDefaults, HoverItem, Hovers, ObjectContent, apply_block_rules, child_mut, direct_sound,
 };
+use mcrs_minecraft_protocol_translation_rules::{source_only_sound, substitute_key};
 
 use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775 as older;
@@ -108,12 +108,12 @@ pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
         }
         let nested = match child {
             NbtTag::String(_) if name == SOUND_ID => 0,
-            NbtTag::String(key) if source_only_sound(key) => {
+            NbtTag::String(key) if source_only_sound(&SOURCE_ONLY_SOUNDS, key) => {
                 *child = direct_sound(core::mem::take(key));
                 0
             }
             NbtTag::String(key) => {
-                substitute(key);
+                substitute_key(&KEY_SUBSTITUTES, key);
                 0
             }
             _ => keys(child),
@@ -129,22 +129,22 @@ pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
         NbtTag::List(list) => {
             let direct = list
                 .iter()
-                .any(|child| matches!(child, NbtTag::String(key) if source_only_sound(key)));
+                .any(|child| matches!(child, NbtTag::String(key) if source_only_sound(&SOURCE_ONLY_SOUNDS, key)));
             let mut dropped = 0u64;
             for child in list {
                 match child {
                     NbtTag::String(key) if direct => {
-                        substitute(key);
+                        substitute_key(&KEY_SUBSTITUTES, key);
                         *child = direct_sound(core::mem::take(key));
                     }
-                    NbtTag::String(key) => substitute(key),
+                    NbtTag::String(key) => substitute_key(&KEY_SUBSTITUTES, key),
                     _ => dropped = dropped.saturating_add(keys(child)),
                 }
             }
             dropped
         }
         NbtTag::String(key) => {
-            substitute(key);
+            substitute_key(&KEY_SUBSTITUTES, key);
             0
         }
         _ => 0,
@@ -229,16 +229,6 @@ fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {
         })
     };
     named(newer) && !named(older)
-}
-
-fn source_only_sound(key: &str) -> bool {
-    SOURCE_ONLY_SOUNDS.binary_search(&key).is_ok()
-}
-
-fn substitute(key: &mut String) {
-    if let Some(row) = KeySubstitute::rows(&KEY_SUBSTITUTES, key).first() {
-        *key = row.substitute.to_string();
-    }
 }
 
 fn part_index(key: &str) -> Option<usize> {

@@ -19,6 +19,7 @@ use mcrs_minecraft_protocol_translation_core::{Domain, Registry};
 use mcrs_minecraft_protocol_translation_core::{Editor, Records, SessionState};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, Malformed, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
+use mcrs_minecraft_protocol_translation_rules::source_only_sound;
 use mcrs_minecraft_protocol_translation_rules::{
     ComponentDefaults, HoverItem, Hovers, KeySubstitute, ObjectContent, TextPacket,
     apply_block_rules, child_mut, direct_sound,
@@ -374,7 +375,10 @@ fn rewrite(tag: &mut NbtTag, removed: &mut Removed) {
             apply_block_rules(compound, &crate::data::BLOCK_RULES);
             for (name, child) in &mut compound.child_tags {
                 match child {
-                    NbtTag::String(key) if name != SOUND_ID && source_only_sound(key) => {
+                    NbtTag::String(key)
+                        if name != SOUND_ID
+                            && source_only_sound(&crate::data::SOURCE_ONLY_SOUNDS, key) =>
+                    {
                         *child = direct_sound(core::mem::take(key));
                     }
                     NbtTag::String(key) if name != SOUND_ID => substitute(
@@ -392,7 +396,7 @@ fn rewrite(tag: &mut NbtTag, removed: &mut Removed) {
         }
         NbtTag::List(list) => {
             let direct = list.iter().any(|child| match child {
-                NbtTag::String(key) => source_only_sound(key),
+                NbtTag::String(key) => source_only_sound(&crate::data::SOURCE_ONLY_SOUNDS, key),
                 _ => false,
             });
             for child in list {
@@ -456,10 +460,6 @@ fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
 fn source_only_component(key: &str) -> bool {
     let key = key.strip_prefix('!').unwrap_or(key);
     SOURCE_ONLY_COMPONENTS.contains(&key)
-}
-
-fn source_only_sound(key: &str) -> bool {
-    crate::data::SOURCE_ONLY_SOUNDS.binary_search(&key).is_ok()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

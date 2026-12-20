@@ -15,6 +15,7 @@ use mcrs_minecraft_protocol_translation_core::ids::v772::play_serverbound as old
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::{Editor, Malformed, Part, TranslateError};
 use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
+use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_stack::slot_display_774;
 use mcrs_minecraft_protocol_translation_stack::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
@@ -22,7 +23,6 @@ use mcrs_minecraft_protocol_translation_stack::{
 };
 use mcrs_minecraft_protocol_translation_stack::{creative_slot, item_packet};
 
-use crate::body;
 use crate::data::ITEM_PACKETS;
 use crate::profile;
 use crate::saved::{self, HOVERS};
@@ -184,7 +184,7 @@ fn type_id(compound: &NbtCompound, keys: &[&str]) -> Option<i32> {
             NbtTag::String(key) if name == ID => Some(key.as_str()),
             _ => None,
         })?;
-    let index = keys.iter().position(|known| body::same_key(known, key))?;
+    let index = keys.iter().position(|known| same_key(known, key))?;
     i32::try_from(index).ok()
 }
 

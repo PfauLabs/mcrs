@@ -30,6 +30,7 @@ use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_serverbound as older_serverbound;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
+use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_stack::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
@@ -469,7 +470,7 @@ impl<'s, 'c, 'a, 'e, 'k> Splice<'s, 'c, 'a, 'e, 'k> {
             .keys
             .iter()
             .find(|keys| keys.registry == registry)
-            .and_then(|keys| keys.keys.iter().position(|key| body::same_key(key, name)))
+            .and_then(|keys| keys.keys.iter().position(|key| same_key(key, name)))
             .and_then(|at| at.checked_add(1))
             .and_then(|at| i32::try_from(at).ok());
         let Some(id) = id else {

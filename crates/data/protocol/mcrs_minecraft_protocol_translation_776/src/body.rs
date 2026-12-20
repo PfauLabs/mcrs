@@ -8,6 +8,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     ComponentDefaults, HoverItem, Hovers, KeySubstitute, ObjectContent, apply_block_rules,
     child_mut, direct_sound,
 };
+use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_sound};
 
 use crate::data::SOURCE_ONLY_ATTRIBUTES;
 use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
@@ -30,7 +31,6 @@ const INSTRUMENT: &str = "minecraft:instrument";
 const ENCHANTMENT: &str = "minecraft:enchantment";
 const BIOME: &str = "minecraft:worldgen/biome";
 const MAP_DECORATION_TYPE: &str = "minecraft:map_decoration_type";
-const NAMESPACE: &str = "minecraft:";
 const REMOVED: char = '!';
 const ATTACK_ANIMATION: &str = "minecraft:attack_animation";
 const SWING_ANIMATION: &str = "minecraft:swing_animation";
@@ -249,7 +249,9 @@ pub(crate) fn keys(tag: &mut NbtTag, hint: Preferred) -> u64 {
                 .unwrap_or_default();
             for (name, child) in &mut compound.child_tags {
                 let lost = match child {
-                    NbtTag::String(key) if name != "sound_id" && source_only_sound(key) => {
+                    NbtTag::String(key)
+                        if name != "sound_id" && source_only_sound(&SOURCE_ONLY_SOUNDS, key) =>
+                    {
                         *child = direct_sound(core::mem::take(key));
                         0
                     }
@@ -267,7 +269,7 @@ pub(crate) fn keys(tag: &mut NbtTag, hint: Preferred) -> u64 {
         }
         NbtTag::List(list) => {
             let direct = list.iter().any(|child| match child {
-                NbtTag::String(key) => source_only_sound(key),
+                NbtTag::String(key) => source_only_sound(&SOURCE_ONLY_SOUNDS, key),
                 _ => false,
             });
             for child in list {
@@ -304,10 +306,6 @@ fn poplar_leaves(compound: &mut NbtCompound) {
     };
     *key = TINTED_LEAVES.to_string();
     compound.put_int("color", leaves.color);
-}
-
-fn source_only_sound(key: &str) -> bool {
-    SOURCE_ONLY_SOUNDS.binary_search(&key).is_ok()
 }
 
 pub(crate) fn map_decorations(root: &mut NbtCompound) {
@@ -384,8 +382,4 @@ fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
 fn source_only_component(key: &str) -> bool {
     let named = |known: &[&str]| known.iter().any(|known| same_key(known, key));
     named(&newer::data_component_type::KEYS) && !named(&older::data_component_type::KEYS)
-}
-
-fn same_key(left: &str, right: &str) -> bool {
-    left.strip_prefix(NAMESPACE).unwrap_or(left) == right.strip_prefix(NAMESPACE).unwrap_or(right)
 }

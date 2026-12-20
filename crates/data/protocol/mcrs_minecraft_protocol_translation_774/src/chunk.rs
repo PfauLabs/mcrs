@@ -5,9 +5,9 @@ use mcrs_minecraft_protocol::VarInt;
 
 use mcrs_minecraft_protocol_translation_core::ids::{v774 as target, v775 as source};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
+    Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::block_entity_nbt;
+use mcrs_minecraft_protocol_translation_rules::block_entity_counted;
 use mcrs_minecraft_protocol_translation_rules::{SECTION_COUNTS_BYTES, map_section_updates};
 use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_sections};
 
@@ -44,7 +44,7 @@ pub(crate) fn down(
             |e| {
                 e.bytes(POSITION_BYTES)?;
                 e.read::<VarInt>()?;
-                block_entity(e, degraded)
+                block_entity_counted(e, degraded, body::keys)
             },
         ),
         source::play_clientbound::BLOCK_UPDATE => {
@@ -101,16 +101,11 @@ fn level_chunk(
             for _ in 0..*e.length()?.value() {
                 e.bytes(ENTRY_HEADER_BYTES)?;
                 e.read::<VarInt>()?;
-                block_entity(e, degraded)?;
+                block_entity_counted(e, degraded, body::keys)?;
             }
             Ok(())
         },
     )
-}
-
-fn block_entity(e: &mut Editor<'_, '_>, degraded: &mut u64) -> Result<(), TranslateError> {
-    *degraded = degraded.saturating_add(block_entity_nbt(e, body::keys)?);
-    Ok(())
 }
 
 fn level_event(

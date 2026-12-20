@@ -2,11 +2,10 @@ use alloc::string::{String, ToString};
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
-use mcrs_minecraft_protocol_translation_rules::{
-    AtlasSubstitute, ComponentDefaults, KeySubstitute, child_mut, direct_sound,
-};
+use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, ComponentDefaults, child_mut};
+use mcrs_minecraft_protocol_translation_rules::{Nested, same_key, substitute_key};
 
-use crate::data::{HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use crate::data::{HOVER_DEFAULTS, KEY_SUBSTITUTES};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v774 as newer;
 
@@ -22,35 +21,13 @@ const SPEAR_ANIMATIONS: [&str; 2] = ["trident", "spear"];
 const SPEAR: &str = "spear";
 const TRIDENT: &str = "trident";
 const REMOVED: char = '!';
-const NAMESPACE: &str = "minecraft:";
 const ID: &str = "id";
-
-pub(crate) struct Nested {
-    pub(crate) degraded: u64,
-    pub(crate) direct: Option<NbtTag>,
-}
-
-impl From<u64> for Nested {
-    fn from(degraded: u64) -> Self {
-        Self {
-            degraded,
-            direct: None,
-        }
-    }
-}
-
-pub(crate) fn child_sound(key: &str) -> bool {
-    SOURCE_ONLY_SOUNDS.binary_search(&key).is_ok()
-}
 
 pub(crate) fn string(key: &mut String, sound: bool) -> Nested {
     if sound {
-        return Nested {
-            degraded: 1,
-            direct: Some(direct_sound(core::mem::take(key))),
-        };
+        return Nested::sound(key, 1);
     }
-    substitute(key);
+    substitute_key(&KEY_SUBSTITUTES, key);
     Nested::from(0)
 }
 
@@ -122,18 +99,8 @@ fn source_only_component(key: &str) -> bool {
     named(&newer::data_component_type::KEYS) && !named(&older::data_component_type::KEYS)
 }
 
-pub(crate) fn same_key(known: &str, key: &str) -> bool {
-    known.strip_prefix(NAMESPACE).unwrap_or(known) == key.strip_prefix(NAMESPACE).unwrap_or(key)
-}
-
 pub(crate) fn substitute_atlas(atlas: &mut String) {
     if let Some(row) = ATLASES.iter().find(|row| same_key(row.atlas, atlas)) {
         *atlas = row.substitute.to_string();
-    }
-}
-
-fn substitute(key: &mut String) {
-    if let Some(row) = KeySubstitute::rows(&KEY_SUBSTITUTES, key).first() {
-        *key = row.substitute.to_string();
     }
 }

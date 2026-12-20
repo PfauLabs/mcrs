@@ -91,6 +91,15 @@ fn skip_nbt(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     e.read_to(rest).map(drop)
 }
 
+pub fn block_entity_counted(
+    e: &mut Editor<'_, '_>,
+    degraded: &mut u64,
+    keys: fn(&mut NbtTag) -> u64,
+) -> Result<(), TranslateError> {
+    *degraded = degraded.saturating_add(block_entity_nbt(e, keys)?);
+    Ok(())
+}
+
 pub fn block_entity_nbt(
     e: &mut Editor<'_, '_>,
     keys: fn(&mut NbtTag) -> u64,
