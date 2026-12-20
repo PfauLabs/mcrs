@@ -24,7 +24,9 @@ use crate::apply_hits::{apply_command_hits, apply_hits};
 use crate::bake_damage_types::{ImmunityTable, bake_damage_types, bake_immunity};
 use crate::count_timers::{count_player_timers, count_timers, has_other_timers, has_player_timers};
 use crate::health::TimerWork;
-use crate::health_request::{apply_health_requests, clamp_health, has_health_requests};
+use crate::health_request::{
+    ClampCursor, apply_health_requests, clamp_health, has_health_requests,
+};
 use crate::pending_hits::{CommandHits, has_command_hits, has_pending_hits};
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -52,6 +54,7 @@ impl Plugin for DamagePlugin {
         app.init_resource::<DamageTypeRules>();
         app.init_resource::<ImmunityTable>();
         app.add_message::<AttributeChanged>();
+        app.init_resource::<ClampCursor>();
         app.init_resource::<TimerWork>();
         app.add_message::<Damaged>();
         app.add_message::<Died>();
@@ -151,12 +154,20 @@ fn add_command_settle(app: &mut App) {
     );
     app.configure_sets(
         CommandSettle,
-        DamageSet::PacketFilter.before(DamageSet::PacketApply),
+        (
+            DamageSet::PacketFilter.before(DamageSet::PacketApply),
+            DamageSet::Clamp.after(SettleSet::Attributes),
+        ),
     );
     app.add_systems(
         CommandSettle,
-        apply_command_hits
-            .run_if(has_command_hits)
-            .in_set(DamageSet::PacketApply),
+        (
+            apply_command_hits
+                .run_if(has_command_hits)
+                .in_set(DamageSet::PacketApply),
+            clamp_health
+                .run_if(on_message::<AttributeChanged>)
+                .in_set(DamageSet::Clamp),
+        ),
     );
 }

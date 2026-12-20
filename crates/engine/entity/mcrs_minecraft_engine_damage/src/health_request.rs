@@ -1,7 +1,8 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{Message, MessageReader, Messages};
+use bevy_ecs::message::{Message, MessageCursor, Messages};
 use bevy_ecs::query::Has;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::{HealthState, HitRecordState, HurtTimersState, max_health};
@@ -105,11 +106,15 @@ pub(crate) fn apply_health_requests(
     }
 }
 
+#[derive(Resource, Default)]
+pub(crate) struct ClampCursor(MessageCursor<AttributeChanged>);
+
 pub(crate) fn clamp_health(
-    mut changed: MessageReader<AttributeChanged>,
+    changed: Res<Messages<AttributeChanged>>,
+    mut cursor: ResMut<ClampCursor>,
     mut targets: Query<(&mut Health, &Attributes)>,
 ) {
-    for change in changed.read() {
+    for change in cursor.0.read(&changed) {
         if change.attribute != Attribute::MaxHealth {
             continue;
         }

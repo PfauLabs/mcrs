@@ -160,3 +160,30 @@ fn a_hit_reads_the_game_mode_that_an_earlier_command_of_the_tick_set() {
         );
     }
 }
+
+#[test]
+fn a_hit_after_a_lower_max_health_in_the_same_tick_settles_against_the_new_maximum() {
+    let mut server = start();
+    let (operator, _) = server.join(OPERATOR, "op");
+    server.ticks(operator, 2);
+    in_one_tick(
+        &mut server,
+        operator,
+        &["summon minecraft:pig 4 64 4 {NoAI:1b,UUID:[I;9,9,9,9]}"],
+    );
+    server.ticks(operator, 2);
+    let lower = format!("attribute {PIG} minecraft:max_health base set 2");
+    let hit = format!("damage {PIG} 2 minecraft:cactus");
+    let answers = in_one_tick(&mut server, operator, &[&lower, &hit]);
+    assert_eq!(
+        answers.last(),
+        Some(&("commands.damage.success".to_owned(), false))
+    );
+    let world = server.world();
+    let health: Vec<f32> = world
+        .query_filtered::<&Health, With<Mob>>()
+        .iter(world)
+        .map(|health| health.state().health)
+        .collect();
+    assert_eq!(health, [0.0], "the hit takes the 2 health that remain");
+}
