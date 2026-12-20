@@ -459,6 +459,9 @@ decided them.
       or a partial predicate by the table of the input, and gives the node of the walk table. `StackSplice` of 776 decodes the
       NBT of a `saved` token, and it holds the start of a lock that goes away. Its `walked`
       removes that entry and counts one, and `settled` gives `Internal` for a start that stays.
+      `substitute_entry` of `mcrs_minecraft_protocol_translation_core` gives the down hop form
+      of one entry name: `Kept`, `Substituted` by `KEY_SUBSTITUTES`, or `Direct` for a sound
+      with no registry key; `full_key` adds the default namespace.
       The hops 772 and 773 use these pieces and keep no copy.
     - **State of a debug stick.** Hop 772 changes `minecraft:debug_stick_state` before any walk
       (TR772-ITEM-007). The down hop writes the 772 key of each rename and removes each other
