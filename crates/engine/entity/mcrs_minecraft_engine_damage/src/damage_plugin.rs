@@ -3,10 +3,11 @@ use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_app::Update;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
+use bevy_ecs::schedule::common_conditions::{on_message, resource_exists_and_changed};
 use bevy_ecs::system::IntoSystem;
 use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
+use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, AttributeEdits};
 use mcrs_minecraft_engine_tick::{
     CommandSettle, GameTickSystems, SettleSet, TickSet, tick_runs_normally,
 };
@@ -20,10 +21,10 @@ use crate::PendingHits;
 use crate::RespawnRequest;
 use crate::apply_hits::ApplyOrder;
 use crate::apply_hits::{apply_command_hits, apply_hits};
-use crate::bake_damage_types::bake_damage_types;
+use crate::bake_damage_types::{ImmunityTable, bake_damage_types, bake_immunity};
 use crate::count_timers::{count_player_timers, count_timers, has_other_timers, has_player_timers};
 use crate::health::TimerWork;
-use crate::health_request::{apply_health_requests, has_health_requests};
+use crate::health_request::{apply_health_requests, clamp_health, has_health_requests};
 use crate::pending_hits::{CommandHits, has_command_hits, has_pending_hits};
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -49,6 +50,8 @@ impl Plugin for DamagePlugin {
         app.init_resource::<PendingHits>();
         app.init_resource::<CommandHits>();
         app.init_resource::<DamageTypeRules>();
+        app.init_resource::<ImmunityTable>();
+        app.add_message::<AttributeChanged>();
         app.init_resource::<TimerWork>();
         app.add_message::<Damaged>();
         app.add_message::<Died>();
@@ -97,13 +100,22 @@ impl Plugin for DamagePlugin {
                 .after(DamageSet::Report),
         );
         app.configure_sets(FixedUpdate, DamageSet::PlayerCount.in_set(GameTickSystems));
+        app.configure_sets(
+            FixedUpdate,
+            DamageSet::Clamp
+                .in_set(TickSet::Project)
+                .after(AttributeEdits),
+        );
         add_command_settle(app);
         app.add_systems(
             FixedUpdate,
             (
-                bake_damage_types
+                (bake_damage_types, bake_immunity)
                     .run_if(resource_exists_and_changed::<CurrentRegistries>)
                     .in_set(TickSet::DomainInput),
+                clamp_health
+                    .run_if(on_message::<AttributeChanged>)
+                    .in_set(DamageSet::Clamp),
                 apply_health_requests
                     .run_if(has_health_requests)
                     .in_set(DamageSet::PacketRequests),

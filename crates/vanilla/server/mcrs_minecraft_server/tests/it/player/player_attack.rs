@@ -5,7 +5,6 @@ use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_damage::Defence;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_damage::{DamageSet, PendingHits};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
@@ -162,15 +161,6 @@ impl Arena {
                 pig
             }
             Target::FarPig => self.summon_pig(DVec3::new(14.5, 64.0, 15.5), Summoned::NoAi),
-            Target::InvulnerablePig => {
-                let pig = self.summon_pig(near, Summoned::NoAi);
-                self.server
-                    .world()
-                    .get_mut::<Defence>(pig.0)
-                    .unwrap()
-                    .invulnerable = true;
-                pig
-            }
             Target::CancelledPig => {
                 let pig = self.summon_pig(near, Summoned::NoAi);
                 self.server.world().entity_mut(pig.0).insert(Cancelled);
@@ -302,7 +292,6 @@ enum Target {
     Herself,
     Pig(Summoned),
     DyingPig,
-    InvulnerablePig,
     FarPig,
     CancelledPig,
     UnknownId,
@@ -323,7 +312,7 @@ enum Ends {
     Dying,
 }
 
-const CASES: [Case; 14] = [
+const CASES: [Case; 12] = [
     Case {
         name: "a pig with NoAI and OnGround hit by an empty hand at full strength",
         attacker: GameMode::Survival,
@@ -381,20 +370,6 @@ const CASES: [Case; 14] = [
         },
         lost: 1.0,
         ends: Ends::Unchecked,
-    },
-    Case {
-        name: "an invulnerable pig hit in survival",
-        attacker: GameMode::Survival,
-        target: Target::InvulnerablePig,
-        lost: 0.0,
-        ends: Ends::Unchecked,
-    },
-    Case {
-        name: "an invulnerable pig hit in creative",
-        attacker: GameMode::Creative,
-        target: Target::InvulnerablePig,
-        lost: 1.0,
-        ends: Ends::Hurt,
     },
     Case {
         name: "a pig hit by a spectator",

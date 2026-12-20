@@ -28,10 +28,10 @@ use tracing::error;
 
 use crate::carried_attributes::CarriedAttributes;
 use crate::op_level::AnnouncedOpLevel;
+use mcrs_minecraft_damage::max_health;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_columns::SaveRequest;
-use mcrs_minecraft_engine_mob_attributes::max_health;
 use mcrs_minecraft_engine_player_state::{
     ClientInfo, ClientOnGround, Ints, ListedGameMode, PlayerFileState, PlayerSprinting,
     SavedTransform, ShiftKey, TeleportSync, player_state_keys,
@@ -269,7 +269,11 @@ fn apply_attributes<F: PersistedForm<AttributeInstances>>(
 
 fn apply_health(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
     let saved: SavedHealth = decode(HEALTH_KEY, tag)?;
-    let max_health = max_health(world.get::<Attributes>(player));
+    let max_health = match world.get::<Attributes>(player) {
+        Some(attributes) => max_health(attributes.instances()),
+        None => mcrs_minecraft_entity::attribute_bases(EntityType::Player)
+            .map_or(0.0, |bases| max_health(&AttributeInstances::new(bases))),
+    };
     if world.get_entity(player).is_err() {
         return Err(PersistedError::NoEntity(player));
     }

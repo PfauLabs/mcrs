@@ -10,11 +10,10 @@ use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{
     Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
 };
-use mcrs_minecraft_damage::{DamageSource, DamageTypeRules, Defence, Hit, HitOutcome, preview};
-use mcrs_minecraft_engine_damage::{CommandHits, Health, HitTarget, HurtTimers, current_defence};
+use mcrs_minecraft_damage::{DamageSource, DamageTypeRules, Hit, HitOutcome, preview};
+use mcrs_minecraft_engine_damage::{CommandHits, Defences, Health, HitTarget, HurtTimers};
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::WriterKey;
-use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
@@ -102,12 +101,8 @@ pub(crate) fn run(
     context: VanillaContext,
     mut output: CommandOutput,
     mut hits: ResMut<EffectQueue<HitMob>>,
-    living: Query<(
-        &Health,
-        &HurtTimers,
-        Option<&Defence>,
-        Option<&PlayerGameMode>,
-    )>,
+    living: Query<(&Health, &HurtTimers)>,
+    defences: Defences,
     types: Option<Res<DamageTypeRules>>,
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {
@@ -128,14 +123,13 @@ pub(crate) fn run(
         let view = targets
             .first()
             .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))?;
-        let Some((target, health, timers, defence)) = view
-            .hit_target()
-            .filter(|_| view.alive())
-            .and_then(|target| {
-                let (health, timers, defence, mode) = living.get(target.entity).ok()?;
-                let defence = current_defence(defence, mode);
-                Some((target, health.state(), timers.state(), defence))
-            })
+        let Some((target, health, timers)) =
+            view.hit_target()
+                .filter(|_| view.alive())
+                .and_then(|target| {
+                    let (health, timers) = living.get(target.entity).ok()?;
+                    Some((target, health.state(), timers.state()))
+                })
         else {
             return Err(CommandFailure::translate(
                 "commands.damage.invulnerable",
@@ -146,7 +140,14 @@ pub(crate) fn run(
         output.effect(&mut hits, HitMob { target, hit });
         let no_rules = DamageTypeRules::default();
         let types = types.as_deref().unwrap_or(&no_rules);
-        let report = preview(health, timers, &defence, types, hit);
+        let report = preview(
+            health,
+            timers,
+            defences.gate(target.entity),
+            || defences.defence(target.entity),
+            types,
+            hit,
+        );
         if report.outcome == HitOutcome::Rejected {
             return Err(CommandFailure::translate(
                 "commands.damage.invulnerable",

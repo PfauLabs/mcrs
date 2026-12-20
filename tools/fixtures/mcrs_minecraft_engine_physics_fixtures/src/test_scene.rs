@@ -15,6 +15,7 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_damage::max_health;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::{Dying, InitialHealth, spawn_health_now};
@@ -37,7 +38,6 @@ use crate::still_ai::still_ai;
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics::mob_body;
-use mcrs_minecraft_engine_physics::mob_health;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking, WorldViewMut};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet, tick_runs_normally};
 use mcrs_minecraft_entity::EntityTypeData;
@@ -247,7 +247,7 @@ impl TestScene {
             key,
             start,
             entity_type,
-            mob_health(&EntityTypeData::PIG).health,
+            type_health(&EntityTypeData::PIG),
         )
     }
 
@@ -508,7 +508,7 @@ impl TestScene {
                         key,
                         mob_body(position),
                         kind.entity_type,
-                        mob_health(kind).health,
+                        type_health(kind),
                     ),
                 )
             })
@@ -620,4 +620,9 @@ impl TestScene {
             }
         }
     }
+}
+
+fn type_health(kind: &EntityTypeData) -> f32 {
+    kind.attribute_bases()
+        .map_or(0.0, |bases| max_health(&AttributeInstances::new(bases)))
 }

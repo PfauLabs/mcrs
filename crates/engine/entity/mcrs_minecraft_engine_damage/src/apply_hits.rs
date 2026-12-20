@@ -1,4 +1,5 @@
 use bevy_ecs::change_detection::DetectChangesMut;
+use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::query::{Has, Or, With};
 use bevy_ecs::system::Commands;
@@ -8,18 +9,25 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::SystemParam;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_damage::DamageTags;
 use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_damage::Defence;
+use mcrs_minecraft_damage::HitGate;
 use mcrs_minecraft_damage::HitOutcome;
+use mcrs_minecraft_damage::HurtState;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{Abilities, PlayerGameMode};
 
 use crate::Damaged;
 use crate::Died;
 use crate::PendingHits;
+use crate::bake_damage_types::ImmunityTable;
 use crate::health::TimerWork;
 use crate::health::{Dying, Health, HitRecord, HurtTimers, follow_health};
 use crate::pending_hits::CommandHits;
@@ -42,19 +50,57 @@ type Targets<'w, 's> = Query<
         &'static mut HitRecord,
         Option<&'static Dying>,
         Has<Player>,
-        Option<&'static Defence>,
-        Option<&'static PlayerGameMode>,
     ),
     Or<(With<StepOutcome>, With<Transform>)>,
 >;
 
-#[must_use]
-pub fn current_defence(defence: Option<&Defence>, mode: Option<&PlayerGameMode>) -> Defence {
-    let mut current = defence.copied().unwrap_or_default();
-    if let Some(mode) = mode {
-        current.ability_invulnerable = Abilities::new(mode.0).invulnerable;
+#[derive(SystemParam)]
+pub struct Defences<'w, 's> {
+    immunity: Option<Res<'w, ImmunityTable>>,
+    targets: Query<
+        'w,
+        's,
+        (
+            Option<&'static EntityType>,
+            Option<&'static PlayerGameMode>,
+            Option<&'static Attributes>,
+        ),
+    >,
+}
+
+impl Defences<'_, '_> {
+    #[must_use]
+    pub fn gate(&self, target: Entity) -> HitGate {
+        let Ok((entity_type, mode, _)) = self.targets.get(target) else {
+            return HitGate::default();
+        };
+        let immune = match (&self.immunity, entity_type) {
+            (Some(table), Some(&entity_type)) => table.immune(entity_type),
+            _ => DamageTags::empty(),
+        };
+        let mut gate = HitGate::new(immune);
+        gate.ability_invulnerable = mode.is_some_and(|mode| Abilities::new(mode.0).invulnerable);
+        gate
     }
-    current
+
+    #[must_use]
+    pub fn defence(&self, target: Entity) -> Defence {
+        let attributes = self
+            .targets
+            .get(target)
+            .ok()
+            .and_then(|(_, _, attributes)| attributes);
+        let value = |attribute| {
+            attributes
+                .and_then(|attributes| attributes.instances().value(attribute))
+                .unwrap_or(0.0) as f32
+        };
+        Defence::new(
+            value(Attribute::Armor),
+            value(Attribute::ArmorToughness),
+            None,
+        )
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,6 +151,7 @@ pub(crate) struct ApplyScratch {
 #[derive(SystemParam)]
 pub(crate) struct HitApply<'w, 's> {
     types: Res<'w, DamageTypeRules>,
+    defences: Defences<'w, 's>,
     targets: Targets<'w, 's>,
     damaged: MessageWriter<'w, Damaged>,
     died: MessageWriter<'w, Died>,
@@ -129,6 +176,7 @@ impl HitApply<'_, '_> {
     fn apply(self, pending: &mut PendingHits, apply_order: ApplyOrder) {
         let HitApply {
             types,
+            defences,
             mut targets,
             mut damaged,
             mut died,
@@ -155,23 +203,29 @@ impl HitApply<'_, '_> {
             if pending.spared_by_crowd(request, dead) {
                 continue;
             }
-            let Ok((mut health, mut timers, mut record, dying, player, defence, mode)) =
-                targets.get_mut(request.target.entity)
+            let target = request.target.entity;
+            let Ok((mut health, mut timers, mut record, dying, player)) = targets.get_mut(target)
             else {
                 continue;
             };
-            let mut next_health = *health.state();
-            let mut next_timers = *timers.state();
-            let mut next_record = *record.state();
+            let mut next = HurtState {
+                health: *health.state(),
+                timers: *timers.state(),
+                record: *record.state(),
+            };
             let report = mcrs_minecraft_damage::hurt(
-                &mut next_health,
-                &mut next_timers,
-                &mut next_record,
-                &current_defence(defence, mode),
+                &mut next,
+                defences.gate(target),
+                || defences.defence(target),
                 &types,
                 request.hit,
                 request.tick,
             );
+            let HurtState {
+                health: next_health,
+                timers: next_timers,
+                record: next_record,
+            } = next;
             health.set_if_neq(Health::new(next_health));
             timers.set_if_neq(HurtTimers::new(next_timers));
             record.set_if_neq(HitRecord::new(next_record));

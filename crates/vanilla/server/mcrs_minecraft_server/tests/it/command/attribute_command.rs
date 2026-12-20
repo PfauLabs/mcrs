@@ -1,7 +1,9 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin};
 use mcrs_minecraft_text::{TextContent, TranslateArg};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
@@ -9,7 +11,7 @@ use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
-use crate::support::replies;
+use crate::support::{chats, replies};
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
 const PIG: &str = "00000009-0000-0009-0000-000900000009";
@@ -134,4 +136,55 @@ fn attribute_sets_and_resets_the_base_of_a_player() {
             "{line}"
         );
     }
+}
+
+#[test]
+fn attribute_get_reads_a_base_that_a_command_of_the_same_tick_set() {
+    let mut server = start();
+    load_stone_column(&mut server);
+    let (operator, _) = server.join(OPERATOR, "op");
+    server.ticks(operator, 2);
+    for line in [
+        "attribute @p minecraft:max_health base set 40",
+        "attribute @p minecraft:max_health get",
+    ] {
+        server.queue(
+            operator,
+            &ServerboundChatCommand {
+                command: Bounded(line),
+            },
+        );
+    }
+    let replies = chats(&server.ticks(operator, 1));
+    let got = replies.iter().find_map(|reply| match &reply.content {
+        TextContent::Translate {
+            translate, with, ..
+        } if translate.as_ref() == "commands.attribute.value.get.success" => {
+            with.iter().find_map(|argument| match argument {
+                TranslateArg::Number(NbtTag::Double(number)) => Some(*number),
+                _ => None,
+            })
+        }
+        _ => None,
+    });
+    assert_eq!(got, Some(40.0), "{replies:?}");
+}
+
+#[test]
+fn a_lower_max_health_lowers_the_health_of_a_player() {
+    let mut server = start();
+    load_stone_column(&mut server);
+    let (operator, _) = server.join(OPERATOR, "op");
+    server.ticks(operator, 2);
+    let player = server.player(operator);
+    answer(
+        &mut server,
+        operator,
+        "attribute @p minecraft:max_health base set 10",
+    );
+    let health = host_app::health_view(server.world(), player)
+        .expect("a living player")
+        .health
+        .health;
+    assert_eq!(health, 10.0);
 }

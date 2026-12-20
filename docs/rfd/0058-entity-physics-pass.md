@@ -78,7 +78,7 @@ The rows below are a read of the code at `origin/main`, commit `a8989180b1`.
 
 | Fact | Value | Command |
 |---|---|---|
-| Writers of `Defence` | `refresh_defence` and an observer on the add of a mob, both only for a mob, in `mcrs_minecraft_engine_mob_attributes`; `fill_player_invulnerability` and the insert of a default value, in `mcrs_minecraft_engine_player_death` | `grep -rn Defence crates --include='*.rs'` |
+| Writers of `Defence` | `refresh_defence` and an observer on the add of a mob, both only for a mob, in `mcrs_minecraft_engine_mob_attributes`; the insert of a default value, in `mcrs_minecraft_engine_player_death` | `grep -rn Defence crates --include='*.rs'` |
 | The max health | `max_health` of `mcrs_minecraft_engine_player_flow` reads the instances; `mob_vitals` reads only the base of the type | `grep -rn MaxHealth crates/engine --include='*.rs'` |
 | The hit record holds the tick of the last hit | `LastHit::tick`; the AI does not read it and keeps `hit_tick` | `grep -n hit_tick crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/ai_body.rs` |
 | `MotionHold` on the server | the replication crate inserts it on a new body with no `MotionId`, and removes it when the body gets one | `grep -rn MotionHold crates --include='*.rs'` |
@@ -116,7 +116,7 @@ The rows below are a read of the code at `origin/main`, commit `a8989180b1`.
 | The pass of the client | `step_simulated_entities` of `mcrs_minecraft_client_entity` builds the block view and calls `MotionStep::run`, a public system parameter of the motion crate. `motion_row` of `receive.rs:420` to `:428` gives a row only for the four types that the client steps | `sed -n 68,85p crates/engine/client/mcrs_minecraft_client_entity/src/simulated_step.rs` |
 | A passenger | no crate has a component or a relation for a passenger or for a vehicle. `movement.rs` handles the vehicle move packet, and the player file keeps the vehicle as a value of the file | `grep -rln 'Passenger\|Vehicle\|Riding' crates --include='*.rs'` |
 | The order of the two attribute sends | `send_own_attributes` and `publish_mob_attributes` both append to `TileEvents`. The edge `OwnAttributesSet.before(MobPublish)` of the replication crate fixes the order of their events | `grep -n TileEvents crates/engine/player/mcrs_minecraft_engine_player/src/send_own_attributes.rs crates/engine/entity/mcrs_minecraft_engine_entity_motion_replication/src/publish_mob_attributes.rs` |
-| The game mode in the gate of a hit | `fill_player_invulnerability` reads `PlayerGameMode`; no server code reads `Abilities::invulnerable` for a hit | `grep -rn '\.invulnerable' crates/engine crates/vanilla --include='*.rs'` |
+| The game mode in the gate of a hit | `current_defence` of `mcrs_minecraft_engine_damage` and `/damage` read `PlayerGameMode`; no server code reads `Abilities::invulnerable` for a hit | `grep -rn '\.invulnerable' crates/engine crates/vanilla --include='*.rs'` |
 | The count of a player | one `tick_vitals` counts for each entity, also a player, before the pass and inside `GameTickSystems` | `grep -n -B2 -A6 tick_vitals crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs` |
 
 Pull request #1290 merged the same-tick AI change, as commit `ee47a6d787`. AIT-LAG-013 of
@@ -1255,8 +1255,8 @@ pub fn hurt(
   pushes. The run of `CommandSettle` after the command applies the hit, before the next command
   runs. Today the hit waits for the run of the packet phase, which is the defect of
   determination 11.
-- Commit 14 deletes `refresh_defence`, the observer on the add of a mob,
-  `fill_player_invulnerability`, the default `Defence` of a player and the `Component` derive.
+- Commit 14 deletes `refresh_defence`, the observer on the add of a mob, `current_defence`,
+  the default `Defence` of a player and the `Component` derive.
 - The damage plugin then reads `Attributes`, so `mcrs_minecraft_engine_damage` depends on
   `mcrs_minecraft_engine_mob_attributes`. Today that crate depends on `mcrs_minecraft_engine_mob`,
   which depends on the damage crate. Its uses of the mob crate are four, and each goes. The filter
@@ -2365,7 +2365,7 @@ author.
   `CommandSettle`. It has the variants `Hits`, `Report`, `Body` and `Player` today. The damage
   plugin puts its filter and its apply in `Hits`, and `DamageSet::PacketReport` in `Report`. The
   motion pass plugin puts `BodySet::PacketRequests` in `Body`, and the player plugin puts the apply
-  of the player requests in `Player`. A later commit adds `Attributes` with its first system. The
+  of the player requests in `Player`. Commit 14 adds `Attributes` with `apply_attribute_edits`. The
   tick crate has no plugin, so `DimensionPlugin` of `mcrs_minecraft_engine_world` sets up the
   schedule and chains the sets in this order.
 - So the knockback of a hit of a command is a `BodyRequest` of the same run, and

@@ -1,3 +1,4 @@
+use mcrs_minecraft_damage::max_health;
 use std::hash::DefaultHasher;
 use std::hash::Hash;
 use std::hash::Hasher;
@@ -28,7 +29,6 @@ use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics::mob_body;
-use mcrs_minecraft_engine_physics::mob_health;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
@@ -53,6 +53,12 @@ use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_vanilla_mob_ai::PigGoals;
+
+fn pig_health() -> f32 {
+    EntityTypeData::PIG
+        .attribute_bases()
+        .map_or(0.0, |bases| max_health(&AttributeInstances::new(bases)))
+}
 
 const PIGS: u32 = 2000;
 const TICKS: u64 = 200;
@@ -135,7 +141,7 @@ impl Run {
             spawn_pig_attributes(world.commands().entity(entity));
             spawn_health(
                 world.commands().entity(entity),
-                InitialHealth::new(mob_health(&EntityTypeData::PIG).health),
+                InitialHealth::new(pig_health()),
             );
             world.flush();
             if index < 40 {
@@ -324,7 +330,7 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
     spawn_pig_attributes(world.commands().entity(pig));
     spawn_health(
         world.commands().entity(pig),
-        InitialHealth::new(mob_health(&EntityTypeData::PIG).health),
+        InitialHealth::new(pig_health()),
     );
     world.flush();
     for tick in 1..=5 {
@@ -371,7 +377,7 @@ fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
     spawn_pig_attributes(world.commands().entity(pig));
     spawn_health(
         world.commands().entity(pig),
-        InitialHealth::new(mob_health(&EntityTypeData::PIG).health),
+        InitialHealth::new(pig_health()),
     );
     world.flush();
     let mut idle_times = Vec::new();

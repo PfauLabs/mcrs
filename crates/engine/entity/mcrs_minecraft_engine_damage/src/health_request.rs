@@ -1,10 +1,12 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{Message, Messages};
+use bevy_ecs::message::{Message, MessageReader, Messages};
 use bevy_ecs::query::Has;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
-use mcrs_minecraft_damage::{HealthState, HitRecordState, HurtTimersState};
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_damage::{HealthState, HitRecordState, HurtTimersState, max_health};
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, Attributes};
 
 use crate::health::TimerWork;
 use crate::health::{Dying, Health, HitRecord, HurtTimers, follow_health};
@@ -100,5 +102,27 @@ pub(crate) fn apply_health_requests(
             &next_timers,
             dying.filter(|_| !reset || next_health.has_health()),
         );
+    }
+}
+
+pub(crate) fn clamp_health(
+    mut changed: MessageReader<AttributeChanged>,
+    mut targets: Query<(&mut Health, &Attributes)>,
+) {
+    for change in changed.read() {
+        if change.attribute != Attribute::MaxHealth {
+            continue;
+        }
+        let Ok((mut health, attributes)) = targets.get_mut(change.target) else {
+            continue;
+        };
+        let state = *health.state();
+        let max = max_health(attributes.instances());
+        if state.health > max {
+            health.set_if_neq(Health::new(HealthState {
+                health: max,
+                ..state
+            }));
+        }
     }
 }

@@ -6,7 +6,7 @@ use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::common_conditions::resource_exists;
-use mcrs_minecraft_engine_damage::Damaged;
+use mcrs_minecraft_engine_damage::{DamageSet, Damaged};
 use mcrs_minecraft_engine_dimension::CellEntityIds;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_mob::MobChanges;
@@ -58,7 +58,10 @@ impl Plugin for EntityMotionReplicationPlugin {
             MotionPublish.in_set(TickSet::Project).after(MobPublish),
         );
         app.configure_sets(FixedUpdate, OwnAttributesSet.before(MobPublish));
-        app.configure_sets(FixedUpdate, MobPublish.after(AttributeEdits));
+        app.configure_sets(
+            FixedUpdate,
+            MobPublish.after(AttributeEdits).after(DamageSet::Clamp),
+        );
         app.add_systems(
             FixedUpdate,
             assign_ids

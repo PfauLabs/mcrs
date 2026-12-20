@@ -6,8 +6,8 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use core::mem;
 use glam::DVec3;
-use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::HealthState;
+use mcrs_minecraft_damage::max_health;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_dimension::CellEntityIds;
@@ -98,7 +98,8 @@ pub(crate) fn spawn_mob_entities(
         if request.extras.no_ai {
             start.travel = TravelState::Closed;
         }
-        let health = mob_health(request.kind);
+        let instances = request.kind.attribute_bases().map(AttributeInstances::new);
+        let health = HealthState::new(instances.as_ref().map_or(0.0, max_health));
         let mut looks = match request.setup {
             SpawnSetup::First => {
                 first_looks(request.kind, &KeyedStream::new(&key, clock.0), registries)
@@ -112,8 +113,8 @@ pub(crate) fn spawn_mob_entities(
             tags: request.extras.tags,
         };
         let mut spawned = commands.spawn_empty();
-        if let Some(bases) = request.kind.attribute_bases() {
-            spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
+        if let Some(instances) = instances {
+            spawn_attributes(spawned.reborrow(), instances);
         }
         spawned.insert((MotionId(id), Age::new(0)));
         spawn_server_body(spawned.reborrow(), key, request.kind.entity_type, start);
@@ -162,13 +163,4 @@ pub fn mob_body(position: DVec3) -> BodyStart {
         position,
         ..BodyState::default()
     })
-}
-
-#[must_use]
-pub fn mob_health(kind: &EntityTypeData) -> HealthState {
-    let max_health = kind
-        .attribute_bases()
-        .and_then(|bases| bases.base(Attribute::MaxHealth))
-        .unwrap_or_default();
-    HealthState::new(max_health as f32)
 }

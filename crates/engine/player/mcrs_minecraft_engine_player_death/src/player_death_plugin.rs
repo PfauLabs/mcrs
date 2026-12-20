@@ -1,5 +1,7 @@
 use crate::hide_dead_players::hide_dead_players;
-use crate::respawn_players::{HiddenForRespawn, respawn_players, show_respawned_players};
+use crate::respawn_players::{
+    HiddenForRespawn, player_max_health, respawn_players, show_respawned_players,
+};
 use crate::send_health::send_health;
 use crate::send_kill::send_kill;
 use crate::signal_hits::signal_player_hits;
@@ -12,13 +14,11 @@ use bevy_ecs::query::With;
 use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use bevy_ecs::system::{Commands, Query};
-use mcrs_minecraft_damage::Defence;
 use mcrs_minecraft_engine_damage::{
     DamagePlugin, DamageSet, Damaged, Died, Health, InitialHealth, RespawnRequest, spawn_health,
 };
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_mob_attributes::max_health;
 use mcrs_minecraft_engine_player::PoseSystems;
 use mcrs_minecraft_engine_player_state::OwnAttributesSet;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -37,6 +37,7 @@ impl Plugin for PlayerDeathPlugin {
             send_health
                 .in_set(TickSet::Project)
                 .after(DamageSet::Report)
+                .after(DamageSet::Clamp)
                 .after(OwnAttributesSet),
         );
         app.add_systems(
@@ -106,13 +107,11 @@ fn give_spawned_player_health(
     mut commands: Commands,
 ) {
     let player = add.event().entity;
-    let mut spawned = commands.entity(player);
-    spawned.insert_if_new(Defence::default());
     if healthy.contains(player) {
         return;
     }
     spawn_health(
-        spawned,
-        InitialHealth::new(max_health(attributes.get(player).ok())),
+        commands.entity(player),
+        InitialHealth::new(player_max_health(attributes.get(player).ok())),
     );
 }

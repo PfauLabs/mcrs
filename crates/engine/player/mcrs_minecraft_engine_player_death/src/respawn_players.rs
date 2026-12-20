@@ -4,19 +4,21 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::query::{Has, With};
 use bevy_ecs::system::{Commands, Query, Res};
+use mcrs_minecraft_damage::max_health;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_damage::{Health, HealthRequest, RespawnRequest};
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_mob_attributes::max_health;
 use mcrs_minecraft_engine_player::HiddenPlayer;
 use mcrs_minecraft_engine_player_state::{
     Arrival, KeptPlayerData, LevelLoad, PlayerFileState, PlayerRequest, PlayerSprinting, ShiftKey,
     UnloadedClient, respawn_packet,
 };
 use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 
 use crate::send_health::SentHealth;
@@ -86,7 +88,7 @@ pub(crate) fn respawn_players(
             );
             continue;
         };
-        health.write(HealthRequest::reset(player, max_health(attributes)));
+        health.write(HealthRequest::reset(player, player_max_health(attributes)));
         reset_file_state(&mut file_state);
         if let Some(sprinting) = sprinting.filter(|sprinting| sprinting.is_sprinting()) {
             placements.write(PlayerRequest::stop_sprint(player, sprinting.last_changed()));
@@ -156,5 +158,13 @@ pub(crate) fn show_respawned_players(
         commands
             .entity(player)
             .remove::<(HiddenPlayer, HiddenForRespawn)>();
+    }
+}
+
+pub(crate) fn player_max_health(attributes: Option<&Attributes>) -> f32 {
+    match attributes {
+        Some(attributes) => max_health(attributes.instances()),
+        None => mcrs_minecraft_entity::attribute_bases(EntityType::Player)
+            .map_or(0.0, |bases| max_health(&AttributeInstances::new(bases))),
     }
 }

@@ -35,6 +35,7 @@ impl Plugin for DimensionPlugin {
                 SettleSet::Report,
                 SettleSet::Body,
                 SettleSet::Player,
+                SettleSet::Attributes,
             )
                 .chain(),
         );
