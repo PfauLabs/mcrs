@@ -1,6 +1,18 @@
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+
+use mcrs_minecraft_protocol::configuration::{
+    ClientboundRegistryData, ClientboundUpdateTags, Entry, RegistryTags, TagGroup,
+};
 use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol_clientbound::head;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v771::configuration_clientbound as target_configuration;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v772::configuration_clientbound as configuration;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as source;
+use mcrs_minecraft_protocol_field::{ENTITY_DATA_772, EntityDataValue, IdValue};
 use mcrs_minecraft_protocol_serverbound::packet_ids::v771::configuration_serverbound as older;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v772::configuration_serverbound as newer;
 use mcrs_minecraft_protocol_translation_771::HOP;
@@ -8,6 +20,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
+use mcrs_minecraft_resource::ResourceLocation;
 
 const MUSIC_DISC: &[u8] = b"minecraft:music_disc.lava_chicken";
 
@@ -194,4 +207,273 @@ fn an_answer_of_known_packs_goes_up_as_an_empty_list() {
         );
         assert_eq!(run.session.counters.pruned, u64::try_from(count).unwrap());
     }
+}
+
+const NEW_DISC: &str = "minecraft:music_disc_lava_chicken";
+const DISC_13: &str = "minecraft:music_disc_13";
+const LEVEL_PARTICLES_HEAD: usize = 46;
+
+fn newer_id(registry: &str, key: &str) -> i32 {
+    let path = format!(
+        "{}/assets/mcrs/protocol_translation/772/registries.json",
+        env!("MCRS_WORKSPACE_ROOT")
+    );
+    let registries: BTreeMap<String, Vec<String>> =
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let at = registries[registry].iter().position(|other| other == key);
+    i32::try_from(at.unwrap()).unwrap()
+}
+
+fn nbt(tag: &NbtTag) -> Vec<u8> {
+    let mut out = Vec::new();
+    tag.encode(&mut out).unwrap();
+    out
+}
+
+fn hover_item(id: &str) -> NbtTag {
+    let mut hover = NbtCompound::new();
+    hover.put_string("action", "show_item".to_string());
+    hover.put_string("id", id.to_string());
+    hover.put("count", NbtTag::Int(1));
+    hover.put("components", NbtTag::Compound(NbtCompound::new()));
+    let mut text = NbtCompound::new();
+    text.put_string("text", "x".to_string());
+    text.put("hover_event", NbtTag::Compound(hover));
+    NbtTag::Compound(text)
+}
+
+#[test]
+fn a_hover_of_the_new_disc_takes_the_disc_13_without_the_default_patch() {
+    let carriers: [(&str, i32, i32, &[u8]); 4] = [
+        (
+            "system_chat",
+            source::SYSTEM_CHAT,
+            target::SYSTEM_CHAT,
+            &[0],
+        ),
+        (
+            "set_action_bar_text",
+            source::SET_ACTION_BAR_TEXT,
+            target::SET_ACTION_BAR_TEXT,
+            &[],
+        ),
+        (
+            "set_title_text",
+            source::SET_TITLE_TEXT,
+            target::SET_TITLE_TEXT,
+            &[],
+        ),
+        (
+            "set_subtitle_text",
+            source::SET_SUBTITLE_TEXT,
+            target::SET_SUBTITLE_TEXT,
+            &[],
+        ),
+    ];
+    for (name, packet, translated, suffix) in carriers {
+        let mut run = Run::new();
+        let body = [nbt(&hover_item(NEW_DISC)), suffix.to_vec()].concat();
+        let sent = run.down(Phase::Game, packet, &body);
+        let want = [nbt(&hover_item(DISC_13)), suffix.to_vec()].concat();
+        assert_eq!(sent, [(translated, want)], "{name}");
+        assert_eq!(run.session.counters.degraded, 0, "{name}");
+    }
+}
+
+#[test]
+fn a_jukebox_song_of_the_new_sound_takes_the_direct_sound() {
+    let song = |sound: NbtTag| {
+        let mut body = NbtCompound::new();
+        body.put("sound_event", sound);
+        body.put("length_in_seconds", NbtTag::Float(1.0));
+        body.put("comparator_output", NbtTag::Int(1));
+        NbtTag::Compound(body)
+    };
+    let packet = |sound: NbtTag| {
+        let mut out = Vec::new();
+        ClientboundRegistryData {
+            registry: ResourceLocation::new_static("minecraft:jukebox_song").unwrap(),
+            entries: vec![Entry {
+                id: ResourceLocation::new_static("minecraft:lava_chicken").unwrap(),
+                data: Some(Cow::Owned(song(sound))),
+            }],
+        }
+        .encode(&mut out)
+        .unwrap();
+        out
+    };
+    let mut direct = NbtCompound::new();
+    direct.put_string("sound_id", "minecraft:music_disc.lava_chicken".to_string());
+    let mut run = Run::new();
+    let sent = run.down(
+        Phase::Configuration,
+        configuration::REGISTRY_DATA,
+        &packet(NbtTag::from("minecraft:music_disc.lava_chicken")),
+    );
+    assert_eq!(
+        sent,
+        [(
+            target_configuration::REGISTRY_DATA,
+            packet(NbtTag::Compound(direct))
+        )]
+    );
+}
+
+#[test]
+fn a_tag_of_items_loses_the_new_disc_and_keeps_the_ids_of_the_others() {
+    let new_disc = newer_id("minecraft:item", NEW_DISC);
+    let stone = newer_id("minecraft:item", "minecraft:stone");
+    let tags = |entries: &[i32]| {
+        let mut out = Vec::new();
+        ClientboundUpdateTags {
+            registries: vec![RegistryTags {
+                registry: ResourceLocation::new_static("minecraft:item").unwrap(),
+                tags: vec![TagGroup {
+                    name: ResourceLocation::new_static("minecraft:music_discs").unwrap(),
+                    entries: entries.iter().map(|id| VarInt(*id)).collect(),
+                }],
+            }],
+        }
+        .encode(&mut out)
+        .unwrap();
+        out
+    };
+    let mut run = Run::new();
+    let mapped = i32::try_from(
+        run.hop
+            .down
+            .item
+            .get(u32::try_from(stone).unwrap())
+            .unwrap(),
+    )
+    .unwrap();
+    let sent = run.down(
+        Phase::Configuration,
+        configuration::UPDATE_TAGS,
+        &tags(&[new_disc, stone]),
+    );
+    let [(_, body)] = sent.as_slice() else {
+        panic!("one packet")
+    };
+    assert_eq!(body, &tags(&[mapped]));
+    assert_eq!(run.session.counters.pruned, 1);
+}
+
+#[test]
+fn the_new_disc_and_the_disc_13_of_a_stat_type_sum_in_one_entry() {
+    let new_disc = newer_id("minecraft:item", NEW_DISC);
+    let disc_13 = newer_id("minecraft:item", DISC_13);
+    let used = newer_id("minecraft:stat_type", "minecraft:used");
+    let stats = |entries: &[(i32, i32)]| {
+        let mut out = var_int(i32::try_from(entries.len()).unwrap());
+        for (item, amount) in entries {
+            out.extend([var_int(used), var_int(*item), var_int(*amount)].concat());
+        }
+        out
+    };
+    let mut run = Run::new();
+    let mapped = i32::try_from(
+        run.hop
+            .down
+            .item
+            .get(u32::try_from(disc_13).unwrap())
+            .unwrap(),
+    )
+    .unwrap();
+    let sent = run.down(
+        Phase::Game,
+        source::AWARD_STATS,
+        &stats(&[(new_disc, 2), (disc_13, 3)]),
+    );
+    let [(_, body)] = sent.as_slice() else {
+        panic!("one packet")
+    };
+    assert_eq!(body, &stats(&[(mapped, 5)]));
+}
+
+fn new_disc_stack(run: &Run) -> (Vec<u8>, i32) {
+    let new_disc = newer_id("minecraft:item", NEW_DISC);
+    let target = i32::try_from(
+        run.hop
+            .down
+            .item
+            .get(u32::try_from(new_disc).unwrap())
+            .unwrap(),
+    )
+    .unwrap();
+    let stack = [var_int(1), var_int(new_disc), var_int(0), var_int(0)].concat();
+    (stack, target)
+}
+
+fn assert_disc_13_stack(body: &[u8], offset: usize, target: i32) {
+    let head = [var_int(1), var_int(target), var_int(1), var_int(0)].concat();
+    let at = body.get(offset..).unwrap();
+    assert!(at.starts_with(&head), "{body:?}");
+}
+
+#[test]
+fn a_particle_and_an_entity_data_stack_of_the_new_disc_take_the_disc_13() {
+    let mut run = Run::new();
+    let (stack, target) = new_disc_stack(&run);
+
+    let item_particle = var_int(newer_id("minecraft:particle_type", "minecraft:item"));
+    let body = [
+        vec![0; LEVEL_PARTICLES_HEAD],
+        item_particle.clone(),
+        stack.clone(),
+    ]
+    .concat();
+    let sent = run.down(Phase::Game, source::LEVEL_PARTICLES, &body);
+    let [(_, got)] = sent.as_slice() else {
+        panic!("one packet")
+    };
+    assert_eq!(&got[..LEVEL_PARTICLES_HEAD], &[0; LEVEL_PARTICLES_HEAD]);
+    let at = LEVEL_PARTICLES_HEAD + item_particle.len();
+    assert_eq!(&got[LEVEL_PARTICLES_HEAD..at], &item_particle[..]);
+    assert_disc_13_stack(got, at, target);
+    assert_eq!(got.last(), Some(&2));
+
+    let serializer = (0..64)
+        .find(|id| ENTITY_DATA_772.value(*id) == Some(EntityDataValue::Id(IdValue::Stack)))
+        .unwrap();
+    let body = [var_int(1), vec![0], var_int(serializer), stack, vec![0xff]].concat();
+    let sent = run.down(Phase::Game, source::SET_ENTITY_DATA, &body);
+    let [(_, got)] = sent.as_slice() else {
+        panic!("one packet")
+    };
+    let prefix = [var_int(1), vec![0], var_int(serializer)].concat();
+    assert!(got.starts_with(&prefix));
+    assert_disc_13_stack(got, prefix.len(), target);
+    assert_eq!(&got[got.len() - 2..], &[2, 0xff]);
+}
+
+#[test]
+fn an_explosion_with_the_new_sound_takes_the_direct_sound() {
+    let mut run = Run::new();
+    let id = (0..4096)
+        .find(|id| run.hop.down.sound_event.get(*id).is_none())
+        .unwrap();
+    let particle = var_int(newer_id("minecraft:particle_type", "minecraft:poof"));
+    let center = vec![0; head::EXPLOSION_CENTER_BYTES];
+    let body = [
+        center.clone(),
+        vec![0],
+        particle.clone(),
+        var_int(i32::try_from(id).unwrap() + 1),
+    ]
+    .concat();
+    let sent = run.down(Phase::Game, source::EXPLODE, &body);
+    let want = [
+        center,
+        vec![0],
+        particle,
+        var_int(0),
+        string("minecraft:music_disc.lava_chicken"),
+        vec![0],
+    ]
+    .concat();
+    let [(_, got)] = sent.as_slice() else {
+        panic!("one packet")
+    };
+    assert_eq!(got, &want);
 }
