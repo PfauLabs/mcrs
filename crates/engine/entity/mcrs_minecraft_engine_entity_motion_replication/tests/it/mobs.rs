@@ -170,7 +170,9 @@ fn ticks(scene: &mut TestScene, count: usize) -> Vec<Seen> {
 
 fn hurt(scene: &mut TestScene, pig: Entity, amount: f32) {
     let tick = scene.tick;
-    scene.hit(pig, tick, Hit::new(amount, DamageSource::of(7)));
+    scene
+        .hit(pig, tick, Hit::new(amount, DamageSource::of(7)))
+        .expect("the pig has a key and a body");
 }
 
 fn outcome(scene: &TestScene, pig: Entity) -> Option<HitOutcome> {

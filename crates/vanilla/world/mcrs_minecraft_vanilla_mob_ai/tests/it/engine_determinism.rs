@@ -209,7 +209,8 @@ impl Run {
     fn strike(&mut self, at: u64) {
         for &entity in &self.struck {
             self.scene
-                .hit(entity, at, Hit::new(1.0, DamageSource::of(CACTUS)));
+                .hit(entity, at, Hit::new(1.0, DamageSource::of(CACTUS)))
+                .expect("a struck pig has a key and a body");
         }
     }
 

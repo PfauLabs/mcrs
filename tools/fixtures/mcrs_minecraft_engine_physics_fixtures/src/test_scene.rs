@@ -303,12 +303,11 @@ impl TestScene {
         rest_of(self.app.world(), entity)
     }
 
-    pub fn hit(&mut self, entity: Entity, tick: u64, hit: Hit) {
+    #[must_use]
+    pub fn hit(&mut self, entity: Entity, tick: u64, hit: Hit) -> Option<HitTarget> {
         let world = self.app.world_mut();
-        let (Some(&key), Some(body)) = (world.get::<EntityUuid>(entity), body_of(world, entity))
-        else {
-            return;
-        };
+        let key = *world.get::<EntityUuid>(entity)?;
+        let body = body_of(world, entity)?;
         let target = HitTarget {
             entity,
             key,
@@ -321,6 +320,7 @@ impl TestScene {
             hit,
             None,
         );
+        Some(target)
     }
 
     pub fn bodies(&mut self) -> Vec<(Entity, EntityUuid, BodyState)> {
