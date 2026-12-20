@@ -16,7 +16,6 @@ pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_11,
     session: &[source::SET_TIME],
     layouts: Some(&LAYOUTS_775),
-    texts: &[],
     hovers: &HOVERS,
     stacks: &stack::RULES,
     down: Hooks {

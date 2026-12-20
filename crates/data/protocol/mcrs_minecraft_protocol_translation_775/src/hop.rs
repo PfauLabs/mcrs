@@ -19,7 +19,6 @@ pub static HOP: Hop<()> = Hop {
     protocol: PROTOCOL_26_1,
     session: &[source::ENTITY_EVENT],
     layouts: Some(&LAYOUTS_776),
-    texts: &[],
     hovers: &HOVERS,
     stacks: &stack::RULES,
     down: Hooks {

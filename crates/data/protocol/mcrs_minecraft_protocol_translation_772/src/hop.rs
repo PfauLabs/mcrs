@@ -28,7 +28,6 @@ pub static HOP: Hop<State> = Hop {
         source::BUNDLE_DELIMITER,
     ],
     layouts: Some(&LAYOUTS_773),
-    texts: &[],
     hovers: &HOVERS,
     stacks: &stack::RULES,
     down: Hooks {

@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol_translation_core::{
 
 use crate::item_packets::{item_packet, item_route};
 use crate::stack::{StackRules, Stacks};
-use crate::text::{Hovers, TextPacket};
+use crate::text::Hovers;
 use crate::walk::walk;
 
 pub struct Ctx<'c, S> {
@@ -40,19 +40,10 @@ pub struct Hooks<S: 'static> {
     pub packets: &'static [HookRow<S>],
 }
 
-#[derive(Clone, Copy)]
-pub struct TextRow {
-    pub phase: Phase,
-    pub source: i32,
-    pub target: i32,
-    pub packet: TextPacket,
-}
-
 pub struct Hop<S: 'static> {
     pub protocol: i32,
     pub session: &'static [i32],
     pub layouts: Option<&'static Layouts>,
-    pub texts: &'static [TextRow],
     pub hovers: &'static Hovers,
     pub stacks: &'static StackRules,
     pub down: Hooks<S>,
@@ -68,28 +59,6 @@ impl<S> HookRow<S> {
     #[must_use]
     pub const fn play(id: i32, hook: Hook<S>) -> Self {
         Self::new(Phase::Game, id, hook)
-    }
-}
-
-impl TextRow {
-    #[must_use]
-    pub const fn new(phase: Phase, source: i32, target: i32, packet: TextPacket) -> Self {
-        Self {
-            phase,
-            source,
-            target,
-            packet,
-        }
-    }
-
-    #[must_use]
-    pub const fn play(source: i32, target: i32, packet: TextPacket) -> Self {
-        Self::new(Phase::Game, source, target, packet)
-    }
-
-    #[must_use]
-    pub const fn configuration(source: i32, target: i32, packet: TextPacket) -> Self {
-        Self::new(Phase::Configuration, source, target, packet)
     }
 }
 
@@ -147,24 +116,7 @@ impl<S> Hop<S> {
 
     #[must_use]
     pub const fn unique(&self) -> bool {
-        if !self.down.unique() || !self.up.unique() {
-            return false;
-        }
-        let mut rest = self.texts;
-        while let [row, tail @ ..] = rest {
-            if hooked(self.down.packets, row.phase, row.source) {
-                return false;
-            }
-            let mut others = tail;
-            while let [other, more @ ..] = others {
-                if same(other.phase, row.phase) && other.source == row.source {
-                    return false;
-                }
-                others = more;
-            }
-            rest = tail;
-        }
-        true
+        self.down.unique() && self.up.unique()
     }
 }
 
@@ -193,7 +145,6 @@ pub fn down<S>(
     if hop.down.run(ctx, phase, frame)? == Handled::Done
         || items(hop, ctx, phase, frame)? == Handled::Done
         || leaves(hop, ctx, phase, frame)? == Handled::Done
-        || text(hop, ctx, phase, frame)? == Handled::Done
     {
         return Ok(Translated::Written);
     }
@@ -292,30 +243,6 @@ fn leaves<S>(
     })?;
     let Some(degraded) = degraded else {
         ctx.out.buf.truncate(start);
-        return Ok(Handled::Pass);
-    };
-    ctx.session.count_degraded(degraded);
-    Ok(Handled::Done)
-}
-
-fn text<S>(
-    hop: &Hop<S>,
-    ctx: &mut Ctx<'_, S>,
-    phase: Phase,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let Some(row) = hop
-        .texts
-        .iter()
-        .find(|row| row.phase == phase && row.source == frame.id)
-    else {
-        return Ok(Handled::Pass);
-    };
-    let edits = &mut ctx.session.edits;
-    let Some(degraded) =
-        hop.hovers
-            .rewrite(&mut ctx.out, edits, row.target, row.packet, frame.body)?
-    else {
         return Ok(Handled::Pass);
     };
     ctx.session.count_degraded(degraded);

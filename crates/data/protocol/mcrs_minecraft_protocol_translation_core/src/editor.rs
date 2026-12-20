@@ -625,11 +625,6 @@ fn inside(edit: &Edit, start: usize, end: usize) -> bool {
     }
 }
 
-pub fn mob_effect(e: &mut Editor<'_, '_>, remaps: &Remaps) -> Result<(), TranslateError> {
-    e.read::<VarInt>()?;
-    e.map_var_int(&remaps.mob_effect).map(drop)
-}
-
 pub fn entry<'a>(
     editor: &mut Editor<'a, '_>,
     remaps: &Remaps,

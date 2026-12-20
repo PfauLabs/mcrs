@@ -25,7 +25,6 @@ pub static HOP: Hop<State> = Hop {
         source::SET_TIME,
     ],
     layouts: Some(&LAYOUTS_774),
-    texts: &[],
     hovers: &HOVERS,
     stacks: &stack::RULES,
     down: Hooks {
