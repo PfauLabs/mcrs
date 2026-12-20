@@ -1,8 +1,6 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_nbt::MAX_DEPTH;
-use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::ErrorKind;
-use mcrs_minecraft_wire::VarInt;
 
 use crate::name_table::NameTable;
 use crate::shape::ArrayForm;
@@ -22,6 +20,9 @@ use crate::shape::Tag;
 use crate::shape::Wire;
 use crate::shape::Write;
 use crate::shape_error::ShapeError;
+use crate::value_ref::read_byte;
+use crate::value_ref::read_bytes;
+use crate::value_ref::read_var_int;
 use crate::wire_sink::Cut;
 use crate::wire_sink::IdForm;
 use crate::wire_sink::Patch;
@@ -741,12 +742,7 @@ impl<'t> WireCheck<'t> {
     }
 
     fn var_int(&self, input: &mut &[u8]) -> Result<i32, ShapeError> {
-        VarInt::decode(input)
-            .map(|VarInt(value)| value)
-            .map_err(|error| match error.kind() {
-                ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
-                _ => self.bad(),
-            })
+        read_var_int(input, || self.bad())
     }
 
     fn count(&self, input: &mut &[u8]) -> Result<u32, ShapeError> {
@@ -754,14 +750,11 @@ impl<'t> WireCheck<'t> {
     }
 
     fn boolean(&self, input: &mut &[u8]) -> Result<bool, ShapeError> {
-        let (byte, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
-        *input = rest;
-        Ok(*byte != 0)
+        read_byte(input).map(|byte| byte != 0)
     }
 
     fn bytes(&self, input: &mut &[u8], count: usize) -> Result<(), ShapeError> {
-        *input = input.get(count..).ok_or(ShapeError::UnexpectedEnd)?;
-        Ok(())
+        read_bytes(input, count).map(drop)
     }
 
     fn string(&self, input: &mut &[u8], max: u32) -> Result<(), ShapeError> {
@@ -806,12 +799,7 @@ fn enter(level: u32) -> Result<u32, ShapeError> {
 }
 
 fn frame_var_int(input: &mut &[u8]) -> Result<i32, ShapeError> {
-    VarInt::decode(input)
-        .map(|VarInt(value)| value)
-        .map_err(|error| match error.kind() {
-            ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
-            _ => ShapeError::Malformed,
-        })
+    read_var_int(input, || ShapeError::Malformed)
 }
 
 fn frame_count(input: &mut &[u8]) -> Result<u32, ShapeError> {

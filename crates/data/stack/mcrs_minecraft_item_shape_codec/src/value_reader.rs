@@ -608,9 +608,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
     }
 
     fn present(self, input: &mut &[u8]) -> Result<bool, ShapeError> {
-        let (byte, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
-        *input = rest;
-        Ok(*byte != 0)
+        self.splitter().present(input)
     }
 
     fn position(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
@@ -635,11 +633,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         count: usize,
         output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
-        let (bytes, rest) = input
-            .split_at_checked(count)
-            .ok_or(ShapeError::UnexpectedEnd)?;
-        *input = rest;
-        output.extend_from_slice(bytes);
+        output.extend_from_slice(self.splitter().take(input, count)?);
         Ok(())
     }
 

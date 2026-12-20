@@ -163,13 +163,7 @@ impl<'a> ValueRef<'a> {
     }
 
     fn boolean(&self, input: &mut &[u8]) -> Result<bool, ShapeError> {
-        let (byte, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
-        *input = rest;
-        match byte {
-            0 => Ok(false),
-            1 => Ok(true),
-            _ => Err(self.bad()),
-        }
+        self.splitter().boolean(input)
     }
 
     fn count(&self, input: &mut &[u8]) -> Result<u32, ShapeError> {
@@ -177,11 +171,7 @@ impl<'a> ValueRef<'a> {
     }
 
     fn fixed<const N: usize>(&self, input: &mut &[u8]) -> Result<[u8; N], ShapeError> {
-        let (bytes, rest) = input
-            .split_first_chunk::<N>()
-            .ok_or(ShapeError::UnexpectedEnd)?;
-        *input = rest;
-        Ok(*bytes)
+        self.splitter().fixed(input)
     }
 
     fn string(&self, input: &mut &'a [u8]) -> Result<&'a str, ShapeError> {
@@ -1464,30 +1454,35 @@ impl<'t> ValueSplit<'t> {
     }
 
     pub fn var_int(self, input: &mut &[u8]) -> Result<i32, ShapeError> {
-        VarInt::decode(input)
-            .map(|VarInt(value)| value)
-            .map_err(|error| match error.kind() {
-                ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
-                _ => self.bad(),
-            })
+        read_var_int(input, || self.bad())
     }
 
-    fn boolean(self, input: &mut &[u8]) -> Result<bool, ShapeError> {
-        let (byte, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
-        *input = rest;
-        match byte {
+    pub fn boolean(self, input: &mut &[u8]) -> Result<bool, ShapeError> {
+        match read_byte(input)? {
             0 => Ok(false),
             1 => Ok(true),
             _ => Err(self.bad()),
         }
     }
 
-    fn bytes(self, input: &mut &[u8], count: usize) -> Result<(), ShapeError> {
-        let (_, rest) = input
-            .split_at_checked(count)
+    pub fn present(self, input: &mut &[u8]) -> Result<bool, ShapeError> {
+        read_byte(input).map(|byte| byte != 0)
+    }
+
+    pub fn take<'a>(self, input: &mut &'a [u8], count: usize) -> Result<&'a [u8], ShapeError> {
+        read_bytes(input, count)
+    }
+
+    pub fn fixed<const N: usize>(self, input: &mut &[u8]) -> Result<[u8; N], ShapeError> {
+        let (bytes, rest) = input
+            .split_first_chunk::<N>()
             .ok_or(ShapeError::UnexpectedEnd)?;
         *input = rest;
-        Ok(())
+        Ok(*bytes)
+    }
+
+    fn bytes(self, input: &mut &[u8], count: usize) -> Result<(), ShapeError> {
+        read_bytes(input, count).map(drop)
     }
 
     fn nbt(self, input: &mut &[u8]) -> Result<(), ShapeError> {
@@ -1511,3 +1506,29 @@ impl<'t> ValueSplit<'t> {
 }
 
 const COMPOUND_TAG: u8 = 10;
+
+pub(crate) fn read_var_int(
+    input: &mut &[u8],
+    bad: impl FnOnce() -> ShapeError,
+) -> Result<i32, ShapeError> {
+    VarInt::decode(input)
+        .map(|VarInt(value)| value)
+        .map_err(|error| match error.kind() {
+            ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
+            _ => bad(),
+        })
+}
+
+pub(crate) fn read_byte(input: &mut &[u8]) -> Result<u8, ShapeError> {
+    let (byte, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
+    *input = rest;
+    Ok(*byte)
+}
+
+pub(crate) fn read_bytes<'a>(input: &mut &'a [u8], count: usize) -> Result<&'a [u8], ShapeError> {
+    let (bytes, rest) = input
+        .split_at_checked(count)
+        .ok_or(ShapeError::UnexpectedEnd)?;
+    *input = rest;
+    Ok(bytes)
+}

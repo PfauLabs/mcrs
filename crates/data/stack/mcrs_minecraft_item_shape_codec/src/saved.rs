@@ -157,13 +157,7 @@ impl<'a, L: NameLookup> Walk<'a, L> {
     }
 
     fn boolean(self, input: &mut &[u8]) -> Result<bool, ShapeError> {
-        let (byte, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
-        *input = rest;
-        match byte {
-            0 => Ok(false),
-            1 => Ok(true),
-            _ => Err(self.bad()),
-        }
+        self.splitter().boolean(input)
     }
 
     fn bound(self, number: Number, input: &mut &[u8]) -> Result<Option<Bound>, ShapeError> {
@@ -178,19 +172,12 @@ impl<'a, L: NameLookup> Walk<'a, L> {
     }
 
     fn fixed<const N: usize>(self, input: &mut &[u8]) -> Result<[u8; N], ShapeError> {
-        let (bytes, rest) = input
-            .split_first_chunk::<N>()
-            .ok_or(ShapeError::UnexpectedEnd)?;
-        *input = rest;
-        Ok(*bytes)
+        self.splitter().fixed(input)
     }
 
     fn string(self, input: &mut &'a [u8]) -> Result<&'a str, ShapeError> {
         let length = self.count(input)?;
-        let (bytes, rest) = input
-            .split_at_checked(length)
-            .ok_or(ShapeError::UnexpectedEnd)?;
-        *input = rest;
+        let bytes = self.splitter().take(input, length)?;
         core::str::from_utf8(bytes).map_err(|_| self.bad())
     }
 
