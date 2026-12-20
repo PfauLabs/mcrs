@@ -329,30 +329,31 @@ fn click(carried: &[u8]) -> Vec<u8> {
     .concat()
 }
 
+fn item_id(protocol: i32, key: &str) -> i32 {
+    id(protocol, "minecraft:item", &format!("minecraft:{key}"))
+}
+
+fn component_id(protocol: i32, key: &str) -> i32 {
+    id(
+        protocol,
+        "minecraft:data_component_type",
+        &format!("minecraft:{key}"),
+    )
+}
+
+fn never_matching(item: i32) -> Vec<u8> {
+    [vec![1], var_int(item), var_int(0), var_int(0), var_int(0)].concat()
+}
+
 #[test]
 fn claims_map_by_key_and_unsafe_types_never_match() {
-    let item = |protocol, key| id(protocol, "minecraft:item", &format!("minecraft:{key}"));
-    let component = |protocol, key| {
-        id(
-            protocol,
-            "minecraft:data_component_type",
-            &format!("minecraft:{key}"),
-        )
-    };
-    let (apple, native_apple) = (item(776, "apple"), item(777, "apple"));
-    let lore = (component(776, "lore"), component(777, "lore"));
+    let (apple, native_apple) = (item_id(776, "apple"), item_id(777, "apple"));
+    let lore = (component_id(776, "lore"), component_id(777, "lore"));
     let swing = (
-        component(776, "swing_animation"),
-        component(777, "attack_animation"),
+        component_id(776, "swing_animation"),
+        component_id(777, "attack_animation"),
     );
-    let never = [
-        vec![1],
-        var_int(native_apple),
-        var_int(0),
-        var_int(0),
-        var_int(0),
-    ]
-    .concat();
+    let never = never_matching(native_apple);
     let cases = [
         (
             claim(apple, &[(lore.0, 9)], &[]),
@@ -365,53 +366,61 @@ fn claims_map_by_key_and_unsafe_types_never_match() {
             0,
         ),
         (
-            claim(apple, &[(component(776, "map_color"), 4)], &[]),
+            claim(apple, &[(component_id(776, "map_color"), 4)], &[]),
             never.clone(),
             1,
         ),
         (
-            claim(apple, &[], &[component(776, "map_color")]),
+            claim(apple, &[], &[component_id(776, "map_color")]),
             never.clone(),
             1,
         ),
         (
-            claim(apple, &[(component(776, "trim"), 4)], &[]),
+            claim(apple, &[(component_id(776, "trim"), 4)], &[]),
             never.clone(),
             1,
         ),
         (
-            claim(apple, &[(component(776, "provides_trim_material"), 4)], &[]),
+            claim(
+                apple,
+                &[(component_id(776, "provides_trim_material"), 4)],
+                &[],
+            ),
             never.clone(),
             1,
         ),
         (
-            claim(apple, &[(component(776, "instrument"), 4)], &[]),
+            claim(apple, &[(component_id(776, "instrument"), 4)], &[]),
             never.clone(),
             1,
         ),
         (
-            claim(apple, &[], &[component(776, "trim")]),
-            claim(native_apple, &[], &[component(777, "trim")]),
+            claim(apple, &[], &[component_id(776, "trim")]),
+            claim(native_apple, &[], &[component_id(777, "trim")]),
             0,
         ),
         (
-            claim(apple, &[(component(776, "block_entity_data"), 4)], &[]),
+            claim(apple, &[(component_id(776, "block_entity_data"), 4)], &[]),
             never.clone(),
             1,
         ),
         (
-            claim(apple, &[(component(776, "entity_data"), 4)], &[]),
+            claim(apple, &[(component_id(776, "entity_data"), 4)], &[]),
             never.clone(),
             1,
         ),
         (
-            claim(apple, &[(component(776, "bucket_entity_data"), 4)], &[]),
+            claim(apple, &[(component_id(776, "bucket_entity_data"), 4)], &[]),
             never.clone(),
             1,
         ),
         (
-            claim(apple, &[], &[component(776, "bucket_entity_data")]),
-            claim(native_apple, &[], &[component(777, "bucket_entity_data")]),
+            claim(apple, &[], &[component_id(776, "bucket_entity_data")]),
+            claim(
+                native_apple,
+                &[],
+                &[component_id(777, "bucket_entity_data")],
+            ),
             0,
         ),
     ];
