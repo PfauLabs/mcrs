@@ -24,12 +24,11 @@ use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
-use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_data_key::damage_type_keys;
 use mcrs_minecraft_entity_data_key::registry_keys::DAMAGE_TYPE;
-use mcrs_minecraft_entity_key::{EntityId, EntityUuid, RequestOrder, WriterKey};
+use mcrs_minecraft_entity_key::{EntityId, EntityUuid, WriterKey};
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
@@ -199,12 +198,10 @@ fn living_bodies(scene: &mut TestScene) -> Vec<(Entity, BodyState)> {
 }
 
 fn request(scene: &mut TestScene, target: Entity, write: BodyWrite) {
-    scene.app.world_mut().write_message(BodyRequest {
-        target,
-        order: RequestOrder::Arrival,
-        write,
-        attempt: RequestAttempt::First,
-    });
+    scene
+        .app
+        .world_mut()
+        .write_message(BodyRequest::new(target, write));
 }
 
 #[test]

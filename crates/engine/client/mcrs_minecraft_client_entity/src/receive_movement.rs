@@ -6,12 +6,9 @@ use glam::DVec3;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_engine_entity_motion::{Body, OrbTarget, PendingBodies};
-use mcrs_minecraft_engine_entity_motion_state::{
-    BodyRequest, BodyTeleport, BodyWrite, RequestAttempt,
-};
+use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyTeleport, BodyWrite};
 use mcrs_minecraft_engine_entity_visual::{SNAP_DISTANCE, in_ticking_area};
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, Rotation,
@@ -368,12 +365,7 @@ impl MovedEntityItem<'_, '_> {
         if let Some(body) = self.body {
             bodies.pending.push(self.entity, *body.state(), write);
         }
-        bodies.messages.write(BodyRequest {
-            target: self.entity,
-            order: RequestOrder::Arrival,
-            write,
-            attempt: RequestAttempt::First,
-        });
+        bodies.messages.write(BodyRequest::new(self.entity, write));
     }
 
     pub(crate) fn current(&self, bodies: &BodyRequests) -> Placement {

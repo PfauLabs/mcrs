@@ -23,13 +23,12 @@ use mcrs_minecraft_engine_entity_motion::Rest;
 use mcrs_minecraft_engine_entity_motion::motion_row;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
-use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite, RequestAttempt};
+use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
@@ -216,12 +215,8 @@ fn a_body_inserted_with_an_age_above_zero_is_not_ticked_until_its_first_step() {
     );
 
     let teleport = |app: &mut App, position: DVec3| {
-        app.world_mut().write_message(BodyRequest {
-            target: unloaded,
-            order: RequestOrder::Arrival,
-            write: BodyWrite::Position(position),
-            attempt: RequestAttempt::First,
-        });
+        app.world_mut()
+            .write_message(BodyRequest::new(unloaded, BodyWrite::Position(position)));
     };
     teleport(&mut app, DVec3::new(100.5, 3.0, 2.5));
     assert_eq!(

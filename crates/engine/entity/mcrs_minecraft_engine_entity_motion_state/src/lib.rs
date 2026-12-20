@@ -15,7 +15,6 @@ pub use body_request::BodySet;
 pub use body_request::BodyTeleport;
 pub use body_request::BodyWrite;
 pub use body_request::RequestAttempt;
-pub use body_request::retain_requests;
 pub use motion_hold::MotionHold;
 pub use motion_id::MotionId;
 pub use motion_pass::MotionEffects;

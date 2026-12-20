@@ -5,10 +5,9 @@ use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::Rest;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
-use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity::EntityTypeData;
-use mcrs_minecraft_entity_key::{BirthSource, EntityId, EntityUuid, RequestOrder, TileKey};
+use mcrs_minecraft_entity_key::{BirthSource, EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_tick::RestState;
 
 use mcrs_minecraft_item_entity::Cause;
@@ -299,12 +298,10 @@ fn an_item_at_rest_whose_velocity_changes_at_the_same_position_sends_a_move() {
     };
     assert!(resting(&app), "the item rests");
     let rest = *app.world().get::<Body>(item).expect("a motion").state();
-    app.world_mut().write_message(BodyRequest {
-        target: item,
-        order: RequestOrder::Arrival,
-        write: BodyWrite::Velocity(DVec3::new(0.1, 0.0, 0.0)),
-        attempt: RequestAttempt::First,
-    });
+    app.world_mut().write_message(BodyRequest::new(
+        item,
+        BodyWrite::Velocity(DVec3::new(0.1, 0.0, 0.0)),
+    ));
 
     let woken = run_publishing(&mut app, 1);
 

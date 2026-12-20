@@ -9,14 +9,14 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
-use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite, RequestAttempt};
+use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::{ClientOnGround, PlayerRequest, player_network_id};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity::attribute_bases;
-use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream, RequestOrder};
+use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityMotion;
@@ -132,12 +132,10 @@ pub(crate) fn knock_back(
                 }),
             }
             if after != before {
-                bodies.write(BodyRequest {
-                    target: hit.target,
-                    order: RequestOrder::Arrival,
-                    write: BodyWrite::Impulse(after - before),
-                    attempt: RequestAttempt::First,
-                });
+                bodies.write(BodyRequest::new(
+                    hit.target,
+                    BodyWrite::Impulse(after - before),
+                ));
             }
         }
         if attack.knockback.strength <= 0.0 {

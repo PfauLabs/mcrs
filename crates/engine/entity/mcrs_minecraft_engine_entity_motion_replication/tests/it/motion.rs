@@ -26,7 +26,6 @@ use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
-use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::{MobPublish, PhysicsTables};
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
@@ -36,7 +35,6 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
@@ -125,12 +123,8 @@ fn spawn(world: &mut World, entity_type: EntityType, position: DVec3) -> Entity 
 }
 
 fn request(app: &mut App, target: Entity, write: BodyWrite) {
-    app.world_mut().write_message(BodyRequest {
-        target,
-        order: RequestOrder::Arrival,
-        write,
-        attempt: RequestAttempt::First,
-    });
+    app.world_mut()
+        .write_message(BodyRequest::new(target, write));
 }
 
 fn tick(app: &mut App) -> Vec<&'static str> {

@@ -3,13 +3,13 @@ use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_player::apply_entity_data;
 use mcrs_minecraft_client_session::{InSession, JoinedGame, Player};
-use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite, RequestAttempt};
+use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
 use mcrs_minecraft_engine_mob_attributes::{
     AttributeChanged, AttributeEdit, AttributeEditKind, Attributes, spawn_attributes,
 };
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, ReceivedInstance};
-use mcrs_minecraft_entity_key::{Cause, EntityUuid, RequestOrder};
+use mcrs_minecraft_entity_key::{Cause, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, Equipment, Living, Motion, OrbTurn, Placement, PlayerPoseTicks, ServerTicking,
@@ -226,12 +226,7 @@ fn on_set_entity_data(
                 }
             }
             (entity_data_index::NO_GRAVITY, MetaDataValue::Boolean(no_gravity), _, _, true) => {
-                bodies.write(BodyRequest {
-                    target: entity,
-                    order: RequestOrder::Arrival,
-                    write: BodyWrite::NoGravity(*no_gravity),
-                    attempt: RequestAttempt::First,
-                });
+                bodies.write(BodyRequest::new(entity, BodyWrite::NoGravity(*no_gravity)));
             }
             _ => {}
         }
@@ -412,18 +407,11 @@ fn on_ticking_step(event: On<Received<ClientboundTickingStep>>, ticking: ResMut<
 }
 
 fn simulated_motion(client: &ClientEntity, position: DVec3, velocity: DVec3) -> Option<BodyStart> {
-    steps_type(client.kind).then(|| {
+    client.is_simulated().then(|| {
         BodyStart::other(BodyState {
             position,
             velocity,
             ..BodyState::default()
         })
     })
-}
-
-const fn steps_type(kind: EntityType) -> bool {
-    matches!(
-        kind,
-        EntityType::Item | EntityType::FallingBlock | EntityType::Tnt | EntityType::ExperienceOrb
-    )
 }

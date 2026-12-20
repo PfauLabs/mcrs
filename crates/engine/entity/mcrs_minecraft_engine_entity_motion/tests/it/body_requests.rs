@@ -13,8 +13,6 @@ use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
 use mcrs_minecraft_engine_entity_motion::spawn_body;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
-use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
-use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_motion_state::BodyState;
 
 struct CallPoints {
@@ -51,12 +49,8 @@ fn a_request_waits_one_run_for_its_body_and_then_drops() {
             let mut app = App::new();
             (points.build)(&mut app);
             let target = app.world_mut().spawn_empty().id();
-            app.world_mut().write_message(BodyRequest {
-                target,
-                order: RequestOrder::Arrival,
-                write: BodyWrite::Impulse(DVec3::X),
-                attempt: RequestAttempt::First,
-            });
+            app.world_mut()
+                .write_message(BodyRequest::new(target, BodyWrite::Impulse(DVec3::X)));
             for _ in 0..misses {
                 (points.run)(&mut app);
             }

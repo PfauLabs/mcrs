@@ -28,7 +28,6 @@ use mcrs_minecraft_engine_entity_motion::Rest;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
-use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
@@ -36,7 +35,6 @@ use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -106,12 +104,7 @@ fn relaunch(target: Entity, key: EntityUuid, starts: &[BodyState]) -> Option<[Bo
             BodyWrite::Velocity(start.velocity),
             BodyWrite::OnGround(start.flags.on_ground),
         ]
-        .map(|write| BodyRequest {
-            target,
-            order: RequestOrder::Arrival,
-            write,
-            attempt: RequestAttempt::First,
-        }),
+        .map(|write| BodyRequest::new(target, write)),
     )
 }
 

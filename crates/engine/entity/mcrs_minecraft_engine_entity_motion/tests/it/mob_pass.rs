@@ -47,14 +47,12 @@ use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
-use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -133,12 +131,8 @@ fn spawn_mob(app: &mut App, index: u32, start: BodyStart) -> Entity {
 }
 
 fn request(app: &mut App, target: Entity, write: BodyWrite) {
-    app.world_mut().write_message(BodyRequest {
-        target,
-        order: RequestOrder::Arrival,
-        write,
-        attempt: RequestAttempt::First,
-    });
+    app.world_mut()
+        .write_message(BodyRequest::new(target, write));
 }
 
 fn tick(app: &mut App) {
@@ -503,7 +497,9 @@ fn a_body_at_rest_for_a_step_shows_no_change() {
         let changed = [
             entity.get_ref::<Body>().map(|part| part.last_changed()),
             entity.get_ref::<Rest>().map(|part| part.last_changed()),
-            entity.get_ref::<Orientation>().map(|part| part.last_changed()),
+            entity
+                .get_ref::<Orientation>()
+                .map(|part| part.last_changed()),
             entity.get_ref::<Gait>().map(|part| part.last_changed()),
         ];
         (age, changed)
