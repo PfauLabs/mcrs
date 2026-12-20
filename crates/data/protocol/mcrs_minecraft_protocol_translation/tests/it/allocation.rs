@@ -206,11 +206,19 @@ fn a_warm_chain_translates_without_allocating() {
         ),
         (
             Hop::V773,
-            plain(Targets {
-                keep_alive: v773::play_clientbound::KEEP_ALIVE,
-                block_update: v773::play_clientbound::BLOCK_UPDATE,
-                entity_data: v773::play_clientbound::SET_ENTITY_DATA,
-            }),
+            [
+                plain(Targets {
+                    keep_alive: v773::play_clientbound::KEEP_ALIVE,
+                    block_update: v773::play_clientbound::BLOCK_UPDATE,
+                    entity_data: v773::play_clientbound::SET_ENTITY_DATA,
+                }),
+                vec![(
+                    "award stats that the hops keep in order",
+                    award_stats(),
+                    v773::play_clientbound::AWARD_STATS,
+                )],
+            ]
+            .concat(),
         ),
         (
             Hop::V772,
@@ -220,14 +228,21 @@ fn a_warm_chain_translates_without_allocating() {
                     block_update: v772::play_clientbound::BLOCK_UPDATE,
                     entity_data: v772::play_clientbound::SET_ENTITY_DATA,
                 }),
-                vec![(
-                    "removal of an entity that is not an NPC",
-                    packet(
-                        v778::play_clientbound::REMOVE_ENTITIES,
-                        &[var_int(1), var_int(UNKNOWN)].concat(),
+                vec![
+                    (
+                        "removal of an entity that is not an NPC",
+                        packet(
+                            v778::play_clientbound::REMOVE_ENTITIES,
+                            &[var_int(1), var_int(UNKNOWN)].concat(),
+                        ),
+                        v772::play_clientbound::REMOVE_ENTITIES,
                     ),
-                    v772::play_clientbound::REMOVE_ENTITIES,
-                )],
+                    (
+                        "award stats that the hops keep in order",
+                        award_stats(),
+                        v772::play_clientbound::AWARD_STATS,
+                    ),
+                ],
             ]
             .concat(),
         ),
@@ -318,7 +333,7 @@ fn level_configuration() -> Vec<Vec<u8>> {
     ]
 }
 
-fn mixed_biome_chunk() -> Vec<u8> {
+fn mixed_biomes() -> Vec<u8> {
     let per_long = 64 / BIOME_BITS;
     let words: Vec<u8> = (0..BIOME_CELLS / per_long)
         .flat_map(|word| {
@@ -329,16 +344,18 @@ fn mixed_biome_chunk() -> Vec<u8> {
             packed.to_be_bytes()
         })
         .collect();
-    let section = [
-        vec![0, 0, 0, 0, 0],
-        var_int(0),
+    [
         vec![BIOME_BITS as u8],
         var_int(2),
         var_int(0),
         var_int(1),
         words,
     ]
-    .concat();
+    .concat()
+}
+
+fn mixed_biome_chunk() -> Vec<u8> {
+    let section = [vec![0, 0, 0, 0, 0], var_int(0), mixed_biomes()].concat();
     packet(
         v778::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         &[
@@ -354,21 +371,58 @@ fn mixed_biome_chunk() -> Vec<u8> {
     )
 }
 
+fn mixed_chunks_biomes() -> Vec<u8> {
+    let biomes = mixed_biomes();
+    packet(
+        v778::play_clientbound::CHUNKS_BIOMES,
+        &[
+            var_int(1),
+            0i32.to_be_bytes().to_vec(),
+            0i32.to_be_bytes().to_vec(),
+            var_int(i32::try_from(biomes.len()).unwrap()),
+            biomes,
+        ]
+        .concat(),
+    )
+}
+
 #[test]
 fn a_warm_chunk_with_a_biome_resample_translates_without_allocating() {
-    let session = Hop::V777.session(Settings::default()).unwrap();
-    let mut pipeline = Pipeline::configured(Hop::V777.route(), session, &level_configuration());
-    let chunk = mixed_biome_chunk();
-    pipeline.pump(&chunk);
-    pipeline.pump(&chunk);
+    let seeded = Settings::default().with_hashed_seed(-4_172_144_997_902_289_642);
+    let cases = [
+        (
+            "chunk without a hashed seed",
+            Settings::default(),
+            mixed_biome_chunk(),
+            v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+        ),
+        (
+            "chunk with a hashed seed",
+            seeded,
+            mixed_biome_chunk(),
+            v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+        ),
+        (
+            "chunk biomes with a hashed seed",
+            seeded,
+            mixed_chunks_biomes(),
+            v777::play_clientbound::CHUNKS_BIOMES,
+        ),
+    ];
+    for (name, settings, chunk, target) in cases {
+        let session = Hop::V777.session(settings).unwrap();
+        let mut pipeline = Pipeline::configured(Hop::V777.route(), session, &level_configuration());
+        pipeline.pump(&chunk);
+        pipeline.pump(&chunk);
 
-    let before = allocations();
-    pipeline.pump(&chunk);
-    let allocated = allocations() - before;
+        let before = allocations();
+        pipeline.pump(&chunk);
+        let allocated = allocations() - before;
 
-    assert_eq!(allocated, 0);
-    let ids: Vec<_> = pipeline.sent().iter().map(|(id, _)| *id).collect();
-    assert_eq!(ids, [v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT]);
+        assert_eq!(allocated, 0, "{name}");
+        let ids: Vec<_> = pipeline.sent().iter().map(|(id, _)| *id).collect();
+        assert_eq!(ids, [target], "{name}");
+    }
 }
 
 #[test]

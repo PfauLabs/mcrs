@@ -51,7 +51,7 @@ pub fn award_stats_round_trip(
     let (down, up) = (&hop.down, &hop.up);
     let mut input = body;
     let entries = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let mut kept: Vec<Stat> = Vec::new();
+    session.scratch.clear();
     let mut removed = 0u64;
     for _ in 0..entries {
         let kind = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
@@ -76,16 +76,19 @@ pub fn award_stats_round_trip(
             removed = removed.saturating_add(1);
             continue;
         };
-        kept.push(Stat { kind, id, amount });
+        session
+            .scratch
+            .extend_from_slice(&Stat { kind, id, amount }.to_bytes());
     }
     if !input.is_empty() {
         return Err(MALFORMED);
     }
+    let (records, _) = session.scratch.as_chunks::<STAT_BYTES>();
     write_stats(
         &mut session.edits,
         target,
-        kept.len(),
-        kept.iter().copied(),
+        records.len(),
+        records.iter().map(Stat::from_bytes),
         out,
     )?;
     session.count_degraded(removed);

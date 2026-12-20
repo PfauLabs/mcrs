@@ -64,12 +64,12 @@ pub(crate) fn down(
         }
         v778::play_clientbound::LEVEL_CHUNK_WITH_LIGHT => {
             let biomes = BiomeContext::of(session)?;
-            let sections = &mut session.scratch;
+            let (sections, cache) = (&mut session.scratch, &mut session.fiddles);
             out.edit(
                 &mut session.edits,
                 v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
                 body,
-                |e| level_chunk(e, &states, biomes, sections),
+                |e| level_chunk(e, &states, biomes, sections, cache),
             )?;
             Ok(true)
         }
@@ -80,12 +80,12 @@ pub(crate) fn down(
                 .level_height
                 .ok_or(TranslateError::Internal)?;
             let sections = usize::try_from(height >> 4).map_err(|_| TranslateError::Internal)?;
-            let containers = &mut session.scratch;
+            let (containers, cache) = (&mut session.scratch, &mut session.fiddles);
             out.edit(
                 &mut session.edits,
                 v777::play_clientbound::CHUNKS_BIOMES,
                 body,
-                |e| chunks_biomes(e, biomes, sections, containers),
+                |e| chunks_biomes(e, biomes, sections, containers, cache),
             )?;
             Ok(true)
         }
@@ -199,6 +199,7 @@ fn level_chunk(
     states: &Remap,
     biomes: BiomeContext,
     sections: &mut Vec<u8>,
+    cache: &mut FiddleCache,
 ) -> Result<(), TranslateError> {
     let x = *e.read::<i32>()?.value();
     let z = *e.read::<i32>()?.value();
@@ -209,16 +210,15 @@ fn level_chunk(
     }
     let data = e.read::<&[u8]>()?;
     sections.clear();
-    let mut cache = FiddleCache::default();
     let mut section_y = biomes.min_y >> 4;
     let counts = SectionCounts {
         read: SECTION_COUNTS_BYTES,
         kept: SECTION_COUNTS_BYTES,
     };
     map_sections_with(data.value(), sections, states, counts, |input, out| {
-        let witness = biomes.witness(x, section_y, z, &mut cache);
+        let witness = biomes.witness(x, section_y, z, cache);
         section_y = section_y.wrapping_add(1);
-        section_biomes(input, out, witness, &mut cache, biomes.biome_count)
+        section_biomes(input, out, witness, cache, biomes.biome_count)
     })?;
     e.replace(&data, &sections.as_slice())
 }
@@ -228,9 +228,9 @@ fn chunks_biomes(
     biomes: BiomeContext,
     sections: usize,
     containers: &mut Vec<u8>,
+    cache: &mut FiddleCache,
 ) -> Result<(), TranslateError> {
     let count = *e.length()?.value();
-    let mut cache = FiddleCache::default();
     for _ in 0..count {
         let z = *e.read::<i32>()?.value();
         let x = *e.read::<i32>()?.value();
@@ -239,14 +239,8 @@ fn chunks_biomes(
         containers.clear();
         let mut section_y = biomes.min_y >> 4;
         for _ in 0..sections {
-            let witness = biomes.witness(x, section_y, z, &mut cache);
-            section_biomes(
-                &mut input,
-                containers,
-                witness,
-                &mut cache,
-                biomes.biome_count,
-            )?;
+            let witness = biomes.witness(x, section_y, z, cache);
+            section_biomes(&mut input, containers, witness, cache, biomes.biome_count)?;
             section_y = section_y.wrapping_add(1);
         }
         if !input.is_empty() {

@@ -104,7 +104,7 @@ fn pick_corner(
     )
 }
 
-#[derive(Default)]
+#[derive(Clone, Debug, Default)]
 pub struct FiddleCache {
     seed: i64,
     origin: [i32; 3],

@@ -10,6 +10,7 @@ use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
+use mcrs_minecraft_random::zoom::FiddleCache;
 
 use crate::data::ids::v778::{
     configuration_clientbound, configuration_serverbound, login_clientbound, login_serverbound,
@@ -341,6 +342,7 @@ pub struct SessionState {
     pub reader_facts: Versioned<ReaderFacts>,
     pub held: Vec<u8>,
     pub scratch: Vec<u8>,
+    pub fiddles: FiddleCache,
     pub decorated_pot_patterns: Vec<Option<u16>>,
     pub writer_facts: Versioned<WriterFacts>,
     pub synced_registries: HashMap<i32, HashSet<String>>,
@@ -394,6 +396,7 @@ impl SessionState {
             reader_facts: Versioned::default(),
             held: Vec::new(),
             scratch: Vec::new(),
+            fiddles: FiddleCache::default(),
             decorated_pot_patterns: Vec::new(),
             writer_facts: Versioned::default(),
             synced_registries: HashMap::new(),
