@@ -4,12 +4,11 @@ use bevy_ecs::system::Populated;
 use bevy_ecs::world::Ref;
 use glam::DVec3;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
+use mcrs_minecraft_entity_visual::MIN_FOLLOW_DISTANCE_SQUARED;
+use mcrs_minecraft_entity_visual::ORB_STEPS;
 use mcrs_minecraft_motion_state::Age;
 
 use crate::Body;
-
-const STEPS: u8 = 3;
-const MIN_FOLLOW_DISTANCE_SQUARED: f64 = 1e-5;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
 pub struct OrbTarget {
@@ -35,7 +34,7 @@ impl OrbTarget {
 
     pub fn start(&mut self, current: DVec3, target: DVec3) {
         self.target = target;
-        self.remaining_steps = STEPS;
+        self.remaining_steps = ORB_STEPS;
         self.last = current;
     }
 

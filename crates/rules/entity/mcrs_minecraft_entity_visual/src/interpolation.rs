@@ -6,8 +6,8 @@ use mcrs_minecraft_trig as trig;
 use crate::path::{PacketPath, PathStep};
 use crate::placement::{Placement, Rotation};
 
-const MIN_FOLLOW_DISTANCE_SQUARED: f64 = 1e-5;
-const ORB_STEPS: u8 = 3;
+pub const MIN_FOLLOW_DISTANCE_SQUARED: f64 = 1e-5;
+pub const ORB_STEPS: u8 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Segment {
