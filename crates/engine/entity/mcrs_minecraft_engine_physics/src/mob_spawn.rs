@@ -9,6 +9,7 @@ use core::mem;
 use glam::DVec3;
 use mcrs_minecraft_engine_dimension::CellEntityIds;
 use mcrs_minecraft_engine_entity_motion::LivingStart;
+use mcrs_minecraft_engine_entity_motion::StartKind;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
@@ -79,6 +80,11 @@ pub(crate) fn spawn_mob_entities(
                 ?entity_type,
                 "this mob type has no type data; the spawn is refused"
             );
+            waiting.pop_front();
+            continue;
+        }
+        if let Err(error) = StartKind::Living.check(entity_type) {
+            tracing::warn!(%error, "the mob spawn is refused");
             waiting.pop_front();
             continue;
         }

@@ -164,6 +164,40 @@ impl From<LifelessStart> for BodyStart {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StartKind {
+    Living,
+    Lifeless,
+}
+
+impl StartKind {
+    #[must_use]
+    pub fn of(entity_type: EntityType) -> Self {
+        if motion_row(entity_type).is_some_and(|row| row.category.is_living()) {
+            Self::Living
+        } else {
+            Self::Lifeless
+        }
+    }
+
+    pub fn check(self, entity_type: EntityType) -> Result<(), BodyStartError> {
+        match (self, Self::of(entity_type)) {
+            (Self::Living, Self::Living) | (Self::Lifeless, Self::Lifeless) => Ok(()),
+            (Self::Living, Self::Lifeless) => Err(BodyStartError::NeedsLifeless(entity_type)),
+            (Self::Lifeless, Self::Living) => Err(BodyStartError::NeedsLiving(entity_type)),
+        }
+    }
+}
+
+impl BodyStart {
+    const fn kind(&self) -> StartKind {
+        match self {
+            Self::Living(_) => StartKind::Living,
+            Self::Lifeless(_) => StartKind::Lifeless,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum BodyStartError {
     #[error("the type {0:?} is living and takes a living start")]
@@ -179,7 +213,7 @@ pub fn spawn_server_body(
     start: impl Into<BodyStart>,
 ) -> Result<(), BodyStartError> {
     let start = start.into();
-    check_start(entity_type, &start)?;
+    start.kind().check(entity_type)?;
     entity.insert((key, entity_type));
     spawn_body(entity, entity_type, start)
 }
@@ -190,7 +224,7 @@ pub fn spawn_body(
     start: impl Into<BodyStart>,
 ) -> Result<(), BodyStartError> {
     let start = start.into();
-    check_start(entity_type, &start)?;
+    start.kind().check(entity_type)?;
     match start {
         BodyStart::Living(start) => {
             let parts = body_parts(start.body, start.travel, start.no_gravity);
@@ -204,15 +238,6 @@ pub fn spawn_body(
         }
     }
     Ok(())
-}
-
-fn check_start(entity_type: EntityType, start: &BodyStart) -> Result<(), BodyStartError> {
-    let living = motion_row(entity_type).is_some_and(|row| row.category.is_living());
-    match (start, living) {
-        (BodyStart::Living(_), true) | (BodyStart::Lifeless(_), false) => Ok(()),
-        (BodyStart::Living(_), false) => Err(BodyStartError::NeedsLifeless(entity_type)),
-        (BodyStart::Lifeless(_), true) => Err(BodyStartError::NeedsLiving(entity_type)),
-    }
 }
 
 fn body_parts(

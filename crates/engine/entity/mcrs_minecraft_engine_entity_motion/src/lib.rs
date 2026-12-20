@@ -21,6 +21,7 @@ pub use body::LivingStart;
 pub use body::NoGravity;
 pub use body::Orientation;
 pub use body::Rest;
+pub use body::StartKind;
 pub use body::Travel;
 pub use body::spawn_body;
 pub use body::spawn_server_body;
