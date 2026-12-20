@@ -145,7 +145,7 @@ pub fn spawn_server_body(
 }
 
 pub fn spawn_body(mut entity: EntityCommands, start: BodyStart) {
-    entity.insert_if_new((
+    let parts = (
         Body { state: start.body },
         Orientation {
             state: start.orientation,
@@ -163,8 +163,9 @@ pub fn spawn_body(mut entity: EntityCommands, start: BodyStart) {
             path: MovePath::at(start.body.position),
             ..StepOutcome::default()
         },
-    ));
-    if let Some(gait) = start.gait {
-        entity.insert_if_new(Gait { state: gait });
-    }
+    );
+    match start.gait {
+        Some(gait) => entity.insert_if_new((parts, Gait { state: gait })),
+        None => entity.insert_if_new(parts),
+    };
 }
