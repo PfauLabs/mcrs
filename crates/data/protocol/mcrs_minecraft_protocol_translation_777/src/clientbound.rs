@@ -175,7 +175,7 @@ pub(crate) fn relative_move(
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
     let mut input = body;
-    VarInt::decode(&mut input)?.0;
+    VarInt::decode(&mut input)?;
     let properties = VarInt::decode(&mut input)?.0;
     if (properties as u32 >> 1) as i32 <= 0 {
         return Ok(Handled::Pass);
@@ -440,7 +440,7 @@ pub(crate) fn entity_data(
             untyped_index |= kind.is_none() && index >= ZOMBIE_FROSTBITE_CONVERSION_777;
             if zombie && index == ZOMBIE_FROSTBITE_CONVERSION_777 {
                 let mut probe = e.rest().get(1..).unwrap_or_default();
-                VarInt::decode(&mut probe)?.0;
+                VarInt::decode(&mut probe)?;
                 if probe.first().is_some_and(|value| *value != 0) {
                     stacks.count(1);
                 }

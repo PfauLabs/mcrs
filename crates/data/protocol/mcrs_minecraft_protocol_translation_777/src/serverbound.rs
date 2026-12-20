@@ -141,8 +141,8 @@ fn never_match_item(remaps: &Remaps, mut claim: &[u8]) -> Result<i32, TranslateE
 }
 
 fn has_unsafe_value(remaps: &Remaps, mut claim: &[u8]) -> Result<bool, TranslateError> {
-    VarInt::decode(&mut claim)?.0;
-    VarInt::decode(&mut claim)?.0;
+    VarInt::decode(&mut claim)?;
+    VarInt::decode(&mut claim)?;
     for _ in 0..entry_count(&mut claim)? {
         let component = u32::try_from(VarInt::decode(&mut claim)?.0).ok();
         <[u8; 4]>::decode(&mut claim).map_err(|_| MALFORMED)?;
