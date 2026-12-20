@@ -54,7 +54,7 @@ health fields. The motion step reads the dying state from `Has<Dying>`.
 | Crate | Layer | Content |
 |-------|-------|---------|
 | `mcrs_minecraft_entity_key` (`no_std`) | 3, data | `EntityUuid`, `WriterKey`, `Cause { causing, direct }` |
-| `mcrs_minecraft_damage` (`no_std`, feature `bevy` for derives only) | 3, rules | `HealthState`, `HurtTimersState`, `DyingState`, `HitRecordState`, `HurtState`, `HitGate`, `Hit`, `DamageSource`, `Defence`, `DamageTypeRules`, `HurtRules`, `HitReport`, `HitOutcome`, `hurt`, `preview`, `knockback`, `Footing`, `fall_damage` |
+| `mcrs_minecraft_damage` (`no_std`, feature `bevy` for derives only) | 3, rules | `HealthState`, `HurtTimersState`, `DyingState`, `HitRecordState`, `HitResult`, `HitGate`, `Hit`, `DamageSource`, `Defence`, `DamageTypeRules`, `HurtRules`, `HitReport`, `HitOutcome`, `hurt`, `preview`, `knockback`, `Footing`, `fall_damage` |
 | `mcrs_minecraft_engine_damage` (new) | 4 | `DamagePlugin`, `HealthRequestPlugin`, `DamageSet`, `PendingHits`, `CommandHits`, `DamageRequest`, `Damaged`, `Died`, `RespawnRequest`; the components `Health`, `HurtTimers`, `Dying` (with `DyingCause`) and `HitRecord`; `spawn_health`, `InitialHealth`, `HealthRequest`, `HealthWrite`; no vanilla behaviour |
 | `mcrs_minecraft_engine_player_death` (new) | 4 | `PlayerDeathPlugin`, `DeathMessage`, `PlayerDeathSet`; calls `spawn_health` for a player; sends the health packet, the hit and death packets and the kill packet; removes a dead player from its viewers at death time 20; restores the player from a `RespawnRequest` |
 | `mcrs_minecraft_vanilla_player_attack` (new) | 5 | the attack packet becomes a `DamageRequest` and a knockback |
@@ -71,16 +71,18 @@ health fields. The motion step reads the dying state from `Has<Dying>`.
 
 ```rust
 pub fn hurt(
-    state: &mut HurtState,
+    health: &mut HealthState,
+    timers: &mut HurtTimersState,
     gate: HitGate,
     defence: impl FnOnce() -> Defence,
     types: &DamageTypeRules,
     hit: Hit,
-    tick: u64,
-) -> HitReport
+) -> HitResult
 ```
 
-- `HurtState` holds the health, the hurt timers and the hit record of one target.
+- `HitResult` is `Blocked` for a hit that the gate rejects, or `Struck` with the `HitReport`.
+  The caller keeps the hit record: it calls `strike` for a struck hit and `accept` for a hit that
+  the cooldown does not reject.
 - `defence` runs only for a hit that the gate and the timers accept. `Defences::defence` gives it
   in the engine.
 - `Hit { amount: f32, source: DamageSource }`.

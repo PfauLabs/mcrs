@@ -1213,21 +1213,21 @@ impl Defences<'_, '_> {
 }
 
 pub fn hurt(
-    state: &mut HurtState,
+    health: &mut HealthState,
+    timers: &mut HurtTimersState,
     gate: HitGate,
     defence: impl FnOnce() -> Defence,
     types: &DamageTypeRules,
     hit: Hit,
-    tick: u64,
-) -> HitReport;
+) -> HitResult;
 ```
 
 - `hurt` is a function of the rules crate, so it takes the values and no component. Today it takes
   `&mut Vitals`, `&mut HitRecord`, `&Defence`, the rules, the hit and the tick (`hurt.rs:12` to
-  `:19`). The outline keeps the record and the tick, splits `Vitals` into three values, and
-  replaces `&Defence` with the gate and the closure. `HurtState` groups the health, the timers and
-  the record. The apply calls `hurt` on a copy of the three values and writes each component with
-  `set_if_neq`, as it does today.
+  `:19`). The outline splits `Vitals` into the health and the timers, and replaces `&Defence` with
+  the gate and the closure. The record and the tick leave the kernel. `hurt` returns `HitResult`,
+  which tells if the hit passed the gate. The apply updates the record from it, calls `hurt` on a
+  copy of the values and writes each component with `set_if_neq`, as it does today.
 - The kernel `hurt` tests the life, the two flags, the immunity and the cooldown first. It calls
   `defence` only for a hit that passes each test. `preview` has the same two parameters.
 - So a rejected hit costs one table row and one read of the game mode. It reads no attribute.

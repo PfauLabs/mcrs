@@ -1,6 +1,6 @@
 use crate::{
-    DamageTags, DamageTypeRules, Defence, HealthState, Hit, HitGate, HitOutcome, HitRecordState,
-    HitReport, HurtState, HurtTimersState,
+    DamageTags, DamageTypeRules, Defence, HealthState, Hit, HitGate, HitOutcome, HitReport,
+    HitResult, HurtTimersState,
 };
 
 const PARTIAL_ABOVE: u8 = 10;
@@ -13,31 +13,20 @@ const RESISTANCE_LEVELS: i32 = 25;
 const RESISTANCE_STEP: i32 = 5;
 
 pub fn hurt(
-    state: &mut HurtState,
+    health: &mut HealthState,
+    timers: &mut HurtTimersState,
     gate: HitGate,
     defence: impl FnOnce() -> Defence,
     types: &DamageTypeRules,
     hit: Hit,
-    tick: u64,
-) -> HitReport {
-    let damage_type = hit.source.damage_type;
-    let tags = types.tags(damage_type);
-    let HurtState {
-        health,
-        timers,
-        record,
-    } = state;
+) -> HitResult {
+    let tags = types.tags(hit.source.damage_type);
     let invulnerable = !tags.contains(DamageTags::BYPASSES_INVULNERABILITY)
         && (gate.ability_invulnerable || gate.invulnerable && !hit.source.by_creative_player);
     if !health.has_health() || invulnerable || gate.immune.intersects(tags) {
-        return HitReport::REJECTED;
+        return HitResult::Blocked;
     }
-    record.strike();
-    let report = cool_down(health, timers, defence, tags, clean(hit.amount));
-    if report.outcome != HitOutcome::Rejected {
-        record.accept(tick, damage_type);
-    }
-    report
+    HitResult::Struck(cool_down(health, timers, defence, tags, clean(hit.amount)))
 }
 
 #[must_use]
@@ -50,17 +39,14 @@ pub fn preview(
     hit: Hit,
 ) -> HitReport {
     hurt(
-        &mut HurtState {
-            health: *health,
-            timers: *timers,
-            record: HitRecordState::default(),
-        },
+        &mut { *health },
+        &mut { *timers },
         gate,
         defence,
         types,
         hit,
-        0,
     )
+    .report()
 }
 
 fn clean(amount: f32) -> f32 {
@@ -184,42 +170,28 @@ mod tests {
 
     fn strike(
         target: &mut Target,
-        record: &mut HitRecordState,
-        gate: HitGate,
-        defence: Defence,
-        hit: Hit,
-    ) -> HitReport {
-        strike_at(target, record, gate, || defence, hit, 10)
-    }
-
-    fn strike_at(
-        target: &mut Target,
-        record: &mut HitRecordState,
         gate: HitGate,
         defence: impl FnOnce() -> Defence,
         hit: Hit,
-        tick: u64,
-    ) -> HitReport {
-        let mut state = HurtState {
-            health: target.health,
-            timers: target.timers,
-            record: *record,
-        };
-        let report = hurt(&mut state, gate, defence, &types(), hit, tick);
-        target.health = state.health;
-        target.timers = state.timers;
-        *record = state.record;
-        report
+    ) -> HitResult {
+        hurt(
+            &mut target.health,
+            &mut target.timers,
+            gate,
+            defence,
+            &types(),
+            hit,
+        )
     }
 
     fn plain(target: &mut Target, amount: f32) -> HitOutcome {
         strike(
             target,
-            &mut HitRecordState::default(),
             HitGate::default(),
-            Defence::default(),
+            Defence::default,
             hit(amount, GENERIC),
         )
+        .report()
         .outcome
     }
 
@@ -248,39 +220,31 @@ mod tests {
     }
 
     #[test]
-    fn hit_002_a_hit_that_the_cooldown_rejects_still_strikes_the_mob() {
+    fn hit_002_a_hit_that_the_cooldown_rejects_still_passes_the_gate() {
         let mut target = Target::new(10.0);
-        let mut record = HitRecordState::default();
         let open = HitGate::default();
-        let defence = Defence::default();
         let drown = hit(0.0, GENERIC);
-        let outcome = |report: HitReport| report.outcome;
         assert_eq!(
-            outcome(strike(&mut target, &mut record, open, defence, drown)),
+            strike(&mut target, open, Defence::default, drown)
+                .report()
+                .outcome,
             HitOutcome::Full
         );
-        let rejected = strike_at(&mut target, &mut record, open, || defence, drown, 12);
-        assert_eq!(rejected.outcome, HitOutcome::Rejected, "the cooldown runs");
-        assert_eq!(record.strikes(), 2, "the rejected hit strikes the pig");
         assert_eq!(
-            record.last().map(|hit| hit.tick),
-            Some(10),
-            "the damage record keeps the accepted hit"
+            strike(&mut target, open, Defence::default, drown),
+            HitResult::Struck(HitReport::REJECTED),
+            "the cooldown rejects a hit that struck the pig"
         );
 
         let immune = HitGate::new(DamageTags::IS_FIRE);
-        let rejected = strike_at(
-            &mut target,
-            &mut record,
-            immune,
-            || panic!("a rejected hit reads no defence"),
-            hit(5.0, IN_FIRE),
-            12,
-        );
-        assert_eq!(outcome(rejected), HitOutcome::Rejected);
         assert_eq!(
-            record.strikes(),
-            2,
+            strike(
+                &mut target,
+                immune,
+                || panic!("a blocked hit reads no defence"),
+                hit(5.0, IN_FIRE),
+            ),
+            HitResult::Blocked,
             "a hit on a fire-immune pig strikes nothing"
         );
 
@@ -289,28 +253,19 @@ mod tests {
             ..HitGate::default()
         };
         assert_eq!(
-            outcome(strike(
+            strike(
                 &mut target,
-                &mut record,
                 invulnerable,
-                defence,
+                Defence::default,
                 hit(5.0, GENERIC)
-            )),
-            HitOutcome::Rejected
-        );
-        assert_eq!(
-            record.strikes(),
-            2,
+            ),
+            HitResult::Blocked,
             "a hit on an invulnerable player strikes nothing"
         );
         assert_eq!(
-            outcome(strike(
-                &mut target,
-                &mut record,
-                invulnerable,
-                defence,
-                hit(5.0, KILL)
-            )),
+            strike(&mut target, invulnerable, Defence::default, hit(5.0, KILL))
+                .report()
+                .outcome,
             HitOutcome::Partial,
             "a type that bypasses invulnerability hits"
         );
@@ -318,10 +273,10 @@ mod tests {
 
         target.health.health = 0.0;
         assert_eq!(
-            outcome(strike(&mut target, &mut record, open, defence, drown)),
-            HitOutcome::Rejected
+            strike(&mut target, open, Defence::default, drown),
+            HitResult::Blocked,
+            "a hit on a dying pig strikes nothing"
         );
-        assert_eq!(record.strikes(), 3, "a hit on a dying pig strikes nothing");
     }
 
     #[test]
@@ -335,11 +290,11 @@ mod tests {
         let mut target = Target::new(10.0);
         let report = strike(
             &mut target,
-            &mut HitRecordState::default(),
             invulnerable,
-            Defence::default(),
+            Defence::default,
             Hit::new(4.0, source),
-        );
+        )
+        .report();
         assert_eq!(report.outcome, HitOutcome::Full);
         assert_eq!(target.health.health, 6.0);
 
@@ -349,11 +304,11 @@ mod tests {
         };
         let report = strike(
             &mut Target::new(10.0),
-            &mut HitRecordState::default(),
             creative_target,
-            Defence::default(),
+            Defence::default,
             Hit::new(4.0, source),
-        );
+        )
+        .report();
         assert_eq!(
             report.outcome,
             HitOutcome::Rejected,
@@ -467,13 +422,8 @@ mod tests {
         for case in reduction_cases() {
             let mut target = Target::new(20.0);
             target.health.absorption = case.absorption;
-            let report = strike(
-                &mut target,
-                &mut HitRecordState::default(),
-                HitGate::default(),
-                case.defence,
-                case.hit,
-            );
+            let report =
+                strike(&mut target, HitGate::default(), || case.defence, case.hit).report();
             assert_eq!(
                 (report.armor, (report.absorption, report.health)),
                 (case.armor, (case.absorbed, case.health)),
@@ -519,9 +469,8 @@ mod tests {
         for (start, [first, second], forward, backward) in cases {
             let health = |hits: [Hit; 2]| {
                 let mut target = start;
-                let mut record = HitRecordState::default();
                 for hit in hits {
-                    let _ = strike(&mut target, &mut record, HitGate::default(), defence, hit);
+                    let _ = strike(&mut target, HitGate::default(), || defence, hit);
                 }
                 target.health.health
             };

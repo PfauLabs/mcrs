@@ -4,7 +4,8 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use glam::DVec3;
 use mcrs_minecraft_engine_damage::{
-    Died, Dying, Health, HealthRequest, HealthWrite, HurtTimers, InitialHealth, PendingHits,
+    Died, Dying, Health, HealthRequest, HealthWrite, HitRecord, HurtTimers, InitialHealth,
+    PendingHits,
 };
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_tick::{
@@ -344,5 +345,27 @@ fn a_reset_and_a_lethal_set_in_one_batch_start_a_fresh_death() {
         counters(&app, entity),
         (0, 0, Some(1)),
         "the reset drops the old death time, and the new death counts its first tick"
+    );
+}
+
+#[test]
+fn a_hit_that_the_cooldown_rejects_strikes_and_keeps_the_last_accepted_hit() {
+    let mut app = scene::app(Executor::Single);
+    let mob = scene::living(&mut app, 1, 10.0);
+    for (sequence, damage_type) in [(0, 0), (1, 1)] {
+        scene::push(
+            &mut app,
+            scene::request(mob, 1.0, damage_type, WriterKey::Command { sequence }),
+        );
+        scene::tick(&mut app);
+    }
+    let record = *app
+        .world()
+        .get::<HitRecord>(mob)
+        .expect("a living entity")
+        .state();
+    assert_eq!(
+        (record.strikes(), record.last().map(|hit| hit.damage_type)),
+        (2, Some(0))
     );
 }

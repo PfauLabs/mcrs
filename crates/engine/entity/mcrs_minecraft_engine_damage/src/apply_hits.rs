@@ -15,7 +15,7 @@ use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_damage::Defence;
 use mcrs_minecraft_damage::HitGate;
 use mcrs_minecraft_damage::HitOutcome;
-use mcrs_minecraft_damage::HurtState;
+use mcrs_minecraft_damage::HitResult;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -208,24 +208,24 @@ impl HitApply<'_, '_> {
             else {
                 continue;
             };
-            let mut next = HurtState {
-                health: *health.state(),
-                timers: *timers.state(),
-                record: *record.state(),
-            };
-            let report = mcrs_minecraft_damage::hurt(
-                &mut next,
+            let mut next_health = *health.state();
+            let mut next_timers = *timers.state();
+            let mut next_record = *record.state();
+            let result = mcrs_minecraft_damage::hurt(
+                &mut next_health,
+                &mut next_timers,
                 defences.gate(target),
                 || defences.defence(target),
                 &types,
                 request.hit,
-                request.tick,
             );
-            let HurtState {
-                health: next_health,
-                timers: next_timers,
-                record: next_record,
-            } = next;
+            let report = result.report();
+            if let HitResult::Struck(_) = result {
+                next_record.strike();
+                if report.outcome != HitOutcome::Rejected {
+                    next_record.accept(request.tick, request.hit.source.damage_type);
+                }
+            }
             health.set_if_neq(Health::new(next_health));
             timers.set_if_neq(HurtTimers::new(next_timers));
             record.set_if_neq(HitRecord::new(next_record));

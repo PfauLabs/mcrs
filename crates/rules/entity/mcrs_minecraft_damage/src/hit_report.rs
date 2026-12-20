@@ -17,6 +17,22 @@ impl HitReport {
     };
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum HitResult {
+    Blocked,
+    Struck(HitReport),
+}
+
+impl HitResult {
+    #[must_use]
+    pub fn report(self) -> HitReport {
+        match self {
+            Self::Blocked => HitReport::REJECTED,
+            Self::Struck(report) => report,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum HitOutcome {
     Rejected,
