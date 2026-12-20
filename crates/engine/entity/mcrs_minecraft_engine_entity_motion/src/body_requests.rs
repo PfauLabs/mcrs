@@ -6,7 +6,6 @@ use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use glam::DVec3;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyTeleport;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
@@ -15,8 +14,7 @@ use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_entity_key::RequestRun;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_player_motion_state::PlayerState;
-use mcrs_minecraft_player_motion_state::apply_teleport;
+use mcrs_minecraft_player_motion_state::apply_body_teleport;
 
 use crate::Body;
 use crate::NoGravity;
@@ -87,7 +85,7 @@ fn apply_requests(
             match request.write {
                 BodyWrite::NoGravity(state) => no_gravity.set(state),
                 write => {
-                    let next = pending_body(*body.state(), [write]);
+                    let next = written(*body.state(), write);
                     *body.step() = next;
                 }
             }
@@ -98,11 +96,6 @@ fn apply_requests(
     messages.write_batch(waiting.drain(..));
 }
 
-#[must_use]
-pub fn pending_body(body: BodyState, writes: impl IntoIterator<Item = BodyWrite>) -> BodyState {
-    writes.into_iter().fold(body, written)
-}
-
 fn written(mut body: BodyState, write: BodyWrite) -> BodyState {
     match write {
         BodyWrite::Position(position) => body.position = position,
@@ -110,13 +103,11 @@ fn written(mut body: BodyState, write: BodyWrite) -> BodyState {
         BodyWrite::OnGround(on_ground) => body.flags.on_ground = on_ground,
         BodyWrite::NoGravity(_) => {}
         BodyWrite::Impulse(impulse) => body.velocity += impulse,
-        BodyWrite::Teleport(teleport) => {
-            let moved = teleported(body.position, body.velocity, &teleport);
-            body.position = moved.position;
-            body.velocity = moved.velocity;
-        }
+        BodyWrite::Teleport(teleport) => teleported(&mut body, &teleport),
         BodyWrite::TeleportVelocity(teleport) => {
-            body.velocity = teleported(body.position, body.velocity, &teleport).velocity;
+            let mut moved = body;
+            teleported(&mut moved, &teleport);
+            body.velocity = moved.velocity;
         }
     }
     body
@@ -132,7 +123,7 @@ impl PendingBodies {
     }
 
     pub fn push(&mut self, target: Entity, stored: BodyState, write: BodyWrite) {
-        let body = pending_body(self.body(target, stored), [write]);
+        let body = written(self.body(target, stored), write);
         self.0.insert(target, body);
     }
 
@@ -149,21 +140,9 @@ pub(crate) fn clear_pending_bodies(mut pending: ResMut<PendingBodies>) {
     pending.0.clear();
 }
 
-struct Teleported {
-    position: DVec3,
-    velocity: DVec3,
-}
-
-fn teleported(position: DVec3, velocity: DVec3, teleport: &BodyTeleport) -> Teleported {
-    let mut moved = PlayerState::default();
-    moved.body.position = position;
-    moved.body.velocity = velocity;
+fn teleported(body: &mut BodyState, teleport: &BodyTeleport) {
     let mut rotation = teleport.rotation;
-    apply_teleport(&mut moved, &mut rotation, &teleport.teleport);
-    Teleported {
-        position: moved.body.position,
-        velocity: moved.body.velocity,
-    }
+    apply_body_teleport(body, &mut rotation, &teleport.teleport);
 }
 
 pub(crate) fn movers_listed(movers: Res<Movers>) -> bool {

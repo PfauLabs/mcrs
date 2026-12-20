@@ -11,4 +11,5 @@ pub use relative_move::RelativeRotation;
 pub use relative_move::relative_move;
 pub use teleport::Relative;
 pub use teleport::Teleport;
+pub use teleport::apply_body_teleport;
 pub use teleport::apply_teleport;

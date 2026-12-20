@@ -13,8 +13,9 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, Rotation,
 };
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_player_motion_state::{PlayerState, Relative, Teleport, apply_teleport};
+use mcrs_minecraft_player_motion_state::{Relative, Teleport, apply_body_teleport};
 use mcrs_minecraft_protocol_clientbound::PositionFlag;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntityMotion, ClientboundEntityPositionSync, ClientboundMoveEntityPos,
@@ -196,9 +197,11 @@ fn on_teleport_entity(
     };
     let current = moved.current(&bodies);
     let reference = moved.reference(&bodies);
-    let mut state = PlayerState::default();
-    state.body.position = reference.position;
-    state.body.velocity = moved.velocity();
+    let mut body = BodyState {
+        position: reference.position,
+        velocity: moved.velocity(),
+        ..BodyState::default()
+    };
     let rotation = OrientationState::facing(reference.yaw, reference.pitch);
     let mut orientation = rotation;
     let teleport = Teleport {
@@ -208,9 +211,9 @@ fn on_teleport_entity(
         pitch: packet.look.pitch,
         relative: Relative::from_bits_truncate(packet.relatives.bits()),
     };
-    apply_teleport(&mut state, &mut orientation, &teleport);
+    apply_body_teleport(&mut body, &mut orientation, &teleport);
     let request = BodyTeleport { teleport, rotation };
-    let position = state.body.position;
+    let position = body.position;
     let placement = Placement::new(position, orientation.yaw, orientation.pitch);
     if snaps(current.position, position) {
         let previous = moved.motion.previous.position;
@@ -240,7 +243,7 @@ fn on_teleport_entity(
         moved.teleport_along(placement, request, &mut bodies);
     }
     if !moved.is_simulated() {
-        moved.set_velocity(state.body.velocity);
+        moved.set_velocity(body.velocity);
     }
     moved.set_on_ground(packet.on_ground, &mut bodies);
 }
