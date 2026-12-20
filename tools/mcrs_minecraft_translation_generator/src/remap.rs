@@ -3,17 +3,15 @@ use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::fs;
-use std::io;
-use std::io::Write as _;
+
 use std::path::Path;
-use std::process::{Command, Stdio};
 
 use mcrs_minecraft_wire::Hex;
 use serde::Deserialize;
 
-use crate::error::UpdateError;
+use crate::error::TranslationError;
 
-const PACKET_TABLES: [&str; 9] = [
+pub(crate) const PACKET_TABLES: [&str; 9] = [
     "handshake/serverbound",
     "status/clientbound",
     "status/serverbound",
@@ -28,8 +26,8 @@ const PACKET_TABLES: [&str; 9] = [
 const FINGERPRINTED: [&str; 3] = ["packets.json", "registries.json", "blocks.json"];
 
 #[derive(Deserialize)]
-struct VersionFile {
-    protocol_version: i32,
+pub(crate) struct VersionFile {
+    pub(crate) protocol_version: i32,
 }
 
 #[derive(Deserialize)]
@@ -47,7 +45,7 @@ struct BlocksFile {
 }
 
 #[derive(Deserialize)]
-struct BlockRow {
+pub(crate) struct BlockRow {
     name: String,
     first_state: u32,
     default_offset: u32,
@@ -77,16 +75,16 @@ struct PacketRow {
     status: String,
 }
 
-struct Schema {
-    protocol: i32,
-    release: String,
-    releases: Vec<String>,
-    fingerprint: [[u8; 32]; 3],
-    domains: BTreeMap<String, Vec<String>>,
-    data_registries: Option<Vec<String>>,
-    blocks: Vec<BlockRow>,
-    substitutes: Option<Substitutes>,
-    renames: Renames,
+pub(crate) struct Schema {
+    pub(crate) protocol: i32,
+    pub(crate) release: String,
+    pub(crate) releases: Vec<String>,
+    pub(crate) fingerprint: [[u8; 32]; 3],
+    pub(crate) domains: BTreeMap<String, Vec<String>>,
+    pub(crate) data_registries: Option<Vec<String>>,
+    pub(crate) blocks: Vec<BlockRow>,
+    pub(crate) substitutes: Option<Substitutes>,
+    pub(crate) renames: Renames,
 }
 
 #[derive(Deserialize)]
@@ -104,8 +102,8 @@ struct MappedRow {
 }
 
 #[derive(Default)]
-struct Substitute {
-    to: String,
+pub(crate) struct Substitute {
+    pub(crate) to: String,
     fixed: BTreeMap<String, String>,
     mapped: BTreeMap<String, BTreeMap<String, String>>,
 }
@@ -114,21 +112,21 @@ type Substitutes = BTreeMap<String, BTreeMap<String, Substitute>>;
 
 type Renames = BTreeMap<String, BTreeMap<String, String>>;
 
-struct Span {
-    start: usize,
-    len: usize,
+pub(crate) struct Span {
+    pub(crate) start: usize,
+    pub(crate) len: usize,
 }
 
-type Result<T> = std::result::Result<T, UpdateError>;
+pub(crate) type Result<T> = std::result::Result<T, TranslationError>;
 
-fn invalid(what: impl std::fmt::Display) -> UpdateError {
-    UpdateError::Invalid(what.to_string())
+pub(crate) fn invalid(what: impl std::fmt::Display) -> TranslationError {
+    TranslationError::Invalid(what.to_string())
 }
 
-fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T> {
-    let bytes = fs::read(path).map_err(|source| UpdateError::io(path, source))?;
+pub(crate) fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T> {
+    let bytes = fs::read(path).map_err(|source| TranslationError::io(path, source))?;
     serde_json::from_slice(&bytes)
-        .map_err(|source| UpdateError::json(path.display().to_string(), source))
+        .map_err(|source| TranslationError::json(path.display().to_string(), source))
 }
 
 fn digest(hex: &str) -> Result<[u8; 32]> {
@@ -176,7 +174,7 @@ fn block_keys(file: &BlocksFile) -> Result<Vec<String>> {
     Ok(keys)
 }
 
-fn read_schema(dir: &Path) -> Result<Schema> {
+pub(crate) fn read_schema(dir: &Path) -> Result<Schema> {
     let schema: SchemaFile = read_json(&dir.join("schema.json"))?;
     let mut fingerprint = [[0u8; 32]; 3];
     for (slot, report) in fingerprint.iter_mut().zip(FINGERPRINTED) {
@@ -222,7 +220,7 @@ fn entry(id: usize) -> Result<u16> {
         .ok_or_else(|| invalid(format!("{id}: the id does not fit a table entry")))
 }
 
-fn key_index(keys: &[String]) -> HashMap<&str, usize> {
+pub(crate) fn key_index(keys: &[String]) -> HashMap<&str, usize> {
     keys.iter()
         .enumerate()
         .map(|(id, key)| (key.as_str(), id))
@@ -618,17 +616,17 @@ fn chain(schemas: &[Schema], domain: &str, from: usize, to: usize) -> Result<Opt
 }
 
 #[derive(Default)]
-struct Generated {
-    blob: Vec<u8>,
-    up: String,
-    down: String,
-    to_native: String,
-    from_native: String,
-    sizes: String,
+pub(crate) struct Generated {
+    pub(crate) blob: Vec<u8>,
+    pub(crate) up: String,
+    pub(crate) down: String,
+    pub(crate) to_native: String,
+    pub(crate) from_native: String,
+    pub(crate) sizes: String,
 }
 
 impl Generated {
-    fn domain(&mut self, schemas: &[Schema], native: usize, domain: &str) -> Result<()> {
+    pub(crate) fn domain(&mut self, schemas: &[Schema], native: usize, domain: &str) -> Result<()> {
         let mut ups = Vec::new();
         let mut downs = Vec::new();
         for newer in 1..schemas.len() {
@@ -673,7 +671,7 @@ impl Generated {
     }
 }
 
-fn packet_ids(schemas: &[Schema]) -> Result<String> {
+pub(crate) fn packet_ids(schemas: &[Schema]) -> Result<String> {
     let mut out = String::new();
     for schema in schemas {
         writeln!(out, "pub mod v{} {{", schema.protocol).map_err(invalid)?;
@@ -713,7 +711,7 @@ const GATED_TABLES: [(&str, &str, &str); 4] = [
     ("play", "serverbound-up", "play/serverbound"),
 ];
 
-fn hop_complete(translation: &Path, older: &Schema, newer: &Schema) -> Result<bool> {
+pub(crate) fn hop_complete(translation: &Path, older: &Schema, newer: &Schema) -> Result<bool> {
     let path = translation.join(format!(
         "manifest/hops/{}-{}.json",
         older.protocol, newer.protocol
@@ -764,7 +762,7 @@ fn hop_complete(translation: &Path, older: &Schema, newer: &Schema) -> Result<bo
     Ok(hop.packets.iter().all(done))
 }
 
-fn attach_substitutes(translation: &Path, schemas: &mut [Schema]) -> Result<()> {
+pub(crate) fn attach_substitutes(translation: &Path, schemas: &mut [Schema]) -> Result<()> {
     for newer in 1..schemas.len() {
         let older = newer.saturating_sub(1);
         let (mut substitutes, renames) = match (schemas.get(older), schemas.get(newer)) {
@@ -848,7 +846,7 @@ fn read_renames(path: &Path, older: &Schema, newer: &Schema) -> Result<Renames> 
     Ok(file)
 }
 
-fn empty_sounds(schemas: &[Schema]) -> String {
+pub(crate) fn empty_sounds(schemas: &[Schema]) -> String {
     let ids: Vec<String> = schemas
         .iter()
         .map(|schema| {
@@ -866,8 +864,8 @@ fn empty_sounds(schemas: &[Schema]) -> String {
     ids.join(", ")
 }
 
-const BLOCK: &str = "minecraft:block";
-const ITEM: &str = "minecraft:item";
+pub(crate) const BLOCK: &str = "minecraft:block";
+pub(crate) const ITEM: &str = "minecraft:item";
 const SOUND_EVENT: &str = "minecraft:sound_event";
 const FLUID: &str = "minecraft:fluid";
 const KEY_MAPPED_REGISTRIES: [&str; 8] = [
@@ -881,7 +879,7 @@ const KEY_MAPPED_REGISTRIES: [&str; 8] = [
     "minecraft:map_decoration_type",
 ];
 
-fn source_only_sounds(schemas: &[Schema], native: usize) -> Result<String> {
+pub(crate) fn source_only_sounds(schemas: &[Schema], native: usize) -> Result<String> {
     let keys = schemas
         .get(native)
         .and_then(|schema| schema.domains.get(SOUND_EVENT))
@@ -910,7 +908,7 @@ fn source_only_sounds(schemas: &[Schema], native: usize) -> Result<String> {
     ))
 }
 
-fn key_substitutes(older: &Schema) -> Result<String> {
+pub(crate) fn key_substitutes(older: &Schema) -> Result<String> {
     let mut targets: BTreeMap<(&str, &str), &str> = BTreeMap::new();
     let tables = older
         .substitutes
@@ -937,7 +935,7 @@ fn key_substitutes(older: &Schema) -> Result<String> {
     ))
 }
 
-fn key_renames(older: &Schema) -> Result<String> {
+pub(crate) fn key_renames(older: &Schema) -> Result<String> {
     let mut rows = String::new();
     let mut len = 0usize;
     for (registry, pairs) in &older.renames {
@@ -958,7 +956,7 @@ fn key_renames(older: &Schema) -> Result<String> {
     ))
 }
 
-fn pair_sounds(older: &Schema, newer: &Schema) -> Result<String> {
+pub(crate) fn pair_sounds(older: &Schema, newer: &Schema) -> Result<String> {
     let (Some(old), Some(new)) = (
         older.domains.get(SOUND_EVENT),
         newer.domains.get(SOUND_EVENT),
@@ -983,7 +981,7 @@ fn pair_sounds(older: &Schema, newer: &Schema) -> Result<String> {
     ))
 }
 
-fn block_rules(older: &Schema, newer: &Schema) -> Result<String> {
+pub(crate) fn block_rules(older: &Schema, newer: &Schema) -> Result<String> {
     let overrides = older
         .substitutes
         .as_ref()
@@ -1074,7 +1072,7 @@ const BLOCK_ENTITY_TYPE: &str = "minecraft:block_entity_type";
 const BED_ENTITY: &str = "minecraft:bed";
 const BED_SUFFIX: &str = "_bed";
 
-fn bed_states(older: &Schema, newer: &Schema) -> Result<String> {
+pub(crate) fn bed_states(older: &Schema, newer: &Schema) -> Result<String> {
     let has = |schema: &Schema| {
         schema
             .domains
@@ -1112,7 +1110,7 @@ fn bed_states(older: &Schema, newer: &Schema) -> Result<String> {
     ))
 }
 
-fn source_only_entity_blocks(older: &Schema, newer: &Schema) -> Result<String> {
+pub(crate) fn source_only_entity_blocks(older: &Schema, newer: &Schema) -> Result<String> {
     let keys = |schema: &Schema, domain: &str| -> Vec<String> {
         schema.domains.get(domain).cloned().unwrap_or_default()
     };
@@ -1133,7 +1131,7 @@ fn source_only_entity_blocks(older: &Schema, newer: &Schema) -> Result<String> {
     ))
 }
 
-fn flowing_fluids(schemas: &[Schema]) -> Result<String> {
+pub(crate) fn flowing_fluids(schemas: &[Schema]) -> Result<String> {
     let mut rows = String::new();
     let mut len = 0usize;
     for (schema, keys) in schemas
@@ -1165,932 +1163,6 @@ fn flowing_fluids(schemas: &[Schema]) -> Result<String> {
          pub(crate) static FLOWING_FLUIDS: [FlowingFluid; {len}] = [\n{rows}];\n"
     ))
 }
-
-fn rustfmt_io(source: io::Error) -> UpdateError {
-    UpdateError::io("rustfmt", source)
-}
-
-const GENERATED_HEADER: &str = "// @generated by mcrs_minecraft_update; do not edit.\n";
-
-fn rustfmt(source: &str) -> Result<Vec<u8>> {
-    let mut child = Command::new("rustfmt")
-        .args(["--edition", "2024", "--emit", "stdout"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .map_err(rustfmt_io)?;
-    let mut stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| invalid("rustfmt has no standard input"))?;
-    stdin
-        .write_all(GENERATED_HEADER.as_bytes())
-        .and_then(|()| stdin.write_all(source.as_bytes()))
-        .map_err(rustfmt_io)?;
-    drop(stdin);
-    let formatted = child.wait_with_output().map_err(rustfmt_io)?;
-    if !formatted.status.success() {
-        return Err(invalid(format!("rustfmt failed: {}", formatted.status)));
-    }
-    Ok(formatted.stdout)
-}
-
-pub struct Output {
-    pub path: String,
-    pub bytes: Vec<u8>,
-}
-
-pub const TABLES: &str =
-    "crates/data/protocol/mcrs_minecraft_protocol_translation_core/generated/tables.rs";
-pub const PACKET_IDS: &str =
-    "crates/data/protocol/mcrs_minecraft_protocol_translation_core/generated/packet_ids.rs";
-pub const REGISTRY_IDS: &str =
-    "crates/data/protocol/mcrs_minecraft_protocol_translation_core/generated/registry_ids.rs";
-const HOP_CRATES: &str = "crates/data/protocol";
-pub const ENDPOINT_RELEASES: &str =
-    "crates/wire/mcrs_minecraft_protocol/generated/endpoint_releases.rs";
-pub const REMAP_BIN: &str = "assets/mcrs/protocol_translation/remap.bin";
-const REMAP_BIN_FROM_GENERATED: &str = "../../../../../assets/mcrs/protocol_translation/remap.bin";
-
-const ID_REGISTRIES: [&str; 20] = [
-    "minecraft:command_argument_type",
-    "minecraft:attribute",
-    "minecraft:block_entity_type",
-    "minecraft:consume_effect_type",
-    "minecraft:data_component_predicate_type",
-    "minecraft:data_component_type",
-    "minecraft:custom_stat",
-    "minecraft:debug_subscription",
-    "minecraft:entity_type",
-    "minecraft:entity_sub_predicate_type",
-    "minecraft:particle_type",
-    "minecraft:decorated_pot_pattern",
-    "minecraft:worldgen/carver",
-    "minecraft:worldgen/carver_type",
-    "minecraft:worldgen/feature",
-    "minecraft:worldgen/feature_type",
-    "minecraft:worldgen/material_condition",
-    "minecraft:worldgen/material_condition_type",
-    "minecraft:worldgen/material_rule",
-    "minecraft:worldgen/material_rule_type",
-];
-
-struct NameTableRow {
-    registry: &'static str,
-    variant: &'static str,
-}
-
-const fn name_table(registry: &'static str, variant: &'static str) -> NameTableRow {
-    NameTableRow { registry, variant }
-}
-
-const NAME_TABLES: [NameTableRow; 7] = [
-    name_table("minecraft:attribute", "Attribute"),
-    name_table("minecraft:block_entity_type", "BlockEntityType"),
-    name_table("minecraft:consume_effect_type", "ConsumeEffectType"),
-    name_table(
-        "minecraft:data_component_predicate_type",
-        "DataComponentPredicateType",
-    ),
-    name_table("minecraft:data_component_type", "DataComponentType"),
-    name_table("minecraft:decorated_pot_pattern", "DecoratedPotPattern"),
-    name_table("minecraft:entity_type", "EntityType"),
-];
-
-fn module_name(registry: &str) -> String {
-    registry
-        .split_once(':')
-        .map_or(registry, |(_, path)| path)
-        .replace('/', "_")
-}
-
-const NAMED_ITEMS: [&str; 1] = ["minecraft:brick"];
-
-fn constant_name(key: &str) -> String {
-    let path = key.split_once(':').map_or(key, |(_, path)| path);
-    path.chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() {
-                c.to_ascii_uppercase()
-            } else {
-                '_'
-            }
-        })
-        .collect()
-}
-
-fn registry_ids(schemas: &[Schema]) -> Result<String> {
-    let mut out = String::new();
-    for schema in schemas {
-        writeln!(out, "pub mod v{} {{", schema.protocol).map_err(invalid)?;
-        for registry in ID_REGISTRIES {
-            let Some(keys) = schema.domains.get(registry) else {
-                continue;
-            };
-            let module = module_name(registry);
-            let kind = if registry == DATA_COMPONENT_TYPE {
-                "u16"
-            } else {
-                "u32"
-            };
-            let mut names = BTreeSet::new();
-            writeln!(out, "pub mod {module} {{").map_err(invalid)?;
-            for (id, key) in keys.iter().enumerate() {
-                let name = constant_name(key);
-                if name.starts_with(|c: char| c.is_ascii_digit()) || !names.insert(name.clone()) {
-                    return Err(invalid(format!(
-                        "{key}: the constant name {name} is not unique"
-                    )));
-                }
-                writeln!(out, "pub const {name}: {kind} = {id};").map_err(invalid)?;
-            }
-            writeln!(out, "pub const KEYS: [&str; {}] = {keys:?};", keys.len()).map_err(invalid)?;
-            writeln!(out, "}}").map_err(invalid)?;
-        }
-        writeln!(out, "pub mod item {{").map_err(invalid)?;
-        for key in NAMED_ITEMS {
-            let id = registry_id(schema, "minecraft:item", key)?;
-            writeln!(out, "pub const {}: u32 = {id};", constant_name(key)).map_err(invalid)?;
-        }
-        writeln!(out, "}}").map_err(invalid)?;
-        writeln!(
-            out,
-            "pub fn keys(table: {NAME_TABLE}) -> Option<&'static [&'static str]> {{\nmatch table {{"
-        )
-        .map_err(invalid)?;
-        for row in &NAME_TABLES {
-            if schema.domains.contains_key(row.registry) {
-                let module = module_name(row.registry);
-                let variant = row.variant;
-                writeln!(out, "{NAME_TABLE}::{variant} => Some(&{module}::KEYS),")
-                    .map_err(invalid)?;
-            }
-        }
-        writeln!(out, "_ => None,\n}}\n}}\n}}").map_err(invalid)?;
-    }
-    Ok(out)
-}
-
-const NAME_TABLE: &str = "mcrs_minecraft_item_shape::NameTable";
-
-const LAYOUT_CRATE: &str = "crates/data/protocol/mcrs_minecraft_protocol_layout";
-const PARTICLE_TYPE: &str = "minecraft:particle_type";
-const COMMAND_ARGUMENT_TYPE: &str = "minecraft:command_argument_type";
-const FIRST_PARTICLE_TABLE: i32 = 773;
-const COMMAND_ARGUMENT_TABLE: i32 = 778;
-
-struct ParticleRow {
-    name: &'static str,
-    options: &'static str,
-    since: i32,
-}
-
-const fn particle(name: &'static str, options: &'static str, since: i32) -> ParticleRow {
-    ParticleRow {
-        name,
-        options,
-        since,
-    }
-}
-
-const PARTICLE_OPTIONS: [ParticleRow; 24] = [
-    particle("minecraft:block", "BlockState", 773),
-    particle("minecraft:block_marker", "BlockState", 773),
-    particle("minecraft:dragon_breath", "Fixed(4)", 773),
-    particle("minecraft:dust", "Fixed(8)", 773),
-    particle("minecraft:dust_color_transition", "Fixed(12)", 773),
-    particle("minecraft:effect", "Fixed(8)", 773),
-    particle("minecraft:entity_effect", "Fixed(4)", 773),
-    particle("minecraft:falling_dust", "BlockState", 773),
-    particle("minecraft:tinted_leaves", "Fixed(4)", 773),
-    particle("minecraft:sculk_charge", "Fixed(4)", 773),
-    particle("minecraft:flash", "Fixed(4)", 773),
-    particle("minecraft:instant_effect", "Fixed(8)", 773),
-    particle("minecraft:item", "Stack", 773),
-    particle("minecraft:vibration", "Vibration", 773),
-    particle("minecraft:trail", "Trail", 773),
-    particle("minecraft:shriek", "VarInt", 773),
-    particle("minecraft:dust_pillar", "BlockState", 773),
-    particle("minecraft:block_crumble", "BlockState", 773),
-    particle("minecraft:geyser", "Fixed(4)", 776),
-    particle("minecraft:geyser_base", "Fixed(8)", 776),
-    particle("minecraft:geyser_poof", "Fixed(8)", 776),
-    particle("minecraft:geyser_plume", "Fixed(4)", 776),
-    particle("minecraft:current_down", "Fixed(4)", 778),
-    particle("minecraft:bubble_column_up", "Fixed(4)", 778),
-];
-
-struct ArgumentRow {
-    name: &'static str,
-    form: &'static str,
-}
-
-const fn argument(name: &'static str, form: &'static str) -> ArgumentRow {
-    ArgumentRow { name, form }
-}
-
-const COMMAND_ARGUMENT_FORMS: [ArgumentRow; 19] = [
-    argument("minecraft:context_float_provider", "VarInt"),
-    argument("minecraft:context_int_provider", "VarInt"),
-    argument("minecraft:double", "Range(8)"),
-    argument("minecraft:entity", "Flags"),
-    argument("minecraft:float", "Range(4)"),
-    argument("minecraft:integer", "Range(4)"),
-    argument("minecraft:long", "Range(8)"),
-    argument("minecraft:loot_modifier", "VarInt"),
-    argument("minecraft:loot_predicate", "VarInt"),
-    argument("minecraft:loot_table", "VarInt"),
-    argument("minecraft:pattern", "Pattern"),
-    argument("minecraft:resource", "Registry"),
-    argument("minecraft:resource_or_tag", "Registry"),
-    argument("minecraft:resource_selector", "Registry"),
-    argument("minecraft:score_holder", "Bool"),
-    argument("minecraft:slot_source", "VarInt"),
-    argument("minecraft:time", "Range(4)"),
-    argument("minecraft:vec2", "Bool"),
-    argument("minecraft:vec3", "Bool"),
-];
-
-fn registry_id(schema: &Schema, registry: &str, key: &str) -> Result<usize> {
-    schema
-        .domains
-        .get(registry)
-        .and_then(|keys| keys.iter().position(|name| name == key))
-        .ok_or_else(|| invalid(format!("{key}: not in {registry} of {}", schema.protocol)))
-}
-
-fn particle_tables(schemas: &[Schema]) -> Result<String> {
-    let mut out = String::new();
-    let mut previous: Option<(i32, String)> = None;
-    for schema in schemas
-        .iter()
-        .filter(|schema| schema.protocol >= FIRST_PARTICLE_TABLE)
-    {
-        let mut rows = Vec::new();
-        for row in PARTICLE_OPTIONS
-            .iter()
-            .filter(|row| row.since <= schema.protocol)
-        {
-            rows.push((registry_id(schema, PARTICLE_TYPE, row.name)?, row.options));
-        }
-        rows.sort_unstable();
-        let mut body = String::new();
-        for (id, options) in rows {
-            writeln!(
-                body,
-                "ParticleForm {{ id: {id}, options: ParticleOptions::{options} }},"
-            )
-            .map_err(invalid)?;
-        }
-        let protocol = schema.protocol;
-        let same = previous
-            .as_ref()
-            .filter(|(_, rows)| *rows == body)
-            .map(|(older, _)| *older);
-        let table = match same {
-            Some(older) => format!("PARTICLES_{older}"),
-            None => format!("ParticleTable::new(&[\n{body}])"),
-        };
-        writeln!(
-            out,
-            "pub const PARTICLES_{protocol}: ParticleTable = {table};"
-        )
-        .map_err(invalid)?;
-        if same.is_none() {
-            previous = Some((protocol, body));
-        }
-    }
-    Ok(out)
-}
-
-fn command_arguments(schemas: &[Schema]) -> Result<String> {
-    let schema = schemas
-        .iter()
-        .find(|schema| schema.protocol == COMMAND_ARGUMENT_TABLE)
-        .ok_or_else(|| invalid(format!("no schema of {COMMAND_ARGUMENT_TABLE}")))?;
-    let count = registry_keys(schema, COMMAND_ARGUMENT_TYPE)?.len();
-    let mut rows = Vec::new();
-    for row in &COMMAND_ARGUMENT_FORMS {
-        rows.push((
-            registry_id(schema, COMMAND_ARGUMENT_TYPE, row.name)?,
-            row.form,
-        ));
-    }
-    rows.sort_unstable();
-    let mut out = format!(
-        "pub const COMMAND_ARGUMENTS_{COMMAND_ARGUMENT_TABLE}: ArgumentTable = ArgumentTable::new(\n{count},\n&[\n"
-    );
-    for (id, form) in rows {
-        writeln!(
-            out,
-            "ArgumentRow {{ id: {id}, form: ArgumentForm::{form} }},"
-        )
-        .map_err(invalid)?;
-    }
-    out.push_str("],\n);\n");
-    Ok(out)
-}
-
-const DATA_COMPONENT_TYPE: &str = "minecraft:data_component_type";
-const ENVIRONMENT_ATTRIBUTE: &str = "minecraft:environment_attribute";
-const POT_DECORATIONS: &str = "minecraft:pot_decorations";
-const ENTITY_DATA: &str = "minecraft:entity_data";
-const ENTITY_TYPE: &str = "minecraft:entity_type";
-const POT_SIDES: [&str; 4] = ["back", "left", "right", "front"];
-const BRICK: &str = "minecraft:brick";
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct DefaultRules {
-    renamed: BTreeMap<String, String>,
-    ignored: BTreeSet<String>,
-    var_int: BTreeSet<String>,
-    #[serde(default)]
-    substitutes_only: bool,
-    #[serde(default)]
-    holder: BTreeMap<String, String>,
-}
-
-const DEFAULT_MASK_BITS: usize = 128;
-const STACK_CRATE: &str = "mcrs_minecraft_protocol_translation_stack";
-const IDS_PATH: &str = "mcrs_minecraft_protocol_translation_core::ids";
-
-type ItemDefaults = BTreeMap<String, BTreeMap<String, serde_json::Value>>;
-
-fn older_item<'a>(
-    older: &'a Schema,
-    index: &HashMap<&str, usize>,
-    key: &'a str,
-) -> Option<&'a str> {
-    if index.contains_key(key) {
-        return Some(key);
-    }
-    let substitutes = older.substitutes.as_ref()?;
-    [ITEM, BLOCK]
-        .iter()
-        .find_map(|registry| substitutes.get(*registry)?.get(key))
-        .map(|row| row.to.as_str())
-}
-
-fn mapped_default(
-    older: &Schema,
-    index: &HashMap<&str, usize>,
-    component: &str,
-    value: &serde_json::Value,
-) -> serde_json::Value {
-    let serde_json::Value::Object(sides) = value else {
-        return value.clone();
-    };
-    if component == ENTITY_DATA {
-        let mut mapped = sides.clone();
-        let entity = sides.get("id").and_then(serde_json::Value::as_str);
-        let substitute = entity.and_then(|key| {
-            older
-                .substitutes
-                .as_ref()?
-                .get(ENTITY_TYPE)?
-                .get(key)
-                .map(|row| row.to.clone())
-        });
-        if let Some(substitute) = substitute {
-            mapped.insert("id".to_owned(), serde_json::Value::String(substitute));
-        }
-        return serde_json::Value::Object(mapped);
-    }
-    if component != POT_DECORATIONS {
-        return value.clone();
-    }
-    POT_SIDES
-        .iter()
-        .map(|side| {
-            let key = sides
-                .get(*side)
-                .and_then(|stack| stack.get("id"))
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or(BRICK);
-            serde_json::Value::String(older_item(older, index, key).unwrap_or(key).to_owned())
-        })
-        .collect()
-}
-
-fn registry_keys<'a>(schema: &'a Schema, registry: &str) -> Result<&'a Vec<String>> {
-    schema
-        .domains
-        .get(registry)
-        .ok_or_else(|| invalid(format!("{}: no {registry}", schema.protocol)))
-}
-
-fn default_patches(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
-    let rules_path = translation.join(format!(
-        "manifest/defaults/{}-{}.json",
-        older.protocol, newer.protocol
-    ));
-    if !rules_path.exists() {
-        return Ok(String::new());
-    }
-    let rules: DefaultRules = read_json(&rules_path)?;
-    let read = |schema: &Schema| -> Result<ItemDefaults> {
-        read_json(&translation.join(format!("{}/item_defaults.json", schema.protocol)))
-    };
-    let (old_defaults, new_defaults) = (read(older)?, read(newer)?);
-    let (old_items, new_items) = (registry_keys(older, ITEM)?, registry_keys(newer, ITEM)?);
-    let (old_types, new_types) = (
-        registry_keys(older, DATA_COMPONENT_TYPE)?,
-        registry_keys(newer, DATA_COMPONENT_TYPE)?,
-    );
-    let item_index = key_index(old_items);
-    let new_type_index = key_index(new_types);
-    let mut compared: Vec<(usize, &str, &str)> = Vec::new();
-    for (id, old) in old_types.iter().enumerate() {
-        let new = rules
-            .renamed
-            .iter()
-            .find(|(_, renamed)| *renamed == old)
-            .map_or(old.as_str(), |(new, _)| new.as_str());
-        if new_type_index.contains_key(new)
-            && !rules.ignored.contains(new)
-            && !rules.ignored.contains(old)
-        {
-            if id >= DEFAULT_MASK_BITS {
-                return Err(invalid(format!("{old}: the id is out of the default mask")));
-            }
-            compared.push((id, new, old));
-        }
-    }
-    let mut rows = String::new();
-    let mut len = 0usize;
-    for (item, key) in new_items.iter().enumerate() {
-        if rules.substitutes_only && item_index.contains_key(key.as_str()) {
-            continue;
-        }
-        let target = older_item(older, &item_index, key)
-            .ok_or_else(|| invalid(format!("{key}: no item of {} for it", older.protocol)))?;
-        let (Some(new), Some(old)) = (new_defaults.get(key), old_defaults.get(target)) else {
-            return Err(invalid(format!("{key}: no default components")));
-        };
-        for &(component, new_type, old_type) in &compared {
-            let mapped = new
-                .get(new_type)
-                .map(|value| mapped_default(older, &item_index, new_type, value));
-            let current = old.get(old_type);
-            if mapped.as_ref() == current {
-                continue;
-            }
-            let holder = rules.holder.get(old_type).map_or("", String::as_str);
-            let value = match mapped {
-                None => "DefaultValue::Remove".to_owned(),
-                Some(serde_json::Value::Number(number)) if rules.var_int.contains(old_type) => {
-                    let value = number
-                        .as_u64()
-                        .and_then(|value| u32::try_from(value).ok())
-                        .ok_or_else(|| invalid(format!("{key}: {old_type} is not a VarInt")))?;
-                    format!("DefaultValue::VarInt({value})")
-                }
-                Some(serde_json::Value::String(entry)) if !holder.is_empty() => {
-                    format!("DefaultValue::Holder {{ registry: {holder:?}, key: {entry:?} }}")
-                }
-                Some(_) => {
-                    return Err(invalid(format!(
-                        "{key}: the default of {old_type} has no wire encoding"
-                    )));
-                }
-            };
-            writeln!(
-                rows,
-                "DefaultPatch {{ item: {item}, component: {component}, value: {value} }},"
-            )
-            .map_err(invalid)?;
-            len = len.saturating_add(1);
-        }
-    }
-    Ok(format!(
-        "use {STACK_CRATE}::{{DefaultPatch, DefaultValue}};\n\
-         pub(crate) static DEFAULT_PATCHES: [DefaultPatch; {len}] = [\n{rows}];\n"
-    ))
-}
-
-fn hover_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
-    let defaults: ItemDefaults =
-        read_json(&translation.join(format!("{}/item_defaults.json", newer.protocol)))?;
-    let items = registry_keys(newer, ITEM)?;
-    let known = registry_keys(older, DATA_COMPONENT_TYPE)?;
-    let mut rows = String::new();
-    let mut len = 0usize;
-    for component in registry_keys(newer, DATA_COMPONENT_TYPE)? {
-        if known.contains(component) {
-            continue;
-        }
-        let mut listed: Vec<&str> = Vec::new();
-        for item in items {
-            let item_defaults = defaults
-                .get(item)
-                .ok_or_else(|| invalid(format!("{item}: no default components")))?;
-            if item_defaults.contains_key(component) {
-                listed.push(item);
-            }
-        }
-        listed.sort_unstable();
-        let set = if listed.len() == items.len() {
-            "DefaultItems::Every".to_owned()
-        } else {
-            format!("DefaultItems::Listed(&{listed:?})")
-        };
-        writeln!(
-            rows,
-            "ComponentDefaults {{ component: {component:?}, items: {set} }},"
-        )
-        .map_err(invalid)?;
-        len = len.saturating_add(1);
-    }
-    if len == 0 {
-        return Ok(String::new());
-    }
-    Ok(format!(
-        "use mcrs_minecraft_protocol_translation_rules::{{ComponentDefaults, DefaultItems}};\n\
-         pub(crate) static HOVER_DEFAULTS: [ComponentDefaults; {len}] = [\n{rows}];\n"
-    ))
-}
-
-const SOURCE_ONLY_ENTITY_BLOCK_HOPS: [i32; 1] = [775];
-
-const REMOVED_DEFAULT_HOPS: [i32; 3] = [773, 774, 776];
-
-fn removed_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
-    let defaults: ItemDefaults =
-        read_json(&translation.join(format!("{}/item_defaults.json", newer.protocol)))?;
-    let items = registry_keys(newer, ITEM)?;
-    let known = registry_keys(older, DATA_COMPONENT_TYPE)?;
-    let mut rows = String::new();
-    let mut len = 0usize;
-    for (component, key) in registry_keys(newer, DATA_COMPONENT_TYPE)?
-        .iter()
-        .enumerate()
-    {
-        if known.contains(key) {
-            continue;
-        }
-        let mut listed: Vec<usize> = Vec::new();
-        for (item, item_key) in items.iter().enumerate() {
-            let item_defaults = defaults
-                .get(item_key)
-                .ok_or_else(|| invalid(format!("{item_key}: no default components")))?;
-            if item_defaults.contains_key(key) {
-                listed.push(item);
-            }
-        }
-        if listed.is_empty() {
-            continue;
-        }
-        let set = if listed.len() == items.len() {
-            "RemovedItems::Every".to_owned()
-        } else {
-            format!("RemovedItems::Listed(&{listed:?})")
-        };
-        writeln!(
-            rows,
-            "RemovedDefault {{ component: {component}, items: {set} }},"
-        )
-        .map_err(invalid)?;
-        len = len.saturating_add(1);
-    }
-    Ok(format!(
-        "use {STACK_CRATE}::{{RemovedDefault, RemovedItems}};\n\
-         pub(crate) static REMOVED_DEFAULTS: [RemovedDefault; {len}] = [\n{rows}];\n"
-    ))
-}
-
-const ITEM_PACKET_FIELDS: [&str; 10] = [
-    "set_cursor_item",
-    "set_player_inventory",
-    "set_equipment",
-    "container_set_content",
-    "container_set_slot",
-    "merchant_offers",
-    "update_recipes",
-    "recipe_book_add",
-    "place_ghost_recipe",
-    "update_advancements",
-];
-
-fn item_packet_ids(schema: &Schema, alias: &str) -> Result<String> {
-    let mut out = String::from("ItemPacketIds {\n");
-    for field in ITEM_PACKET_FIELDS {
-        registry_id(
-            schema,
-            "packets:play/clientbound",
-            &format!("minecraft:{field}"),
-        )?;
-        writeln!(out, "{field}: {alias}::{},", field.to_uppercase()).map_err(invalid)?;
-    }
-    out.push('}');
-    Ok(out)
-}
-
-fn item_packets(older: &Schema, newer: &Schema) -> Result<String> {
-    Ok(format!(
-        "use {STACK_CRATE}::{{ItemPacketIds, ItemPackets}};\n\
-         use {IDS_PATH}::v{}::play_clientbound as source_play;\n\
-         use {IDS_PATH}::v{}::play_clientbound as target_play;\n\
-         pub(crate) const ITEM_PACKETS: ItemPackets = ItemPackets {{\n\
-         source: {},\n\
-         target: {},\n\
-         }};\n",
-        newer.protocol,
-        older.protocol,
-        item_packet_ids(newer, "source_play")?,
-        item_packet_ids(older, "target_play")?,
-    ))
-}
-
-struct SourceOnlyList {
-    hop: i32,
-    name: &'static str,
-    registries: &'static [&'static str],
-}
-
-const fn source_only(
-    hop: i32,
-    name: &'static str,
-    registries: &'static [&'static str],
-) -> SourceOnlyList {
-    SourceOnlyList {
-        hop,
-        name,
-        registries,
-    }
-}
-
-const SOURCE_ONLY_LISTS: [SourceOnlyList; 7] = [
-    source_only(
-        773,
-        "SOURCE_ONLY_COMPONENTS",
-        &["minecraft:enchantment_effect_component_type"],
-    ),
-    source_only(
-        773,
-        "SOURCE_ONLY_TYPES",
-        &[
-            "minecraft:enchantment_entity_effect_type",
-            "minecraft:enchantment_location_based_effect_type",
-            "minecraft:enchantment_level_based_value_type",
-            "minecraft:enchantment_value_effect_type",
-        ],
-    ),
-    source_only(774, "SOURCE_ONLY_ATTRIBUTES", &[ENVIRONMENT_ATTRIBUTE]),
-    source_only(
-        774,
-        "SOURCE_ONLY_TEST_ENVIRONMENTS",
-        &["minecraft:test_environment_definition_type"],
-    ),
-    source_only(776, "SOURCE_ONLY_ATTRIBUTES", &[ENVIRONMENT_ATTRIBUTE]),
-    source_only(777, "SOURCE_ONLY_COMPONENTS", &[DATA_COMPONENT_TYPE]),
-    source_only(777, "SOURCE_ONLY_ATTRIBUTES", &[ENVIRONMENT_ATTRIBUTE]),
-];
-
-fn source_only_lists(older: &Schema, newer: &Schema) -> Result<String> {
-    let mut out = String::new();
-    for list in SOURCE_ONLY_LISTS
-        .iter()
-        .filter(|list| list.hop == older.protocol)
-    {
-        let mut keys = BTreeSet::new();
-        for registry in list.registries {
-            let known: BTreeSet<&String> = older
-                .domains
-                .get(*registry)
-                .map(|keys| keys.iter().collect())
-                .unwrap_or_default();
-            keys.extend(
-                registry_keys(newer, registry)?
-                    .iter()
-                    .filter(|key| !known.contains(key)),
-            );
-        }
-        let keys: Vec<&String> = keys.into_iter().collect();
-        writeln!(
-            out,
-            "pub(crate) const {}: [&str; {}] = {keys:?};",
-            list.name,
-            keys.len()
-        )
-        .map_err(invalid)?;
-    }
-    Ok(out)
-}
-
-fn hop_tables(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
-    let mut source = format!(
-        "pub(crate) const HOP_COMPLETE: bool = {};\n",
-        hop_complete(translation, older, newer)?
-    );
-    source.push_str(&key_substitutes(older)?);
-    source.push_str(&key_renames(older)?);
-    source.push_str(&pair_sounds(older, newer)?);
-    source.push_str(&block_rules(older, newer)?);
-    source.push_str(&bed_states(older, newer)?);
-    if SOURCE_ONLY_ENTITY_BLOCK_HOPS.contains(&older.protocol) {
-        source.push_str(&source_only_entity_blocks(older, newer)?);
-    }
-    source.push_str(&default_patches(translation, older, newer)?);
-    source.push_str(&hover_defaults(translation, older, newer)?);
-    if REMOVED_DEFAULT_HOPS.contains(&older.protocol) {
-        source.push_str(&removed_defaults(translation, older, newer)?);
-    }
-    source.push_str(&item_packets(older, newer)?);
-    source.push_str(&source_only_lists(older, newer)?);
-    Ok(source)
-}
-
-fn hop_crate(root: &Path, older: &Schema) -> Option<String> {
-    let krate = format!(
-        "{HOP_CRATES}/mcrs_minecraft_protocol_translation_{}",
-        older.protocol
-    );
-    root.join(&krate).is_dir().then_some(krate)
-}
-
-fn hop_outputs(root: &Path, translation: &Path, schemas: &[Schema]) -> Result<Vec<Output>> {
-    let mut outputs = Vec::new();
-    for pair in schemas.windows(2) {
-        let [older, newer] = pair else {
-            continue;
-        };
-        let Some(krate) = hop_crate(root, older) else {
-            continue;
-        };
-        outputs.push(Output {
-            path: format!("{krate}/generated/tables.rs"),
-            bytes: rustfmt(&hop_tables(translation, older, newer)?)?,
-        });
-    }
-    Ok(outputs)
-}
-
-fn read_schemas(translation: &Path) -> Result<Vec<Schema>> {
-    let mut schemas = Vec::new();
-    let directory = |source| UpdateError::io(translation, source);
-    for entry in fs::read_dir(translation).map_err(directory)? {
-        let path = entry.map_err(directory)?.path();
-        let protocol = path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .and_then(|name| name.parse::<i32>().ok());
-        let Some(protocol) = protocol.filter(|_| path.is_dir()) else {
-            continue;
-        };
-        let schema = read_schema(&path)?;
-        if schema.protocol != protocol {
-            return Err(invalid(format!(
-                "{}: the directory names another protocol than {}",
-                path.display(),
-                schema.protocol
-            )));
-        }
-        schemas.push(schema);
-    }
-    schemas.sort_by_key(|schema| schema.protocol);
-    Ok(schemas)
-}
-
-fn schema_rows(schemas: &[Schema]) -> Result<String> {
-    let mut rows = String::new();
-    for (index, schema) in schemas.iter().enumerate() {
-        let [packets, registries, blocks] = &schema.fingerprint;
-        let data_registries = match &schema.data_registries {
-            Some(names) => format!("Some(&{names:?})"),
-            None => "None".to_owned(),
-        };
-        writeln!(
-            rows,
-            "SchemaRow {{ index: {index}, protocol: {}, release: {:?}, fingerprint: Fingerprint {{ packets: {packets:?}, registries: {registries:?}, blocks: {blocks:?} }}, data_registries: {data_registries} }},",
-            schema.protocol, schema.release,
-        )
-        .map_err(invalid)?;
-    }
-    Ok(rows)
-}
-
-fn endpoint_releases(root: &Path, schemas: &[Schema], native: &Schema) -> Result<String> {
-    let mut rows: Vec<(String, &Schema)> = schemas
-        .windows(2)
-        .rev()
-        .filter_map(|pair| match pair {
-            [older, _] => hop_crate(root, older).map(|_| (format!("V{}", older.protocol), older)),
-            _ => None,
-        })
-        .collect();
-    rows.push(("NATIVE".to_owned(), native));
-    let mut out = String::new();
-    for (prefix, schema) in rows {
-        let (Some(first), Some(last)) = (schema.releases.first(), schema.releases.last()) else {
-            return Err(invalid(format!(
-                "the schema of protocol {} lists no release",
-                schema.protocol
-            )));
-        };
-        writeln!(out, "pub(crate) const {prefix}_FIRST: &str = {first:?};").map_err(invalid)?;
-        writeln!(out, "pub(crate) const {prefix}_LAST: &str = {last:?};").map_err(invalid)?;
-    }
-    Ok(out)
-}
-
-pub fn generate(root: &Path) -> Result<Vec<Output>> {
-    let translation = root.join("assets/mcrs/protocol_translation");
-    let version: VersionFile = read_json(&root.join("assets/minecraft/version.json"))?;
-
-    let mut schemas = read_schemas(&translation)?;
-    attach_substitutes(&translation, &mut schemas)?;
-    let native = schemas
-        .iter()
-        .position(|schema| schema.protocol == version.protocol_version)
-        .ok_or_else(|| invalid("the protocol of version.json has no translation schema"))?;
-
-    let mut domains: BTreeSet<&str> = BTreeSet::new();
-    for schema in &schemas {
-        domains.extend(
-            schema
-                .domains
-                .keys()
-                .filter(|key| key.starts_with("minecraft:"))
-                .map(String::as_str),
-        );
-    }
-    let registries: Vec<&str> = domains.into_iter().collect();
-    let mut order: Vec<String> = registries.iter().map(|name| (*name).to_owned()).collect();
-    order.push("block_state".to_owned());
-    order.extend(PACKET_TABLES.iter().map(|table| format!("packets:{table}")));
-
-    let mut out = Generated::default();
-    for domain in &order {
-        out.domain(&schemas, native, domain)?;
-    }
-
-    let rows = schema_rows(&schemas)?;
-    let native_schema = schemas
-        .get(native)
-        .ok_or_else(|| invalid("the native schema has no row"))?;
-    let releases = endpoint_releases(root, &schemas, native_schema)?;
-
-    let count = schemas.len();
-    let hops = count.saturating_sub(1);
-    let domain_count = order.len();
-    let mut source = format!(
-        "pub(crate) const SCHEMA_COUNT: usize = {count};\n\
-         pub(crate) const HOPS: usize = {hops};\n\
-         pub(crate) const DOMAINS: usize = {domain_count};\n\
-         pub(crate) static SCHEMA_ROWS: [SchemaRow; SCHEMA_COUNT] = [\n{rows}];\n\
-         pub(crate) const NATIVE: usize = {native};\n\
-         pub(crate) static REGISTRY_NAMES: [&str; {}] = {registries:?};\n\
-         pub(crate) static DOMAIN_LENS: [[Option<u32>; SCHEMA_COUNT]; DOMAINS] = [\n{}];\n\
-         pub(crate) static UP: [[Option<Span>; HOPS]; DOMAINS] = [\n{}];\n\
-         pub(crate) static DOWN: [[Option<Span>; HOPS]; DOMAINS] = [\n{}];\n\
-         pub(crate) static TO_NATIVE: [[Option<Span>; SCHEMA_COUNT]; DOMAINS] = [\n{}];\n\
-         pub(crate) static FROM_NATIVE: [[Option<Span>; SCHEMA_COUNT]; DOMAINS] = [\n{}];\n\
-         pub(crate) static ENTRIES: &[u8] = include_bytes!(\"{REMAP_BIN_FROM_GENERATED}\");\n\
-         pub(crate) static EMPTY_SOUND: [Option<u32>; SCHEMA_COUNT] = [{}];\n",
-        registries.len(),
-        out.sizes,
-        out.up,
-        out.down,
-        out.to_native,
-        out.from_native,
-        empty_sounds(&schemas),
-    );
-    source.push_str(&source_only_sounds(&schemas, native)?);
-    source.push_str(&flowing_fluids(&schemas)?);
-    let mut outputs = vec![
-        Output {
-            path: TABLES.to_owned(),
-            bytes: rustfmt(&source)?,
-        },
-        Output {
-            path: PACKET_IDS.to_owned(),
-            bytes: rustfmt(&packet_ids(&schemas)?)?,
-        },
-        Output {
-            path: REGISTRY_IDS.to_owned(),
-            bytes: rustfmt(&registry_ids(&schemas)?)?,
-        },
-        Output {
-            path: format!("{LAYOUT_CRATE}/generated/particles.rs"),
-            bytes: rustfmt(&particle_tables(&schemas)?)?,
-        },
-        Output {
-            path: format!("{LAYOUT_CRATE}/generated/command_arguments.rs"),
-            bytes: rustfmt(&command_arguments(&schemas)?)?,
-        },
-        Output {
-            path: ENDPOINT_RELEASES.to_owned(),
-            bytes: rustfmt(&releases)?,
-        },
-        Output {
-            path: REMAP_BIN.to_owned(),
-            bytes: out.blob,
-        },
-    ];
-    outputs.extend(hop_outputs(root, &translation, &schemas)?);
-    Ok(outputs)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

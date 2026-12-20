@@ -204,7 +204,7 @@ the integration tests of the same crate use. No item of a hop is `pub` for anoth
 
 ### The other points
 
-- **The generator (point 6).** `tools/mcrs_minecraft_update/src/translation_remap.rs` writes the
+- **The generator (point 6).** `tools/mcrs_minecraft_translation_generator` writes the
   default patch rows and the removed defaults with `use mcrs_minecraft_protocol_translation_stack`.
   Later it writes `registry_ids` once per version into the core, and the hops import it from
   there.

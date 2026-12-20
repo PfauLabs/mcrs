@@ -199,8 +199,8 @@ written. It is off by default.
   and tests.
   It also holds the item component defaults, the shape deltas and the substitutes.
 - `assets/mcrs/protocol_translation/remap.bin` holds the generated id remaps.
-- `cargo run -p mcrs_minecraft_update` writes the reports and the remaps in its steps `translation`
-  and `translation-remap`.
+- `cargo run -p mcrs_minecraft_update -- translation` writes the reports of each protocol.
+  `cargo run -p mcrs_minecraft_translation_generator` writes the remaps.
 - `docs/spec/translation-772.md`, `translation-773.md`, `translation-774.md`,
   `translation-775.md`, `translation-776.md` and `translation-777.md` state the rules of each built
   hop. `docs/spec/translation-claims.md` states the claims that all hops share.

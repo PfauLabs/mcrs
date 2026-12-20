@@ -37,7 +37,6 @@ mod release;
 #[cfg(test)]
 mod testing;
 mod translation;
-mod translation_remap;
 
 const USAGE: &str = "\
 usage: mcrs_minecraft_update <version id> [--allow-dirty] [--diff-out <directory>]
@@ -48,7 +47,6 @@ usage: mcrs_minecraft_update <version id> [--allow-dirty] [--diff-out <directory
        mcrs_minecraft_update entity-sizes
        mcrs_minecraft_update reports <version id> --out <directory>
        mcrs_minecraft_update translation <version id>...
-       mcrs_minecraft_update translation-remap
 
 Writes assets/minecraft/version.json from the client jar of the version, writes the client jar
 descriptor, runs the data generator and dumps the block, item and game rule definitions, stops
@@ -115,7 +113,6 @@ enum Invocation {
     EntitySizes,
     Reports { id: String, out: PathBuf },
     Translation(Vec<String>),
-    TranslationRemap,
     Update(Options),
 }
 
@@ -134,7 +131,6 @@ fn main() {
         Invocation::EntitySizes => workspace().and_then(|root| entity_sizes::write(&root)),
         Invocation::Reports { id, out } => reports(&id, &out),
         Invocation::Translation(ids) => translation_tables(&ids),
-        Invocation::TranslationRemap => translation_remap(),
         Invocation::Update(options) => run(&options),
     };
     if let Err(error) = result {
@@ -169,7 +165,6 @@ fn command(args: Vec<String>) -> Option<Invocation> {
             }
             _ => None,
         },
-        Some("translation-remap") => (args.len() == 1).then_some(Invocation::TranslationRemap),
         Some("translation") => (args.len() > 1 && args[1..].iter().all(|id| !id.starts_with('-')))
             .then(|| Invocation::Translation(args[1..].to_vec())),
         _ => parse(args.into_iter()).map(Invocation::Update),
@@ -264,17 +259,6 @@ fn translation_tables(ids: &[String]) -> Result<(), UpdateError> {
     for (protocol, id, tables) in &generated {
         translation::write(&root, *protocol, tables)?;
         println!("wrote assets/mcrs/protocol_translation/{protocol} from {id}");
-    }
-    Ok(())
-}
-
-fn translation_remap() -> Result<(), UpdateError> {
-    let root = workspace()?;
-    let outputs = translation_remap::generate(&root)?;
-    for output in outputs {
-        let path = root.join(&output.path);
-        fs::write(&path, &output.bytes).map_err(|error| UpdateError::io(&path, error))?;
-        println!("wrote {} ({} bytes)", output.path, output.bytes.len());
     }
     Ok(())
 }

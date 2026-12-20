@@ -649,6 +649,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_player_file_fixtures`: The temporary world directory and the game profile that the player file tests share
 - `mcrs_minecraft_render_fixtures`: The WESL resolver over named shader packages and the GPU device that the tests of the render crates share
 - `mcrs_minecraft_reports`: The models of the stored reports: the registry report, the names report and the data pack listing
+- `mcrs_minecraft_translation_generator`: Writes the remap tables and the Rust tables of the translation hops from the stored protocol translation schemas
 - `mcrs_minecraft_update`: Regenerates the data pack corpus and the client jar descriptor from a Minecraft version
 - `mcrs_schedule_fixtures`: The check that the systems of a Bevy schedule have no unordered conflicting pair, for the tests of the server and the client
 - `mcrs_test_alloc`: A global allocator that counts the allocations of the calling thread, for tests

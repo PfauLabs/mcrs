@@ -145,25 +145,6 @@ The tool fails when an id is not dense, a state breaks the property order, or a 
 The output holds no clock value, so a second run writes the same bytes. The tool needs Java 25 for
 every release 1.21.7 to 26.4.
 
-## The remap tables
-
-```sh
-cargo run -p mcrs_minecraft_update -- translation-remap
-```
-
-`translation-remap` reads `assets/mcrs/protocol_translation` and `assets/minecraft/version.json`,
-and needs no network. It writes `assets/mcrs/protocol_translation/remap.bin`, the files
-`generated/tables.rs`, `generated/packet_ids.rs` and `generated/registry_ids.rs` of the crate
-`mcrs_minecraft_protocol_translation_core`, and the file `generated/tables.rs` of each hop crate
-`mcrs_minecraft_protocol_translation_77N`. `registry_ids.rs` holds the named registry ids of each
-version once. The `tables.rs` of a hop also holds `ITEM_PACKETS`, the ids of the packets that
-carry item stacks, and each source-only list that is exactly a difference of registries. It also writes `generated/particles.rs` and `generated/command_arguments.rs` of the
-crate `mcrs_minecraft_protocol_layout`: the option form of each particle type and the property form
-of each command argument type, keyed by the ids of each version. The forms are a table of the
-generator, keyed by name. Run it after `translation` and after a change of a
-manifest file. The output holds no clock value, so a second
-run writes the same bytes.
-
 ## The names report
 
 ```sh
