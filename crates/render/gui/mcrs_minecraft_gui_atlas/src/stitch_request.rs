@@ -2,12 +2,15 @@ use bevy::math::UVec2;
 use bevy::prelude::*;
 use mcrs_minecraft_resource::ResourceLocation;
 
+const NAMESPACE: &str = "minecraft";
 const TEXTURE_FOLDER: &str = "textures/gui/";
 const TEXTURE_SUFFIX: &str = ".png";
 
 #[derive(Clone, Copy)]
 pub enum StitchRequest {
-    Sprite(ResourceLocation<'static>),
+    Sprite {
+        region: &'static str,
+    },
     Background {
         texture: ResourceLocation<'static>,
         region: &'static str,
@@ -16,6 +19,12 @@ pub enum StitchRequest {
 }
 
 impl StitchRequest {
+    pub fn sprite(location: ResourceLocation<'static>) -> Option<Self> {
+        (location.namespace() == NAMESPACE).then(|| Self::Sprite {
+            region: location.path(),
+        })
+    }
+
     pub fn background(texture: ResourceLocation<'static>, extent: UVec2) -> Option<Self> {
         let region = background_region(texture)?;
         Some(Self::Background {
@@ -27,14 +36,13 @@ impl StitchRequest {
 
     pub const fn region(self) -> &'static str {
         match self {
-            Self::Sprite(location) => location.path(),
-            Self::Background { region, .. } => region,
+            Self::Sprite { region } | Self::Background { region, .. } => region,
         }
     }
 }
 
 pub fn background_region(texture: ResourceLocation<'static>) -> Option<&'static str> {
-    if texture.namespace() != "minecraft" {
+    if texture.namespace() != NAMESPACE {
         return None;
     }
     texture
@@ -74,6 +82,23 @@ impl Extend<StitchRequest> for StitchRequests {
     fn extend<T: IntoIterator<Item = StitchRequest>>(&mut self, requests: T) {
         for request in requests {
             self.insert(request);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sprite_request_outside_the_minecraft_namespace_is_refused() {
+        for (namespace, region) in [("minecraft", Some("hud/heart/full")), ("mymod", None)] {
+            let location = ResourceLocation::new(namespace, "hud/heart/full").unwrap();
+            assert_eq!(
+                StitchRequest::sprite(location).map(StitchRequest::region),
+                region,
+                "{namespace}"
+            );
         }
     }
 }

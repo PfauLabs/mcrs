@@ -167,8 +167,8 @@ pub fn build_gui_atlas(
     }
     for request in requests.iter() {
         match request {
-            StitchRequest::Sprite(location) => {
-                load_requested_sprite(pack, location.path(), &mut images);
+            StitchRequest::Sprite { region } => {
+                load_requested_sprite(pack, region, &mut images);
             }
             StitchRequest::Background {
                 texture,
@@ -447,7 +447,7 @@ mod tests {
         let requests = |paths: &[&'static str]| {
             let mut requests = StitchRequests::default();
             requests.extend(paths.iter().map(|&path| {
-                StitchRequest::Sprite(ResourceLocation::new("minecraft", path).unwrap())
+                StitchRequest::sprite(ResourceLocation::new("minecraft", path).unwrap()).unwrap()
             }));
             requests
         };

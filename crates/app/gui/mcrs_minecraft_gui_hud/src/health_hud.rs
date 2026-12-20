@@ -343,7 +343,7 @@ fn heart_stitch_requests() -> impl Iterator<Item = StitchRequest> {
         .chain(CONTAINERS.into_iter().flatten())
         .chain(ABSORBING.into_iter().flatten())
         .filter_map(|path| ResourceLocation::new("minecraft", path).ok())
-        .map(StitchRequest::Sprite)
+        .filter_map(StitchRequest::sprite)
 }
 
 fn heart_kind(synced: Option<&SyncedData>) -> HeartKind {
