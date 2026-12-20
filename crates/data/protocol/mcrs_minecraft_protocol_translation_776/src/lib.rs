@@ -16,8 +16,6 @@ mod serverbound;
 pub mod stack;
 
 pub use clientbound::map_sound;
-pub use commands::argument_properties;
-pub use commands::command_nodes;
 pub use data::registry_ids;
 pub use hop::complete;
 pub use hop::down;

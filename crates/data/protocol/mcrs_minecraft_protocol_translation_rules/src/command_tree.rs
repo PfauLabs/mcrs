@@ -1,10 +1,23 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_translation_776::{argument_properties, command_nodes};
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, Records, RegistryHold, SessionState, TranslateError,
 };
 
+const KIND_MASK: u8 = 0x03;
+const KIND_LITERAL: u8 = 1;
+const KIND_ARGUMENT: u8 = 2;
+const HAS_REDIRECT: u8 = 0x08;
+const HAS_SUGGESTIONS: u8 = 0x10;
+
+const FLOAT: i32 = 1;
+const DOUBLE: i32 = 2;
+const INTEGER: i32 = 3;
+const LONG: i32 = 4;
+const STRING: i32 = 5;
+const ENTITY: i32 = 6;
+const SCORE_HOLDER: i32 = 31;
+const TIME: i32 = 43;
 const RESOURCE_LOCATION: i32 = 36;
 const RESOURCE_OR_TAG: i32 = 44;
 const RESOURCE_OR_TAG_KEY: i32 = 45;
@@ -67,4 +80,49 @@ fn parser(
         return e.read::<&[u8]>().map(drop);
     }
     argument_properties(e, id)
+}
+
+pub fn command_nodes<'a>(
+    e: &mut Editor<'a, '_>,
+    mut parser: impl FnMut(&mut Editor<'a, '_>) -> Result<(), TranslateError>,
+) -> Result<(), TranslateError> {
+    let nodes = e.read::<VarInt>()?.value().0;
+    for _ in 0..nodes {
+        let flags = *e.read::<u8>()?.value();
+        let children = e.read::<VarInt>()?.value().0;
+        for _ in 0..children {
+            e.read::<VarInt>()?;
+        }
+        if flags & HAS_REDIRECT != 0 {
+            e.read::<VarInt>()?;
+        }
+        let kind = flags & KIND_MASK;
+        if kind == KIND_LITERAL || kind == KIND_ARGUMENT {
+            e.read::<&[u8]>()?;
+        }
+        if kind == KIND_ARGUMENT {
+            parser(e)?;
+        }
+        if flags & HAS_SUGGESTIONS != 0 {
+            e.read::<&[u8]>()?;
+        }
+    }
+    Ok(())
+}
+
+pub fn argument_properties(e: &mut Editor<'_, '_>, id: i32) -> Result<(), TranslateError> {
+    match id {
+        FLOAT | INTEGER => ranged(e, 4),
+        DOUBLE | LONG => ranged(e, 8),
+        STRING => e.read::<VarInt>().map(drop),
+        ENTITY | SCORE_HOLDER => e.bytes(1).map(drop),
+        TIME => e.bytes(4).map(drop),
+        _ => Ok(()),
+    }
+}
+
+fn ranged(e: &mut Editor<'_, '_>, width: usize) -> Result<(), TranslateError> {
+    let flags = *e.read::<u8>()?.value();
+    let bounds = (flags & 1) + ((flags >> 1) & 1);
+    e.bytes(usize::from(bounds) * width).map(drop)
 }

@@ -12,12 +12,12 @@ use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, Edits, HopContext, MALFORMED, Records, Registry, Remap, Remaps, SessionState,
     TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket, add_entity};
+use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket, add_entity, command_tree};
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::body::HOVERS;
 use crate::registry_ids::v776::entity_type as newer_entity;
-use crate::{commands, entity, particle};
+use crate::{entity, particle};
 
 const ATTRIBUTE: &str = "minecraft:attribute";
 const TEAM_ADD: u8 = 0;
@@ -69,7 +69,7 @@ pub(crate) fn down(
         source::AWARD_STATS => {
             award_stats(down, &mut session.edits, target::AWARD_STATS, body, out)
         }
-        source::COMMANDS => commands::command_tree(hop, session, target::COMMANDS, body, out),
+        source::COMMANDS => command_tree(hop, session, target::COMMANDS, body, out),
         source::ADD_ENTITY => add_entity(
             down,
             &mut session.edits,

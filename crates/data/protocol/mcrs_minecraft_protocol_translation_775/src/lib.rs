@@ -6,7 +6,6 @@ mod block_entity;
 mod body;
 mod chunk;
 mod clientbound;
-mod commands;
 mod configuration;
 mod data;
 mod entity;
@@ -18,7 +17,6 @@ mod serverbound;
 pub mod stack;
 
 pub use clientbound::award_stats;
-pub use commands::command_tree;
 pub use data::registry_ids;
 pub use hop::complete;
 pub use hop::down;

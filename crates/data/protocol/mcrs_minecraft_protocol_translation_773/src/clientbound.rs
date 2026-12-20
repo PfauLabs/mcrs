@@ -4,7 +4,6 @@ use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
 
-use mcrs_minecraft_protocol_translation_775::command_tree;
 use mcrs_minecraft_protocol_translation_776::map_sound;
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
@@ -12,6 +11,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, HopContext, MALFORMED, Records, Registry, Remap, SessionState, TranslateError,
     mob_effect,
 };
+use mcrs_minecraft_protocol_translation_rules::command_tree;
 use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket};
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 

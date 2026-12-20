@@ -4,6 +4,7 @@ extern crate alloc;
 
 mod block_entity;
 mod block_rule;
+mod command_tree;
 mod entity;
 mod hashed;
 mod key_substitute;
@@ -24,6 +25,9 @@ pub use block_rule::MappedValue;
 pub use block_rule::apply_block_rules;
 pub use block_rule::apply_rule;
 pub use block_rule::child_mut;
+pub use command_tree::argument_properties;
+pub use command_tree::command_nodes;
+pub use command_tree::command_tree;
 pub use entity::IdValue;
 pub use entity::add_entity;
 pub use entity::entity_type;
