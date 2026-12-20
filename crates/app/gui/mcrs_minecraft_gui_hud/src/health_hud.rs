@@ -16,6 +16,7 @@ use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::QuadSink;
+use mcrs_minecraft_gui_scene::gui_clock;
 use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_scene::sprite;
 use mcrs_minecraft_gui_slots::redraws_on;
@@ -95,16 +96,24 @@ pub struct HealthHudPlugin;
 impl Plugin for HealthHudPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<HealthBlinkState>()
-            .init_resource::<HealthBlinkClock>();
+            .init_resource::<HealthBlinkClock>()
+            .add_message::<BlinkStarted>();
         app.world_mut().spawn(HealthLayer);
         app.world_mut()
             .get_resource_or_init::<StitchRequests>()
             .extend(heart_stitch_requests());
         app.add_systems(
+            FixedPostUpdate,
+            tick_health_hud.run_if(resource_changed::<GuiTick>.and_then(health_hud_behind)),
+        );
+        app.add_systems(
             PostUpdate,
             (
-                tick_health_hud
-                    .run_if(resource_changed::<GuiTick>.and_then(health_hud_behind))
+                refresh_old_health
+                    .run_if(
+                        resource_changed::<GuiTick>
+                            .and_then(on_message::<BlinkStarted>.or_else(old_health_due)),
+                    )
                     .before(draw_health_hud),
                 draw_health_hud
                     .run_if(
@@ -156,33 +165,18 @@ struct HealthBlinkClock {
     refresh_ms: u64,
 }
 
-#[derive(Clone, Copy, Debug)]
-struct BlinkInput {
-    tick: u64,
-    health: i32,
-    hurt_cooldown: u8,
-    now_ms: u64,
-}
+#[derive(Message, Clone, Copy, Debug)]
+struct BlinkStarted;
 
-fn step_blink(shown: &mut HealthBlinkState, clock: &mut HealthBlinkClock, input: BlinkInput) {
-    if input.hurt_cooldown > 0 {
-        let length = if input.health < clock.last_health {
-            Some(BLINK_DECREASE_TICKS)
-        } else if input.health > clock.last_health {
-            Some(BLINK_INCREASE_TICKS)
-        } else {
-            None
-        };
-        if let Some(length) = length {
-            shown.blink_end = input.tick.saturating_add(length);
-            clock.refresh_ms = input.now_ms;
-        }
+fn blink_length(health: i32, last_health: i32, hurt_cooldown: u8) -> Option<u64> {
+    if hurt_cooldown == 0 {
+        return None;
     }
-    if input.now_ms.saturating_sub(clock.refresh_ms) > DISPLAY_REFRESH_MS {
-        shown.display_health = input.health;
-        clock.refresh_ms = input.now_ms;
+    match health.cmp(&last_health) {
+        core::cmp::Ordering::Less => Some(BLINK_DECREASE_TICKS),
+        core::cmp::Ordering::Greater => Some(BLINK_INCREASE_TICKS),
+        core::cmp::Ordering::Equal => None,
     }
-    clock.last_health = input.health;
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -308,39 +302,65 @@ fn health_hud_behind(
 ) -> bool {
     player.single().is_ok_and(|(health, synced)| {
         let health = displayed_health(health.state().health);
-        health != clock.last_health
-            || health != shown.display_health
-            || heart_kind(synced) != shown.kind
+        health != clock.last_health || heart_kind(synced) != shown.kind
     })
 }
 
 fn tick_health_hud(
     player: Query<(&Health, &HurtTimers, Option<&SyncedData>), With<Player>>,
     ticks: Res<GuiTick>,
-    time: Res<Time<Real>>,
     mut shown: ResMut<HealthBlinkState>,
     mut clock: ResMut<HealthBlinkClock>,
+    mut started: MessageWriter<BlinkStarted>,
 ) {
     let Ok((health, timers, synced)) = player.single() else {
         return;
     };
-    let mut next_shown = HealthBlinkState {
+    let health = displayed_health(health.state().health);
+    let blink = blink_length(health, clock.last_health, timers.state().damage_cooldown);
+    if blink.is_some() {
+        started.write(BlinkStarted);
+    }
+    shown.set_if_neq(HealthBlinkState {
+        blink_end: blink.map_or(shown.blink_end, |length| ticks.0.saturating_add(length)),
         kind: heart_kind(synced),
         ..*shown
-    };
-    let mut next_clock = *clock;
-    step_blink(
-        &mut next_shown,
-        &mut next_clock,
-        BlinkInput {
-            tick: ticks.0,
-            health: displayed_health(health.state().health),
-            hurt_cooldown: timers.state().damage_cooldown,
-            now_ms: u64::try_from(time.elapsed().as_millis()).unwrap_or(u64::MAX),
-        },
-    );
-    shown.set_if_neq(next_shown);
-    clock.set_if_neq(next_clock);
+    });
+    clock.set_if_neq(HealthBlinkClock {
+        last_health: health,
+        ..*clock
+    });
+}
+
+fn old_health_due(time: Res<Time<Real>>, clock: Res<HealthBlinkClock>) -> bool {
+    gui_clock(&time).saturating_sub(clock.refresh_ms) > DISPLAY_REFRESH_MS
+}
+
+fn refresh_old_health(
+    mut started: MessageReader<BlinkStarted>,
+    time: Res<Time<Real>>,
+    mut shown: ResMut<HealthBlinkState>,
+    mut clock: ResMut<HealthBlinkClock>,
+) {
+    let now_ms = gui_clock(&time);
+    let mut refresh_ms = clock.refresh_ms;
+    if !started.is_empty() {
+        started.clear();
+        refresh_ms = now_ms;
+    }
+    let mut display_health = shown.display_health;
+    if now_ms.saturating_sub(refresh_ms) > DISPLAY_REFRESH_MS {
+        display_health = clock.last_health;
+        refresh_ms = now_ms;
+    }
+    shown.set_if_neq(HealthBlinkState {
+        display_health,
+        ..*shown
+    });
+    clock.set_if_neq(HealthBlinkClock {
+        refresh_ms,
+        ..*clock
+    });
 }
 
 fn draw_health_hud(
@@ -827,29 +847,13 @@ mod tests {
 
     #[test]
     fn chh_blk_002_003_and_chh_draw_001_002_blink_phases_and_layers() {
-        let mut shown = HealthBlinkState::default();
-        let mut clock = HealthBlinkClock::default();
-        for (tick, health, hurt_cooldown, now_ms, want) in [
-            (1, 20, 0, 1001, (20, 0, 20)),
-            (2, 13, 20, 1200, (20, 22, 13)),
-            (3, 13, 19, 2200, (20, 22, 13)),
-            (4, 13, 18, 2201, (13, 22, 13)),
-            (10, 16, 10, 2300, (13, 20, 16)),
+        for (health, last_health, hurt_cooldown, want) in [
+            (13, 20, 20, Some(20)),
+            (16, 13, 10, Some(10)),
+            (13, 13, 19, None),
+            (12, 20, 0, None),
         ] {
-            step_blink(
-                &mut shown,
-                &mut clock,
-                BlinkInput {
-                    tick,
-                    health,
-                    hurt_cooldown,
-                    now_ms,
-                },
-            );
-            assert_eq!(
-                (shown.display_health, shown.blink_end, clock.last_health),
-                want
-            );
+            assert_eq!(blink_length(health, last_health, hurt_cooldown), want);
         }
         let flashes = |len: u64| -> Vec<u64> {
             (1..=len)
@@ -1000,6 +1004,145 @@ mod tests {
         }
     }
 
+    #[derive(Clone, Copy)]
+    enum Write {
+        Set(f32),
+        Received(f32),
+        Cooldown(u8),
+        Absorption(f32),
+    }
+
+    fn run_frame(app: &mut App, player: Entity, elapsed_ms: u64, ticks: u8, writes: &[Write]) {
+        app.world_mut()
+            .resource_mut::<Time<Real>>()
+            .update_with_duration(Duration::from_millis(elapsed_ms));
+        app.world_mut().run_schedule(First);
+        for _ in 0..ticks {
+            app.world_mut().run_schedule(bevy::app::FixedMain);
+        }
+        for &write in writes {
+            let request = match write {
+                Write::Set(health) => HealthRequest::set(player, health),
+                Write::Received(health) => HealthRequest::received(player, health),
+                Write::Cooldown(ticks) => HealthRequest::set_damage_cooldown(player, ticks),
+                Write::Absorption(absorption) => HealthRequest::set_absorption(player, absorption),
+            };
+            app.world_mut().write_message(request);
+        }
+        app.world_mut().run_schedule(Update);
+        app.world_mut().run_schedule(PostUpdate);
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    struct Seen {
+        blink_end: u64,
+        display_health: i32,
+        hurt_cooldown: u8,
+        containers: BlinkForm,
+    }
+
+    struct Frame {
+        at_ms: u64,
+        ticks: u8,
+        writes: &'static [Write],
+        want: Seen,
+        name: &'static str,
+    }
+
+    const fn frame(
+        at_ms: u64,
+        ticks: u8,
+        writes: &'static [Write],
+        (blink_end, display_health, hurt_cooldown, containers): (u64, i32, u8, BlinkForm),
+        name: &'static str,
+    ) -> Frame {
+        Frame {
+            at_ms,
+            ticks,
+            writes,
+            want: Seen {
+                blink_end,
+                display_health,
+                hurt_cooldown,
+                containers,
+            },
+            name,
+        }
+    }
+
+    const PLAIN: BlinkForm = BlinkForm::Plain;
+
+    const FRAMES: [Frame; 14] = [
+        frame(
+            500,
+            1,
+            &[],
+            (0, 0, 0, PLAIN),
+            "the old health waits for the refresh",
+        ),
+        frame(1001, 1, &[], (0, 20, 0, PLAIN), "the first refresh"),
+        frame(2002, 1, &[], (0, 20, 0, PLAIN), "a steady refresh"),
+        frame(
+            2500,
+            1,
+            &[Write::Set(13.0)],
+            (0, 20, 0, PLAIN),
+            "a change with no cooldown waits for the refresh",
+        ),
+        frame(2600, 1, &[], (0, 20, 0, PLAIN), "the tick of the change"),
+        frame(
+            3003,
+            1,
+            &[],
+            (0, 13, 0, PLAIN),
+            "the refresh after the change",
+        ),
+        frame(
+            3100,
+            1,
+            &[Write::Received(9.0)],
+            (0, 13, 20, PLAIN),
+            "a loss",
+        ),
+        frame(
+            3200,
+            2,
+            &[],
+            (28, 13, 18, PLAIN),
+            "the blink starts in the first tick of a frame",
+        ),
+        frame(3300, 4, &[], (28, 13, 14, BlinkForm::Blinking), "a flash"),
+        frame(3400, 1, &[], (28, 13, 13, PLAIN), "between two flashes"),
+        frame(
+            3500,
+            1,
+            &[Write::Set(8.0), Write::Cooldown(1)],
+            (28, 13, 1, PLAIN),
+            "a loss with one tick of cooldown",
+        ),
+        frame(
+            3600,
+            1,
+            &[],
+            (36, 13, 0, PLAIN),
+            "the HUD reads the cooldown before the count-down",
+        ),
+        frame(
+            4500,
+            1,
+            &[],
+            (36, 13, 0, PLAIN),
+            "the old health waits 1000 ms after the start of a blink",
+        ),
+        frame(
+            4601,
+            1,
+            &[],
+            (36, 8, 0, PLAIN),
+            "the refresh after the blink",
+        ),
+    ];
+
     #[test]
     fn chh_blk_and_mov_the_app_blinks_on_the_shared_hurt_timer_and_shakes() {
         use mcrs_minecraft_client_player::ClientPlayerPlugin;
@@ -1010,53 +1153,50 @@ mod tests {
             InitialHealth::new(20.0),
             FULL_FOOD,
         );
-        let has_blink = |app: &mut App| !ys_of(app, "hud/heart/container_blinking").is_empty();
-        let hurt_cooldown = |app: &App| {
-            app.world()
-                .get::<HurtTimers>(player)
-                .unwrap()
-                .state()
-                .damage_cooldown
-        };
         app.world_mut()
             .resource_mut::<Time<Real>>()
-            .update_with_duration(Duration::from_millis(1001));
-        app.world_mut().run_schedule(FixedUpdate);
-        app.world_mut().run_schedule(PostUpdate);
-        assert!(!has_blink(&mut app));
-        app.world_mut()
-            .write_message(HealthRequest::received(player, 13.0));
-        app.world_mut().run_schedule(Update);
-        assert_eq!(hurt_cooldown(&app), 20);
-        app.world_mut().run_schedule(FixedUpdate);
-        app.world_mut().run_schedule(PostUpdate);
-        assert_eq!(hurt_cooldown(&app), 19);
-        let blink_end = app.world().resource::<HealthBlinkState>().blink_end;
-        assert_eq!(blink_end, 22);
-        assert!(!has_blink(&mut app));
-        app.world_mut().resource_mut::<GuiTick>().0 = blink_end - 15;
-        app.world_mut().run_schedule(PostUpdate);
-        assert!(has_blink(&mut app));
-        app.world_mut().resource_mut::<GuiTick>().0 = blink_end - 14;
-        app.world_mut().run_schedule(PostUpdate);
-        assert!(!has_blink(&mut app));
-        app.world_mut()
-            .write_message(HealthRequest::set(player, 2.0));
-        app.world_mut()
-            .write_message(HealthRequest::set_absorption(player, 2.0));
-        app.world_mut().run_schedule(Update);
-        app.world_mut().resource_mut::<GuiTick>().0 += 1;
-        app.world_mut().run_schedule(PostUpdate);
+            .update_with_duration(Duration::ZERO);
+        let mut elapsed = 0;
+        for frame in FRAMES {
+            run_frame(
+                &mut app,
+                player,
+                frame.at_ms - elapsed,
+                frame.ticks,
+                frame.writes,
+            );
+            elapsed = frame.at_ms;
+            let shown = *app.world().resource::<HealthBlinkState>();
+            let seen = Seen {
+                blink_end: shown.blink_end,
+                display_health: shown.display_health,
+                hurt_cooldown: app
+                    .world()
+                    .get::<HurtTimers>(player)
+                    .unwrap()
+                    .state()
+                    .damage_cooldown,
+                containers: if ys_of(&mut app, "hud/heart/container_blinking").is_empty() {
+                    BlinkForm::Plain
+                } else {
+                    BlinkForm::Blinking
+                },
+            };
+            assert_eq!(seen, frame.want, "{}", frame.name);
+        }
+        run_frame(
+            &mut app,
+            player,
+            100,
+            20,
+            &[Write::Set(2.0), Write::Absorption(2.0)],
+        );
         assert!(
             ys_of(&mut app, "hud/heart/container")
                 .iter()
                 .any(|&y| y == 232 || y == 222)
         );
-        app.world_mut()
-            .write_message(HealthRequest::set_absorption(player, 3.0));
-        app.world_mut().run_schedule(Update);
-        app.world_mut().resource_mut::<GuiTick>().0 += 1;
-        app.world_mut().run_schedule(PostUpdate);
+        run_frame(&mut app, player, 100, 1, &[Write::Absorption(3.0)]);
         assert!(
             ys_of(&mut app, "hud/heart/container")
                 .iter()

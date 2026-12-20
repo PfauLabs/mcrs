@@ -3,7 +3,6 @@ use bevy::prelude::*;
 use crate::health_packets::{self, HealthPackets};
 use crate::joined_game_packets;
 use crate::local_motion;
-use crate::local_player::LocalPlayerTick;
 use crate::movement_input::MovementInput;
 use crate::player_load::PlayerLoad;
 use crate::respawn_screen;
@@ -36,10 +35,8 @@ impl Plugin for ClientPlayerPlugin {
             .add_observer(local_motion::on_respawn)
             .add_observer(local_motion::on_set_entity_data)
             .add_systems(
-                FixedUpdate,
-                health_packets::count_damage_cooldown
-                    .in_set(LocalPlayerTick)
-                    .run_if(health_packets::has_damage_cooldown),
+                FixedLast,
+                health_packets::count_damage_cooldown.run_if(health_packets::has_damage_cooldown),
             );
     }
 }
