@@ -1,4 +1,6 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item_shape::SHAPES_774;
+use mcrs_minecraft_item_stack_wire::add_lengths;
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::{
@@ -254,14 +256,13 @@ fn a_creative_stack_with_a_holder_by_key_reads_like_the_same_holder_by_id() {
     ];
     let slot = v774::play_serverbound::SET_CREATIVE_MODE_SLOT;
     let creative = |item_key: &str, component_key: &str, holder: Vec<u8>| {
-        [
-            7i16.to_be_bytes().to_vec(),
-            stack(
-                item(774, item_key),
-                &[(component(774, component_key), holder)],
-            ),
-        ]
-        .concat()
+        let bare = stack(
+            item(774, item_key),
+            &[(component(774, component_key), holder)],
+        );
+        let mut out = 7i16.to_be_bytes().to_vec();
+        add_lengths(&SHAPES_774, &bare, &mut out).unwrap();
+        out
     };
     let mut by_ids = Vec::new();
     for (item_key, component_key, registry, key) in cases {

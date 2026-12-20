@@ -36,6 +36,8 @@ tracing.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_protocol_translation = { path = ".", features = ["oldest-772"] }
 mcrs_test_alloc.workspace = true
 serde.workspace = true
