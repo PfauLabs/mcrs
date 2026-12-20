@@ -446,7 +446,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_player_state`: The facts of a player that a crate reads without the player flow: the loaded client, the client facts, the input flags, the game mode, the teleport state, the body and the player file state
 - `mcrs_minecraft_engine_player_swing`: The swing of a player: the request, the cooldown and the plugin that applies it
 - `mcrs_minecraft_engine_registries`: The RegistryLoadPlugin: loads the registries and items from the pack files, walks the app to playing, and hands the snapshot to each dimension world
-- `mcrs_minecraft_engine_registry_derived`: The RegistriesDerivedPlugin: keeps a resource derived from the current registries, derived at build, on each insert of the registries and reset on their removal
 - `mcrs_minecraft_engine_section`: The storage of sections and columns, and the world views
 - `mcrs_minecraft_engine_server`: The server assembly of the engine without vanilla behaviour: the core, the dimension worlds, the network plugin and the server loop
 - `mcrs_minecraft_engine_session`: The session of a player, its chunk view and the area of interest

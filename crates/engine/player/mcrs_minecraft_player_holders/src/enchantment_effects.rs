@@ -1,12 +1,18 @@
 use alloc::vec::Vec;
 use bevy_app::App;
 use bevy_app::Plugin;
+use bevy_app::PreUpdate;
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::resource::Resource;
+use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
+use bevy_ecs::system::Res;
+use bevy_ecs::system::ResMut;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
-use mcrs_minecraft_engine_registry_derived::RegistriesDerivedPlugin;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -69,6 +75,16 @@ pub struct EnchantmentEffectsPlugin;
 
 impl Plugin for EnchantmentEffectsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(RegistriesDerivedPlugin::new(EnchantmentEffects::of));
+        app.init_resource::<EnchantmentEffects>().add_systems(
+            PreUpdate,
+            derive_enchantment_effects.run_if(resource_exists_and_changed::<CurrentRegistries>),
+        );
     }
+}
+
+fn derive_enchantment_effects(
+    registries: Res<CurrentRegistries>,
+    mut effects: ResMut<EnchantmentEffects>,
+) {
+    effects.set_if_neq(EnchantmentEffects::of(&registries));
 }

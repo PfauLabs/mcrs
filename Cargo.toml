@@ -289,7 +289,6 @@ mcrs_minecraft_item_registries = { path = "crates/data/item/mcrs_minecraft_item_
 mcrs_minecraft_variant_file = { path = "crates/data/variant/mcrs_minecraft_variant_file" }
 mcrs_minecraft_save = { path = "crates/data/storage/mcrs_minecraft_save" }
 mcrs_minecraft_engine_registries = { path = "crates/engine/core/mcrs_minecraft_engine_registries" }
-mcrs_minecraft_engine_registry_derived = { path = "crates/engine/core/mcrs_minecraft_engine_registry_derived" }
 mcrs_minecraft_environment = { path = "crates/data/world/mcrs_minecraft_environment" }
 mcrs_minecraft_environment_attribute = { path = "crates/data/world/mcrs_minecraft_environment_attribute" }
 mcrs_minecraft_environment_key = { path = "crates/data/world/mcrs_minecraft_environment_key" }

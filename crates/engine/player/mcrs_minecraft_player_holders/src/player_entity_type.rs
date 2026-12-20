@@ -1,8 +1,12 @@
 use alloc::vec::Vec;
 
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::resource::Resource;
+use bevy_ecs::system::Res;
+use bevy_ecs::system::ResMut;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_shape::EntrySet;
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::Registered;
 
@@ -18,7 +22,7 @@ impl PlayerEntityType {
         tags: Vec::new(),
     };
 
-    pub(crate) fn of(registries: &Registries) -> Self {
+    fn of(registries: &Registries) -> Self {
         let registry = EntityType::REGISTRY.location();
         let Some(player) = registries.id_of(registry, EntityType::Player.location()) else {
             return Self::UNKNOWN;
@@ -55,4 +59,11 @@ impl Default for PlayerEntityType {
     fn default() -> Self {
         Self::UNKNOWN
     }
+}
+
+pub(crate) fn derive_player_entity_type(
+    registries: Res<CurrentRegistries>,
+    mut player: ResMut<PlayerEntityType>,
+) {
+    player.set_if_neq(PlayerEntityType::of(&registries));
 }
