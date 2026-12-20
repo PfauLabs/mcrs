@@ -1,17 +1,19 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_774;
 use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
+use mcrs_minecraft_protocol_layout::{
+    ENTITY_DATA_775, IdValue, PARTICLES_774, serializer_774 as newer_serializer,
+};
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
     Anger, Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    IdValue, add_entity, entity_type, entity_value, serializer_774 as newer_serializer,
+    add_entity, entity_type, entity_value, map_particle,
 };
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
-use crate::particle::particle;
 use crate::registry_ids::v774::data_component_type::PROFILE;
 use crate::registry_ids::v774::entity_type as newer;
 use crate::saved::HOVERS;
@@ -271,19 +273,25 @@ fn mapped_value(
     serializer: i32,
 ) -> Result<u64, TranslateError> {
     let down = stacks.remaps();
-    entity_value(e, serializer, &HOVERS, |e, value| match value {
-        IdValue::Stack => stack::down(stacks, e),
-        IdValue::Profile => {
-            let mut rest = e.rest();
-            SHAPES_774
-                .check(ComponentType(PROFILE), &mut rest, 0)
-                .map_err(|_| MALFORMED)?;
-            e.read_to(rest).map(drop)
-        }
-        IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
-        IdValue::OptionalBlockState => e.map_optional_block_state(&down.block_state),
-        IdValue::Particle => particle(stacks, e),
-    })
+    entity_value(
+        e,
+        &ENTITY_DATA_775,
+        serializer,
+        &HOVERS,
+        |e, value| match value {
+            IdValue::Stack => stack::down(stacks, e),
+            IdValue::Profile => {
+                let mut rest = e.rest();
+                SHAPES_774
+                    .check(ComponentType(PROFILE), &mut rest, 0)
+                    .map_err(|_| MALFORMED)?;
+                e.read_to(rest).map(drop)
+            }
+            IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
+            IdValue::OptionalBlockState => e.map_optional_block_state(&down.block_state),
+            IdValue::Particle => map_particle(stacks, e, &PARTICLES_774, stack::down),
+        },
+    )
 }
 
 fn record(angers: &mut [Option<Anger>], anger: Anger) {

@@ -1,9 +1,19 @@
 #![no_std]
 
+mod entity_data;
 mod layout;
 mod layout_772;
+mod layout_773;
+mod layout_774;
+mod layout_775;
+mod layout_776;
+mod layout_777;
 mod layout_778;
+mod particle;
 
+pub use entity_data::EntityDataTable;
+pub use entity_data::EntityDataValue;
+pub use entity_data::IdValue;
 pub use layout::DirectBits;
 pub use layout::FlagWidth;
 pub use layout::Layout;
@@ -16,4 +26,22 @@ pub use layout::Palette;
 pub use layout::Walker;
 pub use layout::When;
 pub use layout_772::LAYOUTS_772;
+pub use layout_773::LEVEL_PARTICLES_HEAD_773;
+pub use layout_773::PARTICLES_773;
+pub use layout_774::LEVEL_PARTICLES_HEAD_774;
+pub use layout_774::PARTICLES_774;
+pub use layout_774::serializer_774;
+pub use layout_775::ENTITY_DATA_775;
+pub use layout_775::LEVEL_PARTICLES_HEAD_775;
+pub use layout_775::PARTICLES_775;
+pub use layout_776::ENTITY_DATA_776;
+pub use layout_776::LEVEL_PARTICLES_HEAD_776;
+pub use layout_776::PARTICLES_776;
+pub use layout_777::ENTITY_DATA_777;
+pub use layout_777::PARTICLES_777;
+pub use layout_778::ENTITY_DATA_778;
 pub use layout_778::LAYOUTS_778;
+pub use layout_778::PARTICLES_778;
+pub use particle::ParticleForm;
+pub use particle::ParticleOptions;
+pub use particle::ParticleTable;

@@ -2,17 +2,15 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_775;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_layout::{ENTITY_DATA_775, IdValue, PARTICLES_775, serializer_774};
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::{
-    IdValue, entity_type, entity_value, serializer_774,
-};
+use mcrs_minecraft_protocol_translation_rules::{entity_type, entity_value, map_particle};
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::body::HOVERS;
-use crate::particle::particle;
 use crate::registry_ids::v775::data_component_type::PROFILE;
 use crate::registry_ids::v775::entity_type as newer;
 use crate::stack;
@@ -172,19 +170,30 @@ pub(crate) fn entity_data(
                 {
                     e.replace(&serializer_field, &VarInt(written))?;
                 }
-                let value_lost = entity_value(e, source, &HOVERS, |e, value| match value {
-                    IdValue::Stack => stack::down(&mut stacks, e),
-                    IdValue::Profile => {
-                        let mut rest = e.rest();
-                        SHAPES_775
-                            .check(ComponentType(PROFILE), &mut rest, 0)
-                            .map_err(|_| MALFORMED)?;
-                        e.read_to(rest).map(drop)
-                    }
-                    IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
-                    IdValue::OptionalBlockState => e.map_optional_block_state(&down.block_state),
-                    IdValue::Particle => particle(&mut stacks, e),
-                })?;
+                let value_lost =
+                    entity_value(
+                        e,
+                        &ENTITY_DATA_775,
+                        source,
+                        &HOVERS,
+                        |e, value| match value {
+                            IdValue::Stack => stack::down(&mut stacks, e),
+                            IdValue::Profile => {
+                                let mut rest = e.rest();
+                                SHAPES_775
+                                    .check(ComponentType(PROFILE), &mut rest, 0)
+                                    .map_err(|_| MALFORMED)?;
+                                e.read_to(rest).map(drop)
+                            }
+                            IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
+                            IdValue::OptionalBlockState => {
+                                e.map_optional_block_state(&down.block_state)
+                            }
+                            IdValue::Particle => {
+                                map_particle(&mut stacks, e, &PARTICLES_775, stack::template_down)
+                            }
+                        },
+                    )?;
                 lost = lost.saturating_add(value_lost);
                 let unknown = written.is_none() || SOURCE_ONLY_SERIALIZERS.contains(&source);
                 if unknown && mapped != Index::Removed {

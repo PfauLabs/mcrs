@@ -4,11 +4,12 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_777;
 use mcrs_minecraft_protocol::Decode;
+use mcrs_minecraft_protocol_layout::{ENTITY_DATA_777, IdValue};
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, HopContext, MALFORMED, Records, Remaps, SessionState, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::{IdValue, entity_value};
+use mcrs_minecraft_protocol_translation_rules::entity_value;
 
 use crate::body::HOVERS;
 use crate::particle::particle;
@@ -278,18 +279,24 @@ fn entity_data_value(
         e.read::<VarInt>()?;
         return Ok(None);
     }
-    entity_value(e, serializer, &HOVERS, |e, value| match value {
-        IdValue::Stack => stack::down(stacks, e),
-        IdValue::Profile => {
-            let mut rest = e.rest();
-            SHAPES_777
-                .check(ComponentType(PROFILE), &mut rest, 0)
-                .map_err(|_| MALFORMED)?;
-            e.read_to(rest).map(drop)
-        }
-        IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
-        IdValue::OptionalBlockState => e.map_optional_block_state(&down.block_state),
-        IdValue::Particle => particle(stacks, e),
-    })
+    entity_value(
+        e,
+        &ENTITY_DATA_777,
+        serializer,
+        &HOVERS,
+        |e, value| match value {
+            IdValue::Stack => stack::down(stacks, e),
+            IdValue::Profile => {
+                let mut rest = e.rest();
+                SHAPES_777
+                    .check(ComponentType(PROFILE), &mut rest, 0)
+                    .map_err(|_| MALFORMED)?;
+                e.read_to(rest).map(drop)
+            }
+            IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
+            IdValue::OptionalBlockState => e.map_optional_block_state(&down.block_state),
+            IdValue::Particle => particle(stacks, e),
+        },
+    )
     .map(Some)
 }

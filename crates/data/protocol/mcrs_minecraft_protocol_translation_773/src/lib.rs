@@ -13,7 +13,6 @@ mod dimension;
 mod enchantment;
 mod entity;
 mod hop;
-mod particle;
 mod saved;
 mod screen;
 mod serverbound;

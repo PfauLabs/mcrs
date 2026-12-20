@@ -2,11 +2,12 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_776;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_layout::{ENTITY_DATA_776, IdValue};
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::{IdValue, entity_type, entity_value};
+use mcrs_minecraft_protocol_translation_rules::{entity_type, entity_value};
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::body::HOVERS;
@@ -47,37 +48,43 @@ pub(crate) fn entity_data(
     out.edit(&mut session.edits, target::SET_ENTITY_DATA, body, |e| {
         e.read::<VarInt>()?;
         loop {
-            let entry = e.span(|e| {
-                let index_field = e.read::<u8>()?;
-                let index = *index_field.value();
-                if index == ENTITY_DATA_END {
-                    return Ok(None);
-                }
-                if kind.is_none() && index >= SIZE {
-                    untyped_high = true;
-                    return Ok(None);
-                }
-                seen = seen.saturating_add(1);
-                if cube && index == CUBE_SIZE {
-                    e.replace(&index_field, &SIZE)?;
-                }
-                let serializer = e.read::<VarInt>()?.value().0;
-                let lost = entity_value(e, serializer, &HOVERS, |e, value| match value {
-                    IdValue::Stack => stack::down(&mut stacks, e),
-                    IdValue::Profile => {
-                        let mut rest = e.rest();
-                        SHAPES_776
-                            .check(ComponentType(PROFILE), &mut rest, 0)
-                            .map_err(|_| MALFORMED)?;
-                        e.read_to(rest).map(drop)
+            let entry =
+                e.span(|e| {
+                    let index_field = e.read::<u8>()?;
+                    let index = *index_field.value();
+                    if index == ENTITY_DATA_END {
+                        return Ok(None);
                     }
-                    IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
-                    IdValue::OptionalBlockState => e.map_optional_block_state(&down.block_state),
-                    IdValue::Particle => particle(&mut stacks, e),
+                    if kind.is_none() && index >= SIZE {
+                        untyped_high = true;
+                        return Ok(None);
+                    }
+                    seen = seen.saturating_add(1);
+                    if cube && index == CUBE_SIZE {
+                        e.replace(&index_field, &SIZE)?;
+                    }
+                    let serializer = e.read::<VarInt>()?.value().0;
+                    let lost =
+                        entity_value(e, &ENTITY_DATA_776, serializer, &HOVERS, |e, value| {
+                            match value {
+                                IdValue::Stack => stack::down(&mut stacks, e),
+                                IdValue::Profile => {
+                                    let mut rest = e.rest();
+                                    SHAPES_776
+                                        .check(ComponentType(PROFILE), &mut rest, 0)
+                                        .map_err(|_| MALFORMED)?;
+                                    e.read_to(rest).map(drop)
+                                }
+                                IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
+                                IdValue::OptionalBlockState => {
+                                    e.map_optional_block_state(&down.block_state)
+                                }
+                                IdValue::Particle => particle(&mut stacks, e),
+                            }
+                        })?;
+                    stacks.count(lost);
+                    Ok(Some(index))
                 })?;
-                stacks.count(lost);
-                Ok(Some(index))
-            })?;
             let Some(index) = *entry.value() else {
                 return Ok(());
             };

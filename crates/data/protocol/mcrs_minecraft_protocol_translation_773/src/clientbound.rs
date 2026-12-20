@@ -1,6 +1,7 @@
 use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
 
+use mcrs_minecraft_protocol_layout::{LEVEL_PARTICLES_HEAD_774, PARTICLES_774};
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
@@ -9,10 +10,11 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_rules::command_tree;
 use mcrs_minecraft_protocol_translation_rules::map_sound;
 use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket, award_stats_round_trip};
+use mcrs_minecraft_protocol_translation_rules::{map_level_particles, map_particle};
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
-use crate::particle;
 use crate::saved::HOVERS;
+use crate::stack;
 
 const TEAM_ADD: u8 = 0;
 const TEAM_CHANGE: u8 = 2;
@@ -80,7 +82,15 @@ pub(crate) fn down(
                 &session.writer_facts.get().holder_ids,
                 &mut session.counters.degraded,
             );
-            particle::level_particles(&mut stacks, &mut session.edits, body, out)
+            map_level_particles(
+                &mut stacks,
+                &mut session.edits,
+                target::LEVEL_PARTICLES,
+                LEVEL_PARTICLES_HEAD_774,
+                body,
+                out,
+                |stacks, e| map_particle(stacks, e, &PARTICLES_774, stack::down),
+            )
         }
         source::INITIALIZE_BORDER => {
             let mut degraded = false;
@@ -229,12 +239,12 @@ fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<u64, Tra
     if *e.read::<u8>()?.value() != 0 {
         e.bytes(KNOCKBACK)?;
     }
-    particle::particle(stacks, e)?;
+    map_particle(stacks, e, &PARTICLES_774, stack::down)?;
     let degraded = direct_sound(&down.sound_event, e.rest())?;
     map_sound(e, &down.sound_event)?;
     let block_particles = e.read::<VarInt>()?.value().0;
     for _ in 0..block_particles {
-        particle::particle(stacks, e)?;
+        map_particle(stacks, e, &PARTICLES_774, stack::down)?;
         e.bytes(BLOCK_PARTICLE_FACTORS)?;
         e.read::<VarInt>()?;
     }

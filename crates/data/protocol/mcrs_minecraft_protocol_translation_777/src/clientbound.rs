@@ -12,6 +12,9 @@ use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 
 use crate::stack::{cost_down, stack_down, template_down};
+use mcrs_minecraft_protocol_layout::{
+    ENTITY_DATA_778, EntityDataValue, IdValue, PARTICLES_778, ParticleOptions,
+};
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v778::play_clientbound as source;
@@ -41,72 +44,6 @@ const AIR_STATE: u32 = 0;
 const MERCHANT_OFFER_TAIL: usize = 25;
 const ADVANCEMENT_BACKGROUND: i32 = 1;
 const ADVANCEMENT_TAIL: usize = 9;
-
-#[derive(Clone, Copy)]
-enum Value {
-    Fixed(usize),
-    OptionalFixed(usize),
-    VarInt,
-    VarInts(usize),
-    VarLong,
-    String,
-    Text,
-    OptionalText,
-    Stack,
-    BlockState,
-    OptionalBlockState,
-    Particle,
-    Particles,
-    OptionalGlobalPos,
-    Profile,
-}
-
-static ENTITY_DATA_SERIALIZERS: [Value; 44] = [
-    Value::Fixed(1),
-    Value::VarInt,
-    Value::VarLong,
-    Value::Fixed(4),
-    Value::String,
-    Value::Text,
-    Value::OptionalText,
-    Value::Stack,
-    Value::Fixed(1),
-    Value::Fixed(12),
-    Value::Fixed(8),
-    Value::OptionalFixed(8),
-    Value::VarInt,
-    Value::OptionalFixed(16),
-    Value::BlockState,
-    Value::OptionalBlockState,
-    Value::Particle,
-    Value::Particles,
-    Value::VarInts(3),
-    Value::VarInt,
-    Value::VarInt,
-    Value::VarInt,
-    Value::VarInt,
-    Value::VarInt,
-    Value::VarInt,
-    Value::VarInt,
-    Value::VarInt,
-    Value::VarInt,
-    Value::VarInt,
-    Value::VarInt,
-    Value::VarInt,
-    Value::VarInt,
-    Value::VarInt,
-    Value::OptionalGlobalPos,
-    Value::VarInt,
-    Value::VarInt,
-    Value::VarInt,
-    Value::VarInt,
-    Value::VarInt,
-    Value::Fixed(12),
-    Value::Fixed(16),
-    Value::Profile,
-    Value::VarInt,
-    Value::VarInt,
-];
 
 #[derive(Clone, Copy)]
 enum Container {
@@ -542,32 +479,31 @@ fn particle(
         .ok()
         .and_then(ParticleType::from_protocol_id)
         .ok_or(MALFORMED)?;
-    match kind {
-        ParticleType::Block
-        | ParticleType::BlockMarker
-        | ParticleType::FallingDust
-        | ParticleType::DustPillar
-        | ParticleType::BlockCrumble => e.map_var_int(&down.block_state).map(drop),
-        ParticleType::Item => stack_down(down, e, degraded),
-        ParticleType::CurrentDown | ParticleType::BubbleColumnUp => {
-            let removed = e.bytes(4)?;
-            e.remove(&removed)
-        }
-        ParticleType::Geyser
-        | ParticleType::GeyserPlume
-        | ParticleType::DragonBreath
-        | ParticleType::EntityEffect
-        | ParticleType::TintedLeaves
-        | ParticleType::Flash
-        | ParticleType::SculkCharge => e.bytes(4).map(drop),
-        ParticleType::GeyserBase
-        | ParticleType::GeyserPoof
-        | ParticleType::Dust
-        | ParticleType::Effect
-        | ParticleType::InstantEffect => e.bytes(8).map(drop),
-        ParticleType::DustColorTransition => e.bytes(12).map(drop),
-        ParticleType::Shriek => e.read::<VarInt>().map(drop),
-        ParticleType::Vibration => {
+    if matches!(
+        kind,
+        ParticleType::CurrentDown | ParticleType::BubbleColumnUp
+    ) {
+        let removed = e.span(|e| particle_options(down, e, id, degraded))?;
+        return e.remove(&removed);
+    }
+    particle_options(down, e, id, degraded)
+}
+
+fn particle_options(
+    down: &Remaps,
+    e: &mut Editor<'_, '_>,
+    id: u32,
+    degraded: &mut u64,
+) -> Result<(), TranslateError> {
+    let Some(options) = PARTICLES_778.options(id) else {
+        return Ok(());
+    };
+    match options {
+        ParticleOptions::BlockState => e.map_var_int(&down.block_state).map(drop),
+        ParticleOptions::Stack => stack_down(down, e, degraded),
+        ParticleOptions::Fixed(len) => e.bytes(len).map(drop),
+        ParticleOptions::VarInt => e.read::<VarInt>().map(drop),
+        ParticleOptions::Vibration => {
             match e.read::<VarInt>()?.value().0 {
                 0 => {
                     e.bytes(8)?;
@@ -580,11 +516,10 @@ fn particle(
             }
             e.read::<VarInt>().map(drop)
         }
-        ParticleType::Trail => {
+        ParticleOptions::Trail => {
             e.bytes(28)?;
             e.read::<VarInt>().map(drop)
         }
-        _ => Ok(()),
     }
 }
 
@@ -1011,42 +946,39 @@ fn entity_value(
 ) -> Result<(), TranslateError> {
     let down = &hop.down;
     let serializer = e.read::<VarInt>()?.value().0;
-    let value = usize::try_from(serializer)
-        .ok()
-        .and_then(|index| ENTITY_DATA_SERIALIZERS.get(index))
-        .ok_or(MALFORMED)?;
-    match *value {
-        Value::Fixed(len) => {
+    let value = ENTITY_DATA_778.value(serializer).ok_or(MALFORMED)?;
+    match value {
+        EntityDataValue::Fixed(len) => {
             e.bytes(len)?;
         }
-        Value::OptionalFixed(len) => {
+        EntityDataValue::OptionalFixed(len) => {
             if *e.read::<u8>()?.value() != 0 {
                 e.bytes(len)?;
             }
         }
-        Value::VarInt => {
+        EntityDataValue::VarInt => {
             e.read::<VarInt>()?;
         }
-        Value::VarInts(count) => {
+        EntityDataValue::VarInts(count) => {
             for _ in 0..count {
                 e.read::<VarInt>()?;
             }
         }
-        Value::VarLong => {
+        EntityDataValue::VarLong => {
             e.read::<VarLong>()?;
         }
-        Value::String => {
+        EntityDataValue::String => {
             e.read::<&[u8]>()?;
         }
-        Value::Text => *degraded = degraded.saturating_add(text(e)?),
-        Value::OptionalText => {
+        EntityDataValue::Text => *degraded = degraded.saturating_add(text(e)?),
+        EntityDataValue::OptionalText => {
             *degraded = degraded.saturating_add(HOVERS.optional_text(e)?);
         }
-        Value::Stack => stack_down(down, e, degraded)?,
-        Value::BlockState => {
+        EntityDataValue::Id(IdValue::Stack) => stack_down(down, e, degraded)?,
+        EntityDataValue::Id(IdValue::BlockState) => {
             e.map_var_int(&down.block_state)?;
         }
-        Value::OptionalBlockState => {
+        EntityDataValue::Id(IdValue::OptionalBlockState) => {
             let read = e.read::<VarInt>()?;
             let state = u32::try_from(read.value().0).map_err(|_| MALFORMED)?;
             let mapped = if state == 0 {
@@ -1058,20 +990,20 @@ fn entity_value(
                 e.replace(&read, &VarInt(mapped))?;
             }
         }
-        Value::Particle => particle(down, e, degraded)?,
-        Value::Particles => {
+        EntityDataValue::Id(IdValue::Particle) => particle(down, e, degraded)?,
+        EntityDataValue::Particles => {
             let count = e.read::<VarInt>()?.value().0;
             for _ in 0..count {
                 particle(down, e, degraded)?;
             }
         }
-        Value::OptionalGlobalPos => {
+        EntityDataValue::OptionalGlobalPos => {
             if *e.read::<u8>()?.value() != 0 {
                 e.read::<&[u8]>()?;
                 e.bytes(8)?;
             }
         }
-        Value::Profile => {
+        EntityDataValue::Id(IdValue::Profile) => {
             let profile = ComponentType(registry::data_component_type::PROFILE);
             let mut rest = e.rest();
             SHAPES.check(profile, &mut rest, 0).map_err(|_| MALFORMED)?;

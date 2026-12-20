@@ -14,7 +14,8 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use crate::registry_ids::v776::particle_type as older;
 use crate::registry_ids::v777::particle_type as newer;
 use crate::stack;
-use mcrs_minecraft_protocol_translation_rules::{ParticleOptions, particle_options};
+use mcrs_minecraft_protocol_layout::PARTICLES_777;
+use mcrs_minecraft_protocol_translation_rules::particle_options;
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 pub(crate) use older::WAX_ON;
@@ -168,39 +169,10 @@ pub(crate) fn particle(
         newer::YELLOW_POPLAR_LEAVES => YELLOW_POPLAR,
         _ => {
             e.replace(&read, &VarInt(down.particle_type.wire(id)?))?;
-            return options(stacks, id, e);
+            return particle_options(stacks, e, &PARTICLES_777, id, stack::down);
         }
     };
     let tinted = i32::try_from(older::TINTED_LEAVES).map_err(|_| TranslateError::Internal)?;
     e.replace(&read, &VarInt(tinted))?;
     e.insert(&read, &RawBytes(&colour.to_be_bytes()))
-}
-
-fn options(stacks: &mut Stacks<'_>, id: u32, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let down = stacks.remaps();
-    match id {
-        newer::BLOCK
-        | newer::BLOCK_MARKER
-        | newer::FALLING_DUST
-        | newer::DUST_PILLAR
-        | newer::BLOCK_CRUMBLE => e.map_var_int(&down.block_state).map(drop),
-        newer::ITEM => stack::down(stacks, e),
-        newer::GEYSER
-        | newer::GEYSER_PLUME
-        | newer::DRAGON_BREATH
-        | newer::ENTITY_EFFECT
-        | newer::TINTED_LEAVES
-        | newer::FLASH
-        | newer::SCULK_CHARGE => particle_options(e, ParticleOptions::Fixed(4)),
-        newer::GEYSER_BASE
-        | newer::GEYSER_POOF
-        | newer::DUST
-        | newer::EFFECT
-        | newer::INSTANT_EFFECT => particle_options(e, ParticleOptions::Fixed(8)),
-        newer::DUST_COLOR_TRANSITION => particle_options(e, ParticleOptions::Fixed(12)),
-        newer::SHRIEK => particle_options(e, ParticleOptions::VarInt),
-        newer::VIBRATION => particle_options(e, ParticleOptions::Vibration),
-        newer::TRAIL => particle_options(e, ParticleOptions::Trail),
-        _ => Ok(()),
-    }
 }
