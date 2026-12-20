@@ -13,6 +13,9 @@ You review a diff of mcrs. You did not write it. Follow the section "What the re
 for" of the skill `review-pr`.
 
 - Read the diff range the brief names, and the code around each hunk as far as a finding needs.
+- A brief can name a plan or a skeleton instead of a finished diff. Check it against the
+  structure rules of `review-pr` before the logic exists: the crate and module edges, the
+  file lists, the public items and their users, and the systems with their run conditions.
 - Load `bevy-ecs` when the diff adds or changes a component, a resource, a message or a system.
 - Do not edit files. Do not commit. Do not run the workspace test suite; run one scoped test
   only to confirm a finding.
