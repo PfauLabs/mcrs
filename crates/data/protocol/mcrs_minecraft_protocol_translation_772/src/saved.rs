@@ -1,4 +1,5 @@
 use alloc::string::ToString;
+use mcrs_minecraft_protocol::PROTOCOL_1_21_7;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::{
@@ -12,7 +13,6 @@ use mcrs_minecraft_protocol_translation_rules::{
 use mcrs_minecraft_text::parse_hyphenated_uuid;
 
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES};
-use crate::sound::newer_protocol;
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_772, DATA_COMPONENT_TYPE_773, DataComponentType,
 };
@@ -179,7 +179,7 @@ impl<'h> Saved<'h> {
 impl SavedSink for Saved<'_> {
     fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
         if self.hop == Direction::Down {
-            let change = substitute_entry(table, name, &KEY_SUBSTITUTES, newer_protocol());
+            let change = substitute_entry(table, name, &KEY_SUBSTITUTES, PROTOCOL_1_21_7);
             self.changed |= change != EntryChange::Kept;
             return Ok(());
         }

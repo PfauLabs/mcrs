@@ -21,13 +21,13 @@ pub fn substitute_entry(
     table: NameTable,
     name: &mut NbtTag,
     keys: &[KeySubstitute],
-    newer: i32,
+    target: i32,
 ) -> EntryChange {
     let NbtTag::String(key) = name else {
         return EntryChange::Kept;
     };
     let full = full_key(key);
-    if table == NameTable::SoundEvent && source_only_sound(newer, &full) {
+    if table == NameTable::SoundEvent && source_only_sound(target, &full) {
         *name = direct_sound(full);
         return EntryChange::Direct;
     }

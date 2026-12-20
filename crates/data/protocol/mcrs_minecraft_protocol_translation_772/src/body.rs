@@ -1,4 +1,6 @@
 use alloc::string::String;
+use mcrs_minecraft_protocol::PROTOCOL_1_21_7;
+use mcrs_minecraft_protocol_translation_core::source_only_sound;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
@@ -6,7 +8,6 @@ use mcrs_minecraft_protocol_translation_rules::{Nested, substitute_key};
 use mcrs_minecraft_protocol_translation_rules::{apply_block_rules, literal_object};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
-use crate::sound::source_only_sound;
 
 const SOUND_ID: &str = "sound_id";
 
@@ -16,7 +17,7 @@ pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
     for (name, child) in &mut compound.child_tags {
         let nested = match child {
             NbtTag::String(_) if name == SOUND_ID => Nested::from(0),
-            NbtTag::String(key) => string(key, source_only_sound(key)),
+            NbtTag::String(key) => string(key, source_only_sound(PROTOCOL_1_21_7, key)),
             _ => Nested::from(keys(child)),
         };
         if let Some(direct) = nested.direct {
@@ -41,7 +42,7 @@ pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
         NbtTag::List(list) => list.iter_mut().fold(0u64, |degraded, child| {
             let nested = match child {
                 NbtTag::String(key) => {
-                    let sound = source_only_sound(key);
+                    let sound = source_only_sound(PROTOCOL_1_21_7, key);
                     string(key, sound)
                 }
                 _ => Nested::from(keys(child)),
@@ -52,7 +53,7 @@ pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
             degraded.saturating_add(nested.degraded)
         }),
         NbtTag::String(key) => {
-            let sound = source_only_sound(key);
+            let sound = source_only_sound(PROTOCOL_1_21_7, key);
             let nested = string(key, sound);
             if let Some(direct) = nested.direct {
                 *tag = direct;

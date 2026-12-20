@@ -1,6 +1,8 @@
 use alloc::format;
 use alloc::string::ToString;
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol::PROTOCOL_26_1;
+use mcrs_minecraft_protocol_translation_core::source_only_sound;
 use mcrs_minecraft_text::field_name::COMPONENTS;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -12,7 +14,6 @@ use mcrs_minecraft_protocol_translation_rules::{
 use mcrs_minecraft_protocol_translation_rules::{source_only, substitute_key};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
-use crate::sound::source_only_sound;
 use mcrs_minecraft_attribute_key::attribute_keys::{ATTRIBUTE_775, ATTRIBUTE_776};
 use mcrs_minecraft_block_key::block_entity_type_keys::{
     BLOCK_ENTITY_TYPE_775, BLOCK_ENTITY_TYPE_776,
@@ -117,7 +118,7 @@ pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
         }
         let nested = match child {
             NbtTag::String(_) if name == SOUND_ID => 0,
-            NbtTag::String(key) if source_only_sound(key) => {
+            NbtTag::String(key) if source_only_sound(PROTOCOL_26_1, key) => {
                 *child = direct_sound(core::mem::take(key));
                 0
             }
@@ -138,7 +139,7 @@ pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
         NbtTag::List(list) => {
             let direct = list
                 .iter()
-                .any(|child| matches!(child, NbtTag::String(key) if source_only_sound(key)));
+                .any(|child| matches!(child, NbtTag::String(key) if source_only_sound(PROTOCOL_26_1, key)));
             let mut dropped = 0u64;
             for child in list {
                 match child {

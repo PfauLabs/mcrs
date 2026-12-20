@@ -30,12 +30,13 @@ impl Encode for SoundHolder {
 }
 
 #[must_use]
-pub fn source_only_sound(protocol: i32, key: &str) -> bool {
-    Schema::of(protocol).is_some_and(|schema| {
-        SOURCE_ONLY_SOUNDS
-            .iter()
-            .any(|sound| sound.from == schema.index() && sound.key == key)
-    })
+pub fn source_only_sound(target: i32, key: &str) -> bool {
+    let Some(from) = Schema::of(target).and_then(|schema| schema.index().checked_add(1)) else {
+        return false;
+    };
+    SOURCE_ONLY_SOUNDS
+        .iter()
+        .any(|sound| sound.from == from && sound.key == key)
 }
 
 pub fn sound_holder(remap: &Remap, id: u32) -> Result<SoundHolder, TranslateError> {

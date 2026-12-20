@@ -4,7 +4,9 @@ use mcrs_minecraft_item_shape::{
     KeyNames, NameTable, NodeId, SHAPES_773, SHAPES_774, ShapeError, ShapeTable,
 };
 use mcrs_minecraft_item_shape_codec::{Rejected, SavedSink, walk_saved};
+use mcrs_minecraft_protocol::PROTOCOL_1_21_9;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol_translation_core::source_only_sound;
 use mcrs_minecraft_protocol_translation_rules::{
     EntryChange, HoverItem, Hovers, ObjectContent, any_uuid, apply_block_rules, substitute_entry,
 };
@@ -14,7 +16,6 @@ use crate::body::{
     self, ATLASES, components_down, item_components, predicates_down, string, substitute_atlas,
 };
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
-use crate::sound::{newer_protocol, source_only_sound};
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_773, DATA_COMPONENT_TYPE_774, DataComponentType,
 };
@@ -102,7 +103,7 @@ struct Saved<'h> {
 
 impl SavedSink for Saved<'_> {
     fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
-        match substitute_entry(table, name, &KEY_SUBSTITUTES, newer_protocol()) {
+        match substitute_entry(table, name, &KEY_SUBSTITUTES, PROTOCOL_1_21_9) {
             EntryChange::Kept => {}
             EntryChange::Substituted => self.changed = true,
             EntryChange::Direct => {
@@ -191,7 +192,7 @@ pub(crate) fn compound_keys(hovers: &Hovers, compound: &mut NbtCompound) -> u64 
                 substitute_atlas(atlas);
                 Nested::from(0)
             }
-            NbtTag::String(key) => string(key, source_only_sound(key)),
+            NbtTag::String(key) => string(key, source_only_sound(PROTOCOL_1_21_9, key)),
             _ => Nested::from(keys(hovers, child)),
         };
         if let Some(direct) = nested.direct {
@@ -217,7 +218,7 @@ pub(crate) fn keys(hovers: &Hovers, tag: &mut NbtTag) -> u64 {
         NbtTag::List(list) => list.iter_mut().fold(0u64, |degraded, child| {
             let nested = match child {
                 NbtTag::String(key) => {
-                    let sound = source_only_sound(key);
+                    let sound = source_only_sound(PROTOCOL_1_21_9, key);
                     string(key, sound)
                 }
                 _ => Nested::from(keys(hovers, child)),
@@ -228,7 +229,7 @@ pub(crate) fn keys(hovers: &Hovers, tag: &mut NbtTag) -> u64 {
             degraded.saturating_add(nested.degraded)
         }),
         NbtTag::String(key) => {
-            let sound = source_only_sound(key);
+            let sound = source_only_sound(PROTOCOL_1_21_9, key);
             let nested = string(key, sound);
             if let Some(direct) = nested.direct {
                 *tag = direct;
