@@ -3,7 +3,7 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_clientbound::chat::{ChatTypeId, FilterMask};
-use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundPlayerChat, PlayerChatBody};
+use mcrs_minecraft_protocol_clientbound::clientbound::PlayerChatBody;
 use mcrs_minecraft_text::RawText;
 
 #[derive(Clone, Debug)]
@@ -18,14 +18,6 @@ pub struct UnsignedPlayerChat {
 }
 
 impl UnsignedPlayerChat {
-    #[must_use]
-    pub fn packet(&self, global_index: VarInt) -> ClientboundPlayerChat<'_> {
-        ClientboundPlayerChat {
-            global_index,
-            body: self.body(),
-        }
-    }
-
     #[must_use]
     pub fn body(&self) -> PlayerChatBody<'_> {
         PlayerChatBody {

@@ -150,15 +150,21 @@ pub fn bridge_outbound(
         let Some((&last, rest)) = recipients.split_last() else {
             continue;
         };
-        let packet = if rest.is_empty() {
-            QueuedPacket::from(msg.data)
-        } else {
-            match encode_once(buffer, msg.data, &mut telemetry) {
-                Ok(packet) => packet,
-                Err(error) => {
-                    warn!("an outbound packet did not encode: {error:#}");
-                    continue;
-                }
+        let packet = match msg.data {
+            PacketPayload::PlayerChat(chat) => encode_body(&chat, &mut buffer.0)
+                .map(|body| {
+                    telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
+                    QueuedPacket::PlayerChat(body)
+                })
+                .map_err(anyhow::Error::from),
+            payload if rest.is_empty() => Ok(QueuedPacket::from(payload)),
+            payload => encode_once(buffer, payload, &mut telemetry),
+        };
+        let packet = match packet {
+            Ok(packet) => packet,
+            Err(error) => {
+                warn!("an outbound packet did not encode: {error:#}");
+                continue;
             }
         };
         for &connection in rest {
@@ -251,11 +257,6 @@ fn encode_once(
     let QueuedPacket::Payload(payload) = queued else {
         return Ok(queued);
     };
-    if let PacketPayload::PlayerChat(chat) = &payload {
-        let body = encode_body(chat, &mut buffer.0)?;
-        telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
-        return Ok(QueuedPacket::PlayerChat(body));
-    }
     let kind = payload_kind(&payload);
     let changes_prediction = payload_changes_prediction(&payload);
     if let Err(error) = write_payload(buffer, payload) {
@@ -555,13 +556,6 @@ fn write_queue(
         }
         {
             match queued {
-                QueuedPacket::Payload(PacketPayload::PlayerChat(chat)) => {
-                    telemetry.packets.count(PacketKind::Other);
-                    let packet = chat.packet(chat_index.next());
-                    if append_packet(entity, raw, &packet, telemetry) {
-                        chat_index.advance();
-                    }
-                }
                 QueuedPacket::PlayerChat(body) => {
                     telemetry.packets.count(PacketKind::Other);
                     let packet = IndexedPlayerChat {
