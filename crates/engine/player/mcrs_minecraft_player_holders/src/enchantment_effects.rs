@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 use bevy_app::App;
+use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
-use bevy_app::PreUpdate;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
@@ -11,6 +11,7 @@ use bevy_ecs::system::ResMut;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Registries;
@@ -76,8 +77,10 @@ pub struct EnchantmentEffectsPlugin;
 impl Plugin for EnchantmentEffectsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<EnchantmentEffects>().add_systems(
-            PreUpdate,
-            derive_enchantment_effects.run_if(resource_exists_and_changed::<CurrentRegistries>),
+            FixedUpdate,
+            derive_enchantment_effects
+                .run_if(resource_exists_and_changed::<CurrentRegistries>)
+                .in_set(TickSet::DomainInput),
         );
     }
 }
