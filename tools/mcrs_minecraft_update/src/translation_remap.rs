@@ -1212,76 +1212,48 @@ pub const ENDPOINT_RELEASES: &str =
 pub const REMAP_BIN: &str = "assets/mcrs/protocol_translation/remap.bin";
 const REMAP_BIN_FROM_GENERATED: &str = "../../../../../assets/mcrs/protocol_translation/remap.bin";
 
-const ID_REGISTRIES: [(&str, &str, &str); 20] = [
-    (
-        "minecraft:command_argument_type",
-        "command_argument_type",
-        "u32",
-    ),
-    ("minecraft:attribute", "attribute", "u32"),
-    ("minecraft:block_entity_type", "block_entity_type", "u32"),
-    (
-        "minecraft:consume_effect_type",
-        "consume_effect_type",
-        "u32",
-    ),
+const ID_REGISTRIES: [&str; 20] = [
+    "minecraft:command_argument_type",
+    "minecraft:attribute",
+    "minecraft:block_entity_type",
+    "minecraft:consume_effect_type",
+    "minecraft:data_component_predicate_type",
+    "minecraft:data_component_type",
+    "minecraft:custom_stat",
+    "minecraft:debug_subscription",
+    "minecraft:entity_type",
+    "minecraft:entity_sub_predicate_type",
+    "minecraft:particle_type",
+    "minecraft:decorated_pot_pattern",
+    "minecraft:worldgen/carver",
+    "minecraft:worldgen/carver_type",
+    "minecraft:worldgen/feature",
+    "minecraft:worldgen/feature_type",
+    "minecraft:worldgen/material_condition",
+    "minecraft:worldgen/material_condition_type",
+    "minecraft:worldgen/material_rule",
+    "minecraft:worldgen/material_rule_type",
+];
+
+const NAME_TABLES: [(&str, &str); 7] = [
+    ("minecraft:attribute", "Attribute"),
+    ("minecraft:block_entity_type", "BlockEntityType"),
+    ("minecraft:consume_effect_type", "ConsumeEffectType"),
     (
         "minecraft:data_component_predicate_type",
-        "data_component_predicate_type",
-        "u32",
+        "DataComponentPredicateType",
     ),
-    (
-        "minecraft:data_component_type",
-        "data_component_type",
-        "u16",
-    ),
-    ("minecraft:custom_stat", "custom_stat", "u32"),
-    ("minecraft:debug_subscription", "debug_subscription", "u32"),
-    ("minecraft:entity_type", "entity_type", "u32"),
-    (
-        "minecraft:entity_sub_predicate_type",
-        "entity_sub_predicate_type",
-        "u32",
-    ),
-    ("minecraft:particle_type", "particle_type", "u32"),
-    (
-        "minecraft:decorated_pot_pattern",
-        "decorated_pot_pattern",
-        "u32",
-    ),
-    ("minecraft:worldgen/carver", "worldgen_carver", "u32"),
-    (
-        "minecraft:worldgen/carver_type",
-        "worldgen_carver_type",
-        "u32",
-    ),
-    ("minecraft:worldgen/feature", "worldgen_feature", "u32"),
-    (
-        "minecraft:worldgen/feature_type",
-        "worldgen_feature_type",
-        "u32",
-    ),
-    (
-        "minecraft:worldgen/material_condition",
-        "worldgen_material_condition",
-        "u32",
-    ),
-    (
-        "minecraft:worldgen/material_condition_type",
-        "worldgen_material_condition_type",
-        "u32",
-    ),
-    (
-        "minecraft:worldgen/material_rule",
-        "worldgen_material_rule",
-        "u32",
-    ),
-    (
-        "minecraft:worldgen/material_rule_type",
-        "worldgen_material_rule_type",
-        "u32",
-    ),
+    ("minecraft:data_component_type", "DataComponentType"),
+    ("minecraft:decorated_pot_pattern", "DecoratedPotPattern"),
+    ("minecraft:entity_type", "EntityType"),
 ];
+
+fn module_name(registry: &str) -> String {
+    registry
+        .split_once(':')
+        .map_or(registry, |(_, path)| path)
+        .replace('/', "_")
+}
 
 const NAMED_ITEMS: [&str; 1] = ["minecraft:brick"];
 
@@ -1302,9 +1274,15 @@ fn registry_ids(schemas: &[Schema]) -> Result<String> {
     let mut out = String::new();
     for schema in schemas {
         writeln!(out, "pub mod v{} {{", schema.protocol).map_err(invalid)?;
-        for (registry, module, kind) in ID_REGISTRIES {
+        for registry in ID_REGISTRIES {
             let Some(keys) = schema.domains.get(registry) else {
                 continue;
+            };
+            let module = module_name(registry);
+            let kind = if registry == DATA_COMPONENT_TYPE {
+                "u16"
+            } else {
+                "u32"
             };
             let mut names = BTreeSet::new();
             writeln!(out, "pub mod {module} {{").map_err(invalid)?;
@@ -1326,10 +1304,24 @@ fn registry_ids(schemas: &[Schema]) -> Result<String> {
             writeln!(out, "pub const {}: u32 = {id};", constant_name(key)).map_err(invalid)?;
         }
         writeln!(out, "}}").map_err(invalid)?;
-        writeln!(out, "}}").map_err(invalid)?;
+        writeln!(
+            out,
+            "pub fn keys(table: {NAME_TABLE}) -> Option<&'static [&'static str]> {{\nmatch table {{"
+        )
+        .map_err(invalid)?;
+        for (registry, variant) in NAME_TABLES {
+            if schema.domains.contains_key(registry) {
+                let module = module_name(registry);
+                writeln!(out, "{NAME_TABLE}::{variant} => Some(&{module}::KEYS),")
+                    .map_err(invalid)?;
+            }
+        }
+        writeln!(out, "_ => None,\n}}\n}}\n}}").map_err(invalid)?;
     }
     Ok(out)
 }
+
+const NAME_TABLE: &str = "mcrs_minecraft_item_shape::NameTable";
 
 const LAYOUT_CRATE: &str = "crates/data/protocol/mcrs_minecraft_protocol_layout";
 const PARTICLE_TYPE: &str = "minecraft:particle_type";
@@ -1337,76 +1329,53 @@ const COMMAND_ARGUMENT_TYPE: &str = "minecraft:command_argument_type";
 const FIRST_PARTICLE_TABLE: i32 = 773;
 const COMMAND_ARGUMENT_TABLE: i32 = 778;
 
-struct ParticleRow {
-    name: &'static str,
-    options: &'static str,
-    since: i32,
-}
-
-const fn particle(name: &'static str, options: &'static str, since: i32) -> ParticleRow {
-    ParticleRow {
-        name,
-        options,
-        since,
-    }
-}
-
-const PARTICLE_OPTIONS: [ParticleRow; 24] = [
-    particle("minecraft:block", "BlockState", 773),
-    particle("minecraft:block_marker", "BlockState", 773),
-    particle("minecraft:dragon_breath", "Fixed(4)", 773),
-    particle("minecraft:dust", "Fixed(8)", 773),
-    particle("minecraft:dust_color_transition", "Fixed(12)", 773),
-    particle("minecraft:effect", "Fixed(8)", 773),
-    particle("minecraft:entity_effect", "Fixed(4)", 773),
-    particle("minecraft:falling_dust", "BlockState", 773),
-    particle("minecraft:tinted_leaves", "Fixed(4)", 773),
-    particle("minecraft:sculk_charge", "Fixed(4)", 773),
-    particle("minecraft:flash", "Fixed(4)", 773),
-    particle("minecraft:instant_effect", "Fixed(8)", 773),
-    particle("minecraft:item", "Stack", 773),
-    particle("minecraft:vibration", "Vibration", 773),
-    particle("minecraft:trail", "Trail", 773),
-    particle("minecraft:shriek", "VarInt", 773),
-    particle("minecraft:dust_pillar", "BlockState", 773),
-    particle("minecraft:block_crumble", "BlockState", 773),
-    particle("minecraft:geyser", "Fixed(4)", 776),
-    particle("minecraft:geyser_base", "Fixed(8)", 776),
-    particle("minecraft:geyser_poof", "Fixed(8)", 776),
-    particle("minecraft:geyser_plume", "Fixed(4)", 776),
-    particle("minecraft:current_down", "Fixed(4)", 778),
-    particle("minecraft:bubble_column_up", "Fixed(4)", 778),
+const PARTICLE_OPTIONS: [(&str, &str, i32); 24] = [
+    ("minecraft:block", "BlockState", 773),
+    ("minecraft:block_marker", "BlockState", 773),
+    ("minecraft:dragon_breath", "Fixed(4)", 773),
+    ("minecraft:dust", "Fixed(8)", 773),
+    ("minecraft:dust_color_transition", "Fixed(12)", 773),
+    ("minecraft:effect", "Fixed(8)", 773),
+    ("minecraft:entity_effect", "Fixed(4)", 773),
+    ("minecraft:falling_dust", "BlockState", 773),
+    ("minecraft:tinted_leaves", "Fixed(4)", 773),
+    ("minecraft:sculk_charge", "Fixed(4)", 773),
+    ("minecraft:flash", "Fixed(4)", 773),
+    ("minecraft:instant_effect", "Fixed(8)", 773),
+    ("minecraft:item", "Stack", 773),
+    ("minecraft:vibration", "Vibration", 773),
+    ("minecraft:trail", "Trail", 773),
+    ("minecraft:shriek", "VarInt", 773),
+    ("minecraft:dust_pillar", "BlockState", 773),
+    ("minecraft:block_crumble", "BlockState", 773),
+    ("minecraft:geyser", "Fixed(4)", 776),
+    ("minecraft:geyser_base", "Fixed(8)", 776),
+    ("minecraft:geyser_poof", "Fixed(8)", 776),
+    ("minecraft:geyser_plume", "Fixed(4)", 776),
+    ("minecraft:current_down", "Fixed(4)", 778),
+    ("minecraft:bubble_column_up", "Fixed(4)", 778),
 ];
 
-struct ArgumentRow {
-    name: &'static str,
-    form: &'static str,
-}
-
-const fn argument(name: &'static str, form: &'static str) -> ArgumentRow {
-    ArgumentRow { name, form }
-}
-
-const COMMAND_ARGUMENT_FORMS: [ArgumentRow; 19] = [
-    argument("minecraft:context_float_provider", "VarInt"),
-    argument("minecraft:context_int_provider", "VarInt"),
-    argument("minecraft:double", "Range(8)"),
-    argument("minecraft:entity", "Flags"),
-    argument("minecraft:float", "Range(4)"),
-    argument("minecraft:integer", "Range(4)"),
-    argument("minecraft:long", "Range(8)"),
-    argument("minecraft:loot_modifier", "VarInt"),
-    argument("minecraft:loot_predicate", "VarInt"),
-    argument("minecraft:loot_table", "VarInt"),
-    argument("minecraft:pattern", "Pattern"),
-    argument("minecraft:resource", "Registry"),
-    argument("minecraft:resource_or_tag", "Registry"),
-    argument("minecraft:resource_selector", "Registry"),
-    argument("minecraft:score_holder", "Bool"),
-    argument("minecraft:slot_source", "VarInt"),
-    argument("minecraft:time", "Range(4)"),
-    argument("minecraft:vec2", "Bool"),
-    argument("minecraft:vec3", "Bool"),
+const COMMAND_ARGUMENT_FORMS: [(&str, &str); 19] = [
+    ("minecraft:context_float_provider", "VarInt"),
+    ("minecraft:context_int_provider", "VarInt"),
+    ("minecraft:double", "Range(8)"),
+    ("minecraft:entity", "Flags"),
+    ("minecraft:float", "Range(4)"),
+    ("minecraft:integer", "Range(4)"),
+    ("minecraft:long", "Range(8)"),
+    ("minecraft:loot_modifier", "VarInt"),
+    ("minecraft:loot_predicate", "VarInt"),
+    ("minecraft:loot_table", "VarInt"),
+    ("minecraft:pattern", "Pattern"),
+    ("minecraft:resource", "Registry"),
+    ("minecraft:resource_or_tag", "Registry"),
+    ("minecraft:resource_selector", "Registry"),
+    ("minecraft:score_holder", "Bool"),
+    ("minecraft:slot_source", "VarInt"),
+    ("minecraft:time", "Range(4)"),
+    ("minecraft:vec2", "Bool"),
+    ("minecraft:vec3", "Bool"),
 ];
 
 fn registry_id(schema: &Schema, registry: &str, key: &str) -> Result<usize> {
@@ -1425,11 +1394,10 @@ fn particle_tables(schemas: &[Schema]) -> Result<String> {
         .filter(|schema| schema.protocol >= FIRST_PARTICLE_TABLE)
     {
         let mut rows = Vec::new();
-        for row in PARTICLE_OPTIONS
-            .iter()
-            .filter(|row| row.since <= schema.protocol)
-        {
-            rows.push((registry_id(schema, PARTICLE_TYPE, row.name)?, row.options));
+        for (name, options, since) in PARTICLE_OPTIONS {
+            if since <= schema.protocol {
+                rows.push((registry_id(schema, PARTICLE_TYPE, name)?, options));
+            }
         }
         rows.sort_unstable();
         let mut body = String::new();
@@ -1441,22 +1409,21 @@ fn particle_tables(schemas: &[Schema]) -> Result<String> {
             .map_err(invalid)?;
         }
         let protocol = schema.protocol;
-        match &previous {
-            Some((older, rows)) if *rows == body => {
-                writeln!(
-                    out,
-                    "pub const PARTICLES_{protocol}: ParticleTable = PARTICLES_{older};"
-                )
-                .map_err(invalid)?;
-            }
-            _ => {
-                writeln!(
-                    out,
-                    "pub const PARTICLES_{protocol}: ParticleTable = ParticleTable::new(&[\n{body}]);"
-                )
-                .map_err(invalid)?;
-                previous = Some((protocol, body));
-            }
+        let same = previous
+            .as_ref()
+            .filter(|(_, rows)| *rows == body)
+            .map(|(older, _)| *older);
+        let table = match same {
+            Some(older) => format!("PARTICLES_{older}"),
+            None => format!("ParticleTable::new(&[\n{body}])"),
+        };
+        writeln!(
+            out,
+            "pub const PARTICLES_{protocol}: ParticleTable = {table};"
+        )
+        .map_err(invalid)?;
+        if same.is_none() {
+            previous = Some((protocol, body));
         }
     }
     Ok(out)
@@ -1469,11 +1436,8 @@ fn command_arguments(schemas: &[Schema]) -> Result<String> {
         .ok_or_else(|| invalid(format!("no schema of {COMMAND_ARGUMENT_TABLE}")))?;
     let count = registry_keys(schema, COMMAND_ARGUMENT_TYPE)?.len();
     let mut rows = Vec::new();
-    for row in &COMMAND_ARGUMENT_FORMS {
-        rows.push((
-            registry_id(schema, COMMAND_ARGUMENT_TYPE, row.name)?,
-            row.form,
-        ));
+    for (name, form) in COMMAND_ARGUMENT_FORMS {
+        rows.push((registry_id(schema, COMMAND_ARGUMENT_TYPE, name)?, form));
     }
     rows.sort_unstable();
     let mut out = format!(
@@ -1491,6 +1455,7 @@ fn command_arguments(schemas: &[Schema]) -> Result<String> {
 }
 
 const DATA_COMPONENT_TYPE: &str = "minecraft:data_component_type";
+const ENVIRONMENT_ATTRIBUTE: &str = "minecraft:environment_attribute";
 const POT_DECORATIONS: &str = "minecraft:pot_decorations";
 const ENTITY_DATA: &str = "minecraft:entity_data";
 const ENTITY_TYPE: &str = "minecraft:entity_type";
@@ -1770,17 +1735,13 @@ const ITEM_PACKET_FIELDS: [&str; 10] = [
 ];
 
 fn item_packet_ids(schema: &Schema, alias: &str) -> Result<String> {
-    let table = "packets:play/clientbound";
-    let names = registry_keys(schema, table)?;
     let mut out = String::from("ItemPacketIds {\n");
     for field in ITEM_PACKET_FIELDS {
-        let key = format!("minecraft:{field}");
-        if !names.iter().any(|name| *name == key) {
-            return Err(invalid(format!(
-                "{key}: not in {table} of {}",
-                schema.protocol
-            )));
-        }
+        registry_id(
+            schema,
+            "packets:play/clientbound",
+            &format!("minecraft:{field}"),
+        )?;
         writeln!(out, "{field}: {alias}::{},", field.to_uppercase()).map_err(invalid)?;
     }
     out.push('}');
@@ -1803,63 +1764,41 @@ fn item_packets(older: &Schema, newer: &Schema) -> Result<String> {
     ))
 }
 
-struct SourceOnlyList {
-    hop: i32,
-    name: &'static str,
-    registries: &'static [&'static str],
-}
-
-const SOURCE_ONLY_LISTS: [SourceOnlyList; 7] = [
-    SourceOnlyList {
-        hop: 773,
-        name: "SOURCE_ONLY_COMPONENTS",
-        registries: &["minecraft:enchantment_effect_component_type"],
-    },
-    SourceOnlyList {
-        hop: 773,
-        name: "SOURCE_ONLY_TYPES",
-        registries: &[
+const SOURCE_ONLY_LISTS: [(i32, &str, &[&str]); 7] = [
+    (
+        773,
+        "SOURCE_ONLY_COMPONENTS",
+        &["minecraft:enchantment_effect_component_type"],
+    ),
+    (
+        773,
+        "SOURCE_ONLY_TYPES",
+        &[
             "minecraft:enchantment_entity_effect_type",
             "minecraft:enchantment_location_based_effect_type",
             "minecraft:enchantment_level_based_value_type",
             "minecraft:enchantment_value_effect_type",
         ],
-    },
-    SourceOnlyList {
-        hop: 774,
-        name: "SOURCE_ONLY_ATTRIBUTES",
-        registries: &["minecraft:environment_attribute"],
-    },
-    SourceOnlyList {
-        hop: 774,
-        name: "SOURCE_ONLY_TEST_ENVIRONMENTS",
-        registries: &["minecraft:test_environment_definition_type"],
-    },
-    SourceOnlyList {
-        hop: 776,
-        name: "SOURCE_ONLY_ATTRIBUTES",
-        registries: &["minecraft:environment_attribute"],
-    },
-    SourceOnlyList {
-        hop: 777,
-        name: "SOURCE_ONLY_COMPONENTS",
-        registries: &[DATA_COMPONENT_TYPE],
-    },
-    SourceOnlyList {
-        hop: 777,
-        name: "SOURCE_ONLY_ATTRIBUTES",
-        registries: &["minecraft:environment_attribute"],
-    },
+    ),
+    (774, "SOURCE_ONLY_ATTRIBUTES", &[ENVIRONMENT_ATTRIBUTE]),
+    (
+        774,
+        "SOURCE_ONLY_TEST_ENVIRONMENTS",
+        &["minecraft:test_environment_definition_type"],
+    ),
+    (776, "SOURCE_ONLY_ATTRIBUTES", &[ENVIRONMENT_ATTRIBUTE]),
+    (777, "SOURCE_ONLY_COMPONENTS", &[DATA_COMPONENT_TYPE]),
+    (777, "SOURCE_ONLY_ATTRIBUTES", &[ENVIRONMENT_ATTRIBUTE]),
 ];
 
 fn source_only_lists(older: &Schema, newer: &Schema) -> Result<String> {
     let mut out = String::new();
-    for list in SOURCE_ONLY_LISTS
-        .iter()
-        .filter(|list| list.hop == older.protocol)
-    {
+    for (hop, name, registries) in SOURCE_ONLY_LISTS {
+        if hop != older.protocol {
+            continue;
+        }
         let mut keys = BTreeSet::new();
-        for registry in list.registries {
+        for registry in registries {
             let known: BTreeSet<&String> = older
                 .domains
                 .get(*registry)
@@ -1874,8 +1813,7 @@ fn source_only_lists(older: &Schema, newer: &Schema) -> Result<String> {
         let keys: Vec<&String> = keys.into_iter().collect();
         writeln!(
             out,
-            "pub(crate) const {}: [&str; {}] = {keys:?};",
-            list.name,
+            "pub(crate) const {name}: [&str; {}] = {keys:?};",
             keys.len()
         )
         .map_err(invalid)?;

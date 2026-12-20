@@ -1475,6 +1475,26 @@ pub mod v772 {
     pub mod item {
         pub const BRICK: u32 = 980;
     }
+    pub fn keys(table: mcrs_minecraft_item_shape::NameTable) -> Option<&'static [&'static str]> {
+        match table {
+            mcrs_minecraft_item_shape::NameTable::Attribute => Some(&attribute::KEYS),
+            mcrs_minecraft_item_shape::NameTable::BlockEntityType => Some(&block_entity_type::KEYS),
+            mcrs_minecraft_item_shape::NameTable::ConsumeEffectType => {
+                Some(&consume_effect_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DataComponentPredicateType => {
+                Some(&data_component_predicate_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DataComponentType => {
+                Some(&data_component_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DecoratedPotPattern => {
+                Some(&decorated_pot_pattern::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::EntityType => Some(&entity_type::KEYS),
+            _ => None,
+        }
+    }
 }
 pub mod v773 {
     pub mod command_argument_type {
@@ -2997,6 +3017,26 @@ pub mod v773 {
     }
     pub mod item {
         pub const BRICK: u32 = 1025;
+    }
+    pub fn keys(table: mcrs_minecraft_item_shape::NameTable) -> Option<&'static [&'static str]> {
+        match table {
+            mcrs_minecraft_item_shape::NameTable::Attribute => Some(&attribute::KEYS),
+            mcrs_minecraft_item_shape::NameTable::BlockEntityType => Some(&block_entity_type::KEYS),
+            mcrs_minecraft_item_shape::NameTable::ConsumeEffectType => {
+                Some(&consume_effect_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DataComponentPredicateType => {
+                Some(&data_component_predicate_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DataComponentType => {
+                Some(&data_component_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DecoratedPotPattern => {
+                Some(&decorated_pot_pattern::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::EntityType => Some(&entity_type::KEYS),
+            _ => None,
+        }
     }
 }
 pub mod v774 {
@@ -4546,6 +4586,26 @@ pub mod v774 {
     }
     pub mod item {
         pub const BRICK: u32 = 1025;
+    }
+    pub fn keys(table: mcrs_minecraft_item_shape::NameTable) -> Option<&'static [&'static str]> {
+        match table {
+            mcrs_minecraft_item_shape::NameTable::Attribute => Some(&attribute::KEYS),
+            mcrs_minecraft_item_shape::NameTable::BlockEntityType => Some(&block_entity_type::KEYS),
+            mcrs_minecraft_item_shape::NameTable::ConsumeEffectType => {
+                Some(&consume_effect_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DataComponentPredicateType => {
+                Some(&data_component_predicate_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DataComponentType => {
+                Some(&data_component_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DecoratedPotPattern => {
+                Some(&decorated_pot_pattern::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::EntityType => Some(&entity_type::KEYS),
+            _ => None,
+        }
     }
 }
 pub mod v775 {
@@ -6107,6 +6167,26 @@ pub mod v775 {
     }
     pub mod item {
         pub const BRICK: u32 = 1026;
+    }
+    pub fn keys(table: mcrs_minecraft_item_shape::NameTable) -> Option<&'static [&'static str]> {
+        match table {
+            mcrs_minecraft_item_shape::NameTable::Attribute => Some(&attribute::KEYS),
+            mcrs_minecraft_item_shape::NameTable::BlockEntityType => Some(&block_entity_type::KEYS),
+            mcrs_minecraft_item_shape::NameTable::ConsumeEffectType => {
+                Some(&consume_effect_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DataComponentPredicateType => {
+                Some(&data_component_predicate_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DataComponentType => {
+                Some(&data_component_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DecoratedPotPattern => {
+                Some(&decorated_pot_pattern::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::EntityType => Some(&entity_type::KEYS),
+            _ => None,
+        }
     }
 }
 pub mod v776 {
@@ -7743,6 +7823,26 @@ pub mod v776 {
     pub mod item {
         pub const BRICK: u32 = 1054;
     }
+    pub fn keys(table: mcrs_minecraft_item_shape::NameTable) -> Option<&'static [&'static str]> {
+        match table {
+            mcrs_minecraft_item_shape::NameTable::Attribute => Some(&attribute::KEYS),
+            mcrs_minecraft_item_shape::NameTable::BlockEntityType => Some(&block_entity_type::KEYS),
+            mcrs_minecraft_item_shape::NameTable::ConsumeEffectType => {
+                Some(&consume_effect_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DataComponentPredicateType => {
+                Some(&data_component_predicate_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DataComponentType => {
+                Some(&data_component_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DecoratedPotPattern => {
+                Some(&decorated_pot_pattern::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::EntityType => Some(&entity_type::KEYS),
+            _ => None,
+        }
+    }
 }
 pub mod v777 {
     pub mod command_argument_type {
@@ -9358,6 +9458,23 @@ pub mod v777 {
     }
     pub mod item {
         pub const BRICK: u32 = 1142;
+    }
+    pub fn keys(table: mcrs_minecraft_item_shape::NameTable) -> Option<&'static [&'static str]> {
+        match table {
+            mcrs_minecraft_item_shape::NameTable::Attribute => Some(&attribute::KEYS),
+            mcrs_minecraft_item_shape::NameTable::BlockEntityType => Some(&block_entity_type::KEYS),
+            mcrs_minecraft_item_shape::NameTable::ConsumeEffectType => {
+                Some(&consume_effect_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DataComponentPredicateType => {
+                Some(&data_component_predicate_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DataComponentType => {
+                Some(&data_component_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::EntityType => Some(&entity_type::KEYS),
+            _ => None,
+        }
     }
 }
 pub mod v778 {
@@ -10984,5 +11101,22 @@ pub mod v778 {
     }
     pub mod item {
         pub const BRICK: u32 = 1166;
+    }
+    pub fn keys(table: mcrs_minecraft_item_shape::NameTable) -> Option<&'static [&'static str]> {
+        match table {
+            mcrs_minecraft_item_shape::NameTable::Attribute => Some(&attribute::KEYS),
+            mcrs_minecraft_item_shape::NameTable::BlockEntityType => Some(&block_entity_type::KEYS),
+            mcrs_minecraft_item_shape::NameTable::ConsumeEffectType => {
+                Some(&consume_effect_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DataComponentPredicateType => {
+                Some(&data_component_predicate_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::DataComponentType => {
+                Some(&data_component_type::KEYS)
+            }
+            mcrs_minecraft_item_shape::NameTable::EntityType => Some(&entity_type::KEYS),
+            _ => None,
+        }
     }
 }

@@ -61,45 +61,19 @@ pub(crate) fn walk(
     };
     if hop == Hop::Down {
         let mut proof = Proof::default();
-        walk_saved(SHAPES_774, node, tag, &KeyNames(newer_keys), &mut proof)?;
+        walk_saved(SHAPES_774, node, tag, &KeyNames(newer::keys), &mut proof)?;
         sink.lost = proof.lost;
         sink.changed = proof.lost > 0;
-        walk_saved(SHAPES_773, root, tag, &KeyNames(older_keys), &mut sink)?;
+        walk_saved(SHAPES_773, root, tag, &KeyNames(older::keys), &mut sink)?;
     } else {
         let mut up = Up::default();
-        walk_saved(SHAPES_774, root, tag, &KeyNames(newer_keys), &mut up)?;
+        walk_saved(SHAPES_774, root, tag, &KeyNames(newer::keys), &mut up)?;
         sink.changed = up.changed;
     }
     Ok(Walked {
         changed: sink.changed,
         lost: sink.lost,
     })
-}
-
-fn older_keys(table: NameTable) -> Option<&'static [&'static str]> {
-    match table {
-        NameTable::Attribute => Some(&older::attribute::KEYS),
-        NameTable::BlockEntityType => Some(&older::block_entity_type::KEYS),
-        NameTable::ConsumeEffectType => Some(&older::consume_effect_type::KEYS),
-        NameTable::DataComponentPredicateType => Some(&older::data_component_predicate_type::KEYS),
-        NameTable::DataComponentType => Some(&older::data_component_type::KEYS),
-        NameTable::DecoratedPotPattern => Some(&older::decorated_pot_pattern::KEYS),
-        NameTable::EntityType => Some(&older::entity_type::KEYS),
-        _ => None,
-    }
-}
-
-fn newer_keys(table: NameTable) -> Option<&'static [&'static str]> {
-    match table {
-        NameTable::Attribute => Some(&newer::attribute::KEYS),
-        NameTable::BlockEntityType => Some(&newer::block_entity_type::KEYS),
-        NameTable::ConsumeEffectType => Some(&newer::consume_effect_type::KEYS),
-        NameTable::DataComponentPredicateType => Some(&newer::data_component_predicate_type::KEYS),
-        NameTable::DataComponentType => Some(&newer::data_component_type::KEYS),
-        NameTable::DecoratedPotPattern => Some(&newer::decorated_pot_pattern::KEYS),
-        NameTable::EntityType => Some(&newer::entity_type::KEYS),
-        _ => None,
-    }
 }
 
 #[derive(Default)]
