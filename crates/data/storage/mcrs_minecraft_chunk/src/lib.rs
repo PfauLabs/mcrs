@@ -7,6 +7,7 @@ mod packed_array;
 pub mod section;
 pub mod voxel_palette;
 mod wire_container;
+mod wire_size;
 
 pub use column_heights::ColumnHeights;
 pub use container::{AbstractCube, HeterogeneousPaletteData, PaletteEntry, PalettedContainer};
@@ -19,6 +20,11 @@ pub use voxel_palette::{ChunkBlocks, SharedVoxelPalette, VoxelId, VoxelPalette};
 pub use wire_container::{
     ContainerError, DirectWidth, MapError, PaletteForm, SectionEntry, SectionValue, WireContainer,
     decode_container, direct_bits, encode_cells, encode_container,
+};
+
+pub use wire_size::{
+    BIT_SET_WORD_BYTES, BLOCK_ENTITY_HEADER_BYTES, BLOCK_EVENT_HEAD, LIGHT_BIT_SETS,
+    NON_AIR_COUNT_BYTES, POSITION_BYTES, SECTION_COUNTS_BYTES,
 };
 
 #[cfg(test)]

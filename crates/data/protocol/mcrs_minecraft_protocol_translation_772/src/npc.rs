@@ -1,12 +1,17 @@
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol_field::entity::METADATA_END;
 
 use mcrs_minecraft_item_shape::SHAPES_773;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
+use mcrs_minecraft_protocol_clientbound::player_list::PlayerListActions;
+use mcrs_minecraft_protocol_clientbound::{PositionFlag, PositionFlags};
+use mcrs_minecraft_protocol_field::ByteAngle;
+use mcrs_minecraft_protocol_field::position_delta::STEPS_PER_BLOCK;
 use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
@@ -23,7 +28,6 @@ use mcrs_minecraft_protocol_translation_core::registry_ids::v773::entity_type::M
 
 pub(crate) const TEAM: &str = "mcrs.npc";
 
-const ADD_PLAYER: u8 = 0x01;
 const ONE: VarInt = VarInt(1);
 const NO_PROPERTIES: [u8; 1] = [0];
 const TEAM_CREATE: u8 = 0;
@@ -34,15 +38,6 @@ const NEVER: VarInt = VarInt(1);
 const RESET: VarInt = VarInt(21);
 const MORE_SLOTS: u8 = 0x80;
 const SLOT: u8 = 0x7F;
-const ENTITY_DATA_END: u8 = 0xFF;
-const DELTA_SCALE: f64 = 4096.0;
-const TURN: f32 = 360.0;
-const ANGLE_STEPS: f32 = 256.0;
-const RELATIVE_X: i32 = 0x1;
-const RELATIVE_Y: i32 = 0x2;
-const RELATIVE_Z: i32 = 0x4;
-const RELATIVE_YAW: i32 = 0x8;
-const RELATIVE_PITCH: i32 = 0x10;
 const NO_VELOCITY: [i16; 3] = [0; 3];
 
 pub(crate) fn session_packet(
@@ -287,7 +282,7 @@ fn respawn(
     for value in &npc.values {
         data.extend_from_slice(&value.entry);
     }
-    data.push(ENTITY_DATA_END);
+    data.push(METADATA_END);
     let mut equipment = Vec::new();
     VarInt(entity)
         .encode(&mut equipment)
@@ -366,7 +361,7 @@ fn spawn_npc(
         e.insert(
             &here,
             &(
-                ADD_PLAYER,
+                PlayerListActions::new().with_add_player(true).into_bits(),
                 ONE,
                 npc.uuid,
                 (name.as_str(), RawBytes(properties)),
@@ -482,11 +477,11 @@ fn store_equipment(npcs: &mut Npcs, body: &[u8]) -> Result<(), TranslateError> {
 }
 
 fn angle(degrees: f32) -> u8 {
-    ((degrees * ANGLE_STEPS / TURN).floor() as i32) as u8
+    ByteAngle::from_degrees(degrees).0
 }
 
 fn degrees(angle: u8) -> f32 {
-    f32::from(angle) * TURN / ANGLE_STEPS
+    ByteAngle(angle).to_degrees()
 }
 
 fn move_pose(npcs: &mut Npcs, frame: Frame<'_>) -> Result<(), TranslateError> {
@@ -500,7 +495,7 @@ fn move_pose(npcs: &mut Npcs, frame: Frame<'_>) -> Result<(), TranslateError> {
         source::MOVE_ENTITY_POS | source::MOVE_ENTITY_POS_ROT => {
             let delta = <[i16; 3]>::decode(&mut input).map_err(|_| MALFORMED)?;
             for (axis, delta) in pose.position.iter_mut().zip(delta) {
-                *axis += f64::from(delta) / DELTA_SCALE;
+                *axis += f64::from(delta) / STEPS_PER_BLOCK;
             }
             if frame.id == source::MOVE_ENTITY_POS_ROT {
                 pose.yaw = u8::decode(&mut input).map_err(|_| MALFORMED)?;
@@ -525,25 +520,25 @@ fn move_pose(npcs: &mut Npcs, frame: Frame<'_>) -> Result<(), TranslateError> {
             <[f64; 3]>::decode(&mut input).map_err(|_| MALFORMED)?;
             let yaw = f32::decode(&mut input).map_err(|_| MALFORMED)?;
             let pitch = f32::decode(&mut input).map_err(|_| MALFORMED)?;
-            let relatives = i32::decode(&mut input).map_err(|_| MALFORMED)?;
-            let axes = [RELATIVE_X, RELATIVE_Y, RELATIVE_Z];
+            let relatives = PositionFlags::decode(&mut input).map_err(|_| MALFORMED)?;
+            let axes = [PositionFlag::X, PositionFlag::Y, PositionFlag::Z];
             for ((axis, value), flag) in pose.position.iter_mut().zip(position).zip(axes) {
-                *axis = if relatives & flag != 0 {
+                *axis = if relatives.contains(flag) {
                     *axis + value
                 } else {
                     value
                 };
             }
-            pose.yaw = turned(pose.yaw, yaw, relatives, RELATIVE_YAW);
-            pose.pitch = turned(pose.pitch, pitch, relatives, RELATIVE_PITCH);
+            pose.yaw = turned(pose.yaw, yaw, relatives, PositionFlag::YRot);
+            pose.pitch = turned(pose.pitch, pitch, relatives, PositionFlag::XRot);
         }
         _ => {}
     }
     Ok(())
 }
 
-fn turned(kept: u8, value: f32, relatives: i32, flag: i32) -> u8 {
-    if relatives & flag != 0 {
+fn turned(kept: u8, value: f32, relatives: PositionFlags, flag: PositionFlag) -> u8 {
+    if relatives.contains(flag) {
         angle(degrees(kept) + value)
     } else {
         angle(value)

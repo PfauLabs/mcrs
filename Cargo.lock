@@ -10461,10 +10461,12 @@ name = "mcrs_minecraft_protocol_translation_772"
 version = "0.5.8"
 dependencies = [
  "glam",
+ "mcrs_minecraft_chunk",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_protocol_layout",
  "mcrs_minecraft_protocol_translation_core",
@@ -10478,11 +10480,14 @@ dependencies = [
 name = "mcrs_minecraft_protocol_translation_773"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_chunk",
  "mcrs_minecraft_environment_modifier",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
+ "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_protocol_layout",
  "mcrs_minecraft_protocol_translation",
  "mcrs_minecraft_protocol_translation_core",
@@ -10497,13 +10502,18 @@ name = "mcrs_minecraft_protocol_translation_774"
 version = "0.5.8"
 dependencies = [
  "glam",
+ "mcrs_minecraft_chunk",
+ "mcrs_minecraft_environment",
+ "mcrs_minecraft_game_mode",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_protocol_layout",
+ "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_protocol_translation_core",
  "mcrs_minecraft_protocol_translation_rules",
  "mcrs_minecraft_resource",
@@ -10520,6 +10530,8 @@ dependencies = [
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
+ "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_protocol_layout",
  "mcrs_minecraft_protocol_translation",
  "mcrs_minecraft_protocol_translation_core",
@@ -10536,13 +10548,16 @@ name = "mcrs_minecraft_protocol_translation_776"
 version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_chunk",
+ "mcrs_minecraft_game_mode",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_protocol_layout",
+ "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_protocol_translation",
  "mcrs_minecraft_protocol_translation_core",
  "mcrs_minecraft_protocol_translation_rules",
@@ -10569,7 +10584,9 @@ dependencies = [
  "mcrs_minecraft_predicate_key",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
+ "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_protocol_layout",
+ "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_protocol_translation",
  "mcrs_minecraft_protocol_translation_core",
  "mcrs_minecraft_protocol_translation_rules",
@@ -10610,10 +10627,12 @@ dependencies = [
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_predicate_key",
  "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_layout",
  "mcrs_minecraft_protocol_translation_core",
  "mcrs_minecraft_recipe_key",
  "mcrs_minecraft_text",
+ "mcrs_voxel",
 ]
 
 [[package]]

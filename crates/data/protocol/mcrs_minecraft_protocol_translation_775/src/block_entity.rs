@@ -1,7 +1,7 @@
 use mcrs_minecraft_protocol::VarInt;
 
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
-use mcrs_minecraft_chunk::{DirectWidth, SectionKind, WireContainer};
+use mcrs_minecraft_chunk::{DirectWidth, SECTION_COUNTS_BYTES, SectionKind, WireContainer};
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
@@ -9,7 +9,6 @@ use mcrs_minecraft_protocol_translation_core::ids::v775;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, MALFORMED, Part, Records, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::SECTION_COUNTS_BYTES;
 
 use crate::data::BED_STATES;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775::block_entity_type;
@@ -58,7 +57,7 @@ pub(crate) fn bed_entries<'a>(
                 .checked_add(i32::from(local.y()))
                 .and_then(|y| i16::try_from(y).ok())
                 .ok_or(TranslateError::Internal)?;
-            e.insert(after, &((local.x() << 4) | local.z(), y, bed, END_TAG))?;
+            e.insert(after, &(local.packed_xz(), y, bed, END_TAG))?;
             count = count.checked_add(1).ok_or(TranslateError::Internal)?;
         }
     }

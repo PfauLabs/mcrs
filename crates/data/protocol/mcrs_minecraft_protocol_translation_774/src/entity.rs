@@ -2,6 +2,7 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_775;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_layout::{ENTITY_DATA_775, IdValue, PARTICLES_775, serializer_774};
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
@@ -14,7 +15,6 @@ use crate::state::State;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775::data_component_type::PROFILE;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775::entity_type as newer;
 
-const ENTITY_DATA_END: u8 = 0xFF;
 const AGE_LOCKED: u8 = 17;
 
 const AGEABLE: [u32; 39] = [
@@ -143,7 +143,7 @@ pub(crate) fn entity_data(
             let entry = e.span(|e| {
                 let index_field = e.read::<u8>()?;
                 let raw = *index_field.value();
-                if raw == ENTITY_DATA_END {
+                if raw == METADATA_END {
                     return Ok(None);
                 }
                 let mapped = match kind {

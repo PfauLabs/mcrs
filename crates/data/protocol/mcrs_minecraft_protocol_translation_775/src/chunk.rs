@@ -1,28 +1,23 @@
+use mcrs_minecraft_chunk::{BLOCK_EVENT_HEAD, POSITION_BYTES, SECTION_COUNTS_BYTES};
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_layout::{BLOCK_EVENT_HEAD, BLOCK_STATE_EVENTS, POSITION_BYTES};
+use mcrs_minecraft_protocol_clientbound::level_event;
 
 use mcrs_minecraft_protocol::{Decode, VarLong};
-use mcrs_voxel::{LocalPos, SectionPos};
+use mcrs_voxel::{SectionPos, SectionUpdate};
 
 use mcrs_minecraft_protocol_translation_core::ids::v775 as target;
 use mcrs_minecraft_protocol_translation_core::{
     Edits, Frame, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, Handled, SECTION_COUNTS_BYTES, block_entities, block_entity_types, map_section_updates,
+    Ctx, Handled, block_entities, block_entity_types, map_section_updates,
 };
 use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_sections};
 
 use crate::block_entity;
 use crate::body;
 use crate::data::SOURCE_ONLY_ENTITY_BLOCKS;
-
-const SECTION_LOCAL_BITS: u32 = 12;
-
-const SULFUR_SPIKE_LANDS: i32 = 1052;
-
-const POINTED_DRIPSTONE_LANDS: i32 = 1045;
 
 const SECTIONS: SectionCounts = SectionCounts {
     read: SECTION_COUNTS_BYTES,
@@ -113,12 +108,11 @@ pub(crate) fn section_blocks_update(
         .map_err(|_| MALFORMED)?;
     for _ in 0..entries {
         let VarLong(entry) = VarLong::decode(&mut input).map_err(|_| MALFORMED)?;
-        let state = u32::try_from(entry >> SECTION_LOCAL_BITS).map_err(|_| MALFORMED)?;
-        if !block_entity::is_bed(state) {
+        let update = SectionUpdate::unpack(entry).ok_or(MALFORMED)?;
+        if !block_entity::is_bed(update.state) {
             continue;
         }
-        let [x, y, z] = [8, 0, 4].map(|shift| ((entry >> shift) & 15) as u8);
-        block_entity::bed_data(edits, out, section.block_at(LocalPos::new(x, y, z)))?;
+        block_entity::bed_data(edits, out, section.block_at(update.local))?;
     }
     Ok(())
 }
@@ -157,12 +151,12 @@ pub(crate) fn level_event(
     let event = i32::decode(&mut input).map_err(|_| MALFORMED)?;
     let (position, mut input) = input.split_at_checked(POSITION_BYTES).ok_or(MALFORMED)?;
     let data = i32::decode(&mut input).map_err(|_| MALFORMED)?;
-    let mapped = if event == SULFUR_SPIKE_LANDS {
-        POINTED_DRIPSTONE_LANDS
+    let mapped = if event == level_event::SULFUR_SPIKE_LANDS {
+        level_event::POINTED_DRIPSTONE_LANDS
     } else {
         event
     };
-    let data = if BLOCK_STATE_EVENTS.contains(&event) {
+    let data = if level_event::BLOCK_STATE_777.contains(&event) {
         let state = u32::try_from(data).map_err(|_| MALFORMED)?;
         i32::try_from(hop.down.block_state.map(state)?).map_err(|_| TranslateError::Internal)?
     } else {

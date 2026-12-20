@@ -12,6 +12,6 @@ pub use block_pos::BlockPos;
 pub use block_state_id::BlockStateId;
 pub use bounding_box::BoundingBox;
 pub use column_pos::ColumnPos;
-pub use local_pos::LocalPos;
+pub use local_pos::{LocalPos, SectionUpdate};
 pub use region_pos::RegionPos;
 pub use section_pos::SectionPos;

@@ -1,6 +1,9 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
+use mcrs_minecraft_protocol_serverbound::action_id::{
+    STAB_777, STAB_778, SWAP_ITEM_WITH_OFFHAND_777, SWAP_ITEM_WITH_OFFHAND_778,
+};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v778 as registry;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
@@ -14,11 +17,6 @@ use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Stacks, creative_slot};
 use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_claim_with};
-
-const SWAP_ITEM_WITH_OFFHAND_777: i32 = 7;
-const STAB_777: i32 = 8;
-const SWAP_ITEM_WITH_OFFHAND_778: i32 = 8;
-const STAB_778: i32 = 9;
 
 const UNSAFE_VALUES: [u16; 2] = [
     registry::data_component_type::CONSUMABLE,

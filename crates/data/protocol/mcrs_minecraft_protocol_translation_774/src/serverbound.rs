@@ -2,6 +2,7 @@ use glam::DVec3;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::LpVec3;
+use mcrs_minecraft_protocol_serverbound::action_id::{ATTACK_774, INTERACT_774, INTERACT_AT_774};
 use mcrs_minecraft_protocol_translation_core::ids::{v774, v775};
 use mcrs_minecraft_protocol_translation_core::{
     Frame, MALFORMED, Records, SessionState, TranslateError,
@@ -9,10 +10,6 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, container_click};
 
 use crate::state::{InteractAt, State};
-
-const INTERACT: i32 = 0;
-const ATTACK: i32 = 1;
-const INTERACT_AT: i32 = 2;
 
 pub(crate) fn clear_interact_at(
     c: &mut Ctx<'_, State>,
@@ -56,7 +53,7 @@ fn interact(
     let action = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     let last = state.interact_at.take();
     let (hand, location) = match action {
-        ATTACK => {
+        ATTACK_774 => {
             bool::decode(&mut input).map_err(|_| MALFORMED)?;
             if !input.is_empty() {
                 return Err(MALFORMED);
@@ -71,7 +68,7 @@ fn interact(
                 e.insert(&here, &VarInt(entity))
             });
         }
-        INTERACT_AT => {
+        INTERACT_AT_774 => {
             let x = f32::decode(&mut input).map_err(|_| MALFORMED)?;
             let y = f32::decode(&mut input).map_err(|_| MALFORMED)?;
             let z = f32::decode(&mut input).map_err(|_| MALFORMED)?;
@@ -79,7 +76,7 @@ fn interact(
             state.interact_at = Some(InteractAt { entity, hand });
             (hand, DVec3::new(f64::from(x), f64::from(y), f64::from(z)))
         }
-        INTERACT => {
+        INTERACT_774 => {
             let hand = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
             if last == Some(InteractAt { entity, hand }) {
                 bool::decode(&mut input).map_err(|_| MALFORMED)?;

@@ -1,16 +1,18 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
-use mcrs_minecraft_chunk::{DirectWidth, MapError, WireContainer};
+use mcrs_minecraft_chunk::{
+    BLOCK_ENTITY_HEADER_BYTES, DirectWidth, MapError, POSITION_BYTES, WireContainer,
+};
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_layout::{ENTRY_HEADER_BYTES, POSITION_BYTES};
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, HopContext, MALFORMED, Part, Records, Registry, Remap, SessionState,
     TranslateError,
 };
+use mcrs_voxel::SectionUpdate;
 
 const PROPERTIES: &str = "Properties";
 const NAME: &str = "Name";
@@ -89,17 +91,11 @@ pub fn apply_rule(compound: &mut NbtCompound, rule: &BlockRule) {
     }
 }
 
-pub const SECTION_COUNTS_BYTES: usize = 4;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SectionCounts {
     pub read: usize,
     pub kept: usize,
 }
-
-const LOCAL_BITS: u32 = 12;
-
-const LOCAL_MASK: i64 = (1 << LOCAL_BITS) - 1;
 
 pub fn map_sections(
     data: &[u8],
@@ -175,14 +171,10 @@ pub fn map_section_updates(e: &mut Editor<'_, '_>, states: &Remap) -> Result<(),
     for _ in 0..*entries.value() {
         let entry = e.read::<VarLong>()?;
         let VarLong(value) = *entry.value();
-        let source = u32::try_from(value >> LOCAL_BITS).map_err(|_| MALFORMED)?;
-        let target = states.map(source)?;
-        if target != source {
-            let state = i64::from(target);
-            e.replace(
-                &entry,
-                &VarLong((state << LOCAL_BITS) | (value & LOCAL_MASK)),
-            )?;
+        let update = SectionUpdate::unpack(value).ok_or(MALFORMED)?;
+        let state = states.map(update.state)?;
+        if state != update.state {
+            e.replace(&entry, &VarLong(SectionUpdate { state, ..update }.pack()))?;
         }
     }
     Ok(())
@@ -233,7 +225,7 @@ pub fn block_entities<'a>(
     let mut kept = inserted(e, &count)?;
     for _ in 0..*count.value() {
         let entry = e.span(|e| {
-            e.bytes(ENTRY_HEADER_BYTES)?;
+            e.bytes(BLOCK_ENTITY_HEADER_BYTES)?;
             let kind = e.read::<VarInt>()?;
             let source = u32::try_from(kind.value().0).map_err(|_| MALFORMED)?;
             let Some(target) = types.get(source) else {

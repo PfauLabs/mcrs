@@ -1,6 +1,7 @@
+use mcrs_minecraft_game_mode::OptGameMode;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_layout::BLOCK_STATE_EVENTS;
+use mcrs_minecraft_protocol_clientbound::level_event;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_protocol_translation_core::Frame;
@@ -21,17 +22,14 @@ use crate::state::State;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 
-const NO_GAME_MODE: u8 = 0xFF;
 const CUSTOM_STAT: &str = "minecraft:custom_stat";
 const MAP_DECORATION_TYPE: &str = "minecraft:map_decoration_type";
 
 const ANIMATE_MAIN_HAND: u8 = 0;
 const ANIMATE_OFF_HAND: u8 = 3;
 
-const WAX_EVENT: i32 = 3003;
 const WAX_COUNT: i32 = 4;
 const WAX_SPREAD: f32 = 0.35;
-const DROPPED_EVENTS: [i32; 9] = [1053, 1054, 2014, 2015, 2016, 2017, 2018, 2019, 2020];
 
 struct Animation {
     source: u8,
@@ -119,7 +117,7 @@ fn spawn_info(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     let modes = e.span(|e| {
         let game_mode = u8::try_from(e.read::<VarInt>()?.value().0).map_err(|_| MALFORMED)?;
         let previous = match e.read::<VarInt>()?.value().0 {
-            0 => NO_GAME_MODE,
+            0 => OptGameMode::LEGACY_NONE_BYTE,
             stored => u8::try_from(stored - 1).map_err(|_| MALFORMED)?,
         };
         Ok([game_mode, previous])
@@ -186,11 +184,11 @@ pub(crate) fn level_event(
     let event = i32::decode(&mut input).map_err(|_| MALFORMED)?;
     let position = <[u8; 8]>::decode(&mut input).map_err(|_| MALFORMED)?;
     let data = i32::decode(&mut input).map_err(|_| MALFORMED)?;
-    if DROPPED_EVENTS.contains(&event) {
+    if level_event::ADDED_777.contains(&event) {
         session.count_drop();
         return Ok(Handled::Done);
     }
-    if event == WAX_EVENT {
+    if event == level_event::WAX_ON {
         let [x, y, z] = block_center(i64::from_be_bytes(position));
         particle::burst(
             out,
@@ -205,7 +203,7 @@ pub(crate) fn level_event(
         )?;
         return Ok(Handled::Done);
     }
-    let data = if BLOCK_STATE_EVENTS.contains(&event) {
+    let data = if level_event::BLOCK_STATE_777.contains(&event) {
         let state = u32::try_from(data).map_err(|_| MALFORMED)?;
         i32::try_from(down.block_state.map(state)?).map_err(|_| TranslateError::Internal)?
     } else {

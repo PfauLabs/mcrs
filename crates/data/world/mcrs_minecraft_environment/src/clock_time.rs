@@ -55,6 +55,13 @@ impl ClockTime {
         }
     }
 
+    pub fn at(self, elapsed_game_ticks: i64) -> i64 {
+        let exact = self.total_ticks as f64
+            + f64::from(self.partial_tick)
+            + f64::from(self.rate) * elapsed_game_ticks as f64;
+        exact.floor() as i64
+    }
+
     pub fn advance(&mut self) {
         if self.paused {
             return;

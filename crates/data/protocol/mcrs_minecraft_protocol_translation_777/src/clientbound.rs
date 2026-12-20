@@ -1,5 +1,8 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_clientbound::head;
+use mcrs_minecraft_protocol_field::ByteAngle;
+use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use crate::stack;
@@ -36,10 +39,8 @@ const ZOMBIE_FAMILY: [u32; 5] = [
 ];
 
 const FROSTBITE_CONVERSION_INDEX: u8 = 19;
-const ENTITY_DATA_END: u8 = 0xFF;
 const KNOCKBACK_CENTER: [f64; 3] = [0.0, 10_000_000.0, 0.0];
 const AIR_STATE: u32 = 0;
-const ADD_ENTITY_UUID: usize = 16;
 
 pub(crate) fn lossy(
     c: &mut Ctx<'_, State>,
@@ -73,7 +74,7 @@ pub(crate) fn add_entity_packet(
     let body = frame.body;
     let mut input = body;
     let entity = VarInt::decode(&mut input)?.0;
-    input = input.get(ADD_ENTITY_UUID..).ok_or(MALFORMED)?;
+    input = input.get(head::UUID_BYTES..).ok_or(MALFORMED)?;
     let kind = u32::try_from(VarInt::decode(&mut input)?.0).map_err(|_| MALFORMED)?;
     add_entity(
         &c.hop.down,
@@ -159,13 +160,12 @@ pub(crate) fn position_sync(
         e.remove(&yaw)
     })?;
     out.edit(edits, target::ROTATE_HEAD, &[], |e| {
-        e.insert(&e.here(), &(VarInt(entity), packed_angle(head_yaw)))
+        e.insert(
+            &e.here(),
+            &(VarInt(entity), ByteAngle::from_degrees(head_yaw).0),
+        )
     })?;
     Ok(Handled::Done)
-}
-
-fn packed_angle(degrees: f32) -> u8 {
-    (degrees * 256.0 / 360.0).floor() as i32 as u8
 }
 
 pub(crate) fn relative_move(
@@ -434,7 +434,7 @@ pub(crate) fn entity_data(
         let mut seen = 0usize;
         loop {
             let index = *e.rest().first().ok_or(MALFORMED)?;
-            if index == ENTITY_DATA_END {
+            if index == METADATA_END {
                 e.bytes(1)?;
                 break;
             }

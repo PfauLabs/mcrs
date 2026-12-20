@@ -1,6 +1,7 @@
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt::WireNbt;
+use mcrs_minecraft_protocol_clientbound::head;
 use mcrs_minecraft_protocol_layout::{EntityDataTable, EntityDataValue, IdValue};
 
 use mcrs_minecraft_protocol_translation_core::{
@@ -10,7 +11,6 @@ use mcrs_minecraft_protocol_translation_core::{
 
 use crate::text::Hovers;
 
-const POSITION: usize = 24;
 const ENTITY_TYPE: &str = "minecraft:entity_type";
 
 pub fn add_entity(
@@ -30,7 +30,7 @@ pub fn add_entity(
         if mapped != source.value().0 {
             e.replace(&source, &VarInt(mapped))?;
         }
-        e.bytes(POSITION)?;
+        e.bytes(head::POSITION_BYTES)?;
         let low = *e.read::<u8>()?.value();
         if low != 0 {
             e.bytes(5)?;

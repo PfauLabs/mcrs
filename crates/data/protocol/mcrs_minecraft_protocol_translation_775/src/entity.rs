@@ -2,6 +2,7 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_776;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_layout::{ENTITY_DATA_776, IdValue};
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
@@ -14,7 +15,6 @@ use crate::stack;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776::data_component_type::PROFILE;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776::entity_type as newer;
 
-const ENTITY_DATA_END: u8 = 0xFF;
 const CUBE_MOBS: [u32; 3] = [newer::SLIME, newer::MAGMA_CUBE, newer::SULFUR_CUBE];
 const CUBE_REMOVED: [u8; 4] = [16, 17, 19, 20];
 const CUBE_SIZE: u8 = 18;
@@ -49,7 +49,7 @@ pub(crate) fn entity_data(
                 e.span(|e| {
                     let index_field = e.read::<u8>()?;
                     let index = *index_field.value();
-                    if index == ENTITY_DATA_END {
+                    if index == METADATA_END {
                         return Ok(None);
                     }
                     if kind.is_none() && index >= SIZE {

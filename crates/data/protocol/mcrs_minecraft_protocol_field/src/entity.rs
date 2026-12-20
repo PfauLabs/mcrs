@@ -51,7 +51,7 @@ impl<'a> mcrs_minecraft_protocol::Decode<'a> for MetadataEntry<'a> {
     }
 }
 
-const METADATA_END: u8 = 0xFF;
+pub const METADATA_END: u8 = 0xFF;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MobLooks {

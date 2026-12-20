@@ -96,6 +96,10 @@ impl FromStr for GameMode {
 #[derive(Copy, Clone, PartialEq, Eq, Default, Debug, From, Into)]
 pub struct OptGameMode(pub Option<GameMode>);
 
+impl OptGameMode {
+    pub const LEGACY_NONE_BYTE: u8 = 0xFF;
+}
+
 impl Encode for OptGameMode {
     fn encode(&self, w: impl Write) -> Result<()> {
         VarInt(self.0.map_or(0, |gm| gm as i32 + 1)).encode(w)

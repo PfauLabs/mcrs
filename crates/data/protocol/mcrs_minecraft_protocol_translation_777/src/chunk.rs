@@ -1,8 +1,11 @@
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol_clientbound::level_event;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_chunk::section::{Biomes, Blocks, NoiseBiomes};
-use mcrs_minecraft_chunk::{DirectWidth, SectionKind, WireContainer, direct_bits, encode_cells};
+use mcrs_minecraft_chunk::{
+    DirectWidth, SECTION_COUNTS_BYTES, SectionKind, WireContainer, direct_bits, encode_cells,
+};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_random::QuartPos;
@@ -14,7 +17,7 @@ use mcrs_minecraft_protocol_translation_core::ids::v777;
 use mcrs_minecraft_protocol_translation_core::{Dimensions, Editor, Frame, SessionState};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, SECTION_COUNTS_BYTES, SectionCounts, map_section_updates, map_sections_with,
+    Ctx, SectionCounts, map_section_updates, map_sections_with,
 };
 
 use crate::state::State;
@@ -22,8 +25,6 @@ use crate::state::State;
 const CELLS: usize = Blocks::ENTRY_COUNT;
 
 const QUARTS: usize = NoiseBiomes::ENTRY_COUNT;
-
-const BLOCK_STATE_EVENTS: [i32; 3] = [2001, 2014, 3008];
 
 const LEVEL_EVENTS: [(i32, i32); 4] = [(1055, 1045), (1056, 1040), (1057, 1041), (1058, 1041)];
 
@@ -304,7 +305,7 @@ fn level_event(e: &mut Editor<'_, '_>, states: &Remap) -> Result<(), TranslateEr
     if target != source {
         e.replace(&event, &target)?;
     }
-    if BLOCK_STATE_EVENTS.contains(&source) {
+    if level_event::BLOCK_STATE_778.contains(&source) {
         let state = u32::try_from(*data.value()).map_err(|_| MALFORMED)?;
         let mapped = i32::try_from(states.map(state)?).map_err(|_| TranslateError::Internal)?;
         if mapped != *data.value() {

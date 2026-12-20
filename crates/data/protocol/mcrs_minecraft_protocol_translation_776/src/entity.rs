@@ -1,5 +1,7 @@
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_clientbound::head;
+use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -20,7 +22,6 @@ use mcrs_minecraft_protocol_translation_core::registry_ids::v777::data_component
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777::entity_type as newer;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 
-const ENTITY_DATA_END: u8 = 0xFF;
 const DYE_COLOUR_SERIALIZER: i32 = 43;
 const FLOAT_SERIALIZER: i32 = 3;
 const BOOL_SERIALIZER: i32 = 8;
@@ -29,7 +30,6 @@ const CUSHION_HEIGHT_INDEX: u8 = 9;
 const CUSHION_RESPONSE_INDEX: u8 = 10;
 const CUSHION_WIDTH: f32 = 1.0;
 const CUSHION_HEIGHT: f32 = 0.25;
-const POSITION: usize = 24;
 const STEP_ON_GROUND: i32 = 1;
 
 #[derive(Clone, Copy)]
@@ -47,12 +47,13 @@ pub(crate) fn position_sync(
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     let position = match VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0 {
-        0 => Some(<[u8; POSITION]>::decode(&mut input).map_err(|_| MALFORMED)?),
+        0 => Some(<[u8; head::POSITION_BYTES]>::decode(&mut input).map_err(|_| MALFORMED)?),
         1 => {
             let steps = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
             let mut last = None;
             for _ in 0..steps {
-                last = Some(<[u8; POSITION]>::decode(&mut input).map_err(|_| MALFORMED)?);
+                last =
+                    Some(<[u8; head::POSITION_BYTES]>::decode(&mut input).map_err(|_| MALFORMED)?);
                 VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
             }
             last
@@ -70,7 +71,7 @@ pub(crate) fn position_sync(
     }
     out.edit(&mut session.edits, target::ENTITY_POSITION_SYNC, &[], |e| {
         let here = e.here();
-        let moved = [0u8; POSITION];
+        let moved = [0u8; head::POSITION_BYTES];
         e.insert(&here, &(VarInt(entity), position, moved, RawBytes(tail)))
     })?;
     Ok(Handled::Done)
@@ -187,7 +188,7 @@ pub(crate) fn add_entity(
         if mapped != source.value().0 {
             e.replace(&source, &VarInt(mapped))?;
         }
-        e.bytes(POSITION)?;
+        e.bytes(head::POSITION_BYTES)?;
         let low = *e.read::<u8>()?.value();
         if low != 0 {
             e.bytes(5)?;
@@ -209,7 +210,7 @@ pub(crate) fn add_entity(
             let response = cushion_value(CUSHION_RESPONSE_INDEX, BOOL_SERIALIZER);
             e.insert(&here, &(VarInt(entity), width, CUSHION_WIDTH))?;
             e.insert(&here, &(height, CUSHION_HEIGHT))?;
-            e.insert(&here, &(response, 1u8, ENTITY_DATA_END))
+            e.insert(&here, &(response, 1u8, METADATA_END))
         })?;
     }
     Ok(Handled::Done)
@@ -243,7 +244,7 @@ pub(crate) fn entity_data(
         let mut seen = 0usize;
         loop {
             let entry = e.span(|e| {
-                if *e.read::<u8>()?.value() == ENTITY_DATA_END {
+                if *e.read::<u8>()?.value() == METADATA_END {
                     return Ok(None);
                 }
                 entity_data_value(&mut stacks, e).map(Some)

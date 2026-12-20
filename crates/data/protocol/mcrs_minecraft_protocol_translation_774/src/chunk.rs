@@ -1,17 +1,18 @@
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol_clientbound::level_event;
 
+use mcrs_minecraft_chunk::{
+    BLOCK_ENTITY_HEADER_BYTES, NON_AIR_COUNT_BYTES, POSITION_BYTES, SECTION_COUNTS_BYTES,
+};
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_layout::{
-    BLOCK_STATE_EVENTS, ENTRY_HEADER_BYTES, NON_AIR_COUNT_BYTES, POSITION_BYTES,
-};
 
 use mcrs_minecraft_protocol_translation_core::ids::v774 as target;
 use mcrs_minecraft_protocol_translation_core::{
     Edits, Frame, HopContext, MALFORMED, Records, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::map_section_updates;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, block_entity_counted};
-use mcrs_minecraft_protocol_translation_rules::{SECTION_COUNTS_BYTES, map_section_updates};
 use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_sections};
 
 use crate::body;
@@ -108,7 +109,7 @@ fn level_chunk(
             let len = i32::try_from(scratch.len()).map_err(|_| MALFORMED)?;
             e.replace(&data, &(VarInt(len), RawBytes(scratch)))?;
             for _ in 0..*e.length()?.value() {
-                e.bytes(ENTRY_HEADER_BYTES)?;
+                e.bytes(BLOCK_ENTITY_HEADER_BYTES)?;
                 e.read::<VarInt>()?;
                 block_entity_counted(e, degraded, body::keys)?;
             }
@@ -127,7 +128,7 @@ fn level_event(
         let event = *e.read::<i32>()?.value();
         e.bytes(POSITION_BYTES)?;
         let data = e.read::<i32>()?;
-        if !BLOCK_STATE_EVENTS.contains(&event) {
+        if !level_event::BLOCK_STATE_777.contains(&event) {
             return Ok(());
         }
         let state = u32::try_from(*data.value()).map_err(|_| MALFORMED)?;

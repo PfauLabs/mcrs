@@ -20,13 +20,19 @@ pub enum GameEventKind {
     LevelChunksLoadStart,
 }
 
+impl GameEventKind {
+    pub const CHANGE_GAME_MODE_ID: i8 = 3;
+}
+
 impl Encode for GameEventKind {
     fn encode(&self, mut w: impl Write) -> Result<()> {
         let a = match self {
             GameEventKind::NoRespawnBlockAvailable => (0, 0f32),
             GameEventKind::BeginRaining => (1, 0f32),
             GameEventKind::EndRaining => (2, 0f32),
-            GameEventKind::ChangeGameMode(mode) => (3, f32::from(*mode as u8)),
+            GameEventKind::ChangeGameMode(mode) => {
+                (Self::CHANGE_GAME_MODE_ID, f32::from(*mode as u8))
+            }
             GameEventKind::WinGame(credits) => (
                 4,
                 match credits {
@@ -69,7 +75,7 @@ impl<'a> Decode<'a> for GameEventKind {
             0 => Ok(GameEventKind::NoRespawnBlockAvailable),
             1 => Ok(GameEventKind::BeginRaining),
             2 => Ok(GameEventKind::EndRaining),
-            3 => {
+            Self::CHANGE_GAME_MODE_ID => {
                 let mode = match param as i32 {
                     0 => GameMode::Survival,
                     1 => GameMode::Creative,

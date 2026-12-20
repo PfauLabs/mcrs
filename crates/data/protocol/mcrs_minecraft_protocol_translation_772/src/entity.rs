@@ -1,6 +1,8 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use core::ops::RangeInclusive;
+use mcrs_minecraft_protocol_clientbound::head;
+use mcrs_minecraft_protocol_field::entity::METADATA_END;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_773;
@@ -28,10 +30,7 @@ use mcrs_minecraft_protocol_translation_core::registry_ids::v773::data_component
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773::entity_type as newer;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773::particle_type as newer_particle;
 
-const UUID_BYTES: usize = 16;
-const POSITION: usize = 24;
 const ANGLES: usize = 3;
-const ENTITY_DATA_END: u8 = 0xFF;
 const FIRST_CHANGED_INDEX: u8 = 15;
 const GOLEM_FIRST_REMOVED: u8 = 16;
 const DISPLAY_CONTEXT: u8 = 24;
@@ -52,8 +51,6 @@ const VECTOR: i32 = 34;
 const QUATERNION: i32 = 35;
 const FIRST_SHIFTED_BY_773: i32 = 28;
 const NEWER_SERIALIZERS: RangeInclusive<i32> = 0..=42;
-const MAX_VELOCITY: f64 = 3.9;
-const VELOCITY_SCALE: f64 = 8000.0;
 const PARROT: &str = "minecraft:parrot";
 const ID: &str = "id";
 const VARIANT: &str = "Variant";
@@ -86,8 +83,7 @@ enum Entry {
 }
 
 pub(crate) fn velocity(motion: LpVec3) -> [i16; 3] {
-    let scaled = |value: f64| (value.clamp(-MAX_VELOCITY, MAX_VELOCITY) * VELOCITY_SCALE) as i16;
-    [scaled(motion.0.x), scaled(motion.0.y), scaled(motion.0.z)]
+    motion.legacy_velocity()
 }
 
 pub(crate) fn spawn(body: &[u8]) -> Result<Spawn, TranslateError> {
@@ -125,14 +121,14 @@ pub(crate) fn add_entity(
     let down = &hop.down;
     out.edit(&mut session.edits, target::ADD_ENTITY, body, |e| {
         e.read::<VarInt>()?;
-        e.bytes(UUID_BYTES)?;
+        e.bytes(head::UUID_BYTES)?;
         let source = e.read::<VarInt>()?;
         let kind = u32::try_from(source.value().0).map_err(|_| MALFORMED)?;
         let mapped = down.entity_type.wire(kind)?;
         if mapped != source.value().0 {
             e.replace(&source, &VarInt(mapped))?;
         }
-        e.bytes(POSITION)?;
+        e.bytes(head::POSITION_BYTES)?;
         let motion = e.read::<LpVec3>()?;
         e.remove(&motion)?;
         e.bytes(ANGLES)?;
@@ -240,11 +236,11 @@ pub(crate) fn entity_data(
     out.edit(&mut session.edits, target::SET_ENTITY_DATA, body, |e| {
         e.read::<VarInt>()?;
         loop {
-            let mut source_index = ENTITY_DATA_END;
+            let mut source_index = METADATA_END;
             let entry = e.span(|e| {
                 let index_field = e.read::<u8>()?;
                 let index = *index_field.value();
-                if index == ENTITY_DATA_END {
+                if index == METADATA_END {
                     return Ok(None);
                 }
                 if kind.is_none() && index >= FIRST_CHANGED_INDEX {

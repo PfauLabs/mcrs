@@ -1,5 +1,6 @@
+use mcrs_minecraft_chunk::{NON_AIR_COUNT_BYTES, POSITION_BYTES};
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
-use mcrs_minecraft_protocol_layout::{BLOCK_STATE_EVENTS, NON_AIR_COUNT_BYTES, POSITION_BYTES};
+use mcrs_minecraft_protocol_clientbound::level_event;
 use mcrs_minecraft_protocol_translation_core::ids::v772 as target;
 use mcrs_minecraft_protocol_translation_core::{
     Edits, Frame, HopContext, MALFORMED, Records, SessionState, TranslateError,
@@ -105,7 +106,7 @@ fn level_event(
 ) -> Result<(), TranslateError> {
     let mut input = body;
     let event = i32::decode(&mut input).map_err(|_| MALFORMED)?;
-    if !BLOCK_STATE_EVENTS.contains(&event) {
+    if !level_event::BLOCK_STATE_777.contains(&event) {
         return out.copy(target::play_clientbound::LEVEL_EVENT, body);
     }
     let (position, mut input) = input.split_at_checked(POSITION_BYTES).ok_or(MALFORMED)?;

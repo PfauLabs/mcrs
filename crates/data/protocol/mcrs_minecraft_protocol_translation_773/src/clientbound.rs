@@ -1,4 +1,5 @@
 use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
+use mcrs_minecraft_protocol_clientbound::head;
 
 use mcrs_minecraft_protocol_layout::{LEVEL_PARTICLES_HEAD_774, PARTICLES_774};
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
@@ -11,8 +12,6 @@ use mcrs_minecraft_protocol_translation_rules::{map_level_particles, map_particl
 use crate::stack;
 use crate::state::State;
 
-const EXPLOSION_HEAD: usize = 32;
-const KNOCKBACK: usize = 24;
 const BLOCK_PARTICLE_FACTORS: usize = 8;
 const BORDER_HEAD: usize = 32;
 const BORDER_SIZES: usize = 16;
@@ -166,9 +165,9 @@ fn warning_time(e: &mut Editor<'_, '_>) -> Result<bool, TranslateError> {
 
 fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
     let down = stacks.remaps();
-    e.bytes(EXPLOSION_HEAD)?;
+    e.bytes(head::EXPLOSION_HEAD_BYTES)?;
     if *e.read::<u8>()?.value() != 0 {
-        e.bytes(KNOCKBACK)?;
+        e.bytes(head::KNOCKBACK_BYTES)?;
     }
     map_particle(stacks, e, &PARTICLES_774, stack::down)?;
     let degraded = direct_sound(&down.sound_event, e.rest())?;

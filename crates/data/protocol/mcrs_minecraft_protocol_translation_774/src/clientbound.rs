@@ -1,5 +1,7 @@
 use alloc::string::ToString;
 use alloc::vec;
+use mcrs_minecraft_environment::ClockTime;
+use mcrs_minecraft_protocol_clientbound::head;
 
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
@@ -15,15 +17,14 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 use mcrs_minecraft_protocol_translation_rules::{map_level_particles, map_particle};
 
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_protocol_clientbound::GameEventKind;
+
 use crate::stack;
 use crate::state::{ClockState, State};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775::entity_type::FALLING_BLOCK;
 
-const SPECTATOR: u8 = 3;
-const CHANGE_GAME_MODE: u8 = 3;
 const LOGIN_FLAGS: usize = 3;
-const EXPLOSION_HEAD: usize = 32;
-const KNOCKBACK: usize = 24;
 const BLOCK_PARTICLE_FACTORS: usize = 8;
 
 const TEXT: &str = "text";
@@ -34,12 +35,12 @@ const LOW_DISK_SPACE_DESCRIPTION: &str = "chunk.toast.lowDiskSpace.description";
 const SEPARATOR: &str = " ";
 
 pub(crate) fn login(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    c.state.spectator = login_game_mode(frame.body)? == SPECTATOR;
+    c.state.spectator = is_spectator(login_game_mode(frame.body)?);
     Ok(Handled::Pass)
 }
 
 pub(crate) fn respawn(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    c.state.spectator = respawn_game_mode(frame.body)? == SPECTATOR;
+    c.state.spectator = is_spectator(respawn_game_mode(frame.body)?);
     Ok(Handled::Pass)
 }
 
@@ -48,10 +49,10 @@ pub(crate) fn game_event(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let mut input = frame.body;
-    let event = u8::decode(&mut input).map_err(|_| MALFORMED)?;
+    let event = i8::decode(&mut input).map_err(|_| MALFORMED)?;
     let value = f32::decode(&mut input).map_err(|_| MALFORMED)?;
-    if event == CHANGE_GAME_MODE {
-        c.state.spectator = value == f32::from(SPECTATOR);
+    if event == GameEventKind::CHANGE_GAME_MODE_ID {
+        c.state.spectator = value == f32::from(GameMode::Spectator as u8);
     }
     Ok(Handled::Pass)
 }
@@ -131,6 +132,10 @@ pub(crate) fn level_particles(
     .map(|()| Handled::Done)
 }
 
+fn is_spectator(game_mode: u8) -> bool {
+    i32::from(game_mode) == GameMode::Spectator.id()
+}
+
 fn login_game_mode(body: &[u8]) -> Result<u8, TranslateError> {
     let mut input = body;
     i32::decode(&mut input).map_err(|_| MALFORMED)?;
@@ -197,14 +202,13 @@ pub(crate) fn set_time(
 }
 
 fn day_time(state: ClockState, game_time: i64) -> i64 {
-    let elapsed = game_time.wrapping_sub(state.game_time) as f64;
-    let exact = state.total as f64 + f64::from(state.partial) + f64::from(state.rate) * elapsed;
-    let truncated = exact as i64;
-    if (truncated as f64) > exact {
-        truncated.saturating_sub(1)
-    } else {
-        truncated
+    ClockTime {
+        total_ticks: state.total,
+        partial_tick: state.partial,
+        rate: state.rate,
+        paused: false,
     }
+    .at(game_time.wrapping_sub(state.game_time))
 }
 
 pub(crate) fn low_disk_space(
@@ -240,9 +244,9 @@ pub(crate) fn low_disk_space(
 
 fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     let down = stacks.remaps();
-    e.bytes(EXPLOSION_HEAD)?;
+    e.bytes(head::EXPLOSION_HEAD_BYTES)?;
     if *e.read::<u8>()?.value() != 0 {
-        e.bytes(KNOCKBACK)?;
+        e.bytes(head::KNOCKBACK_BYTES)?;
     }
     map_particle(stacks, e, &PARTICLES_775, stack::template_down)?;
     map_sound(e, &down.sound_event)?;

@@ -1,4 +1,6 @@
 use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_protocol_clientbound::head;
+use mcrs_minecraft_protocol_clientbound::{PositionFlag, PositionFlags};
 use mcrs_minecraft_protocol_field::LpVec3;
 
 use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
@@ -13,13 +15,6 @@ use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
 use crate::entity::{self, velocity};
 use crate::npc::TEAM;
 use crate::state::{PlayerRotation, State};
-
-const EXPLOSION_CENTER: usize = 24;
-const EXPLOSION_SIZE: usize = 8;
-const KNOCKBACK: usize = 24;
-const TELEPORT_MOTION: usize = 48;
-const RELATIVE_YAW: i32 = 0x8;
-const RELATIVE_PITCH: i32 = 0x10;
 
 pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
     let session = &mut *c.session;
@@ -154,11 +149,11 @@ fn team_name(body: &[u8]) -> Result<&str, TranslateError> {
 
 fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     let down = stacks.remaps();
-    e.bytes(EXPLOSION_CENTER)?;
-    let size = e.bytes(EXPLOSION_SIZE)?;
+    e.bytes(head::EXPLOSION_CENTER_BYTES)?;
+    let size = e.bytes(head::EXPLOSION_SIZE_BYTES)?;
     e.remove(&size)?;
     if *e.read::<u8>()?.value() != 0 {
-        e.bytes(KNOCKBACK)?;
+        e.bytes(head::KNOCKBACK_BYTES)?;
     }
     entity::particle(stacks, e)?;
     map_sound(e, &down.sound_event)?;
@@ -178,17 +173,19 @@ fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), Tran
 fn player_position(rotation: &mut PlayerRotation, body: &[u8]) -> Result<(), TranslateError> {
     let mut input = body;
     VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
-    let (_, mut input) = input.split_at_checked(TELEPORT_MOTION).ok_or(MALFORMED)?;
+    let (_, mut input) = input
+        .split_at_checked(head::TELEPORT_MOTION_BYTES)
+        .ok_or(MALFORMED)?;
     let yaw = f32::decode(&mut input).map_err(|_| MALFORMED)?;
     let pitch = f32::decode(&mut input).map_err(|_| MALFORMED)?;
-    let flags = i32::decode(&mut input).map_err(|_| MALFORMED)?;
-    rotation.yaw = turned(rotation.yaw, yaw, flags, RELATIVE_YAW);
-    rotation.pitch = turned(rotation.pitch, pitch, flags, RELATIVE_PITCH);
+    let flags = PositionFlags::decode(&mut input).map_err(|_| MALFORMED)?;
+    rotation.yaw = turned(rotation.yaw, yaw, flags, PositionFlag::YRot);
+    rotation.pitch = turned(rotation.pitch, pitch, flags, PositionFlag::XRot);
     Ok(())
 }
 
-fn turned(kept: f32, value: f32, relatives: i32, flag: i32) -> f32 {
-    if relatives & flag != 0 {
+fn turned(kept: f32, value: f32, relatives: PositionFlags, flag: PositionFlag) -> f32 {
+    if relatives.contains(flag) {
         kept + value
     } else {
         value
@@ -209,17 +206,21 @@ fn player_rotation(
     if !input.is_empty() {
         return Err(MALFORMED);
     }
-    let yaw_flag = if yaw_relative { RELATIVE_YAW } else { 0 };
-    let pitch_flag = if pitch_relative { RELATIVE_PITCH } else { 0 };
-    let relatives = yaw_flag | pitch_flag;
-    rotation.yaw = turned(rotation.yaw, yaw, relatives, RELATIVE_YAW);
-    rotation.pitch = turned(rotation.pitch, pitch, relatives, RELATIVE_PITCH);
+    let relatives: PositionFlags = [
+        (yaw_relative, PositionFlag::YRot),
+        (pitch_relative, PositionFlag::XRot),
+    ]
+    .into_iter()
+    .filter_map(|(relative, flag)| relative.then_some(flag))
+    .collect();
+    rotation.yaw = turned(rotation.yaw, yaw, relatives, PositionFlag::YRot);
+    rotation.pitch = turned(rotation.pitch, pitch, relatives, PositionFlag::XRot);
     let written = (rotation.yaw, rotation.pitch);
     out.edit(&mut session.edits, target::PLAYER_ROTATION, &[], |e| {
         let here = e.here();
         e.insert(&here, &written)
     })?;
-    if relatives != 0 {
+    if !relatives.is_empty() {
         session.count_degraded(1);
     }
     Ok(())

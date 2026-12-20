@@ -4,6 +4,9 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::Hand;
+use mcrs_minecraft_protocol_serverbound::action_id::{
+    DROP_ITEM_776, DROP_STACK_776, LAST_ACTION_776, SIGN_BACK_776, SIGN_FRONT_776,
+};
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, Frame, HopContext, MALFORMED, Records, Remaps, SessionState, TranslateError,
@@ -20,11 +23,6 @@ use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Stacks, creative
 const ABSENT: u8 = 0;
 const PRESENT: u8 = 1;
 const SWING_WINDOW_TICKS: u8 = 3;
-const DROP_STACK: i32 = 3;
-const DROP_ITEM: i32 = 4;
-const LAST_ACTION: i32 = 6;
-const FRONT_SIDE: i32 = 1;
-const BACK_SIDE: i32 = 0;
 const SIGN_LINES: usize = 4;
 const MOVE_BODY_LEN: usize = 33;
 const POSITION_LEN: usize = 8;
@@ -147,10 +145,10 @@ pub(crate) fn player_action(
     let (session, out, body) = (&mut *c.session, &mut c.out, frame.body);
     let mut input = body;
     let action = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    if !(0..=LAST_ACTION).contains(&action) {
+    if !(0..=LAST_ACTION_776).contains(&action) {
         return Err(MALFORMED);
     }
-    if action == DROP_STACK || action == DROP_ITEM {
+    if action == DROP_STACK_776 || action == DROP_ITEM_776 {
         c.state.inbound.ticks_since_use = 0;
     }
     if action == 0 {
@@ -177,8 +175,8 @@ fn sign_update(
         e.bytes(POSITION_LEN)?;
         let side = e.read::<u8>()?;
         let front = match *side.value() {
-            0 => BACK_SIDE,
-            1 => FRONT_SIDE,
+            0 => SIGN_BACK_776,
+            1 => SIGN_FRONT_776,
             _ => return Err(MALFORMED),
         };
         e.remove(&side)?;

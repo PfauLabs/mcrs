@@ -1,5 +1,5 @@
+use mcrs_minecraft_chunk::{BLOCK_ENTITY_HEADER_BYTES, POSITION_BYTES};
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_layout::{ENTRY_HEADER_BYTES, POSITION_BYTES};
 use mcrs_minecraft_protocol_translation_core::ids::v773 as target;
 use mcrs_minecraft_protocol_translation_core::{Frame, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, block_entity_counted};
@@ -32,7 +32,7 @@ pub(crate) fn level_chunk(
                 let len = *e.length()?.value();
                 e.bytes(len)?;
                 for _ in 0..*e.length()?.value() {
-                    e.bytes(ENTRY_HEADER_BYTES)?;
+                    e.bytes(BLOCK_ENTITY_HEADER_BYTES)?;
                     e.read::<VarInt>()?;
                     block_entity_counted(e, degraded, |tag| saved::keys(&saved::HOVERS, tag))?;
                 }

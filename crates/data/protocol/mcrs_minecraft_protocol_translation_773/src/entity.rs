@@ -1,6 +1,7 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_774;
 use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
+use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_layout::{
     ENTITY_DATA_775, IdValue, PARTICLES_774, serializer_774 as newer_serializer,
 };
@@ -19,7 +20,6 @@ use mcrs_minecraft_protocol_translation_core::registry_ids::v773::entity_type as
 use mcrs_minecraft_protocol_translation_core::registry_ids::v774::data_component_type::PROFILE;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v774::entity_type as newer;
 
-const ENTITY_DATA_END: u8 = 0xFF;
 const MOB_INDICES: u8 = 16;
 const KINETIC_HIT: u8 = 2;
 const INT: i32 = 1;
@@ -111,7 +111,7 @@ pub(crate) fn set_time(
                 &here,
                 &(
                     (VarInt(anger.entity), anger.index),
-                    (VarInt(INT), VarInt(0), ENTITY_DATA_END),
+                    (VarInt(INT), VarInt(0), METADATA_END),
                 ),
             )
         });
@@ -198,7 +198,7 @@ pub(crate) fn entity_data(
         loop {
             let entry = e.span(|e| {
                 let index = *e.read::<u8>()?.value();
-                if index == ENTITY_DATA_END {
+                if index == METADATA_END {
                     return Ok(None);
                 }
                 if kind.is_none() && index >= MOB_INDICES {

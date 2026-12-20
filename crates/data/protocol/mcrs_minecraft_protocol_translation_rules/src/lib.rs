@@ -23,7 +23,6 @@ pub use chunk::BlockRule;
 pub use chunk::FixedProperty;
 pub use chunk::MappedProperty;
 pub use chunk::MappedValue;
-pub use chunk::SECTION_COUNTS_BYTES;
 pub use chunk::SectionCounts;
 pub use chunk::apply_block_rules;
 pub use chunk::apply_rule;

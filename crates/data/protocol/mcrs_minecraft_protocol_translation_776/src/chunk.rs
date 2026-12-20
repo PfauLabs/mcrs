@@ -1,10 +1,12 @@
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_layout::POSITION_BYTES;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
-use mcrs_minecraft_chunk::direct_bits;
+use mcrs_minecraft_chunk::{
+    BIT_SET_WORD_BYTES, BLOCK_ENTITY_HEADER_BYTES, LIGHT_BIT_SETS, POSITION_BYTES,
+    SECTION_COUNTS_BYTES, direct_bits,
+};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
@@ -14,20 +16,12 @@ use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, Frame, HopContext, MALFORMED, Remap, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::Ctx;
-use mcrs_minecraft_protocol_translation_rules::{
-    SECTION_COUNTS_BYTES, copy_biomes, map_block_states_direct,
-};
+use mcrs_minecraft_protocol_translation_rules::{copy_biomes, map_block_states_direct};
 
 use crate::block_entity;
 use crate::state::State;
 
-const BLOCK_ENTITY_HEADER_BYTES: usize = 3;
-
-const WORD_BYTES: usize = 8;
-
 const END_TAG: u8 = 0;
-
-const BIT_SETS: usize = 4;
 
 pub(crate) fn level_chunk_packet(
     c: &mut Ctx<'_, State>,
@@ -145,7 +139,7 @@ fn nbt(e: &mut Editor<'_, '_>, degraded: &mut u64) -> Result<(), TranslateError>
 }
 
 fn light(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    for _ in 0..BIT_SETS {
+    for _ in 0..LIGHT_BIT_SETS {
         bit_set(e)?;
     }
     Ok(())
@@ -155,8 +149,8 @@ pub(crate) fn bit_set(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     let length = e.read::<VarInt>()?;
     let bytes = usize::try_from(length.value().0).map_err(|_| MALFORMED)?;
     let words = bytes
-        .checked_div(WORD_BYTES)
-        .zip(bytes.checked_rem(WORD_BYTES))
+        .checked_div(BIT_SET_WORD_BYTES)
+        .zip(bytes.checked_rem(BIT_SET_WORD_BYTES))
         .map(|(whole, part)| whole.saturating_add(usize::from(part != 0)))
         .ok_or(MALFORMED)?;
     e.replace(
@@ -164,9 +158,9 @@ pub(crate) fn bit_set(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
         &VarInt(i32::try_from(words).map_err(|_| MALFORMED)?),
     )?;
     for word in 0..words {
-        let remaining = bytes.saturating_sub(word.saturating_mul(WORD_BYTES));
-        let word = e.bytes(remaining.min(WORD_BYTES))?;
-        let mut little = [0u8; WORD_BYTES];
+        let remaining = bytes.saturating_sub(word.saturating_mul(BIT_SET_WORD_BYTES));
+        let word = e.bytes(remaining.min(BIT_SET_WORD_BYTES))?;
+        let mut little = [0u8; BIT_SET_WORD_BYTES];
         for (slot, byte) in little.iter_mut().zip(*word.value()) {
             *slot = *byte;
         }
