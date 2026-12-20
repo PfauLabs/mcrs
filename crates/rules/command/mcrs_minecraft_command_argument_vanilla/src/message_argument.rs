@@ -51,6 +51,12 @@ pub enum MessagePart<'p, 'a> {
     Selector(&'p Selector<'a>),
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub enum PartError<E> {
+    Syntax(SyntaxError<EntityError>),
+    Part(E),
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MessageText<'a> {
     input: &'a str,
@@ -63,21 +69,21 @@ impl<'a> MessageText<'a> {
         self.input.get(self.start..).unwrap_or_default()
     }
 
-    pub fn parts<L>(
+    pub fn parts<L, E>(
         &self,
         source: &Source<'_, L>,
-        each: impl FnMut(MessagePart<'_, 'a>),
-    ) -> Result<(), SyntaxError<EntityError>> {
+        each: impl FnMut(MessagePart<'_, 'a>) -> Result<(), E>,
+    ) -> Result<(), PartError<E>> {
         visit_parts(self.input, self.start, source, each)
     }
 }
 
-fn visit_parts<'a, L>(
+fn visit_parts<'a, L, E>(
     input: &'a str,
     start: usize,
     source: &Source<'_, L>,
-    mut each: impl FnMut(MessagePart<'_, 'a>),
-) -> Result<(), SyntaxError<EntityError>> {
+    mut each: impl FnMut(MessagePart<'_, 'a>) -> Result<(), E>,
+) -> Result<(), PartError<E>> {
     let mut text_start = start;
     if source.level.can_use_selectors() {
         let mut cursor = start;
@@ -87,9 +93,9 @@ fn visit_parts<'a, L>(
             match EntityArgument::ENTITIES.parse(&mut reader, source) {
                 Ok(selector) => {
                     if let Some(text) = input.get(text_start..at).filter(|text| !text.is_empty()) {
-                        each(MessagePart::Text(text));
+                        each(MessagePart::Text(text)).map_err(PartError::Part)?;
                     }
-                    each(MessagePart::Selector(&selector));
+                    each(MessagePart::Selector(&selector)).map_err(PartError::Part)?;
                     cursor = reader.cursor();
                     text_start = cursor;
                 }
@@ -100,12 +106,12 @@ fn visit_parts<'a, L>(
                         ),
                     ..
                 }) => cursor = at + '@'.len_utf8(),
-                Err(error) => return Err(error),
+                Err(error) => return Err(PartError::Syntax(error)),
             }
         }
     }
     if let Some(text) = input.get(text_start..).filter(|text| !text.is_empty()) {
-        each(MessagePart::Text(text));
+        each(MessagePart::Text(text)).map_err(PartError::Part)?;
     }
     Ok(())
 }
@@ -126,7 +132,12 @@ impl<L> Argument<Source<'_, L>> for MessageArgument {
         if length > MAX_MESSAGE_LENGTH {
             return Err(SyntaxError::unplaced(MessageError::TooLong { length }));
         }
-        visit_parts(input, start, source, |_| {}).map_err(SyntaxError::map_into::<MessageError>)?;
+        visit_parts(input, start, source, |_| Ok::<(), core::convert::Infallible>(())).map_err(
+            |error| match error {
+                PartError::Syntax(error) => error.map_into::<MessageError>(),
+                PartError::Part(never) => match never {},
+            },
+        )?;
         reader.set_cursor(input.len());
         Ok(MessageText { input, start })
     }

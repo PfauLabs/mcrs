@@ -12,7 +12,7 @@ pub use dimension_view::{DimensionView, unloaded};
 pub use entity_view::EntityView;
 pub use loot_check::LootChecker;
 pub use loot_host::CommandLootHost;
-pub use message_content::{joined_names, message_content};
+pub use message_content::{join_names, message_content};
 pub use select::{
     DeadPlayers, Selection, SelectionBuffers, SelfSource, select, select_parsed, select_players, targets_or_self,
 };

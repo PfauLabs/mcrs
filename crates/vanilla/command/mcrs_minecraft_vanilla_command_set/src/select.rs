@@ -47,7 +47,7 @@ impl<'c> Selection<'c> {
         self.found.is_empty()
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = EntityView<'c>> + '_ {
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = EntityView<'c>> + '_ {
         self.found.iter().copied()
     }
 

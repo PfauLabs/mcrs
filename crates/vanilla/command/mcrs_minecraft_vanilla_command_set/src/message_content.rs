@@ -1,30 +1,34 @@
 use crate::{DeadPlayers, SelectionBuffers, VanillaContext, select_parsed};
-use mcrs_minecraft_command_argument_vanilla::{MessagePart, MessageText, Selector};
+use mcrs_minecraft_command_argument_vanilla::{MessagePart, MessageText, PartError, Selector};
 use mcrs_minecraft_command_context::{CommandFailure, Invocation};
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_text::{Color, IntoText, Text};
 
-pub fn joined_names(
+pub fn join_names(mut names: impl ExactSizeIterator<Item = Text>) -> Text {
+    if names.len() == 1
+        && let Some(name) = names.next()
+    {
+        return name;
+    }
+    let mut joined = Text::text("");
+    for (index, name) in names.enumerate() {
+        if index > 0 {
+            joined = joined.add_child(", ".color(Color::GRAY));
+        }
+        joined = joined.add_child(name);
+    }
+    joined
+}
+
+fn selected_names(
     context: &VanillaContext,
     state: &SourceState,
     selector: &Selector<'_>,
-    separator: &Text,
     found: &mut SelectionBuffers,
 ) -> Result<Text, CommandFailure> {
     found.with(|selection| {
         select_parsed(context, state, selector, DeadPlayers::Select, selection)?;
-        let mut names = selection.iter().map(|entity| entity.display_name());
-        if selection.len() < 2 {
-            return Ok(names.next().unwrap_or_default());
-        }
-        let mut joined = Text::text("");
-        for (index, name) in names.enumerate() {
-            if index > 0 {
-                joined = joined.add_child(separator.clone());
-            }
-            joined = joined.add_child(name);
-        }
-        Ok(joined)
+        Ok(join_names(selection.iter().map(|entity| entity.display_name())))
     })
 }
 
@@ -35,33 +39,23 @@ pub fn message_content(
     found: &mut SelectionBuffers,
 ) -> Result<Text, CommandFailure> {
     let source = context.source(&call.source)?;
-    let separator = ", ".color(Color::GRAY);
     let mut content: Option<Text> = None;
-    let mut failure = None;
     message
         .parts(&source, |part| {
-            if failure.is_some() {
-                return;
-            }
             content = Some(match (content.take(), part) {
                 (None, MessagePart::Text(text)) => Text::text(text.to_owned()),
                 (Some(content), MessagePart::Text(text)) => {
                     content.add_child(Text::text(text.to_owned()))
                 }
-                (content, MessagePart::Selector(selector)) => {
-                    match joined_names(context, &call.source, selector, &separator, found) {
-                        Ok(names) => content.unwrap_or_else(|| Text::text("")).add_child(names),
-                        Err(error) => {
-                            failure = Some(error);
-                            return;
-                        }
-                    }
-                }
+                (content, MessagePart::Selector(selector)) => content
+                    .unwrap_or_else(|| Text::text(""))
+                    .add_child(selected_names(context, &call.source, selector, found)?),
             });
+            Ok(())
         })
-        .map_err(|_| CommandFailure::failed())?;
-    if let Some(failure) = failure {
-        return Err(failure);
-    }
+        .map_err(|error| match error {
+            PartError::Part(failure) => failure,
+            PartError::Syntax(_) => CommandFailure::failed(),
+        })?;
     Ok(content.unwrap_or_default())
 }

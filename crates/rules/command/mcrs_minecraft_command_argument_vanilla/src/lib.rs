@@ -21,7 +21,7 @@ pub use entity::{
 pub use error::{ArgumentError, CommandSyntaxError};
 pub use loot_argument::{LootArgument, LootError, LootText, LootValue};
 pub use message_argument::{
-    MAX_MESSAGE_LENGTH, MessageArgument, MessageError, MessagePart, MessageText,
+    MAX_MESSAGE_LENGTH, MessageArgument, MessageError, MessagePart, MessageText, PartError,
 };
 pub use nbt_compound_argument::{NbtCompoundArgument, NbtCompoundText};
 pub use nbt_path_argument::{NbtPathArgument, NbtPathValue};

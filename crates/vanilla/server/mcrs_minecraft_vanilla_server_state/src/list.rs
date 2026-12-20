@@ -5,8 +5,8 @@ use mcrs_minecraft_command_context::{CommandResult, CommandTargets, PlayerEntry}
 use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
 use mcrs_minecraft_engine_login::login::JoinLimits;
 use mcrs_minecraft_engine_world::DimensionBuild;
-use mcrs_minecraft_text::{Color, IntoText, Text, TranslateArg};
-use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, join_names};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Branch {
@@ -42,26 +42,14 @@ fn name_and_uuid(player: &PlayerEntry) -> Text {
 }
 
 fn name_list<'a>(
-    mut players: impl ExactSizeIterator<Item = &'a PlayerEntry>,
+    players: impl ExactSizeIterator<Item = &'a PlayerEntry>,
     branch: Branch,
 ) -> Text {
     let entry = match branch {
         Branch::Names => PlayerEntry::display_name,
         Branch::Uuids => name_and_uuid,
     };
-    if players.len() == 1
-        && let Some(player) = players.next()
-    {
-        return entry(player);
-    }
-    let mut text = Text::text("");
-    for (index, player) in players.enumerate() {
-        if index > 0 {
-            text = text.add_child(", ".color(Color::GRAY));
-        }
-        text = text.add_child(entry(player));
-    }
-    text
+    join_names(players.map(entry))
 }
 
 pub(crate) fn run(

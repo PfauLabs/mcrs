@@ -27,6 +27,7 @@ fn parts(input: &'static str, source: &Source<'static, NoLookup>) -> Vec<Part> {
                 MessagePart::Text(text) => Part::Text(text),
                 MessagePart::Selector(_) => Part::Selector,
             });
+            Ok::<(), ()>(())
         })
         .expect("a parsed message has valid selector parts");
     parts
