@@ -17,7 +17,6 @@ use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
-use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_774;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
@@ -31,6 +30,7 @@ use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::RegistryKeys;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
+use mcrs_minecraft_protocol_translation_rules::check_source;
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
@@ -91,9 +91,7 @@ pub(crate) fn creative_slot_packet(
 }
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let mut probe = editor.rest();
-    scan_wire(&SHAPES_775, &mut probe, &mut |_, _| {}, &mut |_| {})
-        .map_err(TranslateError::from)?;
+    check_source(stacks, editor)?;
     let mut count = editor.rest();
     let count = VarInt::decode(&mut count).map_err(|_| MALFORMED)?.0;
     if count > i32::from(mcrs_minecraft_item_stack::Count::MAX) {
@@ -135,11 +133,7 @@ pub fn up(
     }
     let stack =
         editor.span(|editor| translate(Direction::Up, StackForm::Stack, stacks, editor, keys))?;
-    editor.check(&stack, whole_stack)
-}
-
-fn whole_stack(bytes: &[u8]) -> Result<(), TranslateError> {
-    mcrs_minecraft_protocol_translation_rules::whole_stack(&SHAPES_775, bytes)
+    editor.check_stack(&stack, &stacks.remaps().to.stacks)
 }
 
 fn required_down(

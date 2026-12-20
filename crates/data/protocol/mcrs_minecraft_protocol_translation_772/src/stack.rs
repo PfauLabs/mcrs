@@ -8,7 +8,6 @@ use mcrs_minecraft_item_shape::{
 };
 use mcrs_minecraft_item_shape_codec::SavedPlace;
 use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
-use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire_below, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
@@ -16,6 +15,7 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v773::play_serverbound as n
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, Malformed, Part, TranslateError};
 use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
+use mcrs_minecraft_protocol_translation_rules::check_source;
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::slot_display_774;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -91,9 +91,7 @@ pub(crate) fn creative_slot_packet(
 }
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let mut probe = editor.rest();
-    scan_wire(&SHAPES_773, &mut probe, &mut |_, _| {}, &mut |_| {})
-        .map_err(TranslateError::from)?;
+    check_source(stacks, editor)?;
     translate(Direction::Down, StackForm::Stack, stacks, editor)
 }
 
@@ -106,11 +104,7 @@ pub fn template_down(
 
 pub fn up(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     let stack = editor.span(|editor| translate(Direction::Up, StackForm::Stack, stacks, editor))?;
-    editor.check(&stack, whole_stack)
-}
-
-fn whole_stack(bytes: &[u8]) -> Result<(), TranslateError> {
-    mcrs_minecraft_protocol_translation_rules::whole_stack(&SHAPES_773, bytes)
+    editor.check_stack(&stack, &stacks.remaps().to.stacks)
 }
 
 fn malformed() -> TranslateError {

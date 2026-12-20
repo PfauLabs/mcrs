@@ -272,14 +272,16 @@ pub fn record_holders(
     }
 }
 
-pub fn whole_stack(shapes: &ShapeTable<'_>, bytes: &[u8]) -> Result<(), TranslateError> {
-    let mut rest = bytes;
-    scan_wire(shapes, &mut rest, &mut |_, _| {}, &mut |_| {}).map_err(TranslateError::from)?;
-    if rest.is_empty() {
-        Ok(())
-    } else {
-        Err(TranslateError::Malformed(Malformed::Stack))
-    }
+pub fn check_source(stacks: &Stacks<'_>, editor: &Editor<'_, '_>) -> Result<(), TranslateError> {
+    let mut probe = editor.rest();
+    scan_wire(
+        &stacks.remaps().from.stacks,
+        &mut probe,
+        &mut |_, _| {},
+        &mut |_| {},
+    )
+    .map(drop)
+    .map_err(TranslateError::from)
 }
 
 pub fn splice_required(

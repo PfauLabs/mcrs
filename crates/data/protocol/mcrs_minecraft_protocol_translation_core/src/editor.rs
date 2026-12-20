@@ -5,7 +5,9 @@ use core::ptr;
 use mcrs_minecraft_item_shape::IdForm;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::ShapeError;
+use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_shape::Token;
+use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
@@ -45,7 +47,7 @@ impl Edits {
 struct Check {
     start: usize,
     end: usize,
-    test: fn(&[u8]) -> Result<(), TranslateError>,
+    shapes: &'static ShapeTable<'static>,
 }
 
 #[derive(Clone, Copy)]
@@ -294,16 +296,16 @@ impl<'a, 'e> Editor<'a, 'e> {
         self.replace(count, &VarInt(value))
     }
 
-    pub fn check<T>(
+    pub fn check_stack<T>(
         &mut self,
         field: &Part<'a, T>,
-        test: fn(&[u8]) -> Result<(), TranslateError>,
+        shapes: &'static ShapeTable<'static>,
     ) -> Result<(), TranslateError> {
         let end = self.owned(field)?;
         self.edits.checks.push(Check {
             start: field.start,
             end,
-            test,
+            shapes,
         });
         Ok(())
     }
@@ -453,7 +455,12 @@ impl<'a, 'e> Editor<'a, 'e> {
                 .zip(start.checked_add(to))
                 .ok_or(TranslateError::Internal)?;
             let written = out.get(range.0..range.1).ok_or(TranslateError::Internal)?;
-            (check.test)(written)?;
+            let mut rest = written;
+            scan_wire(check.shapes, &mut rest, &mut |_, _| {}, &mut |_| {})
+                .map_err(TranslateError::from)?;
+            if !rest.is_empty() {
+                return Err(TranslateError::Malformed(Malformed::Stack));
+            }
         }
         Ok(())
     }

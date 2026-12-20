@@ -21,7 +21,6 @@ use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
-use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol_translation_core::Direction;
 
 use mcrs_minecraft_protocol_translation_core::Editor;
@@ -33,6 +32,7 @@ use mcrs_minecraft_protocol_translation_rules::StackRules;
 use mcrs_minecraft_protocol_translation_rules::StackSplice;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::TagForm;
+use mcrs_minecraft_protocol_translation_rules::check_source;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::splice_required;
 use mcrs_minecraft_protocol_translation_rules::splice_stack;
@@ -59,8 +59,7 @@ pub(crate) fn down(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    let mut probe = editor.rest();
-    scan_wire(&SHAPES, &mut probe, &mut |_, _| {}, &mut |_| {}).map_err(TranslateError::from)?;
+    check_source(stacks, editor)?;
     walk(Direction::Down, StackForm::Stack, stacks, editor)
 }
 
@@ -76,7 +75,7 @@ pub(crate) fn up(
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     let stack = editor.span(|editor| walk(Direction::Up, StackForm::Stack, stacks, editor))?;
-    editor.check(&stack, whole_stack)
+    editor.check_stack(&stack, &stacks.remaps().to.stacks)
 }
 
 fn required(
@@ -105,10 +104,6 @@ fn walk(
         shapes(hop).patch(input, STACK_COMPONENTS_LEVEL, &mut Splice::new(hop, core))
     })?;
     editor.read_to(rest).map(drop)
-}
-
-fn whole_stack(bytes: &[u8]) -> Result<(), TranslateError> {
-    mcrs_minecraft_protocol_translation_rules::whole_stack(&SHAPES, bytes)
 }
 
 const fn shapes(hop: Direction) -> &'static ShapeTable<'static> {
