@@ -25,6 +25,7 @@ use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
+use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::{MobPublish, PhysicsTables};
@@ -266,6 +267,28 @@ fn an_item_that_bounces_on_slime_reports_the_bounce_in_that_tick_only() {
                 !bounced,
                 "tick {at} does not bounce: velocity {before} to {after}"
             );
+        }
+    }
+    assert!(bounces > 0, "the item bounces on the slime block");
+}
+
+#[test]
+fn a_step_that_bounces_is_always_a_mover() {
+    let mut app = app(|blocks| blocks.slime);
+    let item = spawn(app.world_mut(), EntityType::Item, DVec3::new(0.5, 3.0, 0.5));
+    let mut bounces = 0;
+    for at in 0..60 {
+        tick(&mut app);
+        let bounced = app
+            .world()
+            .get::<StepOutcome>(item)
+            .is_some_and(|outcome| outcome.kernel.bounced);
+        if bounced {
+            assert!(
+                app.world().resource::<Movers>().entities().contains(&item),
+                "tick {at} bounces and publishes the item"
+            );
+            bounces += 1;
         }
     }
     assert!(bounces > 0, "the item bounces on the slime block");

@@ -1,12 +1,12 @@
 use crate::first_looks::first_looks;
 use bevy_ecs::message::MessageReader;
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use core::mem;
 use glam::DVec3;
-use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_damage::max_health;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
@@ -15,11 +15,10 @@ use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::MobChanges;
 use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
+use mcrs_minecraft_engine_mob::MobSpawned;
 use mcrs_minecraft_engine_mob::SpawnSetup;
-use mcrs_minecraft_engine_mob::Spawned;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity::EntityTypeData;
@@ -55,7 +54,7 @@ pub(crate) fn spawn_mob_entities(
     registries: Option<Res<CurrentRegistries>>,
     mut ids: ResMut<CellEntityIds>,
     index: Res<MobIndex>,
-    mut changes: ResMut<MobChanges>,
+    mut spawned_mobs: MessageWriter<MobSpawned>,
     mut waiting: ResMut<WaitingSpawns>,
 ) {
     let waiting = &mut waiting.0;
@@ -99,7 +98,7 @@ pub(crate) fn spawn_mob_entities(
             start.travel = TravelState::Closed;
         }
         let instances = request.kind.attribute_bases().map(AttributeInstances::new);
-        let health = HealthState::new(instances.as_ref().map_or(0.0, max_health));
+        let health = instances.as_ref().map_or(0.0, max_health);
         let mut looks = match request.setup {
             SpawnSetup::First => {
                 first_looks(request.kind, &KeyedStream::new(&key, clock.0), registries)
@@ -120,15 +119,8 @@ pub(crate) fn spawn_mob_entities(
         spawn_server_body(spawned.reborrow(), key, request.kind.entity_type, start);
         spawned.insert(mob);
         let entity = spawned.id();
-        spawn_health(spawned.reborrow(), InitialHealth::new(health.health));
-        changes.push_spawned(Spawned::new(
-            entity,
-            id,
-            key,
-            start.body,
-            start.orientation,
-            health,
-        ));
+        spawn_health(spawned.reborrow(), InitialHealth::new(health));
+        spawned_mobs.write(MobSpawned { entity });
     }
 }
 

@@ -22,7 +22,6 @@ use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
-use mcrs_minecraft_engine_mob::MobChanges;
 use mcrs_minecraft_engine_mob::MobExtras;
 use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
@@ -62,6 +61,7 @@ enum Seen {
     Spawn {
         id: EntityId,
         position: DVec3,
+        velocity: DVec3,
         health: f32,
     },
     Move {
@@ -139,6 +139,7 @@ fn tick(scene: &mut TestScene) -> Vec<Seen> {
                 EntityEvent::Spawn(ReplicationData::Mob(MobReport::Spawn(spawn))) => Seen::Spawn {
                     id,
                     position: spawn.state.position,
+                    velocity: spawn.state.velocity,
                     health: spawn.state.health,
                 },
                 EntityEvent::Move(ReplicationData::Mob(MobReport::Move(state))) => Seen::Move {
@@ -201,24 +202,18 @@ fn outcome(scene: &TestScene, pig: Entity) -> Option<HitOutcome> {
 fn swing(scene: &mut TestScene, pig: Entity, spec: MobSwingSpec) -> bool {
     let tick = scene.tick;
     let world = scene.app.world_mut();
-    world.resource_scope(|world, mut changes: bevy_ecs::world::Mut<MobChanges>| {
-        let gait = world.get::<Gait>(pig).map(|gait| *gait.state());
-        let dying = world.get::<Dying>(pig).map(|dying| *dying.state());
-        let mut tracker = world.get_mut::<MobSwing>(pig).expect("pig swing");
-        swing_mob(
-            pig,
-            gait.as_ref(),
-            dying.as_ref(),
-            &mut tracker,
-            &mut changes,
-            spec,
-            tick,
-        )
-    })
+    let gait = world.get::<Gait>(pig).map(|gait| *gait.state());
+    let dying = world.get::<Dying>(pig).map(|dying| *dying.state());
+    let mut tracker = world.get_mut::<MobSwing>(pig).expect("pig swing");
+    let swung = swing_mob(pig, gait.as_ref(), dying.as_ref(), &mut tracker, spec, tick);
+    if let Some(swung) = swung {
+        world.write_message(swung);
+    }
+    swung.is_some()
 }
 
 #[test]
-fn a_summoned_pig_spawns_with_its_start_and_falls_to_the_floor() {
+fn a_pig_that_starts_to_fall_in_the_tick_of_its_spawn_is_announced_with_the_state_of_that_tick() {
     let mut scene = scene();
     let start = DVec3::new(4.5, f64::from(FLOOR) + 6.0, 4.5);
     scene.app.world_mut().write_message(MobSpawnRequest {
@@ -229,11 +224,22 @@ fn a_summoned_pig_spawns_with_its_start_and_falls_to_the_floor() {
         extras: MobExtras::default(),
     });
     let first = tick(&mut scene);
+    let pig = (scene.app.world().resource::<MobIndex>())
+        .get(EntityUuid::from_u128(PIG))
+        .expect("the pig is indexed");
+    let body = *(scene.app.world().get::<Body>(pig))
+        .expect("the pig has a body")
+        .state();
+    assert!(
+        body.velocity.y < 0.0,
+        "the pig starts to fall in its spawn tick"
+    );
     assert_eq!(
         first.first(),
         Some(&Seen::Spawn {
             id: FIRST_ID,
-            position: start,
+            position: body.position,
+            velocity: body.velocity,
             health: 10.0,
         }),
         "{first:#?}"

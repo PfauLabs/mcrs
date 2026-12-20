@@ -1,10 +1,10 @@
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::message::MessageReader;
 use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use glam::DVec3;
 use mcrs_minecraft_damage::DamageSource;
@@ -20,13 +20,12 @@ use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::MobChanges;
 use mcrs_minecraft_engine_mob::MobExtras;
 use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
+use mcrs_minecraft_engine_mob::MobSpawned;
 use mcrs_minecraft_engine_mob::SpawnSetup;
-use mcrs_minecraft_engine_mob::Spawned;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
@@ -298,11 +297,13 @@ fn a_wanted_rotation_that_only_turns_the_head_publishes_a_move() {
 
 #[derive(Resource, Default)]
 struct Published {
-    spawned: Vec<Spawned>,
+    spawned: Vec<Entity>,
 }
 
-fn publish(changes: Res<MobChanges>, mut published: ResMut<Published>) {
-    published.spawned.extend_from_slice(changes.spawned());
+fn publish(mut spawned: MessageReader<MobSpawned>, mut published: ResMut<Published>) {
+    published
+        .spawned
+        .extend(spawned.read().map(|spawned| spawned.entity));
 }
 
 #[test]
@@ -346,10 +347,7 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
     let uuids =
         [first, second].map(|entity| world.get::<EntityUuid>(entity).map(EntityUuid::as_u128));
     assert_eq!(uuids, [Some(3), Some(9)]);
-    let spawned: Vec<Entity> = (world.resource::<Published>().spawned.iter())
-        .map(|spawned| spawned.entity)
-        .collect();
-    assert_eq!(spawned, [first, second]);
+    assert_eq!(world.resource::<Published>().spawned, [first, second]);
     assert_eq!(
         scene.bodies().len(),
         2,

@@ -2,9 +2,12 @@ use bevy_app::App;
 use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::LogLevel;
 use bevy_ecs::schedule::ScheduleBuildSettings;
+use bevy_ecs::system::{Query, ResMut};
+use bevy_ecs::world::Ref;
 use bevy_ecs::world::World;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
@@ -19,12 +22,14 @@ use mcrs_minecraft_engine_entity_motion::Expired;
 use mcrs_minecraft_engine_entity_motion::Rest;
 use mcrs_minecraft_engine_entity_motion::motion_row;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
-use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
+use mcrs_minecraft_engine_entity_motion_state::ticked;
+use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite, RequestAttempt};
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
-use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
@@ -165,9 +170,21 @@ fn a_body_loaded_past_its_lifetime_expires_on_its_first_step_except_an_item_of_t
     }
 }
 
+#[derive(Resource, Default)]
+struct Ticked(Vec<(Entity, bool)>);
+
+fn record_ticked(bodies: Query<(Entity, Ref<Age>)>, mut seen: ResMut<Ticked>) {
+    seen.0.clear();
+    seen.0
+        .extend(bodies.iter().map(|(entity, age)| (entity, ticked(&age))));
+    seen.0.sort_unstable();
+}
+
 #[test]
-fn entity_in_unloaded_section_is_not_stepped_and_outcome_says_so() {
+fn a_body_inserted_with_an_age_above_zero_is_not_ticked_until_its_first_step() {
     let mut app = app(|blocks| blocks.stone);
+    app.init_resource::<Ticked>()
+        .add_systems(FixedUpdate, record_ticked.in_set(TickSet::Project));
     let start = DVec3::new(100.5, 3.0, 0.5);
     let unloaded = spawn(app.world_mut(), EntityType::FallingBlock, start);
     let loaded = spawn(
@@ -175,23 +192,53 @@ fn entity_in_unloaded_section_is_not_stepped_and_outcome_says_so() {
         EntityType::FallingBlock,
         DVec3::new(0.5, 3.0, 0.5),
     );
-    tick(&mut app);
-
-    let clock = *app.world().resource::<BirthClock>();
-    let outcome = |entity| *app.world().get::<StepOutcome>(entity).expect("an outcome");
-    assert!(
-        outcome(loaded).is_of(clock.0),
-        "the loaded entity is stepped"
-    );
-    assert!(
-        !outcome(unloaded).is_of(clock.0),
-        "the outcome tells that the entity was not stepped"
-    );
+    for body in [unloaded, loaded] {
+        app.world_mut().entity_mut(body).insert(Age::new(100));
+    }
+    let seen = |app: &mut App| {
+        tick(app);
+        app.world().resource::<Ticked>().0.clone()
+    };
+    let mut expected = [(unloaded, false), (loaded, true)];
+    expected.sort_unstable();
+    assert_eq!(seen(&mut app), expected, "only the loaded body steps");
     assert_eq!(
         app.world()
             .get::<Body>(unloaded)
             .map(|body| body.state().position),
         Some(start),
-        "it does not move"
+        "the unloaded body does not move"
+    );
+    assert_eq!(
+        seen(&mut app),
+        expected,
+        "the insert is not a step in a later tick"
+    );
+
+    let teleport = |app: &mut App, position: DVec3| {
+        app.world_mut().write_message(BodyRequest {
+            target: unloaded,
+            order: RequestOrder::Arrival,
+            write: BodyWrite::Position(position),
+            attempt: RequestAttempt::First,
+        });
+    };
+    teleport(&mut app, DVec3::new(100.5, 3.0, 2.5));
+    assert_eq!(
+        seen(&mut app),
+        expected,
+        "a teleport that does not step is not a tick"
+    );
+    teleport(&mut app, DVec3::new(0.5, 3.0, 2.5));
+    let mut stepped = [(unloaded, true), (loaded, true)];
+    stepped.sort_unstable();
+    assert_eq!(
+        seen(&mut app),
+        stepped,
+        "the body moved into a loaded section steps and ticks"
+    );
+    assert_eq!(
+        app.world().get::<Age>(unloaded).map(|age| age.get()),
+        Some(101)
     );
 }

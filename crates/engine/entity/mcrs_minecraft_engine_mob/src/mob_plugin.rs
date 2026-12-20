@@ -1,9 +1,8 @@
-use crate::mob_changes::MobChanges;
-use crate::mob_changes::clear_mob_changes;
-use crate::mob_changes::has_mob_changes;
 use crate::mob_index::MobIndex;
 use crate::mob_index::forget_mob;
 use crate::mob_index::index_mob;
+use crate::mob_messages::MobSpawned;
+use crate::mob_messages::MobSwung;
 use crate::physics_tables::PhysicsTablesBuild;
 use crate::physics_tables::build_tables;
 use bevy_app::App;
@@ -24,7 +23,8 @@ pub struct MobPlugin;
 impl Plugin for MobPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MobIndex>();
-        app.init_resource::<MobChanges>();
+        app.add_message::<MobSpawned>();
+        app.add_message::<MobSwung>();
         app.add_observer(index_mob);
         app.add_observer(forget_mob);
         app.add_systems(
@@ -37,18 +37,7 @@ impl Plugin for MobPlugin {
                 .in_set(PhysicsTablesBuild)
                 .in_set(TickSet::DomainInput),
         );
-        app.configure_sets(
-            FixedUpdate,
-            MobPublish
-                .in_set(TickSet::Project)
-                .before(clear_mob_changes),
-        );
-        app.add_systems(
-            FixedUpdate,
-            clear_mob_changes
-                .run_if(has_mob_changes)
-                .in_set(TickSet::Project),
-        );
+        app.configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project));
     }
 }
 

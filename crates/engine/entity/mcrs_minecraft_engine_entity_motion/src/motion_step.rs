@@ -46,6 +46,7 @@ use mcrs_minecraft_engine_damage::{CrowdCounts, CrowdMember};
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
+use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity::EntityTypeData;
@@ -112,7 +113,6 @@ pub trait BlockPass {
 
 const STILL_INPUT: f64 = 1.0e-7;
 const VIEWER_LAG: u32 = 1;
-const VIEWER_ORB_LAG: u32 = 2;
 
 #[derive(QueryData)]
 #[query_data(mutable)]
@@ -250,17 +250,14 @@ impl BlockPass for ViewerPass<'_, '_, '_, '_, '_> {
             .batching_strategy(BatchingStrategy::new().batches_per_thread(4))
             .for_each_init(
                 || buffers.borrow_local_mut(),
-                |buffers, (stepped, client, age)| {
+                |buffers, (mut stepped, client, age)| {
                     let StepBuffers { scratch, actions } = &mut **buffers;
-                    let lag = if client.kind == EntityType::ExperienceOrb {
-                        VIEWER_ORB_LAG
-                    } else {
-                        VIEWER_LAG
-                    };
                     let Some(row) = motion_row(client.kind) else {
                         return;
                     };
-                    let mut steps = Age::new(age.get().saturating_sub(lag));
+                    let first_orb_tick = client.kind == EntityType::ExperienceOrb && age.get() == 1;
+                    stepped.held = !ticked(&age) || first_orb_tick;
+                    let mut steps = Age::new(age.get().saturating_sub(VIEWER_LAG));
                     let body = StepBody {
                         key: EntityUuid(client.uuid),
                         head_yaw_limit: None,
@@ -507,13 +504,10 @@ fn advance<W: CollisionWorld, A: DerefMut<Target = Age>>(
             path: &mut path,
         };
         let kernel = simulate(at, &cache, &mut lent, age, pass, scratch, actions);
-        let stepped_at = Some(pass.tick);
-        outcome.bypass_change_detection().stepped_at = stepped_at;
         outcome.set_if_neq(StepOutcome {
             start: start.position,
             kernel,
             path,
-            stepped_at,
         });
         if let Some(expiry) = expire(at, age.get()) {
             pass.expired.push(expiry);
@@ -596,13 +590,10 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
     let kernel = tick_entity(view, pass.side, moving, wake, actions, scratch);
     actions.clear();
     age.advance();
-    let stepped_at = Some(pass.tick);
-    outcome.bypass_change_detection().stepped_at = stepped_at;
     outcome.set_if_neq(StepOutcome {
         start: start.position,
         kernel,
         path,
-        stepped_at,
     });
     if lifetime.is_some_and(|lifetime| age.get() >= lifetime) {
         let expiry = Expiry {

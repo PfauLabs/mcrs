@@ -14,7 +14,8 @@ use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundEntityPositionSync, ClientboundSetEntityData, PositionPath,
+    ClientboundEntityPositionSync, ClientboundSetEntityData, ClientboundTickingState,
+    ClientboundTickingStep, PositionPath,
 };
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
@@ -385,5 +386,34 @@ fn an_item_moves_into_a_column_that_is_not_loaded_as_into_air() {
     assert!(
         ((edge - edge_start) - (control - control_start)).length() < 1e-9,
         "the item moves as the item in the air: {edge} {control}"
+    );
+}
+
+#[test]
+fn a_body_steps_once_for_each_visual_tick_and_not_in_a_run_in_which_the_world_does_not_tick() {
+    let mut client = client_over_a_floor();
+    add(&mut client, ITEM, EntityType::Item, SPAWN_Y, 0);
+    set_type_entry(&mut client, ITEM, MetaDataValue::Slot(stack(1)));
+    client.receive(ClientboundTickingState {
+        tick_rate: 20.0,
+        frozen: true,
+    });
+    let mut seen = vec![motion(&client, ITEM)];
+    client.tick();
+    seen.push(motion(&client, ITEM));
+    client.receive(ClientboundTickingStep { steps: VarInt(1) });
+    client.tick();
+    seen.push(motion(&client, ITEM));
+    client.tick();
+    seen.push(motion(&client, ITEM));
+    let moved: Vec<bool> = seen
+        .windows(2)
+        .map(|pair| pair[0].velocity != pair[1].velocity)
+        .collect();
+    assert_eq!(moved, [false, true, false]);
+    let entity = client.entity(ITEM).expect("the item was added");
+    assert_eq!(
+        client.app.world().get::<Age>(entity).map(|age| age.get()),
+        Some(1)
     );
 }

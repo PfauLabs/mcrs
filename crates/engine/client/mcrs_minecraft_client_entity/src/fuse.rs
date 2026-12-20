@@ -1,7 +1,6 @@
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
-
-use mcrs_minecraft_engine_entity_motion::MotionTick;
+use mcrs_minecraft_engine_entity_motion_state::ticked;
+use mcrs_minecraft_motion_state::Age;
 
 pub(crate) const FUSE_INDEX: u8 = 8;
 const DEFAULT_FUSE: i32 = 80;
@@ -15,9 +14,9 @@ impl Default for Fuse {
     }
 }
 
-pub(crate) fn burn_fuses(tick: Res<MotionTick>, mut fuses: Populated<(&StepOutcome, &mut Fuse)>) {
-    for (outcome, mut fuse) in &mut fuses {
-        if outcome.is_of(tick.get()) {
+pub(crate) fn burn_fuses(mut fuses: Populated<(Ref<Age>, &mut Fuse)>) {
+    for (age, mut fuse) in &mut fuses {
+        if ticked(&age) {
             fuse.set_if_neq(Fuse(fuse.0.saturating_sub(1)));
         }
     }

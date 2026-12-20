@@ -1,15 +1,13 @@
 use bevy_app::{App, FixedUpdate, Plugin, PostUpdate, Update};
 use bevy_ecs::prelude::*;
-use bevy_ecs::schedule::SystemCondition;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded};
-use mcrs_minecraft_client_session::{ClientPhysicsTables, SessionSet, session_boundary};
+use mcrs_minecraft_client_session::{SessionSet, session_boundary};
 use mcrs_minecraft_engine_entity_motion::{Body, BodyRequestPlugin, ViewerMotionPlugin};
 use mcrs_minecraft_engine_entity_motion_state::BodySet;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
-use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
-use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
+use mcrs_minecraft_engine_entity_visual::{EntityTickPlugin, WorldTicks};
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, AttributeEditPlugin, AttributeEdits};
 use mcrs_minecraft_entity_visual::{ClientEntityTick, Motion, ServerTicking};
 
@@ -18,9 +16,7 @@ use crate::network_entities::{NetworkEntities, clear_network_entities};
 use crate::orb_interpolation::step_orb_turns;
 use crate::receive::{self, EntityDamaged, sync_scale};
 use crate::remove_spent_entities::remove_spent_entities;
-use crate::simulated_step::{
-    ViewerBlocks, hold_entities_that_do_not_step, stir_changed_blocks, tiles_stirred,
-};
+use crate::simulated_step::{ViewerBlocks, stir_changed_blocks, tiles_stirred};
 use crate::tracked_velocity::tick_velocities;
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -43,12 +39,7 @@ impl Plugin for ClientEntityPlugin {
             .add_message::<EntityDamaged>()
             .add_plugins(EntityTickPlugin::<ColumnStore>::default())
             .configure_sets(FixedUpdate, MotionPass.after(ClientEntityTick))
-            .configure_sets(
-                FixedUpdate,
-                MotionSteps
-                    .run_if(resource_exists::<ColumnStore>)
-                    .run_if(resource_exists::<ClientPhysicsTables>),
-            )
+            .configure_sets(FixedUpdate, MotionSteps.in_set(WorldTicks))
             .add_systems(
                 FixedUpdate,
                 (
@@ -59,14 +50,9 @@ impl Plugin for ClientEntityPlugin {
                         .run_if(on_message::<ColumnChange>.or_else(tiles_stirred))
                         .before(MotionPass),
                     step_orb_turns.after(ClientEntityTick).before(MotionPass),
-                    hold_entities_that_do_not_step.in_set(MotionRelease),
-                    (
-                        burn_fuses,
-                        remove_spent_entities
-                            .run_if(resource_exists::<ColumnStore>)
-                            .run_if(resource_exists::<ClientPhysicsTables>),
-                    )
+                    (burn_fuses, remove_spent_entities)
                         .chain()
+                        .in_set(WorldTicks)
                         .after(MotionPass),
                     project_simulated_positions
                         .before(ClientEntityTick)

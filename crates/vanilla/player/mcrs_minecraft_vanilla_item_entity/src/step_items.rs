@@ -7,14 +7,15 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::Single;
+use bevy_ecs::world::Ref;
 use glam::DVec3;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
+use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Lifetime;
@@ -42,13 +43,12 @@ pub(crate) fn step_items(
             &mut ItemEntity,
             &EntityUuid,
             &Body,
-            &Age,
+            Ref<Age>,
             &StepOutcome,
         ),
         With<MotionId>,
     >,
     dimension: Option<Single<&DimensionTypeConfig, With<Dimension>>>,
-    clock: Res<BirthClock>,
     mut stepped: ResMut<Stepped>,
 ) {
     stepped.0.clear();
@@ -57,7 +57,7 @@ pub(crate) fn step_items(
     });
     for (stack, mut item, key, body, age, outcome) in &mut items {
         let position = body.state().position;
-        let before = if outcome.is_of(clock.0) {
+        let before = if ticked(&age) {
             outcome.start
         } else {
             position

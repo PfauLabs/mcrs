@@ -8,12 +8,4 @@ pub struct StepOutcome {
     pub start: DVec3,
     pub kernel: TickOutcome,
     pub path: MovePath,
-    pub stepped_at: Option<u64>,
-}
-
-impl StepOutcome {
-    #[must_use]
-    pub fn is_of(&self, tick: u64) -> bool {
-        self.stepped_at == Some(tick)
-    }
 }

@@ -1,14 +1,13 @@
-mod mob_changes;
 mod mob_index;
+mod mob_messages;
 mod mob_plugin;
 mod mob_spawn_request;
 mod mobs;
 mod physics_tables;
 
-pub use mob_changes::MobChanges;
-pub use mob_changes::Spawned;
-pub use mob_changes::Swung;
 pub use mob_index::MobIndex;
+pub use mob_messages::MobSpawned;
+pub use mob_messages::MobSwung;
 pub use mob_plugin::MobPlugin;
 pub use mob_plugin::MobPublish;
 pub use mob_spawn_request::MobExtras;

@@ -4,6 +4,7 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::Single;
+use bevy_ecs::world::Ref;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -11,8 +12,8 @@ use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, GameRules};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
+use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_section::WorldView;
-use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_falling_block::AfterMove;
 use mcrs_minecraft_falling_block::EntityDrops;
@@ -48,12 +49,11 @@ struct Touchdown {
 
 pub(crate) fn decide_falls(
     mut commands: Commands,
-    falls: Query<(Entity, &Falling, &EntityUuid, &Body, &Age, &StepOutcome)>,
+    falls: Query<(Entity, &Falling, &EntityUuid, &Body, Ref<Age>, &StepOutcome)>,
     dimension: Single<(Entity, &DimensionTypeConfig), With<Dimension>>,
     world: WorldView,
     rules: Res<FallingBlockRules>,
     definitions: Res<Blocks>,
-    clock: Res<BirthClock>,
     game_rules: Option<Res<GameRules>>,
 ) {
     let (dimension, config) = *dimension;
@@ -77,7 +77,7 @@ pub(crate) fn decide_falls(
         entity_drops: entity_drops(game_rules.as_deref()),
     };
     for (entity, Falling(fall), key, body, age, outcome) in &falls {
-        if outcome.is_of(clock.0)
+        if ticked(&age)
             && let Some(touchdown) = tick.after_move(
                 commands.reborrow(),
                 entity,

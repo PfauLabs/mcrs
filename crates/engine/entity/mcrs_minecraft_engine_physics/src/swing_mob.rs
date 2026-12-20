@@ -5,8 +5,8 @@ use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_swing::SwingModifiers;
 
-use mcrs_minecraft_engine_mob::MobChanges;
 use mcrs_minecraft_engine_mob::MobSwing;
+use mcrs_minecraft_engine_mob::MobSwung;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -44,26 +44,21 @@ pub fn swing_mob(
     gait: Option<&GaitState>,
     dying: Option<&DyingState>,
     swing: &mut MobSwing,
-    changes: &mut MobChanges,
     spec: MobSwingSpec,
     tick: u64,
-) -> bool {
-    if gait.is_none() {
-        return false;
-    }
+) -> Option<MobSwung> {
+    gait?;
     if dying.is_some_and(DyingState::corpse_removed) {
-        return false;
+        return None;
     }
     let base_duration = spec.duration.max(0);
-    if swing
-        .0
-        .try_start(tick, base_duration, spec.modifiers)
-        .is_none()
-    {
-        return false;
-    }
-    changes.push_swing(entity, spec.hand, spec.animation, base_duration);
-    true
+    swing.0.try_start(tick, base_duration, spec.modifiers)?;
+    Some(MobSwung::new(
+        entity,
+        spec.hand,
+        spec.animation,
+        base_duration,
+    ))
 }
 
 #[cfg(test)]
@@ -102,21 +97,11 @@ mod tests {
         ];
         for (state, dying, expected, reason) in cases {
             let mut swing = MobSwing::default();
-            let mut changes = MobChanges::default();
             assert_eq!(
-                swing_mob(
-                    entity,
-                    state,
-                    dying,
-                    &mut swing,
-                    &mut changes,
-                    default_spec,
-                    10
-                ),
+                swing_mob(entity, state, dying, &mut swing, default_spec, 10).is_some(),
                 expected,
                 "{reason}"
             );
-            assert_eq!(changes.swings().len(), usize::from(expected), "{reason}");
         }
     }
 
@@ -126,54 +111,25 @@ mod tests {
         let gait = GaitState::default();
         let living = Some(&gait);
         let mut swing = MobSwing::default();
-        let mut changes = MobChanges::default();
         let default_spec = MobSwingSpec::new(Hand::Main, SwingAnimationKind::Whack, 6);
         let haste = MobSwingSpec::new(Hand::Off, SwingAnimationKind::Stab, 10)
             .with_modifiers(SwingModifiers::from_effects([("minecraft:haste", 2)]));
 
+        let first = swing_mob(entity, living, None, &mut swing, haste, 10);
+        assert!(first.is_some(), "alive mob starts swing");
         assert!(
-            swing_mob(entity, living, None, &mut swing, &mut changes, haste, 10),
-            "alive mob starts swing"
-        );
-        assert!(
-            !swing_mob(
-                entity,
-                living,
-                None,
-                &mut swing,
-                &mut changes,
-                default_spec,
-                10
-            ),
+            swing_mob(entity, living, None, &mut swing, default_spec, 10).is_none(),
             "SWG-STA-004: same-tick second swing is suppressed"
         );
         assert!(
-            !swing_mob(
-                entity,
-                living,
-                None,
-                &mut swing,
-                &mut changes,
-                default_spec,
-                13
-            ),
+            swing_mob(entity, living, None, &mut swing, default_spec, 13).is_none(),
             "CMD-SWG-006: haste 2 scales B=10 to D=7 blocking T+3"
         );
-        assert!(
-            swing_mob(
-                entity,
-                living,
-                None,
-                &mut swing,
-                &mut changes,
-                default_spec,
-                14
-            ),
-            "CMD-SWG-006: D=7 unlocks at T+4"
-        );
-        let swings: Vec<_> = changes
-            .swings()
-            .iter()
+        let second = swing_mob(entity, living, None, &mut swing, default_spec, 14);
+        assert!(second.is_some(), "CMD-SWG-006: D=7 unlocks at T+4");
+        let swings: Vec<_> = [first, second]
+            .into_iter()
+            .flatten()
             .map(|swung| (swung.entity, swung.hand, swung.animation, swung.duration))
             .collect();
         assert_eq!(

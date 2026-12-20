@@ -13,7 +13,6 @@ use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_shared::TileEvents;
-use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_tick::TickOutcome;
@@ -70,11 +69,10 @@ pub(crate) fn has_motion_work(
 pub(crate) fn publish_motion(
     mut entities: Entities,
     ids: Query<&MotionId>,
-    mobs: Query<(&Mob, &EntityType)>,
+    mobs: Query<(&Mob, &EntityType, &MotionId)>,
     mut assigned: ResMut<Assigned>,
     mut news: ResMut<MobNews>,
     movers: Res<Movers>,
-    clock: Res<BirthClock>,
     mut moved: Local<Vec<Subject>>,
     mut departures: ResMut<Departures>,
     mut events: ResMut<TileEvents>,
@@ -97,11 +95,6 @@ pub(crate) fn publish_motion(
         let Some(before) = published.0 else {
             continue;
         };
-        let kernel = if outcome.is_of(clock.0) {
-            outcome.kernel
-        } else {
-            TickOutcome::default()
-        };
         let tile = TileKey::at(body.state().position);
         if before != tile {
             published.0 = Some(tile);
@@ -118,7 +111,7 @@ pub(crate) fn publish_motion(
                 looked(orientation, living),
                 health.map(Health::state),
                 dying,
-                &kernel,
+                &outcome.kernel,
             ),
         );
     }
@@ -212,18 +205,19 @@ fn publish_releases(
 
 fn publish_mob_spawns(
     news: &mut MobNews,
-    mobs: &Query<(&Mob, &EntityType)>,
+    mobs: &Query<(&Mob, &EntityType, &MotionId)>,
     mut entities: Entities<'_, '_>,
     events: &mut TileEvents,
 ) {
-    for spawned in news.spawned.drain(..) {
-        let Ok((mob, &entity_type)) = mobs.get(spawned.entity) else {
+    for entity in news.spawned.drain(..) {
+        let Ok((mob, &entity_type, id)) = mobs.get(entity) else {
             continue;
         };
         let Some(kind) = EntityTypeData::of(entity_type) else {
             continue;
         };
-        let Ok(((_, body, ..), _, _, _, _, mut published)) = entities.get_mut(spawned.entity)
+        let Ok(((key, body, orientation, living), _, _, health, dying, mut published)) =
+            entities.get_mut(entity)
         else {
             continue;
         };
@@ -231,19 +225,19 @@ fn publish_mob_spawns(
         published.set_if_neq(PublishedTile(Some(tile)));
         let spawn = MobSpawn {
             kind,
-            uuid: spawned.key.0,
+            uuid: key.0,
             state: viewed(
-                &spawned.body,
-                Some(&spawned.orientation),
-                Some(&spawned.health),
-                None,
+                body.state(),
+                looked(orientation, living),
+                health.map(Health::state),
+                dying,
                 &TickOutcome::default(),
             ),
             look: SpawnLook::Mob(mob.looks.clone()),
         };
         events.push(
             tile,
-            spawned.id,
+            id.0,
             EntityEvent::Spawn(MobReport::Spawn(spawn).into()),
         );
     }
