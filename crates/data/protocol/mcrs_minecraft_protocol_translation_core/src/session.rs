@@ -232,7 +232,7 @@ pub struct Dimensions {
 }
 
 impl Dimensions {
-    pub fn enter(&mut self, dimension_type: i32) {
+    pub(crate) fn enter(&mut self, dimension_type: i32) {
         let id = usize::try_from(dimension_type).ok();
         self.level_min_y = id.and_then(|id| self.min_y.get(id).copied().flatten());
         self.level_height = id.and_then(|id| self.height.get(id).copied().flatten());

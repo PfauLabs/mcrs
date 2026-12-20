@@ -45,7 +45,7 @@ impl Schema {
     }
 
     #[must_use]
-    pub fn holds_static_registry(self, name: &str) -> bool {
+    pub(crate) fn holds_static_registry(self, name: &str) -> bool {
         Registry::named(name)
             .is_some_and(|registry| self.domain_len(Domain::Registry(registry)).is_some())
     }
