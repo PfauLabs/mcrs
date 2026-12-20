@@ -10,7 +10,6 @@ use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_mob_attributes::AttributeChanged;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
-use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
@@ -19,7 +18,6 @@ use mcrs_minecraft_physics_fixtures::TestBlocks;
 
 pub fn scene() -> TestScene {
     let mut scene = TestScene::empty(Tables::new(TestBlocks::new().table));
-    scene.app.add_plugins(MobAttributesPlugin);
     let ids = EntityIdRange::starting_at(100).expect("the range fits");
     scene
         .app

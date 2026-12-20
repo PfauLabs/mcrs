@@ -4,8 +4,9 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::query::{Has, With};
 use bevy_ecs::system::{Commands, Query, Res};
+use mcrs_minecraft_damage::max_health;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine_damage::{Health, HealthRequest, RespawnRequest, player_max_health};
+use mcrs_minecraft_engine_damage::{Health, HealthRequest, RespawnRequest};
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player};
@@ -29,7 +30,7 @@ type RespawnedPlayer<'a> = (
     &'a mut PlayerFileState,
     &'a PlayerGameMode,
     &'a Owner,
-    Option<&'a Attributes>,
+    &'a Attributes,
     Option<&'a mut UnloadedClient>,
     Option<Ref<'a, PlayerSprinting>>,
     Option<&'a mut ShiftKey>,
@@ -85,7 +86,10 @@ pub(crate) fn respawn_players(
             );
             continue;
         };
-        health.write(HealthRequest::reset(player, player_max_health(attributes)));
+        health.write(HealthRequest::reset(
+            player,
+            max_health(attributes.instances()),
+        ));
         reset_file_state(&mut file_state);
         if let Some(sprinting) = sprinting.filter(|sprinting| sprinting.is_sprinting()) {
             placements.write(PlayerRequest::stop_sprint(player, sprinting.last_changed()));

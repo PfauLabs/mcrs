@@ -46,7 +46,7 @@ pub(crate) fn rebuild_body_grid(
             &StepOutcome,
             &EntityType,
             &MotionId,
-            Option<&Attributes>,
+            &Attributes,
             Option<&Dying>,
         ),
         With<Gait>,
@@ -63,7 +63,8 @@ pub(crate) fn rebuild_body_grid(
                 return;
             };
             let scale = attributes
-                .and_then(|attributes| attributes.instances().value(Attribute::Scale))
+                .instances()
+                .value(Attribute::Scale)
                 .unwrap_or(Attribute::Scale.definition().default);
             let flags = living_flags(liveness(dying));
             let row = grid_row(

@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob::MobPlugin;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::PhysicsTablesBuild;
+use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_registries::CurrentRegistries;
 
@@ -38,6 +39,9 @@ impl Plugin for EntityPhysicsPlugin {
         }
         if !app.is_plugin_added::<DamagePlugin>() {
             app.add_plugins(DamagePlugin);
+        }
+        if !app.is_plugin_added::<MobAttributesPlugin>() {
+            app.add_plugins(MobAttributesPlugin);
         }
         if !app.is_plugin_added::<MobPlugin>() {
             app.add_plugins(MobPlugin);

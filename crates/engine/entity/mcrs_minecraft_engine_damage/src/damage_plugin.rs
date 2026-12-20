@@ -8,7 +8,7 @@ use bevy_ecs::system::IntoSystem;
 use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
-use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, AttributeEdits};
+use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, AttributeEdits, MobAttributesPlugin};
 use mcrs_minecraft_engine_tick::{
     CommandSettle, GameTickSystems, SettleSet, TickSet, messages_pending, tick_runs_normally,
 };
@@ -35,7 +35,9 @@ pub struct HealthRequestPlugin;
 impl Plugin for HealthRequestPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<HealthRequest>();
-        app.init_resource::<TimerWork>();
+        if !app.is_plugin_added::<HurtTimerCountPlugin>() {
+            app.add_plugins(HurtTimerCountPlugin);
+        }
         app.add_systems(
             Update,
             apply_health_requests
@@ -77,6 +79,9 @@ pub struct DamagePlugin;
 
 impl Plugin for DamagePlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<MobAttributesPlugin>() {
+            app.add_plugins(MobAttributesPlugin);
+        }
         app.add_observer(give_start_health);
         app.init_resource::<GameTime>();
         app.init_resource::<PendingHits>();

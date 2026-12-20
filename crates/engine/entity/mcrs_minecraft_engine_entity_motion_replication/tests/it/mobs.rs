@@ -25,7 +25,6 @@ use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::MobSwing;
 use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
-use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_physics::MobSwingSpec;
 use mcrs_minecraft_engine_physics::swing_mob;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
@@ -89,9 +88,7 @@ fn scene() -> TestScene {
         .world_mut()
         .resource_mut::<CellEntityIds>()
         .add(EntityIdRange::starting_at(FIRST_ID.0).expect("a small range"));
-    scene
-        .app
-        .add_plugins((MobAttributesPlugin, EntityMotionReplicationPlugin));
+    scene.app.add_plugins(EntityMotionReplicationPlugin);
     scene.app.edit_schedule(FixedUpdate, |schedule| {
         schedule.set_build_settings(ScheduleBuildSettings {
             ambiguity_detection: LogLevel::Error,

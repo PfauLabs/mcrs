@@ -230,7 +230,7 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
         &Body,
         &StepOutcome,
         &MotionId,
-        Option<&Attributes>,
+        &Attributes,
         Has<Dying>,
     ), (With<Gait>, With<EntityType>)>())
     .iter(world)
@@ -241,7 +241,8 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
             GridFlags::PUSHABLE
         };
         let scale = attributes
-            .and_then(|attributes| attributes.instances().value(Attribute::Scale))
+            .instances()
+            .value(Attribute::Scale)
             .unwrap_or(Attribute::Scale.definition().default);
         grid_row(
             *key,

@@ -53,7 +53,7 @@ type Thinkers<'w, 's, A> = Query<
             Option<&'static Orientation>,
             &'static Age,
         ),
-        Option<&'static Attributes>,
+        &'static Attributes,
         Has<Dying>,
         Option<&'static HitRecord>,
         Has<MotionHold>,
@@ -66,7 +66,7 @@ type Thinkers<'w, 's, A> = Query<
 type Thinker<'a, A> = (
     (&'a MotionId, &'a EntityType),
     (&'a EntityUuid, &'a Body, Option<&'a Orientation>, &'a Age),
-    Option<&'a Attributes>,
+    &'a Attributes,
     bool,
     Option<&'a HitRecord>,
     bool,
@@ -171,7 +171,7 @@ where
             kind,
             body: moved.state(),
             orientation: orientation.map(Orientation::state),
-            attributes: attributes.map(Attributes::instances),
+            attributes: attributes.instances(),
             dying,
             hits: hits.map(HitRecord::state),
         };

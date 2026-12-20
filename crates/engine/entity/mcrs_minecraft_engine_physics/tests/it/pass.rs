@@ -139,7 +139,7 @@ fn the_grid_that_the_pass_keeps_equals_a_rebuild() {
             &Body,
             &StepOutcome,
             &MotionId,
-            Option<&Attributes>,
+            &Attributes,
             Has<Dying>,
         ), With<Gait>>();
         let rows: Vec<GridRow> = query
@@ -151,7 +151,8 @@ fn the_grid_that_the_pass_keeps_equals_a_rebuild() {
                     GridFlags::PUSHABLE
                 };
                 let scale = attributes
-                    .and_then(|attributes| attributes.instances().value(Attribute::Scale))
+                    .instances()
+                    .value(Attribute::Scale)
                     .unwrap_or(Attribute::Scale.definition().default);
                 grid_row(
                     *key,

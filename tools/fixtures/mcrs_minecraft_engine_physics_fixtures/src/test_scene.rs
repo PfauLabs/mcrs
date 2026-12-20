@@ -38,7 +38,6 @@ use mcrs_minecraft_random::WorldSeed;
 
 use crate::moving_body::{body_of, rest_of};
 use crate::still_ai::still_ai;
-use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking, WorldViewMut};
@@ -410,7 +409,6 @@ impl TestScene {
 
     fn spread_with(half: i32, mobs: u32, seed: u64, input: SpreadInput) -> Self {
         let mut scene = Self::flat(half);
-        scene.app.add_plugins(MobAttributesPlugin);
         if input == SpreadInput::Decayed {
             scene.add_still_ai();
         }
@@ -461,7 +459,6 @@ impl TestScene {
         let width = side * PEN_PERIOD + 1;
         let half = (width / 2 + 31) / 32;
         let mut scene = Self::flat(half);
-        scene.app.add_plugins(MobAttributesPlugin);
         scene
             .app
             .insert_resource(CurrentRegistries::new(test_registries().clone()));

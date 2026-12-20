@@ -4,8 +4,8 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use glam::DVec3;
 use mcrs_minecraft_engine_damage::{
-    Died, Dying, Health, HealthRequest, HealthRequestPlugin, HealthWrite, HitRecord,
-    HurtTimerCountPlugin, HurtTimers, InitialHealth, PendingHits,
+    Died, Dying, Health, HealthRequest, HealthRequestPlugin, HealthWrite, HitRecord, HurtTimers,
+    InitialHealth, PendingHits,
 };
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_tick::{
@@ -70,10 +70,7 @@ fn a_lethal_hit_dies_once_and_the_counters_run_down_on_the_hit_mob_only() {
 
 #[test]
 fn the_client_plugins_beside_the_damage_plugin_count_once_per_tick_until_the_death_ends() {
-    let mut app = scene::app_after(
-        Executor::Single,
-        (HealthRequestPlugin, HurtTimerCountPlugin),
-    );
+    let mut app = scene::app_after(Executor::Single, HealthRequestPlugin);
     let doomed = scene::living(&mut app, 1, 10.0);
     scene::push(
         &mut app,

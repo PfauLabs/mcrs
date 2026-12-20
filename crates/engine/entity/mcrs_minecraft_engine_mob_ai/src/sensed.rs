@@ -14,7 +14,7 @@ pub(crate) struct Sensed<'a> {
     pub(crate) kind: &'static EntityTypeData,
     pub(crate) body: &'a BodyState,
     pub(crate) orientation: Option<&'a OrientationState>,
-    pub(crate) attributes: Option<&'a AttributeInstances>,
+    pub(crate) attributes: &'a AttributeInstances,
     pub(crate) dying: bool,
     pub(crate) hits: Option<&'a HitRecordState>,
 }
@@ -26,7 +26,7 @@ impl Sensed<'_> {
 
     pub(crate) fn attribute(&self, attribute: Attribute) -> f64 {
         self.attributes
-            .and_then(|instances| instances.value(attribute))
+            .value(attribute)
             .unwrap_or(attribute.definition().default)
     }
 }
