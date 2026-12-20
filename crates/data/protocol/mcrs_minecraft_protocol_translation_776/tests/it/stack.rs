@@ -6,7 +6,9 @@ use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol_layout::{FlagWidth, LAYOUTS_778, Layout, Walker};
+use mcrs_minecraft_protocol_layout::{
+    EntityDataValue, FlagWidth, IdValue, LAYOUTS_778, Layout, Walker,
+};
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::registry_ids::{v776 as older, v777 as newer};
 use mcrs_minecraft_protocol_translation_core::{
@@ -1153,6 +1155,16 @@ fn locate<F: FnMut(u16)>(
         Layout::Switch(cases) => {
             let case = &cases[length(input)];
             locate(walker, case, input, found);
+        }
+        Layout::EntityData(table) => {
+            let mut ahead = *input;
+            let serializer = var_int(&mut ahead);
+            if table.value(serializer) == Some(EntityDataValue::Id(IdValue::Stack)) {
+                *input = ahead;
+                locate(walker, &Layout::Stack, input, found);
+            } else {
+                walker.walk(layout, input).unwrap();
+            }
         }
         Layout::Flags { .. }
         | Layout::Masked { .. }
