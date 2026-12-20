@@ -95,8 +95,28 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
     scene
 }
 
+fn push_impulses(scene: &mut TestScene) {
+    let mut tiles: BTreeMap<TileKey, Vec<Entity>> = BTreeMap::new();
+    for (entity, _, body) in scene.bodies() {
+        let targets = tiles.entry(TileKey::at(body.position)).or_default();
+        if targets.len() < 3 {
+            targets.push(entity);
+        }
+    }
+    let requests = tiles.values().flatten().flat_map(|&target| {
+        [1.0, 2.0].map(|step| {
+            let effect = DVec3::new(0.1 / 3.0, 0.0, 0.07 * step);
+            BodyRequest::new(target, BodyWrite::Impulse(effect))
+        })
+    });
+    scene.app.world_mut().write_message_batch(requests);
+}
+
 fn run(mut scene: TestScene) -> (String, TestScene) {
-    for _ in 0..TICKS {
+    for tick in 0..TICKS {
+        if tick % 10 == 3 {
+            push_impulses(&mut scene);
+        }
         scene.step();
     }
     let states: Vec<_> = (scene.bodies().into_iter())
