@@ -45,6 +45,7 @@ use mcrs_minecraft_engine_entity_motion::ServerMotionPlugin;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
+use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
@@ -278,6 +279,30 @@ fn the_pass_turns_a_mob_to_the_wanted_rotation_of_each_step() {
         tick(&mut app);
         assert_eq!(yaw(&app), Some(wanted));
     }
+}
+
+#[test]
+fn a_held_mob_keeps_its_orientation_against_the_wanted_rotation() {
+    let mut app = app(Crowding::default());
+    let zombie = mob(&mut app, 1, DVec3::new(0.5, 64.0, 0.5));
+    let before = *app
+        .world()
+        .get::<Orientation>(zombie)
+        .expect("a mob")
+        .state();
+    let mut steering = Steering::default();
+    steering.wanted.yaw = before.yaw + 90.0;
+    steering.wanted.head_yaw = before.head_yaw + 45.0;
+    app.world_mut()
+        .entity_mut(zombie)
+        .insert((steering, MotionHold));
+    tick(&mut app);
+    let after = *app
+        .world()
+        .get::<Orientation>(zombie)
+        .expect("a mob")
+        .state();
+    assert_eq!(after, before);
 }
 
 fn kill(app: &mut App, entity: Entity) {

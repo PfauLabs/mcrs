@@ -373,7 +373,7 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
     let SteppedItem {
         entity,
         body,
-        mut orientation,
+        orientation,
         no_gravity,
         travel,
         gait,
@@ -409,9 +409,6 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
     let counting =
         liveness == Liveness::Dying || timers.is_some_and(|timers| timers.state().is_counting());
     let looked = rotations(orientation.state());
-    if let Some(steering) = steering {
-        face(orientation.reborrow(), steering);
-    }
     let steered = steering
         .is_some_and(|steering| steering.input.length_squared() >= STILL_INPUT || steering.jump);
     if steered || counting || reread {
@@ -426,7 +423,7 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
         if wake {
             awaken(rest.reborrow());
         }
-        if external || rotations(orientation.state()) != looked {
+        if external {
             pass.moved(entity);
         }
         if id.is_some() {
@@ -500,6 +497,9 @@ fn advance<W: CollisionWorld, A: DerefMut<Target = Age>>(
                 .set_if_neq(MovePath::at(at.start.position));
         }
         return;
+    }
+    if let Some(steering) = at.steering {
+        face(orientation.reborrow(), steering);
     }
     let gait_before = gait_bits(gait.state());
     let rest_before = *rest.state();
