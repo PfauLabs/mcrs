@@ -26,6 +26,7 @@ use mcrs_minecraft_nbt::MAX_DEPTH;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Malformed;
@@ -66,12 +67,6 @@ pub(crate) fn component_down(remaps: &Remaps, source: u32) -> Option<u32> {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Hop {
-    Down,
-    Up,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Special {
     PotDecorations,
     Trim,
@@ -91,9 +86,9 @@ pub(crate) const HOLDERS: [u16; 5] = [
     newer::data_component_type::SULFUR_CUBE_CONTENT,
 ];
 
-pub(crate) fn special(hop: Hop, component: ComponentType) -> Option<Special> {
+pub(crate) fn special(hop: Direction, component: ComponentType) -> Option<Special> {
     let (pots, trim, material, instrument, nbt) = match hop {
-        Hop::Down => (
+        Direction::Down => (
             newer::data_component_type::POT_DECORATIONS,
             newer::data_component_type::TRIM,
             newer::data_component_type::PROVIDES_TRIM_MATERIAL,
@@ -104,7 +99,7 @@ pub(crate) fn special(hop: Hop, component: ComponentType) -> Option<Special> {
                 newer::data_component_type::BLOCK_ENTITY_DATA,
             ],
         ),
-        Hop::Up => (
+        Direction::Up => (
             older::data_component_type::POT_DECORATIONS,
             older::data_component_type::TRIM,
             older::data_component_type::PROVIDES_TRIM_MATERIAL,
@@ -117,9 +112,9 @@ pub(crate) fn special(hop: Hop, component: ComponentType) -> Option<Special> {
         ),
     };
     let id = component.0;
-    if hop == Hop::Down && id == newer::data_component_type::MAP_DECORATIONS {
+    if hop == Direction::Down && id == newer::data_component_type::MAP_DECORATIONS {
         Some(Special::MapDecorations)
-    } else if hop == Hop::Down && HOLDERS.contains(&id) {
+    } else if hop == Direction::Down && HOLDERS.contains(&id) {
         Some(Special::Holder)
     } else if nbt.contains(&id) {
         Some(Special::NbtData)
@@ -314,21 +309,21 @@ pub(crate) fn down(
     let mut probe = editor.rest();
     scan_wire(&SHAPES_777, &mut probe, &mut |_, _| {}, &mut |_| {})
         .map_err(TranslateError::from)?;
-    walk(Hop::Down, StackForm::Stack, stacks, editor)
+    walk(Direction::Down, StackForm::Stack, stacks, editor)
 }
 
 pub(crate) fn template_down(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    walk(Hop::Down, StackForm::Template, stacks, editor)
+    walk(Direction::Down, StackForm::Template, stacks, editor)
 }
 
 pub(crate) fn up(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    let stack = editor.span(|editor| walk(Hop::Up, StackForm::Stack, stacks, editor))?;
+    let stack = editor.span(|editor| walk(Direction::Up, StackForm::Stack, stacks, editor))?;
     editor.check(&stack, whole_stack)
 }
 
@@ -347,21 +342,21 @@ fn required(
             SHAPES_777.patch(
                 input,
                 STACK_COMPONENTS_LEVEL,
-                &mut Splice::new(Hop::Down, core),
+                &mut Splice::new(Direction::Down, core),
             )
         },
     )
 }
 
 fn walk(
-    hop: Hop,
+    hop: Direction,
     form: StackForm,
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     let table: &'static [DefaultPatch] = match hop {
-        Hop::Down => &DEFAULT_PATCHES,
-        Hop::Up => &[],
+        Direction::Down => &DEFAULT_PATCHES,
+        Direction::Up => &[],
     };
     let mut rest = editor.rest();
     let mut core = StackSplice::new(stacks, table, editor, rest);
@@ -381,21 +376,21 @@ fn whole_stack(bytes: &[u8]) -> Result<(), TranslateError> {
     }
 }
 
-const fn shapes(hop: Hop) -> &'static ShapeTable<'static> {
+const fn shapes(hop: Direction) -> &'static ShapeTable<'static> {
     match hop {
-        Hop::Down => &SHAPES_777,
-        Hop::Up => &SHAPES_776,
+        Direction::Down => &SHAPES_777,
+        Direction::Up => &SHAPES_776,
     }
 }
 
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
-    hop: Hop,
+    hop: Direction,
     cut_predicates: u32,
 }
 
 impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
-    fn new(hop: Hop, core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
+    fn new(hop: Direction, core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
         Self {
             core,
             hop,
@@ -568,7 +563,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     }
 
     fn trim_material(&mut self, at: &'a [u8], input: &mut &'a [u8]) -> Result<(), ShapeError> {
-        if self.hop == Hop::Up {
+        if self.hop == Direction::Up {
             return self.trim_material_up(at, input);
         }
         let palette = self.read_text(input)?;
@@ -626,7 +621,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         }
         *input = peek;
         match (self.hop, fields) {
-            (Hop::Down, [sound, _, range, damage, description]) => {
+            (Direction::Down, [sound, _, range, damage, description]) => {
                 walk.fields(core::slice::from_ref(sound), input, level, self)?;
                 self.floor_use_duration(input)?;
                 walk.fields(core::slice::from_ref(range), input, level, self)?;
@@ -643,7 +638,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                 self.core.remove(at, input)?;
                 walk.fields(core::slice::from_ref(description), input, level, self)
             }
-            (Hop::Up, [sound, duration, range, description]) => {
+            (Direction::Up, [sound, duration, range, description]) => {
                 walk.fields(&[*sound, *duration, *range], input, level, self)?;
                 let at = self.core.field(input, input)?;
                 self.core.insert(&at, &0u8)?;
@@ -701,7 +696,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
-        if self.hop == Hop::Up {
+        if self.hop == Direction::Up {
             let at = *input;
             walk.fields(fields, input, level, &mut CheckOnly)?;
             let teleport = self.core.field(at, input)?;
@@ -726,7 +721,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         let mut after = token.rest;
         let span =
             mcrs_minecraft_nbt::split_wire(&mut after).map_err(|_| self.core.fail(malformed()))?;
-        if self.hop == Hop::Up {
+        if self.hop == Direction::Up {
             let (tag, payload) = match span.split_first() {
                 Some((&tag, payload)) if tag == NBT_STRING || tag == NBT_LIST => (tag, payload),
                 _ => return Err(self.core.fail(malformed())),
@@ -798,8 +793,8 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         token: Token<'a>,
     ) -> Result<i32, ShapeError> {
         let potions = match self.hop {
-            Hop::Down => newer::data_component_predicate_type::POTION_CONTENTS,
-            Hop::Up => older::data_component_predicate_type::POTION_CONTENTS,
+            Direction::Down => newer::data_component_predicate_type::POTION_CONTENTS,
+            Direction::Up => older::data_component_predicate_type::POTION_CONTENTS,
         };
         if table == NameTable::DataComponentPredicateType && u32::try_from(id).ok() == Some(potions)
         {
@@ -813,14 +808,14 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             return Ok(Patch::Keep(raw));
         };
         let mapped = match self.hop {
-            Hop::Down => component_down(self.core.remaps(), source),
-            Hop::Up => (source == u32::from(older::data_component_type::SWING_ANIMATION))
+            Direction::Down => component_down(self.core.remaps(), source),
+            Direction::Up => (source == u32::from(older::data_component_type::SWING_ANIMATION))
                 .then_some(u32::from(newer::data_component_type::ATTACK_ANIMATION))
                 .or_else(|| self.core.remaps().data_component_type.get(source)),
         };
         let Some(target) = mapped else {
-            let removable =
-                self.hop == Hop::Down || source == u32::from(older::data_component_type::MAP_COLOR);
+            let removable = self.hop == Direction::Down
+                || source == u32::from(older::data_component_type::MAP_COLOR);
             return if removable {
                 Ok(Patch::Drop(raw))
             } else {
@@ -830,7 +825,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
                 }))
             };
         };
-        if self.hop == Hop::Down {
+        if self.hop == Direction::Down {
             self.core.mention(target);
         }
         self.core.retarget(source, target, token)?;
@@ -851,8 +846,8 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     ) -> Result<(), ShapeError> {
         let hop = self.hop;
         match (special(hop, component), hop) {
-            (Some(Special::PotDecorations), Hop::Down) => self.pots(walk, root, input, level),
-            (Some(Special::PotDecorations), Hop::Up) => self.pots_up(input),
+            (Some(Special::PotDecorations), Direction::Down) => self.pots(walk, root, input, level),
+            (Some(Special::PotDecorations), Direction::Up) => self.pots_up(input),
             (Some(Special::Trim), _) => self.trim(walk, root, input, level),
             (Some(Special::TrimMaterial), _) => self.provided_material(walk, root, input, level),
             (Some(Special::Instrument), _) => self.instrument(walk, root, input, level),
@@ -861,11 +856,11 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
                 self.core
                     .rewrite_nbt(walk, root, input, level, body::map_decorations)
             }
-            (Some(Special::NbtData), Hop::Up) => {
+            (Some(Special::NbtData), Direction::Up) => {
                 self.core
                     .rewrite_nbt(walk, root, input, level, block_entity::up)
             }
-            (Some(Special::NbtData), Hop::Down) => {
+            (Some(Special::NbtData), Direction::Down) => {
                 let mut dropped = 0;
                 self.core
                     .rewrite_nbt(walk, root, input, level, |compound| {
@@ -898,7 +893,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
         let counted = match (kind, self.hop) {
-            (Cut::Removal(ComponentType(component)), Hop::Down) => {
+            (Cut::Removal(ComponentType(component)), Direction::Down) => {
                 self.core.has_default(&REMOVED_DEFAULTS, component)
             }
             _ => true,
@@ -911,10 +906,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         match self.hop {
-            Hop::Down => self
+            Direction::Down => self
                 .core
                 .text(token, |e, field| body::HOVERS.text(e, field)),
-            Hop::Up => Ok(()),
+            Direction::Up => Ok(()),
         }
     }
 }

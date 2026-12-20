@@ -19,6 +19,7 @@ use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
@@ -35,7 +36,7 @@ use mcrs_minecraft_protocol_translation_stack::{creative_slot, item_packet};
 
 use crate::data::ITEM_PACKETS;
 use crate::data::REMOVED_DEFAULTS;
-use crate::saved::{self, Hop};
+use crate::saved::{self};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v774 as newer;
 
@@ -115,18 +116,18 @@ pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), 
     let mut probe = editor.rest();
     scan_wire(&SHAPES_774, &mut probe, &mut |_, _| {}, &mut |_| {})
         .map_err(TranslateError::from)?;
-    translate(Hop::Down, StackForm::Stack, stacks, editor)
+    translate(Direction::Down, StackForm::Stack, stacks, editor)
 }
 
 pub fn template_down(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    translate(Hop::Down, StackForm::Template, stacks, editor)
+    translate(Direction::Down, StackForm::Template, stacks, editor)
 }
 
 pub fn up(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let stack = editor.span(|editor| translate(Hop::Up, StackForm::Stack, stacks, editor))?;
+    let stack = editor.span(|editor| translate(Direction::Up, StackForm::Stack, stacks, editor))?;
     editor.check(&stack, whole_stack)
 }
 
@@ -149,7 +150,7 @@ fn required_down(
         SHAPES_774.patch(
             input,
             STACK_COMPONENTS_LEVEL,
-            &mut Splice::new(Hop::Down, core),
+            &mut Splice::new(Direction::Down, core),
         )?;
         core.settled()
     })
@@ -162,14 +163,14 @@ enum Special {
 }
 
 fn translate(
-    hop: Hop,
+    hop: Direction,
     form: StackForm,
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     let shapes = match hop {
-        Hop::Down => &SHAPES_774,
-        Hop::Up => &SHAPES_773,
+        Direction::Down => &SHAPES_774,
+        Direction::Up => &SHAPES_773,
     };
     let mut rest = editor.rest();
     let mut core = StackSplice::new(stacks, &[], editor, rest);
@@ -180,15 +181,15 @@ fn translate(
     editor.read_to(rest).map(drop)
 }
 
-fn special(hop: Hop, component: ComponentType) -> Option<Special> {
+fn special(hop: Direction, component: ComponentType) -> Option<Special> {
     let id = component.0;
     let (place, destroy, consumable) = match hop {
-        Hop::Down => (
+        Direction::Down => (
             newer::data_component_type::CAN_PLACE_ON,
             newer::data_component_type::CAN_BREAK,
             Some(newer::data_component_type::CONSUMABLE),
         ),
-        Hop::Up => (
+        Direction::Up => (
             older::data_component_type::CAN_PLACE_ON,
             older::data_component_type::CAN_BREAK,
             None,
@@ -218,13 +219,13 @@ fn split<'f>(
 
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
-    hop: Hop,
+    hop: Direction,
     dropped: Option<Token<'a>>,
     block_predicate: bool,
 }
 
 impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
-    fn new(hop: Hop, core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
+    fn new(hop: Direction, core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
         Self {
             core,
             hop,
@@ -290,7 +291,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
 
     fn typed_key(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         match self.hop {
-            Hop::Down => {
+            Direction::Down => {
                 let source = self.core.source();
                 let from = source
                     .len()
@@ -302,7 +303,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                 };
                 self.core.remove(from, token.at)
             }
-            Hop::Up => {
+            Direction::Up => {
                 let at = self.core.field(token.at, token.at)?;
                 self.core.insert(&at, &TYPED)
             }
@@ -335,7 +336,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         };
         let components = &self.core.remaps().data_component_type;
         let Some(target) = components.get(source) else {
-            if self.hop == Hop::Up {
+            if self.hop == Direction::Up {
                 return Err(self.core.fail(TranslateError::MissingMapping {
                     domain: components.domain(),
                     id: source,
@@ -344,7 +345,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             self.dropped = Some(token);
             return Ok(Patch::Drop(raw));
         };
-        if self.hop == Hop::Down {
+        if self.hop == Direction::Down {
             self.core.mention(target);
         }
         self.core.retarget(source, target, token)?;
@@ -392,7 +393,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
                 }
                 Ok(())
             }
-            (Err(_), SavedPlace::Lock, Hop::Down) => self.core.remove_later(nbt.at),
+            (Err(_), SavedPlace::Lock, Direction::Down) => self.core.remove_later(nbt.at),
             (Err(error), ..) => Err(self.core.fail(TranslateError::from(error))),
         }
     }
@@ -412,7 +413,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             .is_some_and(|id| core::ptr::eq(id.at, from) && core::ptr::eq(id.rest, to));
         let counted = match kind {
             Cut::Removal(ComponentType(component)) => {
-                self.hop == Hop::Down && self.core.has_default(&REMOVED_DEFAULTS, component)
+                self.hop == Direction::Down && self.core.has_default(&REMOVED_DEFAULTS, component)
             }
             Cut::Entry | Cut::Value => !marker,
         };
@@ -424,10 +425,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         match self.hop {
-            Hop::Down => self
+            Direction::Down => self
                 .core
                 .text(token, |e, field| saved::HOVERS.text(e, field)),
-            Hop::Up => Ok(()),
+            Direction::Up => Ok(()),
         }
     }
 }

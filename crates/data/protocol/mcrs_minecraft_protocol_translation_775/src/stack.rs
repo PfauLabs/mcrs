@@ -16,6 +16,7 @@ use mcrs_minecraft_item_stack_wire::scan_wire;
 
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Domain;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
@@ -98,21 +99,21 @@ pub(crate) fn down(
     let mut probe = editor.rest();
     scan_wire(&SHAPES_776, &mut probe, &mut |_, _| {}, &mut |_| {})
         .map_err(TranslateError::from)?;
-    translate(Hop::Down, StackForm::Stack, stacks, editor)
+    translate(Direction::Down, StackForm::Stack, stacks, editor)
 }
 
 pub(crate) fn template_down(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    translate(Hop::Down, StackForm::Template, stacks, editor)
+    translate(Direction::Down, StackForm::Template, stacks, editor)
 }
 
 pub(crate) fn up(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    let stack = editor.span(|editor| translate(Hop::Up, StackForm::Stack, stacks, editor))?;
+    let stack = editor.span(|editor| translate(Direction::Up, StackForm::Stack, stacks, editor))?;
     editor.check(&stack, whole_stack)
 }
 
@@ -138,16 +139,10 @@ fn required_down(
         editor,
         scratch,
         |core, input| {
-            let mut splice = Splice::new(Hop::Down, core);
+            let mut splice = Splice::new(Direction::Down, core);
             SHAPES_776.patch(input, STACK_COMPONENTS_LEVEL, &mut splice)
         },
     )
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Hop {
-    Down,
-    Up,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -178,14 +173,14 @@ struct Held<'a> {
 }
 
 fn translate(
-    hop: Hop,
+    hop: Direction,
     form: StackForm,
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     let (table, shapes): (&'static [DefaultPatch], _) = match hop {
-        Hop::Down => (&DEFAULT_PATCHES, &SHAPES_776),
-        Hop::Up => (&[], &SHAPES_775),
+        Direction::Down => (&DEFAULT_PATCHES, &SHAPES_776),
+        Direction::Up => (&[], &SHAPES_775),
     };
     let mut rest = editor.rest();
     let mut core = StackSplice::new(stacks, table, editor, rest);
@@ -198,7 +193,7 @@ fn translate(
 
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
-    hop: Hop,
+    hop: Direction,
     dropped: Option<Token<'a>>,
     taken: Option<&'a [u8]>,
     cuts: u32,
@@ -206,7 +201,7 @@ struct Splice<'s, 'c, 'a, 'e> {
 }
 
 impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
-    fn new(hop: Hop, core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
+    fn new(hop: Direction, core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
         Self {
             core,
             hop,
@@ -228,19 +223,19 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     fn special(&self, component: ComponentType) -> Option<Special> {
         let id = component.0;
         match self.hop {
-            Hop::Down if id == newer::data_component_type::ATTRIBUTE_MODIFIERS => {
+            Direction::Down if id == newer::data_component_type::ATTRIBUTE_MODIFIERS => {
                 Some(Special::Attributes)
             }
-            Hop::Down if id == newer::data_component_type::BLOCK_ENTITY_DATA => {
+            Direction::Down if id == newer::data_component_type::BLOCK_ENTITY_DATA => {
                 Some(Special::BlockEntity)
             }
-            Hop::Down
+            Direction::Down
                 if id == newer::data_component_type::ENTITY_DATA
                     || id == newer::data_component_type::BUCKET_ENTITY_DATA =>
             {
                 Some(Special::EntityNbt)
             }
-            Hop::Down
+            Direction::Down
                 if id == newer::data_component_type::USE_REMAINDER
                     || id == newer::data_component_type::CHARGED_PROJECTILES
                     || id == newer::data_component_type::BUNDLE_CONTENTS
@@ -248,10 +243,10 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             {
                 Some(Special::Holder)
             }
-            Hop::Up if id == older::data_component_type::BLOCK_ENTITY_DATA => {
+            Direction::Up if id == older::data_component_type::BLOCK_ENTITY_DATA => {
                 Some(Special::BlockEntity)
             }
-            Hop::Down | Hop::Up => None,
+            Direction::Down | Direction::Up => None,
         }
     }
 
@@ -316,8 +311,8 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             .is_some();
         if known {
             return match self.hop {
-                Hop::Down => self.rewrite_nbt(walk, root, input, level),
-                Hop::Up => walk.value(root, input, level, self),
+                Direction::Down => self.rewrite_nbt(walk, root, input, level),
+                Direction::Up => walk.value(root, input, level, self),
             };
         }
         let Some(start) = self.taken else {
@@ -366,7 +361,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         };
         let components = &self.core.remaps().data_component_type;
         let Some(target) = components.get(source) else {
-            if self.hop == Hop::Up {
+            if self.hop == Direction::Up {
                 return Err(self.core.fail(TranslateError::MissingMapping {
                     domain: components.domain(),
                     id: source,
@@ -375,7 +370,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             self.dropped = Some(token);
             return Ok(Patch::Drop(raw));
         };
-        if self.hop == Hop::Down {
+        if self.hop == Direction::Down {
             self.core.mention(target);
         }
         self.taken = None;
@@ -407,7 +402,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             Some(Special::Holder) => {
                 self.core
                     .holder(walk, root, input, level, |core, input, level| {
-                        SHAPES_776.patch(input, level, &mut Splice::new(Hop::Down, core))
+                        SHAPES_776.patch(input, level, &mut Splice::new(Direction::Down, core))
                     })
             }
             Some(Special::EntityNbt) => self.rewrite_nbt(walk, root, input, level),
@@ -463,10 +458,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         match self.hop {
-            Hop::Down => self
+            Direction::Down => self
                 .core
                 .text(token, |e, field| body::HOVERS.text(e, field)),
-            Hop::Up => Ok(()),
+            Direction::Up => Ok(()),
         }
     }
 }

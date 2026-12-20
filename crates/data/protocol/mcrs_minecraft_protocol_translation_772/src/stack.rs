@@ -10,6 +10,7 @@ use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire_below, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
+use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::ids::v772::play_serverbound as older_serverbound;
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::{Editor, Malformed, Part, TranslateError};
@@ -24,7 +25,7 @@ use mcrs_minecraft_protocol_translation_stack::{creative_slot, item_packet};
 use crate::body;
 use crate::data::ITEM_PACKETS;
 use crate::profile;
-use crate::saved::{self, HOVERS, Hop};
+use crate::saved::{self, HOVERS};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as newer;
 
 const STACK_COMPONENTS_LEVEL: u32 = 2;
@@ -84,18 +85,18 @@ pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), 
     let mut probe = editor.rest();
     scan_wire(&SHAPES_773, &mut probe, &mut |_, _| {}, &mut |_| {})
         .map_err(TranslateError::from)?;
-    translate(Hop::Down, StackForm::Stack, stacks, editor)
+    translate(Direction::Down, StackForm::Stack, stacks, editor)
 }
 
 pub fn template_down(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    translate(Hop::Down, StackForm::Template, stacks, editor)
+    translate(Direction::Down, StackForm::Template, stacks, editor)
 }
 
 pub fn up(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let stack = editor.span(|editor| translate(Hop::Up, StackForm::Stack, stacks, editor))?;
+    let stack = editor.span(|editor| translate(Direction::Up, StackForm::Stack, stacks, editor))?;
     editor.check(&stack, whole_stack)
 }
 
@@ -122,7 +123,7 @@ fn required_down(
         SHAPES_773.patch(
             input,
             STACK_COMPONENTS_LEVEL,
-            &mut Splice::new(Hop::Down, core),
+            &mut Splice::new(Direction::Down, core),
         )?;
         core.settled()
     })
@@ -136,14 +137,14 @@ enum Special {
 }
 
 fn translate(
-    hop: Hop,
+    hop: Direction,
     form: StackForm,
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     let shapes = match hop {
-        Hop::Down => &SHAPES_773,
-        Hop::Up => &SHAPES_772,
+        Direction::Down => &SHAPES_773,
+        Direction::Up => &SHAPES_772,
     };
     let mut rest = editor.rest();
     let mut core = StackSplice::new(stacks, &[], editor, rest);
@@ -189,11 +190,11 @@ fn type_id(compound: &NbtCompound, keys: &[&str]) -> Option<i32> {
 
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
-    hop: Hop,
+    hop: Direction,
 }
 
 impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
-    fn new(hop: Hop, core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
+    fn new(hop: Direction, core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
         Self { core, hop }
     }
 
@@ -393,7 +394,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         };
         let components = &self.core.remaps().data_component_type;
         let Some(target) = components.get(source) else {
-            if self.hop == Hop::Up {
+            if self.hop == Direction::Up {
                 return Err(self.core.fail(TranslateError::MissingMapping {
                     domain: components.domain(),
                     id: source,
@@ -419,12 +420,14 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         level: u32,
     ) -> Result<(), ShapeError> {
         match (special(component), self.hop) {
-            (Some(Special::TypedData(keys)), Hop::Down) => self.typed_down(keys, input, level),
-            (Some(Special::TypedData(keys)), Hop::Up) => self.typed_up(keys, input, level),
-            (Some(Special::Bees), Hop::Down) => self.bees_down(input, level),
-            (Some(Special::Bees), Hop::Up) => self.bees_up(input, level),
-            (Some(Special::Profile), Hop::Down) => self.profile_down(input, level),
-            (Some(Special::Profile), Hop::Up) => self.profile_up(input, level),
+            (Some(Special::TypedData(keys)), Direction::Down) => {
+                self.typed_down(keys, input, level)
+            }
+            (Some(Special::TypedData(keys)), Direction::Up) => self.typed_up(keys, input, level),
+            (Some(Special::Bees), Direction::Down) => self.bees_down(input, level),
+            (Some(Special::Bees), Direction::Up) => self.bees_up(input, level),
+            (Some(Special::Profile), Direction::Down) => self.profile_down(input, level),
+            (Some(Special::Profile), Direction::Up) => self.profile_up(input, level),
             (None, _) => walk.value(root, input, level, self),
         }
     }
@@ -451,8 +454,8 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         match self.hop {
-            Hop::Down => self.core.text(token, |e, field| HOVERS.text(e, field)),
-            Hop::Up => Ok(()),
+            Direction::Down => self.core.text(token, |e, field| HOVERS.text(e, field)),
+            Direction::Up => Ok(()),
         }
     }
 }

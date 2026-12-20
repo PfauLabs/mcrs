@@ -11,6 +11,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::registry_ids::{v772 as older, v773 as newer};
 
 const BLOCK: &str = "minecraft:block";
@@ -27,16 +28,10 @@ pub(crate) static HOVERS: Hovers = Hovers {
     objects: ObjectContent::Literal,
 };
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Hop {
-    Down,
-    Up,
-}
-
-fn names(hop: Hop) -> KeyNames {
+fn names(hop: Direction) -> KeyNames {
     match hop {
-        Hop::Down => KeyNames(older::keys),
-        Hop::Up => KeyNames(newer::keys),
+        Direction::Down => KeyNames(older::keys),
+        Direction::Up => KeyNames(newer::keys),
     }
 }
 
@@ -45,13 +40,13 @@ pub(crate) struct Tables {
     pub(crate) output: ShapeTable<'static>,
 }
 
-pub(crate) fn tables(hop: Hop) -> Tables {
+pub(crate) fn tables(hop: Direction) -> Tables {
     match hop {
-        Hop::Down => Tables {
+        Direction::Down => Tables {
             input: SHAPES_773,
             output: SHAPES_772,
         },
-        Hop::Up => Tables {
+        Direction::Up => Tables {
             input: SHAPES_772,
             output: SHAPES_773,
         },
@@ -69,17 +64,17 @@ pub(crate) struct Walked {
     pub(crate) lost: u64,
 }
 
-pub(crate) fn debug_stick_node(hop: Hop, node: NodeId) -> bool {
+pub(crate) fn debug_stick_node(hop: Direction, node: NodeId) -> bool {
     let input = tables(hop).input;
     let component = match hop {
-        Hop::Down => newer::data_component_type::DEBUG_STICK_STATE,
-        Hop::Up => older::data_component_type::DEBUG_STICK_STATE,
+        Direction::Down => newer::data_component_type::DEBUG_STICK_STATE,
+        Direction::Up => older::data_component_type::DEBUG_STICK_STATE,
     };
     let root = input.component_root(ComponentType(component));
     matches!(root.and_then(|root| input.node(root)), Some(Shape::SavedNbt(inner)) if *inner == node)
 }
 
-pub(crate) fn debug_stick(hop: Hop, state: &mut NbtTag) -> Walked {
+pub(crate) fn debug_stick(hop: Direction, state: &mut NbtTag) -> Walked {
     let NbtTag::Compound(state) = state else {
         return Walked {
             changed: false,
@@ -94,15 +89,15 @@ pub(crate) fn debug_stick(hop: Hop, state: &mut NbtTag) -> Walked {
             .iter()
             .filter(|row| row.registry == BLOCK)
             .find_map(|row| match hop {
-                Hop::Down => (row.substitute == full).then_some(row.key),
-                Hop::Up => (row.key == full).then_some(row.substitute),
+                Direction::Down => (row.substitute == full).then_some(row.key),
+                Direction::Up => (row.key == full).then_some(row.substitute),
             });
         if let Some(rename) = rename {
             *key = rename.to_string();
             renamed = true;
             return true;
         }
-        hop == Hop::Up
+        hop == Direction::Up
             || !KEY_SUBSTITUTES
                 .iter()
                 .any(|row| row.registry == BLOCK && row.key == full)
@@ -116,7 +111,7 @@ pub(crate) fn debug_stick(hop: Hop, state: &mut NbtTag) -> Walked {
 
 pub(crate) fn walk(
     hovers: &Hovers,
-    hop: Hop,
+    hop: Direction,
     node: NodeId,
     tag: &mut NbtTag,
 ) -> Result<Walked, ShapeError> {
@@ -130,8 +125,8 @@ pub(crate) fn walk(
 
 fn hover_item(hovers: &Hovers, item: &mut NbtCompound) -> HoverItem {
     let mut stack = NbtTag::Compound(core::mem::replace(item, NbtCompound::new()));
-    let mut sink = Saved::new(hovers, Hop::Down, Recovery::Hover);
-    let walked = walk_stack(SHAPES_772, &mut stack, &names(Hop::Down), &mut sink);
+    let mut sink = Saved::new(hovers, Direction::Down, Recovery::Hover);
+    let walked = walk_stack(SHAPES_772, &mut stack, &names(Direction::Down), &mut sink);
     if let NbtTag::Compound(walked) = stack {
         *item = walked;
     }
@@ -143,14 +138,14 @@ fn hover_item(hovers: &Hovers, item: &mut NbtCompound) -> HoverItem {
 
 struct Saved<'h> {
     hovers: &'h Hovers,
-    hop: Hop,
+    hop: Direction,
     recovery: Recovery,
     changed: bool,
     lost: u64,
 }
 
 impl<'h> Saved<'h> {
-    fn new(hovers: &'h Hovers, hop: Hop, recovery: Recovery) -> Self {
+    fn new(hovers: &'h Hovers, hop: Direction, recovery: Recovery) -> Self {
         Self {
             hovers,
             hop,
@@ -167,7 +162,7 @@ impl<'h> Saved<'h> {
 
 impl SavedSink for Saved<'_> {
     fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
-        if self.hop == Hop::Down {
+        if self.hop == Direction::Down {
             let change = substitute_entry(table, name, &KEY_SUBSTITUTES, &SOURCE_ONLY_SOUNDS);
             self.changed |= change != EntryChange::Kept;
             return Ok(());
@@ -188,7 +183,7 @@ impl SavedSink for Saved<'_> {
     }
 
     fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {
-        if self.hop == Hop::Up {
+        if self.hop == Direction::Up {
             return Ok(());
         }
         let before = text.clone();
@@ -203,14 +198,14 @@ impl SavedSink for Saved<'_> {
         component: ComponentType,
         value: &mut NbtTag,
     ) -> Result<(), ShapeError> {
-        if self.hop == Hop::Down && component.0 == older::data_component_type::PROFILE {
+        if self.hop == Direction::Down && component.0 == older::data_component_type::PROFILE {
             let removed = skin_patch(value);
             self.lose(u64::from(removed));
             self.changed |= removed;
         }
         let debug_stick_state = match self.hop {
-            Hop::Down => older::data_component_type::DEBUG_STICK_STATE,
-            Hop::Up => newer::data_component_type::DEBUG_STICK_STATE,
+            Direction::Down => older::data_component_type::DEBUG_STICK_STATE,
+            Direction::Up => newer::data_component_type::DEBUG_STICK_STATE,
         };
         if component.0 == debug_stick_state {
             let walked = debug_stick(self.hop, value);

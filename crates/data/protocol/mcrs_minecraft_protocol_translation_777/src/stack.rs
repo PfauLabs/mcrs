@@ -20,6 +20,7 @@ use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack_wire::scan_wire;
+use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v778 as registry;
 
 use mcrs_minecraft_protocol_translation_core::Editor;
@@ -79,21 +80,21 @@ pub(crate) fn down(
 ) -> Result<(), TranslateError> {
     let mut probe = editor.rest();
     scan_wire(&SHAPES, &mut probe, &mut |_, _| {}, &mut |_| {}).map_err(TranslateError::from)?;
-    walk(Hop::Down, StackForm::Stack, stacks, editor)
+    walk(Direction::Down, StackForm::Stack, stacks, editor)
 }
 
 fn template_down(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    walk(Hop::Down, StackForm::Template, stacks, editor)
+    walk(Direction::Down, StackForm::Template, stacks, editor)
 }
 
 pub(crate) fn up(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    let stack = editor.span(|editor| walk(Hop::Up, StackForm::Stack, stacks, editor))?;
+    let stack = editor.span(|editor| walk(Direction::Up, StackForm::Stack, stacks, editor))?;
     editor.check(&stack, whole_stack)
 }
 
@@ -106,13 +107,13 @@ fn required(
         SHAPES.patch(
             input,
             STACK_COMPONENTS_LEVEL,
-            &mut Splice::new(Hop::Down, core),
+            &mut Splice::new(Direction::Down, core),
         )
     })
 }
 
 fn walk(
-    hop: Hop,
+    hop: Direction,
     form: StackForm,
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
@@ -135,31 +136,25 @@ fn whole_stack(bytes: &[u8]) -> Result<(), TranslateError> {
     }
 }
 
-const fn shapes(hop: Hop) -> &'static ShapeTable<'static> {
+const fn shapes(hop: Direction) -> &'static ShapeTable<'static> {
     match hop {
-        Hop::Down => &SHAPES,
-        Hop::Up => &SHAPES_777,
+        Direction::Down => &SHAPES,
+        Direction::Up => &SHAPES_777,
     }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Hop {
-    Down,
-    Up,
 }
 
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
-    hop: Hop,
+    hop: Direction,
     empty_sound: Option<u32>,
 }
 
 impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
-    fn new(hop: Hop, core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
+    fn new(hop: Direction, core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
         let sounds = &core.remaps().sound_event;
         let older = match hop {
-            Hop::Down => sounds.to(),
-            Hop::Up => sounds.from(),
+            Direction::Down => sounds.to(),
+            Direction::Up => sounds.from(),
         };
         Self {
             empty_sound: older.empty_sound(),
@@ -175,8 +170,8 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
 
     fn native(&self, component: ComponentType) -> Option<ComponentType> {
         match self.hop {
-            Hop::Down => Some(component),
-            Hop::Up => self
+            Direction::Down => Some(component),
+            Direction::Up => self
                 .core
                 .remaps()
                 .data_component_type
@@ -198,7 +193,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         };
         let at = *input;
         match self.hop {
-            Hop::Down => {
+            Direction::Down => {
                 let Some((split_lines, rest)) = fields.split_first() else {
                     return Err(self.core.fail(TranslateError::Internal));
                 };
@@ -214,7 +209,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                 self.core.remove(at, input)?;
                 walk.fields(rest, input, level, self)
             }
-            Hop::Up => {
+            Direction::Up => {
                 self.insert(at, &1u8)?;
                 walk.fields(fields, input, level, self)
             }
@@ -232,8 +227,8 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             return Err(self.core.fail(TranslateError::Internal));
         };
         let inner = match self.hop {
-            Hop::Down => level.saturating_add(1),
-            Hop::Up => level,
+            Direction::Down => level.saturating_add(1),
+            Direction::Up => level,
         };
         for field in *fields {
             match self.sound_field(walk, field) {
@@ -246,11 +241,11 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
 
     fn sound_field(&self, walk: WireCheck<'_>, field: &Field) -> Option<NodeId> {
         let node = match self.hop {
-            Hop::Down => match walk.node(field.shape) {
+            Direction::Down => match walk.node(field.shape) {
                 Some(Shape::Optional(item)) => *item,
                 _ => return None,
             },
-            Hop::Up => field.shape,
+            Direction::Up => field.shape,
         };
         match walk.node(node) {
             Some(Shape::EntryOrInline {
@@ -273,7 +268,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         };
         let at = *input;
         match self.hop {
-            Hop::Down => {
+            Direction::Down => {
                 let (present, rest) = at.split_first().ok_or(ShapeError::UnexpectedEnd)?;
                 *input = rest;
                 if *present == 0 {
@@ -282,7 +277,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                 }
                 self.core.remove(at, rest)?;
             }
-            Hop::Up => {
+            Direction::Up => {
                 let mut rest = at;
                 let raw = VarInt::decode(&mut rest).map_err(|_| ShapeError::Malformed)?;
                 if u32::try_from(raw.0).ok() == Some(holder) {
@@ -316,8 +311,8 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         let components = &self.core.remaps().data_component_type;
         let Some(target) = components.get(source) else {
             return match self.hop {
-                Hop::Down => Ok(Patch::Drop(raw)),
-                Hop::Up => Err(self.core.fail(TranslateError::MissingMapping {
+                Direction::Down => Ok(Patch::Drop(raw)),
+                Direction::Up => Err(self.core.fail(TranslateError::MissingMapping {
                     domain: components.domain(),
                     id: source,
                 })),
@@ -364,8 +359,8 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         match self.hop {
-            Hop::Down => self.core.text(token, |e, field| HOVERS.text(e, field)),
-            Hop::Up => Ok(()),
+            Direction::Down => self.core.text(token, |e, field| HOVERS.text(e, field)),
+            Direction::Up => Ok(()),
         }
     }
 }

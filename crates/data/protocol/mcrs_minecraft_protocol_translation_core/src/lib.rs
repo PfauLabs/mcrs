@@ -1,6 +1,7 @@
 extern crate alloc;
 
 mod data;
+mod direction;
 mod editor;
 mod facts;
 mod frame;
@@ -16,6 +17,7 @@ mod translate_error;
 pub use data::Fingerprint;
 pub use data::ids;
 pub use data::registry_ids;
+pub use direction::Direction;
 pub use editor::Collapsed;
 pub use editor::Editor;
 pub use editor::Edits;

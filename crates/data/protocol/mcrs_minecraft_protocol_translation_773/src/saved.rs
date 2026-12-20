@@ -14,6 +14,7 @@ use crate::body::{
     same_key, string, substitute_atlas,
 };
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::registry_ids::{v773 as older, v774 as newer};
 
 const SOUND_ID: &str = "sound_id";
@@ -29,27 +30,21 @@ pub(crate) static HOVERS: Hovers = Hovers {
     objects: ObjectContent::Keep,
 };
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Hop {
-    Down,
-    Up,
-}
-
 pub(crate) struct Walked {
     pub(crate) changed: bool,
     pub(crate) lost: u64,
 }
 
-pub(crate) const fn tables(hop: Hop) -> (ShapeTable<'static>, ShapeTable<'static>) {
+pub(crate) const fn tables(hop: Direction) -> (ShapeTable<'static>, ShapeTable<'static>) {
     match hop {
-        Hop::Down => (SHAPES_774, SHAPES_773),
-        Hop::Up => (SHAPES_773, SHAPES_774),
+        Direction::Down => (SHAPES_774, SHAPES_773),
+        Direction::Up => (SHAPES_773, SHAPES_774),
     }
 }
 
 pub(crate) fn walk(
     hovers: &Hovers,
-    hop: Hop,
+    hop: Direction,
     node: NodeId,
     root: NodeId,
     tag: &mut NbtTag,
@@ -59,7 +54,7 @@ pub(crate) fn walk(
         changed: false,
         lost: 0,
     };
-    if hop == Hop::Down {
+    if hop == Direction::Down {
         let mut proof = Proof::default();
         walk_saved(SHAPES_774, node, tag, &KeyNames(newer::keys), &mut proof)?;
         sink.lost = proof.lost;
@@ -196,7 +191,7 @@ pub(crate) fn compound_keys(hovers: &Hovers, compound: &mut NbtCompound) -> u64 
 fn lock_down(hovers: &Hovers, lock: &mut NbtTag) -> Option<u64> {
     let node = SHAPES_774.root_node(ITEM_PREDICATE_ROOT)?;
     let root = SHAPES_773.root_node(ITEM_PREDICATE_ROOT)?;
-    walk(hovers, Hop::Down, node, root, lock)
+    walk(hovers, Direction::Down, node, root, lock)
         .ok()
         .map(|walked| walked.lost)
 }
