@@ -50,6 +50,7 @@ pub use dispatch::Hop;
 pub use dispatch::PhaseHook;
 pub use dispatch::down;
 pub use dispatch::dropped;
+pub use dispatch::no_known_packs;
 pub use dispatch::up;
 pub use entity::add_entity;
 pub use entity::entity_type;

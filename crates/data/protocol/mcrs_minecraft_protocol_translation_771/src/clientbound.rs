@@ -1,7 +1,9 @@
 use mcrs_minecraft_protocol_clientbound::head;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks, award_stats_merged, map_sound};
+use mcrs_minecraft_protocol_translation_rules::{
+    Ctx, Handled, Stacks, award_stats_merged, map_sound,
+};
 
 use crate::particle;
 

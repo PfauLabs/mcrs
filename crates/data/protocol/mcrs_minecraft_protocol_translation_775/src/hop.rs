@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v775 as serverbound_v775;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v775::play_serverbound as upward;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
-    Handled, HookRow, Hooks, Hop, block_entity_data, dropped,
+    Handled, HookRow, Hooks, Hop, block_entity_data, dropped, no_known_packs,
 };
 
 use crate::body;
@@ -97,7 +97,7 @@ const UP: &[HookRow<()>] = &[
     HookRow::new(
         Phase::Configuration,
         serverbound_v775::configuration_serverbound::SELECT_KNOWN_PACKS,
-        serverbound::no_known_packs,
+        no_known_packs,
     ),
     HookRow::play(upward::SPECTATE_ENTITY, serverbound::spectate),
     HookRow::play(upward::CONTAINER_CLICK, serverbound::container_click_packet),

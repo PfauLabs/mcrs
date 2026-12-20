@@ -1,7 +1,6 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol_serverbound::action_id::{
     STAB_777, STAB_778, SWAP_ITEM_WITH_OFFHAND_777, SWAP_ITEM_WITH_OFFHAND_778,
 };
@@ -24,13 +23,6 @@ const UNSAFE_VALUES: [u16; 2] = [
 ];
 
 const PRESENT: u8 = 1;
-
-pub(crate) fn no_known_packs(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    known_packs(&mut c.session.edits, frame.body, &mut c.out).map(|()| Handled::Done)
-}
 
 pub(crate) fn player_action(
     c: &mut Ctx<'_, State>,
@@ -74,24 +66,6 @@ pub(crate) fn container_click_packet(
             |e| container_click(remaps, counters, e),
         )
         .map(|()| Handled::Done)
-}
-
-fn known_packs(
-    edits: &mut Edits,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    let mut input = body;
-    ServerboundSelectKnownPacks::decode(&mut input).map_err(|_| MALFORMED)?;
-    if !input.is_empty() {
-        return Err(MALFORMED);
-    }
-    out.edit(
-        edits,
-        serverbound_v778::configuration_serverbound::SELECT_KNOWN_PACKS,
-        &[],
-        |e| e.insert(&e.here(), &VarInt(0)),
-    )
 }
 
 fn swap_action(

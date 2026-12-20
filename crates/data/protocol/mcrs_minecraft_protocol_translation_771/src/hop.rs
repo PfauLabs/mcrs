@@ -6,7 +6,9 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as s
 use mcrs_minecraft_protocol_serverbound::packet_ids::v771::configuration_serverbound as older_configuration;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v771::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::Phase;
-use mcrs_minecraft_protocol_translation_rules::{Handled, HookRow, Hooks, Hop, block_entity_data};
+use mcrs_minecraft_protocol_translation_rules::{
+    Handled, HookRow, Hooks, Hop, block_entity_data, no_known_packs,
+};
 
 use crate::body;
 use crate::body::HOVERS;
@@ -69,7 +71,7 @@ const UP: &[HookRow<()>] = &[
     HookRow::new(
         Phase::Configuration,
         older_configuration::SELECT_KNOWN_PACKS,
-        serverbound::no_known_packs,
+        no_known_packs,
     ),
     HookRow::play(older::CONTAINER_CLICK, serverbound::container_click_packet),
     HookRow::play(older::SET_CREATIVE_MODE_SLOT, stack::creative_slot_packet),

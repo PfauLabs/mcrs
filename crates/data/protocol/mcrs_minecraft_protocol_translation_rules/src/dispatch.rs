@@ -1,6 +1,9 @@
+use mcrs_minecraft_protocol::Decode;
+use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol_translation_core::{
-    Frame, HopContext, Phase, Plan, Records, SessionState, TranslateError, drop_unmapped,
+    Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState, TranslateError, drop_unmapped,
 };
 
 use crate::item_packets::{item_packet, item_route};
@@ -19,6 +22,23 @@ pub struct Ctx<'c, S> {
 pub enum Handled {
     Done,
     Pass,
+}
+
+const MAX_KNOWN_PACKS: usize = 64;
+
+pub fn no_known_packs<S>(c: &mut Ctx<'_, S>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
+    let (session, out) = (&mut *c.session, &mut c.out);
+    let mut input = frame.body;
+    let answer = ServerboundSelectKnownPacks::decode(&mut input).map_err(|_| MALFORMED)?;
+    if !input.is_empty() || answer.known_packs.len() > MAX_KNOWN_PACKS {
+        return Err(MALFORMED);
+    }
+    out.edit(&mut session.edits, frame.id, &[], |e| {
+        let here = e.here();
+        e.insert(&here, &VarInt(0))
+    })?;
+    session.count_pruned(u64::try_from(answer.known_packs.len()).unwrap_or(u64::MAX));
+    Ok(Handled::Done)
 }
 
 pub(crate) type Hook<S> = fn(&mut Ctx<'_, S>, Frame<'_>) -> Result<Handled, TranslateError>;
