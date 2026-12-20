@@ -20,8 +20,7 @@ pub type Stage = fn(
     Records<'_>,
 ) -> Result<Translated, TranslateError>;
 
-pub type LevelEnd =
-    fn(&HopContext, &mut SessionState, &mut Records<'_>) -> Result<(), TranslateError>;
+pub type LevelEnd = fn(&HopContext, &mut Session, Records<'_>) -> Result<(), TranslateError>;
 
 #[derive(Clone, Copy, Debug)]
 pub struct HopRules {
@@ -125,22 +124,21 @@ pub fn session_down(
     records: &mut BytesMut,
 ) -> Result<Translated, TranslateError> {
     let Frame { id, body } = split_id(packet)?;
-    let state = &mut session.shared;
     if id == FACT_RECORD {
-        state.writer_facts.read(body)?;
+        session.shared.writer_facts.read(body)?;
         return Ok(Translated::Written);
     }
-    let phase = state.phase;
+    let phase = session.shared.phase;
     if id >= 0 {
-        let next = state.target_down.next(phase, id);
+        let next = session.shared.target_down.next(phase, id);
         let leaves = phase == Phase::Game && next == Phase::Configuration;
-        let login = state.target_down.is_login(phase, id);
+        let login = session.shared.target_down.is_login(phase, id);
         let player = login
             .then(|| i32::decode(&mut &*body).map_err(|_| MALFORMED))
             .transpose()?;
         let start = records.len();
         let ended = if leaves || login {
-            end_level(route, state, records)
+            end_level(route, session, records)
         } else {
             Ok(false)
         };
@@ -157,6 +155,7 @@ pub fn session_down(
                 return Err(error);
             }
         };
+        let state = &mut session.shared;
         state.phase = next;
         if leaves {
             state.leave_game();
@@ -195,24 +194,24 @@ pub fn session_down(
 
 fn end_level(
     route: &[HopRules],
-    state: &mut SessionState,
+    session: &mut Session,
     records: &mut BytesMut,
 ) -> Result<bool, TranslateError> {
     let Some(level_end) = route.last().and_then(|rules| rules.level_end) else {
         return Ok(false);
     };
-    let hops = core::mem::take(&mut state.hops);
-    let mut buffers = core::mem::take(&mut state.chain);
+    let hops = core::mem::take(&mut session.shared.hops);
+    let mut buffers = core::mem::take(&mut session.shared.chain);
     let [out, _] = &mut buffers;
     out.clear();
     let ended = hops
         .last()
         .ok_or(TranslateError::Internal)
-        .and_then(|hop| level_end(hop, state, &mut Records { buf: out }));
+        .and_then(|hop| level_end(hop, session, Records { buf: out }));
     let written = !out.is_empty();
     records.extend_from_slice(out);
-    state.hops = hops;
-    state.chain = buffers;
+    session.shared.hops = hops;
+    session.shared.chain = buffers;
     ended.map(|()| written)
 }
 

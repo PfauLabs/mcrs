@@ -5,6 +5,8 @@ use crate::chain::HopRules;
 use crate::session::Session;
 #[cfg(feature = "oldest-777")]
 use mcrs_minecraft_protocol::frame::Translated;
+#[cfg(feature = "oldest-772")]
+use mcrs_minecraft_protocol_translation_772 as hop772;
 #[cfg(feature = "oldest-773")]
 use mcrs_minecraft_protocol_translation_773 as hop773;
 #[cfg(feature = "oldest-774")]
@@ -169,32 +171,26 @@ fn down_773(
 
 #[cfg(feature = "oldest-772")]
 const RULES_772: HopRules = HopRules {
-    profile: mcrs_minecraft_protocol_translation_772::profile,
-    down: |hop, session, phase, frame, mut out| {
-        mcrs_minecraft_protocol_translation_772::down(
-            hop,
-            &mut session.shared,
-            phase,
-            frame,
-            &mut out,
-        )
+    profile: || EndpointProfile::of(hop772::HOP.protocol),
+    down: down_772,
+    session_down: down_772,
+    up: |hop, session, phase, frame, out| {
+        rules::up(&hop772::HOP, &mut session.v772(hop, out), phase, frame)
     },
-    session_down: |hop, session, phase, frame, mut out| {
-        let shared = &mut session.shared;
-        mcrs_minecraft_protocol_translation_772::session_down(hop, shared, phase, frame, &mut out)
-    },
-    up: |hop, session, phase, frame, mut out| {
-        mcrs_minecraft_protocol_translation_772::up(
-            hop,
-            &mut session.shared,
-            phase,
-            frame,
-            &mut out,
-        )
-    },
-    session_scope: mcrs_minecraft_protocol_translation_772::session_scope,
-    level_end: Some(mcrs_minecraft_protocol_translation_772::level_end),
+    session_scope: |phase, id| hop772::HOP.is_session(phase, id),
+    level_end: Some(|hop, session, out| hop772::level_end(&mut session.v772(hop, out))),
 };
+
+#[cfg(feature = "oldest-772")]
+fn down_772(
+    hop: &HopContext,
+    session: &mut Session,
+    phase: Phase,
+    frame: Frame<'_>,
+    out: Records<'_>,
+) -> Result<Translated, TranslateError> {
+    rules::down(&hop772::HOP, &mut session.v772(hop, out), phase, frame)
+}
 
 impl Hop {
     #[must_use]

@@ -1,9 +1,8 @@
-use mcrs_minecraft_protocol_translation_772::down;
 use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v772::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_serverbound as newer;
-use mcrs_minecraft_protocol_translation_core::{Counters, Frame, Phase, Records};
+use mcrs_minecraft_protocol_translation_core::{Counters, Frame, Phase};
 use mcrs_minecraft_snbt::parse_tag;
 use mcrs_test_alloc::allocations;
 
@@ -262,17 +261,16 @@ fn a_warm_stack_with_no_saved_nbt_translates_without_allocating() {
     let mut buf = Vec::new();
     let mut run = |buf: &mut Vec<u8>| {
         buf.clear();
-        down(
-            &session.hop,
-            &mut session.state,
-            Phase::Game,
-            Frame {
-                id: source::CONTAINER_SET_SLOT,
-                body: &body,
-            },
-            &mut Records { buf },
-        )
-        .unwrap();
+        session
+            .translate_down(
+                Phase::Game,
+                Frame {
+                    id: source::CONTAINER_SET_SLOT,
+                    body: &body,
+                },
+                buf,
+            )
+            .unwrap();
     };
     run(&mut buf);
     run(&mut buf);

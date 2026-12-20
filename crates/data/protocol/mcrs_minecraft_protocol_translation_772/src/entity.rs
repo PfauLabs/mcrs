@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol_layout::{
 };
 use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, HopContext, MALFORMED, NpcValue, Records, SessionState, TranslateError,
+    Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{entity_type, entity_value};
@@ -21,6 +21,7 @@ use crate::particle::particle;
 use crate::profile;
 use crate::saved::HOVERS;
 use crate::stack;
+use crate::state::NpcValue;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773::data_component_type::PROFILE;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773::entity_type as newer;
 
@@ -205,12 +206,12 @@ fn parrot(value: i32) -> Result<NbtCompound, TranslateError> {
 pub(crate) fn entity_data(
     hop: &HopContext,
     session: &mut SessionState,
+    npc: bool,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<NpcData, TranslateError> {
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let npc = session.npcs.get(entity).is_some();
     let kind = match entity_type(hop, session, entity, newer::PLAYER)? {
         Some(newer::MANNEQUIN) if !npc => None,
         kind => kind,

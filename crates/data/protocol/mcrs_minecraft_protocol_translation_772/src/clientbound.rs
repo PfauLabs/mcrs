@@ -3,19 +3,19 @@ use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_field::LpVec3;
 
 use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, HopContext, MALFORMED, PlayerRotation, Records, SessionState, TranslateError,
+    Editor, Frame, MALFORMED, Records, SessionState, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::Stacks;
+use mcrs_minecraft_protocol_translation_rules::award_stats_round_trip;
 use mcrs_minecraft_protocol_translation_rules::command_tree;
 use mcrs_minecraft_protocol_translation_rules::map_sound;
-use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket, award_stats_round_trip};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
 
 use crate::entity::velocity;
 use crate::npc::TEAM;
 use crate::particle;
 use crate::saved::HOVERS;
+use crate::state::{PlayerRotation, State};
 
 const TEAM_ADD: u8 = 0;
 const TEAM_CHANGE: u8 = 2;
@@ -29,82 +29,142 @@ const TELEPORT_MOTION: usize = 48;
 const RELATIVE_YAW: i32 = 0x8;
 const RELATIVE_PITCH: i32 = 0x10;
 
-pub(crate) fn down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
+pub(crate) fn sound(
+    c: &mut Ctx<'_, State>,
+    target: i32,
     body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    let down = &hop.down;
-    let written = match id {
-        source::SOUND | source::SOUND_ENTITY => {
-            let mapped = if id == source::SOUND {
-                target::SOUND
-            } else {
-                target::SOUND_ENTITY
-            };
-            out.edit(&mut session.edits, mapped, body, |e| {
-                map_sound(e, &down.sound_event)
-            })
-        }
-        source::EXPLODE => {
-            let mut stacks = Stacks::new(
-                &hop.down,
-                &session.writer_facts.get().holder_ids,
-                &mut session.counters.degraded,
-            );
-            out.edit(&mut session.edits, target::EXPLODE, body, |e| {
-                explosion(&mut stacks, e)
-            })
-        }
-        source::AWARD_STATS => award_stats_round_trip(hop, session, target::AWARD_STATS, body, out),
-        source::COMMANDS => command_tree(hop, session, target::COMMANDS, body, out),
-        source::SET_PLAYER_TEAM => {
-            if team_name(body)? == TEAM {
-                session.count_drop();
-                return Ok(true);
-            }
-            let mut degraded = 0u64;
-            out.edit(&mut session.edits, target::SET_PLAYER_TEAM, body, |e| {
-                degraded = team(e)?;
-                Ok(())
-            })?;
-            session.count_degraded(degraded);
+) -> Result<Handled, TranslateError> {
+    let sounds = &c.hop.down.sound_event;
+    c.out
+        .edit(&mut c.session.edits, target, body, |e| map_sound(e, sounds))?;
+    Ok(Handled::Done)
+}
+
+pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
+    let session = &mut *c.session;
+    let mut stacks = Stacks::new(
+        &c.hop.down,
+        &session.writer_facts.get().holder_ids,
+        &mut session.counters.degraded,
+    );
+    c.out
+        .edit(&mut session.edits, target::EXPLODE, frame.body, |e| {
+            explosion(&mut stacks, e)
+        })?;
+    Ok(Handled::Done)
+}
+
+pub(crate) fn award_stats(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    award_stats_round_trip(
+        c.hop,
+        c.session,
+        target::AWARD_STATS,
+        frame.body,
+        &mut c.out,
+    )
+    .map(|()| Handled::Done)
+}
+
+pub(crate) fn commands(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    command_tree(c.hop, c.session, target::COMMANDS, frame.body, &mut c.out).map(|()| Handled::Done)
+}
+
+pub(crate) fn player_team(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let session = &mut *c.session;
+    if team_name(frame.body)? == TEAM {
+        session.count_drop();
+        return Ok(Handled::Done);
+    }
+    let mut degraded = 0u64;
+    c.out.edit(
+        &mut session.edits,
+        target::SET_PLAYER_TEAM,
+        frame.body,
+        |e| {
+            degraded = team(e)?;
             Ok(())
-        }
-        source::LEVEL_PARTICLES => {
-            let mut stacks = Stacks::new(
-                &hop.down,
-                &session.writer_facts.get().holder_ids,
-                &mut session.counters.degraded,
-            );
-            particle::level_particles(&mut stacks, &mut session.edits, body, out)
-        }
-        source::PLAYER_POSITION => {
-            player_position(&mut session.player_rotation, body)?;
-            return Ok(false);
-        }
-        source::PLAYER_ROTATION => player_rotation(session, body, out),
-        source::SET_DEFAULT_SPAWN_POSITION => {
-            out.edit(
-                &mut session.edits,
-                target::SET_DEFAULT_SPAWN_POSITION,
-                body,
-                |e| {
-                    let dimension = e.read::<&str>()?;
-                    e.remove(&dimension)?;
-                    e.read::<i64>()?;
-                    e.read::<f32>()?;
-                    let pitch = e.read::<f32>()?;
-                    e.remove(&pitch)
-                },
-            )?;
-            session.count_degraded(1);
-            Ok(())
-        }
-        source::SET_ENTITY_MOTION => {
-            out.edit(&mut session.edits, target::SET_ENTITY_MOTION, body, |e| {
+        },
+    )?;
+    session.count_degraded(degraded);
+    Ok(Handled::Done)
+}
+
+pub(crate) fn level_particles_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let session = &mut *c.session;
+    let mut stacks = Stacks::new(
+        &c.hop.down,
+        &session.writer_facts.get().holder_ids,
+        &mut session.counters.degraded,
+    );
+    particle::level_particles(&mut stacks, &mut session.edits, frame.body, &mut c.out)?;
+    Ok(Handled::Done)
+}
+
+pub(crate) fn player_position_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    player_position(&mut c.state.player_rotation, frame.body)?;
+    Ok(Handled::Pass)
+}
+
+pub(crate) fn player_rotation_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    player_rotation(
+        c.session,
+        &mut c.state.player_rotation,
+        frame.body,
+        &mut c.out,
+    )?;
+    Ok(Handled::Done)
+}
+
+pub(crate) fn default_spawn_position(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let session = &mut *c.session;
+    c.out.edit(
+        &mut session.edits,
+        target::SET_DEFAULT_SPAWN_POSITION,
+        frame.body,
+        |e| {
+            let dimension = e.read::<&str>()?;
+            e.remove(&dimension)?;
+            e.read::<i64>()?;
+            e.read::<f32>()?;
+            let pitch = e.read::<f32>()?;
+            e.remove(&pitch)
+        },
+    )?;
+    session.count_degraded(1);
+    Ok(Handled::Done)
+}
+
+pub(crate) fn entity_motion(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    c.out
+        .edit(
+            &mut c.session.edits,
+            target::SET_ENTITY_MOTION,
+            frame.body,
+            |e| {
                 e.read::<VarInt>()?;
                 let motion = e.read::<LpVec3>()?;
                 e.replace(&motion, &velocity(*motion.value()))?;
@@ -113,56 +173,9 @@ pub(crate) fn down(
                 } else {
                     Err(MALFORMED)
                 }
-            })
-        }
-        _ => {
-            let Some((target, layout)) = text_packet(id) else {
-                return Ok(false);
-            };
-            let Some(degraded) = HOVERS.rewrite(out, &mut session.edits, target, layout, body)?
-            else {
-                return Ok(false);
-            };
-            session.count_degraded(degraded);
-            Ok(())
-        }
-    };
-    written.map(|()| true)
-}
-
-fn text_packet(id: i32) -> Option<(i32, TextPacket)> {
-    let packet = match id {
-        source::SYSTEM_CHAT => (target::SYSTEM_CHAT, TextPacket::Text),
-        source::SET_ACTION_BAR_TEXT => (target::SET_ACTION_BAR_TEXT, TextPacket::Text),
-        source::SET_TITLE_TEXT => (target::SET_TITLE_TEXT, TextPacket::Text),
-        source::SET_SUBTITLE_TEXT => (target::SET_SUBTITLE_TEXT, TextPacket::Text),
-        source::DISCONNECT => (target::DISCONNECT, TextPacket::Text),
-        source::TAB_LIST => (target::TAB_LIST, TextPacket::TabList),
-        source::PLAYER_COMBAT_KILL => (target::PLAYER_COMBAT_KILL, TextPacket::CombatKill),
-        source::OPEN_SCREEN => (target::OPEN_SCREEN, TextPacket::OpenScreen),
-        source::DISGUISED_CHAT => (target::DISGUISED_CHAT, TextPacket::DisguisedChat),
-        source::PLAYER_INFO_UPDATE => (target::PLAYER_INFO_UPDATE, TextPacket::PlayerInfoUpdate),
-        source::COMMAND_SUGGESTIONS => {
-            (target::COMMAND_SUGGESTIONS, TextPacket::CommandSuggestions)
-        }
-        source::SERVER_LINKS => (target::SERVER_LINKS, TextPacket::ServerLinks),
-        source::MAP_ITEM_DATA => (target::MAP_ITEM_DATA, TextPacket::MapItemData),
-        source::SHOW_DIALOG => (target::SHOW_DIALOG, TextPacket::DialogHolder),
-        source::BOSS_EVENT => (target::BOSS_EVENT, TextPacket::BossEvent),
-        source::SET_OBJECTIVE => (target::SET_OBJECTIVE, TextPacket::Objective),
-        source::SET_SCORE => (target::SET_SCORE, TextPacket::Score),
-        source::SERVER_DATA => (target::SERVER_DATA, TextPacket::Text),
-        source::RESOURCE_PACK_PUSH => (target::RESOURCE_PACK_PUSH, TextPacket::ResourcePackPush),
-        source::TEST_INSTANCE_BLOCK_STATUS => {
-            (target::TEST_INSTANCE_BLOCK_STATUS, TextPacket::Text)
-        }
-        source::PLAYER_CHAT => (
-            target::PLAYER_CHAT,
-            TextPacket::PlayerChat(FilterMask::Words),
-        ),
-        _ => return None,
-    };
-    Some(packet)
+            },
+        )
+        .map(|()| Handled::Done)
 }
 
 fn team_name(body: &[u8]) -> Result<&str, TranslateError> {
@@ -234,6 +247,7 @@ fn turned(kept: f32, value: f32, relatives: i32, flag: i32) -> f32 {
 
 fn player_rotation(
     session: &mut SessionState,
+    rotation: &mut PlayerRotation,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
@@ -245,7 +259,6 @@ fn player_rotation(
     if !input.is_empty() {
         return Err(MALFORMED);
     }
-    let rotation = &mut session.player_rotation;
     let yaw_flag = if yaw_relative { RELATIVE_YAW } else { 0 };
     let pitch_flag = if pitch_relative { RELATIVE_PITCH } else { 0 };
     let relatives = yaw_flag | pitch_flag;

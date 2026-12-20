@@ -8,17 +8,16 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 
 use mcrs_minecraft_protocol_translation_core::TranslateError;
+use mcrs_minecraft_protocol_translation_core::ids::v772;
 use mcrs_minecraft_protocol_translation_core::ids::v772::configuration_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::ids::v773::configuration_clientbound as source;
-use mcrs_minecraft_protocol_translation_core::ids::{v772, v773};
 use mcrs_minecraft_protocol_translation_core::{Domain, HopContext, Registry};
-use mcrs_minecraft_protocol_translation_core::{MALFORMED, Records, SessionState};
-use mcrs_minecraft_protocol_translation_rules::TextPacket;
+use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, Records, SessionState};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
 
 use crate::body;
 use crate::enchantment;
-use crate::saved::HOVERS;
+use crate::state::State;
 
 const ENCHANTMENT: &str = "minecraft:enchantment";
 const TYPE: &str = "type";
@@ -40,61 +39,45 @@ const DECLINE_LABEL: &str = "Decline";
 pub(crate) const ACCEPT: &str = "mcrs:code_of_conduct/accept";
 pub(crate) const DECLINE: &str = "mcrs:code_of_conduct/decline";
 
-pub(crate) fn down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    match id {
-        source::REGISTRY_DATA => {
-            registry_data(hop, session, body, out)?;
-            return Ok(true);
-        }
-        source::UPDATE_TAGS => {
-            tags(hop, session, target::UPDATE_TAGS, body, out)?;
-            return Ok(true);
-        }
-        source::CODE_OF_CONDUCT => {
-            code_of_conduct(session, body, out)?;
-            return Ok(true);
-        }
-        _ => {}
-    }
-    let Some((target, layout)) = text_packet(id) else {
-        return Ok(false);
-    };
-    let Some(degraded) = HOVERS.rewrite(out, &mut session.edits, target, layout, body)? else {
-        return Ok(false);
-    };
-    session.count_degraded(degraded);
-    Ok(true)
+pub(crate) fn play_update_tags(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    tags(
+        c.hop,
+        c.session,
+        v772::play_clientbound::UPDATE_TAGS,
+        frame.body,
+        &mut c.out,
+    )?;
+    Ok(Handled::Done)
 }
 
-fn text_packet(id: i32) -> Option<(i32, TextPacket)> {
-    let packet = match id {
-        source::DISCONNECT => (target::DISCONNECT, TextPacket::Text),
-        source::SERVER_LINKS => (target::SERVER_LINKS, TextPacket::ServerLinks),
-        source::SHOW_DIALOG => (target::SHOW_DIALOG, TextPacket::Dialog),
-        source::RESOURCE_PACK_PUSH => (target::RESOURCE_PACK_PUSH, TextPacket::ResourcePackPush),
-        _ => return None,
-    };
-    Some(packet)
+pub(crate) fn update_tags(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    tags(
+        c.hop,
+        c.session,
+        target::UPDATE_TAGS,
+        frame.body,
+        &mut c.out,
+    )?;
+    Ok(Handled::Done)
 }
 
-pub(crate) fn play_down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    if id != v773::play_clientbound::UPDATE_TAGS {
-        return Ok(false);
-    }
-    tags(hop, session, v772::play_clientbound::UPDATE_TAGS, body, out)?;
-    Ok(true)
+pub(crate) fn registry(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    registry_data(c.hop, c.session, frame.body, &mut c.out)?;
+    Ok(Handled::Done)
+}
+
+pub(crate) fn conduct(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
+    code_of_conduct(c.session, frame.body, &mut c.out)?;
+    Ok(Handled::Done)
 }
 
 fn registry_data(

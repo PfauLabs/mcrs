@@ -11,9 +11,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire_below, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_core::ids::v772::play_serverbound as older_serverbound;
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_serverbound as newer_serverbound;
-use mcrs_minecraft_protocol_translation_core::{Editor, Malformed, Part, TranslateError};
+use mcrs_minecraft_protocol_translation_core::{Editor, Frame, Malformed, Part, TranslateError};
 use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::slot_display_774;
@@ -24,9 +23,11 @@ use mcrs_minecraft_protocol_translation_rules::{
 use mcrs_minecraft_protocol_translation_rules::{
     CreativeTarget, creative_slot, item_packet, item_route,
 };
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 
 use crate::profile;
 use crate::saved::{self, HOVERS};
+use crate::state::State;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as newer;
 
 const STACK_COMPONENTS_LEVEL: u32 = 2;
@@ -37,7 +38,7 @@ const FULL: bool = true;
 const PARTIAL: bool = false;
 const OCCUPANT_NBT_DEPTH: u32 = 2;
 
-pub static RULES_772: StackRules = StackRules {
+pub(crate) static RULES: StackRules = StackRules {
     stack: down,
     template: template_down,
     required: required_down,
@@ -64,36 +65,29 @@ pub(crate) fn item_packets(
         &mut session.counters.degraded,
     );
     let (edits, scratch) = (&mut session.edits, &mut session.scratch);
-    item_packet(&RULES_772, route, &mut stacks, edits, scratch, body, out).map(|()| true)
+    item_packet(&RULES, route, &mut stacks, edits, scratch, body, out).map(|()| true)
 }
 
-pub(crate) fn creative_mode_slot(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    if id != older_serverbound::SET_CREATIVE_MODE_SLOT {
-        return Ok(false);
-    }
-    let mut stacks = Stacks::new(&hop.up, &[], &mut session.counters.pruned);
-    let edits = &mut session.edits;
-    let scratch = &mut session.scratch;
+pub(crate) fn creative_slot_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let session = &mut *c.session;
+    let mut stacks = Stacks::new(&c.hop.up, &[], &mut session.counters.pruned);
     let target = newer_serverbound::SET_CREATIVE_MODE_SLOT;
     creative_slot(
         &mut stacks,
-        edits,
-        scratch,
+        &mut session.edits,
+        &mut session.scratch,
         CreativeTarget {
             packet: target,
             shapes: &SHAPES_773,
         },
-        body,
-        out,
+        frame.body,
+        &mut c.out,
         up,
     )?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {

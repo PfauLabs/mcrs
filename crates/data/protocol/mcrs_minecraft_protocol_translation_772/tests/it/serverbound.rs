@@ -1,6 +1,5 @@
-use mcrs_minecraft_protocol_translation_772::up;
 use mcrs_minecraft_protocol_translation_core::ids::{v772, v773};
-use mcrs_minecraft_protocol_translation_core::{Frame, Phase, Records};
+use mcrs_minecraft_protocol_translation_core::{Frame, Phase};
 
 use crate::harness::{Session, counted, encoded, id, var_int};
 
@@ -43,15 +42,13 @@ fn a_click_on_the_rules_dialog_answers_the_code_of_conduct() {
     );
     let body = click(DECLINE);
     let mut buf = Vec::new();
-    let declined = up(
-        &session.hop,
-        &mut session.state,
+    let declined = session.translate_up(
         Phase::Configuration,
         Frame {
             id: v772::configuration_serverbound::CUSTOM_CLICK_ACTION,
             body: &body,
         },
-        &mut Records { buf: &mut buf },
+        &mut buf,
     );
     assert!(declined.is_err());
 }

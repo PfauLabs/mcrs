@@ -2,77 +2,102 @@ use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_layout::{
     BLOCK_EVENT_HEAD, BLOCK_STATE_EVENTS, NON_AIR_COUNT_BYTES, POSITION_BYTES,
 };
-use mcrs_minecraft_protocol_translation_core::ids::{v772 as target, v773 as source};
+use mcrs_minecraft_protocol_translation_core::ids::v772 as target;
 use mcrs_minecraft_protocol_translation_core::{
-    Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
+    Edits, Frame, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_sections};
 use mcrs_minecraft_protocol_translation_rules::{
     block_entities, block_entity_data, block_entity_types, map_section_updates,
 };
 
 use crate::body;
+use crate::state::State;
 
 const SECTIONS: SectionCounts = SectionCounts {
     read: NON_AIR_COUNT_BYTES,
     kept: NON_AIR_COUNT_BYTES,
 };
 
-pub(crate) fn down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    match id {
-        source::play_clientbound::LEVEL_CHUNK_WITH_LIGHT => {
-            level_chunk(hop, session, body, out).map(|()| true)
-        }
-        source::play_clientbound::BLOCK_ENTITY_DATA => block_entity_data(
-            hop,
-            session,
-            target::play_clientbound::BLOCK_ENTITY_DATA,
-            body::keys,
-            body,
-            out,
+pub(crate) fn block_entity(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    block_entity_data(
+        c.hop,
+        c.session,
+        target::play_clientbound::BLOCK_ENTITY_DATA,
+        body::keys,
+        frame.body,
+        &mut c.out,
+    )
+    .map(|()| Handled::Done)
+}
+
+pub(crate) fn block_update(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let down = &c.hop.down;
+    c.out
+        .edit(
+            &mut c.session.edits,
+            target::play_clientbound::BLOCK_UPDATE,
+            frame.body,
+            |e| {
+                e.bytes(POSITION_BYTES)?;
+                e.map_var_int(&down.block_state).map(drop)
+            },
         )
-        .map(|()| true),
-        source::play_clientbound::BLOCK_UPDATE => out
-            .edit(
-                &mut session.edits,
-                target::play_clientbound::BLOCK_UPDATE,
-                body,
-                |e| {
-                    e.bytes(POSITION_BYTES)?;
-                    e.map_var_int(&hop.down.block_state).map(drop)
-                },
-            )
-            .map(|()| true),
-        source::play_clientbound::SECTION_BLOCKS_UPDATE => out
-            .edit(
-                &mut session.edits,
-                target::play_clientbound::SECTION_BLOCKS_UPDATE,
-                body,
-                |e| map_section_updates(e, &hop.down.block_state),
-            )
-            .map(|()| true),
-        source::play_clientbound::BLOCK_EVENT => out
-            .edit(
-                &mut session.edits,
-                target::play_clientbound::BLOCK_EVENT,
-                body,
-                |e| {
-                    e.bytes(BLOCK_EVENT_HEAD)?;
-                    e.map_var_int(&hop.down.block).map(drop)
-                },
-            )
-            .map(|()| true),
-        source::play_clientbound::LEVEL_EVENT => {
-            level_event(hop, &mut session.edits, body, out).map(|()| true)
-        }
-        _ => Ok(false),
-    }
+        .map(|()| Handled::Done)
+}
+
+pub(crate) fn section_blocks_update(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let down = &c.hop.down;
+    c.out
+        .edit(
+            &mut c.session.edits,
+            target::play_clientbound::SECTION_BLOCKS_UPDATE,
+            frame.body,
+            |e| map_section_updates(e, &down.block_state),
+        )
+        .map(|()| Handled::Done)
+}
+
+pub(crate) fn block_event(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let down = &c.hop.down;
+    c.out
+        .edit(
+            &mut c.session.edits,
+            target::play_clientbound::BLOCK_EVENT,
+            frame.body,
+            |e| {
+                e.bytes(BLOCK_EVENT_HEAD)?;
+                e.map_var_int(&down.block).map(drop)
+            },
+        )
+        .map(|()| Handled::Done)
+}
+
+pub(crate) fn level_event_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    level_event(c.hop, &mut c.session.edits, frame.body, &mut c.out).map(|()| Handled::Done)
+}
+
+pub(crate) fn level_chunk_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    level_chunk(c.hop, c.session, frame.body, &mut c.out).map(|()| Handled::Done)
 }
 
 fn level_chunk(
