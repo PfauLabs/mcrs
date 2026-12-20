@@ -63,8 +63,6 @@ const DOWN: &[HookRow<()>] = &[
     HookRow::play(source::AWARD_STATS, clientbound::award_stats),
     HookRow::play(source::SET_ENTITY_DATA, entity::entity_data),
     HookRow::play(source::LEVEL_PARTICLES, clientbound::level_particles),
-    HookRow::play(source::SOUND, clientbound::sound),
-    HookRow::play(source::SOUND_ENTITY, clientbound::sound_entity),
 ];
 
 const UP: &[HookRow<()>] = &[

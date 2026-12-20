@@ -2,7 +2,7 @@ use crate::stack::Stacks;
 use mcrs_minecraft_particle::{OptionsForm, skip_options};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, MALFORMED, Remap, TranslateError, sound_holder,
+    Editor, MALFORMED, Part, SoundHolder, TranslateError, sound_holder,
 };
 use mcrs_minecraft_protocol_translation_core::{Edits, Records};
 
@@ -79,7 +79,7 @@ pub fn map_level_particles(
     })
 }
 
-pub fn map_sound(e: &mut Editor<'_, '_>, remap: &Remap) -> Result<(), TranslateError> {
+pub fn map_sound(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     let holder = e.read::<VarInt>()?;
     if holder.value().0 == 0 {
         let length = e.length()?;
@@ -90,5 +90,19 @@ pub fn map_sound(e: &mut Editor<'_, '_>, remap: &Remap) -> Result<(), TranslateE
         return Ok(());
     }
     let id = u32::try_from(holder.value().0.wrapping_sub(1)).map_err(|_| MALFORMED)?;
-    e.replace(&holder, &sound_holder(remap, id)?)
+    let mapped = sound_holder(&stacks.remaps().sound_event, id)?;
+    let direct = replace_holder(e, &holder, mapped)?;
+    stacks.count(u64::from(direct));
+    Ok(())
+}
+
+pub(crate) fn replace_holder<'a>(
+    e: &mut Editor<'a, '_>,
+    holder: &Part<'a, VarInt>,
+    mapped: SoundHolder,
+) -> Result<bool, TranslateError> {
+    if mapped != SoundHolder::Id(holder.value().0) {
+        e.replace(holder, &mapped)?;
+    }
+    Ok(matches!(mapped, SoundHolder::Direct(_)))
 }

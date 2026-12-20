@@ -121,13 +121,13 @@ pub(crate) fn level_particles(
 }
 
 fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let down = stacks.remaps();
+    let _down = stacks.remaps();
     e.bytes(32)?;
     if *e.read::<u8>()?.value() != 0 {
         e.bytes(24)?;
     }
     particle::particle(stacks, e)?;
-    map_sound(e, &down.sound_event)?;
+    map_sound(stacks, e)?;
     let block_particles = e.read::<VarInt>()?.value().0;
     for _ in 0..block_particles {
         particle::particle(stacks, e)?;

@@ -8,6 +8,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Editor, MALFORMED, Remap, Remaps, SoundHolder, TranslateError, sound_holder,
 };
 
+use crate::particles::replace_holder;
 use crate::stack::{StackRules, Stacks};
 use crate::text::Hovers;
 
@@ -87,12 +88,8 @@ impl Leaves<'_, '_, '_, '_> {
             let target = remap.wire(id)?;
             SoundHolder::Id(target.checked_add(1).ok_or(TranslateError::Internal)?)
         };
-        if mapped != SoundHolder::Id(holder.value().0) {
-            e.replace(&holder, &mapped)?;
-        }
-        if matches!(mapped, SoundHolder::Direct(_)) {
-            *self.degraded = self.degraded.saturating_add(1);
-        }
+        let direct = replace_holder(e, &holder, mapped)?;
+        *self.degraded = self.degraded.saturating_add(u64::from(direct));
         Ok(Visited::Read)
     }
 }

@@ -1,8 +1,8 @@
-use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
+use mcrs_minecraft_protocol::{VarInt, VarLong};
 use mcrs_minecraft_protocol_clientbound::head;
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, Remap, TranslateError};
+use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::DownWalk;
 use mcrs_minecraft_protocol_translation_rules::command_tree;
 use mcrs_minecraft_protocol_translation_rules::map_sound;
@@ -19,7 +19,6 @@ const MILLISECONDS_PER_TICK: i64 = 50;
 const TICKS_PER_SECOND: i32 = 20;
 
 pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    let mut degraded = 0u64;
     let DownWalk {
         mut stacks,
         edits,
@@ -27,11 +26,9 @@ pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handle
         ..
     } = c.down_walk();
     out.edit(edits, target::EXPLODE, frame.body, |e| {
-        degraded = explosion(&mut stacks, e)?;
-        Ok(())
-    })?;
-    c.session.count_degraded(degraded);
-    Ok(Handled::Done)
+        explosion(&mut stacks, e)
+    })
+    .map(|()| Handled::Done)
 }
 
 pub(crate) fn award_stats(
@@ -135,15 +132,6 @@ pub(crate) fn border_warning_delay(
     Ok(Handled::Done)
 }
 
-fn direct_sound(remap: &Remap, body: &[u8]) -> Result<u64, TranslateError> {
-    let mut input = body;
-    let holder = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let Some(id) = holder.checked_sub(1).and_then(|id| u32::try_from(id).ok()) else {
-        return Ok(0);
-    };
-    Ok(u64::from(remap.get(id).is_none()))
-}
-
 fn lerp_time(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     let time = e.read::<VarLong>()?;
     let milliseconds = time.value().0.saturating_mul(MILLISECONDS_PER_TICK);
@@ -161,15 +149,14 @@ fn warning_time(e: &mut Editor<'_, '_>) -> Result<bool, TranslateError> {
     Ok(ticks.checked_rem_euclid(TICKS_PER_SECOND) != Some(0))
 }
 
-fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
-    let down = stacks.remaps();
+fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    let _down = stacks.remaps();
     e.bytes(head::EXPLOSION_HEAD_BYTES)?;
     if *e.read::<u8>()?.value() != 0 {
         e.bytes(head::KNOCKBACK_BYTES)?;
     }
     map_particle(stacks, e, stack::down)?;
-    let degraded = direct_sound(&down.sound_event, e.rest())?;
-    map_sound(e, &down.sound_event)?;
+    map_sound(stacks, e)?;
     let block_particles = e.read::<VarInt>()?.value().0;
     for _ in 0..block_particles {
         map_particle(stacks, e, stack::down)?;
@@ -179,5 +166,5 @@ fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<u64, Tra
     if !e.rest().is_empty() {
         return Err(MALFORMED);
     }
-    Ok(degraded)
+    Ok(())
 }

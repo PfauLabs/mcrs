@@ -148,7 +148,7 @@ fn team_name(body: &[u8]) -> Result<&str, TranslateError> {
 }
 
 fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let down = stacks.remaps();
+    let _down = stacks.remaps();
     e.bytes(head::EXPLOSION_CENTER_BYTES)?;
     let size = e.bytes(head::EXPLOSION_SIZE_BYTES)?;
     e.remove(&size)?;
@@ -156,7 +156,7 @@ fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), Tran
         e.bytes(head::KNOCKBACK_BYTES)?;
     }
     entity::particle(stacks, e)?;
-    map_sound(e, &down.sound_event)?;
+    map_sound(stacks, e)?;
     let list = e.span(|e| {
         let listed = e.read::<VarInt>()?.value().0;
         let rest = e.rest().len();

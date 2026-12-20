@@ -243,13 +243,13 @@ pub(crate) fn low_disk_space(
 }
 
 fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let down = stacks.remaps();
+    let _down = stacks.remaps();
     e.bytes(head::EXPLOSION_HEAD_BYTES)?;
     if *e.read::<u8>()?.value() != 0 {
         e.bytes(head::KNOCKBACK_BYTES)?;
     }
     map_particle(stacks, e, stack::template_down)?;
-    map_sound(e, &down.sound_event)?;
+    map_sound(stacks, e)?;
     let block_particles = e.read::<VarInt>()?.value().0;
     for _ in 0..block_particles {
         map_particle(stacks, e, stack::template_down)?;

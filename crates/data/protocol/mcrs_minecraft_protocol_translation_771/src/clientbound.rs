@@ -22,13 +22,13 @@ pub(crate) fn explode(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled, 
 }
 
 fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let down = stacks.remaps();
+    let _down = stacks.remaps();
     e.bytes(head::EXPLOSION_CENTER_BYTES)?;
     if *e.read::<u8>()?.value() != 0 {
         e.bytes(head::KNOCKBACK_BYTES)?;
     }
     map_particle(stacks, e, stack::down)?;
-    map_sound(e, &down.sound_event)?;
+    map_sound(stacks, e)?;
     if !e.rest().is_empty() {
         return Err(MALFORMED);
     }
@@ -71,22 +71,4 @@ pub(crate) fn award_stats(
         Some,
     )
     .map(|()| Handled::Done)
-}
-
-pub(crate) fn sound(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    sound_packet(c, target::SOUND, frame.body)
-}
-
-pub(crate) fn sound_entity(
-    c: &mut Ctx<'_, ()>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    sound_packet(c, target::SOUND_ENTITY, frame.body)
-}
-
-fn sound_packet(c: &mut Ctx<'_, ()>, id: i32, body: &[u8]) -> Result<Handled, TranslateError> {
-    let sounds = &c.hop.down.sound_event;
-    c.out
-        .edit(&mut c.session.edits, id, body, |e| map_sound(e, sounds))
-        .map(|()| Handled::Done)
 }
