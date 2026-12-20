@@ -28,7 +28,6 @@ use tracing::error;
 
 use crate::carried_attributes::CarriedAttributes;
 use crate::op_level::AnnouncedOpLevel;
-use mcrs_minecraft_damage::max_health;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_columns::SaveRequest;
@@ -269,30 +268,23 @@ fn apply_attributes<F: PersistedForm<AttributeInstances>>(
 
 fn apply_health(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
     let saved: SavedHealth = decode(HEALTH_KEY, tag)?;
-    let max_health = match world.get::<Attributes>(player) {
-        Some(attributes) => max_health(attributes.instances()),
-        None => mcrs_minecraft_entity::attribute_bases(EntityType::Player)
-            .map_or(0.0, |bases| max_health(&AttributeInstances::new(bases))),
-    };
     if world.get_entity(player).is_err() {
         return Err(PersistedError::NoEntity(player));
     }
-    let current = world
-        .get::<Health>(player)
-        .map_or(max_health, |health| health.state().health);
-    let health = match saved.health {
-        Some(health) if health.is_finite() => health.max(0.0).min(max_health),
-        Some(_) => max_health,
-        None => current,
+    let attributes = world.get::<Attributes>(player);
+    let start = match (saved.health, world.get::<Health>(player)) {
+        (Some(health), _) => InitialHealth::saved_player(attributes, health),
+        (None, Some(current)) => InitialHealth::new(current.state().health),
+        (None, None) => InitialHealth::full_player(attributes),
     };
     spawn_health(
         world.commands().entity(player),
         InitialHealth {
-            health,
             absorption: saved.absorption,
             hurt_time: ticks(saved.hurt_time),
             death_time: ticks(saved.death_time),
             dying: DyingCause::Death,
+            ..start
         },
     );
     world.flush();

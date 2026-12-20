@@ -1,7 +1,5 @@
 use crate::hide_dead_players::hide_dead_players;
-use crate::respawn_players::{
-    HiddenForRespawn, player_max_health, respawn_players, show_respawned_players,
-};
+use crate::respawn_players::{HiddenForRespawn, respawn_players, show_respawned_players};
 use crate::send_health::send_health;
 use crate::send_kill::send_kill;
 use crate::signal_hits::signal_player_hits;
@@ -112,6 +110,6 @@ fn give_spawned_player_health(
     }
     spawn_health(
         commands.entity(player),
-        InitialHealth::new(player_max_health(attributes.get(player).ok())),
+        InitialHealth::full_player(attributes.get(player).ok()),
     );
 }

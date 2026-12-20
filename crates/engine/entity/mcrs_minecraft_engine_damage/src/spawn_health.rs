@@ -1,6 +1,9 @@
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::EntityWorldMut;
-use mcrs_minecraft_damage::{DyingState, HealthState, HitRecordState, HurtTimersState};
+use mcrs_minecraft_damage::{DyingState, HealthState, HitRecordState, HurtTimersState, max_health};
+use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use crate::health::{Dying, DyingCause, Health, HitRecord, HurtTimers};
 
@@ -23,6 +26,30 @@ impl InitialHealth {
             death_time: 0,
             dying: DyingCause::NoHealth,
         }
+    }
+
+    #[must_use]
+    pub fn full_player(attributes: Option<&Attributes>) -> Self {
+        Self::new(player_max_health(attributes))
+    }
+
+    #[must_use]
+    pub fn saved_player(attributes: Option<&Attributes>, saved: f32) -> Self {
+        let max = player_max_health(attributes);
+        if saved.is_finite() {
+            Self::new(saved.max(0.0).min(max))
+        } else {
+            Self::new(max)
+        }
+    }
+}
+
+#[must_use]
+pub fn player_max_health(attributes: Option<&Attributes>) -> f32 {
+    match attributes {
+        Some(attributes) => max_health(attributes.instances()),
+        None => mcrs_minecraft_entity::attribute_bases(EntityType::Player)
+            .map_or(0.0, |bases| max_health(&AttributeInstances::new(bases))),
     }
 }
 
