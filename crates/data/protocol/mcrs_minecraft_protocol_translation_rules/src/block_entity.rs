@@ -1,6 +1,7 @@
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_protocol_layout::{ENTRY_HEADER_BYTES, POSITION_BYTES};
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, HopContext, MALFORMED, Part, Records, Registry, Remap, SessionState,
     TranslateError,
@@ -8,8 +9,6 @@ use mcrs_minecraft_protocol_translation_core::{
 
 const BLOCK_ENTITY_TYPE: &str = "minecraft:block_entity_type";
 const END_TAG: u8 = 0;
-const POSITION_BYTES: usize = 8;
-const ENTRY_HEADER_BYTES: usize = 3;
 
 pub fn block_entity_types(hop: &HopContext) -> Result<Remap, TranslateError> {
     Registry::named(BLOCK_ENTITY_TYPE)

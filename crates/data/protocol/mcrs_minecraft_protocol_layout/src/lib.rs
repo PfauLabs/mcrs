@@ -1,5 +1,6 @@
 #![no_std]
 
+mod chunk_wire;
 mod command_argument;
 mod entity_data;
 mod layout;
@@ -12,6 +13,11 @@ mod layout_777;
 mod layout_778;
 mod particle;
 
+pub use chunk_wire::BLOCK_EVENT_HEAD;
+pub use chunk_wire::BLOCK_STATE_EVENTS;
+pub use chunk_wire::ENTRY_HEADER_BYTES;
+pub use chunk_wire::NON_AIR_COUNT_BYTES;
+pub use chunk_wire::POSITION_BYTES;
 pub use command_argument::ArgumentForm;
 pub use command_argument::ArgumentRow;
 pub use command_argument::ArgumentTable;

@@ -1,5 +1,6 @@
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_layout::{BLOCK_EVENT_HEAD, BLOCK_STATE_EVENTS, POSITION_BYTES};
 
 use mcrs_minecraft_protocol::{Decode, VarLong};
 use mcrs_voxel::{LocalPos, SectionPos};
@@ -18,13 +19,7 @@ use crate::block_entity;
 use crate::body;
 use crate::data::SOURCE_ONLY_ENTITY_BLOCKS;
 
-const POSITION_BYTES: usize = 8;
-
-const BLOCK_EVENT_HEAD: usize = 10;
-
 const SECTION_LOCAL_BITS: u32 = 12;
-
-const BLOCK_STATE_EVENTS: [i32; 2] = [2001, 3008];
 
 const SULFUR_SPIKE_LANDS: i32 = 1052;
 

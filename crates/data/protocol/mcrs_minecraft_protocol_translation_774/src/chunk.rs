@@ -2,6 +2,9 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_layout::{
+    BLOCK_EVENT_HEAD, BLOCK_STATE_EVENTS, ENTRY_HEADER_BYTES, NON_AIR_COUNT_BYTES, POSITION_BYTES,
+};
 
 use mcrs_minecraft_protocol_translation_core::ids::{v774 as target, v775 as source};
 use mcrs_minecraft_protocol_translation_core::{
@@ -12,12 +15,6 @@ use mcrs_minecraft_protocol_translation_rules::{SECTION_COUNTS_BYTES, map_sectio
 use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_sections};
 
 use crate::body;
-
-const POSITION_BYTES: usize = 8;
-const ENTRY_HEADER_BYTES: usize = 3;
-const BLOCK_EVENT_HEAD: usize = 10;
-const NON_AIR_COUNT_BYTES: usize = 2;
-const BLOCK_STATE_EVENTS: [i32; 2] = [2001, 3008];
 
 const SECTIONS: SectionCounts = SectionCounts {
     read: SECTION_COUNTS_BYTES,

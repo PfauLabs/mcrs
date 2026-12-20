@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_layout::POSITION_BYTES;
 
 use mcrs_minecraft_chunk::direct_bits;
 use mcrs_minecraft_chunk::section::{Blocks, SectionKind};
@@ -21,8 +22,6 @@ use crate::block_entity;
 const CELLS: usize = Blocks::ENTRY_COUNT;
 
 const BLOCK_ENTITY_HEADER_BYTES: usize = 3;
-
-const POSITION_BYTES: usize = 8;
 
 const WORD_BYTES: usize = 8;
 

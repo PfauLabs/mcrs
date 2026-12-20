@@ -1,12 +1,10 @@
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_layout::{ENTRY_HEADER_BYTES, POSITION_BYTES};
 use mcrs_minecraft_protocol_translation_core::ids::{v773 as target, v774 as source};
 use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::block_entity_counted;
 
 use crate::saved;
-
-const POSITION_BYTES: usize = 8;
-const ENTRY_HEADER_BYTES: usize = 3;
 
 pub(crate) fn down(
     _hop: &HopContext,

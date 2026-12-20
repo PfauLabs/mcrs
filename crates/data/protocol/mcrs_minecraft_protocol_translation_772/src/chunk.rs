@@ -1,4 +1,7 @@
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
+use mcrs_minecraft_protocol_layout::{
+    BLOCK_EVENT_HEAD, BLOCK_STATE_EVENTS, NON_AIR_COUNT_BYTES, POSITION_BYTES,
+};
 use mcrs_minecraft_protocol_translation_core::ids::{v772 as target, v773 as source};
 use mcrs_minecraft_protocol_translation_core::{
     Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
@@ -9,11 +12,6 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::body;
-
-const POSITION_BYTES: usize = 8;
-const BLOCK_EVENT_HEAD: usize = 10;
-const BLOCK_STATE_EVENTS: [i32; 2] = [2001, 3008];
-const NON_AIR_COUNT_BYTES: usize = 2;
 
 const SECTIONS: SectionCounts = SectionCounts {
     read: NON_AIR_COUNT_BYTES,

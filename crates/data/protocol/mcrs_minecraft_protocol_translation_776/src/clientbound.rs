@@ -1,5 +1,6 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_layout::{BLOCK_EVENT_HEAD, BLOCK_STATE_EVENTS};
 
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as source;
@@ -18,7 +19,6 @@ use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 const NO_GAME_MODE: u8 = 0xFF;
-const BLOCK_EVENT_HEAD: usize = 10;
 const CUSTOM_STAT: &str = "minecraft:custom_stat";
 const MAP_DECORATION_TYPE: &str = "minecraft:map_decoration_type";
 
@@ -28,7 +28,6 @@ const ANIMATE_OFF_HAND: u8 = 3;
 const WAX_EVENT: i32 = 3003;
 const WAX_COUNT: i32 = 4;
 const WAX_SPREAD: f32 = 0.35;
-const BLOCK_STATE_EVENTS: [i32; 2] = [2001, 3008];
 const DROPPED_EVENTS: [i32; 9] = [1053, 1054, 2014, 2015, 2016, 2017, 2018, 2019, 2020];
 
 struct Animation {
