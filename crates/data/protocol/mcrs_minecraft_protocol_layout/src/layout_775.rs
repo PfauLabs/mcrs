@@ -72,6 +72,8 @@ const TEAM: Layout = Layout::Record(&[
     Layout::Rest,
 ]);
 
+pub const ENTITY_DATA_776: EntityDataTable = ENTITY_DATA_775;
+
 pub static LAYOUTS_775: Layouts = Layouts {
     base: Some(&LAYOUTS_776),
     names: PACKET_NAMES_775,

@@ -8,22 +8,25 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_layout::{
-    ENTITY_DATA_775, IdValue, serializer_774 as newer_serializer,
+    ENTITY_DATA_775, IdValue, LEVEL_PARTICLES_HEAD_773, PARTICLES_773,
+    serializer_774 as newer_serializer,
 };
 use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
+    Editor, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::Stacks;
-use mcrs_minecraft_protocol_translation_rules::{entity_type, entity_value};
+use mcrs_minecraft_protocol_translation_rules::{
+    entity_type, entity_value, map_level_particles, map_particle_with, particle_options,
+};
 
-use crate::clientbound::particle;
 use crate::profile;
 use crate::saved::HOVERS;
 use crate::stack;
 use crate::state::NpcValue;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773::data_component_type::PROFILE;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773::entity_type as newer;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v773::particle_type as newer_particle;
 
 const UUID_BYTES: usize = 16;
 const POSITION: usize = 24;
@@ -375,4 +378,44 @@ fn mapped_value(
             IdValue::Particle => particle(stacks, e),
         },
     )
+}
+
+pub(crate) fn level_particles(
+    stacks: &mut Stacks<'_>,
+    edits: &mut Edits,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    map_level_particles(
+        stacks,
+        edits,
+        target::LEVEL_PARTICLES,
+        LEVEL_PARTICLES_HEAD_773,
+        body,
+        out,
+        particle,
+    )
+}
+
+pub(crate) fn particle(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    map_particle_with(stacks, e, options)
+}
+
+fn options(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>, id: u32) -> Result<(), TranslateError> {
+    match id {
+        newer_particle::DRAGON_BREATH
+        | newer_particle::FLASH
+        | newer_particle::EFFECT
+        | newer_particle::INSTANT_EFFECT => {
+            let options =
+                e.span(|e| particle_options(stacks, e, &PARTICLES_773, id, stack::down))?;
+            e.remove(&options)?;
+            stacks.count(1);
+            Ok(())
+        }
+        _ => particle_options(stacks, e, &PARTICLES_773, id, stack::down),
+    }
 }

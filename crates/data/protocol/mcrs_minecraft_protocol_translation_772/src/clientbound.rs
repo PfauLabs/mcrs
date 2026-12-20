@@ -1,23 +1,17 @@
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_field::LpVec3;
-use mcrs_minecraft_protocol_layout::{LEVEL_PARTICLES_HEAD_773, PARTICLES_773};
 
 use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v773::particle_type as newer;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, Frame, MALFORMED, Records, SessionState, TranslateError,
+    Editor, Frame, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::award_stats_round_trip;
 use mcrs_minecraft_protocol_translation_rules::command_tree;
 use mcrs_minecraft_protocol_translation_rules::map_sound;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
-use mcrs_minecraft_protocol_translation_rules::{
-    map_level_particles, map_particle_with, particle_options,
-};
 
-use crate::entity::velocity;
+use crate::entity::{self, velocity};
 use crate::npc::TEAM;
-use crate::stack;
 use crate::state::{PlayerRotation, State};
 
 const EXPLOSION_CENTER: usize = 24;
@@ -83,7 +77,7 @@ pub(crate) fn level_particles_packet(
         &session.writer_facts.get().holder_ids,
         &mut session.counters.degraded,
     );
-    level_particles(&mut stacks, &mut session.edits, frame.body, &mut c.out)?;
+    entity::level_particles(&mut stacks, &mut session.edits, frame.body, &mut c.out)?;
     Ok(Handled::Done)
 }
 
@@ -166,7 +160,7 @@ fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), Tran
     if *e.read::<u8>()?.value() != 0 {
         e.bytes(KNOCKBACK)?;
     }
-    particle(stacks, e)?;
+    entity::particle(stacks, e)?;
     map_sound(e, &down.sound_event)?;
     let list = e.span(|e| {
         let listed = e.read::<VarInt>()?.value().0;
@@ -229,41 +223,4 @@ fn player_rotation(
         session.count_degraded(1);
     }
     Ok(())
-}
-
-pub(crate) fn level_particles(
-    stacks: &mut Stacks<'_>,
-    edits: &mut Edits,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    map_level_particles(
-        stacks,
-        edits,
-        target::LEVEL_PARTICLES,
-        LEVEL_PARTICLES_HEAD_773,
-        body,
-        out,
-        particle,
-    )
-}
-
-pub(crate) fn particle(
-    stacks: &mut Stacks<'_>,
-    e: &mut Editor<'_, '_>,
-) -> Result<(), TranslateError> {
-    map_particle_with(stacks, e, options)
-}
-
-fn options(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>, id: u32) -> Result<(), TranslateError> {
-    match id {
-        newer::DRAGON_BREATH | newer::FLASH | newer::EFFECT | newer::INSTANT_EFFECT => {
-            let options =
-                e.span(|e| particle_options(stacks, e, &PARTICLES_773, id, stack::down))?;
-            e.remove(&options)?;
-            stacks.count(1);
-            Ok(())
-        }
-        _ => particle_options(stacks, e, &PARTICLES_773, id, stack::down),
-    }
 }

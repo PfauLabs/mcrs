@@ -1,6 +1,5 @@
 use mcrs_minecraft_item_shape::SHAPES_776;
 
-use crate::entity_data::EntityDataTable;
 use crate::layout::EMPTY;
 use crate::layout::I64;
 use crate::layout::Layout;
@@ -10,14 +9,11 @@ use crate::layout::PacketTable;
 use crate::layout::STRING;
 use crate::layout::TEXT;
 use crate::layout::UUID;
-use crate::layout_775::ENTITY_DATA_775;
 use crate::layout_778::CHAT_TYPE;
 use crate::layout_778::LAYOUTS_778;
 use crate::packet_names::PACKET_NAMES_776;
 
 pub const LEVEL_PARTICLES_HEAD_776: usize = 46;
-
-pub const ENTITY_DATA_776: EntityDataTable = ENTITY_DATA_775;
 
 const PLAYER_CHAT: Layout = Layout::Record(&[
     Layout::VarInt,
