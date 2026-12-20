@@ -784,6 +784,85 @@ registry id or rewrite a text. This work is the same in each hop.
 RFD 2, "One model at the boundary". A text row and a hook that only remaps an id are a second
 description of a packet. The layout already holds the position of each id and each text.
 
+## Amendment 14
+
+The maintainer decided on 2026-12-20 that a domain fact lives in the thematic crate of its domain.
+This amendment replaces point 1 of Amendment 1 in the part that puts the option forms of
+particles and the entity data serializer tables in the layout crate. It replaces points 3, 5 and
+7 of Amendment 1 and points 2, 3 and 5 of Amendment 4 in the same part. It replaces the place
+that Amendment 4 gives to the generated tables of particles and command arguments.
+
+### Problem
+
+The layout crate and the hops hold facts that belong to other domains. A particle option form, a
+serializer id list and a command argument form are not facts of a packet. The game uses them
+outside the translation. A hop also holds constants, id lists and field names that one thematic
+crate should hold. A second copy of a fact breaks the rule "One way to do one thing".
+
+### Determination
+
+1. **Thematic homes.** A domain fact is a constant, a table, an id list, a field name or a
+   formula. It lives in the thematic crate of its domain, not in the translation layer:
+
+   | Domain | Crate |
+   | --- | --- |
+   | Entity data | `mcrs_minecraft_protocol_field`, `mcrs_minecraft_entity` |
+   | Particles | `mcrs_minecraft_particle` |
+   | Commands | `mcrs_minecraft_command_tree` |
+   | Registry keys | the `*_key` crates, `mcrs_minecraft_registry_catalog` |
+   | Packet tables | `mcrs_minecraft_protocol` |
+   | Packet flags, ids and heads | `mcrs_minecraft_protocol_clientbound`, `mcrs_minecraft_protocol_serverbound` |
+   | Text and dialog | `mcrs_minecraft_text`, `mcrs_minecraft_item` |
+   | Chunks and positions | `mcrs_voxel`, `mcrs_minecraft_chunk` |
+   | Item prototypes | `mcrs_minecraft_item_table` |
+   | Environment | `mcrs_minecraft_environment*`, `mcrs_minecraft_dimension_environment` |
+   | Clock | `mcrs_minecraft_environment` |
+
+2. **History beside the present.** A fact of one version lives in the same thematic crate as the
+   native fact. It is a table for each version, next to the native table. `mcrs_minecraft_item_shape`
+   is the precedent: it holds `SHAPES_773` to `SHAPES_777` beside the native table.
+3. **Generated history.** The generator of the thematic crate emits the tables of that crate. For
+   keys, this is `mcrs_minecraft_keys_generator`. The translation generator emits a table into
+   the thematic crate when the input of the table is a translation input.
+4. **Many dependencies.** A translation crate may depend on many thematic crates. This is not a
+   cost to avoid. The rule of Amendment 4, point 4, that the layout crate has no dependency on
+   the core stays. The tables leave the layout crate, so the dependency has no use.
+5. **What stays in translation.** These parts stay:
+   - the engine: `Editor`, `Records`, `Remap`, `Plan`, the hop table, the walk and the dispatch;
+   - the hop routing and the session state;
+   - the rules that a specification chose: substitutions, hover rules, emulations and
+     degradations.
+6. **The layout crate.** `mcrs_minecraft_protocol_layout` stays the home of the description of
+   packet fields for each version (Amendments 12 and 13). The tables of entity data serializers,
+   the option forms of particles and the argument forms of commands leave it for their thematic
+   crates. A layout references these tables.
+7. **A missing reader or version parameter.** A thematic crate may lack a borrowed reader or a
+   version parameter. The crate gets it. Translation holds no copy (CLAUDE.md, "Working
+   discipline").
+
+### What it replaces
+
+- Amendment 1, point 1: the layout crate is no longer the home of the particle table and the
+  serializer table. It stays the home of the head sizes only while a head size is a fact of one
+  packet layout.
+- Amendment 1, points 3, 5 and 7: `ParticleTable`, `ParticleOptions`, `ENTITY_DATA_775` to
+  `ENTITY_DATA_778` and `COMMAND_ARGUMENTS_778` move to the crates of point 1. `EntityDataValue`
+  and `IdValue` move with the serializer tables.
+- Amendment 4, points 2 and 3: the generator writes `PARTICLES_773` to `PARTICLES_778` and
+  `COMMAND_ARGUMENTS_778` into `mcrs_minecraft_particle` and `mcrs_minecraft_command_tree`, not
+  into the layout crate.
+- Amendment 4, point 5: the serializer tables and the form `Layout::EntityData(EntityDataTable)`
+  take their table from the entity data crates. The layout of 778 references the table.
+- Amendment 1, "RFD 51": the crate row of the layout crate no longer covers these tables.
+
+Amendments 1 and 4 stand for the other points. Amendments 12 and 13 stand.
+
+### Reason
+
+RFD 51, "Several crates share a contract", and the rule "One way to do one thing". A fact of the
+game has one home, and a version of the fact sits beside it. Then a user of the particle crate or
+the command crate reads the history without the translation layer.
+
 ## References
 
 - RFD 51: Crate boundaries by capability.
