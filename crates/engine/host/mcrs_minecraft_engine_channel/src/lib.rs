@@ -16,6 +16,4 @@ pub use dim_mail::{DimMail, edit_bans, edit_clock, edit_ops, edit_server, edit_w
 pub use join_preparation::{JoinPose, JoinPrepared, PrepareJoin};
 pub use player_roster::{ForeignPlayers, RosterRow};
 pub use to_coordinator::RoutedInput;
-pub use to_muxer::{
-    ClientOutput, Destination, DimClosed, DimDelivered, DimOpened, RoutedDeparture,
-};
+pub use to_muxer::{ClientOutput, DimClosed, DimDelivered, DimOpened, RoutedDeparture};

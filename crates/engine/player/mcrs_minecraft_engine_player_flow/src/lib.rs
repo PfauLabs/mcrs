@@ -13,7 +13,7 @@ mod player_order;
 pub use consume_inbound_player_spawn::{AnnounceJoin, InboundPlayerSpawnSet};
 pub use departure::{CarriedPlayer, Departure, PlayerTransfer};
 pub use dimension_change::DimensionChangeError;
-pub use enter_level_packets::enter_level_packets;
+pub use enter_level_packets::{EnterLevel, LevelResources, enter_levels};
 pub use minecraft_entity::MinecraftEntity;
 pub use persistence::{
     PersistedSnapshotExt, PlayerPersistencePlugin, PlayerSaveQueue, UnreadablePlayerDat,

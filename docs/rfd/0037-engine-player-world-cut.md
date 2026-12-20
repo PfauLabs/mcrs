@@ -363,11 +363,9 @@ of this cut.
 2. **An order between two crates goes through a set.** The lowest crate that orders against a
    set owns its type. No system becomes public for an order.
    - `GameModeSendSet` is new, in `game_mode.rs`. `GameModePlugin` puts `send_game_mode` into
-     the set, after `AnnounceOpLevel` and after `AnswerOpLevel`. Today a chain puts
+     the set, after `AnnounceOpLevel`. Today a chain puts
      `send_game_mode` after the three systems of `AnnounceOpLevel`, and no other crate adds a
-     system to that set. Thus the order after the set gives the same edges. The design does
-     not use the order through `AnswerOpLevel` for these edges, because that set is empty
-     without the command plugin.
+     system to that set. Thus the order after the set gives the same edges.
    - `DimPlayerPlugin` puts `despawn_inbound_player` after `GameModeSendSet`. This replaces
      the order after the system `send_game_mode`.
    - `OwnAttributesSet` moves from `send_own_attributes.rs` to the new file
@@ -456,8 +454,8 @@ The author did not build this step. The rules above apply to it.
   the queue.
 - **The flow.** `PlayerFlowPlugin` is new, in `player_flow_plugin.rs`. It registers each system
   and each observer of the flow that `DimPlayerPlugin` registers today, with the same order:
-  the join chain with the two op level systems in `AnnounceOpLevel`, the order of
-  `AnnounceOpLevel` and `AnswerOpLevel`, `on_client_view_distance`, `receive_transfers`,
+  the join chain with the two op level systems in `AnnounceOpLevel`,
+  `on_client_view_distance`, `receive_transfers`,
   `obey_orders`, and the two save systems. It adds the messages and the resources that these
   systems read. `DimPlayerPlugin` adds `PlayerFlowPlugin`, `PlayerSwingPlugin` and the plugins
   of the state crate.

@@ -1,0 +1,48 @@
+use bevy_app::AppExit;
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::{Commands, Res};
+use std::path::PathBuf;
+use tracing::error;
+
+use mcrs_minecraft_engine_dimension::WorldSave;
+use mcrs_minecraft_save::{SaveError, SaveLock};
+
+#[derive(Resource, Debug)]
+pub struct FailedStart(pub WorldOpenError);
+
+#[derive(Resource)]
+pub struct WorldLock(pub SaveLock);
+
+pub(crate) fn world_opened(failed: Option<Res<FailedStart>>) -> bool {
+    failed.is_none()
+}
+
+pub fn fail_start(mut commands: Commands, error: WorldOpenError) {
+    error!("the world does not open:\n{error}");
+    commands.remove_resource::<WorldSave>();
+    commands.remove_resource::<WorldLock>();
+    commands.insert_resource(FailedStart(error));
+    commands.write_message(AppExit::error());
+}
+
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum WorldOpenError {
+    #[error("{dir}: the world is open in another process")]
+    Locked { dir: PathBuf },
+    #[error(
+        "{dir}: level.dat has DataVersion {}, expected {expected}",
+        found.map_or_else(|| "none".to_owned(), |found| found.to_string())
+    )]
+    DataVersion {
+        dir: PathBuf,
+        found: Option<i32>,
+        expected: i32,
+    },
+    #[error(transparent)]
+    Save(#[from] SaveError),
+    #[error("{0}")]
+    Dimensions(String),
+    #[error("{dir}: the host state has a save directory but no level.dat that the world open read")]
+    LevelNotOpened { dir: PathBuf },
+}

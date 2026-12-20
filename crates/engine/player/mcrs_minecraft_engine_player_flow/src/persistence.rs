@@ -19,7 +19,6 @@ use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMod
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerAbilities;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{
     PlayerDat, player_dat_path, read_player_dat, uuid_to_int_array, write_player_dat,
@@ -31,7 +30,6 @@ use tracing::error;
 
 use crate::op_level::AnnouncedOpLevel;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_player_state::{
     ClientInfo, ClientOnGround, Ints, ListedGameMode, PlayerFileState, PlayerSprinting,
@@ -40,7 +38,7 @@ use mcrs_minecraft_engine_player_state::{
 use mcrs_minecraft_engine_shared::{
     BackgroundWriter, CaptureCause, GameProfile, OutboundPlayerReleased, PersistScope,
     PersistedAppExt, PersistedError, PersistedForm, PersistedRegistry, PersistedSnapshot,
-    PlayerFlying, PlayerOpLevel, WriteJob,
+    PlayerFlying, WriteJob,
 };
 
 const POSE_KEYS: &[&str] = &["Pos", "Rotation"];
@@ -48,7 +46,6 @@ const GAME_TYPE_KEYS: &[&str] = &["playerGameType"];
 const ABILITIES_KEY: &str = "abilities";
 const ABILITIES_KEYS: &[&str] = &[ABILITIES_KEY];
 const DIMENSION_KEYS: &[&str] = &["Dimension"];
-const OP_LEVEL_KEYS: &[&str] = &["mcrs:op_level"];
 const LISTED_GAME_MODE_KEYS: &[&str] = &["mcrs:listed_game_mode"];
 const ANNOUNCED_OP_LEVEL_KEYS: &[&str] = &["mcrs:announced_op_level"];
 const PROFILE_KEYS: &[&str] = &["mcrs:profile"];
@@ -100,7 +97,6 @@ impl Plugin for PlayerPersistencePlugin {
                 capture_dimension,
                 |_, _, _| Ok(()),
             ),
-            app.register_persisted::<PlayerOpLevel>(OP_LEVEL_KEYS, PersistScope::TravelOnly),
             app.register_persisted::<ListedGameMode>(
                 LISTED_GAME_MODE_KEYS,
                 PersistScope::TravelOnly,
@@ -670,32 +666,6 @@ impl PersistedSnapshotExt for PersistedSnapshot {
     }
 }
 
-pub(crate) fn game_mode(snapshot: &PersistedSnapshot) -> PlayerGameMode {
-    get_logged::<GameType>(snapshot, GAME_TYPE_KEYS)
-        .and_then(|form| form.into_value().ok())
-        .unwrap_or_default()
-}
-
-pub(crate) fn abilities_packet(snapshot: &PersistedSnapshot) -> ClientboundPlayerAbilities {
-    let saved = get_logged::<SavedAbilities>(snapshot, ABILITIES_KEYS).unwrap_or_default();
-    ClientboundPlayerAbilities::new(game_mode(snapshot).0, saved.speeds(), saved.flying)
-}
-
-pub(crate) fn op_level(snapshot: &PersistedSnapshot) -> PlayerOpLevel {
-    get_logged(snapshot, OP_LEVEL_KEYS).unwrap_or_default()
-}
-
-pub(crate) fn send_teleport(
-    snapshot: &mut PersistedSnapshot,
-    destination: Transform,
-    departed_at: GameTime,
-) -> i32 {
-    let mut state = get_logged::<TeleportSync>(snapshot, TELEPORT_KEYS).unwrap_or_default();
-    let id = state.sent(destination, departed_at);
-    put_logged(snapshot, TELEPORT_KEYS, &state);
-    id
-}
-
 pub(crate) fn forget_placement(snapshot: &mut PersistedSnapshot) {
     for key in POSE_KEYS.iter().chain(DIMENSION_KEYS) {
         snapshot.remove(key);
@@ -928,7 +898,9 @@ pub(crate) fn flush_player_saves(world: &mut World) {
 mod tests {
     use super::*;
     use bevy_ecs::schedule::IntoScheduleConfigs;
+    use mcrs_minecraft_engine_bus::GameTime;
     use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
+    use mcrs_minecraft_engine_shared::PlayerOpLevel;
     use mcrs_minecraft_entity_attribute::AttributeInstances;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
@@ -1497,15 +1469,5 @@ mod tests {
             Some(30.0),
             "the arrival clamps the health to the maximum that the carried modifiers give"
         );
-    }
-
-    #[test]
-    fn a_snapshot_without_a_game_type_gives_the_default_game_mode() {
-        let mut snapshot = PersistedSnapshot::default();
-        assert_eq!(game_mode(&snapshot), PlayerGameMode::default());
-
-        snapshot.put(GAME_TYPE_KEYS, &2).unwrap();
-
-        assert_eq!(game_mode(&snapshot), PlayerGameMode(GameMode::ALL[2]));
     }
 }

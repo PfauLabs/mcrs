@@ -2,10 +2,10 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Mutex;
 
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_engine_login::login::{
-    LoginSettings, NetworkCompressionThreshold, SingleplayerProfile,
-};
-use mcrs_minecraft_engine_server::ServerNetworkPlugin;
+use mcrs_minecraft_engine_login::HasJoinedCall;
+use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThreshold};
+use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerNetworkPlugin};
+use mcrs_minecraft_engine_shared::WorldHost;
 use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_login_rsa::EncryptedKeyExchange;
 use mcrs_minecraft_network::JoinError;
@@ -13,6 +13,7 @@ use mcrs_minecraft_network::join::{
     AccessToken, Join, Joined, OnlineLogin, ServerProfile, join, log_in,
 };
 use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
@@ -24,7 +25,9 @@ use mcrs_minecraft_session::{
     HasJoinedClass, HasJoinedRequest, JoinFailure, JoinRequest, SessionCall, VerifiedProfile,
 };
 
-use crate::connection_limits::with_server;
+use tokio::net::TcpStream;
+
+use crate::connection_limits::{send_proxy_header, with_server, with_worlds};
 
 const TOKEN: &str = "token-that-must-stay-secret";
 const NAME: &str = "Steve";
@@ -219,14 +222,14 @@ fn login_err_005_a_wrong_26_3_challenge_ends_in_an_encrypted_readable_disconnect
 #[test]
 fn login_cfg_002_the_owner_of_an_online_server_joins_without_an_account_and_a_guest_does_not() {
     let owner_id = Uuid::from_u128(0x0a0b_0c0d);
-    let network = ServerNetworkPlugin {
-        singleplayer_profile: Some(SingleplayerProfile {
+    let worlds = DimensionWorldsPlugin {
+        host: Some(WorldHost {
             name: NAME.to_owned(),
             id: owner_id,
         }),
-        ..online_server()
+        ..Default::default()
     };
-    with_server(network, async |address| {
+    with_worlds(worlds, online_server(), async |address| {
         for (name, owner) in [("sTEVE", true), ("Alex", false)] {
             let io = PacketIo::connect(address).await.unwrap();
             let joined = join(
@@ -257,4 +260,58 @@ fn login_cfg_002_the_owner_of_an_online_server_joins_without_an_account_and_a_gu
             }
         }
     });
+}
+
+fn unavailable(_session: &SessionCall, _request: &HasJoinedRequest<'_>) -> HasJoinedClass {
+    HasJoinedClass::Unavailable
+}
+
+#[test]
+fn login_cfg_002_a_peer_behind_a_proxy_is_the_owner_only_from_a_loopback_client_address() {
+    let owner_id = offline_player_uuid(NAME);
+    let owner_server = |online_mode: bool, has_joined_call: HasJoinedCall| ServerNetworkPlugin {
+        proxy_upstreams: vec![Ipv4Addr::LOCALHOST.into()],
+        login: LoginSettings {
+            online_mode,
+            has_joined_call,
+            ..online_server().login
+        },
+        ..online_server()
+    };
+    let rows: [(&str, bool, HasJoinedCall, &str, bool); 4] = [
+        ("offline", false, fake_has_joined, "203.0.113.7", false),
+        ("not verified", true, fake_has_joined, "203.0.113.7", false),
+        ("unavailable", true, unavailable, "203.0.113.7", false),
+        ("loopback client", true, unavailable, "127.0.0.1", true),
+    ];
+    for (case, online_mode, has_joined_call, source, owner) in rows {
+        with_worlds(
+            DimensionWorldsPlugin {
+                host: Some(WorldHost {
+                    name: NAME.to_owned(),
+                    id: owner_id,
+                }),
+                ..Default::default()
+            },
+            owner_server(online_mode, has_joined_call),
+            async |address| {
+                let mut stream = TcpStream::connect(address).await.unwrap();
+                send_proxy_header(&mut stream, source).await;
+                let joined = join(
+                    PacketIo::new(stream),
+                    request(address, VERSION.protocol_version, skip_join),
+                )
+                .await
+                .map_err(|error| format!("{error:#}"));
+                match (owner, joined) {
+                    (true, Ok(joined)) => assert_eq!(joined.profile.id, owner_id, "{case}"),
+                    (false, Err(reason)) => assert!(
+                        reason.contains("multiplayer.disconnect.unverified_username"),
+                        "{case}: {reason}"
+                    ),
+                    (owner, joined) => panic!("{case}: owner {owner}, joined {}", joined.is_ok()),
+                }
+            },
+        );
+    }
 }

@@ -1,6 +1,6 @@
 use crate::MinecraftEntity;
 use crate::client_view_distance::clamp_view_distance;
-use crate::enter_level_packets::enter_level_packets;
+use crate::enter_level_packets::LevelResources;
 use crate::minecraft_entity::EntityBundle;
 use crate::op_level::AnnouncedOpLevel;
 use crate::persistence;
@@ -20,7 +20,8 @@ use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, GameRules, InD
 use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::{
-    LevelState, ListedGameMode, PlayerFileState, SentAbilities, TeleportSync, player_network_id,
+    LevelState, ListedGameMode, PlayerFileState, SentAbilities, TeleportSync, level_info_packets,
+    player_network_id,
 };
 use mcrs_minecraft_engine_session::{Owner, PlayerViewDistance, SentChunkView};
 use mcrs_minecraft_engine_shared::{
@@ -78,6 +79,7 @@ pub(crate) fn consume_inbound_player_spawn(
     mut announced_levels: MessageWriter<OpLevelAnnounced>,
     mut entered: MessageWriter<PlayerEnteredWorld>,
     level: LevelState,
+    entry: LevelResources,
     game_rules: Option<Res<GameRules>>,
     saved_spawn: Option<Res<SavedSpawn>>,
 ) {
@@ -161,6 +163,9 @@ pub(crate) fn consume_inbound_player_spawn(
                 },
             },
         ));
+        entry.entry_packets(session, op_level, |packet| {
+            packet_writer.write(packet);
+        });
         let joined = spawn.snapshot.clone();
         let position = arrival.position_packet(login_teleport_id);
         let level_info = level.level_info();
@@ -180,16 +185,11 @@ pub(crate) fn consume_inbound_player_spawn(
                         default_mode.always_flies(),
                     )
                 });
-            enter_level_packets(
-                session,
-                op_level,
-                position,
-                abilities,
-                level_info,
-                |packet| {
-                    world.write_message(packet);
-                },
-            );
+            world.write_message(to(session, PacketPayload::PlayerPosition(position)));
+            world.write_message(to(session, PacketPayload::PlayerAbilities(abilities)));
+            level_info_packets(session, level_info, |packet| {
+                world.write_message(packet);
+            });
         });
         announced_levels.write(OpLevelAnnounced {
             player: new_entity,

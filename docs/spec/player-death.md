@@ -900,8 +900,9 @@ the packets and of the player file. The field of view follows from CCAM-FOV-001.
 ## 7. The packets of a respawn
 
 **PLD-NET-001** (`source_suggested_black_box_confirmed`, wire, confidence: high). When the server
-accepts a respawn request, the connection of the player receives these packets in this order.
-Section 8 lists the packets that other players receive.
+accepts a respawn request, the connection of the player receives these packets. The table shows
+the order of the reference. Only the order conditions below the table are required. Section 8
+lists the packets that other players receive.
 
 | Step | Packet | Content |
 |------|--------|---------|
@@ -909,7 +910,7 @@ Section 8 lists the packets that other players receive.
 | 1 | `respawn` | PLD-NET-002 |
 | 2 | `player_position` | a new teleport id, the respawn position, the rotation and an empty relative set. The player must confirm it (`teleport-confirmation.md`) |
 | 3 | `set_default_spawn_position` | the world spawn of the respawn dimension: the dimension (Identifier), the block position, the yaw (f32) and the pitch (f32) |
-| 4 | `change_difficulty` | as DIM-CHG-003 step 2 |
+| 4 | `change_difficulty` | the world difficulty and the lock, as `difficulty.md`, DIFF-WIRE-002 states. When the respawn dimension is not the dimension of the dead player, the server must send it after step 1, in the same tick. For a respawn in the same dimension, the server can send it, but it is not required. Its position against steps 2 to 11 is free |
 | 5 | `set_experience` | the experience progress, the total experience and the level, as PLD-RST-003 states them |
 | 6 | `update_mob_effect` | none, because the respawned player has no effect |
 | 7 | `post_effects` | the post effects of the player |
@@ -923,7 +924,11 @@ after step 10. Their position against steps 3 to 10 is free. Experiment PLD-E9 s
 to 10, without step 6. Step 11 is `source_suggested`. The server sends `set_health` and a second
 `set_experience` in the next tick. This is the rule of DIM-CHG-003: the respawn
 marks the sent values as unknown (DMG-NET-005). The server does not send `set_held_slot` in
-this sequence (unresolved U2).
+this sequence (unresolved U2). Step 4 follows DIFF-WIRE-002 and not a fixed position. The client
+takes only the difficulty and the lock from it, and no other step reads these values. A
+`respawn` into another dimension sets the lock of the client to false, so the packet must come
+after it. A `respawn` in the same dimension keeps both values, so the packet is not required
+there.
 
 The sequence is the same for a respawn in the same dimension and in another dimension. The order
 of the reference is one valid order. The client sees only these parts of the order:

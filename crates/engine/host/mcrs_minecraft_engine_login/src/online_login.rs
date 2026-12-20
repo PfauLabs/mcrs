@@ -1,5 +1,6 @@
 use std::fmt;
 use std::mem;
+use std::net::IpAddr;
 use std::time::Duration;
 
 use bevy_ecs::change_detection::Mut;
@@ -16,7 +17,7 @@ use bevy_tasks::{AsyncComputeTaskPool, Task};
 use mcrs_engine_link::{Link, Placement};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_shared::GameProfile;
+use mcrs_minecraft_engine_shared::{GameProfile, WorldHost};
 use mcrs_minecraft_key_exchange::{
     EstablishedKeys, RSA_SERVER_ID, RotatingKeyPair, RsaExchange, StreamKeyPair, X25519_SERVER_ID,
     X25519Exchange, X25519LoginError,
@@ -34,7 +35,7 @@ use crate::admission_request::request_admission;
 use crate::has_joined_stage::{HasJoinedAnswer, HasJoinedInput, HasJoinedJob, HasJoinedStage};
 use crate::login_clock::elapsed;
 use crate::login_settings::LoginSettings;
-use crate::singleplayer_profile::{SingleplayerProfile, hello_profile};
+use crate::singleplayer_profile::{claims_host, hello_profile, unverified_reason};
 use mcrs_minecraft_engine_tick::BirthClock;
 
 #[derive(Debug)]
@@ -156,9 +157,8 @@ pub(crate) struct OnlineStart<'w> {
 }
 
 impl OnlineStart<'_> {
-    pub(crate) fn required(&self, owner: Option<&SingleplayerProfile>, name: &str) -> bool {
-        self.settings.online_mode
-            && !owner.is_some_and(|owner| owner.name.eq_ignore_ascii_case(name))
+    pub(crate) fn required(&self, owner: Option<&WorldHost>, name: &str, peer: IpAddr) -> bool {
+        self.settings.online_mode && !owner.is_some_and(|owner| claims_host(owner, name, peer))
     }
 
     pub(crate) fn begin(
@@ -387,10 +387,6 @@ pub(crate) fn complete_key_exchange(
     });
 }
 
-fn unverified_reason() -> Text {
-    Text::translate("multiplayer.disconnect.unverified_username", Vec::new())
-}
-
 fn authservers_down_reason() -> Text {
     Text::translate("multiplayer.disconnect.authservers_down", Vec::new())
 }
@@ -418,7 +414,7 @@ pub(crate) fn finish_has_joined_calls(mut link: ResMut<HasJoinedLink>, mut comma
 pub(crate) fn complete_has_joined_call(
     mut finished: On<HasJoinedFinished>,
     mut calls: Query<(&mut HasJoinedPending, Option<&mut ServerSideConnection>)>,
-    host: Option<Res<SingleplayerProfile>>,
+    host: Option<Res<WorldHost>>,
     mut commands: Commands,
 ) {
     let connection = finished.connection;
@@ -437,7 +433,15 @@ pub(crate) fn complete_has_joined_call(
             username: name,
             properties: verified.properties,
         },
-        _ if host.is_some() => hello_profile(&name, host.as_deref()),
+        _ if host.is_some() => {
+            match hello_profile(&name, host.as_deref(), con.remote_addr().ip()) {
+                Ok(profile) => profile,
+                Err(reason) => {
+                    refuse_login(commands.reborrow(), connection, &mut con, reason);
+                    return;
+                }
+            }
+        }
         HasJoinedClass::Unavailable => {
             tracing::info!(%name, "login refused: the session server is unavailable");
             refuse_login(

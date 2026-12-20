@@ -1,12 +1,13 @@
 use bevy_app::{App, First, Plugin, Update};
 use bevy_ecs::message::MessageUpdateSystems;
 use bevy_ecs::prelude::*;
+use bevy_ecs::world::DeferredWorld;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_engine_dimension::{GameRules, RunningDimensions};
 use mcrs_minecraft_engine_tick::{TickPace, TickState};
 
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget, to_target};
-use mcrs_minecraft_engine_shared::{ServerEdit, Weather, weather_packets};
+use mcrs_minecraft_engine_shared::{ServerEdit, Weather, WorldDifficulty, weather_packets};
 
 use crate::host_notice_systems::HostNoticeSystems;
 
@@ -16,6 +17,7 @@ impl Plugin for ServerStateHostPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<GameRules>();
         app.init_resource::<Weather>();
+        app.init_resource::<WorldDifficulty>();
         app.add_systems(
             First,
             project_tick_state
@@ -29,20 +31,26 @@ impl Plugin for ServerStateHostPlugin {
                 HostNoticeSystems::OnlineCount,
                 HostNoticeSystems::Reports,
                 HostNoticeSystems::TickState,
+                HostNoticeSystems::Difficulty,
             )
                 .chain(),
         );
         app.add_systems(
             Update,
-            announce_tick_state
-                .run_if(resource_exists::<TickPace>)
-                .in_set(HostNoticeSystems::TickState),
+            (
+                announce_tick_state
+                    .run_if(resource_exists::<TickPace>)
+                    .in_set(HostNoticeSystems::TickState),
+                announce_difficulty
+                    .run_if(resource_changed::<WorldDifficulty>)
+                    .in_set(HostNoticeSystems::Difficulty),
+            ),
         );
         app.add_systems(
             Update,
             announce_weather
                 .run_if(resource_changed::<Weather>)
-                .after(HostNoticeSystems::TickState),
+                .after(HostNoticeSystems::Difficulty),
         );
     }
 }
@@ -99,7 +107,16 @@ fn announce_weather(
     }
 }
 
-pub(crate) fn apply_host_edit(edit: On<ServerEdit>, mut commands: Commands) {
-    let edit = *edit.event();
-    commands.queue(move |world: &mut World| mcrs_minecraft_engine_shared::apply_edit(world, edit));
+fn announce_difficulty(
+    difficulty: Res<WorldDifficulty>,
+    mut packets: MessageWriter<OutboundPlayerPacket>,
+) {
+    packets.write(to_target(
+        PacketTarget::AllPlayers,
+        mcrs_minecraft_engine_shared::change_difficulty(difficulty.0),
+    ));
+}
+
+pub(crate) fn apply_host_edit(edit: On<ServerEdit>, world: DeferredWorld) {
+    mcrs_minecraft_engine_shared::apply_edit(world, *edit.event());
 }

@@ -1,11 +1,14 @@
 use bevy_ecs::prelude::*;
+use bevy_ecs::world::DeferredWorld;
+use mcrs_minecraft_core::{DifficultyEdit, DifficultySettings};
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_engine_tick::{PaceEdit, TickPace, TickState};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundGameEvent, ClientboundTickingState, ClientboundTickingStep,
+    ClientboundChangeDifficulty, ClientboundGameEvent, ClientboundTickingState,
+    ClientboundTickingStep,
 };
 
 use mcrs_minecraft_engine_dimension::GameRules;
@@ -17,7 +20,11 @@ pub enum ServerEdit {
     GameRule { rule: GameRule, value: i32 },
     ClearWeather { ticks: u32 },
     Pace(PaceEdit),
+    Difficulty(DifficultyEdit),
 }
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WorldDifficulty(pub DifficultySettings);
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq)]
 pub struct Weather {
@@ -51,7 +58,7 @@ fn strength(on: bool) -> f32 {
     if on { 1.0 } else { 0.0 }
 }
 
-pub fn apply_edit(world: &mut World, edit: ServerEdit) {
+pub fn apply_edit(mut world: DeferredWorld, edit: ServerEdit) {
     match edit {
         ServerEdit::GameRule { rule, value } => {
             if let Some(mut rules) = world.get_resource_mut::<GameRules>() {
@@ -75,7 +82,21 @@ pub fn apply_edit(world: &mut World, edit: ServerEdit) {
                 state.edit(edit);
             }
         }
+        ServerEdit::Difficulty(edit) => {
+            if let Some(mut current) = world.get_resource_mut::<WorldDifficulty>()
+                && let Some(next) = current.0.apply(edit)
+            {
+                current.set_if_neq(WorldDifficulty(next));
+            }
+        }
     }
+}
+
+pub fn change_difficulty(settings: DifficultySettings) -> PacketPayload {
+    PacketPayload::ChangeDifficulty(ClientboundChangeDifficulty {
+        difficulty: settings.difficulty(),
+        locked: settings.locked(),
+    })
 }
 
 pub fn ticking_state(state: TickState) -> PacketPayload {

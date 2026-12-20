@@ -41,7 +41,7 @@ use mcrs_minecraft_engine_registries::EnabledFeatures;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{
-    Owner, Place, PlayerSession, PlayerSessionCounter, Session, SessionPlacement,
+    Owner, Place, PlayerSession, PlayerSessionCounter, Session, SessionAnchors, SessionPlacement,
 };
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_light_engine::block_light::{BlockLightRegistry, block_light_registry};
@@ -94,6 +94,7 @@ pub fn make_host_app() -> App {
     app.add_message::<OutboundPlayerPacket>();
     app.add_message::<InboundPlayerPacket>();
     app.add_message::<InboundPlayerDespawn>();
+    app.init_resource::<SessionAnchors>();
     app.add_schedule(Schedule::new(OutboundFlush));
 
     app.add_plugins(DimCellsPlugin);

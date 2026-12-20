@@ -321,6 +321,7 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
             "attribute",
             "damage",
             "data",
+            "difficulty",
             "echo",
             "effect",
             "environmentattribute",
@@ -2208,7 +2209,8 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
             "weather",
             "tick",
             "environmentattribute",
-            "effect"
+            "effect",
+            "difficulty"
         ]
     );
 }

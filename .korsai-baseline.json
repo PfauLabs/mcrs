@@ -5563,11 +5563,6 @@
     },
     {
       "rule": "test-only-api",
-      "key": "mcrs_minecraft_engine_cells::dim_cells::DimCells::cell_count",
-      "fingerprint": "544cfd915c963d32"
-    },
-    {
-      "rule": "test-only-api",
       "key": "mcrs_minecraft_engine_cells::dim_cells::DimCells::cell_sub_apps_mut",
       "fingerprint": "9d52e1c95a02eea1"
     },

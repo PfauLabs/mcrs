@@ -188,17 +188,21 @@ falls.
 - The client sets each of the six values from the packet. It does not change `may build`.
 - **Serverbound** (kind: wire): one byte. Bit `0x02` is the flying flag. The server ignores the
   other bits. The client sends this packet when it starts or stops a flight.
-- **On join** (kind: wire): the player receives clientbound `player_abilities` after `login`
-  and `change_difficulty`, and before `set_held_slot`. A join without this packet is a
-  deviation. The player also receives it at each change of dimension (`dimension-change.md`,
-  DIM-CHG-003) and at each respawn after a death (`player-death.md`, PLD-NET-006).
+- **On join** (kind: wire): the player receives clientbound `player_abilities` after `login`.
+  A join without this packet is a deviation. The player also receives it at each change of
+  dimension (`dimension-change.md`, DIM-CHG-003) and at each respawn after a death
+  (`player-death.md`, PLD-NET-006). Its position against `change_difficulty` (`difficulty.md`,
+  DIFF-WIRE-002) and against `set_held_slot` is free.
 - **On a change by the server** (`design`): when the server changes the flight state, the flying
   speed or the walking speed of a player, the player receives `player_abilities` with the new
   values. A serverbound `player_abilities` does not cause this packet.
 
 Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: join in survival
 mode with the default speeds. Capture the first `player_abilities`. Its bytes are
-`00 3D 4C CC CD 3D CC CC CD`.
+`00 3D 4C CC CD 3D CC CC CD`. The rule does not fix the order of `player_abilities`,
+`change_difficulty` and `set_held_slot` in the join. The client takes the abilities, the
+difficulty and the lock, and the selected hotbar slot from these three packets. No packet of
+the three reads a value that another packet of the three sets.
 
 ---
 

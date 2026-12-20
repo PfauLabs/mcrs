@@ -16,7 +16,6 @@ bevy_math.workspace = true
 mcrs_engine_tile_delta.workspace = true
 mcrs_minecraft_command.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_engine_access.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
@@ -29,6 +28,4 @@ mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_replication.workspace = true
-mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_engine_player_flow.workspace = true

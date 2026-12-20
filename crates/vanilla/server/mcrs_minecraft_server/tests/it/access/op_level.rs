@@ -9,7 +9,6 @@ use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundEntityEvent;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundGameEvent;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChangeGameMode;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
@@ -19,24 +18,12 @@ use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 use crate::host_app::{self, PlayServer, sent_to};
-use crate::support::{failed, named};
+use crate::support::{LevelStep, failed, level_steps, named, op_statuses};
 
 const ADMIN: Uuid = Uuid::from_u128(1);
 
 fn start(ops: &[(Uuid, u8)], default_level: u8) -> PlayServer {
     PlayServer::start(host_app::make_host_app(), ops, default_level)
-}
-
-fn op_statuses(packets: &[PacketPayload]) -> Vec<i8> {
-    packets
-        .iter()
-        .filter_map(|packet| match packet {
-            PacketPayload::OpLevelEntityEvent(ClientboundEntityEvent { entity_status, .. }) => {
-                Some(*entity_status)
-            }
-            _ => None,
-        })
-        .collect()
 }
 
 fn game_mode_changes(packets: &[PacketPayload]) -> Vec<GameMode> {
@@ -146,12 +133,9 @@ fn op_and_deop_change_online_level_at_once_and_fail_without_change() {
 
     let op = run(&mut server, admin, target, "op target");
     assert_eq!(op.source, [named("commands.op.success", "Target")]);
-    assert_eq!(op_statuses(&op.target), [28]);
-    assert!(
-        op.target
-            .iter()
-            .any(|packet| matches!(packet, PacketPayload::Commands(_))),
-        "the client gets the command tree of its new level"
+    assert_eq!(
+        level_steps(&op.target),
+        [LevelStep::OpLevel(28), LevelStep::Commands]
     );
     let host_level = |server: &mut PlayServer| {
         let ops = server.app.world().resource::<OpList>();
@@ -165,7 +149,10 @@ fn op_and_deop_change_online_level_at_once_and_fail_without_change() {
 
     let deop = run(&mut server, admin, target, "deop Target");
     assert_eq!(deop.source, [named("commands.deop.success", "Target")]);
-    assert_eq!(op_statuses(&deop.target), [24]);
+    assert_eq!(
+        level_steps(&deop.target),
+        [LevelStep::OpLevel(24), LevelStep::Commands]
+    );
     assert_eq!(host_level(&mut server), None);
     assert_eq!(
         run(&mut server, admin, target, "deop Target").source,

@@ -18,14 +18,14 @@ use mcrs_minecraft_datapack::DirectoryPacks;
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnTraceSender, ColumnTracing, column_trace_channel,
 };
+use mcrs_minecraft_engine_host::WorldLock;
+use mcrs_minecraft_engine_host::WorldOpenError;
 use mcrs_minecraft_engine_login::login::NetworkCompressionThreshold;
-use mcrs_minecraft_engine_login::login::SingleplayerProfile;
-use mcrs_minecraft_engine_server::world_options::WorldLock;
 use mcrs_minecraft_engine_server::{
     DataPack, DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin, ServerThread,
-    ServerThreadError, WorldOpenError,
+    ServerThreadError,
 };
-use mcrs_minecraft_engine_shared::{OpList, OpListEntry, PlayerOpLevel};
+use mcrs_minecraft_engine_shared::{OpList, OpListEntry, PlayerOpLevel, WorldHost};
 use mcrs_minecraft_engine_tick::{PauseRequest, PauseRule, PauseWish};
 use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_gui_screen::WorldPause;
@@ -150,7 +150,7 @@ fn ready_to_open(waiting: Res<WaitingOpen>, running: Option<Res<LocalServerThrea
         reason = "the server build allocates only on the frame that opens a local world"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(44))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(41))]
 #[cfg_attr(
     mcrs_lint,
     expect(
@@ -301,9 +301,9 @@ fn build_server(
             })?,
             None => Vec::new(),
         };
-        let profile = SingleplayerProfile {
-            name: settings.username.clone(),
+        let profile = WorldHost {
             id: host,
+            name: settings.username.clone(),
         };
         let base = server_plugins(&settings);
         let plugins = MinecraftServerPlugins {
@@ -322,7 +322,8 @@ fn build_server(
                 seed: settings.settings.world_seed,
                 preset: settings.settings.world_preset,
                 default_game_mode: settings.settings.default_game_mode,
-                host: Some(host),
+                start_difficulty: None,
+                host: Some(profile),
                 spawn: settings.settings.spawn,
                 synchronous_writes: SynchronousWrites::Off,
                 ..Default::default()
@@ -334,7 +335,6 @@ fn build_server(
                 } else {
                     NetworkCompressionThreshold(-1)
                 },
-                singleplayer_profile: Some(profile),
                 ..Default::default()
             },
             ..base

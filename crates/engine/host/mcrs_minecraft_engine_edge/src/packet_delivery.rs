@@ -7,13 +7,6 @@ use mcrs_minecraft_text::Text;
 use mcrs_minecraft_engine_bridge::SessionConnection;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 
-pub(crate) fn deliver(world: &mut World, mut packet: OutboundPlayerPacket) {
-    Stamp::of(world, &packet.target).apply(&mut packet);
-    world
-        .resource_mut::<Messages<OutboundPlayerPacket>>()
-        .write(packet);
-}
-
 pub(crate) fn deliver_all(world: &mut World, mut packets: Vec<OutboundPlayerPacket>) {
     if packets.iter().any(closes_connection) {
         let closes;

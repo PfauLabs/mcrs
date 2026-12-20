@@ -12,6 +12,7 @@ use mcrs_minecraft_engine_damage::{DamagePlugin, DamageSet, Damaged, Died, Respa
 use mcrs_minecraft_engine_entity::ChangeDimensionRequest;
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_player::PoseSystems;
+use mcrs_minecraft_engine_player_flow::{EnterLevel, enter_levels};
 use mcrs_minecraft_engine_player_state::OwnAttributesSet;
 use mcrs_minecraft_engine_shared::PlayerEnteredWorld;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -82,11 +83,13 @@ impl Plugin for PlayerDeathPlugin {
         app.add_message::<RespawnRequest>();
         app.add_message::<ChangeDimensionRequest>();
         app.add_message::<PlayerEnteredWorld>();
+        app.add_message::<EnterLevel>();
         app.add_systems(
             FixedUpdate,
             (
                 show_respawned_players.run_if(any_with_component::<HiddenForRespawn>),
                 respawn_players.run_if(on_message::<RespawnRequest>),
+                enter_levels.run_if(on_message::<EnterLevel>),
             )
                 .chain()
                 .in_set(TickSet::WorldWrite)

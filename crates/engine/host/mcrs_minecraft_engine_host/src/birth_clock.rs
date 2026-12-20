@@ -1,11 +1,15 @@
 use bevy_app::{App, FixedFirst, Plugin, Startup};
 use bevy_ecs::prelude::*;
+use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_tick::BirthClock;
-use mcrs_minecraft_save::{SaveError, read_birth_clock, read_level_dat};
+use mcrs_minecraft_save::{SaveError, read_birth_clock};
 use tracing::error;
 
-use crate::world_state::{WorldStateWrite, WorldStateWriter, autosave_world_state};
+use crate::world_open_error::world_opened;
+use crate::world_state::{
+    WorldStateWrite, WorldStateWriter, autosave_world_state, load_world_state,
+};
 use mcrs_minecraft_engine_cells::{
     AUTOSAVE_INTERVAL, AutosavePlugin, advance_autosave_cadence, autosave_due,
 };
@@ -29,7 +33,13 @@ impl Plugin for BirthClockPlugin {
         if !app.is_plugin_added::<AutosavePlugin>() {
             app.add_plugins(AutosavePlugin);
         }
-        app.add_systems(Startup, (load_birth_clock, save_birth_clock).chain());
+        app.add_systems(
+            Startup,
+            (load_birth_clock, save_birth_clock)
+                .chain()
+                .after(load_world_state)
+                .run_if(world_opened),
+        );
         app.add_systems(
             FixedFirst,
             (
@@ -45,24 +55,24 @@ impl Plugin for BirthClockPlugin {
 
 fn load_birth_clock(
     save: Option<Res<WorldSave>>,
+    time: Option<Res<GameTime>>,
     mut clock: ResMut<BirthClock>,
     mut writable: ResMut<BirthClockWritable>,
 ) {
     let Some(save) = save else {
         return;
     };
-    let saved = match read_birth_clock(&save.0) {
-        Ok(tick) => Some(tick),
-        Err(SaveError::Missing { .. }) => read_level_dat(&save.0)
-            .ok()
-            .map(|level| u64::try_from(level.time).unwrap_or_default()),
+    let game_time = time.map_or(0, |time| u64::try_from(time.0).unwrap_or_default());
+    let tick = match read_birth_clock(&save.0) {
+        Ok(tick) => tick,
+        Err(SaveError::Missing { .. }) => game_time,
         Err(err) => {
             error!("birth clock unreadable, starting from the game time: {err}");
             writable.set_if_neq(BirthClockWritable(false));
-            None
+            game_time
         }
     };
-    clock.set_if_neq(BirthClock(saved.unwrap_or_default()));
+    clock.set_if_neq(BirthClock(tick));
 }
 
 #[cfg_attr(
@@ -106,9 +116,14 @@ mod tests {
     use super::*;
 
     fn run(save: &Path, ticks: u32) -> [u64; 2] {
+        run_from(save, GameTime(0), ticks)
+    }
+
+    fn run_from(save: &Path, time: GameTime, ticks: u32) -> [u64; 2] {
         let mut app = App::new();
         app.add_plugins(BirthClockPlugin);
         app.insert_resource(WorldSave(save.to_path_buf()));
+        app.insert_resource(time);
         app.world_mut().run_schedule(Startup);
         let start = app.world().resource::<BirthClock>().0;
         for _ in 0..ticks {
@@ -118,7 +133,7 @@ mod tests {
     }
 
     #[test]
-    fn an_unreadable_birth_clock_is_left_alone() {
+    fn an_unreadable_birth_clock_is_left_alone_and_the_clock_starts_from_the_game_time() {
         let save = std::env::temp_dir().join(format!(
             "mcrs_birth_clock_unreadable_{}",
             std::process::id()
@@ -129,12 +144,12 @@ mod tests {
         let broken = b"not a saved clock";
         std::fs::write(&path, broken).expect("a broken clock");
 
-        let [start, end] = run(&save, AUTOSAVE_INTERVAL + 5);
+        let [start, end] = run_from(&save, GameTime(1000), AUTOSAVE_INTERVAL + 5);
         let kept = std::fs::read(&path).expect("the broken clock");
         std::fs::remove_dir_all(&save).ok();
 
-        assert_eq!(start, 0);
-        assert_eq!(end, u64::from(AUTOSAVE_INTERVAL) + 5);
+        assert_eq!(start, 1000, "the clock starts from the game time");
+        assert_eq!(end, 1000 + u64::from(AUTOSAVE_INTERVAL) + 5);
         assert_eq!(kept, broken, "the unreadable file is not replaced");
     }
 

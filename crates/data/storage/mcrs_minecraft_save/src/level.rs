@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use mcrs_minecraft_codec::default_true;
-use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_core::{DifficultySettings, VERSION};
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_nbt_serde::nbt_int_array;
@@ -80,24 +80,6 @@ impl Default for RespawnData {
             pitch: 0.0,
         }
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Difficulty {
-    Peaceful,
-    Easy,
-    #[default]
-    Normal,
-    Hard,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct DifficultySettings {
-    pub difficulty: Difficulty,
-    pub hardcore: bool,
-    pub locked: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

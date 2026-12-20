@@ -25,6 +25,10 @@ pub struct RunningServer {
 
 impl RunningServer {
     pub fn start(network: ServerNetworkPlugin) -> Self {
+        Self::start_in(DimensionWorldsPlugin::default(), network)
+    }
+
+    pub fn start_in(worlds: DimensionWorldsPlugin, network: ServerNetworkPlugin) -> Self {
         let mut app = App::new();
         app.add_plugins((
             ServerCorePlugin {
@@ -43,7 +47,7 @@ impl RunningServer {
                 ),
                 ..Default::default()
             },
-            DimensionWorldsPlugin::default(),
+            worlds,
             ServerNetworkPlugin {
                 announce_on_lan: false,
                 ..network

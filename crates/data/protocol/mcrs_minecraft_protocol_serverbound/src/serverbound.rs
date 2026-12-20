@@ -169,17 +169,14 @@ pub struct ServerboundSelectBundleItem {
     pub selected_item_index: VarInt,
 }
 
-#[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
-pub enum Difficulty {
-    Peaceful,
-    Easy,
-    Normal,
-    Hard,
+#[derive(Clone, Copy, Debug, Encode, Decode)]
+pub struct ServerboundChangeDifficulty {
+    pub difficulty: VarInt,
 }
 
-#[derive(Clone, Debug, Encode, Decode)]
-pub struct ServerboundChangeDifficulty {
-    pub difficulty: Difficulty,
+#[derive(Clone, Copy, Debug, Encode, Decode)]
+pub struct ServerboundLockDifficulty {
+    pub locked: bool,
 }
 
 #[derive(Clone, Debug, Encode, Decode)]

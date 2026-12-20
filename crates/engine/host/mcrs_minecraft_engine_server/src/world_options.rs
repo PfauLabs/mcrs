@@ -1,5 +1,4 @@
-use bevy_app::AppExit;
-use bevy_ecs::prelude::{Commands, MessageWriter, ResMut};
+use bevy_ecs::prelude::{Commands, ResMut};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 use std::path::Path;
@@ -9,37 +8,28 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_dimension::{DimensionList, WorldSave};
 use mcrs_minecraft_engine_dimensions::DimensionGenerators;
-use mcrs_minecraft_engine_shared::DefaultGameMode;
+use mcrs_minecraft_engine_host::{OpenedLevel, WorldOpenError, fail_start};
+use mcrs_minecraft_engine_shared::{DefaultGameMode, WorldHost};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_save::{
-    LevelDat, LevelVersion, RespawnData, SaveError, SaveLock, WorldGenSettings, read_level_dat,
+    LevelDat, LevelVersion, RespawnData, SaveError, WorldGenSettings, read_level_dat,
     read_level_data_version, read_world_gen_settings, restore_level_dat_backup, write_level_dat,
     write_world_gen_settings,
 };
 use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions, bake, bake_list};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
-use crate::WorldOpenError;
-use tracing::{error, info};
-
-#[derive(Resource)]
-pub struct WorldLock(pub SaveLock);
-
-#[derive(Resource, Debug)]
-pub struct FailedStart(pub WorldOpenError);
+use tracing::info;
 
 #[derive(Resource, Clone)]
 pub(crate) struct PluginDimensions(pub Dimensions);
 
 #[derive(Resource)]
 pub(crate) struct WorldPresetName(pub String);
-
-#[derive(Resource, Clone, Copy)]
-pub(crate) struct WorldHost(pub Uuid);
 
 pub(crate) fn bake_dimensions(
     mut commands: Commands,
@@ -50,20 +40,26 @@ pub(crate) fn bake_dimensions(
     host: Option<Res<WorldHost>>,
     mut seed: ResMut<WorldSeed>,
     mut game_mode: ResMut<DefaultGameMode>,
-    mut exit: MessageWriter<AppExit>,
 ) {
     let baked = dimension_list(
         &registries,
         save.as_deref(),
         given.as_deref(),
         &preset.0,
-        host.map(|host| host.0),
+        host.map(|host| host.id),
         &mut seed,
         &mut game_mode,
     );
     match baked {
-        Ok((source, list)) => {
+        Ok(BakedWorld {
+            source,
+            list,
+            level,
+        }) => {
             info!(%source, dimensions = list.len(), "dimension list");
+            if let Some(level) = level {
+                commands.insert_resource(OpenedLevel(level));
+            }
             commands.insert_resource(DimensionList::new(
                 list.iter()
                     .map(|(key, entry)| (key.clone(), entry.dimension_type)),
@@ -72,14 +68,14 @@ pub(crate) fn bake_dimensions(
                 list.into_iter().map(|(_, entry)| entry.generator).collect(),
             ));
         }
-        Err(error) => {
-            error!("the world does not open:\n{error}");
-            commands.remove_resource::<WorldSave>();
-            commands.remove_resource::<WorldLock>();
-            commands.insert_resource(FailedStart(error));
-            exit.write(AppExit::error());
-        }
+        Err(error) => fail_start(commands.reborrow(), error),
     }
+}
+
+struct BakedWorld {
+    source: String,
+    list: Vec<(ResourceKeyBuf<Dimension>, DimensionEntry)>,
+    level: Option<LevelDat>,
 }
 
 fn dimension_list(
@@ -90,8 +86,8 @@ fn dimension_list(
     host: Option<Uuid>,
     seed: &mut WorldSeed,
     game_mode: &mut DefaultGameMode,
-) -> Result<(String, Vec<(ResourceKeyBuf<Dimension>, DimensionEntry)>), WorldOpenError> {
-    let saved = match save {
+) -> Result<BakedWorld, WorldOpenError> {
+    let (saved, level) = match save {
         Some(save) => {
             let new_world = NewWorld {
                 dimensions: given.map(|given| &given.0),
@@ -101,26 +97,29 @@ fn dimension_list(
             };
             let opened = open_world(&save.0, registries, &new_world, host)?;
             seed.0 = opened.seed.cast_unsigned();
-            if let Some(mode) = opened.game_mode {
+            if let Some(mode) = GameMode::from_id(opened.level.game_type) {
                 game_mode.0 = mode;
             }
-            Some(opened.dimensions)
+            (Some(opened.dimensions), Some(opened.level))
         }
-        None => None,
+        None => (None, None),
     };
-    if let Some(given) = given {
-        let list = bake_list(&given.0, registries)
-            .map_err(|error| WorldOpenError::Dimensions(error.to_string()))?;
-        Ok(("plugin".to_owned(), list))
+    let (source, list) = if let Some(given) = given {
+        ("plugin".to_owned(), bake_list(&given.0, registries))
     } else if let Some(saved) = saved {
-        let list = bake(&saved, registries)
-            .map_err(|error| WorldOpenError::Dimensions(error.to_string()))?;
-        Ok(("save".to_owned(), list))
+        ("save".to_owned(), bake(&saved, registries))
     } else {
-        let list = bake(preset_dimensions(registries, preset)?, registries)
-            .map_err(|error| WorldOpenError::Dimensions(error.to_string()))?;
-        Ok((preset.to_owned(), list))
-    }
+        (
+            preset.to_owned(),
+            bake(preset_dimensions(registries, preset)?, registries),
+        )
+    };
+    let list = list.map_err(|error| WorldOpenError::Dimensions(error.to_string()))?;
+    Ok(BakedWorld {
+        source,
+        list,
+        level,
+    })
 }
 
 fn preset_dimensions<'r>(
@@ -149,7 +148,7 @@ struct NewWorld<'a> {
 struct OpenedWorld {
     seed: i64,
     dimensions: Dimensions,
-    game_mode: Option<GameMode>,
+    level: LevelDat,
 }
 
 fn open_world(
@@ -206,7 +205,7 @@ fn open_world(
     Ok(OpenedWorld {
         seed: settings.seed,
         dimensions: settings.dimensions,
-        game_mode: GameMode::from_id(level.game_type),
+        level,
     })
 }
 

@@ -33,7 +33,7 @@ use mcrs_minecraft_engine_player_flow::PlayerSaveQueue;
 use mcrs_minecraft_engine_player_flow::{Departure, PlayerTransfer};
 use mcrs_minecraft_engine_shared::{
     EditOps, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OpList,
-    OutboundPlayerReleased, ServerEdit, TileEvents, Weather,
+    OutboundPlayerReleased, ServerEdit, TileEvents, Weather, WorldDifficulty,
 };
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickState, TickTiming};
 
@@ -56,6 +56,7 @@ pub struct DimInput {
     pub(crate) clocks: Option<WorldClocks>,
     pub(crate) advance_time: AdvanceTime,
     pub(crate) weather: Option<Weather>,
+    pub(crate) difficulty: Option<WorldDifficulty>,
     pub(crate) ops: Option<OpList>,
     pub(crate) whitelist: Option<Whitelist>,
     pub(crate) bans: Option<BanList>,
@@ -185,6 +186,14 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     }
     if let Some(weather) = input.weather {
         world.insert_resource(weather);
+    }
+    if let Some(difficulty) = input.difficulty {
+        match world.get_resource_mut::<WorldDifficulty>() {
+            Some(mut current) => {
+                current.set_if_neq(difficulty);
+            }
+            None => world.insert_resource(difficulty),
+        }
     }
     if let Some(ops) = input.ops {
         world.insert_resource(ops);
@@ -371,6 +380,7 @@ mod tests {
             clocks: None,
             advance_time: AdvanceTime(true),
             weather: None,
+            difficulty: None,
             ops: None,
             whitelist: None,
             bans: None,

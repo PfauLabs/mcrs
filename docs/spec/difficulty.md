@@ -129,26 +129,69 @@ after the change that it states.
 
 ### DIFF-WIRE-002: When the server sends `change_difficulty`
 
-- **Behavior:** a player receives `change_difficulty` with the current values:
-  1. when it joins, directly after the `login` packet of the PLAY state
-     (`command-gamemode.md`);
-  2. when it respawns after death (`player-death.md`);
-  3. when it changes dimension (`dimension-change.md`, DIM-CHG-003, step 2);
-  4. when a set of the world difficulty occurs (DIFF-VAL-003, DIFF-REQ-001, DIFF-CMD-003). Each
-     online player receives it, also when the value did not change. The one exception: two
-     commands `difficulty <name>` of one value from two dimensions in one tick send one packet
-     (DIFF-CMD-003, edge cases). Each accepted request of DIFF-REQ-001 sends its own packet;
-  5. when a set of the lock occurs (DIFF-REQ-002). Each online player receives it.
-- **Postconditions:**
-  - A set of the world difficulty sends the packet before the feedback of the command.
-  - A request that the server ignores sends no packet. A command that fails sends no packet.
+- **Behavior:** at the end of each tick, these conditions must be true for each online player:
+  1. The player received a `change_difficulty` after its `login` packet.
+  2. The player received a `change_difficulty` after its last `respawn` packet that names a
+     dimension other than its dimension before the `respawn`. This includes a respawn after
+     death in another dimension (`player-death.md`) and a change of dimension
+     (`dimension-change.md`).
+  3. The last `change_difficulty` that the player received carries the world difficulty and the
+     lock of the end of the tick.
+- **Postconditions:** a tick can end with a world difficulty or a lock that differs from its
+  value at the start of the tick. Then each online player receives `change_difficulty` in that
+  tick. The sets are those of DIFF-VAL-003, DIFF-REQ-001, DIFF-REQ-002 and DIFF-CMD-003.
+- **Unspecified** (kind: unspecified): a parity test compares only the conditions 1 to 3.
+  - The number of packets in one tick. The server can send one packet for two or more sets in
+    one tick. The server can send a packet when no value changes, for example after a set of the
+    current value or after a `respawn` in the same dimension.
+  - The order of `change_difficulty` and the other packets of the same tick, for example the
+    feedback of a command. The conditions 1 and 2 are the only order that the rule requires.
+  - The values of a packet that is not the last `change_difficulty` of the tick for that player.
+    For example, the packet after a `respawn` can carry the values of the start of the tick.
+- **Edge cases:**
+  - Two accepted requests in one tick ask for `normal` and then `hard`. A player can receive two
+    packets or one packet. The last packet carries `hard`.
+  - A player arrives in a dimension in the tick in which a command in another dimension sets
+    the world difficulty. The packet after the `respawn` can carry the old value. Then a later
+    packet of the same tick must carry the new value (condition 3).
 
-Provenance: `source_suggested_black_box_confirmed`. Kind: wire. Confidence: high. Experiment
-DIFF-E1: both clients receive a packet after each accepted request and each `difficulty <name>`
-that succeeds. The operator receives the packet before the `system_chat` of the admin
-broadcast, in the same tick. No packet follows the ignored requests or the failed
-`difficulty hard`. In start 3, `difficulty easy` sends `03 00` again. The arrival in a
-dimension: `dimension-change.md`, DIM-CHG-E1.
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic, with the unspecified parts
+above. Confidence: high.
+
+The reference client holds a difficulty and a lock. These packets change the values that it
+holds:
+
+- `change_difficulty` sets both values to the values of the packet. The client keeps no
+  history.
+- `login` sets the difficulty to `normal` and the lock to false.
+- A `respawn` that names another dimension keeps the difficulty and sets the lock to false.
+- A `respawn` that names the same dimension keeps both values.
+
+The conditions 1 and 2 follow from the second and the third item. The client reads the two
+values only for display. The world options screen (the button
+`options.worldOptions.button` of the pause screen) shows the difficulty button, the lock button
+and their active state. The tooltip of an item with the data of an entity shows
+`item.spawn_egg.peaceful` when the difficulty is `peaceful` and the entity cannot exist in
+`peaceful`. Chat does not read the two values.
+
+The rule does not require these behaviours of the reference, because no observer sees them:
+
+- The packet arrives before the feedback of the command. The feedback goes to chat, and chat
+  does not read the two values.
+- Each accepted set sends its own packet, also when no value changes. A packet with the values
+  that the client holds changes no client value. When the world options screen is open, each
+  packet sets the label of the difficulty button to the received difficulty. A selection that the
+  player did not apply stays the value that the button applies. So such a packet can only hide
+  that selection.
+- The packet after a `respawn` carries the values of that moment. Only the last packet of a tick
+  decides the client values.
+
+Experiment DIFF-E1: both clients receive a packet after each accepted request and each
+`difficulty <name>` that succeeds, in the tick of the set. The first packet of the join follows
+`login`. No packet follows the ignored requests or the failed `difficulty hard`. In start 3,
+`difficulty easy` changes no value and sends `03 00` again, as the unspecified part permits. The
+expected behaviour for this command is a failure that changes no value (DIFF-DEV-001). The arrival
+in a dimension: `dimension-change.md`, DIM-CHG-E1.
 
 ### DIFF-WIRE-003: Serverbound packets
 
@@ -170,35 +213,88 @@ DIFF-REQ-002. The rule for an unknown id is `design` (DIFF-DEV-002).
 
 - **Behavior:** the server receives `change_difficulty` from a player.
   - When the player is not a gamemaster and not the owner of an integrated server, the server
-    ignores the request. It logs a warning with the name of the player and the requested
-    difficulty.
+    ignores the request.
   - When the player is a gamemaster or the owner, and the lock is true, the server ignores the
-    request. It logs nothing.
+    request.
   - Otherwise the server sets the world difficulty to the requested value (DIFF-VAL-004).
-- **Postconditions:** the server sends no reply to the player that it ignores.
+- **Postconditions:** an ignored request does not change the world difficulty or the lock. The
+  player stays connected and receives no chat message.
+- **Unspecified** (kind: unspecified):
+  - A `change_difficulty` to the player after an ignored request. DIFF-WIRE-002 permits a packet
+    when no value changes.
+  - A log line for an ignored request.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
-Experiment DIFF-E1: the request `03` of `Obs` changes nothing and logs one warning. The request
-`02` of the operator `Bot` sets `normal`. The request `03` of `Bot` with the lock true changes
-nothing, and the log has no line for it. The rule for the owner of an integrated server is
-`source_suggested`. The client tool cannot press a button of the options screen, so no
-experiment sends this request from an owner who is not a gamemaster.
+Experiment DIFF-E1: the request `03` of `Obs` changes nothing, and the reference logs one
+warning. The request `02` of the operator `Bot` sets `normal`. The request `03` of `Bot` with the
+lock true changes nothing, and the reference logs nothing for it. The rule for the owner of an
+integrated server is `source_suggested`. The client tool cannot press a button of the world
+options screen, so no experiment sends this request from an owner who is not a gamemaster. The
+postconditions state only what a player sees. A `change_difficulty` in reply changes no client
+value (DIFF-WIRE-002), so the rule permits it. No observer of the client reads the log of the
+server, so the rule does not require a log line.
 
 ### DIFF-REQ-002: A request to set the lock
 
 - **Behavior:** the server receives `lock_difficulty` from a player.
   - When the player is not a gamemaster and not the owner of an integrated server, the server
-    ignores the request. It logs nothing.
+    ignores the request.
   - Otherwise the server sets the lock to the value of the request. A gamemaster or the owner
     can set the lock to false.
+- **Postconditions:** an ignored request does not change the world difficulty or the lock. The
+  player stays connected and receives no chat message. The unspecified parts of DIFF-REQ-001
+  apply.
 - **Edge cases** (kind: client agreement): the vanilla client sends `change_difficulty` and
-  `lock_difficulty` only from the options screen of a singleplayer world. A dedicated server
-  receives them only from another client.
+  `lock_difficulty` from the world options screen. The pause screen opens this screen in each
+  world, on an integrated server and on a dedicated server.
+  - The difficulty button and the lock button of the screen are active only when all of these
+    conditions are true:
+    1. The client holds the command level `gamemasters`, or its player is the owner of the
+       integrated server.
+    2. The lock that the client holds is false.
+    3. The world is not a hardcore world.
+  - The client sends the requests only when the player applies the changes of the screen.
+  - The client sends `change_difficulty` only when the selected difficulty is not the
+    difficulty that the client held when the screen opened.
+  - The client sends `lock_difficulty` only with true. Before it sends the request, it asks the
+    question `difficulty.lock.question` with the selected difficulty.
+  - When the player applies both changes, the client sends `change_difficulty` and then
+    `lock_difficulty`, one after the other. DIFF-REQ-003 states the result.
+  - Each other request comes from another client, for example `lock_difficulty` with false, or a
+    request of a player who is not a gamemaster.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
-Experiment DIFF-E1: `lock_difficulty` false from `Obs` changes nothing and logs nothing. From
-`Bot`, true, false and true each take effect. The rule for the owner of an integrated server is
-`source_suggested`, for the reason of DIFF-REQ-001.
+Experiment DIFF-E1: `lock_difficulty` false from `Obs` changes nothing, and the reference logs
+nothing. From `Bot`, true, false and true each take effect. The rule for the owner of an
+integrated server is `source_suggested`, for the reason of DIFF-REQ-001. The edge cases are
+`source_suggested`. A dedicated server receives the requests from the vanilla client. The
+pause screen opens the world options screen on each server, and its buttons send the requests
+for a gamemaster.
+
+### DIFF-REQ-003: Two or more requests in one tick
+
+- **Behavior:** the server applies the requests of one player in the order in which they
+  arrive. Each request reads the lock that the earlier requests left.
+- **Postconditions:** before the tick, the lock is false. In one tick, a gamemaster sends
+  `change_difficulty` with `hard` and then `lock_difficulty` with true. At the end of the tick,
+  the world difficulty is `hard` and the lock is true. Each online player receives these values,
+  as DIFF-WIRE-002 states. The world options screen then shows `hard` with the lock true.
+- **Edge cases:**
+  - In one tick, a gamemaster sends `lock_difficulty` with true and then `change_difficulty`.
+    The lock is true when the second request arrives, so the server ignores it (DIFF-REQ-001).
+  - Requests of two or more players arrive in one tick. The result is the result of one order of
+    all the requests, in which the requests of each player keep their order. The rule does not
+    state which order.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. The reference puts the
+requests of all connections in one queue, and handles them in the order of arrival. Experiment DIFF-E1 sends each request in a
+different tick, so no experiment confirms two requests in one tick. The edge case of two players
+is `design`: a player does not control the order of arrival against another connection. The
+vanilla client sends `change_difficulty` and then `lock_difficulty` when the player applies both
+changes (DIFF-REQ-002), after the question `difficulty.lock.question` with the selected
+difficulty. When the server applies the lock first, the world stays at the old difficulty with
+the lock true. The player sees the old difficulty, and no button of the client sets the lock to
+false.
 
 ---
 
@@ -246,15 +342,17 @@ DIFF-E1: the reply is "The difficulty is Easy". `execute store result` stores 1.
   - Each command compares `<name>` with the world difficulty at the start of the tick. So both
     commands succeed.
   - Each command sends its own `commands.difficulty.success` and its own admin broadcast.
-  - The server sets the world difficulty one time. Each online player receives one
-    `change_difficulty` for the two commands, before the feedback of each command.
+  - The server sets the world difficulty one time. Each online player receives the new value
+    in that tick, as DIFF-WIRE-002 states.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
 Experiment DIFF-E1: with the lock true, `difficulty hard` replies "The difficulty has been set
 to Hard", and the packet is `03 01`. A second `difficulty hard` fails with "The difficulty did
 not change; it is already set to Hard". `execute store result … store success …` of
 `difficulty peaceful` stores 0 and 1. The operator `Bot` receives the admin broadcast, and
-`Obs` does not. The edge case is `design`. Kind: deviation (DIFF-DEV-003).
+`Obs` does not. The edge case is `design`. Kind: deviation (DIFF-DEV-003). The edge case
+does not state the number of packets or their order before the feedback, because no client
+value shows them (DIFF-WIRE-002).
 
 ---
 
@@ -267,7 +365,8 @@ not change; it is already set to Hard". `execute store result … store success 
   `hard`, and each player receives `change_difficulty` with the id 3.
 - **mcrs behaviour:** in a hardcore world, `difficulty <name>` compares `hard` with the world
   difficulty. Because the world difficulty is always `hard`, the command fails with
-  `commands.difficulty.failure` and the display name of `hard`. It sends no packet.
+  `commands.difficulty.failure` and the display name of `hard`. It changes no value. A
+  `change_difficulty` after the command is permitted, as DIFF-WIRE-002 states.
 - **Reason:** the reference reply states a change that does not occur.
 
 Provenance: `design`. Kind: deviation. Confidence: high. Experiment DIFF-E1, start 3, shows the
@@ -290,11 +389,12 @@ Provenance: `design`. Kind: deviation. Confidence: high.
   `commands.difficulty.failure` and sends no admin broadcast.
 - **mcrs behaviour:** each command compares `<name>` with the world difficulty at the start of
   the tick, so both commands succeed (DIFF-CMD-003, edge cases). The server sets the world
-  difficulty one time, and each online player receives one `change_difficulty`.
+  difficulty one time, and each online player receives the new value in that tick
+  (DIFF-WIRE-002).
 - **Reason:** a dimension does not see a set from another dimension until the end of the tick.
   A second set of the same value does not change the world, so the server applies it one time.
-  The world difficulty and the packets that each player receives are the same as in the
-  reference.
+  The world difficulty and the values that each client holds at the end of the tick are the same
+  as in the reference.
 - **Visible to the client:** the source of the second command sees "The difficulty has been set
   to Hard" in place of "The difficulty did not change; it is already set to Hard". An operator
   sees two admin broadcasts.

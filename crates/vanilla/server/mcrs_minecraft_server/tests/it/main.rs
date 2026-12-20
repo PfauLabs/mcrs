@@ -37,6 +37,7 @@ mod command {
     pub(crate) mod chat;
     mod command_effects;
     pub(crate) mod commands;
+    mod difficulty;
     mod effect_command;
     mod environment_attribute_command;
     mod hostile_commands;

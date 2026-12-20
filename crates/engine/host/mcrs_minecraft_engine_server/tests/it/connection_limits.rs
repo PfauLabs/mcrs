@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_login::login::{JoinLimits, JoinRate};
-use mcrs_minecraft_engine_server::ServerNetworkPlugin;
+use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerNetworkPlugin};
 use mcrs_minecraft_network::join::{Join, Joined, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::Packet;
@@ -17,6 +17,11 @@ use crate::server::RunningServer;
 const SEVEN: &str = "203.0.113.7";
 const EIGHT: &str = "203.0.113.8";
 
+pub(crate) async fn send_proxy_header(stream: &mut TcpStream, source: &str) {
+    let header = format!("PROXY TCP4 {source} 192.0.2.10 51234 25565\r\n");
+    stream.write_all(header.as_bytes()).await.unwrap();
+}
+
 async fn join_from(
     address: SocketAddr,
     name: &'static str,
@@ -24,8 +29,7 @@ async fn join_from(
 ) -> Result<Joined, String> {
     let mut stream = TcpStream::connect(address).await.unwrap();
     if let Some(source) = source {
-        let header = format!("PROXY TCP4 {source} 192.0.2.10 51234 25565\r\n");
-        stream.write_all(header.as_bytes()).await.unwrap();
+        send_proxy_header(&mut stream, source).await;
     }
     let joined = join(
         PacketIo::new(stream),
@@ -68,7 +72,15 @@ fn refusal(joined: Result<Joined, String>) -> String {
 }
 
 pub(crate) fn with_server(network: ServerNetworkPlugin, test: impl AsyncFnOnce(SocketAddr)) {
-    let server = RunningServer::start(network);
+    with_worlds(DimensionWorldsPlugin::default(), network, test);
+}
+
+pub(crate) fn with_worlds(
+    worlds: DimensionWorldsPlugin,
+    network: ServerNetworkPlugin,
+    test: impl AsyncFnOnce(SocketAddr),
+) {
+    let server = RunningServer::start_in(worlds, network);
     let address = server.address;
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         tokio::time::timeout(Duration::from_secs(60), test(address))

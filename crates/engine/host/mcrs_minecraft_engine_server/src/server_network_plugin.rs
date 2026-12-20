@@ -11,7 +11,6 @@ use mcrs_minecraft_protocol_translation::Selector;
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
 use mcrs_minecraft_engine_login::login::{
     JoinLimits, LoginPlugin, LoginSettings, NetworkCompressionThreshold, ProxyForwarding,
-    SingleplayerProfile,
 };
 use mcrs_minecraft_engine_login::{KeepAlivePlugin, ServerProfile, ShutdownPlugin, StatusPlugin};
 
@@ -23,7 +22,6 @@ pub struct ServerNetworkPlugin {
     pub announce_on_lan: bool,
     pub offer_known_packs: bool,
     pub compression_threshold: NetworkCompressionThreshold,
-    pub singleplayer_profile: Option<SingleplayerProfile>,
     pub join_limits: JoinLimits,
     pub motd: String,
     pub favicon: Option<String>,
@@ -61,7 +59,6 @@ impl Default for ServerNetworkPlugin {
             announce_on_lan: true,
             offer_known_packs: true,
             compression_threshold: NetworkCompressionThreshold::default(),
-            singleplayer_profile: None,
             join_limits: JoinLimits::default(),
             motd: "mcrs Server".to_owned(),
             favicon: Some(default_favicon()),
@@ -89,9 +86,6 @@ impl Plugin for ServerNetworkPlugin {
             return;
         }
         app.insert_resource(KnownPackOffer(self.offer_known_packs));
-        if let Some(host) = &self.singleplayer_profile {
-            app.insert_resource(host.clone());
-        }
         app.add_plugins(NetworkPlugin {
             address: self.bind_address,
             announce_on_lan: self.announce_on_lan,

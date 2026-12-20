@@ -446,6 +446,12 @@ fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
             .copied()
             .unwrap_or_default(),
     );
+    if let Some(difficulty) = host.get_resource::<mcrs_minecraft_engine_shared::WorldDifficulty>() {
+        sub_app.insert_resource(*difficulty);
+    }
+    if let Some(owner) = host.get_resource::<mcrs_minecraft_engine_shared::WorldHost>() {
+        sub_app.insert_resource(owner.clone());
+    }
     sub_app.insert_resource(
         host.get_resource::<mcrs_minecraft_engine_bus::GameTime>()
             .copied()

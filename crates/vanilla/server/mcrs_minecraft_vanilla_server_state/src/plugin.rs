@@ -1,14 +1,16 @@
 use bevy_app::{App, FixedUpdate, Plugin, Update};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_command_effects::{AppCommandsExt, Worlds, report_registration};
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_host::HostNoticeSystems;
 use mcrs_minecraft_engine_tick::{GameTickSystems, tick_runs_normally};
 use mcrs_minecraft_engine_world::DimensionBuilders;
 
 use crate::advance_time_rule::apply_advance_time_rule;
 use crate::clear_weather_count::{advance_weather, weather_moves};
+use crate::difficulty::DifficultyRequestsPlugin;
 use crate::tick::{report_sprint, sprint_reported};
-use crate::{gamerule, list, tick, time, weather};
+use crate::{difficulty, gamerule, list, tick, time, weather};
 
 pub struct ServerStatePlugin;
 
@@ -31,6 +33,14 @@ impl Plugin for ServerStatePlugin {
     }
 }
 
+pub struct VanillaDifficultyRequestsPlugin;
+
+impl Plugin for VanillaDifficultyRequestsPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_dimension_plugin(DifficultyRequestsPlugin);
+    }
+}
+
 pub struct ServerStateCommandsPlugin;
 
 impl Plugin for ServerStateCommandsPlugin {
@@ -41,6 +51,10 @@ impl Plugin for ServerStateCommandsPlugin {
         report_registration("gamerule", app.add_command(gamerule::build, gamerule::run));
         report_registration("weather", app.add_command(weather::build, weather::run));
         report_registration("tick", app.add_command(tick::build, tick::run));
+        report_registration(
+            "difficulty",
+            app.add_command(difficulty::build, difficulty::run),
+        );
         report_registration("list", app.add_command(list::build, list::run));
         app.world_mut()
             .get_resource_or_init::<DimensionBuilders>()

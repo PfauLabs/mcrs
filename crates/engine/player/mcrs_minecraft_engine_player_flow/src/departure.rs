@@ -4,15 +4,13 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerAbilities;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::error;
 
 use crate::dimension_change::DimensionChangeError;
 use crate::persistence::{self, HandedPlayerWrite, PersistedSnapshotExt, UnreadablePlayerDat};
-use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_player_swing::PlayerSwing;
@@ -40,7 +38,6 @@ pub struct CarriedPlayer {
     snapshot: PersistedSnapshot,
     swing: Option<PlayerSwing>,
     unreadable: bool,
-    pub(crate) departed_at: GameTime,
 }
 
 impl CarriedPlayer {
@@ -69,26 +66,20 @@ impl CarriedPlayer {
         let id = player.id();
         let swing = player.get::<PlayerSwing>().copied();
         let unreadable = player.contains::<UnreadablePlayerDat>();
-        let (snapshot, departed_at) = player.world_scope(|world| {
+        let snapshot = player.world_scope(|world| {
             let Some(registry) = world.get_resource::<PersistedRegistry>() else {
                 error!("player transfer has no persisted-component registry");
                 return Err(DimensionChangeError::NoArrivalState);
             };
-            let snapshot = registry.capture(world, id, cause).map_err(|err| {
+            registry.capture(world, id, cause).map_err(|err| {
                 error!(?id, "player transfer state not captured: {err}");
                 DimensionChangeError::NoArrivalState
-            })?;
-            let departed_at = world
-                .get_resource::<GameTime>()
-                .copied()
-                .unwrap_or_default();
-            Ok((snapshot, departed_at))
+            })
         })?;
         Ok(Self {
             snapshot,
             swing,
             unreadable,
-            departed_at,
         })
     }
 
@@ -102,22 +93,6 @@ impl CarriedPlayer {
                 .profile()
                 .map_or(Uuid::nil(), |profile| profile.id),
         )
-    }
-
-    pub fn game_mode(&self) -> GameMode {
-        persistence::game_mode(&self.snapshot).0
-    }
-
-    pub fn abilities(&self) -> ClientboundPlayerAbilities {
-        persistence::abilities_packet(&self.snapshot)
-    }
-
-    pub fn op_level(&self) -> PlayerOpLevel {
-        persistence::op_level(&self.snapshot)
-    }
-
-    pub fn send_teleport(&mut self, destination: Transform) -> i32 {
-        persistence::send_teleport(&mut self.snapshot, destination, self.departed_at)
     }
 
     pub(crate) fn insert_into(self, world: &mut World, player: bevy_ecs::entity::Entity) {
@@ -147,6 +122,7 @@ mod tests {
     use crate::persistence::{PlayerPersistencePlugin, load_player, write_player};
     use bevy_app::App;
     use bevy_ecs::component::Component;
+    use mcrs_minecraft_engine_bus::GameTime;
     use mcrs_minecraft_engine_dimension::WorldSave;
     use mcrs_minecraft_engine_shared::{GameProfile, PersistScope, PersistedAppExt};
     use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
@@ -207,7 +183,6 @@ mod tests {
         carried.insert_into(world, arrived);
 
         assert_eq!(world.get::<CarriedMarker>(arrived), Some(&CarriedMarker(9)));
-        assert_eq!(world.get::<PlayerOpLevel>(arrived), Some(&PlayerOpLevel(1)));
         assert_eq!(
             world.get::<PlayerSwing>(arrived),
             Some(&expected_swing),

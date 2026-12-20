@@ -11,9 +11,8 @@ use mcrs_minecraft_engine_login::{ShutdownPlugin, ShutdownSignal};
 use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
 use tokio::sync::{oneshot, watch};
 
-use crate::WorldOpenError;
 use crate::run_server_loop_with;
-use crate::world_options::FailedStart;
+use mcrs_minecraft_engine_host::{FailedStart, WorldOpenError};
 
 #[non_exhaustive]
 #[derive(Debug, thiserror::Error)]

@@ -1,6 +1,7 @@
 use crate::client_view_distance::on_client_view_distance;
 use crate::consume_inbound_player_spawn::{InboundPlayerSpawnSet, consume_inbound_player_spawn};
 use crate::departure::PlayerTransfer;
+use crate::enter_level_packets::{EnterLevel, enter_levels};
 use crate::op_level::{refresh_op_levels, send_op_level};
 use crate::persistence;
 use crate::player_dimension_change::receive_transfers;
@@ -14,8 +15,8 @@ use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_entity::ChangeDimensionRequest;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::{
-    AnnounceOpLevel, AnswerOpLevel, DefaultGameMode, DimInboxDrain, InboundPlayerSpawn,
-    OpLevelAnnounced, OpList, OutboundPlayerReleased, PlayerEnteredWorld,
+    AnnounceOpLevel, DefaultGameMode, DimInboxDrain, InboundPlayerSpawn, OpLevelAnnounced, OpList,
+    OutboundPlayerReleased, PlayerEnteredWorld,
 };
 use mcrs_minecraft_engine_tick::TickSet;
 
@@ -34,11 +35,11 @@ impl Plugin for PlayerFlowPlugin {
         app.init_resource::<DimPlayerIndex>();
         app.add_message::<ChangeDimensionRequest>();
         app.add_message::<PlayerTransfer>();
+        app.add_message::<EnterLevel>();
         app.add_message::<OpLevelAnnounced>();
         app.add_message::<PlayerEnteredWorld>();
         app.add_message::<OrderedPlayer>();
         app.add_message::<OutboundPlayerReleased>();
-        app.configure_sets(Update, (AnnounceOpLevel, AnswerOpLevel).chain());
         app.add_observer(on_client_view_distance);
         app.add_systems(
             Update,
@@ -63,8 +64,11 @@ impl Plugin for PlayerFlowPlugin {
         );
         app.add_systems(
             FixedPreUpdate,
-            receive_transfers
-                .run_if(on_message::<PlayerTransfer>)
+            (
+                receive_transfers.run_if(on_message::<PlayerTransfer>),
+                enter_levels.run_if(on_message::<EnterLevel>),
+            )
+                .chain()
                 .in_set(DimInboxDrain::After),
         );
         app.add_systems(
@@ -72,7 +76,7 @@ impl Plugin for PlayerFlowPlugin {
             obey_orders
                 .run_if(on_message::<OrderedPlayer>)
                 .in_set(DimInboxDrain::After)
-                .after(receive_transfers),
+                .after(enter_levels),
         );
         app.add_systems(
             FixedUpdate,

@@ -24,7 +24,9 @@ use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
 use mcrs_minecraft_vanilla_player_attack::PlayerAttackPlugin;
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
-use mcrs_minecraft_vanilla_server_state::{ServerStateCommandsPlugin, ServerStatePlugin};
+use mcrs_minecraft_vanilla_server_state::{
+    ServerStateCommandsPlugin, ServerStatePlugin, VanillaDifficultyRequestsPlugin,
+};
 use mcrs_minecraft_vanilla_swing::SwingPlugin;
 use mcrs_minecraft_vanilla_worldgen::{WorldGenPlugin, WorldgenRegistriesPlugin};
 use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
@@ -101,6 +103,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(CommandPlugin::<VanillaCommands>::new())
             .add(VanillaCommandsPlugin)
             .add(ServerStatePlugin)
+            .add(VanillaDifficultyRequestsPlugin)
             .add(ServerStateCommandsPlugin)
             .add(LocateCommandPlugin)
             .add(self.worlds)

@@ -20,8 +20,7 @@ pub struct LevelInfo {
 }
 
 impl LevelInfo {
-    #[must_use]
-    pub fn new(
+    fn new(
         time: PacketPayload,
         weather: Option<WeatherLevel>,
         tick_state: Option<TickState>,

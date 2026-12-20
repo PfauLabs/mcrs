@@ -5,16 +5,16 @@ use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::query::{Has, With};
 use bevy_ecs::system::{Commands, Query, Res};
 use mcrs_minecraft_damage::max_health;
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_damage::{Health, HealthRequest, RespawnRequest};
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Player};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player::HiddenPlayer;
+use mcrs_minecraft_engine_player_flow::EnterLevel;
 use mcrs_minecraft_engine_player_state::{
-    Arrival, LevelLoad, PlayerFileState, PlayerRequest, PlayerSprinting, SentAbilities, ShiftKey,
-    UnloadedClient, respawn_packet,
+    Arrival, PlayerFileState, PlayerRequest, PlayerSprinting, SentAbilities, ShiftKey,
+    UnloadedClient,
 };
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::{PlayerEnteredWorld, PlayerFlying};
@@ -55,7 +55,7 @@ pub(crate) fn respawn_players(
     mut players: Query<RespawnedPlayer, With<Player>>,
     own: Option<Res<DimensionLabel>>,
     running: Option<Res<RunningDimensions>>,
-    mut packets: MessageWriter<OutboundPlayerPacket>,
+    mut entries: MessageWriter<EnterLevel>,
     mut changes: MessageWriter<ChangeDimensionRequest>,
     mut health: MessageWriter<HealthRequest>,
     mut placements: MessageWriter<PlayerRequest>,
@@ -128,23 +128,14 @@ pub(crate) fn respawn_players(
             });
             continue;
         }
-        packets.write(to(
-            session,
-            respawn_packet(
-                dimension.dimension_type,
-                dimension.key.clone(),
-                game_mode.0,
-                KeptPlayerData::new(),
-            ),
-        ));
-        packets.write(to(session, PacketPayload::PlayerAbilities(abilities)));
-        placements.write(PlayerRequest::place(
+        entries.write(EnterLevel {
             player,
-            Arrival {
-                level_load: LevelLoad::Starts,
+            session,
+            arrival: Arrival {
+                kept: KeptPlayerData::new(),
                 ..Arrival::absolute(request.transform)
             },
-        ));
+        });
         entered.write(PlayerEnteredWorld { player });
         let mut player = commands.entity(player);
         player.remove::<SentHealth>();

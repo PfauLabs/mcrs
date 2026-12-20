@@ -5,7 +5,7 @@ use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::PlayerNameArgument;
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult, CommandTargets};
 use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
+    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, SERVER_NAME, Worlds,
 };
 use mcrs_minecraft_engine_access::{BanEntry, BanList, EditBans};
 use mcrs_minecraft_engine_channel::edit_bans;
@@ -145,7 +145,7 @@ pub(crate) fn run(
                 .source
                 .player
                 .and_then(|session| targets.players.get(session))
-                .map_or_else(|| "Server".to_owned(), |player| player.name.clone());
+                .map_or_else(|| SERVER_NAME.to_owned(), |player| player.name.clone());
             output.success(
                 &call.invocation,
                 Text::translate(

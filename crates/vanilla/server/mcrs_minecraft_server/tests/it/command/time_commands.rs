@@ -1,8 +1,7 @@
 use bevy_ecs::entity::Entity;
 use mcrs_command::Limits;
 use mcrs_minecraft_command_tree::CommandNodeKind;
-use mcrs_minecraft_engine_bus::{GameTime, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_bus::{GameTime, PacketPayload};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
@@ -21,7 +20,7 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::{TextContent, TranslateArg};
 
-use crate::host_app::{self, PlayServer};
+use crate::host_app::{self, PlayServer, sent_to};
 use crate::support::chats;
 
 use crate::command::commands::{
@@ -517,22 +516,6 @@ fn assert_time_suggestions(server: &mut PlayServer, op: Entity) {
     }
 }
 
-fn seen_by(
-    packets: &[mcrs_minecraft_engine_bus::OutboundPlayerPacket],
-    session: PlayerSession,
-) -> Vec<PacketPayload> {
-    packets
-        .iter()
-        .filter(|packet| match &packet.target {
-            PacketTarget::SinglePlayer(target) => *target == session,
-            PacketTarget::PlayerSet(set) => set.contains(&session),
-            PacketTarget::AllPlayers => true,
-            PacketTarget::AllInDim(_) => false,
-        })
-        .map(|packet| packet.data.clone())
-        .collect()
-}
-
 #[test]
 fn a_clock_change_in_one_dimension_reaches_every_player() {
     let mut server = start_in(
@@ -598,18 +581,19 @@ fn a_clock_change_in_one_dimension_reaches_every_player() {
         );
         let packets = server.ticks_all(3);
         assert_eq!(
-            chats(&seen_by(&packets, server.session_of(op).unwrap())),
+            chats(&sent_to(server.session_of(op).unwrap(), packets.clone())),
             [message],
             "{line}"
         );
         assert_eq!(clock(&server, OVERWORLD_CLOCK).total_ticks, total_ticks);
-        for player in [op, guest] {
+        let update = overworld_update(&server, total_ticks);
+        for (player, expected) in [(op, vec![update.clone()]), (guest, vec![update])] {
             assert_eq!(
-                without_game_time(set_times(&seen_by(
-                    &packets,
-                    server.session_of(player).unwrap()
+                without_game_time(set_times(&sent_to(
+                    server.session_of(player).unwrap(),
+                    packets.clone()
                 ))),
-                [overworld_update(&server, total_ticks)],
+                expected,
                 "{line}"
             );
         }

@@ -693,6 +693,7 @@ where
         PacketPayload::SystemChat(p) => sink.write_packet_fallible(&p),
         PacketPayload::CommandSuggestions(p) => sink.write_packet_fallible(&p),
         PacketPayload::SetTime(p) => sink.write_packet_fallible(&p),
+        PacketPayload::ChangeDifficulty(p) => sink.write_packet_fallible(&p),
         PacketPayload::TickingState(p) => sink.write_packet_fallible(&p),
         PacketPayload::TickingStep(p) => sink.write_packet_fallible(&p),
         PacketPayload::SetHealth(p) => sink.write_packet_fallible(&p),

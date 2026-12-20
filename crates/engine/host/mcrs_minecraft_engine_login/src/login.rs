@@ -35,13 +35,12 @@ use crate::online_login::{
     handle_key_packet, handle_key_packet_26_3, handle_options_applied, refuse_login,
 };
 use crate::session_state::{LoginState, SessionsById, duplicate_login_reason};
-pub use crate::singleplayer_profile::SingleplayerProfile;
 use crate::singleplayer_profile::hello_profile;
 use mcrs_minecraft_engine_tick::BirthClock;
 
 use mcrs_minecraft_engine_bridge::{Departing, HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_session::PlayerSessionCounter;
-use mcrs_minecraft_engine_shared::{GameProfile, OpList};
+use mcrs_minecraft_engine_shared::{GameProfile, OpList, WorldHost};
 
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct ChatSessionId(pub uuid::Uuid);
@@ -238,7 +237,7 @@ pub struct Admission<'w, 's> {
     >,
     sessions: SessionsById<'w, 's>,
     replies: LoginReplies<'w>,
-    host: Option<Res<'w, SingleplayerProfile>>,
+    host: Option<Res<'w, WorldHost>>,
     limits: Res<'w, JoinLimits>,
     join_buckets: ResMut<'w, JoinBuckets>,
     commands: Commands<'w, 's>,
@@ -265,8 +264,8 @@ impl Admission<'_, '_> {
             .remove::<AwaitingForwarding>();
     }
 
-    fn hello_profile(&self, username: &str) -> GameProfile {
-        hello_profile(username, self.host.as_deref())
+    fn hello_profile(&self, username: &str, peer: IpAddr) -> Result<GameProfile, Text> {
+        hello_profile(username, self.host.as_deref(), peer)
     }
 
     fn begin_online(
@@ -276,7 +275,7 @@ impl Admission<'_, '_> {
         con: &mut ServerSideConnection,
         username: &str,
     ) -> bool {
-        if !online.required(self.host.as_deref(), username) {
+        if !online.required(self.host.as_deref(), username, con.remote_addr().ip()) {
             return false;
         }
         match online.begin(con, username) {
@@ -414,8 +413,10 @@ pub(crate) fn handle_hello_packet(
     if admission.begin_online(&mut online, event.entity, &mut con, &pkt.username) {
         return;
     }
-    let profile = admission.hello_profile(&pkt.username);
-    admission.request_admission(event.entity, profile);
+    match admission.hello_profile(&pkt.username, con.remote_addr().ip()) {
+        Ok(profile) => admission.request_admission(event.entity, profile),
+        Err(reason) => admission.refuse(event.entity, &mut con, reason),
+    }
 }
 
 pub(crate) fn handle_custom_query_answer(

@@ -16,13 +16,14 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use crate::departure::{CarriedPlayer, Departure, PlayerTransfer};
 use crate::dimension_change::DimensionChangeError;
+use crate::enter_level_packets::EnterLevel;
 use crate::minecraft_entity::EntityBundle;
 use crate::persistence::{HandedPlayerWrite, PlayerSaveQueue};
 use crate::player_order::{DepartureRequest, DepartureRequests};
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::ListedGameMode;
 use mcrs_minecraft_engine_shared::{
-    CaptureCause, GameProfile, OpLevelAnnounced, PlayerEnteredWorld, Replicated, TileEvents,
+    CaptureCause, DefaultOpLevel, GameProfile, OpList, PlayerEnteredWorld, Replicated, TileEvents,
 };
 
 pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
@@ -177,7 +178,6 @@ fn arrive(world: &mut World, departure: Departure) -> Result<Entity, DimensionCh
         write,
         ..
     } = departure;
-    let level = carried.op_level();
     let arrived = place(
         world,
         session,
@@ -186,10 +186,10 @@ fn arrive(world: &mut World, departure: Departure) -> Result<Entity, DimensionCh
         SentChunkView::default(),
     )?;
     take_over_write(world, write);
-    world.write_message(OpLevelAnnounced {
+    world.write_message(EnterLevel {
         player: arrived,
         session,
-        level,
+        arrival,
     });
     world.write_message(PlayerEnteredWorld { player: arrived });
     Ok(arrived)
@@ -216,7 +216,14 @@ pub(crate) fn place(
             view,
         ))
         .id();
+    let op_level = world
+        .get_resource::<OpList>()
+        .zip(world.get_resource::<DefaultOpLevel>())
+        .map(|(ops, &default)| ops.level_of(&carried.uuid().0, default));
     carried.insert_into(world, player);
+    if let Some(op_level) = op_level {
+        world.entity_mut(player).insert(op_level);
+    }
     Ok(player)
 }
 

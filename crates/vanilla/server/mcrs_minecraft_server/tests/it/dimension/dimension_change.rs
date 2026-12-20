@@ -2,17 +2,21 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_math::DVec3;
 use mcrs_engine_link::Placement;
-use mcrs_minecraft_core::Look;
+use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_core::{Difficulty, DifficultyEdit, Look};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget, to};
+use mcrs_minecraft_engine_channel::{edit_ops, edit_server};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_edge::{Answers, MuxerPlacement, deliver_answers};
 use mcrs_minecraft_engine_entity::{
     ChangeDimensionRequest, DimensionChangeCause, Rotation, Transform,
 };
+use mcrs_minecraft_engine_host::{OpListHostPlugin, ServerStateHostPlugin};
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
-use mcrs_minecraft_engine_shared::{GameProfile, PlayerFlying};
+use mcrs_minecraft_engine_shared::{EditOps, GameProfile, PlayerFlying, PlayerOpLevel, ServerEdit};
+use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClock};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_protocol::client_information::ChatMode;
@@ -20,7 +24,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundAddEntity, ClientboundChunkCacheRadius,
+    ClientboundAddEntity, ClientboundChangeDifficulty, ClientboundChunkCacheRadius,
 };
 use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
@@ -32,10 +36,12 @@ use mcrs_minecraft_replication_codec::LIST_INTERVAL_TICKS;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_text::TextContent;
 use mcrs_minecraft_vanilla_chat::ChatPlugin;
+use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
+use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 use crate::command::chat::line;
 use crate::host_app::{self, PlayServer};
-use crate::support::client_information;
+use crate::support::{LevelStep, changes, client_information, level_steps, op_statuses};
 
 fn player_in(server: &mut PlayServer, dim: Entity, anchor: Entity) -> Option<(Entity, Transform)> {
     let player = server.player_in(dim, anchor)?;
@@ -213,7 +219,7 @@ fn old_dimension_packets_leave_before_respawn_under_old_epoch() {
     server.app.update();
     take_dim_outputs(server.app.world_mut());
 
-    let sent: Vec<OutboundPlayerPacket> = server
+    let mut sent: Vec<OutboundPlayerPacket> = server
         .app
         .world_mut()
         .resource_mut::<Messages<OutboundPlayerPacket>>()
@@ -228,20 +234,19 @@ fn old_dimension_packets_leave_before_respawn_under_old_epoch() {
             )
         })
         .unwrap_or_else(|| panic!("the held packet left with the change: {sent:?}"));
+    assert_eq!(sent[held].epoch, epoch);
+
+    let arrived = epoch_of(&server, anchor);
+    assert_ne!(arrived, epoch);
+    sent.extend(server.ticks_all(2));
     let respawn = sent
         .iter()
         .position(|packet| matches!(packet.data, PacketPayload::Respawn(_)))
         .unwrap();
     assert!(held < respawn);
-    assert_eq!(sent[held].epoch, epoch);
-
-    let arrived = epoch_of(&server, anchor);
-    assert_ne!(arrived, epoch);
-    let later = server.ticks_all(2);
     let to_mover = |packet: &&OutboundPlayerPacket| matches!(packet.target, PacketTarget::SinglePlayer(target) if target == session);
     let epochs: Vec<u32> = sent[respawn..]
         .iter()
-        .chain(&later)
         .filter(to_mover)
         .map(|packet| packet.epoch)
         .collect();
@@ -297,7 +302,8 @@ fn muxer_bytes_precede_the_respawn(muxer: Placement) {
         .resource_mut::<Messages<OutboundPlayerPacket>>()
         .drain()
         .collect();
-    let packets = host_app::sent_to(session, sent);
+    let mut packets = host_app::sent_to(session, sent);
+    packets.extend(server.ticks(mover, 1));
     let respawn = position_of(&packets, |packet| {
         matches!(packet, PacketPayload::Respawn(_))
     });
@@ -448,6 +454,38 @@ fn request_the_end(server: &mut PlayServer, overworld: Entity, anchor: Entity) {
             transform,
             cause: DimensionChangeCause::Travel,
         });
+}
+
+#[test]
+fn a_dimension_change_announces_the_grant_of_the_host_and_not_the_carried_one() {
+    let walker = Uuid::from_u128(9);
+    let mut app = host_app::make_host_app();
+    app.add_plugins(OpListHostPlugin);
+    let mut server = PlayServer::start_in(
+        app,
+        &[
+            ("minecraft:overworld", "minecraft:overworld"),
+            ("minecraft:the_nether", "minecraft:the_nether"),
+            ("minecraft:the_end", "minecraft:the_end"),
+        ],
+        &[(walker, 4)],
+        0,
+    );
+    let (anchor, _) = server.join(walker, "Walker");
+    let overworld = server.dim;
+    let nether = host_app::label_of(&server.app, "minecraft:the_nether");
+    let end = host_app::label_of(&server.app, "minecraft:the_end");
+
+    request_the_end(&mut server, overworld, anchor);
+    edit_ops(server.world_in(nether), EditOps::Remove(walker));
+    let packets = server.ticks(anchor, 2);
+
+    assert_eq!(op_statuses(&packets), [PlayerOpLevel(0).entity_status()]);
+    let (arrived, _) = player_in(&mut server, end, anchor).unwrap();
+    assert_eq!(
+        server.world_in(end).get::<PlayerOpLevel>(arrived),
+        Some(&PlayerOpLevel(0))
+    );
 }
 
 fn count(packets: &[PacketPayload], wanted: impl Fn(&PacketPayload) -> bool) -> usize {
@@ -670,4 +708,119 @@ fn a_clock_that_does_not_advance_is_sent_with_rate_zero_on_login_and_on_a_dimens
             "{when}: CMD-TIME-009, {rates:?}"
         );
     }
+}
+
+#[test]
+fn a_join_and_a_dimension_change_send_the_level_packets_in_the_order_of_the_spec() {
+    let mut app = host_app::make_host_app();
+    app.insert_resource(TickPace::new(20));
+    app.add_plugins(ServerStateHostPlugin);
+    app.add_plugins(CommandPlugin::<VanillaCommands>::new());
+    app.add_plugins(VanillaCommandsPlugin);
+    app.add_plugins(WorldClockPlugin);
+    let mut server = PlayServer::start_in(
+        app,
+        &[
+            ("minecraft:overworld", "minecraft:overworld"),
+            ("minecraft:the_end", "minecraft:the_end"),
+        ],
+        &[],
+        0,
+    );
+    let edit = |server: &mut PlayServer, edit| {
+        server.app.world_mut().trigger(ServerEdit::Difficulty(edit));
+        server.ticks_all(1);
+    };
+    edit(&mut server, DifficultyEdit::Set(Difficulty::Hard));
+    let (anchor, joined) = server.join(Uuid::new_v4(), "Walker");
+    edit(&mut server, DifficultyEdit::Lock);
+    let overworld = server.dim;
+    request_the_end(&mut server, overworld, anchor);
+    let changed = server.ticks(anchor, 3);
+
+    for (when, packets, locked, arrival, placement) in [
+        (
+            "join",
+            &joined,
+            false,
+            LevelStep::Login,
+            [LevelStep::Position, LevelStep::Abilities],
+        ),
+        (
+            "change",
+            &changed,
+            true,
+            LevelStep::Respawn { data_to_keep: 3 },
+            [LevelStep::Abilities, LevelStep::Position],
+        ),
+    ] {
+        let [first, second] = placement;
+        assert_eq!(
+            level_steps(packets),
+            [
+                arrival,
+                LevelStep::OpLevel(PlayerOpLevel(0).entity_status()),
+                LevelStep::Commands,
+                first,
+                second,
+                LevelStep::Time,
+                LevelStep::ChunkLoadStart,
+                LevelStep::TickingState,
+                LevelStep::FrozenTicks,
+            ],
+            "{when}"
+        );
+        let arrival = position_of(packets, |packet| {
+            matches!(
+                packet,
+                PacketPayload::PlayerLogin(_) | PacketPayload::Respawn(_)
+            )
+        });
+        assert_eq!(
+            changes(&packets[arrival..]).last(),
+            Some(&ClientboundChangeDifficulty {
+                difficulty: Difficulty::Hard,
+                locked,
+            }),
+            "{when}: DIFF-WIRE-002, a difficulty follows the arrival with the current values"
+        );
+    }
+}
+
+#[test]
+fn a_mover_ends_with_the_difficulty_another_dimension_sets_in_the_tick_it_leaves() {
+    let mut app = host_app::make_host_app();
+    app.add_plugins(ServerStateHostPlugin);
+    let mut server = PlayServer::start_in(
+        app,
+        &[
+            ("minecraft:overworld", "minecraft:overworld"),
+            ("minecraft:the_nether", "minecraft:the_nether"),
+            ("minecraft:the_end", "minecraft:the_end"),
+        ],
+        &[],
+        0,
+    );
+    let (anchor, joined) = server.join(Uuid::new_v4(), "Walker");
+    let overworld = server.dim;
+    let nether = host_app::label_of(&server.app, "minecraft:the_nether");
+    let last_difficulty =
+        |packets: &[PacketPayload]| changes(packets).last().map(|change| change.difficulty);
+    assert_ne!(last_difficulty(&joined), Some(Difficulty::Hard));
+
+    request_the_end(&mut server, overworld, anchor);
+    edit_server(
+        server.world_in(nether),
+        ServerEdit::Difficulty(DifficultyEdit::Set(Difficulty::Hard)),
+    );
+    let changed = server.ticks(anchor, 3);
+
+    position_of(&changed, |packet| {
+        matches!(packet, PacketPayload::Respawn(_))
+    });
+    assert_eq!(
+        last_difficulty(&changed),
+        Some(Difficulty::Hard),
+        "DIFF-WIRE-002: {changed:?}"
+    );
 }
