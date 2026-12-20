@@ -1,3 +1,4 @@
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{SHAPES_777, ShapeTable};
 use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
@@ -211,6 +212,6 @@ pub fn lengthed(table: &ShapeTable<'_>, body: &[u8]) -> Vec<u8> {
 pub fn unlengthed(body: &[u8]) -> Vec<u8> {
     let (slot, stack) = body.split_at(2);
     let mut out = slot.to_vec();
-    strip_lengths(stack, &mut out).unwrap();
+    strip_lengths(&SHAPES, stack, &mut out).unwrap();
     out
 }

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_item_shape::{SHAPES_774, ShapeTable};
+use mcrs_minecraft_item_shape::{SHAPES_774, SHAPES_775, ShapeTable};
 use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 
 use mcrs_minecraft_protocol::frame::Translated;
@@ -188,6 +188,6 @@ fn lengthed(table: &ShapeTable<'_>, body: &[u8]) -> Vec<u8> {
 fn unlengthed(body: &[u8]) -> Vec<u8> {
     let (slot, stack) = body.split_at(2);
     let mut out = slot.to_vec();
-    strip_lengths(stack, &mut out).unwrap();
+    strip_lengths(&SHAPES_775, stack, &mut out).unwrap();
     out
 }

@@ -45,6 +45,7 @@ pub(crate) fn creative_slot_packet(
         &mut session.scratch,
         CreativeTarget {
             packet: newer_serverbound::SET_CREATIVE_MODE_SLOT,
+            source: &SHAPES_772,
             shapes: &SHAPES_772,
         },
         frame.body,

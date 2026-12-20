@@ -35,6 +35,7 @@ use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_item_stack_wire::WireTemplate;
 use mcrs_minecraft_item_stack_wire::read_wire;
 use mcrs_minecraft_item_stack_wire::read_wire_not_empty;
+use mcrs_minecraft_item_stack_wire::strip_lengths;
 use mcrs_minecraft_item_stack_wire::write_wire;
 use mcrs_minecraft_item_stack_wire::write_wire_not_empty;
 use mcrs_minecraft_item_table::StackWithTable;
@@ -1388,6 +1389,38 @@ fn a_length_prefixed_frame_checks_each_value_against_the_shape_of_its_type() {
     for (index, (bytes, error)) in cases.iter().enumerate() {
         let expected = error.clone().map_or_else(|| Ok(bytes.clone()), Err);
         assert_eq!(decode_with_length(bytes), expected, "{index}");
+    }
+}
+
+#[test]
+fn stripping_the_lengths_of_a_creative_slot_checks_each_length_against_its_value() {
+    let charge = ComponentType(7);
+    let cases = [
+        (
+            with_one_component("minimum_attack_charge", "04 3f800000"),
+            Ok(unhex("01 01 01 00 07 3f800000")),
+        ),
+        (
+            with_one_component("minimum_attack_charge", "ffffffff0f 3f800000"),
+            Err(WireError::Malformed),
+        ),
+        (
+            with_one_component("minimum_attack_charge", "09 3f800000"),
+            Err(WireError::UnexpectedEnd),
+        ),
+        (
+            with_one_component("minimum_attack_charge", "03 3f8000"),
+            Err(WireError::BadLength(charge)),
+        ),
+        (
+            with_one_component("minimum_attack_charge", "05 3f800000 00"),
+            Err(WireError::BadLength(charge)),
+        ),
+    ];
+    for (index, (bytes, expected)) in cases.iter().enumerate() {
+        let mut out = Vec::new();
+        let stripped = strip_lengths(&SHAPES, bytes, &mut out).map(|()| out);
+        assert_eq!(&stripped, expected, "{index}");
     }
 }
 

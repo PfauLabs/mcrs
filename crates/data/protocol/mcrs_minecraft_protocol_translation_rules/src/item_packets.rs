@@ -77,6 +77,7 @@ pub fn item_packet(
 #[derive(Clone, Copy)]
 pub struct CreativeTarget<'a> {
     pub packet: i32,
+    pub source: &'a ShapeTable<'a>,
     pub shapes: &'a ShapeTable<'a>,
 }
 
@@ -92,7 +93,7 @@ pub fn creative_slot(
     let (slot, stack) = body.split_at_checked(SLOT_LEN).ok_or(MALFORMED)?;
     scratch.clear();
     scratch.extend_from_slice(slot);
-    strip_lengths(stack, scratch)?;
+    strip_lengths(target.source, stack, scratch)?;
     let start = out.buf.len();
     out.edit(edits, target.packet, scratch, |e| {
         e.bytes(SLOT_LEN)?;

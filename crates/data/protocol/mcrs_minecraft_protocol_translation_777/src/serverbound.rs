@@ -9,6 +9,7 @@ use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use crate::stack;
 use crate::state::State;
+use mcrs_minecraft_item_shape::SHAPES_777;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::{Counters, Editor, Edits, Frame, Records};
@@ -43,6 +44,7 @@ pub(crate) fn creative_slot_packet(
         &mut c.session.scratch,
         CreativeTarget {
             packet: serverbound_v778::play_serverbound::SET_CREATIVE_MODE_SLOT,
+            source: &SHAPES_777,
             shapes: &SHAPES,
         },
         frame.body,

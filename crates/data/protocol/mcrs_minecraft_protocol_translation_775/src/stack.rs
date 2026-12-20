@@ -69,6 +69,7 @@ pub(crate) fn creative_slot_packet(
         &mut session.scratch,
         CreativeTarget {
             packet: target,
+            source: &SHAPES_775,
             shapes: &SHAPES_776,
         },
         frame.body,

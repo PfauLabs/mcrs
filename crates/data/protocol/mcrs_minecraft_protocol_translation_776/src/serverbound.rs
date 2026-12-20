@@ -1,4 +1,5 @@
 use alloc::vec::Vec;
+use mcrs_minecraft_item_shape::SHAPES_776;
 use mcrs_minecraft_item_shape::SHAPES_777;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
@@ -227,6 +228,7 @@ fn set_creative_mode_slot(
         scratch,
         CreativeTarget {
             packet: target,
+            source: &SHAPES_776,
             shapes: &SHAPES_777,
         },
         body,

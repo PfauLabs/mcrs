@@ -954,7 +954,7 @@ pub fn lengthed(table: &ShapeTable<'_>, body: &[u8]) -> Vec<u8> {
 pub fn unlengthed(body: &[u8]) -> Vec<u8> {
     let (slot, stack) = body.split_at(2);
     let mut out = slot.to_vec();
-    strip_lengths(stack, &mut out).unwrap();
+    strip_lengths(&SHAPES_776, stack, &mut out).unwrap();
     out
 }
 
