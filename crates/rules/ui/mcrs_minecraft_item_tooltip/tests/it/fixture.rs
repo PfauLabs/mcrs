@@ -12,6 +12,8 @@ use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
+use mcrs_minecraft_item_tooltip::EnchantmentTooltips;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceLocation;
 
 const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/mcrs");
@@ -19,6 +21,7 @@ const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/mcrs");
 pub(crate) struct Corpus {
     pub(crate) items: ItemTable,
     pub(crate) names: &'static ReportNames,
+    pub(crate) enchantments: EnchantmentTooltips,
 }
 
 impl Corpus {
@@ -51,5 +54,12 @@ pub(crate) static CORPUS: LazyLock<Corpus> = LazyLock::new(|| {
     )
     .expect("the item definitions bake")
     .table;
-    Corpus { items, names }
+    let enchantments = EnchantmentTooltips::new(test_registries(), |name, error| {
+        panic!("the description of {name} does not resolve: {error}")
+    });
+    Corpus {
+        items,
+        names,
+        enchantments,
+    }
 });

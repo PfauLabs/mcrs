@@ -1,7 +1,7 @@
-use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item_predicate::ItemSubject;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::Damage;
+use mcrs_minecraft_item_stack_fixtures::enchanted;
 use mcrs_minecraft_registry_fixtures::{SWORD_TABLE, sword};
 use mcrs_test_alloc::allocations;
 
@@ -25,11 +25,15 @@ fn an_item_match_allocates_nothing() {
         }"##,
     );
     let levels = [enchantment("minecraft:sharpness", 2)];
-    let worn = sword()
-        .set_typed(Damage(100), &NoNames, &*SWORD_TABLE)
-        .expect("a value in range")
-        .set_typed(Enchantments::new(&levels).unwrap(), &NoNames, &*SWORD_TABLE)
-        .expect("a value in range");
+    let worn = enchanted(
+        sword()
+            .set_typed(Damage(100), &NoNames, &*SWORD_TABLE)
+            .expect("a value in range"),
+        &levels,
+        &NoNames,
+        &*SWORD_TABLE,
+    )
+    .expect("sorted levels in range");
     let subject = ItemSubject::Stack(&worn);
     assert!(
         predicate.matches(subject, &SWORD_TABLE),

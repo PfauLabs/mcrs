@@ -28,6 +28,7 @@ use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_tooltip::EnchantmentTooltips;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::rl;
@@ -56,6 +57,12 @@ const fn tab(index: usize) -> CreativeTab {
     }
 }
 
+static ENCHANTMENTS: LazyLock<EnchantmentTooltips> = LazyLock::new(|| {
+    EnchantmentTooltips::new(test_registries(), |name, error| {
+        panic!("the description of {name} does not resolve: {error}")
+    })
+});
+
 static REPORT: LazyLock<LoadedCreativeReport> = LazyLock::new(LoadedCreativeReport::embedded);
 
 pub(crate) static VANILLA: LazyLock<CreativeTabContent> =
@@ -71,6 +78,7 @@ fn vanilla(operator: OperatorCondition) -> CreativeTabContent {
         ),
         registries: test_registries(),
         items: &TABLE,
+        enchantments: &ENCHANTMENTS,
         language: Some(corpus_language()),
         operator,
     })
@@ -115,6 +123,7 @@ fn sized(building_blocks: usize) -> CreativeTabContent {
         report: Some(&report),
         registries: test_registries(),
         items: &TABLE,
+        enchantments: &ENCHANTMENTS,
         language: Some(corpus_language()),
         operator: OperatorCondition::NotMet,
     })
@@ -446,6 +455,7 @@ fn the_search_finds_a_player_head_by_the_name_of_its_player() {
         vec![named, head],
         &TABLE,
         test_registries(),
+        &ENCHANTMENTS,
         Some(corpus_language()),
     );
     let query = SearchQuery::new("steve");

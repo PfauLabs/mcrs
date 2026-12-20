@@ -2,9 +2,9 @@ use std::num::NonZeroU8;
 
 use glam::Vec3;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
-use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item_icon::{GuiVertex, IconLayer, ItemIcon, light_directions};
 use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack_fixtures::enchanted;
 use mcrs_minecraft_model_file::model_file::GuiLight;
 use mcrs_minecraft_resource_id::Id;
 
@@ -115,13 +115,7 @@ fn a_flat_item_is_drawn_at_sprite_colour_and_glints_when_enchanted() {
         level: NonZeroU8::MIN,
     }];
     let sharp = icon(
-        &stack("stick", 1)
-            .set_typed(
-                Enchantments::new(&levels).expect("one level"),
-                &NoNames,
-                &*TABLE,
-            )
-            .expect("a value in range"),
+        &enchanted(stack("stick", 1), &levels, &NoNames, &*TABLE).expect("sorted levels in range"),
     );
     assert!(sharp.foil());
     assert_ne!(sharp, stick, "a glint draws differently");

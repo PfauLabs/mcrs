@@ -23,12 +23,14 @@ use mcrs_minecraft_resource::rl;
 
 use crate::creative_search_index::CreativeSearchIndex;
 use mcrs_minecraft_font::ClientLanguage;
+use mcrs_minecraft_item_tooltip::EnchantmentTooltips;
 
 #[derive(Clone, Copy, Debug)]
 pub struct CreativeInputs<'a> {
     pub report: Option<&'a CreativeReport>,
     pub registries: &'a Registries,
     pub items: &'a ItemTable,
+    pub enchantments: &'a EnchantmentTooltips,
     pub language: Option<&'a ClientLanguage>,
     pub operator: OperatorCondition,
 }
@@ -79,6 +81,7 @@ impl CreativeTabContent {
             search_list,
             inputs.items,
             inputs.registries,
+            inputs.enchantments,
             inputs.language,
         );
         let visible = CreativeTab::all()

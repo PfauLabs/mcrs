@@ -12,6 +12,7 @@ use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_tooltip::AttackBases;
+use mcrs_minecraft_item_tooltip::EnchantmentTooltips;
 use mcrs_minecraft_item_tooltip::TooltipInputs;
 use mcrs_minecraft_item_tooltip::TooltipView;
 use mcrs_minecraft_registries::Registries;
@@ -43,6 +44,7 @@ impl CreativeSearchIndex {
         search_list: Vec<ItemStack>,
         items: &ItemTable,
         registries: &Registries,
+        enchantments: &EnchantmentTooltips,
         language: Option<&ClientLanguage>,
     ) -> Self {
         let mut index = Self {
@@ -67,6 +69,7 @@ impl CreativeSearchIndex {
                 let sources = PartSources {
                     items,
                     names: &names,
+                    enchantments,
                     attack,
                     language,
                 };
@@ -138,7 +141,7 @@ impl CreativeSearchIndex {
     }
 
     fn push_parts(&mut self, stack: &ItemStack, sources: &PartSources, tooltip: &mut Vec<Text>) {
-        let mut inputs = TooltipInputs::new(sources.attack);
+        let mut inputs = TooltipInputs::new(sources.attack, sources.enchantments);
         inputs.view = TooltipView::Creative;
         tooltip.clear();
         mcrs_minecraft_item_tooltip::append_tooltip_parts(
@@ -160,6 +163,7 @@ impl CreativeSearchIndex {
 struct PartSources<'a> {
     items: &'a ItemTable,
     names: &'a RegistryNames<'a>,
+    enchantments: &'a EnchantmentTooltips,
     attack: AttackBases,
     language: &'a ClientLanguage,
 }

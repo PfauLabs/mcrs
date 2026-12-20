@@ -2,7 +2,6 @@ use std::num::NonZeroU8;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_enchantment::EnchantmentLevel;
-use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -19,6 +18,7 @@ use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedValue;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_stack::{Damage, ItemStack};
+use mcrs_minecraft_item_stack_fixtures::enchanted as enchanted_with;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
@@ -120,9 +120,7 @@ pub(crate) fn enchanted(kind: Kind) -> ItemStack {
         enchantment: Id::checked(0, 1).unwrap(),
         level: NonZeroU8::MIN,
     }];
-    one(kind)
-        .set_typed(Enchantments::new(&levels).unwrap(), &NoNames, &*TABLE)
-        .expect("a value in range")
+    enchanted_with(one(kind), &levels, &NoNames, &*TABLE).expect("sorted levels in range")
 }
 
 fn lodestone(kind: Kind) -> ItemStack {
@@ -392,9 +390,7 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         ),
         (
             "a typed component of dense ids matches its saved case",
-            one(SWORD)
-                .set_typed(Enchantments::new(&[]).unwrap(), &NoNames, &*TABLE)
-                .expect("a value in range"),
+            enchanted_with(one(SWORD), &[], &NoNames, &*TABLE).expect("empty levels in range"),
             &enchantment_select,
             Outcome::Select(Some(0)),
         ),

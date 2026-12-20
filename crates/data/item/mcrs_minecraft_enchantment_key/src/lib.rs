@@ -10,6 +10,8 @@ pub mod enchantment_location_based_effect_type_keys;
 #[rustfmt::skip]
 pub mod enchantment_provider_type_keys;
 #[rustfmt::skip]
+pub mod enchantment_tag_keys;
+#[rustfmt::skip]
 pub mod enchantment_value_effect_type_keys;
 #[rustfmt::skip]
 pub mod registry_keys;

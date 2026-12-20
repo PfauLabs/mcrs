@@ -8,7 +8,6 @@ use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
-use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
@@ -29,6 +28,7 @@ use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack_fixtures::enchanted;
 use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_item_stack_hash::hash_stack;
 use mcrs_minecraft_item_stack_wire::HashedStack;
@@ -588,17 +588,17 @@ fn inv_slt_004_a_locked_armour_stack_leaves_the_head_slot_only_in_creative_mode(
             enchantment: Id::checked(id, 1 << 16).expect("an id in range"),
             level: NonZeroU8::MIN,
         }];
-        let helmet = wearing(
-            ItemStack::new(STONE, Count::new(1).expect("a count above 0")),
-            &equippable("head"),
-            &NoNames,
-        )
-        .set_typed(
-            Enchantments::new(&levels).expect("one enchantment"),
+        let helmet = enchanted(
+            wearing(
+                ItemStack::new(STONE, Count::new(1).expect("a count above 0")),
+                &equippable("head"),
+                &NoNames,
+            ),
+            &levels,
             &NoNames,
             &*TABLE,
         )
-        .expect("a value in range");
+        .expect("sorted levels in range");
         world.commands().spawn_stack(helmet).put_at(player, HEAD);
         world.flush();
         world.run_schedule(FixedUpdate);

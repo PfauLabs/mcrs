@@ -1,18 +1,17 @@
 use alloc::vec::Vec;
 use bevy_app::App;
+use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::lifecycle::Insert;
-use bevy_ecs::lifecycle::Remove;
-use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
+use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use bevy_ecs::world::FromWorld;
-use bevy_ecs::world::World;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Registries;
@@ -66,27 +65,10 @@ fn effects_of(file: &EnchantmentFile) -> Vec<EnchantmentEffectComponentType> {
         .collect()
 }
 
-impl FromWorld for EnchantmentEffects {
-    fn from_world(world: &mut World) -> Self {
-        world
-            .get_resource::<CurrentRegistries>()
-            .map_or(Self::NONE, |registries| Self::of(registries))
+impl Default for EnchantmentEffects {
+    fn default() -> Self {
+        Self::NONE
     }
-}
-
-pub(crate) fn derive_enchantment_effects(
-    _: On<Insert<CurrentRegistries>>,
-    registries: Res<CurrentRegistries>,
-    mut effects: ResMut<EnchantmentEffects>,
-) {
-    effects.set_if_neq(EnchantmentEffects::of(&registries));
-}
-
-pub(crate) fn forget_enchantment_effects(
-    _: On<Remove<CurrentRegistries>>,
-    mut effects: ResMut<EnchantmentEffects>,
-) {
-    effects.set_if_neq(EnchantmentEffects::NONE);
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -94,8 +76,18 @@ pub struct EnchantmentEffectsPlugin;
 
 impl Plugin for EnchantmentEffectsPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<EnchantmentEffects>()
-            .add_observer(derive_enchantment_effects)
-            .add_observer(forget_enchantment_effects);
+        app.init_resource::<EnchantmentEffects>().add_systems(
+            FixedUpdate,
+            derive_enchantment_effects
+                .run_if(resource_exists_and_changed::<CurrentRegistries>)
+                .in_set(TickSet::DomainInput),
+        );
     }
+}
+
+fn derive_enchantment_effects(
+    registries: Res<CurrentRegistries>,
+    mut effects: ResMut<EnchantmentEffects>,
+) {
+    effects.set_if_neq(EnchantmentEffects::of(&registries));
 }

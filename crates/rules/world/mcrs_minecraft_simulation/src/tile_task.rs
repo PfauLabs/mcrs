@@ -146,7 +146,7 @@ impl<K: Kinds> TileTask<K> {
     }
 }
 
-fn random_hit<K, V, F, B, O>(
+pub(crate) fn random_hit<K, V, F, B, O>(
     cx: &mut Cx<'_, K, V, F, B, O>,
     index: usize,
     picks: RandomPicks<'_>,
@@ -181,8 +181,9 @@ where
     B: BlockBehaviour<K>,
     O: BodyView,
 {
-    let writes = cx.out.writes.get(mark.writes..).unwrap_or_default();
-    for write in writes.iter().rev() {
+    while cx.out.writes.len() > mark.writes
+        && let Some(write) = cx.out.writes.pop()
+    {
         if cx.volume.set_block(write.pos, write.old).is_err() {
             bump(&mut cx.out.report.refused_sets);
         }

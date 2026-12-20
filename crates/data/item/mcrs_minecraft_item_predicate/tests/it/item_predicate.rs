@@ -1,7 +1,6 @@
 use std::num::NonZeroU8;
 
 use mcrs_minecraft_enchantment::EnchantmentLevel;
-use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_predicate::BakedItemPredicate;
@@ -13,6 +12,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
+use mcrs_minecraft_item_stack_fixtures::enchanted;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Registries;
@@ -271,13 +271,7 @@ fn the_data_component_predicates_test_their_component_pred_itm_010_to_014() {
     );
     let sharpness = [enchantment("minecraft:sharpness", 2)];
     let enchanted = Held::Stack(
-        sword()
-            .set_typed(
-                Enchantments::new(&sharpness).expect("one sharpness"),
-                &NoNames,
-                &*SWORD_TABLE,
-            )
-            .expect("a value in range"),
+        enchanted(sword(), &sharpness, &NoNames, &*SWORD_TABLE).expect("sorted levels in range"),
     );
     let stick = Held::Stack(stack("minecraft:stick", 1));
     check(&[

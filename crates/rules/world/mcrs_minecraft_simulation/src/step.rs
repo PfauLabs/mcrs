@@ -268,8 +268,10 @@ pub(crate) fn apply<K, V, F, B, O>(
     }
 }
 
-fn run_block_tick<K, V, F, B, O>(cx: &mut Cx<'_, K, V, F, B, O>, tick: Collected<K::Block>)
-where
+pub(crate) fn run_block_tick<K, V, F, B, O>(
+    cx: &mut Cx<'_, K, V, F, B, O>,
+    tick: Collected<K::Block>,
+) where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
@@ -285,8 +287,10 @@ where
     }
 }
 
-fn run_fluid_tick<K, V, F, B, O>(cx: &mut Cx<'_, K, V, F, B, O>, tick: Collected<K::Fluid>)
-where
+pub(crate) fn run_fluid_tick<K, V, F, B, O>(
+    cx: &mut Cx<'_, K, V, F, B, O>,
+    tick: Collected<K::Fluid>,
+) where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
@@ -301,7 +305,7 @@ where
     }
 }
 
-fn deliver<K, V, F, B, O>(cx: &mut Cx<'_, K, V, F, B, O>, event: BlockEvent<K::Block>)
+pub(crate) fn deliver<K, V, F, B, O>(cx: &mut Cx<'_, K, V, F, B, O>, event: BlockEvent<K::Block>)
 where
     K: Kinds,
     V: SimulationVolume,

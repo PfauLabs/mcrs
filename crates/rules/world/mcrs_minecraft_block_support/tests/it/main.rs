@@ -17,11 +17,7 @@ const P: BlockPos = BlockPos::new(0, 64, 0);
 
 type Props<'a> = Vec<(&'a str, &'a str)>;
 
-fn state(defs: &BlockDefinitions, text: &str) -> BlockStateId {
-    block_state_in(defs, text).unwrap_or_else(|| panic!("bad block state {text:?}"))
-}
-
-fn block_and_props(text: &str) -> Option<(&str, Vec<(&str, &str)>)> {
+pub fn block_and_props(text: &str) -> Option<(&str, Vec<(&str, &str)>)> {
     let Some((block, props)) = text.trim().split_once('[') else {
         return Some((text.trim(), Vec::new()));
     };
@@ -36,7 +32,7 @@ fn block_and_props(text: &str) -> Option<(&str, Vec<(&str, &str)>)> {
     Some((block, props))
 }
 
-fn block_state_in(blocks: &BlockDefinitions, text: &str) -> Option<BlockStateId> {
+pub fn block_state_in(blocks: &BlockDefinitions, text: &str) -> Option<BlockStateId> {
     let (name, props) = block_and_props(text)?;
     let entry = if name.contains(':') {
         blocks.block(name)?
@@ -48,6 +44,10 @@ fn block_state_in(blocks: &BlockDefinitions, text: &str) -> Option<BlockStateId>
         .try_fold(entry.default_state_id, |state, (key, value)| {
             entry.with_text(state, key, value)
         })
+}
+
+fn state(defs: &BlockDefinitions, text: &str) -> BlockStateId {
+    block_state_in(defs, text).unwrap_or_else(|| panic!("bad block state {text:?}"))
 }
 
 fn around(blocks: &[(Direction, BlockStateId)]) -> Vec<(BlockPos, BlockStateId)> {

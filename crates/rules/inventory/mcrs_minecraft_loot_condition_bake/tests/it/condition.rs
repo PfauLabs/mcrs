@@ -1,7 +1,7 @@
 use std::num::NonZeroU8;
 
 use glam::DVec3;
-use mcrs_minecraft_enchantment::{EnchantmentLevel, Enchantments};
+use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_environment_attribute::{AttributeType, AttributeValue};
@@ -10,6 +10,7 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_item_stack::{Damage, ItemStack};
+use mcrs_minecraft_item_stack_fixtures::enchanted;
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
@@ -461,16 +462,16 @@ fn enchanted_sword(enchantment: &str, level: u8) -> ItemStack {
         enchantment: id,
         level: NonZeroU8::new(level).expect("a level above 0"),
     };
-    ItemStack::new(
-        item("minecraft:iron_sword"),
-        Count::new(1).expect("a count of 1"),
-    )
-    .set_typed(
-        Enchantments::new(&[enchantment]).expect("one enchantment"),
+    enchanted(
+        ItemStack::new(
+            item("minecraft:iron_sword"),
+            Count::new(1).expect("a count of 1"),
+        ),
+        &[enchantment],
         &NoNames,
         &test_item_table(),
     )
-    .expect("a value in range")
+    .expect("sorted levels in range")
 }
 
 #[test]

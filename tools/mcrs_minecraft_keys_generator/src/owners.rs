@@ -127,7 +127,7 @@ pub const OWNERS: &[Owner] = &[
         registry: "minecraft:enchantment",
         krate: "mcrs_minecraft_enchantment_key",
         value: ValueType::Marker("Enchantment"),
-        constants: Constants::None,
+        constants: Constants::Tags,
     },
     Owner {
         registry: "minecraft:wolf_variant",

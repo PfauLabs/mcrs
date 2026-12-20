@@ -1,3 +1,4 @@
+use bevy::ecs::system::{If, SystemParam};
 use bevy::prelude::*;
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, Menus};
@@ -13,7 +14,8 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_tooltip::{
-    AttackBases, TooltipDetail, TooltipInputs, TooltipView, append_tooltip_parts, splits_lines,
+    AttackBases, EnchantmentTooltips, TooltipDetail, TooltipInputs, TooltipView,
+    append_tooltip_parts, splits_lines,
 };
 use mcrs_minecraft_menu_geometry::MenuGeometry;
 use mcrs_minecraft_player_holders::PlayerHolders;
@@ -24,7 +26,6 @@ use mcrs_minecraft_widget_kernel::{TooltipAnchor, TooltipRequest, WidgetId};
 use crate::container_draw::ContainerLayer;
 use crate::menu_screen_kind::MenuScreens;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, text_spans, wrap};
-use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_primitives::{LineGap, Tooltip};
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_gui_scene::GuiPointer;
@@ -88,16 +89,35 @@ pub struct MenuItemTooltip {
     lines: Vec<Vec<Span>>,
 }
 
-pub struct LineSources<'a> {
-    pub items: &'a ItemTable,
-    pub registries: &'a CurrentRegistries,
-    pub language: &'a ClientLanguage,
-    pub font: &'a Font,
+#[derive(SystemParam)]
+pub struct TooltipSources<'w> {
+    items: If<Res<'w, ItemTable>>,
+    registries: If<Res<'w, CurrentRegistries>>,
+    enchantments: If<Res<'w, EnchantmentTooltips>>,
+    language: If<Res<'w, ClientLanguage>>,
+    font: If<Res<'w, Font>>,
+}
+
+impl TooltipSources<'_> {
+    #[must_use]
+    pub fn changed(&self) -> bool {
+        self.items.is_changed()
+            || self.registries.is_changed()
+            || self.enchantments.is_changed()
+            || self.language.is_changed()
+            || self.font.is_changed()
+    }
+}
+
+#[cfg_attr(mcrs_lint, mcrs::event_condition)]
+pub fn tooltip_sources_changed(sources: TooltipSources) -> bool {
+    sources.changed()
 }
 
 impl MenuItemTooltip {
     pub fn forget(&mut self) {
         self.shown = None;
+        self.lines.clear();
     }
 
     pub fn follow(
@@ -105,7 +125,7 @@ impl MenuItemTooltip {
         hovered: HoveredItem,
         style: TooltipStyle,
         stacks: &mut Stacks,
-        sources: &LineSources,
+        sources: &TooltipSources,
         added: impl FnOnce(&ItemStack, &mut Vec<Text>),
     ) {
         let current = self.shown.as_ref().is_some_and(|shown| {
@@ -144,15 +164,15 @@ impl MenuItemTooltip {
         &mut self,
         stack: &ItemStack,
         style: TooltipStyle,
-        sources: &LineSources,
+        sources: &TooltipSources,
         added: impl FnOnce(&ItemStack, &mut Vec<Text>),
     ) {
-        let items = sources.items;
-        let mut inputs = TooltipInputs::new(style.attack);
+        let items = &sources.items;
+        let mut inputs = TooltipInputs::new(style.attack, &sources.enchantments);
         inputs.view = style.view;
         inputs.detail = style.detail;
         self.parts.clear();
-        let names = RegistryNames::new(sources.registries, items);
+        let names = RegistryNames::new(&sources.registries, items);
         append_tooltip_parts(stack, items, &names, &inputs, &mut self.parts);
         if !self.parts.is_empty() {
             self.added.clear();
@@ -168,14 +188,14 @@ impl MenuItemTooltip {
         }
     }
 
-    fn part_spans(part: &Text, sources: &LineSources, spans: &mut Vec<Span>) {
+    fn part_spans(part: &Text, sources: &TooltipSources, spans: &mut Vec<Span>) {
         match part.map(&ItemHoverMap) {
-            Ok(part) => spans.extend(text_spans(&part, sources.language, WHITE)),
+            Ok(part) => spans.extend(text_spans(&part, &sources.language, WHITE)),
             Err(_) => spans.push(Span::new(sources.language.plain_text(part), WHITE)),
         }
     }
 
-    fn write_split(&mut self, sources: &LineSources) {
+    fn write_split(&mut self, sources: &TooltipSources) {
         self.spans.clear();
         if let Some(title) = self.parts.first() {
             Self::part_spans(title, sources, &mut self.spans);
@@ -184,7 +204,7 @@ impl MenuItemTooltip {
             &self.spans,
             TOOLTIP_WRAP_WIDTH,
             Wrap::Tooltip,
-            sources.font,
+            &sources.font,
             &mut self.lines,
         );
         self.gap_rows = self.lines.len();
@@ -199,12 +219,12 @@ impl MenuItemTooltip {
             &self.spans,
             TOOLTIP_WRAP_WIDTH,
             Wrap::Tooltip,
-            sources.font,
+            &sources.font,
             &mut self.lines,
         );
     }
 
-    fn write_unwrapped(&mut self, sources: &LineSources) {
+    fn write_unwrapped(&mut self, sources: &TooltipSources) {
         self.gap_rows = 1;
         for part in &self.parts {
             let mut row = Vec::new();
@@ -283,11 +303,7 @@ pub(crate) fn request_menu_item_tooltip(
     menus: Query<(&MenuLayout, &MenuParts)>,
     holders: Query<&Slots>,
     mut stacks: Stacks,
-    items: Res<ItemTable>,
-    registries: Option<Res<CurrentRegistries>>,
-    language: Option<Res<ClientLanguage>>,
-    atlas: Option<Res<GuiAtlasLayout>>,
-    font: Option<Res<Font>>,
+    sources: TooltipSources,
     config: Res<GuiConfig>,
     screens: MenuScreens,
     size: Res<GuiSize>,
@@ -295,19 +311,12 @@ pub(crate) fn request_menu_item_tooltip(
     mut request: Single<&mut Tooltip, With<ContainerLayer>>,
     mut tooltip: Local<MenuItemTooltip>,
 ) {
-    let shown = (player.single().ok()).and_then(|(_, menus, _)| screens.on_top(menus));
-    let (Some(language), Some(atlas), Some(font), Some(registries), Some(_)) =
-        (language, atlas, font, registries, shown)
-    else {
-        return;
-    };
-    if language.is_changed()
-        || items.is_changed()
-        || registries.is_changed()
-        || atlas.is_changed()
-        || font.is_changed()
-    {
+    if sources.changed() {
         tooltip.forget();
+    }
+    let shown = (player.single().ok()).and_then(|(_, menus, _)| screens.on_top(menus));
+    if shown.is_none() {
+        return;
     }
     let occupant = |slot: SlotRef| holders.get(slot.holder).ok()?.get(usize::from(slot.index));
     let pointer = pointer.point();
@@ -336,21 +345,17 @@ pub(crate) fn request_menu_item_tooltip(
         detail: tooltip_detail(&config),
         attack,
     };
-    let sources = LineSources {
-        items: &items,
-        registries: &registries,
-        language: &language,
-        font: &font,
-    };
     tooltip.follow(hovered, style, &mut stacks, &sources, |_, _| {});
     tooltip.request(hovered, pointer, *size, &mut request);
 }
 
 #[cfg(test)]
 mod tests {
+    use std::num::NonZeroU8;
     use std::time::Duration;
 
     use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+    use mcrs_minecraft_enchantment::EnchantmentLevel;
     use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt};
     use mcrs_minecraft_engine_item::{ItemCommandsExt, ItemPlugin, StackCommandsExt};
     use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
@@ -359,16 +364,20 @@ mod tests {
     use mcrs_minecraft_item_shape::NameLookup;
     use mcrs_minecraft_item_shape::NameTable;
     use mcrs_minecraft_item_stack::{Count, Kind};
+    use mcrs_minecraft_item_stack_fixtures::enchanted;
     use mcrs_minecraft_item_stack_wire::read_wire;
     use mcrs_minecraft_menu_key::menu_keys::MenuType;
     use mcrs_minecraft_player_holders::{PlayerHoldersPlugin, restore_holders};
-    use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
+    use mcrs_minecraft_registry_fixtures::{
+        registries_declaring, registry_id, test_item_table, test_registries,
+    };
     use mcrs_minecraft_resource::ResourceLocation;
     use mcrs_minecraft_resource_set::resource_set::ResourceSet;
     use mcrs_test_alloc::CountingAllocator;
 
     use super::*;
     use crate::container_test_app::insert_gui_assets;
+    use crate::item_tooltip_plugin::ItemTooltipPlugin;
     use crate::menu_screen_kind::ContainerScreen;
     use mcrs_minecraft_gui_primitives::gui_test_assets::GUI;
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
@@ -425,7 +434,12 @@ mod tests {
             })
             .insert_resource(GuiPointer::default())
             .init_resource::<Time<Real>>()
-            .add_plugins((GuiScreenPlugin, ItemPlugin, PlayerHoldersPlugin))
+            .add_plugins((
+                GuiScreenPlugin,
+                ItemPlugin,
+                PlayerHoldersPlugin,
+                ItemTooltipPlugin,
+            ))
             .init_resource::<ButtonInput<KeyCode>>()
             .add_systems(
                 Update,
@@ -528,6 +542,19 @@ mod tests {
             .apply(Attribute::AttackDamage, &InstanceEdit::SetBase(3.0))
             .unwrap();
         let world = app.world_mut();
+        spawn_attributes(world.commands().entity(player), instances);
+        world.flush();
+        put_in_chest(&mut app, player, 3, sword);
+        hover(&mut app, 3);
+        assert!(
+            shown_lines(&app).contains(&String::from(" 8 Attack Damage")),
+            "{:?}",
+            shown_lines(&app)
+        );
+    }
+
+    fn put_in_chest(app: &mut App, player: Entity, slot: u16, stack: ItemStack) {
+        let world = app.world_mut();
         let chest = world.get::<Menus>(player).unwrap().open().unwrap();
         let first = MenuLayout::of(MenuType::Generic9x3)
             .unwrap()
@@ -539,21 +566,27 @@ mod tests {
             .slot(first)
             .unwrap()
             .holder;
-        spawn_attributes(world.commands().entity(player), instances);
-        world.commands().spawn_stack(sword).put_at(chest, 3);
+        world.commands().spawn_stack(stack).put_at(chest, slot);
         world.flush();
-        hover(&mut app, 3);
-        assert!(
-            shown_lines(&app).contains(&String::from(" 8 Attack Damage")),
-            "{:?}",
-            shown_lines(&app)
-        );
     }
 
-    #[test]
-    fn a_steady_hover_frame_allocates_nothing() {
-        let (mut app, _) = chest_app();
-        assert_eq!(hover(&mut app, 0).as_deref(), Some("Rock"));
+    fn sharpness_sword(app: &App) -> ItemStack {
+        let items = app.world().resource::<ItemTable>();
+        let registries = app.world().resource::<CurrentRegistries>();
+        let levels = [EnchantmentLevel {
+            enchantment: registry_id("minecraft:enchantment", "minecraft:sharpness"),
+            level: NonZeroU8::new(5).unwrap(),
+        }];
+        enchanted(
+            stack(items, "minecraft:diamond_sword"),
+            &levels,
+            &RegistryNames::new(registries, items),
+            items,
+        )
+        .unwrap()
+    }
+
+    fn steady_hover_allocations(app: &mut App) -> usize {
         let world = app.world_mut();
         let system = world.register_system(request_menu_item_tooltip);
         let mut tooltips = world.query::<&mut Tooltip>();
@@ -570,11 +603,49 @@ mod tests {
         run(world);
         let before = mcrs_test_alloc::allocations();
         run(world);
-        let allocations = mcrs_test_alloc::allocations() - before;
-        assert_eq!(
-            allocations, 0,
-            "the hovered entry and its stack did not change"
+        mcrs_test_alloc::allocations() - before
+    }
+
+    #[test]
+    fn a_registry_change_while_the_screen_is_hidden_rewrites_the_lines() {
+        let (mut app, player) = chest_app();
+        let sword = sharpness_sword(&app);
+        put_in_chest(&mut app, player, 3, sword);
+        hover(&mut app, 3);
+        assert!(
+            shown_lines(&app).contains(&String::from("Sharpness V")),
+            "{:?}",
+            shown_lines(&app)
         );
-        assert_eq!(shown_lines(&app).first().map(String::as_str), Some("Rock"));
+
+        let menu = open_menu(&mut app, player);
+        app.world_mut().entity_mut(menu).remove::<ContainerScreen>();
+        app.insert_resource(CurrentRegistries::new(registries_declaring(Vec::new())));
+        frame(&mut app);
+        app.world_mut().entity_mut(menu).insert(ContainerScreen);
+        hover(&mut app, 3);
+        let lines = shown_lines(&app);
+        assert_eq!(lines.first().map(String::as_str), Some("Diamond Sword"));
+        assert!(!lines.contains(&String::from("Sharpness V")), "{lines:?}");
+    }
+
+    #[test]
+    fn a_steady_hover_frame_allocates_nothing() {
+        let (mut app, player) = chest_app();
+        let sword = sharpness_sword(&app);
+        put_in_chest(&mut app, player, 3, sword);
+        for (entry, line) in [(0, "Rock"), (3, "Sharpness V")] {
+            hover(&mut app, entry);
+            assert_eq!(
+                steady_hover_allocations(&mut app),
+                0,
+                "the hovered entry {entry} and its stack did not change"
+            );
+            assert!(
+                shown_lines(&app).contains(&String::from(line)),
+                "{:?}",
+                shown_lines(&app)
+            );
+        }
     }
 }

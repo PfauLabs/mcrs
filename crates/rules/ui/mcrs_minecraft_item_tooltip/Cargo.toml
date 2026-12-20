@@ -1,31 +1,38 @@
 [package]
 name = "mcrs_minecraft_item_tooltip"
-description = "The parts of an item tooltip as text values, from an item stack, the item table and the inputs the caller fills"
+description = "The parts of an item tooltip as text values, from an item stack, the item table, the enchantment tooltips baked from the registries and the inputs the caller fills"
 version.workspace = true
 edition.workspace = true
 
 [lib]
 doctest = false
 
+[features]
+bevy = ["dep:bevy_ecs"]
+
 [lints]
 workspace = true
 
 [dependencies]
+bevy_ecs = { workspace = true, optional = true }
 mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_enchantment.workspace = true
 mcrs_minecraft_enchantment_key.workspace = true
 mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_item.workspace = true
 mcrs_minecraft_item_equipment.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table.workspace = true
+mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_text.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_enchantment.workspace = true
+mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_item_stack_saved.workspace = true
 mcrs_minecraft_snbt.workspace = true

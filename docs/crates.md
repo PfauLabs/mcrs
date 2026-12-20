@@ -316,7 +316,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### item
 
 - `mcrs_minecraft_item_entity`: The rules of an item entity: its counters, its start values, its pickup and its merge
-- `mcrs_minecraft_item_tooltip`: The parts of an item tooltip as text values, from an item stack, the item table and the inputs the caller fills
+- `mcrs_minecraft_item_tooltip`: The parts of an item tooltip as text values, from an item stack, the item table, the enchantment tooltips baked from the registries and the inputs the caller fills
 
 ### light
 
@@ -630,7 +630,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_block_entity_oracle`: The oracle artefacts and the shape table of the static block entities, for the parity test and the asset generator
 - `mcrs_minecraft_engine_physics_fixtures`: The test scene that the entity pass tests and benches run on: a flat floor, walkers and items over the motion plugin
-- `mcrs_minecraft_item_stack_fixtures`: The name tables, the component type list and the recorded golden cases that the item stack tests and benches share
+- `mcrs_minecraft_item_stack_fixtures`: The name tables, the component type list, the enchanted stack builder and the recorded golden cases that the item stack tests and benches share
 - `mcrs_minecraft_keys_generator`: Writes the registry key sources from the stored reports, the registry definitions and the shape file
 - `mcrs_minecraft_mcp`: An MCP server and command line that builds, starts, waits on and stops the mcrs server and client for agents
 - `mcrs_minecraft_physics_fixtures`: The test world, the test blocks, the kernel fixture, the motion rows of the moving kinds, the listed bodies and the state of a recorded player tick for the physics tests and benches

@@ -1,14 +1,9 @@
 use alloc::vec::Vec;
 
 use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::lifecycle::Insert;
-use bevy_ecs::lifecycle::Remove;
-use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use bevy_ecs::world::FromWorld;
-use bevy_ecs::world::World;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_shape::EntrySet;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -60,25 +55,15 @@ impl PlayerEntityType {
     }
 }
 
-impl FromWorld for PlayerEntityType {
-    fn from_world(world: &mut World) -> Self {
-        world
-            .get_resource::<CurrentRegistries>()
-            .map_or(Self::UNKNOWN, |registries| Self::of(registries))
+impl Default for PlayerEntityType {
+    fn default() -> Self {
+        Self::UNKNOWN
     }
 }
 
 pub(crate) fn derive_player_entity_type(
-    _: On<Insert<CurrentRegistries>>,
     registries: Res<CurrentRegistries>,
     mut player: ResMut<PlayerEntityType>,
 ) {
     player.set_if_neq(PlayerEntityType::of(&registries));
-}
-
-pub(crate) fn forget_player_entity_type(
-    _: On<Remove<CurrentRegistries>>,
-    mut player: ResMut<PlayerEntityType>,
-) {
-    player.set_if_neq(PlayerEntityType::UNKNOWN);
 }

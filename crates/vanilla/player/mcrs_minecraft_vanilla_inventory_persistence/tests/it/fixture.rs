@@ -12,7 +12,6 @@ use bevy_ecs::world::Mut;
 use bevy_ecs::world::World;
 use mcrs_minecraft_dimension_key::dimension_keys::THE_NETHER;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
-use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player, Transform};
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
@@ -33,6 +32,7 @@ use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack_fixtures::enchanted;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::DefinitionFile;
@@ -213,13 +213,7 @@ pub fn patched_stone() -> ItemStack {
         enchantment: Id::checked(0, 1).expect("an id"),
         level: NonZeroU8::new(2).expect("a level above 0"),
     }];
-    named_stone()
-        .set_typed(
-            Enchantments::new(&levels).expect("one enchantment"),
-            &NoNames,
-            &*TABLE,
-        )
-        .expect("a value in range")
+    enchanted(named_stone(), &levels, &NoNames, &*TABLE).expect("sorted levels in range")
 }
 
 pub fn slot_stack(world: &mut World, holder: Entity, index: usize) -> Option<ItemStack> {

@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_enchantment::{EnchantmentLevel, Enchantments};
+use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_environment_attribute::AttributeValue;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
@@ -14,6 +14,7 @@ use mcrs_minecraft_item_predicate::ItemSubject;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{Count, Kind};
+use mcrs_minecraft_item_stack_fixtures::enchanted;
 use mcrs_minecraft_location_predicate::LocationView;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::LootTable;
@@ -89,13 +90,7 @@ pub fn tool(name: &str, enchantments: &[(&str, u8)]) -> ItemStack {
         })
         .collect();
     levels.sort_by_key(|level| level.enchantment);
-    stack
-        .set_typed(
-            Enchantments::new(&levels).expect("distinct enchantments"),
-            &NoNames,
-            &test_item_table(),
-        )
-        .expect("a value in range")
+    enchanted(stack, &levels, &NoNames, &test_item_table()).expect("sorted levels in range")
 }
 
 pub fn context(state: BlockStateId, tool: Option<&ItemStack>) -> LootContext<'_, ()> {

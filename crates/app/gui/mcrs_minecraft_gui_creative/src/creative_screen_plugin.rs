@@ -25,7 +25,9 @@ use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_gui_atlas::StitchRequest;
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_container::container_screen::placed_at;
+use mcrs_minecraft_gui_container::item_tooltip_plugin::ItemTooltipPlugin;
 use mcrs_minecraft_gui_container::menu_background::background_request;
+use mcrs_minecraft_gui_container::menu_item_tooltip::tooltip_sources_changed;
 use mcrs_minecraft_gui_menu::capture_key;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
@@ -39,6 +41,7 @@ use mcrs_minecraft_gui_slots::redraws_on;
 use mcrs_minecraft_gui_slots::slot_view_changed;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_tooltip::EnchantmentTooltips;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -51,6 +54,9 @@ impl Plugin for CreativeScreenPlugin {
         app.world_mut()
             .get_resource_or_init::<StitchRequests>()
             .extend(creative_stitch_requests());
+        if !app.is_plugin_added::<ItemTooltipPlugin>() {
+            app.add_plugins(ItemTooltipPlugin);
+        }
         app.add_plugins(CreativeInventoryClicksPlugin)
             .insert_resource(LoadedCreativeReport::embedded())
             .init_resource::<CreativeTabContent>()
@@ -99,7 +105,6 @@ impl Plugin for CreativeScreenPlugin {
                     draw_creative_screen,
                     request_creative_item_tooltip
                         .after(draw_creative_screen)
-                        .run_if(resource_exists::<ItemTable>)
                         .run_if(any_with_component::<CreativeScreen>),
                 )
                     .chain()
@@ -110,6 +115,7 @@ impl Plugin for CreativeScreenPlugin {
                             .or_else(resource_changed::<CreativeScreenState>)
                             .or_else(resource_changed::<CreativeTabContent>)
                             .or_else(resource_changed::<CreativeTextTooltip>)
+                            .or_else(tooltip_sources_changed)
                             .or_else(slot_view_changed()),
                     ),
             );
@@ -121,6 +127,7 @@ impl Plugin for CreativeScreenPlugin {
 struct CreativeSession<'w, 's> {
     registries: Option<Res<'w, CurrentRegistries>>,
     items: Option<Res<'w, ItemTable>>,
+    enchantments: Res<'w, EnchantmentTooltips>,
     language: Option<Res<'w, ClientLanguage>>,
     options: Option<Res<'w, ClientOptions>>,
     player:
@@ -151,6 +158,7 @@ impl CreativeSession<'_, '_> {
         };
         registries.is_changed()
             || items.is_changed()
+            || self.enchantments.is_changed()
             || self
                 .language
                 .as_ref()
@@ -166,6 +174,7 @@ impl CreativeSession<'_, '_> {
             report,
             registries,
             items,
+            enchantments: &self.enchantments,
             language: self.language.as_deref(),
             operator: self.operator(),
         }))

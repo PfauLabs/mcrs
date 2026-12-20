@@ -266,9 +266,8 @@ impl BlockSupport {
         at: BlockPos,
         read: &mut impl FnMut(BlockPos) -> BlockStateId,
     ) -> bool {
-        let Ok(stays) = self.eval(subject, at, Reads::UntilDecided, &mut |pos| {
-            Ok::<_, Infallible>(read(pos))
-        });
+        let Ok(stays) =
+            self.eval::<Infallible>(subject, at, Reads::UntilDecided, &mut |pos| Ok(read(pos)));
         stays
     }
 

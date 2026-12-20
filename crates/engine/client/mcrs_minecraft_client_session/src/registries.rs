@@ -238,6 +238,7 @@ fn install(
             commands.remove_resource::<CurrentRegistries>();
             commands.remove_resource::<Items>();
             commands.remove_resource::<ItemTable>();
+            return;
         }
     }
     commands.insert_resource(CurrentRegistries::new(registries));

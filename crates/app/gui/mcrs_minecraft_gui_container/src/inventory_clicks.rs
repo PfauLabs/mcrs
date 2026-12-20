@@ -21,7 +21,9 @@ use crate::container_draw::{ContainerLayer, container_draw};
 use crate::container_screen::{close_menu_screen, follow_open_menu, place_container_figure};
 use crate::gesture_input::{GestureInput, MenuStacksView};
 use crate::hover::NoGrid;
+use crate::item_tooltip_plugin::ItemTooltipPlugin;
 use crate::menu_background::container_backgrounds;
+use crate::menu_item_tooltip::tooltip_sources_changed;
 use crate::menu_screen_kind::ContainerScreen;
 use crate::menu_screen_kind::{self, MenuScreenKind, MenuScreenMarkers, MenuScreens};
 use mcrs_minecraft_gui_atlas::StitchRequests;
@@ -46,6 +48,9 @@ impl Plugin for InventoryClicksPlugin {
         app.world_mut()
             .get_resource_or_init::<StitchRequests>()
             .extend(container_backgrounds());
+        if !app.is_plugin_added::<ItemTooltipPlugin>() {
+            app.add_plugins(ItemTooltipPlugin);
+        }
         app.init_resource::<ShownDragPreview>()
             .init_resource::<PendingInput>()
             .add_systems(
@@ -97,6 +102,7 @@ impl Plugin for InventoryClicksPlugin {
                                         MenuTitle,
                                     )>,
                                 )
+                                .or_else(tooltip_sources_changed)
                                 .or_else(slot_view_changed()),
                         ),
                 ),
