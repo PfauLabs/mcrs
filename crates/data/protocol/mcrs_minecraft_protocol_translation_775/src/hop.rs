@@ -17,6 +17,7 @@ use crate::{chunk, clientbound, configuration, entity, login, serverbound, stack
 pub static HOP: Hop<()> = Hop {
     protocol: PROTOCOL_26_1,
     session: &[source::ENTITY_EVENT],
+    layouts: None,
     texts: TEXTS,
     hovers: &HOVERS,
     stacks: &stack::RULES,

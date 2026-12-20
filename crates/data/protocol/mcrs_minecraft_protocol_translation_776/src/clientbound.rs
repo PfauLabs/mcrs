@@ -1,6 +1,6 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_layout::{BLOCK_EVENT_HEAD, BLOCK_STATE_EVENTS};
+use mcrs_minecraft_protocol_layout::BLOCK_STATE_EVENTS;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_protocol_translation_core::Frame;
@@ -85,24 +85,6 @@ pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handle
         .map(|()| Handled::Done)
 }
 
-pub(crate) fn block_update(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let down = &c.hop.down;
-    c.out
-        .edit(
-            &mut c.session.edits,
-            target::BLOCK_UPDATE,
-            frame.body,
-            |e| {
-                e.bytes(8)?;
-                e.map_var_int(&down.block_state).map(drop)
-            },
-        )
-        .map(|()| Handled::Done)
-}
-
 pub(crate) fn section_blocks_update(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
@@ -115,32 +97,6 @@ pub(crate) fn section_blocks_update(
             frame.body,
             |e| map_section_updates(e, &down.block_state),
         )
-        .map(|()| Handled::Done)
-}
-
-pub(crate) fn block_event(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let down = &c.hop.down;
-    c.out
-        .edit(&mut c.session.edits, target::BLOCK_EVENT, frame.body, |e| {
-            e.bytes(BLOCK_EVENT_HEAD)?;
-            e.map_var_int(&down.block).map(drop)
-        })
-        .map(|()| Handled::Done)
-}
-
-pub(crate) fn sound(
-    c: &mut Ctx<'_, State>,
-    packet: i32,
-    body: &[u8],
-) -> Result<Handled, TranslateError> {
-    let down = &c.hop.down;
-    c.out
-        .edit(&mut c.session.edits, packet, body, |e| {
-            map_sound(e, &down.sound_event)
-        })
         .map(|()| Handled::Done)
 }
 

@@ -30,6 +30,7 @@ pub static HOP: Hop<State> = Hop {
         source::TELEPORT_ENTITY,
         source::BUNDLE_DELIMITER,
     ],
+    layouts: None,
     texts: TEXTS,
     hovers: &HOVERS,
     stacks: &stack::RULES,

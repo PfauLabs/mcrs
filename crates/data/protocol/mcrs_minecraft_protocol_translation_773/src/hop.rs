@@ -27,6 +27,7 @@ pub static HOP: Hop<State> = Hop {
         source::CONTAINER_SET_SLOT,
         source::SET_TIME,
     ],
+    layouts: None,
     texts: TEXTS,
     hovers: &HOVERS,
     stacks: &stack::RULES,

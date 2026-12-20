@@ -1,4 +1,5 @@
 use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Plan, Records, SessionState, TranslateError, drop_unmapped,
 };
@@ -6,6 +7,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use crate::item_packets::{item_packet, item_route};
 use crate::stack::{StackRules, Stacks};
 use crate::text::{Hovers, TextPacket};
+use crate::walk::walk;
 
 pub struct Ctx<'c, S> {
     pub hop: &'c HopContext,
@@ -49,6 +51,7 @@ pub struct TextRow {
 pub struct Hop<S: 'static> {
     pub protocol: i32,
     pub session: &'static [i32],
+    pub layouts: Option<&'static Layouts>,
     pub texts: &'static [TextRow],
     pub hovers: &'static Hovers,
     pub stacks: &'static StackRules,
@@ -189,6 +192,7 @@ pub fn down<S>(
     let start = ctx.out.buf.len();
     if hop.down.run(ctx, phase, frame)? == Handled::Done
         || items(hop, ctx, phase, frame)? == Handled::Done
+        || leaves(hop, ctx, phase, frame)? == Handled::Done
         || text(hop, ctx, phase, frame)? == Handled::Done
     {
         return Ok(Translated::Written);
@@ -244,6 +248,53 @@ fn items<S>(
         frame.body,
         &mut ctx.out,
     )?;
+    Ok(Handled::Done)
+}
+
+fn leaves<S>(
+    hop: &Hop<S>,
+    ctx: &mut Ctx<'_, S>,
+    phase: Phase,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let Some(layouts) = hop.layouts else {
+        return Ok(Handled::Pass);
+    };
+    let table = match phase {
+        Phase::Login => "login/clientbound",
+        Phase::Configuration => "configuration/clientbound",
+        Phase::Game => "play/clientbound",
+    };
+    let Some(packet) = layouts
+        .packet(table, frame.id)
+        .filter(|packet| packet.edited)
+    else {
+        return Ok(Handled::Pass);
+    };
+    let plan = ctx.hop.plans.down(phase);
+    let Ok(target) = plan.map_or(Ok(frame.id), |plan| plan.renumber(frame.id)) else {
+        return Ok(Handled::Pass);
+    };
+    let session = &mut *ctx.session;
+    let stacks = Stacks::new(
+        &ctx.hop.down,
+        &session.writer_facts.get().holder_ids,
+        &mut session.counters.degraded,
+    );
+    let start = ctx.out.buf.len();
+    let mut degraded = None;
+    ctx.out.edit(&mut session.edits, target, frame.body, |e| {
+        let count = walk(layouts, &packet.layout, hop.hovers, hop.stacks, stacks, e)?;
+        if e.changed() {
+            degraded = Some(count);
+        }
+        Ok(())
+    })?;
+    let Some(degraded) = degraded else {
+        ctx.out.buf.truncate(start);
+        return Ok(Handled::Pass);
+    };
+    ctx.session.count_degraded(degraded);
     Ok(Handled::Done)
 }
 

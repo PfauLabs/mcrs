@@ -16,6 +16,7 @@ use crate::{chunk, clientbound, configuration, entity, serverbound, stack};
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_11,
     session: &[source::SET_TIME],
+    layouts: None,
     texts: TEXTS,
     hovers: &HOVERS,
     stacks: &stack::RULES,

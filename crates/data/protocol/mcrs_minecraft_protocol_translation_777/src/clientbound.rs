@@ -15,7 +15,7 @@ use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v778::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, Frame, HopContext, Part, Records, SessionState, mob_effect,
+    Editor, Edits, Frame, HopContext, Part, Records, SessionState,
 };
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
@@ -65,28 +65,6 @@ pub(crate) fn respawn(
         spawn_info(seed, e)
     })
     .map(|()| Handled::Done)
-}
-
-pub(crate) fn mob_effect_packet(
-    c: &mut Ctx<'_, State>,
-    target: i32,
-    body: &[u8],
-) -> Result<Handled, TranslateError> {
-    let down = &c.hop.down;
-    c.out
-        .edit(&mut c.session.edits, target, body, |e| mob_effect(e, down))
-        .map(|()| Handled::Done)
-}
-
-pub(crate) fn sound(
-    c: &mut Ctx<'_, State>,
-    target: i32,
-    body: &[u8],
-) -> Result<Handled, TranslateError> {
-    let sounds = &c.hop.down.sound_event;
-    c.out
-        .edit(&mut c.session.edits, target, body, |e| map_sound(e, sounds))
-        .map(|()| Handled::Done)
 }
 
 pub(crate) fn add_entity_packet(

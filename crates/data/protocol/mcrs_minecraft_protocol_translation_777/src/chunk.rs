@@ -76,19 +76,6 @@ pub(crate) fn chunks_biomes_packet(
     Ok(Handled::Done)
 }
 
-pub(crate) fn block_update(
-    c: &mut Ctx<'_, State>,
-    target: i32,
-    body: &[u8],
-) -> Result<Handled, TranslateError> {
-    let states = &c.hop.down.block_state;
-    c.out.edit(&mut c.session.edits, target, body, |e| {
-        e.bytes(8)?;
-        e.map_var_int(states).map(drop)
-    })?;
-    Ok(Handled::Done)
-}
-
 pub(crate) fn section_blocks_update(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
@@ -99,23 +86,6 @@ pub(crate) fn section_blocks_update(
         v777::play_clientbound::SECTION_BLOCKS_UPDATE,
         frame.body,
         |e| map_section_updates(e, states),
-    )?;
-    Ok(Handled::Done)
-}
-
-pub(crate) fn block_event(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let blocks = &c.hop.down.block;
-    c.out.edit(
-        &mut c.session.edits,
-        v777::play_clientbound::BLOCK_EVENT,
-        frame.body,
-        |e| {
-            e.bytes(10)?;
-            e.map_var_int(blocks).map(drop)
-        },
     )?;
     Ok(Handled::Done)
 }

@@ -681,11 +681,8 @@ pub(crate) fn packet_names(schemas: &[Schema]) -> Result<String> {
                 .map(|name| format!("{:?}", name.strip_prefix("minecraft:").unwrap_or(name)))
                 .collect::<Vec<_>>()
                 .join(", ");
-            writeln!(
-                out,
-                "PacketNames {{ key: {table:?}, names: &[{names}] }},"
-            )
-            .map_err(invalid)?;
+            writeln!(out, "PacketNames {{ key: {table:?}, names: &[{names}] }},")
+                .map_err(invalid)?;
         }
         writeln!(out, "];").map_err(invalid)?;
     }

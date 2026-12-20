@@ -1,14 +1,12 @@
 use mcrs_minecraft_protocol::PROTOCOL_26_2;
+use mcrs_minecraft_protocol_layout::LAYOUTS_777;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_core::ids::v776::configuration_clientbound as configuration_target;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_serverbound as upward;
 use mcrs_minecraft_protocol_translation_core::ids::v777::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as source;
-use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
-use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, PhaseHook, TextPacket, TextRow, dropped,
-};
+use mcrs_minecraft_protocol_translation_rules::{HookRow, Hooks, Hop, PhaseHook, dropped};
 
 use crate::body::HOVERS;
 use crate::state::State;
@@ -17,7 +15,8 @@ use crate::{chunk, clientbound, commands, configuration, entity, particle, serve
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_26_2,
     session: SESSION,
-    texts: TEXTS,
+    layouts: Some(&LAYOUTS_777),
+    texts: &[],
     hovers: &HOVERS,
     stacks: &stack::RULES,
     down: Hooks {
@@ -36,115 +35,6 @@ pub static HOP: Hop<State> = Hop {
 const _: () = assert!(HOP.unique(), "a key of the hop 776 table has two rules");
 
 const SESSION: &[i32] = &[source::CONTAINER_SET_CONTENT, source::CONTAINER_SET_SLOT];
-
-const TEXTS: &[TextRow] = &[
-    TextRow::new(
-        Phase::Login,
-        v777::login_clientbound::LOGIN_DISCONNECT,
-        v776::login_clientbound::LOGIN_DISCONNECT,
-        TextPacket::JsonText,
-    ),
-    TextRow::configuration(
-        configuration_source::DISCONNECT,
-        configuration_target::DISCONNECT,
-        TextPacket::Text,
-    ),
-    TextRow::configuration(
-        configuration_source::SERVER_LINKS,
-        configuration_target::SERVER_LINKS,
-        TextPacket::ServerLinks,
-    ),
-    TextRow::configuration(
-        configuration_source::SHOW_DIALOG,
-        configuration_target::SHOW_DIALOG,
-        TextPacket::Dialog,
-    ),
-    TextRow::configuration(
-        configuration_source::RESOURCE_PACK_PUSH,
-        configuration_target::RESOURCE_PACK_PUSH,
-        TextPacket::ResourcePackPush,
-    ),
-    TextRow::play(source::SYSTEM_CHAT, target::SYSTEM_CHAT, TextPacket::Text),
-    TextRow::play(
-        source::SET_ACTION_BAR_TEXT,
-        target::SET_ACTION_BAR_TEXT,
-        TextPacket::Text,
-    ),
-    TextRow::play(
-        source::SET_TITLE_TEXT,
-        target::SET_TITLE_TEXT,
-        TextPacket::Text,
-    ),
-    TextRow::play(
-        source::SET_SUBTITLE_TEXT,
-        target::SET_SUBTITLE_TEXT,
-        TextPacket::Text,
-    ),
-    TextRow::play(source::DISCONNECT, target::DISCONNECT, TextPacket::Text),
-    TextRow::play(source::TAB_LIST, target::TAB_LIST, TextPacket::TabList),
-    TextRow::play(
-        source::PLAYER_COMBAT_KILL,
-        target::PLAYER_COMBAT_KILL,
-        TextPacket::CombatKill,
-    ),
-    TextRow::play(
-        source::OPEN_SCREEN,
-        target::OPEN_SCREEN,
-        TextPacket::OpenScreen,
-    ),
-    TextRow::play(
-        source::DISGUISED_CHAT,
-        target::DISGUISED_CHAT,
-        TextPacket::DisguisedChat,
-    ),
-    TextRow::play(
-        source::SET_PLAYER_TEAM,
-        target::SET_PLAYER_TEAM,
-        TextPacket::Team,
-    ),
-    TextRow::play(
-        source::PLAYER_INFO_UPDATE,
-        target::PLAYER_INFO_UPDATE,
-        TextPacket::PlayerInfoUpdate,
-    ),
-    TextRow::play(
-        source::COMMAND_SUGGESTIONS,
-        target::COMMAND_SUGGESTIONS,
-        TextPacket::CommandSuggestions,
-    ),
-    TextRow::play(
-        source::SERVER_LINKS,
-        target::SERVER_LINKS,
-        TextPacket::ServerLinks,
-    ),
-    TextRow::play(
-        source::SHOW_DIALOG,
-        target::SHOW_DIALOG,
-        TextPacket::DialogHolder,
-    ),
-    TextRow::play(
-        source::BOSS_EVENT,
-        target::BOSS_EVENT,
-        TextPacket::BossEvent,
-    ),
-    TextRow::play(
-        source::SET_OBJECTIVE,
-        target::SET_OBJECTIVE,
-        TextPacket::Objective,
-    ),
-    TextRow::play(source::SET_SCORE, target::SET_SCORE, TextPacket::Score),
-    TextRow::play(source::SERVER_DATA, target::SERVER_DATA, TextPacket::Text),
-    TextRow::play(
-        source::RESOURCE_PACK_PUSH,
-        target::RESOURCE_PACK_PUSH,
-        TextPacket::ResourcePackPush,
-    ),
-    TextRow::play(
-        source::TEST_INSTANCE_BLOCK_STATUS,
-        target::TEST_INSTANCE_BLOCK_STATUS,
-        TextPacket::Text,
-    ),
-];
 
 const DOWN: &[HookRow<State>] = &[
     HookRow::new(
@@ -198,18 +88,10 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::LEVEL_EVENT, |c, f| {
         clientbound::level_event(&c.hop.down, c.session, f.body, &mut c.out)
     }),
-    HookRow::play(source::BLOCK_UPDATE, clientbound::block_update),
     HookRow::play(
         source::SECTION_BLOCKS_UPDATE,
         clientbound::section_blocks_update,
     ),
-    HookRow::play(source::BLOCK_EVENT, clientbound::block_event),
-    HookRow::play(source::SOUND, |c, f| {
-        clientbound::sound(c, target::SOUND, f.body)
-    }),
-    HookRow::play(source::SOUND_ENTITY, |c, f| {
-        clientbound::sound(c, target::SOUND_ENTITY, f.body)
-    }),
     HookRow::play(source::PLAYER_CHAT, |c, f| {
         clientbound::player_chat(c.session, f.body, &mut c.out)
     }),

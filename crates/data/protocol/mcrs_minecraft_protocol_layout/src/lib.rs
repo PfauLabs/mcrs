@@ -52,6 +52,7 @@ pub use layout_775::LEVEL_PARTICLES_HEAD_775;
 pub use layout_776::ENTITY_DATA_776;
 pub use layout_776::LEVEL_PARTICLES_HEAD_776;
 pub use layout_777::ENTITY_DATA_777;
+pub use layout_777::LAYOUTS_777;
 pub use layout_778::ENTITY_DATA_778;
 pub use layout_778::LAYOUTS_778;
 pub use packet_names::PACKET_NAMES_772;

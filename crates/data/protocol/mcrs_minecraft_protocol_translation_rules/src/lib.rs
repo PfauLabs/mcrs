@@ -15,6 +15,7 @@ mod slot_display;
 mod stack;
 mod tag_join;
 mod text;
+mod walk;
 
 pub use award_stats::award_stats_merged;
 pub use award_stats::award_stats_round_trip;

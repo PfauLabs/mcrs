@@ -399,7 +399,7 @@ impl Hovers {
         self.text(e, &text)
     }
 
-    fn dialog_nbt(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
+    pub(crate) fn dialog_nbt(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
         let dialog = e.read::<WireNbt>()?;
         let mapped = self.map_nbt(dialog.bytes(), |hovers, tag, mapped| {
             if let NbtTag::Compound(dialog) = tag {
@@ -424,7 +424,7 @@ impl Hovers {
         }
     }
 
-    fn json_text(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
+    pub(crate) fn json_text(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
         let field = e.read::<&[u8]>()?;
         let json = core::str::from_utf8(field.value()).map_err(|_| MALFORMED)?;
         let text: Text<ItemHover> = json.parse().map_err(|_| MALFORMED)?;
