@@ -5,10 +5,10 @@ use mcrs_minecraft_client_player::apply_entity_data;
 use mcrs_minecraft_client_session::{InSession, JoinedGame, Player};
 use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
 use mcrs_minecraft_engine_mob_attributes::{
-    AttributeChanged, AttributeEdit, AttributeEditKind, Attributes, spawn_attributes,
+    AttributeChanged, AttributeEdit, Attributes, spawn_attributes,
 };
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_entity_attribute::{AttributeInstances, ReceivedInstance};
+use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::{Cause, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
@@ -279,13 +279,10 @@ fn on_update_attributes(
     if !living.contains(entity) {
         return;
     }
-    for entry in &packet.attributes {
-        match ReceivedInstance::of(entry) {
-            Ok(received) => {
-                edits.write(AttributeEdit {
-                    target: entity,
-                    kind: AttributeEditKind::Replace(received),
-                });
+    for edit in AttributeEdit::replacements(entity, &packet.attributes) {
+        match edit {
+            Ok(edit) => {
+                edits.write(edit);
             }
             Err(error) => {
                 tracing::warn!(%error, "the server sent an attribute entry that the client skips");

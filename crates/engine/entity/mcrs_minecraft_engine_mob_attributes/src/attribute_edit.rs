@@ -1,7 +1,8 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Message;
+use mcrs_minecraft_attribute_key::UnknownAttribute;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_entity_attribute::{InstanceEdit, ReceivedInstance};
+use mcrs_minecraft_entity_attribute::{AttributeSnapshot, InstanceEdit, ReceivedInstance};
 
 #[derive(Message, Clone, Debug, PartialEq)]
 pub struct AttributeEdit {
@@ -27,5 +28,17 @@ impl AttributeEdit {
             target,
             kind: AttributeEditKind::Instance { attribute, edit },
         }
+    }
+
+    pub fn replacements(
+        target: Entity,
+        snapshots: &[AttributeSnapshot<'_>],
+    ) -> impl Iterator<Item = Result<Self, UnknownAttribute>> {
+        snapshots.iter().map(move |snapshot| {
+            Ok(Self {
+                target,
+                kind: AttributeEditKind::Replace(ReceivedInstance::of(snapshot)?),
+            })
+        })
     }
 }

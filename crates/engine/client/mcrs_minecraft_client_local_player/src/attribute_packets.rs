@@ -1,7 +1,6 @@
 use bevy::prelude::*;
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, AttributeEditKind};
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_entity_attribute::ReceivedInstance;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLogin, ClientboundRespawn, ClientboundUpdateAttributes,
 };
@@ -66,13 +65,10 @@ pub(crate) fn on_update_attributes(
     let Ok(player) = player.single() else {
         return;
     };
-    for entry in &packet.attributes {
-        match ReceivedInstance::of(entry) {
-            Ok(received) => {
-                edits.write(AttributeEdit {
-                    target: player,
-                    kind: AttributeEditKind::Replace(received),
-                });
+    for edit in AttributeEdit::replacements(player, &packet.attributes) {
+        match edit {
+            Ok(edit) => {
+                edits.write(edit);
             }
             Err(error) => {
                 warn!(%error, "the server sent an attribute entry that the client skips");
