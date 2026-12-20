@@ -17,7 +17,6 @@ impl Selector {
     pub fn with_hashed_seed(self, hashed_seed: i64) -> Self {
         Self {
             settings: self.settings.with_hashed_seed(hashed_seed),
-            ..self
         }
     }
 
@@ -25,7 +24,6 @@ impl Selector {
     pub fn with_entity_cap(self, entity_cap: usize) -> Self {
         Self {
             settings: self.settings.with_entity_cap(entity_cap),
-            ..self
         }
     }
 }
