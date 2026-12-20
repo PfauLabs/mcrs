@@ -921,9 +921,8 @@ pub fn parse_hyphenated_uuid(v: &str) -> Option<Uuid> {
 
 fn read_uuid<E: de::Error>(tag: NbtTag) -> Result<Uuid, E> {
     match tag {
-        NbtTag::String(v) => {
-            parse_hyphenated_uuid(&v).ok_or_else(|| E::custom(format_args!("Invalid UUID {v}")))
-        }
+        NbtTag::String(v) => parse_hyphenated_uuid(&v)
+            .ok_or_else(|| E::custom(format_args!("Invalid UUID {v}: Invalid UUID string: {v}"))),
         other => from_tag::<IntArray<4>>(other)
             .map(mcrs_minecraft_profile::ints_uuid)
             .map_err(E::custom),
