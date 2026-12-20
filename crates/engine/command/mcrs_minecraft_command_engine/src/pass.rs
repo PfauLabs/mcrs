@@ -117,6 +117,9 @@ pub(crate) fn run_commands<S: CommandSet>(world: &mut World) {
         }
         if let Some(mut received) = world.get_resource_mut::<CommandQueue>() {
             received.spare.append(&mut buffers.queue.spare);
+            received
+                .spare_arguments
+                .append(&mut buffers.queue.spare_arguments);
         }
     });
 }

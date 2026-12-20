@@ -1,4 +1,4 @@
-use crate::command_queue::LinePacket;
+use crate::command_queue::{CommandQueue, LinePacket};
 use crate::player_source::{PlayerLevels, player_source};
 use bevy_ecs::prelude::{InMut, Local, Res, ResMut};
 use mcrs_command::{Chain, ParseResult, ParseScratch};
@@ -36,7 +36,9 @@ pub(crate) fn parse_line<S: CommandSet>(
     levels: PlayerLevels,
     clock: Option<Res<WallClock>>,
     mut outbox: ResMut<CommandOutbox>,
+    mut queue: Option<ResMut<CommandQueue>>,
     mut scratch: Local<ParseScratch<S::Error>>,
+    mut signed_nodes: Local<Vec<NodeId>>,
 ) -> Option<ParsedLine> {
     let LineToParse {
         player,
@@ -57,12 +59,28 @@ pub(crate) fn parse_line<S: CommandSet>(
         LinePacket::Signed(signed) => {
             let stages = stages_before_root_redirect(&parse);
             let entries = &signed.signed_arguments;
-            let arguments = || signed_arguments_of::<S, _>(graph, &parse, stages);
+            signed_nodes.clear();
+            signed_nodes.extend(
+                parse
+                    .contexts()
+                    .take(stages)
+                    .flat_map(|context| context.nodes())
+                    .map(|(node, _)| node)
+                    .filter(|&node| signed_argument_name::<S>(graph, node).is_some()),
+            );
+            let arguments = || {
+                signed_nodes
+                    .iter()
+                    .filter_map(|&node| signed_argument_name::<S>(graph, node))
+            };
             let entries_match = entries.is_empty()
                 || (entries
                     .iter()
                     .all(|name| arguments().any(|argument| argument == name))
                     && arguments().all(|argument| entries.iter().any(|name| name == argument)));
+            if let Some(queue) = queue.as_mut() {
+                queue.recycle_arguments(core::mem::take(&mut signed.signed_arguments));
+            }
             if !entries_match {
                 let refusal = Text::translate("chat.disabled.invalid_command_signature", vec![])
                     .color(Color::RED);
@@ -100,17 +118,9 @@ fn stages_before_root_redirect<E: Copy>(parse: &ParseResult<'_, '_, E>) -> usize
         .map_or_else(|| parse.contexts().count(), |(stage, _)| stage)
 }
 
-fn signed_arguments_of<'g, S: CommandSet, E: Copy>(
-    graph: &'g SetGraph<S>,
-    parse: &'g ParseResult<'_, '_, E>,
-    stages: usize,
-) -> impl Iterator<Item = &'g str> {
-    parse
-        .contexts()
-        .take(stages)
-        .flat_map(|context| context.nodes())
-        .filter_map(|(node, _)| match graph.node(node)?.kind() {
-            NodeKind::Argument { name, argument } if argument.is_signed() => Some(&**name),
-            _ => None,
-        })
+fn signed_argument_name<S: CommandSet>(graph: &SetGraph<S>, node: NodeId) -> Option<&str> {
+    match graph.node(node)?.kind() {
+        NodeKind::Argument { name, argument } if argument.is_signed() => Some(&**name),
+        _ => None,
+    }
 }

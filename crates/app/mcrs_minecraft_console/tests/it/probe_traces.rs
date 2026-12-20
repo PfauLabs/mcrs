@@ -24,7 +24,7 @@ fn the_scenarios_on_the_embedded_server_match_the_vanilla_traces() {
             &fs::read(probe.join(format!("traces/{name}.mcrs.json"))).unwrap(),
         )
         .unwrap();
-        let run = known.mcrs_scenario(&scenario).unwrap();
+        let run = known.mcrs_scenario(&scenario);
 
         let directory =
             std::env::temp_dir().join(format!("mcrs-probe-{name}-{}", std::process::id()));

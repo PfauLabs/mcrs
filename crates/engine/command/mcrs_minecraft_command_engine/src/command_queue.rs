@@ -1,4 +1,4 @@
-use bevy_ecs::prelude::{Commands, On, Query, ResMut};
+use bevy_ecs::prelude::{Commands, Entity, On, Query, ResMut};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_packet_events::Received;
@@ -15,6 +15,7 @@ pub(crate) struct CommandQueue {
     pub(crate) lines: Vec<QueuedLine>,
     pub(crate) suggestions: Vec<QueuedSuggestion>,
     pub(crate) spare: Vec<String>,
+    pub(crate) spare_arguments: Vec<Vec<String>>,
 }
 
 impl CommandQueue {
@@ -31,6 +32,11 @@ impl CommandQueue {
             line: owned,
             packet,
         });
+    }
+
+    pub(crate) fn recycle_arguments(&mut self, mut arguments: Vec<String>) {
+        self.spare.append(&mut arguments);
+        self.spare_arguments.push(arguments);
     }
 }
 
@@ -101,16 +107,20 @@ pub(crate) fn reject_illegal_command_line(
     if allowed(packet.command.0) {
         return;
     }
-    let Ok(mut connection) = connections.get_mut(event.entity) else {
+    kick(&mut connections, &mut commands, event.entity, SignedRefusal::Characters);
+}
+
+fn kick(
+    connections: &mut Query<&mut ServerSideConnection>,
+    commands: &mut Commands,
+    entity: Entity,
+    refusal: SignedRefusal,
+) {
+    let Ok(mut connection) = connections.get_mut(entity) else {
         return;
     };
-    connection.kick(Text::translate(
-        "multiplayer.disconnect.illegal_characters",
-        vec![],
-    ));
-    commands
-        .entity(event.entity)
-        .remove::<ServerSideConnection>();
+    connection.kick(refusal.reason());
+    commands.entity(entity).remove::<ServerSideConnection>();
 }
 
 pub(crate) fn reject_invalid_signed_command(
@@ -124,13 +134,7 @@ pub(crate) fn reject_invalid_signed_command(
     let Err(refusal) = check_signed(&packet) else {
         return;
     };
-    let Ok(mut connection) = connections.get_mut(event.entity) else {
-        return;
-    };
-    connection.kick(ConnectionState::Game, refusal.reason());
-    commands
-        .entity(event.entity)
-        .remove::<ServerSideConnection>();
+    kick(&mut connections, &mut commands, event.entity, refusal);
 }
 
 pub(crate) fn queue_command_line(
@@ -165,11 +169,13 @@ pub(crate) fn queue_signed_command_line(
     if check_signed(&packet).is_err() {
         return;
     }
-    let signed_arguments = packet
-        .argument_signatures
-        .iter()
-        .map(|entry| entry.argument_name.0.to_owned())
-        .collect();
+    let mut signed_arguments = queue.spare_arguments.pop().unwrap_or_default();
+    for entry in &packet.argument_signatures {
+        let mut name = queue.spare.pop().unwrap_or_default();
+        name.clear();
+        name.push_str(entry.argument_name.0);
+        signed_arguments.push(name);
+    }
     let signed = SignedLine { signed_arguments };
     queue.push_line(player, packet.command.0, LinePacket::Signed(signed));
 }

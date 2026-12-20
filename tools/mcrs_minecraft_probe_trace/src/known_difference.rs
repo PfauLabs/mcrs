@@ -80,7 +80,8 @@ impl KnownDifferences {
             .chain(self.skipped.iter().map(|skipped| skipped.id.as_str()))
     }
 
-    pub fn mcrs_scenario(&self, scenario: &Scenario) -> anyhow::Result<Scenario> {
+    #[must_use]
+    pub fn mcrs_scenario(&self, scenario: &Scenario) -> Scenario {
         let mut mcrs = scenario.clone();
         mcrs.steps.retain(|step| !self.skips(&step.id));
         for step in &mut mcrs.steps {
@@ -93,7 +94,7 @@ impl KnownDifferences {
                 step.action = action;
             }
         }
-        Ok(serde_json::from_value(serde_json::to_value(&mcrs)?)?)
+        mcrs
     }
 }
 

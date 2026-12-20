@@ -128,7 +128,7 @@ impl<L> Argument<Source<'_, L>> for MessageArgument {
         let input = reader.input();
         let start = reader.cursor();
         let text = input.get(start..).unwrap_or_default();
-        let length = text.encode_utf16().count();
+        let length = mcrs_minecraft_wire::utf16_len(text);
         if length > MAX_MESSAGE_LENGTH {
             return Err(SyntaxError::unplaced(MessageError::TooLong { length }));
         }

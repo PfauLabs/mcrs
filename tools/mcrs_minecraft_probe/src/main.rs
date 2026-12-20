@@ -78,7 +78,7 @@ fn record(
         .with_context(|| format!("{scenario_path} is not a scenario"))?;
     if let Some(path) = known {
         let known: KnownDifferences = read_json(path)?;
-        scenario = known.mcrs_scenario(&scenario)?;
+        scenario = known.mcrs_scenario(&scenario);
     }
 
     let directory = work_directory(&jar)?;

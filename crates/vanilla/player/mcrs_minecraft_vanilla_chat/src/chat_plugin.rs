@@ -19,6 +19,8 @@ use mcrs_minecraft_protocol_clientbound::chat::ChatTypeId;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::rl;
 
+use crate::command_chat::is_plain;
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ChatPlugin;
 
@@ -93,7 +95,7 @@ fn handle_chat(
             warn!(player = %username, "dropping a chat line: the registries hold no chat type minecraft:chat");
             return;
         };
-        let unsigned_content = if chat_event.text == Text::text(body.clone()) {
+        let unsigned_content = if is_plain(&chat_event.text, &body) {
             None
         } else {
             match RawText::from_text(&chat_event.text) {
