@@ -7,7 +7,6 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
-use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v778 as registry;
 
 use mcrs_minecraft_protocol_layout::{ENTITY_DATA_778, IdValue, PARTICLES_778};
@@ -371,28 +370,15 @@ pub(crate) fn open_screen(
     let window = VarInt::decode(&mut input)?.0;
     let menu = u32::try_from(VarInt::decode(&mut input)?.0).map_err(|_| MALFORMED)?;
     let windows = &mut c.state.jukebox_windows;
-    let Some(mapped) = c.hop.down.menu.get(menu) else {
+    if c.hop.down.menu.get(menu).is_none() {
         if !windows.contains(&window) {
             windows.push(window);
         }
         c.session.count_drop();
         return Ok(Handled::Done);
-    };
+    }
     windows.retain(|open| *open != window);
-    let mut degraded = 0u64;
-    c.out
-        .edit(&mut c.session.edits, target::OPEN_SCREEN, body, |e| {
-            e.read::<VarInt>()?;
-            let menu = e.read::<VarInt>()?;
-            let mapped = i32::try_from(mapped).map_err(|_| TranslateError::Internal)?;
-            if mapped != menu.value().0 {
-                e.replace(&menu, &VarInt(mapped))?;
-            }
-            degraded = text(e)?;
-            Ok(())
-        })?;
-    c.session.count_degraded(degraded);
-    Ok(Handled::Done)
+    Ok(Handled::Pass)
 }
 
 pub(crate) fn container(
@@ -510,11 +496,6 @@ fn data_value(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<u64, Tr
             }
         },
     )
-}
-
-fn text(e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
-    let text = e.read::<WireNbt>()?;
-    HOVERS.text(e, &text)
 }
 
 fn byte(input: &mut &[u8]) -> Result<u8, TranslateError> {
