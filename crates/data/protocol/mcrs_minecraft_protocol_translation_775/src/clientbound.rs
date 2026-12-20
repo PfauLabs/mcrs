@@ -2,13 +2,13 @@ use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::WireNbt;
 
-use mcrs_minecraft_protocol_translation_776::map_sound;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, Edits, HopContext, MALFORMED, Records, Registry, Remap, SessionState,
     TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::map_sound;
 use mcrs_minecraft_protocol_translation_rules::{
     FilterMask, TextPacket, add_entity, award_stats_merged, command_tree,
 };

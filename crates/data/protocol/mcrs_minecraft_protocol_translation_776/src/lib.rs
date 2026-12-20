@@ -15,7 +15,6 @@ mod particle;
 mod serverbound;
 pub mod stack;
 
-pub use clientbound::map_sound;
 pub use data::registry_ids;
 pub use hop::complete;
 pub use hop::down;

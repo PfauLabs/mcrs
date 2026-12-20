@@ -13,6 +13,7 @@ mod object_content;
 mod particle;
 mod saved_entry;
 mod section;
+mod sound;
 mod tag_join;
 
 pub use award_stats::award_stats_merged;
@@ -64,5 +65,6 @@ pub use section::SECTION_COUNTS_BYTES;
 pub use section::copy_biomes;
 pub use section::map_block_states;
 pub use section::map_section_updates;
+pub use sound::map_sound;
 pub use tag_join::Fluids;
 pub use tag_join::TagJoin;

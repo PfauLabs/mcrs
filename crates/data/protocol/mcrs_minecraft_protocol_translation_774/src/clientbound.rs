@@ -7,12 +7,12 @@ use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
-use mcrs_minecraft_protocol_translation_776::map_sound;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
     ClockState, Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::map_sound;
 use mcrs_minecraft_protocol_translation_rules::{
     FilterMask, TextPacket, add_entity, award_stats_merged, command_tree,
 };

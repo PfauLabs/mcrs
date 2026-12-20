@@ -2,13 +2,13 @@ use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_field::LpVec3;
 
-use mcrs_minecraft_protocol_translation_776::map_sound;
 use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, PlayerRotation, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::command_tree;
+use mcrs_minecraft_protocol_translation_rules::map_sound;
 use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket, award_stats_round_trip};
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 

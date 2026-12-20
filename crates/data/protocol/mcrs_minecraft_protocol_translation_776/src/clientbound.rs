@@ -7,9 +7,9 @@ use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as tar
 use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, Edits, HopContext, MALFORMED, Records, Registry, Remap, Remaps, SessionState,
-    TranslateError, sound_holder,
+    TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::{TextPacket, map_section_updates};
+use mcrs_minecraft_protocol_translation_rules::{TextPacket, map_section_updates, map_sound};
 
 use crate::body::HOVERS;
 use crate::chunk::bit_set;
@@ -504,18 +504,4 @@ fn map_item_data(
     })?;
     session.count_degraded(degraded);
     Ok(true)
-}
-
-pub fn map_sound(e: &mut Editor<'_, '_>, remap: &Remap) -> Result<(), TranslateError> {
-    let holder = e.read::<VarInt>()?;
-    if holder.value().0 == 0 {
-        let length = e.length()?;
-        e.bytes(*length.value())?;
-        if e.read::<u8>()?.value() != &0 {
-            e.bytes(4)?;
-        }
-        return Ok(());
-    }
-    let id = u32::try_from(holder.value().0.wrapping_sub(1)).map_err(|_| MALFORMED)?;
-    e.replace(&holder, &sound_holder(remap, id)?)
 }
