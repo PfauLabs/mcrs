@@ -255,6 +255,11 @@ pub(crate) fn entity_data(
         return Ok(Handled::Done);
     }
     session.count_degraded(degraded);
+    update_angers(state, angers);
+    Ok(Handled::Done)
+}
+
+fn update_angers(state: &mut State, angers: [Option<Anger>; 2]) {
     for anger in angers.into_iter().flatten() {
         state
             .angers
@@ -263,7 +268,6 @@ pub(crate) fn entity_data(
             state.angers.push(anger);
         }
     }
-    Ok(Handled::Done)
 }
 
 fn mapped_value(

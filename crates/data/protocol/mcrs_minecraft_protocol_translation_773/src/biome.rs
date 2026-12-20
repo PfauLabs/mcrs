@@ -1,6 +1,7 @@
 use alloc::vec;
+use alloc::vec::Vec;
 
-use mcrs_minecraft_environment_attribute::{AttributeValue, default_value};
+use mcrs_minecraft_environment_attribute::{AttributeValue, Music, default_value};
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment_modifier::{end_fog_773, pack_rgb};
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
@@ -37,6 +38,22 @@ const REPLACE_CURRENT_MUSIC: &str = "replace_current_music";
 pub(crate) struct BiomeTags {
     pub(crate) closer_water_fog: bool,
     pub(crate) underwater_music: bool,
+}
+
+fn music_entries(default: Option<&Music>) -> Result<Vec<NbtTag>, TranslateError> {
+    let Some(default) = default else {
+        return Ok(vec![]);
+    };
+    let NbtTag::Compound(mut data) = tag(default)? else {
+        return Err(TranslateError::Unsupported);
+    };
+    if data.get(REPLACE_CURRENT_MUSIC).is_none() {
+        data.put_false(REPLACE_CURRENT_MUSIC);
+    }
+    let mut entry = NbtCompound::new();
+    entry.put_component(DATA, data);
+    entry.put_int(WEIGHT, 1);
+    Ok(vec![NbtTag::Compound(entry)])
 }
 
 pub(crate) fn down(
@@ -118,21 +135,7 @@ pub(crate) fn down(
             effects.put("additions_sound", tag(addition)?);
         }
     }
-    let entries = match &music.default {
-        Some(default) => {
-            let NbtTag::Compound(mut data) = tag(default)? else {
-                return Err(TranslateError::Unsupported);
-            };
-            if data.get(REPLACE_CURRENT_MUSIC).is_none() {
-                data.put_false(REPLACE_CURRENT_MUSIC);
-            }
-            let mut entry = NbtCompound::new();
-            entry.put_component(DATA, data);
-            entry.put_int(WEIGHT, 1);
-            vec![NbtTag::Compound(entry)]
-        }
-        None => vec![],
-    };
+    let entries = music_entries(music.default.as_ref())?;
     effects.put_list("music", entries);
     effects.put_float(
         "music_volume",
