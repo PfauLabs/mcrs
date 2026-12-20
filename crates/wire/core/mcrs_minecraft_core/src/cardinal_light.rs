@@ -12,6 +12,15 @@ pub enum CardinalLight {
 
 impl CardinalLight {
     #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "default" => Some(CardinalLight::Default),
+            "nether" => Some(CardinalLight::Nether),
+            _ => None,
+        }
+    }
+
+    #[must_use]
     pub const fn factor(self, direction: Direction) -> f32 {
         match (self, direction) {
             (CardinalLight::Default, Direction::Down) => 0.5,
