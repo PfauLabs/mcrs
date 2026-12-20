@@ -214,6 +214,23 @@ fn down_771(
     rules::down(&hop771::HOP, &mut session.v771(hop, out), phase, frame)
 }
 
+const ROUTE: &[HopRules] = &[
+    #[cfg(feature = "oldest-777")]
+    RULES_777,
+    #[cfg(feature = "oldest-776")]
+    RULES_776,
+    #[cfg(feature = "oldest-775")]
+    RULES_775,
+    #[cfg(feature = "oldest-774")]
+    RULES_774,
+    #[cfg(feature = "oldest-773")]
+    RULES_773,
+    #[cfg(feature = "oldest-772")]
+    RULES_772,
+    #[cfg(feature = "oldest-771")]
+    RULES_771,
+];
+
 impl Hop {
     #[must_use]
     pub fn of(profile: &EndpointProfile) -> Option<Hop> {
@@ -239,26 +256,7 @@ impl Hop {
 
     #[must_use]
     pub fn route(self) -> &'static [HopRules] {
-        match self {
-            #[cfg(feature = "oldest-777")]
-            Self::V777 => &[RULES_777],
-            #[cfg(feature = "oldest-776")]
-            Self::V776 => &[RULES_777, RULES_776],
-            #[cfg(feature = "oldest-775")]
-            Self::V775 => &[RULES_777, RULES_776, RULES_775],
-            #[cfg(feature = "oldest-774")]
-            Self::V774 => &[RULES_777, RULES_776, RULES_775, RULES_774],
-            #[cfg(feature = "oldest-773")]
-            Self::V773 => &[RULES_777, RULES_776, RULES_775, RULES_774, RULES_773],
-            #[cfg(feature = "oldest-772")]
-            Self::V772 => &[
-                RULES_777, RULES_776, RULES_775, RULES_774, RULES_773, RULES_772,
-            ],
-            #[cfg(feature = "oldest-771")]
-            Self::V771 => &[
-                RULES_777, RULES_776, RULES_775, RULES_774, RULES_773, RULES_772, RULES_771,
-            ],
-        }
+        ROUTE.get(..=self as usize).unwrap_or_default()
     }
 
     #[must_use]

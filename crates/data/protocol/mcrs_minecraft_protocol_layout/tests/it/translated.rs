@@ -1,3 +1,4 @@
+use crate::layouts_778;
 use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
 
@@ -217,8 +218,4 @@ fn every_stack_carrying_packet_of_a_26_3_session_decodes_by_the_26_2_layout() {
         all.sort_unstable();
         all
     });
-}
-
-fn layouts_778() -> &'static Layouts {
-    layouts(778).unwrap()
 }

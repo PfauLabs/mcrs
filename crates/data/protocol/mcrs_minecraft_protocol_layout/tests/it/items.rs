@@ -1,3 +1,4 @@
+use crate::layouts_778;
 use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -184,8 +185,4 @@ fn the_component_shapes_of_another_version_reject_the_stacks_of_a_session() {
 
 fn layouts_772() -> &'static Layouts {
     layouts(772).unwrap()
-}
-
-fn layouts_778() -> &'static Layouts {
-    layouts(778).unwrap()
 }

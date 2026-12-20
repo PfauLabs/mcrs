@@ -1,10 +1,7 @@
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::frame::PacketFrame;
-use mcrs_minecraft_protocol_clientbound::packet_ids::v772 as clientbound_v772;
-use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_v773;
-use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
-use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
-use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
+use mcrs_minecraft_protocol::table::row_of;
+use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound_ids;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
@@ -89,18 +86,40 @@ fn award_stats() -> Vec<u8> {
     )
 }
 
-struct Targets {
-    keep_alive: i32,
-    block_update: i32,
-    entity_data: i32,
+const HOPS: [Hop; 7] = [
+    Hop::V777,
+    Hop::V776,
+    Hop::V775,
+    Hop::V774,
+    Hop::V773,
+    Hop::V772,
+    Hop::V771,
+];
+
+fn target(hop: Hop, name: &str) -> i32 {
+    let names = match hop.profile().unwrap().protocol() {
+        777 => clientbound_ids::PACKET_NAMES_777,
+        776 => clientbound_ids::PACKET_NAMES_776,
+        775 => clientbound_ids::PACKET_NAMES_775,
+        774 => clientbound_ids::PACKET_NAMES_774,
+        773 => clientbound_ids::PACKET_NAMES_773,
+        772 => clientbound_ids::PACKET_NAMES_772,
+        771 => clientbound_ids::PACKET_NAMES_771,
+        protocol => panic!("no packet names for protocol {protocol}"),
+    };
+    let play = names
+        .iter()
+        .find(|table| table.key == "play/clientbound")
+        .unwrap();
+    row_of(play.names, name).unwrap()
 }
 
-fn plain(targets: Targets) -> Vec<(&'static str, Vec<u8>, i32)> {
-    vec![
+fn cases(hop: Hop) -> Vec<(&'static str, Vec<u8>, &'static str)> {
+    let common = vec![
         (
             "renumber only",
             packet(clientbound_v778::play_clientbound::KEEP_ALIVE, &[0; 8]),
-            targets.keep_alive,
+            "keep_alive",
         ),
         (
             "block update",
@@ -108,7 +127,7 @@ fn plain(targets: Targets) -> Vec<(&'static str, Vec<u8>, i32)> {
                 clientbound_v778::play_clientbound::BLOCK_UPDATE,
                 &[vec![0; 8], var_int(1)].concat(),
             ),
-            targets.block_update,
+            "block_update",
         ),
         (
             "entity data",
@@ -116,157 +135,76 @@ fn plain(targets: Targets) -> Vec<(&'static str, Vec<u8>, i32)> {
                 clientbound_v778::play_clientbound::SET_ENTITY_DATA,
                 &[var_int(ZOMBIE), vec![19, 1, 8, 20, 1, 5, 0xFF]].concat(),
             ),
-            targets.entity_data,
+            "set_entity_data",
         ),
-    ]
-}
-
-type Case = (&'static str, Vec<u8>, i32);
-
-fn newer_hops() -> [(Hop, Vec<Case>); 2] {
-    [
-        (
-            Hop::V777,
-            vec![
-                (
-                    "renumber only",
-                    packet(clientbound_v778::play_clientbound::KEEP_ALIVE, &[0; 8]),
-                    clientbound_v777::play_clientbound::KEEP_ALIVE,
+    ];
+    let specific = match hop {
+        Hop::V777 => vec![
+            (
+                "player info without a display name",
+                packet(
+                    clientbound_v778::play_clientbound::PLAYER_INFO_UPDATE,
+                    &[vec![0x10], var_int(1), vec![0; 16], var_int(5)].concat(),
                 ),
-                (
-                    "block update",
-                    packet(
-                        clientbound_v778::play_clientbound::BLOCK_UPDATE,
-                        &[vec![0; 8], var_int(1)].concat(),
-                    ),
-                    clientbound_v777::play_clientbound::BLOCK_UPDATE,
+                "player_info_update",
+            ),
+            (
+                "dialog by reference",
+                packet(clientbound_v778::play_clientbound::SHOW_DIALOG, &var_int(3)),
+                "show_dialog",
+            ),
+            (
+                "merchant offer with a required component",
+                merchant_offer(),
+                "merchant_offers",
+            ),
+        ],
+        Hop::V776 => vec![
+            (
+                "explosion with a stack that gets a default patch",
+                explosion("minecraft:white_cushion"),
+                "explode",
+            ),
+            (
+                "explosion with a stack without a default patch",
+                explosion("minecraft:stone"),
+                "explode",
+            ),
+        ],
+        Hop::V775 => vec![(
+            "award stats that the hops merge",
+            award_stats(),
+            "award_stats",
+        )],
+        Hop::V773 => vec![(
+            "award stats that the hops keep in order",
+            award_stats(),
+            "award_stats",
+        )],
+        Hop::V772 => vec![
+            (
+                "removal of an entity that is not an NPC",
+                packet(
+                    clientbound_v778::play_clientbound::REMOVE_ENTITIES,
+                    &[var_int(1), var_int(UNKNOWN)].concat(),
                 ),
-                (
-                    "entity data",
-                    packet(
-                        clientbound_v778::play_clientbound::SET_ENTITY_DATA,
-                        &[var_int(ZOMBIE), vec![19, 1, 8, 20, 1, 5, 0xFF]].concat(),
-                    ),
-                    clientbound_v777::play_clientbound::SET_ENTITY_DATA,
-                ),
-                (
-                    "player info without a display name",
-                    packet(
-                        clientbound_v778::play_clientbound::PLAYER_INFO_UPDATE,
-                        &[vec![0x10], var_int(1), vec![0; 16], var_int(5)].concat(),
-                    ),
-                    clientbound_v777::play_clientbound::PLAYER_INFO_UPDATE,
-                ),
-                (
-                    "dialog by reference",
-                    packet(clientbound_v778::play_clientbound::SHOW_DIALOG, &var_int(3)),
-                    clientbound_v777::play_clientbound::SHOW_DIALOG,
-                ),
-                (
-                    "merchant offer with a required component",
-                    merchant_offer(),
-                    clientbound_v777::play_clientbound::MERCHANT_OFFERS,
-                ),
-            ],
-        ),
-        (
-            Hop::V776,
-            vec![
-                (
-                    "renumber only",
-                    packet(clientbound_v778::play_clientbound::KEEP_ALIVE, &[0; 8]),
-                    clientbound_v776::play_clientbound::KEEP_ALIVE,
-                ),
-                (
-                    "explosion with a stack that gets a default patch",
-                    explosion("minecraft:white_cushion"),
-                    clientbound_v776::play_clientbound::EXPLODE,
-                ),
-                (
-                    "explosion with a stack without a default patch",
-                    explosion("minecraft:stone"),
-                    clientbound_v776::play_clientbound::EXPLODE,
-                ),
-            ],
-        ),
-    ]
-}
-
-fn older_hops() -> [(Hop, Vec<Case>); 4] {
-    [
-        (
-            Hop::V775,
-            [
-                plain(Targets {
-                    keep_alive: clientbound_v775::play_clientbound::KEEP_ALIVE,
-                    block_update: clientbound_v775::play_clientbound::BLOCK_UPDATE,
-                    entity_data: clientbound_v775::play_clientbound::SET_ENTITY_DATA,
-                }),
-                vec![(
-                    "award stats that the hops merge",
-                    award_stats(),
-                    clientbound_v775::play_clientbound::AWARD_STATS,
-                )],
-            ]
-            .concat(),
-        ),
-        (
-            Hop::V774,
-            plain(Targets {
-                keep_alive: clientbound_v774::play_clientbound::KEEP_ALIVE,
-                block_update: clientbound_v774::play_clientbound::BLOCK_UPDATE,
-                entity_data: clientbound_v774::play_clientbound::SET_ENTITY_DATA,
-            }),
-        ),
-        (
-            Hop::V773,
-            [
-                plain(Targets {
-                    keep_alive: clientbound_v773::play_clientbound::KEEP_ALIVE,
-                    block_update: clientbound_v773::play_clientbound::BLOCK_UPDATE,
-                    entity_data: clientbound_v773::play_clientbound::SET_ENTITY_DATA,
-                }),
-                vec![(
-                    "award stats that the hops keep in order",
-                    award_stats(),
-                    clientbound_v773::play_clientbound::AWARD_STATS,
-                )],
-            ]
-            .concat(),
-        ),
-        (
-            Hop::V772,
-            [
-                plain(Targets {
-                    keep_alive: clientbound_v772::play_clientbound::KEEP_ALIVE,
-                    block_update: clientbound_v772::play_clientbound::BLOCK_UPDATE,
-                    entity_data: clientbound_v772::play_clientbound::SET_ENTITY_DATA,
-                }),
-                vec![
-                    (
-                        "removal of an entity that is not an NPC",
-                        packet(
-                            clientbound_v778::play_clientbound::REMOVE_ENTITIES,
-                            &[var_int(1), var_int(UNKNOWN)].concat(),
-                        ),
-                        clientbound_v772::play_clientbound::REMOVE_ENTITIES,
-                    ),
-                    (
-                        "award stats that the hops keep in order",
-                        award_stats(),
-                        clientbound_v772::play_clientbound::AWARD_STATS,
-                    ),
-                ],
-            ]
-            .concat(),
-        ),
-    ]
+                "remove_entities",
+            ),
+            (
+                "award stats that the hops keep in order",
+                award_stats(),
+                "award_stats",
+            ),
+        ],
+        _ => Vec::new(),
+    };
+    [common, specific].concat()
 }
 
 #[test]
 fn a_warm_chain_translates_without_allocating() {
-    let hops = newer_hops().into_iter().chain(older_hops());
-    for (hop, cases) in hops {
+    for hop in HOPS {
+        let cases = cases(hop);
         let session = hop.session(Settings::default()).unwrap();
         let mut pipeline = Pipeline::play(hop.route(), session);
         for (_, packet, _) in &cases {
@@ -275,21 +213,21 @@ fn a_warm_chain_translates_without_allocating() {
         }
 
         let mut bodies = Vec::new();
-        for (name, packet, target) in &cases {
+        for (label, packet, name) in &cases {
             let before = allocations();
             pipeline.pump(packet);
             let allocated = allocations() - before;
 
-            assert_eq!(allocated, 0, "{hop:?} {name}");
+            assert_eq!(allocated, 0, "{hop:?} {label}");
             let sent = pipeline.sent();
             let ids: Vec<_> = sent.iter().map(|(id, _)| *id).collect();
-            assert_eq!(ids, [*target], "{hop:?} {name}");
-            bodies.extend(sent.into_iter().map(|(_, body)| (*name, body)));
+            assert_eq!(ids, [target(hop, name)], "{hop:?} {label}");
+            bodies.extend(sent.into_iter().map(|(_, body)| (*label, body)));
         }
-        let body = |name| {
+        let body = |label| {
             bodies
                 .iter()
-                .find(|(other, _)| *other == name)
+                .find(|(other, _)| *other == label)
                 .map(|(_, body)| body.len())
         };
         if let (Some(patched), Some(plain)) = (
