@@ -48,6 +48,18 @@ cargo check (or build, test) with RUSTC_WRAPPER=kiln
   the Cargo configuration stops the share of cached crates between worktrees.
 - Without kiln, `cargo check` compiles the workspace crates without the lints. `cargo xtask
   lint` runs them, see "CI".
+- To get the lints in every `cargo check` and in rust-analyzer without kiln, name the wrapper
+  in your own Cargo configuration, for example `~/.cargo/config.toml`. Use the absolute path
+  of your checkout. Worktrees then do not share cached crates.
+
+  ```toml
+  [build]
+  rustc-workspace-wrapper = "/path/to/mcrs/scripts/rustc-wrapper"
+  ```
+
+- With kiln, give rust-analyzer the same `RUSTC_WRAPPER` as the shell, through
+  `rust-analyzer.cargo.extraEnv` or the environment of the editor. An editor that starts
+  outside the shell does not read the shell profile.
 - `kiln.toml` declares the inputs of the driver: the variables `MCRS_LINT_TICK_SCHEDULES` and
   `MCRS_LINT_DEBUG`, the file `Cargo.lock` and the facts files. Declare each new input of the
   driver there, or kiln gives a wrong cached result.
