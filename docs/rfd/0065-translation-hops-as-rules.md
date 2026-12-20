@@ -8,7 +8,8 @@
 - Amends: RFD 62, Amendment 3, point 54: the content of `mcrs_minecraft_protocol_translation_rules`.
 - Amended by: Amendment 1 of this RFD (the wire facts of each protocol version move to
   `mcrs_minecraft_protocol_layout`). Amendment 2 of this RFD (the hooks that hop 777 needs in
-  step 4, and the command tree and the scratch buffers of step 4b).
+  step 4, and the command tree and the scratch buffers of step 4b). Amendment 3 of this RFD (the
+  crate of the modifier arithmetic). Amendment 4 of this RFD (the generated tables of step 5).
 
 This RFD moves the mechanisms that the translation hops share out of the hop crates into two
 engine crates. After the work, a hop crate holds only its rules, a thin dispatch and a table of
@@ -368,10 +369,9 @@ crate and the hops 772 to 777 read the tables.
 - **Two lists of entity data in one crate.** `layout_772` and `layout_778` describe the entity
   data values as `Layout`. The serializer tables of this amendment describe the same lists for
   the walks. `Layout` has no form for a block state, a profile or a particle, so a walk cannot
-  read it. It stands until `Layout` gets these forms.
+  read it. Amendment 4 resolves this objection for 778.
 - **Literal ids.** The rows copy ids that the generator derives. A change of a registry thus
-  needs a change of a row. It stands until a crate below the layout crate holds the generated
-  ids.
+  needs a change of a row. Amendment 4 resolves this objection.
 
 ## Amendment 2
 
@@ -471,6 +471,53 @@ entries. No crate in `docs/crates.md` holds this contract with no registry and n
 - **The crate is small.** RFD 51 names a crate with one user a signal for a merge. The crate has
   two users, and a merge into either one gives the other a dependency that it must not have. It
   stands.
+
+## Amendment 4
+
+Step 5 generates the tables that the data of `assets/mcrs/protocol_translation/` gives. The
+maintainer decided points 5 and 6 on 2026-12-20. This amendment records how step 5 applies them.
+
+### Determination
+
+1. **`registry_ids` in the core.** The generator writes `registry_ids` once, into
+   `generated/registry_ids.rs` of the core. The file holds one module `vNNN` for each version.
+   `data.rs` includes it as `registry_ids`, beside `ids`. The core `src/` gets no new entry. Each
+   hop imports the ids from the core. No hop re-exports them.
+2. **The particle tables.** The generator writes `PARTICLES_773` to `PARTICLES_778` into
+   `generated/particles.rs` of the layout crate. The input is a hand-written table in the
+   generator: the name of each particle type with options, its option form and the first version
+   that has it. The generator reads the id of each name from `registries.json` of each version. A
+   name that a version does not have fails the run. A table that is equal to the table of the
+   version before it names that table.
+3. **The command argument table.** The generator writes `COMMAND_ARGUMENTS_778` into
+   `generated/command_arguments.rs` of the layout crate, in the same way. The count of the table
+   is the count of `minecraft:command_argument_type` of 778.
+4. **Why the generator resolves the names.** The alternative keys the hand rows by the named ids
+   of `registry_ids`. The layout crate then depends on the core, which is a translation crate.
+   The layout crate must have no normal dependency on a translation crate (Amendment 1,
+   "Direction"). A second copy of the particle ids in the layout crate breaks point 1. Thus the
+   option forms move from `layout_77N` into the generator, and the tables that the walks read stay
+   in the layout crate.
+5. **Entity data.** The serializer tables stay hand-written. No file of the data gives the
+   serializers. `EntityDataValue` gets the form `Bool`, so that a table keeps the check of a bool.
+   `Layout` gets the form `EntityData(EntityDataTable)`. The walker reads the serializer id and
+   walks the value of that id in the table. `layout_778` then describes the entity data of 778
+   with `ENTITY_DATA_778`, and its second list goes. `layout_772` keeps its `Layout` list, because
+   no walk reads a serializer table of 772.
+6. **Item packets.** The generator writes `ITEM_PACKETS` of type `ItemPackets` into each hop from
+   772 to 776. The ids come from `packets.json` of the two versions of the hop.
+7. **Source-only lists.** The generator writes a source-only list when the list is exactly the
+   keys of one or more registries of the source version that the target version does not have.
+   These lists are the source-only components and types of 773, the source-only attributes and
+   test environments of 774, the source-only attributes of 776, and the source-only components and
+   attributes of 777. Each other hand list is a subset that a rule of the specification selects.
+   It stays in the hop.
+
+### Objections
+
+- **The option forms leave `layout_77N`.** Amendment 1, point 1, puts the wire facts of a version
+  in the layout crate. The generated tables are in the layout crate, but the hand input is in
+  the generator. The alternative costs a dependency or a copy of the ids. It stands.
 
 ## References
 
