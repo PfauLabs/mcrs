@@ -298,6 +298,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   for the profile.
 - **Behavior:** the owner profile of `login.md`, LOGIN-CFG-002, does not apply. A forwarded
   login with the owner's name gets the forwarded profile.
+- **Behavior:** the refusal of `login.md`, LOGIN-CFG-002, for an offline id equal to the id of
+  the owner's profile does not apply to a forwarded login.
 - **Behavior:** a property keeps its signature. A property without a signature stays without
   a signature.
 - **Behavior:** the backend uses the forwarded profile in `login_finished` and in every later

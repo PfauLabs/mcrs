@@ -135,7 +135,9 @@ after the change that it states.
   2. when it respawns after death (`player-death.md`);
   3. when it changes dimension (`dimension-change.md`, DIM-CHG-003, step 2);
   4. when a set of the world difficulty occurs (DIFF-VAL-003, DIFF-REQ-001, DIFF-CMD-003). Each
-     online player receives it, also when the value did not change;
+     online player receives it, also when the value did not change. The one exception: two
+     commands `difficulty <name>` of one value from two dimensions in one tick send one packet
+     (DIFF-CMD-003, edge cases). Each accepted request of DIFF-REQ-001 sends its own packet;
   5. when a set of the lock occurs (DIFF-REQ-002). Each online player receives it.
 - **Postconditions:**
   - A set of the world difficulty sends the packet before the feedback of the command.
@@ -238,13 +240,21 @@ DIFF-E1: the reply is "The difficulty is Easy". `execute store result` stores 1.
   - The command does not change the difficulty setting, so DIFF-VAL-003 applies at the next
     start.
   - The command does not change the lock.
+- **Edge cases:** two sources in two different dimensions run `difficulty <name>` with the same
+  `<name>` in one tick. Before that tick, the world difficulty is not `<name>`. The world is not
+  a hardcore world: in a hardcore world, each command fails as DIFF-DEV-001 states.
+  - Each command compares `<name>` with the world difficulty at the start of the tick. So both
+    commands succeed.
+  - Each command sends its own `commands.difficulty.success` and its own admin broadcast.
+  - The server sets the world difficulty one time. Each online player receives one
+    `change_difficulty` for the two commands, before the feedback of each command.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
 Experiment DIFF-E1: with the lock true, `difficulty hard` replies "The difficulty has been set
 to Hard", and the packet is `03 01`. A second `difficulty hard` fails with "The difficulty did
 not change; it is already set to Hard". `execute store result … store success …` of
 `difficulty peaceful` stores 0 and 1. The operator `Bot` receives the admin broadcast, and
-`Obs` does not.
+`Obs` does not. The edge case is `design`. Kind: deviation (DIFF-DEV-003).
 
 ---
 
@@ -270,6 +280,24 @@ reference behaviour: "The difficulty has been set to Easy", then "The difficulty
 - **mcrs behaviour:** the server ignores the request (DIFF-WIRE-003).
 - **Reason:** a request with a malformed field does not change the world. The vanilla client
   sends only the ids of the table.
+
+Provenance: `design`. Kind: deviation. Confidence: high.
+
+### DIFF-DEV-003: Two sets of one value in two dimensions in one tick
+
+- **Reference behaviour:** the commands run one after the other. The first command sets the
+  world difficulty. The second command finds the new value. It fails with
+  `commands.difficulty.failure` and sends no admin broadcast.
+- **mcrs behaviour:** each command compares `<name>` with the world difficulty at the start of
+  the tick, so both commands succeed (DIFF-CMD-003, edge cases). The server sets the world
+  difficulty one time, and each online player receives one `change_difficulty`.
+- **Reason:** a dimension does not see a set from another dimension until the end of the tick.
+  A second set of the same value does not change the world, so the server applies it one time.
+  The world difficulty and the packets that each player receives are the same as in the
+  reference.
+- **Visible to the client:** the source of the second command sees "The difficulty has been set
+  to Hard" in place of "The difficulty did not change; it is already set to Hard". An operator
+  sees two admin broadcasts.
 
 Provenance: `design`. Kind: deviation. Confidence: high.
 
