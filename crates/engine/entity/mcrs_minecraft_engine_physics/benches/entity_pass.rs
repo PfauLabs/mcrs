@@ -9,6 +9,7 @@ use bevy_tasks::available_parallelism;
 use criterion::Criterion;
 use criterion::criterion_group;
 use criterion::criterion_main;
+use mcrs_minecraft_engine_entity_motion::BodyStartError;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
@@ -26,6 +27,12 @@ fn threads() -> usize {
         .unwrap_or_else(available_parallelism);
     use_threads(threads);
     threads
+}
+
+fn built(scene: Result<TestScene, BodyStartError>) -> Option<TestScene> {
+    scene
+        .inspect_err(|error| tracing::error!(%error, "a bench scene refuses a pig"))
+        .ok()
 }
 
 fn warm(mut scene: TestScene) -> TestScene {
@@ -63,7 +70,9 @@ fn entity_pass(criterion: &mut Criterion) {
 
 fn spread(criterion: &mut Criterion) {
     let threads = threads();
-    let mut scene = warm(TestScene::spread(SPREAD_HALF, MOBS, SEED));
+    let Some(mut scene) = built(TestScene::spread(SPREAD_HALF, MOBS, SEED)).map(warm) else {
+        return;
+    };
     criterion.bench_function(
         &format!("spread tick of 100k mobs, {threads} threads"),
         |bencher| {
@@ -83,7 +92,9 @@ fn spread(criterion: &mut Criterion) {
 
 fn pens(criterion: &mut Criterion) {
     let threads = threads();
-    let mut scene = warm(TestScene::pens(MOBS, SEED));
+    let Some(mut scene) = built(TestScene::pens(MOBS, SEED)).map(warm) else {
+        return;
+    };
     criterion.bench_function(
         &format!("pens tick of 100k mobs, {threads} threads"),
         |bencher| bencher.iter(|| scene.step()),
@@ -92,7 +103,9 @@ fn pens(criterion: &mut Criterion) {
 
 fn at_rest(criterion: &mut Criterion) {
     let threads = threads();
-    let mut scene = warm(TestScene::at_rest(SPREAD_HALF, MOBS, SEED));
+    let Some(mut scene) = built(TestScene::at_rest(SPREAD_HALF, MOBS, SEED)).map(warm) else {
+        return;
+    };
     criterion.bench_function(
         &format!("at rest tick of 100k mobs, {threads} threads"),
         |bencher| bencher.iter(|| scene.step()),
@@ -101,7 +114,10 @@ fn at_rest(criterion: &mut Criterion) {
 
 fn at_rest_with_input(criterion: &mut Criterion) {
     let threads = threads();
-    let mut scene = warm(TestScene::at_rest_with_input(SPREAD_HALF, MOBS, SEED));
+    let Some(mut scene) = built(TestScene::at_rest_with_input(SPREAD_HALF, MOBS, SEED)).map(warm)
+    else {
+        return;
+    };
     criterion.bench_function(
         &format!("at rest tick of 100k mobs with input and AI, {threads} threads"),
         |bencher| bencher.iter(|| scene.step()),
@@ -110,7 +126,9 @@ fn at_rest_with_input(criterion: &mut Criterion) {
 
 fn rebuild(criterion: &mut Criterion) {
     let threads = threads();
-    let mut scene = TestScene::spread(SPREAD_HALF, MOBS, SEED);
+    let Some(mut scene) = built(TestScene::spread(SPREAD_HALF, MOBS, SEED)) else {
+        return;
+    };
     scene.app.init_resource::<RebuildClock>();
     scene.app.add_systems(
         FixedUpdate,

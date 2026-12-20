@@ -398,22 +398,24 @@ fn advance_game_time(mut time: ResMut<GameTime>) {
 }
 
 impl TestScene {
-    #[must_use]
-    pub fn spread(half: i32, mobs: u32, seed: u64) -> Self {
+    pub fn spread(half: i32, mobs: u32, seed: u64) -> Result<Self, BodyStartError> {
         Self::spread_with(half, mobs, seed, SpreadInput::HalfSteered)
     }
 
-    #[must_use]
-    pub fn at_rest(half: i32, mobs: u32, seed: u64) -> Self {
+    pub fn at_rest(half: i32, mobs: u32, seed: u64) -> Result<Self, BodyStartError> {
         Self::spread_with(half, mobs, seed, SpreadInput::None)
     }
 
-    #[must_use]
-    pub fn at_rest_with_input(half: i32, mobs: u32, seed: u64) -> Self {
+    pub fn at_rest_with_input(half: i32, mobs: u32, seed: u64) -> Result<Self, BodyStartError> {
         Self::spread_with(half, mobs, seed, SpreadInput::Decayed)
     }
 
-    fn spread_with(half: i32, mobs: u32, seed: u64, input: SpreadInput) -> Self {
+    fn spread_with(
+        half: i32,
+        mobs: u32,
+        seed: u64,
+        input: SpreadInput,
+    ) -> Result<Self, BodyStartError> {
         let mut scene = Self::flat(half);
         if input == SpreadInput::Decayed {
             scene.add_still_ai();
@@ -427,7 +429,7 @@ impl TestScene {
                 DVec3::new(x, f64::from(FLOOR), z)
             })
             .collect();
-        let pigs = scene.spawn_pigs(&positions);
+        let pigs = scene.spawn_pigs(&positions)?;
         match input {
             SpreadInput::HalfSteered => {
                 scene.steered = pigs.iter().step_by(2).copied().collect();
@@ -454,11 +456,10 @@ impl TestScene {
             ));
         }
         scene.modify(&pigs);
-        scene
+        Ok(scene)
     }
 
-    #[must_use]
-    pub fn pens(mobs: u32, seed: u64) -> Self {
+    pub fn pens(mobs: u32, seed: u64) -> Result<Self, BodyStartError> {
         let pens = mobs / PEN_MOBS + u32::from(!mobs.is_multiple_of(PEN_MOBS));
         let side = (1..).find(|side| side * side >= pens).unwrap_or(1);
         let side = i32::try_from(side).unwrap_or(i32::MAX);
@@ -482,9 +483,9 @@ impl TestScene {
                 DVec3::new(x, f64::from(FLOOR), z)
             })
             .collect();
-        let pigs = scene.spawn_pigs(&positions);
+        let pigs = scene.spawn_pigs(&positions)?;
         scene.modify(&pigs);
-        scene
+        Ok(scene)
     }
 
     pub fn steer(&mut self) {
@@ -517,13 +518,13 @@ impl TestScene {
         }
     }
 
-    fn spawn_pigs(&mut self, positions: &[DVec3]) -> Vec<Entity> {
+    fn spawn_pigs(&mut self, positions: &[DVec3]) -> Result<Vec<Entity>, BodyStartError> {
         let kind = &EntityTypeData::PIG;
         let mut spawns: Vec<(u32, DVec3)> = (0..).zip(positions.iter().copied()).collect();
         spawns.sort_by_key(|&(index, position)| (TileKey::at(position), index));
         let mut pigs: Vec<(u32, Entity)> = spawns
             .into_iter()
-            .filter_map(|(index, position)| {
+            .map(|(index, position)| {
                 let key = EntityUuid::from_u128(u128::from(index));
                 let id = EntityId(u64::from(index));
                 let pig = self.spawn_with_health(
@@ -533,11 +534,11 @@ impl TestScene {
                     kind.entity_type,
                     type_max_health(kind.entity_type),
                 );
-                pig.ok().map(|pig| (index, pig))
+                pig.map(|pig| (index, pig))
             })
-            .collect();
+            .collect::<Result<_, _>>()?;
         pigs.sort_by_key(|&(index, _)| index);
-        pigs.into_iter().map(|(_, entity)| entity).collect()
+        Ok(pigs.into_iter().map(|(_, entity)| entity).collect())
     }
 
     fn add_still_ai(&mut self) {

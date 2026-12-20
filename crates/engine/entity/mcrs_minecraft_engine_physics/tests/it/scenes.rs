@@ -212,7 +212,7 @@ fn hash_state(hasher: &mut DefaultHasher, hashed: &Hashed) {
 fn the_spread_scene_ends_on_the_golden_state_at_1_thread() {
     use_threads(1);
     assert_golden(
-        TestScene::spread(SPREAD_HALF, SPREAD_MOBS, SEED),
+        TestScene::spread(SPREAD_HALF, SPREAD_MOBS, SEED).expect("a pig takes a living start"),
         SPREAD_GOLDEN,
     );
 }
@@ -221,7 +221,7 @@ fn the_spread_scene_ends_on_the_golden_state_at_1_thread() {
 fn the_spread_scene_ends_on_the_golden_state_at_8_threads() {
     use_threads(8);
     assert_golden(
-        TestScene::spread(SPREAD_HALF, SPREAD_MOBS, SEED),
+        TestScene::spread(SPREAD_HALF, SPREAD_MOBS, SEED).expect("a pig takes a living start"),
         SPREAD_GOLDEN,
     );
 }
@@ -229,20 +229,26 @@ fn the_spread_scene_ends_on_the_golden_state_at_8_threads() {
 #[test]
 fn the_pens_scene_ends_on_the_golden_state_at_1_thread() {
     use_threads(1);
-    assert_golden(TestScene::pens(PENS_MOBS, SEED), PENS_GOLDEN);
+    assert_golden(
+        TestScene::pens(PENS_MOBS, SEED).expect("a pig takes a living start"),
+        PENS_GOLDEN,
+    );
 }
 
 #[test]
 fn the_pens_scene_ends_on_the_golden_state_at_8_threads() {
     use_threads(8);
-    assert_golden(TestScene::pens(PENS_MOBS, SEED), PENS_GOLDEN);
+    assert_golden(
+        TestScene::pens(PENS_MOBS, SEED).expect("a pig takes a living start"),
+        PENS_GOLDEN,
+    );
 }
 
 #[test]
 fn the_at_rest_scene_ends_on_the_golden_state_at_1_thread() {
     use_threads(1);
     assert_golden_at_rest(
-        TestScene::at_rest(SPREAD_HALF, SPREAD_MOBS, SEED),
+        TestScene::at_rest(SPREAD_HALF, SPREAD_MOBS, SEED).expect("a pig takes a living start"),
         AT_REST_GOLDEN,
     );
 }
@@ -251,7 +257,7 @@ fn the_at_rest_scene_ends_on_the_golden_state_at_1_thread() {
 fn the_at_rest_scene_ends_on_the_golden_state_at_8_threads() {
     use_threads(8);
     assert_golden_at_rest(
-        TestScene::at_rest(SPREAD_HALF, SPREAD_MOBS, SEED),
+        TestScene::at_rest(SPREAD_HALF, SPREAD_MOBS, SEED).expect("a pig takes a living start"),
         AT_REST_GOLDEN,
     );
 }
@@ -260,11 +266,10 @@ fn the_at_rest_scene_ends_on_the_golden_state_at_8_threads() {
 fn the_at_rest_scene_with_input_ends_on_the_golden_state_at_1_thread() {
     use_threads(1);
     assert_golden_at_rest(
-        thinking(TestScene::at_rest_with_input(
-            SPREAD_HALF,
-            SPREAD_MOBS,
-            SEED,
-        )),
+        thinking(
+            TestScene::at_rest_with_input(SPREAD_HALF, SPREAD_MOBS, SEED)
+                .expect("a pig takes a living start"),
+        ),
         AT_REST_WITH_INPUT_GOLDEN,
     );
 }
@@ -273,11 +278,10 @@ fn the_at_rest_scene_with_input_ends_on_the_golden_state_at_1_thread() {
 fn the_at_rest_scene_with_input_ends_on_the_golden_state_at_8_threads() {
     use_threads(8);
     assert_golden_at_rest(
-        thinking(TestScene::at_rest_with_input(
-            SPREAD_HALF,
-            SPREAD_MOBS,
-            SEED,
-        )),
+        thinking(
+            TestScene::at_rest_with_input(SPREAD_HALF, SPREAD_MOBS, SEED)
+                .expect("a pig takes a living start"),
+        ),
         AT_REST_WITH_INPUT_GOLDEN,
     );
 }
@@ -303,44 +307,65 @@ mod exhaustive {
     #[test]
     fn the_full_spread_scene_ends_on_the_golden_state_at_1_thread() {
         use_threads(1);
-        assert_golden(TestScene::spread(HALF, MOBS, SEED), SPREAD_GOLDEN);
+        assert_golden(
+            TestScene::spread(HALF, MOBS, SEED).expect("a pig takes a living start"),
+            SPREAD_GOLDEN,
+        );
     }
 
     #[test]
     fn the_full_spread_scene_ends_on_the_golden_state_at_8_threads() {
         use_threads(8);
-        assert_golden(TestScene::spread(HALF, MOBS, SEED), SPREAD_GOLDEN);
+        assert_golden(
+            TestScene::spread(HALF, MOBS, SEED).expect("a pig takes a living start"),
+            SPREAD_GOLDEN,
+        );
     }
 
     #[test]
     fn the_full_pens_scene_ends_on_the_golden_state_at_1_thread() {
         use_threads(1);
-        assert_golden(TestScene::pens(MOBS, SEED), PENS_GOLDEN);
+        assert_golden(
+            TestScene::pens(MOBS, SEED).expect("a pig takes a living start"),
+            PENS_GOLDEN,
+        );
     }
 
     #[test]
     fn the_full_pens_scene_ends_on_the_golden_state_at_8_threads() {
         use_threads(8);
-        assert_golden(TestScene::pens(MOBS, SEED), PENS_GOLDEN);
+        assert_golden(
+            TestScene::pens(MOBS, SEED).expect("a pig takes a living start"),
+            PENS_GOLDEN,
+        );
     }
 
     #[test]
     fn the_full_at_rest_scene_ends_on_the_golden_state_at_1_thread() {
         use_threads(1);
-        assert_golden_at_rest(TestScene::at_rest(HALF, MOBS, SEED), AT_REST_GOLDEN);
+        assert_golden_at_rest(
+            TestScene::at_rest(HALF, MOBS, SEED).expect("a pig takes a living start"),
+            AT_REST_GOLDEN,
+        );
     }
 
     #[test]
     fn the_full_at_rest_scene_ends_on_the_golden_state_at_8_threads() {
         use_threads(8);
-        assert_golden_at_rest(TestScene::at_rest(HALF, MOBS, SEED), AT_REST_GOLDEN);
+        assert_golden_at_rest(
+            TestScene::at_rest(HALF, MOBS, SEED).expect("a pig takes a living start"),
+            AT_REST_GOLDEN,
+        );
     }
 
     #[test]
     fn the_full_at_rest_scene_with_input_ends_on_the_golden_state_at_1_thread() {
         use_threads(1);
         assert_golden_at_rest(
-            thinking(TestScene::at_rest_with_input(HALF, MOBS, SEED)),
+            thinking(
+                TestScene::at_rest_with_input(HALF, MOBS, SEED)
+                    .expect("a pig takes a living start"),
+            ),
             AT_REST_WITH_INPUT_GOLDEN,
         );
     }
@@ -349,7 +374,10 @@ mod exhaustive {
     fn the_full_at_rest_scene_with_input_ends_on_the_golden_state_at_8_threads() {
         use_threads(8);
         assert_golden_at_rest(
-            thinking(TestScene::at_rest_with_input(HALF, MOBS, SEED)),
+            thinking(
+                TestScene::at_rest_with_input(HALF, MOBS, SEED)
+                    .expect("a pig takes a living start"),
+            ),
             AT_REST_WITH_INPUT_GOLDEN,
         );
     }

@@ -114,7 +114,7 @@ fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
         ),
     ];
     for (case, start, decayed) in cases {
-        let mut scene = TestScene::at_rest_with_input(1, 1, 3);
+        let mut scene = TestScene::at_rest_with_input(1, 1, 3).expect("a pig takes a living start");
         let world = scene.app.world_mut();
         let mob = world
             .query_filtered::<Entity, With<MobAiState<StillAi>>>()
