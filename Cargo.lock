@@ -7928,7 +7928,6 @@ dependencies = [
  "mcrs_minecraft_text_flatten",
  "mcrs_minecraft_trig",
  "mcrs_minecraft_value_provider",
- "mcrs_minecraft_wire",
  "serde",
  "serde_json",
  "thiserror 2.0.18",

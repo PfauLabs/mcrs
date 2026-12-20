@@ -315,25 +315,25 @@ fn tr773_cfg_009_the_climate_folds_and_sanitizes_the_entries() {
             NbtTag::Float(0.0),
         ),
         (
-            "ENVA-MOD-003 minimum with -0 writes a zero",
+            "ENVA-MOD-003 a minimum below the default",
             r#"{"minecraft:audio/music_volume": {modifier: "minimum", argument: -0.0f}}"#,
             "music_volume",
             NbtTag::Float(0.0),
         ),
         (
-            "ENVA-TYPE-002 an ARGB alpha blend argument of 8 digits",
+            "ENVA-TYPE-002 an alpha_blend colour argument of 8 digits",
             r##"{"minecraft:visual/fog_color": {modifier: "alpha_blend", argument: "#ffff0000"}}"##,
             "fog_color",
             NbtTag::Int(0xff_0000),
         ),
         (
-            "ENVA-TYPE-002 an ARGB alpha blend argument as an Int",
+            "ENVA-TYPE-002 an alpha_blend colour argument as an Int",
             r#"{"minecraft:visual/fog_color": {modifier: "alpha_blend", argument: -16776961}}"#,
             "fog_color",
             NbtTag::Int(0xff),
         ),
         (
-            "ENVA-TYPE-002 an ARGB alpha blend argument as a list of 4",
+            "ENVA-TYPE-002 an alpha_blend colour argument as a list of 4",
             r#"{"minecraft:visual/fog_color": {modifier: "alpha_blend", argument: [0.0f, 1.0f, 0.0f, 1.0f]}}"#,
             "fog_color",
             NbtTag::Int(0xff00),
@@ -400,7 +400,7 @@ fn tr773_cfg_009_an_entry_that_cannot_be_read_closes_the_session() {
             r#"{effects: {}, attributes: {"minecraft:audio/background_music": {default: {min_delay: 1, max_delay: 2}}}}"#,
         ),
         (
-            "ENVA-TYPE-002 an ARGB alpha blend argument of 6 digits",
+            "ENVA-TYPE-002 an alpha_blend colour argument of 6 digits",
             BIOME,
             "minecraft:entry",
             r##"{effects: {}, attributes: {"minecraft:visual/sky_color": {modifier: "alpha_blend", argument: "#ff0000"}}}"##,
