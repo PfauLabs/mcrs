@@ -139,25 +139,50 @@ pub(crate) fn apply_health_requests(
 #[derive(Resource, Default)]
 pub(crate) struct ClampCursor(MessageCursor<AttributeChanged>);
 
+type ClampTargets<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static mut Health,
+        &'static HurtTimers,
+        &'static Attributes,
+        Option<&'static Dying>,
+        Option<&'static Player>,
+    ),
+>;
+
 pub(crate) fn clamp_health(
     changed: Res<Messages<AttributeChanged>>,
     mut cursor: ResMut<ClampCursor>,
-    mut targets: Query<(&mut Health, &Attributes)>,
+    mut targets: ClampTargets,
+    mut work: ResMut<TimerWork>,
+    mut commands: Commands,
 ) {
     for change in cursor.0.read(&changed) {
         if change.attribute != Attribute::MaxHealth {
             continue;
         }
-        let Ok((mut health, attributes)) = targets.get_mut(change.target) else {
+        let Ok((mut health, timers, attributes, dying, player)) = targets.get_mut(change.target)
+        else {
             continue;
         };
         let state = *health.state();
         let max = max_health(attributes.instances());
         if state.health > max {
-            health.set_if_neq(Health::new(HealthState {
+            let next = HealthState {
                 health: max,
                 ..state
-            }));
+            };
+            health.set_if_neq(Health::new(next));
+            follow_health(
+                commands.reborrow(),
+                &mut work,
+                change.target,
+                TimerList::of(player),
+                &next,
+                timers.state(),
+                dying,
+            );
         }
     }
 }
