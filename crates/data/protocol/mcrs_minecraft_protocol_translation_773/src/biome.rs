@@ -1,58 +1,24 @@
 use alloc::vec;
 
-use mcrs_minecraft_environment_modifier::{Bounds, pack_rgb};
+use mcrs_minecraft_environment_attribute::{AttributeValue, default_value};
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
+use mcrs_minecraft_environment_modifier::{end_fog_773, pack_rgb};
+use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 
-use crate::climate::{
-    ATTRIBUTES, Climate, ColorAttribute, FloatAttribute, Layers, Shape, WholeAttribute, rgb_value,
-};
+use crate::climate::{ATTRIBUTES, Climate, Layers, rgb_value};
 
-const FOG_COLOR: ColorAttribute = ColorAttribute {
-    key: "minecraft:visual/fog_color",
-    default: 0,
-};
-const SKY_COLOR: ColorAttribute = ColorAttribute {
-    key: "minecraft:visual/sky_color",
-    default: 0,
-};
-const WATER_FOG_COLOR: ColorAttribute = ColorAttribute {
-    key: "minecraft:visual/water_fog_color",
-    default: 0x0005_0533,
-};
-const WATER_FOG_END_DISTANCE: FloatAttribute = FloatAttribute {
-    key: "minecraft:visual/water_fog_end_distance",
-    default: 96.0,
-    range: Some(Bounds::NON_NEGATIVE),
-};
-const AMBIENT_PARTICLES: &str = "minecraft:visual/ambient_particles";
-const AMBIENT_SOUNDS: WholeAttribute = WholeAttribute {
-    key: "minecraft:audio/ambient_sounds",
-    shape: Shape::AmbientSounds,
-};
-const BACKGROUND_MUSIC: WholeAttribute = WholeAttribute {
-    key: "minecraft:audio/background_music",
-    shape: Shape::BackgroundMusic,
-};
-const MUSIC_VOLUME: FloatAttribute = FloatAttribute {
-    key: "minecraft:audio/music_volume",
-    default: 1.0,
-    range: Some(Bounds::UNIT),
-};
-
-pub(crate) const READ: [&str; 8] = [
-    FOG_COLOR.key,
-    SKY_COLOR.key,
-    WATER_FOG_COLOR.key,
-    WATER_FOG_END_DISTANCE.key,
-    AMBIENT_PARTICLES,
-    AMBIENT_SOUNDS.key,
-    BACKGROUND_MUSIC.key,
-    MUSIC_VOLUME.key,
+pub(crate) const READ: [EnvironmentAttribute; 8] = [
+    EnvironmentAttribute::VisualFogColor,
+    EnvironmentAttribute::VisualSkyColor,
+    EnvironmentAttribute::VisualWaterFogColor,
+    EnvironmentAttribute::VisualWaterFogEndDistance,
+    EnvironmentAttribute::VisualAmbientParticles,
+    EnvironmentAttribute::AudioAmbientSounds,
+    EnvironmentAttribute::AudioBackgroundMusic,
+    EnvironmentAttribute::AudioMusicVolume,
 ];
-
-const END_FOG_FACTOR: f32 = 0.15;
-const CHANNEL_MAX: u32 = 255;
 
 const EFFECTS: &str = "effects";
 const KEPT_COLORS: [&str; 4] = [
@@ -61,14 +27,8 @@ const KEPT_COLORS: [&str; 4] = [
     "dry_foliage_color",
     "grass_color",
 ];
-const PARTICLE: &str = "particle";
-const PROBABILITY: &str = "probability";
 const OPTIONS: &str = "options";
-const LOOP: &str = "loop";
-const MOOD: &str = "mood";
-const ADDITIONS: &str = "additions";
-const DEFAULT: &str = "default";
-const UNDERWATER: &str = "underwater";
+const PROBABILITY: &str = "probability";
 const DATA: &str = "data";
 const WEIGHT: &str = "weight";
 const REPLACE_CURRENT_MUSIC: &str = "replace_current_music";
@@ -99,14 +59,20 @@ pub(crate) fn down(
         dimension: climate.and_then(|climate| climate.attributes.as_ref()),
         biome: attributes,
     };
-    let mut fog = pack_rgb(layers.rgb(FOG_COLOR)?);
+    let mut fog = pack_rgb(layers.rgb(EnvironmentAttribute::VisualFogColor)?);
     if climate.is_some_and(|climate| climate.end_sky) {
-        fog = end_fog(fog);
+        fog = end_fog_773(fog);
     }
-    let music = layers.whole(BACKGROUND_MUSIC)?;
+    let AttributeValue::BackgroundMusic(music) =
+        layers.value(EnvironmentAttribute::AudioBackgroundMusic)?
+    else {
+        return Err(TranslateError::Unsupported);
+    };
+    let water_fog_end = EnvironmentAttribute::VisualWaterFogEndDistance;
     let tags = BiomeTags {
-        closer_water_fog: layers.float(WATER_FOG_END_DISTANCE)? < WATER_FOG_END_DISTANCE.default,
-        underwater_music: music.is_some_and(|music| music.get(UNDERWATER).is_some()),
+        closer_water_fog: Some(layers.float(water_fog_end)?)
+            < default_value(water_fog_end).as_float(),
+        underwater_music: music.underwater.is_some(),
     };
     let mut effects = match root.get_compound(EFFECTS) {
         Some(effects) => effects.clone(),
@@ -120,39 +86,43 @@ pub(crate) fn down(
         }
     }
     effects.put_int("fog_color", int(fog));
-    effects.put_int("sky_color", int(pack_rgb(layers.rgb(SKY_COLOR)?)));
+    effects.put_int(
+        "sky_color",
+        int(pack_rgb(layers.rgb(EnvironmentAttribute::VisualSkyColor)?)),
+    );
     effects.put_int(
         "water_fog_color",
-        int(pack_rgb(layers.rgb(WATER_FOG_COLOR)?)),
+        int(pack_rgb(
+            layers.rgb(EnvironmentAttribute::VisualWaterFogColor)?,
+        )),
     );
-    if let Some(NbtTag::Compound(first)) = layers.particles(AMBIENT_PARTICLES)?.first() {
+    if let AttributeValue::AmbientParticles(particles) =
+        layers.value(EnvironmentAttribute::VisualAmbientParticles)?
+        && let Some(first) = particles.first()
+    {
         let mut particle = NbtCompound::new();
-        if let Some(options) = first.get(PARTICLE) {
-            particle.put(OPTIONS, options.clone());
-        }
-        if let Some(probability) = first.get(PROBABILITY) {
-            particle.put(PROBABILITY, probability.clone());
-        }
+        particle.put(OPTIONS, tag(&first.particle)?);
+        particle.put(PROBABILITY, NbtTag::Float(first.probability));
         effects.put_component("particle", particle);
     }
-    if let Some(sounds) = layers.whole(AMBIENT_SOUNDS)? {
-        if let Some(ambient) = sounds.get(LOOP) {
-            effects.put("ambient_sound", ambient.clone());
+    if let AttributeValue::AmbientSounds(sounds) =
+        layers.value(EnvironmentAttribute::AudioAmbientSounds)?
+    {
+        if let Some(ambient) = &sounds.loop_sound {
+            effects.put("ambient_sound", tag(ambient)?);
         }
-        if let Some(mood) = sounds.get(MOOD) {
-            effects.put("mood_sound", mood.clone());
+        if let Some(mood) = &sounds.mood {
+            effects.put("mood_sound", tag(mood)?);
         }
-        let addition = match sounds.get(ADDITIONS) {
-            Some(NbtTag::List(additions)) => additions.first(),
-            other => other,
-        };
-        if let Some(addition) = addition {
-            effects.put("additions_sound", addition.clone());
+        if let Some(addition) = sounds.additions.0.first() {
+            effects.put("additions_sound", tag(addition)?);
         }
     }
-    let entries = match music.and_then(|music| music.get(DEFAULT)) {
-        Some(NbtTag::Compound(default)) => {
-            let mut data = default.clone();
+    let entries = match &music.default {
+        Some(default) => {
+            let NbtTag::Compound(mut data) = tag(default)? else {
+                return Err(TranslateError::Unsupported);
+            };
             if data.get(REPLACE_CURRENT_MUSIC).is_none() {
                 data.put_false(REPLACE_CURRENT_MUSIC);
             }
@@ -161,26 +131,27 @@ pub(crate) fn down(
             entry.put_int(WEIGHT, 1);
             vec![NbtTag::Compound(entry)]
         }
-        _ => vec![],
+        None => vec![],
     };
     effects.put_list("music", entries);
-    effects.put_float("music_volume", layers.float(MUSIC_VOLUME)?);
+    effects.put_float(
+        "music_volume",
+        layers.float(EnvironmentAttribute::AudioMusicVolume)?,
+    );
     let pruned = attributes.map_or(0, |map| {
         map.child_tags
             .iter()
-            .filter(|(attribute, _)| !READ.contains(&attribute.as_str()))
+            .filter(|(attribute, _)| {
+                !EnvironmentAttribute::read(attribute).is_some_and(|read| READ.contains(&read))
+            })
             .count()
     });
     root.put_component(EFFECTS, effects);
     Ok((u64::try_from(pruned).unwrap_or(u64::MAX), tags))
 }
 
-fn end_fog(rgb: u32) -> u32 {
-    [16u32, 8, 0].iter().fold(0, |packed, shift| {
-        let channel = (rgb >> shift) & CHANNEL_MAX;
-        let divided = (channel as f32 / END_FOG_FACTOR + 0.5) as u32;
-        packed | (divided.min(CHANNEL_MAX) << shift)
-    })
+fn tag<T: serde::Serialize>(value: &T) -> Result<NbtTag, TranslateError> {
+    to_nbt_tag(value).map_err(|_| TranslateError::Unsupported)
 }
 
 fn int(rgb: u32) -> i32 {
