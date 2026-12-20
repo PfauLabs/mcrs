@@ -22,7 +22,7 @@ const TEAM: Layout = Layout::Record(&[
     Layout::Rest,
 ]);
 
-pub static LAYOUTS_775: Layouts = Layouts {
+pub(crate) static LAYOUTS_775: Layouts = Layouts {
     protocol: 775,
     level_particles_head: Some(46),
     particles: Some(&mcrs_minecraft_particle::PARTICLES_775),

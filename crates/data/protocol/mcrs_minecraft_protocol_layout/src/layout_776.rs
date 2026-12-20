@@ -29,7 +29,7 @@ const PLAYER_CHAT: Layout = Layout::Record(&[
     Layout::Rest,
 ]);
 
-pub static LAYOUTS_776: Layouts = Layouts {
+pub(crate) static LAYOUTS_776: Layouts = Layouts {
     protocol: 776,
     level_particles_head: Some(46),
     particles: Some(&mcrs_minecraft_particle::PARTICLES_776),

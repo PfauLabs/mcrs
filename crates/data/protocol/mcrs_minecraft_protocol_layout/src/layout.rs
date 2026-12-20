@@ -65,17 +65,17 @@ pub enum Layout {
     Undescribed(&'static str),
 }
 
-pub const UUID: Layout = Layout::Fixed(16);
-pub const I8: Layout = Layout::Fixed(1);
-pub const I16: Layout = Layout::Fixed(2);
-pub const I32: Layout = Layout::Fixed(4);
-pub const I64: Layout = Layout::Fixed(8);
-pub const F32: Layout = I32;
-pub const F64: Layout = I64;
-pub const POSITION: Layout = I64;
-pub const IDENTIFIER: Layout = Layout::String(32767);
-pub const STRING: Layout = Layout::String(32767);
-pub const TEXT: Layout = Layout::Text(TextForm::Component);
+pub(crate) const UUID: Layout = Layout::Fixed(16);
+pub(crate) const I8: Layout = Layout::Fixed(1);
+pub(crate) const I16: Layout = Layout::Fixed(2);
+pub(crate) const I32: Layout = Layout::Fixed(4);
+pub(crate) const I64: Layout = Layout::Fixed(8);
+pub(crate) const F32: Layout = I32;
+pub(crate) const F64: Layout = I64;
+pub(crate) const POSITION: Layout = I64;
+pub(crate) const IDENTIFIER: Layout = Layout::String(32767);
+pub(crate) const STRING: Layout = Layout::String(32767);
+pub(crate) const TEXT: Layout = Layout::Text(TextForm::Component);
 const INLINE_PAINTING_VARIANT: Layout = Layout::Holder(&Layout::Record(&[
     Layout::VarInt,
     Layout::VarInt,
@@ -83,10 +83,10 @@ const INLINE_PAINTING_VARIANT: Layout = Layout::Holder(&Layout::Record(&[
     Layout::Optional(&TEXT),
     Layout::Optional(&TEXT),
 ]));
-pub const JSON_TEXT_LENGTH: u32 = 262_144;
-pub const EMPTY: Layout = Layout::Record(&[]);
-pub const ANGLE: Layout = I8;
-pub const BYTE: Layout = I8;
+pub(crate) const JSON_TEXT_LENGTH: u32 = 262_144;
+pub(crate) const EMPTY: Layout = Layout::Record(&[]);
+pub(crate) const ANGLE: Layout = I8;
+pub(crate) const BYTE: Layout = I8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextForm {
@@ -153,7 +153,7 @@ pub struct PacketLayout {
 
 impl PacketLayout {
     #[must_use]
-    pub const fn new(name: &'static str, layout: Layout) -> Self {
+    pub(crate) const fn new(name: &'static str, layout: Layout) -> Self {
         Self {
             name,
             layout,
@@ -298,7 +298,7 @@ pub struct When {
 
 impl When {
     #[must_use]
-    pub const fn always(layout: Layout) -> Self {
+    pub(crate) const fn always(layout: Layout) -> Self {
         Self {
             mask: 0,
             value: 0,
@@ -316,7 +316,7 @@ impl When {
     }
 
     #[must_use]
-    pub const fn equal(mask: u32, value: u32, layout: Layout) -> Self {
+    pub(crate) const fn equal(mask: u32, value: u32, layout: Layout) -> Self {
         Self {
             mask,
             value,
