@@ -138,7 +138,7 @@ temporal fact. A command is truth with one source.
 | `Rest` | same | the pass; `apply_body_requests` sets it to awake | materialized derived |
 | `Age` | `mcrs_minecraft_motion_state` | the pass on the server; `tick_entities` of the visual tick on the client | truth |
 | `StepOutcome` | `mcrs_minecraft_engine_entity_motion_state` | `spawn_body`; the pass | temporal fact of one step |
-| `Movers` (resource) | same | cleared at the start of a tick; each writer of a body appends; one system sorts it before `Project` | materialized work queue |
+| `Movers` (resource) | same | cleared at the start of a tick; each writer of a body appends, so an entity can occur twice; the reader sorts and removes the duplicates once | materialized work queue |
 | `BodyGrid` (resource) | `mcrs_minecraft_body_grid` | the rebuild | materialized derived |
 | `Health`, `HurtTimers`, `Dying` | `mcrs_minecraft_engine_damage` | the apply of the hits; `apply_health_requests`; `count_timers`; `count_player_timers`; `clamp_health` | truth |
 | `HitRecord` | same | the apply of the hits | truth |
@@ -247,15 +247,18 @@ A request to an entity goes to the owner of the component. Each kind of request 
 - The apply sets `Rest` of each target to awake and appends the target to `Movers`. So a request
   needs no step, and the replication sends its result in the same tick.
 
-**Order.** Each run sorts its buffer with a stable sort by `(target, order)`. The order tag is
-`RequestOrder` of `mcrs_minecraft_entity_key`, beside `WriterKey`.
+**Order.** The order is a property of the source, not a tag on a request. A request holds no order
+tag.
 
-- `Keyed` requests sort by writer key (PHY-CMP-015). They come before each `Arrival` request of
-  the same target.
-- `Arrival` is for a source that one serial system writes in the order of the game. Examples are
-  the knockbacks of the packet hits and the receive systems of the client.
+- Each run groups its buffer by target. The requests of one target apply in their order of
+  arrival. `RequestRun` of `mcrs_minecraft_entity_key` sorts by target and arrival index.
+- A source of a request is a serial system or an observer. Its place in the schedule gives the
+  order of its requests. The schedule ambiguity test keeps two writers of one request type
+  ordered.
+- A source in the pass never sends a request. It pushes to the hit list or to a pass queue. The
+  collect of that queue sorts by the key of PHY-CMP-015.
+- The knockback of a hit is a field of the hit entry, so it follows the order of the hits.
 - The order of two targets changes no result, because a request reads and changes only its target.
-- A health request holds no tag. The stable sort by target keeps the order of arrival.
 
 **Filters.** Each call point is a public system set of the owner crate.
 
@@ -373,6 +376,8 @@ the instance at the read, with no cache (PHY-ATT-001).
   the frozen ticks are modifiers of `movement_speed`, not effects of the kernel.
 - `apply_attribute_edits` sends one `AttributeChanged` for each instance that it changed. That
   message is the one signal of a change. No dirty mask exists.
+- `AttributeChanged` is a fact for each edit. Two edits of one instance in a tick send two
+  messages. A reader that needs a set of instances sorts and removes the duplicates once.
 
 **The motion row.** A pure function of the entity type gives the row, at each step. No component
 holds it. It gives no row for a player. On the client, a separate gate selects the types that the
@@ -599,7 +604,10 @@ The design needs these edits:
 - A pen scene with many hits pays the gate and copies candidate keys for each hit.
 - The review holds these rules, which no type can hold:
   - a source never sends an absolute request that it computed from a body that it read;
-  - two unordered systems never send `Arrival` requests for one target;
+  - two unordered systems never send requests of one type. The schedule ambiguity test of the
+    server holds this for the main app and the dimension app. On the client, each source of a
+    request is an observer of a packet, so the packet order gives the order. Ambiguity detection
+    does not see observers, so this point stays with the review on the client;
   - a hit source pushes after each system that moves its target;
   - a reader of `ticked` has no run condition of its own;
   - a reader in two report sets reads through one cursor.
