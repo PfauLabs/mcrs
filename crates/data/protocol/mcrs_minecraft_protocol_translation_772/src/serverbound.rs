@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_rules::container_click;
 
 use crate::configuration::{ACCEPT, DECLINE};
-use crate::registry_ids::v773::debug_subscription::DEDICATED_SERVER_TICK_TIME;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v773::debug_subscription::DEDICATED_SERVER_TICK_TIME;
 
 const ONE: VarInt = VarInt(1);
 

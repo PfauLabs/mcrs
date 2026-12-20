@@ -14,10 +14,10 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
-use crate::registry_ids::v774::data_component_type::PROFILE;
-use crate::registry_ids::v774::entity_type as newer;
 use crate::saved::HOVERS;
 use crate::stack;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v774::data_component_type::PROFILE;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v774::entity_type as newer;
 
 const ENTITY_DATA_END: u8 = 0xFF;
 const MOB_INDICES: u8 = 16;

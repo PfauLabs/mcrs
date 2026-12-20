@@ -17,7 +17,6 @@ mod saved;
 mod serverbound;
 mod stack;
 
-pub use data::registry_ids;
 pub use hop::complete;
 pub use hop::down;
 pub use hop::level_end;

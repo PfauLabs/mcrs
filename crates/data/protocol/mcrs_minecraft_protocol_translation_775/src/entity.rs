@@ -12,9 +12,9 @@ use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::body::HOVERS;
 use crate::particle::particle;
-use crate::registry_ids::v776::data_component_type::PROFILE;
-use crate::registry_ids::v776::entity_type as newer;
 use crate::stack;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v776::data_component_type::PROFILE;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v776::entity_type as newer;
 
 const ENTITY_DATA_END: u8 = 0xFF;
 const CUBE_MOBS: [u32; 3] = [newer::SLIME, newer::MAGMA_CUBE, newer::SULFUR_CUBE];

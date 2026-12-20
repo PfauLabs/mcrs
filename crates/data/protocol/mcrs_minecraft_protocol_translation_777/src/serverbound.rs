@@ -1,7 +1,7 @@
-use crate::data::registry_ids::v778 as registry;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v778 as registry;
 
 use crate::stack;
 use mcrs_minecraft_protocol_translation_core::Remaps;

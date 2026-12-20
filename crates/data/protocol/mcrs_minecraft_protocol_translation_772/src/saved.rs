@@ -10,8 +10,8 @@ use mcrs_minecraft_protocol_translation_rules::{
     EntryChange, HoverItem, Hovers, ObjectContent, full_key, substitute_entry,
 };
 
-use crate::data::registry_ids::{v772 as older, v773 as newer};
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use mcrs_minecraft_protocol_translation_core::registry_ids::{v772 as older, v773 as newer};
 
 const BLOCK: &str = "minecraft:block";
 const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];

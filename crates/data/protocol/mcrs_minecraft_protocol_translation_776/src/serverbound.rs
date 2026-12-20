@@ -9,8 +9,8 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_claim_with};
 
-use crate::data::registry_ids::{v776 as older, v777 as newer};
 use crate::stack;
+use mcrs_minecraft_protocol_translation_core::registry_ids::{v776 as older, v777 as newer};
 use mcrs_minecraft_protocol_translation_stack::{Stacks, creative_slot};
 
 const ABSENT: u8 = 0;

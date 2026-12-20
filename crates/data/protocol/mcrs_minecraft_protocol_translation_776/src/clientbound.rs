@@ -13,8 +13,8 @@ use mcrs_minecraft_protocol_translation_rules::{
 
 use crate::body::HOVERS;
 use crate::chunk::bit_set;
-use crate::data::registry_ids::v777 as newer;
 use crate::{commands, entity, particle, stack};
+use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 const NO_GAME_MODE: u8 = 0xFF;

@@ -19,10 +19,10 @@ use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::particle::particle;
 use crate::profile;
-use crate::registry_ids::v773::data_component_type::PROFILE;
-use crate::registry_ids::v773::entity_type as newer;
 use crate::saved::HOVERS;
 use crate::stack;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v773::data_component_type::PROFILE;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v773::entity_type as newer;
 
 const UUID_BYTES: usize = 16;
 const POSITION: usize = 24;

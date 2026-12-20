@@ -26,9 +26,9 @@ use mcrs_minecraft_protocol_translation_stack::{
 };
 
 use crate::body;
-use crate::data::registry_ids::v773 as newer;
 use crate::profile;
 use crate::saved::{self, HOVERS, Hop};
+use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as newer;
 
 const STACK_COMPONENTS_LEVEL: u32 = 2;
 const NBT_COMPOUND: u8 = 10;

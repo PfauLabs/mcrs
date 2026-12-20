@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_rules::SECTION_COUNTS_BYTES;
 
 use crate::data::BED_STATES;
-use crate::data::registry_ids::v775::block_entity_type;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v775::block_entity_type;
 
 const END_TAG: u8 = 0;
 

@@ -17,7 +17,7 @@ use mcrs_minecraft_protocol_translation_rules::TextPacket;
 use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
 
 use crate::body;
-use crate::data::registry_ids::{v776 as older, v777 as newer};
+use mcrs_minecraft_protocol_translation_core::registry_ids::{v776 as older, v777 as newer};
 
 const DECORATED_POT_PATTERN: &str = "minecraft:decorated_pot_pattern";
 

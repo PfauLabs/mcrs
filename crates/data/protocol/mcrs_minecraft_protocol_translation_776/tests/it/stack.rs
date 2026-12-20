@@ -7,8 +7,8 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{FlagWidth, LAYOUTS_778, Layout, Walker};
-use mcrs_minecraft_protocol_translation_776::registry_ids::{v776 as older, v777 as newer};
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
+use mcrs_minecraft_protocol_translation_core::registry_ids::{v776 as older, v777 as newer};
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };

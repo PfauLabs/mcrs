@@ -3,7 +3,6 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
 
-use crate::data::registry_ids::v778 as registry;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::CheckOnly;
 use mcrs_minecraft_item_shape::Cut;
@@ -21,6 +20,7 @@ use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack_wire::scan_wire;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v778 as registry;
 
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::HopContext;

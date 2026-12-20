@@ -6,9 +6,9 @@ use mcrs_minecraft_protocol_translation_rules::{
     AtlasSubstitute, ComponentDefaults, KeySubstitute, child_mut, direct_sound,
 };
 
-use crate::data::registry_ids::v773 as older;
-use crate::data::registry_ids::v774 as newer;
 use crate::data::{HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as older;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v774 as newer;
 
 pub(crate) static ATLASES: [AtlasSubstitute; 1] = [AtlasSubstitute {
     atlas: "minecraft:items",

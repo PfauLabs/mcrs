@@ -38,9 +38,9 @@ use mcrs_minecraft_protocol_translation_stack::{
 };
 
 use crate::data::REMOVED_DEFAULTS;
-use crate::data::registry_ids::v773 as older;
-use crate::data::registry_ids::v774 as newer;
 use crate::saved::{self, Hop};
+use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as older;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v774 as newer;
 
 const STACK_COMPONENTS_LEVEL: u32 = 2;
 const TYPED: u8 = 1;

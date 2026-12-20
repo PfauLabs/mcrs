@@ -15,6 +15,7 @@ mod translate_error;
 
 pub use data::Fingerprint;
 pub use data::ids;
+pub use data::registry_ids;
 pub use editor::Collapsed;
 pub use editor::Editor;
 pub use editor::Edits;

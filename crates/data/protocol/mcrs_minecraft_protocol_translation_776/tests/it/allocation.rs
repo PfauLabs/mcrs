@@ -1,7 +1,7 @@
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol_translation_776::registry_ids::v777::data_component_type as component;
 use mcrs_minecraft_protocol_translation_776::{down, session_down};
 use mcrs_minecraft_protocol_translation_core::ids::v777;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v777::data_component_type as component;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, SessionState, Settings,
 };

@@ -35,9 +35,9 @@ use mcrs_minecraft_protocol_translation_stack::{
 
 use crate::body;
 use crate::data::DEFAULT_PATCHES;
-use crate::data::registry_ids::v775 as older;
-use crate::data::registry_ids::v776 as newer;
 use mcrs_minecraft_item_shape::{SHAPES_775, SHAPES_776};
+use mcrs_minecraft_protocol_translation_core::registry_ids::v775 as older;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as newer;
 use mcrs_minecraft_protocol_translation_stack::DefaultPatch;
 use mcrs_minecraft_protocol_translation_stack::slot_display;
 use mcrs_minecraft_protocol_translation_stack::{

@@ -11,9 +11,9 @@ use mcrs_minecraft_protocol_translation_rules::{entity_type, entity_value, map_p
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::body::HOVERS;
-use crate::registry_ids::v775::data_component_type::PROFILE;
-use crate::registry_ids::v775::entity_type as newer;
 use crate::stack;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v775::data_component_type::PROFILE;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v775::entity_type as newer;
 
 const ENTITY_DATA_END: u8 = 0xFF;
 const AGE_LOCKED: u8 = 17;

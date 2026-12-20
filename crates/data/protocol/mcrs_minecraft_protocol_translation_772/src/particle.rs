@@ -6,8 +6,8 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
-use crate::registry_ids::v773::particle_type as newer;
 use crate::stack;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v773::particle_type as newer;
 
 pub(crate) fn level_particles(
     stacks: &mut Stacks<'_>,

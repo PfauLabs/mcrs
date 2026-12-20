@@ -13,8 +13,8 @@ use crate::body::{
     self, ATLASES, Nested, child_sound, components_down, item_components, predicates_down,
     same_key, string, substitute_atlas,
 };
-use crate::data::registry_ids::{v773 as older, v774 as newer};
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use mcrs_minecraft_protocol_translation_core::registry_ids::{v773 as older, v774 as newer};
 
 const SOUND_ID: &str = "sound_id";
 const ATLAS: &str = "atlas";

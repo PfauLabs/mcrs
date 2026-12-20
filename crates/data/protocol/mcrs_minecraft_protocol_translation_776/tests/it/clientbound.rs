@@ -2,8 +2,8 @@ use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt, VarLong};
 use mcrs_minecraft_protocol_translation_776::down;
-use mcrs_minecraft_protocol_translation_776::registry_ids::{v776 as older, v777 as newer};
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
+use mcrs_minecraft_protocol_translation_core::registry_ids::{v776 as older, v777 as newer};
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, SessionState, Settings,
 };

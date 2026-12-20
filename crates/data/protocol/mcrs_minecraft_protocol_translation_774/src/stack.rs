@@ -41,9 +41,9 @@ use mcrs_minecraft_protocol_translation_stack::{
 
 use crate::body;
 use crate::data::REMOVED_DEFAULTS;
-use crate::data::registry_ids::v774 as older;
-use crate::data::registry_ids::v774::data_component_type::POTION_CONTENTS;
-use crate::data::registry_ids::v775 as newer;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v774 as older;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v774::data_component_type::POTION_CONTENTS;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v775 as newer;
 
 const STACK_COMPONENTS_LEVEL: u32 = 2;
 const MAX_COUNT: i32 = 99;

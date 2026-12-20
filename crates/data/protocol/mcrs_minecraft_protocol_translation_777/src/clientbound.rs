@@ -1,13 +1,13 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 
-use crate::data::registry_ids::v778 as registry;
 use crate::stack;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 use mcrs_minecraft_protocol::nbt::WireNbt;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v778 as registry;
 
 use mcrs_minecraft_protocol_layout::{ENTITY_DATA_778, IdValue, PARTICLES_778};
 use mcrs_minecraft_protocol_translation_core::Remaps;

@@ -6,8 +6,8 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_protocol_translation_rules::entity_type;
 
-use crate::registry_ids::v773::entity_type as older;
-use crate::registry_ids::v774::entity_type as newer;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v773::entity_type as older;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v774::entity_type as newer;
 
 const HORSE_FAMILY: [u32; 8] = [
     older::HORSE,

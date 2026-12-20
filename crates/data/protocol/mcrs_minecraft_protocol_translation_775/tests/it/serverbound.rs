@@ -3,15 +3,16 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_layout::{LAYOUTS_778, Walker};
-use mcrs_minecraft_protocol_translation_775::{registry_ids, up};
+use mcrs_minecraft_protocol_translation_775::up;
 use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
+use mcrs_minecraft_protocol_translation_core::registry_ids;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Malformed, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
 
 use crate::capture::split;
 use crate::stack::{item, stack_of, typed_nbt};
-use mcrs_minecraft_protocol_translation_775::registry_ids::v775 as older;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v775 as older;
 
 const ACCEPT_TELEPORTATION: &str = "minecraft:accept_teleportation";
 const MAGIC: &[u8] = b"MCRSCAP\x01";

@@ -21,8 +21,8 @@ use mcrs_minecraft_protocol_translation_rules::{map_level_particles, map_particl
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::body::HOVERS;
-use crate::registry_ids::v775::entity_type::FALLING_BLOCK;
 use crate::{entity, stack};
+use mcrs_minecraft_protocol_translation_core::registry_ids::v775::entity_type::FALLING_BLOCK;
 
 const SPECTATOR: u8 = 3;
 const CHANGE_GAME_MODE: u8 = 3;

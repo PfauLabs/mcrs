@@ -35,3 +35,7 @@ include!("../generated/tables.rs");
 pub mod ids {
     include!("../generated/packet_ids.rs");
 }
+
+pub mod registry_ids {
+    include!("../generated/registry_ids.rs");
+}

@@ -15,8 +15,8 @@ use mcrs_minecraft_protocol_translation_rules::{
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::body::HOVERS;
-use crate::registry_ids::v776::entity_type as newer_entity;
 use crate::{entity, particle};
+use mcrs_minecraft_protocol_translation_core::registry_ids::v776::entity_type as newer_entity;
 
 const ATTRIBUTE: &str = "minecraft:attribute";
 const TEAM_ADD: u8 = 0;

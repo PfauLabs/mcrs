@@ -13,10 +13,10 @@ use mcrs_minecraft_protocol_translation_rules::entity_value;
 
 use crate::body::HOVERS;
 use crate::particle::particle;
-use crate::registry_ids::v776::entity_type as older;
-use crate::registry_ids::v777::data_component_type::PROFILE;
-use crate::registry_ids::v777::entity_type as newer;
 use crate::stack;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v776::entity_type as older;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v777::data_component_type::PROFILE;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v777::entity_type as newer;
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 const ENTITY_DATA_END: u8 = 0xFF;

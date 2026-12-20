@@ -15,9 +15,9 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 
 use crate::entity::{self, Spawn, velocity};
-use crate::registry_ids::v772::entity_type::PLAYER;
-use crate::registry_ids::v773::entity_type::MANNEQUIN;
 use crate::stack;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v772::entity_type::PLAYER;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v773::entity_type::MANNEQUIN;
 
 pub(crate) const TEAM: &str = "mcrs.npc";
 

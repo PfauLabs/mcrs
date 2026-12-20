@@ -1204,6 +1204,8 @@ pub const TABLES: &str =
     "crates/data/protocol/mcrs_minecraft_protocol_translation_core/generated/tables.rs";
 pub const PACKET_IDS: &str =
     "crates/data/protocol/mcrs_minecraft_protocol_translation_core/generated/packet_ids.rs";
+pub const REGISTRY_IDS: &str =
+    "crates/data/protocol/mcrs_minecraft_protocol_translation_core/generated/registry_ids.rs";
 const HOP_CRATES: &str = "crates/data/protocol";
 pub const ENDPOINT_RELEASES: &str =
     "crates/wire/mcrs_minecraft_protocol/generated/endpoint_releases.rs";
@@ -1296,8 +1298,8 @@ fn constant_name(key: &str) -> String {
         .collect()
 }
 
-fn registry_ids(schemas: [&Schema; 2]) -> Result<String> {
-    let mut out = String::from("pub mod registry_ids {\n");
+fn registry_ids(schemas: &[Schema]) -> Result<String> {
+    let mut out = String::new();
     for schema in schemas {
         writeln!(out, "pub mod v{} {{", schema.protocol).map_err(invalid)?;
         for (registry, module, kind) in ID_REGISTRIES {
@@ -1330,7 +1332,6 @@ fn registry_ids(schemas: [&Schema; 2]) -> Result<String> {
         writeln!(out, "}}").map_err(invalid)?;
         writeln!(out, "}}").map_err(invalid)?;
     }
-    out.push_str("}\n");
     Ok(out)
 }
 
@@ -1617,7 +1618,6 @@ fn hop_tables(translation: &Path, older: &Schema, newer: &Schema) -> Result<Stri
     if REMOVED_DEFAULT_HOPS.contains(&older.protocol) {
         source.push_str(&removed_defaults(translation, older, newer)?);
     }
-    source.push_str(&registry_ids([older, newer])?);
     Ok(source)
 }
 
@@ -1786,6 +1786,10 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
         Output {
             path: PACKET_IDS.to_owned(),
             bytes: rustfmt(&packet_ids(&schemas)?)?,
+        },
+        Output {
+            path: REGISTRY_IDS.to_owned(),
+            bytes: rustfmt(&registry_ids(&schemas)?)?,
         },
         Output {
             path: ENDPOINT_RELEASES.to_owned(),

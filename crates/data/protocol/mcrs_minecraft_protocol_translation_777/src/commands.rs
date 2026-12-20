@@ -12,8 +12,8 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::data::registry_ids::v777::command_argument_type as older;
-use crate::data::registry_ids::v778::command_argument_type as newer;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v777::command_argument_type as older;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v778::command_argument_type as newer;
 
 const STRING_WORD: i32 = 0;
 const STRING_QUOTED: i32 = 1;

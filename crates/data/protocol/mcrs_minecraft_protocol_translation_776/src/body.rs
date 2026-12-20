@@ -9,9 +9,9 @@ use mcrs_minecraft_protocol_translation_rules::{
     child_mut, direct_sound,
 };
 
-use crate::data::registry_ids::v776 as older;
-use crate::data::registry_ids::v777 as newer;
 use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as older;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
 
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &KEY_SUBSTITUTES,
