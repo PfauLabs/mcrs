@@ -23,5 +23,6 @@ pub use tag_id::{
     LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID, STRING_ID,
 };
 pub use wire::{
-    WireNbt, WireString, positive_zero_in_place, split_wire, split_wire_below, split_wire_strings,
+    WireEntries, WireEntry, WireNbt, WireString, positive_zero_in_place, split_wire,
+    split_wire_below, split_wire_payload, split_wire_strings,
 };

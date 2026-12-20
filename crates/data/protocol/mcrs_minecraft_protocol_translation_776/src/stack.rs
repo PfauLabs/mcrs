@@ -22,7 +22,11 @@ use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_item_stack_wire::scan_wire;
-use mcrs_minecraft_nbt::MAX_DEPTH;
+use mcrs_minecraft_nbt::COMPOUND_ID;
+use mcrs_minecraft_nbt::END_ID;
+use mcrs_minecraft_nbt::LIST_ID;
+use mcrs_minecraft_nbt::STRING_ID;
+use mcrs_minecraft_nbt::WireEntries;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
@@ -49,10 +53,6 @@ use mcrs_minecraft_protocol_translation_stack::splice_required;
 use mcrs_minecraft_protocol_translation_stack::splice_stack;
 
 pub(crate) const STACK_COMPONENTS_LEVEL: u32 = 2;
-pub(crate) const POTION_COMPOUND_TAG: u8 = 10;
-pub(crate) const NBT_END: u8 = 0;
-pub(crate) const NBT_STRING: u8 = 8;
-pub(crate) const NBT_LIST: u8 = 9;
 pub(crate) const POTIONS: &[u8] = b"potions";
 const EFFECTS: &[u8] = b"effects";
 pub(crate) const MIN_USE_SECONDS: f32 = 0.05;
@@ -171,98 +171,25 @@ pub(crate) struct PotionPredicate<'s> {
 }
 
 pub(crate) fn potions(span: &[u8]) -> Result<PotionPredicate<'_>, ()> {
-    let mut rest = match span.split_first() {
-        Some((&POTION_COMPOUND_TAG, rest)) => rest,
-        _ => return Err(()),
+    let Some((&COMPOUND_ID, entries)) = span.split_first() else {
+        return Err(());
     };
     let mut predicate = PotionPredicate {
         potions: None,
         effects: false,
     };
-    loop {
-        let (&tag, tail) = rest.split_first().ok_or(())?;
-        if tag == NBT_END {
-            return Ok(predicate);
-        }
-        let (length, tail) = tail.split_first_chunk::<2>().ok_or(())?;
-        let (name, tail) = tail
-            .split_at_checked(usize::from(u16::from_be_bytes(*length)))
-            .ok_or(())?;
-        let mut after = tail;
-        skip_payload(tag, &mut after, MAX_DEPTH)?;
-        if name == POTIONS {
-            if tag != NBT_STRING && tag != NBT_LIST {
+    for entry in WireEntries::new(entries) {
+        let entry = entry.map_err(|_| ())?;
+        if entry.name == POTIONS {
+            if entry.tag_id != STRING_ID && entry.tag_id != LIST_ID {
                 return Err(());
             }
-            let used = tail.len().checked_sub(after.len()).ok_or(())?;
-            predicate.potions = Some((tag, tail.get(..used).ok_or(())?));
-        } else if name == EFFECTS {
+            predicate.potions = Some((entry.tag_id, entry.payload));
+        } else if entry.name == EFFECTS {
             predicate.effects = true;
         }
-        rest = after;
     }
-}
-
-fn skip_payload(tag: u8, input: &mut &[u8], depth: u32) -> Result<(), ()> {
-    let fixed = |input: &mut &[u8], count: usize| {
-        *input = input.get(count..).ok_or(())?;
-        Ok(())
-    };
-    let int = |input: &mut &[u8]| {
-        let (bytes, rest) = input.split_first_chunk::<4>().ok_or(())?;
-        *input = rest;
-        usize::try_from(i32::from_be_bytes(*bytes)).map_err(|_| ())
-    };
-    let short = |input: &mut &[u8]| {
-        let (bytes, rest) = input.split_first_chunk::<2>().ok_or(())?;
-        *input = rest;
-        Ok(usize::from(u16::from_be_bytes(*bytes)))
-    };
-    match tag {
-        1 => fixed(input, 1),
-        2 => fixed(input, 2),
-        3 | 5 => fixed(input, 4),
-        4 | 6 => fixed(input, 8),
-        7 => {
-            let count = int(input)?;
-            fixed(input, count)
-        }
-        NBT_STRING => {
-            let count = short(input)?;
-            fixed(input, count)
-        }
-        NBT_LIST => {
-            let depth = depth.checked_sub(1).ok_or(())?;
-            let (&element, rest) = input.split_first().ok_or(())?;
-            *input = rest;
-            for _ in 0..int(input)? {
-                skip_payload(element, input, depth)?;
-            }
-            Ok(())
-        }
-        POTION_COMPOUND_TAG => {
-            let depth = depth.checked_sub(1).ok_or(())?;
-            loop {
-                let (&entry, rest) = input.split_first().ok_or(())?;
-                *input = rest;
-                if entry == NBT_END {
-                    return Ok(());
-                }
-                let name = short(input)?;
-                fixed(input, name)?;
-                skip_payload(entry, input, depth)?;
-            }
-        }
-        11 => {
-            let count = int(input)?;
-            fixed(input, count.checked_mul(4).ok_or(())?)
-        }
-        12 => {
-            let count = int(input)?;
-            fixed(input, count.checked_mul(8).ok_or(())?)
-        }
-        _ => Err(()),
-    }
+    Ok(predicate)
 }
 
 pub(crate) fn stack_var_int(input: &mut &[u8]) -> Result<i32, TranslateError> {
@@ -723,16 +650,16 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             mcrs_minecraft_nbt::split_wire(&mut after).map_err(|_| self.core.fail(malformed()))?;
         if self.hop == Direction::Up {
             let (tag, payload) = match span.split_first() {
-                Some((&tag, payload)) if tag == NBT_STRING || tag == NBT_LIST => (tag, payload),
+                Some((&tag, payload)) if tag == STRING_ID || tag == LIST_ID => (tag, payload),
                 _ => return Err(self.core.fail(malformed())),
             };
             let name = u16::try_from(POTIONS.len())
                 .map_err(|_| self.core.fail(TranslateError::Internal))?;
             let compound = (
-                (POTION_COMPOUND_TAG, tag, name),
+                (COMPOUND_ID, tag, name),
                 RawBytes(POTIONS),
                 RawBytes(payload),
-                NBT_END,
+                END_ID,
             );
             self.core.replace(token.rest, after, &compound)?;
             return Ok(id);
