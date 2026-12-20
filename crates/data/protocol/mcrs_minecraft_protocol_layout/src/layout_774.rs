@@ -1,16 +1,28 @@
 use mcrs_minecraft_item_shape::SHAPES_774;
 
 use crate::layout::Layouts;
+use crate::layout::PacketIndex;
+use crate::layout::PacketLayout;
+use crate::layout::PacketTable;
 use crate::layout_775::LAYOUTS_775;
+use mcrs_minecraft_protocol::table::PacketNames;
 use mcrs_minecraft_protocol_clientbound::packet_ids::PACKET_NAMES_774 as CLIENTBOUND_NAMES;
 use mcrs_minecraft_protocol_serverbound::packet_ids::PACKET_NAMES_774 as SERVERBOUND_NAMES;
+
+const NAMES: [&[PacketNames]; 2] = [CLIENTBOUND_NAMES, SERVERBOUND_NAMES];
+
+const TABLES: &[PacketTable] = &[];
+
+static INDEX: [Option<&PacketLayout>; PacketIndex::size(&NAMES)] =
+    PacketIndex::resolve(&NAMES, TABLES, Some(&LAYOUTS_775));
 
 pub(crate) static LAYOUTS_774: Layouts = Layouts {
     protocol: 774,
     level_particles_head: Some(46),
     particles: Some(&mcrs_minecraft_particle::PARTICLES_774),
     base: Some(&LAYOUTS_775),
-    names: [CLIENTBOUND_NAMES, SERVERBOUND_NAMES],
+    names: NAMES,
     stacks: SHAPES_774,
-    tables: &[],
+    tables: TABLES,
+    index: PacketIndex::new(&NAMES, &INDEX),
 };

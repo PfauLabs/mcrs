@@ -2,6 +2,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol_layout::TableKey;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState, TranslateError, drop_unmapped,
 };
@@ -228,9 +229,9 @@ fn leaves<S>(
 ) -> Result<Handled, TranslateError> {
     let layouts = ctx.hop.down.from;
     let table = match phase {
-        Phase::Login => "login/clientbound",
-        Phase::Configuration => "configuration/clientbound",
-        Phase::Game => "play/clientbound",
+        Phase::Login => TableKey::LoginClientbound,
+        Phase::Configuration => TableKey::ConfigurationClientbound,
+        Phase::Game => TableKey::PlayClientbound,
     };
     let Some(packet) = layouts
         .packet(table, frame.id)

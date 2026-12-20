@@ -14,6 +14,7 @@ use crate::layout::Layout;
 use crate::layout::Layouts;
 use crate::layout::LongCount;
 use crate::layout::POSITION;
+use crate::layout::PacketIndex;
 use crate::layout::PacketLayout;
 use crate::layout::PacketTable;
 use crate::layout::Palette;
@@ -23,6 +24,7 @@ use crate::layout::UUID;
 use crate::layout::When;
 use crate::layout_773::LAYOUTS_773;
 use mcrs_minecraft_item_shape::SHAPES_772;
+use mcrs_minecraft_protocol::table::PacketNames;
 use mcrs_minecraft_protocol_clientbound::packet_ids::PACKET_NAMES_772 as CLIENTBOUND_NAMES;
 use mcrs_minecraft_protocol_field::ENTITY_DATA_772;
 use mcrs_minecraft_protocol_serverbound::packet_ids::PACKET_NAMES_772 as SERVERBOUND_NAMES;
@@ -555,41 +557,49 @@ const PLAY_SERVERBOUND: &[PacketLayout] = &[
     PacketLayout::new("player_loaded", EMPTY),
 ];
 
+const NAMES: [&[PacketNames]; 2] = [CLIENTBOUND_NAMES, SERVERBOUND_NAMES];
+
+const TABLES: &[PacketTable] = &[
+    PacketTable {
+        key: "handshake/serverbound",
+        packets: HANDSHAKE,
+    },
+    PacketTable {
+        key: "login/clientbound",
+        packets: LOGIN_CLIENTBOUND,
+    },
+    PacketTable {
+        key: "login/serverbound",
+        packets: LOGIN_SERVERBOUND,
+    },
+    PacketTable {
+        key: "configuration/clientbound",
+        packets: CONFIGURATION_CLIENTBOUND,
+    },
+    PacketTable {
+        key: "configuration/serverbound",
+        packets: CONFIGURATION_SERVERBOUND,
+    },
+    PacketTable {
+        key: "play/clientbound",
+        packets: PLAY_CLIENTBOUND,
+    },
+    PacketTable {
+        key: "play/serverbound",
+        packets: PLAY_SERVERBOUND,
+    },
+];
+
+static INDEX: [Option<&PacketLayout>; PacketIndex::size(&NAMES)] =
+    PacketIndex::resolve(&NAMES, TABLES, Some(&LAYOUTS_773));
+
 pub static LAYOUTS_772: Layouts = Layouts {
     protocol: 772,
     level_particles_head: Some(46),
     particles: Some(&mcrs_minecraft_particle::PARTICLES_772),
     base: Some(&LAYOUTS_773),
-    names: [CLIENTBOUND_NAMES, SERVERBOUND_NAMES],
+    names: NAMES,
     stacks: SHAPES_772,
-    tables: &[
-        PacketTable {
-            key: "handshake/serverbound",
-            packets: HANDSHAKE,
-        },
-        PacketTable {
-            key: "login/clientbound",
-            packets: LOGIN_CLIENTBOUND,
-        },
-        PacketTable {
-            key: "login/serverbound",
-            packets: LOGIN_SERVERBOUND,
-        },
-        PacketTable {
-            key: "configuration/clientbound",
-            packets: CONFIGURATION_CLIENTBOUND,
-        },
-        PacketTable {
-            key: "configuration/serverbound",
-            packets: CONFIGURATION_SERVERBOUND,
-        },
-        PacketTable {
-            key: "play/clientbound",
-            packets: PLAY_CLIENTBOUND,
-        },
-        PacketTable {
-            key: "play/serverbound",
-            packets: PLAY_SERVERBOUND,
-        },
-    ],
+    tables: TABLES,
+    index: PacketIndex::new(&NAMES, &INDEX),
 };

@@ -3,11 +3,13 @@ use mcrs_minecraft_item_shape::SHAPES_775;
 use crate::layout::BYTE;
 use crate::layout::Layout;
 use crate::layout::Layouts;
+use crate::layout::PacketIndex;
 use crate::layout::PacketLayout;
 use crate::layout::PacketTable;
 use crate::layout::STRING;
 use crate::layout::TEXT;
 use crate::layout_776::LAYOUTS_776;
+use mcrs_minecraft_protocol::table::PacketNames;
 use mcrs_minecraft_protocol_clientbound::packet_ids::PACKET_NAMES_775 as CLIENTBOUND_NAMES;
 use mcrs_minecraft_protocol_serverbound::packet_ids::PACKET_NAMES_775 as SERVERBOUND_NAMES;
 
@@ -22,21 +24,29 @@ const TEAM: Layout = Layout::Record(&[
     Layout::Rest,
 ]);
 
+const NAMES: [&[PacketNames]; 2] = [CLIENTBOUND_NAMES, SERVERBOUND_NAMES];
+
+const TABLES: &[PacketTable] = &[PacketTable {
+    key: "play/clientbound",
+    packets: &[PacketLayout::new(
+        "set_player_team",
+        Layout::Record(&[
+            STRING,
+            Layout::Switch(&[TEAM, Layout::Rest, TEAM, Layout::Rest, Layout::Rest]),
+        ]),
+    )],
+}];
+
+static INDEX: [Option<&PacketLayout>; PacketIndex::size(&NAMES)] =
+    PacketIndex::resolve(&NAMES, TABLES, Some(&LAYOUTS_776));
+
 pub(crate) static LAYOUTS_775: Layouts = Layouts {
     protocol: 775,
     level_particles_head: Some(46),
     particles: Some(&mcrs_minecraft_particle::PARTICLES_775),
     base: Some(&LAYOUTS_776),
-    names: [CLIENTBOUND_NAMES, SERVERBOUND_NAMES],
+    names: NAMES,
     stacks: SHAPES_775,
-    tables: &[PacketTable {
-        key: "play/clientbound",
-        packets: &[PacketLayout::new(
-            "set_player_team",
-            Layout::Record(&[
-                STRING,
-                Layout::Switch(&[TEAM, Layout::Rest, TEAM, Layout::Rest, Layout::Rest]),
-            ]),
-        )],
-    }],
+    tables: TABLES,
+    index: PacketIndex::new(&NAMES, &INDEX),
 };
