@@ -899,20 +899,17 @@ fn history_text(
         let mut typed = Vec::with_capacity(keys.len());
         let mut retired = String::new();
         for (old, key) in keys.iter().enumerate() {
-            match variants.get(key.as_str()) {
-                Some((id, variant)) => {
-                    if let Some(slot) = ids.get_mut(*id) {
-                        *slot = Some(old);
-                    }
-                    typed.push(format!("Some({name}::{variant}),"));
+            if let Some((id, variant)) = variants.get(key.as_str()) {
+                if let Some(slot) = ids.get_mut(*id) {
+                    *slot = Some(old);
                 }
-                None => {
-                    typed.push("None,".to_owned());
-                    let constant = constant_name::constant(registry, key)?;
-                    retired.push_str(&format!(
-                        "\npub const {constant}_{protocol}: u32 = {old};\n"
-                    ));
-                }
+                typed.push(format!("Some({name}::{variant}),"));
+            } else {
+                typed.push("None,".to_owned());
+                let constant = constant_name::constant(registry, key)?;
+                retired.push_str(&format!(
+                    "\npub const {constant}_{protocol}: u32 = {old};\n"
+                ));
             }
         }
         let names: Vec<String> = keys.iter().map(|key| format!("{key:?},")).collect();

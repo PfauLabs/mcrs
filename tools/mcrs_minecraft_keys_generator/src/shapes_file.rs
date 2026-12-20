@@ -11,10 +11,10 @@ use serde::de::{self, DeserializeSeed, Deserializer, IgnoredAny, MapAccess, SeqA
 use crate::constant_name;
 use crate::error::KeysError;
 use crate::shape_file::{
-    self, ArrayForm, COMPONENT_TYPE, ChoiceShape, EmptyStack, Field, FieldDefault, FloatRange,
-    Held, InlineForm, IntForm, KeyedMapShape, KeyedValue, ListShape, MultimapShape, NbtForm, Node,
-    NodeId, Number, OutOfRange, PREDICATE_TYPE, Prefixed, ReadConstant, Scalar, ShapeFile, Single,
-    SkipConstants, StringShape, Tag, Write, mismatch,
+    self, ArrayForm, COMPONENT_TYPE, ChoiceShape, EmptyStack, EntryOrInlineShape, Field,
+    FieldDefault, FloatRange, Held, InlineForm, IntForm, KeyedMapShape, KeyedValue, ListShape,
+    MultimapShape, NbtForm, Node, NodeId, Number, OutOfRange, PREDICATE_TYPE, Prefixed,
+    ReadConstant, Scalar, ShapeFile, Single, SkipConstants, StringShape, Tag, Write, mismatch,
 };
 
 const COMPONENT_KEY: &str = "data_component_type";
@@ -344,30 +344,9 @@ impl<'f> Lowering<'f> {
                 self.id(*key)?,
                 self.id(*value)?
             ),
-            Node::Multimap(multimap) => {
-                let Node::Record { fields, .. } = self.resolve(multimap.item)? else {
-                    return Err(KeysError::MultimapItemNotRecord);
-                };
-                let key = field_index(fields, &multimap.key)?;
-                format!(
-                    "Shape::Multimap {{ item: {}, key: {key}, max: {} }}",
-                    self.id(multimap.item)?,
-                    multimap.max
-                )
-            }
+            Node::Multimap(multimap) => self.multimap(multimap)?,
             Node::KeyedMap(map) => keyed_map(map)?,
-            Node::EntryOrInline(entry) => format!(
-                "Shape::EntryOrInline {{ registry: {}, inline: {}, saved: InlineForm::{} }}",
-                name_table(&entry.registry)?,
-                match &entry.inline {
-                    Some(inline) => format!("Some({})", self.id(*inline)?),
-                    None => "None".to_owned(),
-                },
-                match entry.saved {
-                    InlineForm::Both => "Both",
-                    InlineForm::WireOnly => "WireOnly",
-                }
-            ),
+            Node::EntryOrInline(entry) => self.entry_or_inline(entry)?,
             Node::EntrySet(registry) => format!("Shape::EntrySet({})", name_table(registry)?),
             Node::Choice(choice) => self.choice(choice)?,
             Node::Stack => "Shape::Stack".to_owned(),
@@ -383,6 +362,33 @@ impl<'f> Lowering<'f> {
             Node::SavedNbt(item) => format!("Shape::SavedNbt({})", self.id(*item)?),
             Node::Use(name) => return Err(KeysError::NamedNodeIsUse { name: name.clone() }),
         })
+    }
+
+    fn multimap(&mut self, multimap: &'f MultimapShape) -> Result<String, KeysError> {
+        let Node::Record { fields, .. } = self.resolve(multimap.item)? else {
+            return Err(KeysError::MultimapItemNotRecord);
+        };
+        let key = field_index(fields, &multimap.key)?;
+        Ok(format!(
+            "Shape::Multimap {{ item: {}, key: {key}, max: {} }}",
+            self.id(multimap.item)?,
+            multimap.max
+        ))
+    }
+
+    fn entry_or_inline(&mut self, entry: &'f EntryOrInlineShape) -> Result<String, KeysError> {
+        let inline = match &entry.inline {
+            Some(inline) => format!("Some({})", self.id(*inline)?),
+            None => "None".to_owned(),
+        };
+        let saved = match entry.saved {
+            InlineForm::Both => "Both",
+            InlineForm::WireOnly => "WireOnly",
+        };
+        Ok(format!(
+            "Shape::EntryOrInline {{ registry: {}, inline: {inline}, saved: InlineForm::{saved} }}",
+            name_table(&entry.registry)?
+        ))
     }
 
     fn record(&mut self, record: &'f [Field], bare: Option<&str>) -> Result<String, KeysError> {
