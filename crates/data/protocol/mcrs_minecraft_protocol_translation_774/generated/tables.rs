@@ -352,7 +352,6 @@ pub(crate) static KEY_SUBSTITUTES: [KeySubstitute; 70] = [
         substitute: "minecraft:smoke",
     },
 ];
-pub(crate) static SOURCE_ONLY_SOUNDS: [&str; 0] = [];
 use mcrs_minecraft_protocol_translation_rules::{BlockRule, MappedProperty, MappedValue};
 pub(crate) static BLOCK_RULES: [BlockRule; 1] = [BlockRule {
     block: "minecraft:note_block",

@@ -526,8 +526,3 @@ pub fn substitute_key(table: &[KeySubstitute], key: &mut String) {
         *key = row.substitute.to_string();
     }
 }
-
-#[must_use]
-pub fn source_only_sound(sounds: &[&str], key: &str) -> bool {
-    sounds.binary_search(&key).is_ok()
-}

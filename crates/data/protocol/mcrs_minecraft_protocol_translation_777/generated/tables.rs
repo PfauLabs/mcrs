@@ -437,14 +437,6 @@ pub(crate) static KEY_SUBSTITUTES: [KeySubstitute; 87] = [
         substitute: "minecraft:clay",
     },
 ];
-pub(crate) static SOURCE_ONLY_SOUNDS: [&str; 6] = [
-    "minecraft:block.ice.ambient",
-    "minecraft:block.ice_crystal.ambient",
-    "minecraft:entity.ice_ball.break",
-    "minecraft:entity.zombie_nautilus.riding",
-    "minecraft:event.mob_effect.freezing",
-    "minecraft:music_disc.flurry",
-];
 use mcrs_minecraft_protocol_translation_rules::BlockRule;
 pub(crate) static BLOCK_RULES: [BlockRule; 3] = [
     BlockRule {

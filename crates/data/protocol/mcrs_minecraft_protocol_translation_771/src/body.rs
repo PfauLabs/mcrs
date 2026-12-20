@@ -2,10 +2,11 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::{
     HoverItem, Hovers, ObjectContent, any_uuid, apply_block_rules, child_mut, direct_sound,
-    source_only_sound, substitute_key,
+    substitute_key,
 };
 
-use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
+use crate::sound::source_only_sound;
 
 const JUKEBOX_SONG: &str = "minecraft:jukebox_song";
 const SOUND_EVENT: &str = "sound_event";
@@ -22,7 +23,7 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> u64 {
     if registry == JUKEBOX_SONG
         && let NbtTag::Compound(song) = body
         && let Some(sound) = child_mut(song, SOUND_EVENT)
-        && matches!(sound, NbtTag::String(key) if source_only_sound(&SOURCE_ONLY_SOUNDS, key))
+        && matches!(sound, NbtTag::String(key) if source_only_sound(key))
         && let NbtTag::String(key) = core::mem::replace(sound, NbtTag::Byte(0))
     {
         *sound = direct_sound(key);

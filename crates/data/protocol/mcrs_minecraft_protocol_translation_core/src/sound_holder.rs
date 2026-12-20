@@ -3,7 +3,9 @@ use std::io::Write;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
 
+use crate::data::SOURCE_ONLY_SOUNDS;
 use crate::remap::Remap;
+use crate::schema::Schema;
 use crate::translate_error::TranslateError;
 
 const INTENTIONALLY_EMPTY: &str = "minecraft:intentionally_empty";
@@ -27,6 +29,15 @@ impl Encode for SoundHolder {
     }
 }
 
+#[must_use]
+pub fn source_only_sound(protocol: i32, key: &str) -> bool {
+    Schema::of(protocol).is_some_and(|schema| {
+        SOURCE_ONLY_SOUNDS
+            .iter()
+            .any(|sound| sound.from == schema.index() && sound.key == key)
+    })
+}
+
 pub fn sound_holder(remap: &Remap, id: u32) -> Result<SoundHolder, TranslateError> {
     if let Some(target) = remap.get(id) {
         return target
@@ -36,7 +47,7 @@ pub fn sound_holder(remap: &Remap, id: u32) -> Result<SoundHolder, TranslateErro
             .ok_or(TranslateError::Internal);
     }
     let key = if remap.from() > remap.to() {
-        remap.from().source_only_sound(remap.to(), id)
+        remap.from().source_only_sound(id)
     } else {
         older_only_sound(remap, id)
     };

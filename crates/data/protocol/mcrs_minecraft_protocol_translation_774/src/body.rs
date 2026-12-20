@@ -9,11 +9,10 @@ use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
     HoverItem, Hovers, ObjectContent, apply_block_rules, child_mut, direct_sound,
 };
-use mcrs_minecraft_protocol_translation_rules::{
-    same_key, source_only, source_only_sound, substitute_key,
-};
+use mcrs_minecraft_protocol_translation_rules::{same_key, source_only, substitute_key};
 
-use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
+use crate::sound::source_only_sound;
 use mcrs_minecraft_environment_key::environment_attribute_keys::{
     ENVIRONMENT_ATTRIBUTE_774, ENVIRONMENT_ATTRIBUTE_775,
 };
@@ -262,7 +261,7 @@ pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
         }
         let nested = match child {
             NbtTag::String(_) if name == SOUND_ID => 0,
-            NbtTag::String(key) if source_only_sound(&SOURCE_ONLY_SOUNDS, key) => {
+            NbtTag::String(key) if source_only_sound(key) => {
                 *child = direct_sound(core::mem::take(key));
                 0
             }

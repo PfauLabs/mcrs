@@ -12,6 +12,7 @@ use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 use crate::state::State;
 
+use crate::sound::source_only_sound;
 use mcrs_minecraft_environment_key::environment_attribute_keys::{
     ENVIRONMENT_ATTRIBUTE_777, EnvironmentAttribute,
 };
@@ -22,7 +23,6 @@ use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_777;
 use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
-use mcrs_minecraft_protocol_translation_rules::source_only_sound;
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, HoverItem, Hovers, KeySubstitute, ObjectContent, Outcome, RegistryEntry,
     apply_block_rules, child_mut, direct_sound,
@@ -266,10 +266,7 @@ fn rewrite(tag: &mut NbtTag, removed: &mut Removed) {
             apply_block_rules(compound, &crate::data::BLOCK_RULES);
             for (name, child) in &mut compound.child_tags {
                 match child {
-                    NbtTag::String(key)
-                        if name != SOUND_ID
-                            && source_only_sound(&crate::data::SOURCE_ONLY_SOUNDS, key) =>
-                    {
+                    NbtTag::String(key) if name != SOUND_ID && source_only_sound(key) => {
                         *child = direct_sound(core::mem::take(key));
                     }
                     NbtTag::String(key) if name != SOUND_ID => substitute(
@@ -287,7 +284,7 @@ fn rewrite(tag: &mut NbtTag, removed: &mut Removed) {
         }
         NbtTag::List(list) => {
             let direct = list.iter().any(|child| match child {
-                NbtTag::String(key) => source_only_sound(&crate::data::SOURCE_ONLY_SOUNDS, key),
+                NbtTag::String(key) => source_only_sound(key),
                 _ => false,
             });
             for child in list {

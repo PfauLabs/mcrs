@@ -844,23 +844,6 @@ pub(crate) static KEY_RENAMES: [KeySubstitute; 2] = [
         substitute: "minecraft:iron_chain",
     },
 ];
-pub(crate) static SOURCE_ONLY_SOUNDS: [&str; 15] = [
-    "minecraft:block.shelf.activate",
-    "minecraft:block.shelf.deactivate",
-    "minecraft:block.shelf.multi_swap",
-    "minecraft:block.shelf.single_swap",
-    "minecraft:entity.copper_golem.item_drop",
-    "minecraft:entity.copper_golem.item_no_drop",
-    "minecraft:entity.copper_golem.no_item_get",
-    "minecraft:entity.copper_golem.no_item_no_get",
-    "minecraft:entity.copper_golem.shear",
-    "minecraft:entity.copper_golem.spawn",
-    "minecraft:entity.copper_golem.spin",
-    "minecraft:entity.copper_golem_become_statue",
-    "minecraft:entity.copper_golem_oxidized.spin",
-    "minecraft:entity.copper_golem_weathered.spin",
-    "minecraft:weather.end_flash",
-];
 use mcrs_minecraft_protocol_translation_rules::BlockRule;
 pub(crate) static BLOCK_RULES: [BlockRule; 20] = [
     BlockRule {

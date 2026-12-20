@@ -5,6 +5,5 @@ pub(crate) static KEY_SUBSTITUTES: [KeySubstitute; 1] = [KeySubstitute {
     registry: "minecraft:item",
     substitute: "minecraft:music_disc_13",
 }];
-pub(crate) static SOURCE_ONLY_SOUNDS: [&str; 1] = ["minecraft:music_disc.lava_chicken"];
 use mcrs_minecraft_protocol_translation_rules::BlockRule;
 pub(crate) static BLOCK_RULES: [BlockRule; 0] = [];

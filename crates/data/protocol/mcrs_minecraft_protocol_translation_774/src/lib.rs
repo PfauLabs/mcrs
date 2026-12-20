@@ -10,6 +10,7 @@ mod data;
 mod entity;
 mod hop;
 mod serverbound;
+mod sound;
 mod stack;
 mod state;
 

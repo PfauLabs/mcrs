@@ -12,8 +12,8 @@ use crate::error::TranslationError;
 use crate::remap::{
     BLOCK, Generated, ITEM, PACKET_TABLES, Result, Schema, VersionFile, attach_substitutes,
     bed_states, block_rules, check_hop_complete, empty_sounds, flowing_fluids, invalid, key_index,
-    key_renames, key_substitutes, packet_ids, pair_sounds, read_json, read_schema,
-    source_only_entity_blocks, source_only_sounds,
+    key_renames, key_substitutes, packet_ids, read_json, read_schema, source_only_entity_blocks,
+    source_only_sounds,
 };
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -671,7 +671,6 @@ fn hop_tables(translation: &Path, older: &Schema, newer: &Schema) -> Result<Stri
     check_hop_complete(translation, older, newer)?;
     let mut source = key_substitutes(older)?;
     source.push_str(&key_renames(older)?);
-    source.push_str(&pair_sounds(older, newer)?);
     source.push_str(&block_rules(older, newer)?);
     source.push_str(&bed_states(older, newer)?);
     Ok(source)
@@ -917,7 +916,7 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
         read_json(&root.join(PARTICLE_CRATE).join("data/option_forms.json"))?;
 
     let mut source = tables_source(&schemas, native, &registries, order.len(), &rows, &out);
-    source.push_str(&source_only_sounds(&schemas, native)?);
+    source.push_str(&source_only_sounds(&schemas)?);
     source.push_str(&flowing_fluids(&schemas)?);
     let mut outputs = vec![
         Output {

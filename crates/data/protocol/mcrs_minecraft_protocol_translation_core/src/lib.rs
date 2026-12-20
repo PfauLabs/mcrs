@@ -52,6 +52,7 @@ pub use session::Transitions;
 pub use session::drop_unmapped;
 pub use sound_holder::SoundHolder;
 pub use sound_holder::sound_holder;
+pub use sound_holder::source_only_sound;
 pub use translate_error::BudgetKind;
 pub use translate_error::MALFORMED;
 pub use translate_error::Malformed;

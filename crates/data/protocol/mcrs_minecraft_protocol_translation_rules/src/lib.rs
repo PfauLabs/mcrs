@@ -115,5 +115,4 @@ pub use text::direct_sound;
 pub use text::literal_object;
 pub use text::same_key;
 pub use text::source_only;
-pub use text::source_only_sound;
 pub use text::substitute_key;

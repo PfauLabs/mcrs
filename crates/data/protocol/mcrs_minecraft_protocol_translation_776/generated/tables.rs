@@ -787,10 +787,6 @@ pub(crate) static KEY_SUBSTITUTES: [KeySubstitute; 157] = [
         substitute: "minecraft:quartz_stairs",
     },
 ];
-pub(crate) static SOURCE_ONLY_SOUNDS: [&str; 2] = [
-    "minecraft:block.poplar_leaves.ambient",
-    "minecraft:block.shelf_mushroom.bounce",
-];
 use mcrs_minecraft_protocol_translation_rules::{
     BlockRule, FixedProperty, MappedProperty, MappedValue,
 };

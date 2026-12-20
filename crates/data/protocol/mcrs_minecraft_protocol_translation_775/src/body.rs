@@ -9,9 +9,10 @@ use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
     HoverItem, Hovers, ObjectContent, apply_block_rules, child_mut, direct_sound,
 };
-use mcrs_minecraft_protocol_translation_rules::{source_only, source_only_sound, substitute_key};
+use mcrs_minecraft_protocol_translation_rules::{source_only, substitute_key};
 
-use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
+use crate::sound::source_only_sound;
 use mcrs_minecraft_attribute_key::attribute_keys::{ATTRIBUTE_775, ATTRIBUTE_776};
 use mcrs_minecraft_block_key::block_entity_type_keys::{
     BLOCK_ENTITY_TYPE_775, BLOCK_ENTITY_TYPE_776,
@@ -116,7 +117,7 @@ pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
         }
         let nested = match child {
             NbtTag::String(_) if name == SOUND_ID => 0,
-            NbtTag::String(key) if source_only_sound(&SOURCE_ONLY_SOUNDS, key) => {
+            NbtTag::String(key) if source_only_sound(key) => {
                 *child = direct_sound(core::mem::take(key));
                 0
             }
@@ -137,7 +138,7 @@ pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
         NbtTag::List(list) => {
             let direct = list
                 .iter()
-                .any(|child| matches!(child, NbtTag::String(key) if source_only_sound(&SOURCE_ONLY_SOUNDS, key)));
+                .any(|child| matches!(child, NbtTag::String(key) if source_only_sound(key)));
             let mut dropped = 0u64;
             for child in list {
                 match child {

@@ -906,35 +906,33 @@ const KEY_MAPPED_REGISTRIES: [&str; 8] = [
     "minecraft:map_decoration_type",
 ];
 
-pub(crate) fn source_only_sounds(schemas: &[Schema], native: usize) -> Result<String> {
+pub(crate) fn source_only_sounds(schemas: &[Schema]) -> Result<String> {
     let mut rows = String::new();
     let mut len = 0usize;
-    for from in 0..schemas.len() {
+    for from in 1..schemas.len() {
         let keys = schemas
             .get(from)
             .and_then(|schema| schema.domains.get(SOUND_EVENT));
         let Some(keys) = keys else {
             continue;
         };
-        for to in (0..from).filter(|to| from == native || to.saturating_add(1) == from) {
-            let Some(table) = chain(schemas, SOUND_EVENT, from, to)? else {
-                continue;
-            };
-            for (id, _) in table.iter().enumerate().filter(|(_, entry)| **entry == 0) {
-                let key = keys
-                    .get(id)
-                    .ok_or_else(|| invalid(format!("{SOUND_EVENT}: {id} has no key")))?;
-                writeln!(
-                    rows,
-                    "SourceOnlySound {{ from: {from}, to: {to}, id: {id}, key: {key:?} }},"
-                )
-                .map_err(invalid)?;
-                len = len.saturating_add(1);
-            }
+        let Some(table) = chain(schemas, SOUND_EVENT, from, from.saturating_sub(1))? else {
+            continue;
+        };
+        for (id, _) in table.iter().enumerate().filter(|(_, entry)| **entry == 0) {
+            let key = keys
+                .get(id)
+                .ok_or_else(|| invalid(format!("{SOUND_EVENT}: {id} has no key")))?;
+            writeln!(
+                rows,
+                "SourceOnlySound {{ from: {from}, id: {id}, key: {key:?} }},"
+            )
+            .map_err(invalid)?;
+            len = len.saturating_add(1);
         }
     }
     Ok(format!(
-        "pub(crate) struct SourceOnlySound {{ pub(crate) from: usize, pub(crate) to: usize, pub(crate) id: u32, pub(crate) key: &'static str }}\n\
+        "pub(crate) struct SourceOnlySound {{ pub(crate) from: usize, pub(crate) id: u32, pub(crate) key: &'static str }}\n\
          pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; {len}] = [\n{rows}];\n"
     ))
 }
@@ -984,31 +982,6 @@ pub(crate) fn key_renames(older: &Schema) -> Result<String> {
     }
     Ok(format!(
         "pub(crate) static KEY_RENAMES: [KeySubstitute; {len}] = [\n{rows}];\n"
-    ))
-}
-
-pub(crate) fn pair_sounds(older: &Schema, newer: &Schema) -> Result<String> {
-    let (Some(old), Some(new)) = (
-        older.domains.get(SOUND_EVENT),
-        newer.domains.get(SOUND_EVENT),
-    ) else {
-        return Err(invalid("a schema of the pair has no sound events"));
-    };
-    let substituted = older
-        .substitutes
-        .as_ref()
-        .and_then(|substitutes| substitutes.get(SOUND_EVENT));
-    let mut keys: Vec<&str> = new
-        .iter()
-        .filter(|key| {
-            !old.contains(key) && !substituted.is_some_and(|rows| rows.contains_key(*key))
-        })
-        .map(String::as_str)
-        .collect();
-    keys.sort_unstable();
-    Ok(format!(
-        "pub(crate) static SOURCE_ONLY_SOUNDS: [&str; {}] = {keys:?};\n",
-        keys.len()
     ))
 }
 
