@@ -30,7 +30,6 @@ pub fn receive_dim_outputs(world: &mut World) {
     );
     let mut orders = Vec::new();
     let mut handoffs = Vec::new();
-    let mut line_ends = Vec::new();
     for DimDelivered {
         dim,
         client:
@@ -63,7 +62,9 @@ pub fn receive_dim_outputs(world: &mut World) {
         );
         orders.extend(ordered);
         handoffs.extend(handed_off);
-        line_ends.extend(ended);
+        for ended in ended {
+            open_lines::settle(world, ended);
+        }
         if !packets.is_empty() {
             packet_delivery::deliver_all(world, packets);
         }
@@ -79,9 +80,6 @@ pub fn receive_dim_outputs(world: &mut World) {
     }
     for order in orders {
         route_order(world, order);
-    }
-    for ended in line_ends {
-        open_lines::settle(world, ended);
     }
     for handoff in handoffs {
         let to = handoff.to;
