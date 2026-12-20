@@ -144,11 +144,12 @@ pub(crate) fn run(
         output.effect(&mut hits, HitMob { target, hit });
         let no_rules = DamageTypeRules::default();
         let types = types.as_deref().unwrap_or(&no_rules);
+        let target_defences = defences.of(target.entity);
         let report = preview(
             health,
             timers,
-            defences.gate(target.entity),
-            || defences.defence(target.entity),
+            target_defences.gate,
+            || target_defences.defence(),
             types,
             hit,
         );

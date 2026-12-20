@@ -70,9 +70,12 @@ pub struct Defences<'w, 's> {
 
 impl Defences<'_, '_> {
     #[must_use]
-    pub fn gate(&self, target: Entity) -> HitGate {
-        let Ok((entity_type, mode, _)) = self.targets.get(target) else {
-            return HitGate::default();
+    pub fn of(&self, target: Entity) -> TargetDefences<'_> {
+        let Ok((entity_type, mode, attributes)) = self.targets.get(target) else {
+            return TargetDefences {
+                gate: HitGate::default(),
+                attributes: None,
+            };
         };
         let immune = match (&self.immunity, entity_type) {
             (Some(table), Some(&entity_type)) => table.immune(entity_type),
@@ -80,18 +83,21 @@ impl Defences<'_, '_> {
         };
         let mut gate = HitGate::new(immune);
         gate.ability_invulnerable = mode.is_some_and(|mode| Abilities::new(mode.0).invulnerable);
-        gate
+        TargetDefences { gate, attributes }
     }
+}
 
+#[derive(Clone, Copy, Debug)]
+pub struct TargetDefences<'a> {
+    pub gate: HitGate,
+    attributes: Option<&'a Attributes>,
+}
+
+impl TargetDefences<'_> {
     #[must_use]
-    pub fn defence(&self, target: Entity) -> Defence {
-        let attributes = self
-            .targets
-            .get(target)
-            .ok()
-            .and_then(|(_, _, attributes)| attributes);
+    pub fn defence(&self) -> Defence {
         let value = |attribute| {
-            attributes
+            self.attributes
                 .and_then(|attributes| attributes.instances().value(attribute))
                 .unwrap_or(0.0) as f32
         };
@@ -211,11 +217,12 @@ impl HitApply<'_, '_> {
             let mut next_health = *health.state();
             let mut next_timers = *timers.state();
             let mut next_record = *record.state();
+            let target_defences = defences.of(target);
             let result = mcrs_minecraft_damage::hurt(
                 &mut next_health,
                 &mut next_timers,
-                defences.gate(target),
-                || defences.defence(target),
+                target_defences.gate,
+                || target_defences.defence(),
                 &types,
                 request.hit,
             );
