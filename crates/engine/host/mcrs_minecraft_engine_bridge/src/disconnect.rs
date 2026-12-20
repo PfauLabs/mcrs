@@ -2,8 +2,10 @@ use bevy_app::{App, Plugin};
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Remove;
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::{Commands, Query, ResMut};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::{
     Place, PlayerSession, Session, SessionAnchors, SessionPlacement,
@@ -14,7 +16,9 @@ use crate::bridge_queue::OutboundQueue;
 use crate::dim_inputs::DimInputs;
 use crate::session::{HostAnchorRef, SessionConnection};
 use mcrs_minecraft_engine_channel::ToDim;
-use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn};
+use mcrs_minecraft_engine_shared::{
+    GameProfile, InboundPlayerDespawn, player_display_name, presence_packet,
+};
 
 pub type LeavingSessions<'w, 's> = Query<
     'w,
@@ -30,6 +34,7 @@ pub type LeavingSessions<'w, 's> = Query<
 #[derive(Component, Debug)]
 pub struct Departing {
     pub id: Uuid,
+    pub name: String,
     pub dim: Entity,
     pub session: PlayerSession,
 }
@@ -73,6 +78,7 @@ pub fn process_disconnect(
     {
         commands.spawn(Departing {
             id: profile.id,
+            name: profile.username.clone(),
             dim,
             session: session.0,
         });
@@ -100,11 +106,28 @@ pub fn despawn_from_dim(
     })
 }
 
+fn announce_leave(
+    removed: On<Remove<Departing>>,
+    departing: Query<&Departing>,
+    mut console: MessageWriter<OutboundPlayerPacket>,
+) {
+    if let Ok(departing) = departing.get(removed.event().entity)
+        && let Some(packet) = presence_packet(
+            player_display_name(&departing.name, departing.id),
+            "multiplayer.player.left",
+        )
+    {
+        console.write(to(PlayerSession::SERVER, PacketPayload::SystemChat(packet)));
+    }
+}
+
 pub struct DisconnectProtocolPlugin;
 
 impl Plugin for DisconnectProtocolPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SessionAnchors>();
+        app.add_message::<OutboundPlayerPacket>();
         app.add_observer(on_player_disconnect);
+        app.add_observer(announce_leave);
     }
 }

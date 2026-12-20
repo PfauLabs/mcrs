@@ -173,6 +173,7 @@ mod tests {
             .world_mut()
             .spawn(Departing {
                 id: Uuid::from_u128(1),
+                name: String::new(),
                 dim: Entity::PLACEHOLDER,
                 session: PlayerSession(1),
             })

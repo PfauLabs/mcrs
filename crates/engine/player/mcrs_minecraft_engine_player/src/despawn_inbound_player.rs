@@ -1,8 +1,7 @@
 use crate::publish_player_tiles::publish_leave_message;
-use bevy_ecs::message::{MessageReader, MessageWriter};
+use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{Commands, Query, Res, ResMut, With};
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player_flow::queue_player_save;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
@@ -15,7 +14,6 @@ pub fn despawn_inbound_player(
     index: Res<DimPlayerIndex>,
     players: Query<(Option<&GameProfile>, Option<&Replicated>), With<Player>>,
     mut events: Option<ResMut<TileEvents>>,
-    mut console: MessageWriter<OutboundPlayerPacket>,
     mut commands: Commands,
 ) {
     for msg in reader.read() {
@@ -25,7 +23,7 @@ pub fn despawn_inbound_player(
             if let (Some(profile), Some(replicated), Some(events)) =
                 (profile, replicated, events.as_deref_mut())
             {
-                publish_leave_message(events, replicated, profile, &mut console);
+                publish_leave_message(events, replicated, profile);
             }
             let session = msg.session;
             commands.queue(move |world: &mut World| {

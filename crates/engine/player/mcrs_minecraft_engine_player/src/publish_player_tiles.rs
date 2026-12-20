@@ -2,12 +2,11 @@ use bevy_ecs::component::Component;
 use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{
-    Commands, DetectChanges, Entity, Has, MessageWriter, Populated, Query, Ref, ResMut, With,
+    Commands, DetectChanges, Entity, Has, Populated, Query, Ref, ResMut, With,
 };
 use bytes::Bytes;
 use mcrs_engine_tile_delta::{EntityEvent, ViewerId};
 use mcrs_minecraft_damage::Air;
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
@@ -15,9 +14,8 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_replication::{AttributeState, PlayerData, PlayerSpawn, Pose};
-use mcrs_minecraft_text::{Color, IntoText, RawText, Text};
+use mcrs_minecraft_text::{IntoText, Text};
 
 use crate::publish_pose::pose_entries;
 use mcrs_minecraft_engine_player_flow::AnnounceJoin;
@@ -25,7 +23,7 @@ use mcrs_minecraft_engine_player_state::{
     ListedGameMode, PlayerSprinting, ShiftKey, player_network_id,
 };
 use mcrs_minecraft_engine_shared::{
-    GameProfile, Replicated, TileEvents, Visibility, player_display_name,
+    GameProfile, Replicated, TileEvents, Visibility, player_display_name, presence_packet,
 };
 
 #[derive(Component, Clone, Copy, Debug, Default)]
@@ -82,7 +80,6 @@ pub fn publish_player_tiles(
         ),
         With<Player>,
     >,
-    mut console: MessageWriter<OutboundPlayerPacket>,
     mut commands: Commands,
 ) {
     for (
@@ -134,7 +131,6 @@ pub fn publish_player_tiles(
                     presence(
                         profile.username.clone().into_text(),
                         "multiplayer.player.joined",
-                        &mut console,
                     )
                 }) {
                     events.push(
@@ -232,12 +228,10 @@ pub fn publish_leave_message(
     events: &mut TileEvents,
     replicated: &Replicated,
     profile: &GameProfile,
-    console: &mut MessageWriter<OutboundPlayerPacket>,
 ) {
     if let Some(message) = presence(
         player_display_name(&profile.username, profile.id),
         "multiplayer.player.left",
-        console,
     ) {
         events.push(
             replicated.tile,
@@ -247,18 +241,7 @@ pub fn publish_leave_message(
     }
 }
 
-fn presence(
-    name: Text,
-    key: &'static str,
-    console: &mut MessageWriter<OutboundPlayerPacket>,
-) -> Option<Bytes> {
-    let text: Text = Text::translate(key, vec![name]).color(Color::YELLOW);
-    let content = RawText::from_text(&text).ok()?;
-    let packet = ClientboundSystemChatPacket {
-        content,
-        overlay: false,
-    };
-    let recorded = mcrs_minecraft_replication::record(&packet).ok();
-    console.write(to(PlayerSession::SERVER, PacketPayload::SystemChat(packet)));
-    recorded
+fn presence(name: Text, key: &'static str) -> Option<Bytes> {
+    let packet = presence_packet(name, key)?;
+    mcrs_minecraft_replication::record(&packet).ok()
 }
