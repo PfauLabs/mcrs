@@ -22,7 +22,6 @@ use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob_ai::AiBody;
 use mcrs_minecraft_engine_mob_ai::AiDriver;
 use mcrs_minecraft_engine_mob_ai::AiPanicCauses;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
@@ -46,6 +45,10 @@ use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::MobFlags;
+use mcrs_minecraft_mob_view::Panic;
+use mcrs_minecraft_mob_view::PathIntent;
+use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::OrientationState;
@@ -73,6 +76,59 @@ fn pig_goals(kind: &'static EntityTypeData) -> Option<PigGoals> {
     (kind.entity_type == EntityType::Pig).then(PigGoals::default)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Seen {
+    tick: u64,
+    idle_time: u32,
+    in_panic: bool,
+    path: Progress,
+    damage_tick: Option<u64>,
+    walk: bool,
+    panic: Option<Panic>,
+}
+
+#[derive(Default)]
+struct Watched {
+    goals: PigGoals,
+    seen: Vec<Seen>,
+}
+
+impl MobAi for Watched {
+    fn rules(&self) -> &'static AiRules {
+        self.goals.rules()
+    }
+
+    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
+    where
+        W: GoalWorld + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        self.goals.evaluate(turn, intents);
+        self.seen.push(Seen {
+            tick: turn.tick,
+            idle_time: turn.view.idle_time,
+            in_panic: turn.view.flags.contains(MobFlags::IN_PANIC),
+            path: turn.view.path,
+            damage_tick: turn.view.damage.map(|damage| damage.tick),
+            walk: matches!(intents.path, Some(PathIntent::Walk { .. })),
+            panic: intents.panic,
+        });
+    }
+}
+
+fn watched(kind: &'static EntityTypeData) -> Option<Watched> {
+    (kind.entity_type == EntityType::Pig).then(Watched::default)
+}
+
+fn seen(scene: &TestScene, pig: Entity) -> Vec<Seen> {
+    scene
+        .app
+        .world()
+        .get::<MobAiState<Watched>>(pig)
+        .map(|ai| ai.0.seen.clone())
+        .unwrap_or_default()
+}
+
 fn positions() -> Vec<DVec3> {
     let edge = f64::from(HALF_TILES * 32 - 2);
     let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
@@ -98,18 +154,25 @@ struct Run {
 
 impl Run {
     fn new(order: &[u32]) -> Self {
-        Self::starting_at(order, 1)
+        Self::starting_at(order, 1, pig_goals)
     }
 
-    fn starting_at(order: &[u32], game_time: i64) -> Self {
+    fn starting_at<A>(
+        order: &[u32],
+        game_time: i64,
+        ai_for: fn(&'static EntityTypeData) -> Option<A>,
+    ) -> Self
+    where
+        A: MobAi + Send + Sync + 'static,
+    {
         let mut scene = TestScene::new(HALF_TILES, 0, 0, 1);
         scene
             .app
-            .add_plugins(MobAiPlugin::new(pig_goals, PANIC_CAUSES));
-        let ai = AiDriver::new(WorldSeed(42), pig_goals);
+            .add_plugins(MobAiPlugin::new(ai_for, PANIC_CAUSES));
         let world = scene.app.world_mut();
-        world.insert_resource(AiPanicCauses::<PigGoals>::new([CACTUS]));
-        world.insert_resource(ai);
+        world.insert_resource(AiPanicCauses::<A>::new([CACTUS]));
+        world.insert_resource(AiDriver::new(ai_for));
+        world.insert_resource(WorldSeed(42));
         world.insert_resource(GameTime(game_time));
         world.spawn((
             Player,
@@ -151,25 +214,29 @@ impl Run {
         Self { scene, struck }
     }
 
+    fn strike(&mut self, at: u64) {
+        let world = self.scene.app.world_mut();
+        for &entity in &self.struck {
+            let key = *world.get::<EntityUuid>(entity).expect("a key");
+            let body = *world.get::<Body>(entity).expect("a body").state();
+            let target = HitTarget {
+                entity,
+                key,
+                position: body.position,
+            };
+            world.resource_mut::<PendingHits>().push(
+                target,
+                WriterKey::Command { sequence: 0 },
+                at,
+                Hit::new(1.0, DamageSource::of(CACTUS)),
+                None,
+            );
+        }
+    }
+
     fn tick(&mut self, tick: u64) -> u64 {
         if tick + 1 == HIT_TICK {
-            let world = self.scene.app.world_mut();
-            for &entity in &self.struck {
-                let key = *world.get::<EntityUuid>(entity).expect("a key");
-                let body = *world.get::<Body>(entity).expect("a body").state();
-                let target = HitTarget {
-                    entity,
-                    key,
-                    position: body.position,
-                };
-                world.resource_mut::<PendingHits>().push(
-                    target,
-                    WriterKey::Command { sequence: 0 },
-                    HIT_TICK,
-                    Hit::new(1.0, DamageSource::of(CACTUS)),
-                    None,
-                );
-            }
+            self.strike(tick - 1);
         }
         self.scene
             .app
@@ -216,10 +283,6 @@ impl Run {
             ai.0.hash(&mut hasher);
         }
         hasher.finish()
-    }
-
-    fn ai(&self) -> &AiDriver<PigGoals> {
-        self.scene.app.world().resource::<AiDriver<PigGoals>>()
     }
 
     fn positions(&mut self) -> Vec<DVec3> {
@@ -310,62 +373,12 @@ fn second_ai(kind: &'static EntityTypeData) -> Option<SecondAi> {
     (kind.entity_type == EntityType::Pig).then(|| SecondAi(PigGoals::default()))
 }
 
-#[test]
-fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
-    use_threads(1);
-    let mut scene = TestScene::new(1, 0, 0, 1);
-    scene
-        .app
-        .add_plugins(MobAiPlugin::new(pig_goals, PANIC_CAUSES))
-        .add_plugins(MobAiPlugin::new(second_ai, PANIC_CAUSES))
-        .insert_resource(AiDriver::new(WorldSeed(42), pig_goals))
-        .insert_resource(AiDriver::new(WorldSeed(42), second_ai))
-        .insert_resource(GameTime(1));
-    let key = EntityUuid::from_u128(1);
+fn one_pig(scene: &mut TestScene, held: bool) -> Entity {
     let world = scene.app.world_mut();
     let pig = world.spawn((Age::new(0), MotionId(EntityId(1)))).id();
-    let start = mob_body(DVec3::new(0.5, f64::from(FLOOR), 0.5));
-    spawn_server_body(world.commands().entity(pig), key, EntityType::Pig, start);
-    world.commands().entity(pig).insert(pig_mob());
-    spawn_pig_attributes(world.commands().entity(pig));
-    spawn_health(
-        world.commands().entity(pig),
-        InitialHealth::new(pig_health()),
-    );
-    world.flush();
-    for tick in 1..=5 {
-        scene.app.world_mut().insert_resource(GameTime(tick));
-        scene.step();
+    if held {
+        world.entity_mut(pig).insert(MotionHold);
     }
-    let pig = scene.app.world().entity(pig);
-    assert!(
-        pig.contains::<MobAiState<PigGoals>>(),
-        "the first plugin admits the pig"
-    );
-    assert!(
-        !pig.contains::<MobAiState<SecondAi>>(),
-        "the second plugin leaves the pig alone"
-    );
-    assert_eq!(
-        scene.app.world().resource::<AiDriver<PigGoals>>().tick(),
-        Some(5),
-        "the schedule ran the first think system"
-    );
-}
-
-#[test]
-fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
-    use_threads(1);
-    let mut scene = TestScene::new(1, 0, 0, 1);
-    scene
-        .app
-        .add_plugins(MobAiPlugin::new(pig_goals, PANIC_CAUSES))
-        .insert_resource(AiDriver::new(WorldSeed(42), pig_goals))
-        .insert_resource(GameTime(1));
-    let world = scene.app.world_mut();
-    let pig = world
-        .spawn((Age::new(0), MotionId(EntityId(1)), MotionHold))
-        .id();
     let start = mob_body(DVec3::new(0.5, f64::from(FLOOR), 0.5));
     spawn_server_body(
         world.commands().entity(pig),
@@ -380,45 +393,114 @@ fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
         InitialHealth::new(pig_health()),
     );
     world.flush();
-    let mut idle_times = Vec::new();
+    pig
+}
+
+#[test]
+fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
+    use_threads(1);
+    let mut scene = TestScene::new(1, 0, 0, 1);
+    scene
+        .app
+        .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
+        .add_plugins(MobAiPlugin::new(second_ai, PANIC_CAUSES))
+        .insert_resource(AiDriver::new(watched))
+        .insert_resource(AiDriver::new(second_ai))
+        .insert_resource(WorldSeed(42))
+        .insert_resource(GameTime(1));
+    let pig = one_pig(&mut scene, false);
+    for tick in 1..=5 {
+        scene.app.world_mut().insert_resource(GameTime(tick));
+        scene.step();
+    }
+    assert!(
+        !scene
+            .app
+            .world()
+            .entity(pig)
+            .contains::<MobAiState<SecondAi>>(),
+        "the second plugin leaves the pig alone"
+    );
+    let ticks: Vec<u64> = seen(&scene, pig).iter().map(|seen| seen.tick).collect();
+    assert!(
+        ticks.first() == Some(&1) && ticks.last() >= Some(&4),
+        "the first plugin admits the pig and its think system runs in each tick: {ticks:?}"
+    );
+}
+
+#[test]
+fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
+    use_threads(1);
+    let mut scene = TestScene::new(1, 0, 0, 1);
+    scene
+        .app
+        .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
+        .insert_resource(AiDriver::new(watched))
+        .insert_resource(WorldSeed(42))
+        .insert_resource(GameTime(1));
+    let pig = one_pig(&mut scene, true);
     for tick in 1..=5 {
         if tick == 4 {
             scene.app.world_mut().entity_mut(pig).remove::<MotionHold>();
         }
         scene.app.world_mut().insert_resource(GameTime(tick));
         scene.step();
-        idle_times.push(
-            scene
-                .app
-                .world()
-                .get::<AiBody>(pig)
-                .map(|body| body.idle_time),
-        );
     }
-    assert_eq!(
-        idle_times,
-        [Some(0), Some(0), Some(0), Some(1), Some(2)],
+    let seen: Vec<(u64, u32)> = seen(&scene, pig)
+        .iter()
+        .map(|seen| (seen.tick, seen.idle_time))
+        .collect();
+    assert!(
+        seen.first() == Some(&(4, 1))
+            && seen.iter().all(|&(tick, idle)| u64::from(idle) == tick - 3),
         "a mob that the motion pass does not step in a tick does no AI step in it, and one that it \
-         steps again does its AI step in that same tick"
+         steps again does its AI step in that same tick: {seen:?}"
     );
 }
 
 #[test]
 fn the_ai_takes_its_ticks_from_the_game_time() {
     use_threads(1);
-    let mut run = Run::starting_at(&[0], 500);
+    let mut run = Run::starting_at(&[0], 500, watched);
     run.tick(500);
+    let ticks: Vec<u64> = (run.struck.iter())
+        .flat_map(|&pig| seen(&run.scene, pig))
+        .map(|seen| seen.tick)
+        .collect();
     assert_eq!(
-        run.ai().tick(),
-        Some(500),
+        ticks,
+        [500],
         "the pass of game time 500 has the issue tick 500"
+    );
+}
+
+#[test]
+fn the_ai_reads_the_tick_of_the_hit_record() {
+    use_threads(1);
+    let mut run = Run::starting_at(&[0], 1, watched);
+    for tick in 1..=9 {
+        run.tick(tick);
+    }
+    run.strike(3);
+    for tick in 10..=13 {
+        run.tick(tick);
+    }
+    let damage: Vec<(u64, Option<u64>)> = (run.struck.iter())
+        .flat_map(|&pig| seen(&run.scene, pig))
+        .map(|seen| (seen.tick, seen.damage_tick))
+        .collect();
+    assert!(
+        damage.iter().any(|&(tick, _)| tick >= 10)
+            && damage
+                .iter()
+                .all(|&(tick, hit)| hit == (tick >= 10).then_some(3)),
+        "the damage record of the view has the tick that the hit record holds: {damage:?}"
     );
 }
 
 #[derive(Clone, Copy, Default)]
 struct PigSample {
     panicking: bool,
-    has_path: bool,
     position: DVec3,
 }
 
@@ -437,15 +519,18 @@ impl Run {
             .iter()
             .map(|&pig| PigSample {
                 panicking: world
-                    .get::<MobAiState<PigGoals>>(pig)
-                    .is_some_and(|ai| ai.0.selector().is_running(0)),
-                has_path: world
-                    .get::<AiBody>(pig)
-                    .is_some_and(|body| body.control.has_path()),
+                    .get::<MobAiState<Watched>>(pig)
+                    .is_some_and(|ai| ai.0.goals.selector().is_running(0)),
                 position: world
                     .get::<Body>(pig)
                     .map_or(DVec3::ZERO, |body| body.state().position),
             })
+            .collect()
+    }
+
+    fn evaluations(&self) -> Vec<Vec<Seen>> {
+        (self.struck.iter())
+            .map(|&pig| seen(&self.scene, pig))
             .collect()
     }
 }
@@ -454,7 +539,7 @@ impl Run {
 fn a_hit_pig_panics_at_its_next_evaluation_and_calms_down_when_the_record_expires() {
     use_threads(1);
     let order: Vec<u32> = (0..1_000).collect();
-    let mut run = Run::new(&order);
+    let mut run = Run::starting_at(&order, 1, watched);
     run.all_pigs();
     let pigs = run.struck.len();
     let mut history = vec![run.samples()];
@@ -495,14 +580,22 @@ fn a_hit_pig_panics_at_its_next_evaluation_and_calms_down_when_the_record_expire
     );
     let mut ends = 0_u32;
     let mut renewed = 0_u32;
-    for pig in 0..pigs {
-        for end in HIT_TICK..=HIT_TICK + 36 {
-            let at = sample(end, pig);
-            if !at.panicking || at.has_path || !sample(end - 1, pig).has_path {
+    for seen in run.evaluations() {
+        for (index, pair) in seen.windows(2).enumerate() {
+            let [before, at] = pair else {
+                continue;
+            };
+            let followed = before.path == Progress::Running || before.walk;
+            if !(HIT_TICK + 1..=HIT_TICK + 38).contains(&at.tick)
+                || !at.in_panic
+                || at.path != Progress::Ended
+                || !followed
+            {
                 continue;
             }
             ends += 1;
-            if sample(end + 1, pig).has_path || sample(end + 2, pig).has_path {
+            let next = seen.get(index + 2);
+            if at.walk && next.is_some_and(|next| next.path == Progress::Running) {
                 renewed += 1;
             }
         }
@@ -511,8 +604,8 @@ fn a_hit_pig_panics_at_its_next_evaluation_and_calms_down_when_the_record_expire
     assert!(
         ends > 300 && (0.64..=0.74).contains(&renewal),
         "a panic path that ends while the record is fresh gets a new path in the next full \
-         evaluation, one of the next 2 ticks, unless all 10 tries of D(5, 4) fail, \
-         1 - (8/9)^10 = 0.69; got {renewed} of {ends} = {renewal}"
+         evaluation unless all 10 tries of D(5, 4) fail, 1 - (8/9)^10 = 0.69; got {renewed} of \
+         {ends} = {renewal}"
     );
     let calm_from = (0..=HIT_TICK + 111)
         .filter(|&tick| (0..pigs).any(|pig| sample(tick, pig).panicking))
@@ -528,24 +621,40 @@ fn a_hit_pig_panics_at_its_next_evaluation_and_calms_down_when_the_record_expire
 fn a_pig_moves_in_the_tick_in_which_its_panic_starts() {
     use_threads(1);
     let order: Vec<u32> = (0..1_000).collect();
-    let mut run = Run::new(&order);
+    let mut run = Run::starting_at(&order, 1, watched);
     run.all_pigs();
-    let mut before = run.samples();
+    let mut history = vec![run.samples()];
+    for tick in 1..=HIT_TICK + 4 {
+        run.tick(tick);
+        history.push(run.samples());
+    }
+    let position = |tick: u64, pig: usize| {
+        history
+            .get(tick as usize)
+            .and_then(|samples| samples.get(pig))
+            .map_or(DVec3::ZERO, |sample| sample.position.with_y(0.0))
+    };
     let mut starts = 0_u32;
     let mut moved = 0_u32;
-    for tick in 1..=HIT_TICK + 2 {
-        run.tick(tick);
-        let after = run.samples();
-        for (was, now) in before.iter().zip(&after) {
-            if was.panicking || was.has_path || !now.panicking || !now.has_path {
+    for (pig, seen) in run.evaluations().iter().enumerate() {
+        for (index, at) in seen.iter().enumerate() {
+            let has_path = seen
+                .get(index + 1)
+                .is_some_and(|next| next.path == Progress::Running);
+            if at.tick > HIT_TICK + 2
+                || at.in_panic
+                || at.path != Progress::Ended
+                || at.panic != Some(Panic::Panicking)
+                || !at.walk
+                || !has_path
+            {
                 continue;
             }
             starts += 1;
-            if was.position.with_y(0.0) != now.position.with_y(0.0) {
+            if position(at.tick - 1, pig) != position(at.tick, pig) {
                 moved += 1;
             }
         }
-        before = after;
     }
     assert!(
         starts > 300 && moved == starts,

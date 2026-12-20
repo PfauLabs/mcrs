@@ -41,7 +41,7 @@ fn mobs() -> Vec<Mob> {
                 0.0,
                 f64::from(index / 250) * 4.0 + 0.5,
             );
-            let mut control = MobControl::new(PIG_LOOK);
+            let mut control = MobControl::default();
             let intents = match index % 3 {
                 0 => Intents {
                     path: Some(PathIntent::Walk {
@@ -95,7 +95,7 @@ fn tick(mobs: &mut [Mob], outputs: &mut Vec<ControlOutput>, ends: &mut Vec<DVec3
     outputs.clear();
     outputs.extend(
         mobs.iter_mut()
-            .map(|mob| mob.control.before_travel(&mob.input)),
+            .map(|mob| mob.control.before_travel(&mob.input, &PIG_LOOK)),
     );
     let mut timed = start.elapsed();
     ends.clear();

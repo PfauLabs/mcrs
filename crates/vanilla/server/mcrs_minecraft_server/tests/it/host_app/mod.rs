@@ -96,6 +96,7 @@ pub fn make_host_app() -> App {
     app.init_resource::<DimSpawnQueue>();
     app.init_resource::<DimDespawnQueue>();
     app.insert_resource(LevelEntropy(0));
+    app.insert_resource(mcrs_minecraft_random::WorldSeed(0));
     crate::support::insert_registries(&mut app);
 
     app

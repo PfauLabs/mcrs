@@ -13,7 +13,8 @@ use mcrs_minecraft_engine_entity_motion::NoGravity;
 use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_entity_motion::Rest;
 use mcrs_minecraft_engine_entity_motion::Travel;
-use mcrs_minecraft_engine_mob_ai::AiBody;
+use mcrs_minecraft_engine_mob_ai::MobAiState;
+use mcrs_minecraft_engine_physics_fixtures::StillAi;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -282,7 +283,7 @@ fn the_at_rest_scene_with_input_ends_on_the_golden_state_at_8_threads() {
 
 fn thinking(mut scene: TestScene) -> TestScene {
     let world = scene.app.world_mut();
-    let minds = world.query::<&AiBody>().iter(world).count();
+    let minds = world.query::<&MobAiState<StillAi>>().iter(world).count();
     let bodies = world.query::<&Body>().iter(world).count();
     assert_eq!(minds, bodies, "the AI thinks for each mob of the scene");
     scene

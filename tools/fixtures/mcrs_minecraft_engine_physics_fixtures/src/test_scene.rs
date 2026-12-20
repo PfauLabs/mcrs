@@ -520,7 +520,8 @@ impl TestScene {
     fn add_still_ai(&mut self) {
         self.app
             .add_plugins(MobAiPlugin::new(still_ai, PANIC_CAUSES))
-            .insert_resource(AiDriver::new(WorldSeed(0), still_ai))
+            .insert_resource(AiDriver::new(still_ai))
+            .insert_resource(WorldSeed(0))
             .insert_resource(GameTime(0))
             .add_systems(
                 FixedUpdate,

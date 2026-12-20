@@ -27,9 +27,10 @@ use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_mob::Spawned;
-use mcrs_minecraft_engine_mob_ai::AiBody;
+use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
+use mcrs_minecraft_engine_physics_fixtures::StillAi;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_tick::PaceEdit;
 use mcrs_minecraft_engine_tick::TickPace;
@@ -123,7 +124,7 @@ fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
         let mut scene = TestScene::at_rest_with_input(1, 1, 3);
         let world = scene.app.world_mut();
         let mob = world
-            .query_filtered::<Entity, With<AiBody>>()
+            .query_filtered::<Entity, With<MobAiState<StillAi>>>()
             .single(world)
             .expect("the scene has one mob with an AI");
         world.entity_mut(mob).insert(Steering {
@@ -132,11 +133,7 @@ fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
         });
         match case {
             DecayCase::NoAi => {
-                let mut entity = world.entity_mut(mob);
-                entity.remove::<AiBody>();
-                if let Some(mut mob) = entity.get_mut::<Mob>() {
-                    mob.looks.no_ai = true;
-                }
+                world.entity_mut(mob).remove::<MobAiState<StillAi>>();
             }
             DecayCase::Frozen => {
                 let mut pace = TickPace::new(20);

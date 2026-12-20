@@ -24,7 +24,7 @@ struct Walker {
 impl Walker {
     fn new(position: DVec3) -> Self {
         Self {
-            control: MobControl::new(PIG_LOOK),
+            control: MobControl::default(),
             input: super::fixture::input(position),
             gait: GaitState::default(),
             moves: true,
@@ -36,7 +36,7 @@ impl Walker {
     }
 
     fn tick(&mut self) -> ControlOutput {
-        let output = self.control.before_travel(&self.input);
+        let output = self.control.before_travel(&self.input, &PIG_LOOK);
         let input = &mut self.input;
         let mut rotations = input.rotations;
         rotations.yaw = output.yaw.unwrap_or(rotations.yaw);

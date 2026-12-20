@@ -10,7 +10,7 @@ static STILL_RULES: AiRules = AiRules {
     idle_reset_range: 0.0,
 };
 
-pub(crate) struct StillAi;
+pub struct StillAi;
 
 impl MobAi for StillAi {
     fn rules(&self) -> &'static AiRules {
