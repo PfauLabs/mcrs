@@ -24,7 +24,6 @@ use mcrs_minecraft_protocol_translation_core::Domain;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::Frame;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
-use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Registry;
 use mcrs_minecraft_protocol_translation_core::Remap;
@@ -105,13 +104,7 @@ pub(crate) fn up(
 }
 
 fn whole_stack(bytes: &[u8]) -> Result<(), TranslateError> {
-    let mut rest = bytes;
-    scan_wire(&SHAPES_776, &mut rest, &mut |_, _| {}, &mut |_| {}).map_err(TranslateError::from)?;
-    if rest.is_empty() {
-        Ok(())
-    } else {
-        Err(TranslateError::Malformed(Malformed::Stack))
-    }
+    mcrs_minecraft_protocol_translation_rules::whole_stack(&SHAPES_776, bytes)
 }
 
 fn required_down(

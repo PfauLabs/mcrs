@@ -11,9 +11,7 @@ use mcrs_minecraft_item_shape::{
 use mcrs_minecraft_item_stack_wire::{STACK_COMPONENTS_LEVEL, scan_wire};
 use mcrs_minecraft_item_table::DEFAULT_PATCHES_771;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v772::play_serverbound as newer_serverbound;
-use mcrs_minecraft_protocol_translation_core::{
-    Direction, Editor, Frame, Malformed, Part, TranslateError,
-};
+use mcrs_minecraft_protocol_translation_core::{Direction, Editor, Frame, Part, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, CreativeTarget, Ctx, Handled, StackForm, StackRules, StackSplice, Stacks,
@@ -81,13 +79,7 @@ pub(crate) fn up(
 }
 
 fn whole_stack(bytes: &[u8]) -> Result<(), TranslateError> {
-    let mut rest = bytes;
-    scan_wire(&SHAPES_772, &mut rest, &mut |_, _| {}, &mut |_| {}).map_err(TranslateError::from)?;
-    if rest.is_empty() {
-        Ok(())
-    } else {
-        Err(TranslateError::Malformed(Malformed::Stack))
-    }
+    mcrs_minecraft_protocol_translation_rules::whole_stack(&SHAPES_772, bytes)
 }
 
 fn required_down(

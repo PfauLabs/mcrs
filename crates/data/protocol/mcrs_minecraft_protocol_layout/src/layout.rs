@@ -248,7 +248,6 @@ pub struct PacketTable {
 pub struct Layouts {
     pub protocol: i32,
     pub base: Option<&'static Layouts>,
-    pub names: [&'static [PacketNames]; 2],
     pub stacks: ShapeTable<'static>,
     pub tables: &'static [PacketTable],
     pub index: PacketIndex,

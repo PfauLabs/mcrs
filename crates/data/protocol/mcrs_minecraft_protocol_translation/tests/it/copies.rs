@@ -120,7 +120,7 @@ impl Copies {
     }
 
     fn sent_key(&self, protocol: i32, registry: &str, key: &str) -> i32 {
-        let data = protocol_ids(protocol).unwrap().registry_data;
+        let data = registry_data_id(protocol);
         self.received
             .iter()
             .filter(|(id, _)| *id == data)
@@ -138,18 +138,13 @@ impl Copies {
     }
 }
 
-struct ProtocolIds {
-    registry_data: i32,
-}
-
-fn protocol_ids(protocol: i32) -> Option<ProtocolIds> {
-    let registry_data = match protocol {
+fn registry_data_id(protocol: i32) -> i32 {
+    match protocol {
         PROTOCOL_26_1 => clientbound_v775::configuration_clientbound::REGISTRY_DATA,
         PROTOCOL_1_21_11 => clientbound_v774::configuration_clientbound::REGISTRY_DATA,
         PROTOCOL_1_21_9 => clientbound_v773::configuration_clientbound::REGISTRY_DATA,
-        _ => return None,
-    };
-    Some(ProtocolIds { registry_data })
+        other => panic!("no registry data id for protocol {other}"),
+    }
 }
 
 fn owned(packet: &[u8]) -> Packet {

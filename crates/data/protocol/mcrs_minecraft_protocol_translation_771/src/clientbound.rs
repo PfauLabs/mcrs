@@ -3,10 +3,10 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as t
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::DownWalk;
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, Handled, Stacks, award_stats_merged, map_sound,
+    Ctx, Handled, Stacks, award_stats_merged, map_level_particles, map_particle, map_sound,
 };
 
-use crate::particle;
+use crate::stack;
 
 pub(crate) fn explode(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
     let DownWalk {
@@ -27,7 +27,7 @@ fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), Tran
     if *e.read::<u8>()?.value() != 0 {
         e.bytes(head::KNOCKBACK_BYTES)?;
     }
-    particle::particle(stacks, e)?;
+    map_particle(stacks, e, stack::down)?;
     map_sound(e, &down.sound_event)?;
     if !e.rest().is_empty() {
         return Err(MALFORMED);
@@ -45,7 +45,15 @@ pub(crate) fn level_particles(
         out,
         ..
     } = c.down_walk();
-    particle::level_particles(&mut stacks, edits, frame.body, out).map(|()| Handled::Done)
+    map_level_particles(
+        &mut stacks,
+        edits,
+        target::LEVEL_PARTICLES,
+        frame.body,
+        out,
+        |stacks, e| map_particle(stacks, e, stack::down),
+    )
+    .map(|()| Handled::Done)
 }
 
 pub(crate) fn award_stats(

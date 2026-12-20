@@ -12,6 +12,7 @@ use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
+use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_item_table::DefaultHistory;
 use mcrs_minecraft_item_table::DefaultPatch;
 use mcrs_minecraft_item_table::DefaultPatches;
@@ -20,6 +21,7 @@ use mcrs_minecraft_nbt::split_wire_below;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::configuration::Entry;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
@@ -29,6 +31,7 @@ use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Remaps;
+use mcrs_minecraft_protocol_translation_core::SessionState;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::entry;
 
@@ -234,6 +237,49 @@ impl<'s> Stacks<'s> {
 pub enum StackForm {
     Stack,
     Template,
+}
+
+pub fn record_holders(
+    session: &mut SessionState,
+    defaults: &DefaultPatches,
+    registry: &str,
+    entries: &[Entry<'_>],
+) {
+    for row in defaults.rows {
+        let DefaultValue::Holder {
+            registry: name,
+            key,
+        } = row.value
+        else {
+            continue;
+        };
+        if name != registry {
+            continue;
+        }
+        let holder_ids = &mut session.writer_facts.edit().holder_ids;
+        holder_ids.retain(|holder| holder.registry != name || holder.key != key);
+        let id = entries
+            .iter()
+            .position(|entry| entry.id == key)
+            .and_then(|at| u32::try_from(at).ok());
+        if let Some(id) = id {
+            holder_ids.push(HolderId {
+                registry: name.into(),
+                key: key.into(),
+                id,
+            });
+        }
+    }
+}
+
+pub fn whole_stack(shapes: &ShapeTable<'_>, bytes: &[u8]) -> Result<(), TranslateError> {
+    let mut rest = bytes;
+    scan_wire(shapes, &mut rest, &mut |_, _| {}, &mut |_| {}).map_err(TranslateError::from)?;
+    if rest.is_empty() {
+        Ok(())
+    } else {
+        Err(TranslateError::Malformed(Malformed::Stack))
+    }
 }
 
 pub fn splice_required(

@@ -143,13 +143,7 @@ pub fn up(
 }
 
 fn whole_stack(bytes: &[u8]) -> Result<(), TranslateError> {
-    let mut rest = bytes;
-    scan_wire(&SHAPES_775, &mut rest, &mut |_, _| {}, &mut |_| {}).map_err(TranslateError::from)?;
-    if rest.is_empty() {
-        Ok(())
-    } else {
-        Err(TranslateError::Malformed(Malformed::Stack))
-    }
+    mcrs_minecraft_protocol_translation_rules::whole_stack(&SHAPES_775, bytes)
 }
 
 fn required_down(

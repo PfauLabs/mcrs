@@ -516,6 +516,11 @@ pub fn same_key(known: &str, key: &str) -> bool {
     known.strip_prefix(NAMESPACE).unwrap_or(known) == key.strip_prefix(NAMESPACE).unwrap_or(key)
 }
 
+pub fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {
+    let named = |keys: &[&str]| keys.iter().any(|known| same_key(known, key));
+    named(newer) && !named(older)
+}
+
 pub fn substitute_key(table: &[KeySubstitute], key: &mut String) {
     if let Some(row) = KeySubstitute::rows(table, key).first() {
         *key = row.substitute.to_string();

@@ -116,13 +116,7 @@ pub fn up(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), Tr
 }
 
 fn whole_stack(bytes: &[u8]) -> Result<(), TranslateError> {
-    let mut rest = bytes;
-    scan_wire(&SHAPES_773, &mut rest, &mut |_, _| {}, &mut |_| {}).map_err(TranslateError::from)?;
-    if rest.is_empty() {
-        Ok(())
-    } else {
-        Err(malformed())
-    }
+    mcrs_minecraft_protocol_translation_rules::whole_stack(&SHAPES_773, bytes)
 }
 
 fn malformed() -> TranslateError {

@@ -8,11 +8,11 @@ use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
     HoverItem, Hovers, KeySubstitute, ObjectContent, apply_block_rules, child_mut, direct_sound,
 };
-use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_sound};
+use mcrs_minecraft_protocol_translation_rules::{same_key, source_only, source_only_sound};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
 use mcrs_minecraft_environment_key::environment_attribute_keys::{
-    ENVIRONMENT_ATTRIBUTE_776, ENVIRONMENT_ATTRIBUTE_777, EnvironmentAttribute,
+    ENVIRONMENT_ATTRIBUTE_776, ENVIRONMENT_ATTRIBUTE_777,
 };
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_776, DATA_COMPONENT_TYPE_777,
@@ -389,12 +389,17 @@ fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
 }
 
 fn source_only_component(key: &str) -> bool {
-    let named = |known: &[&str]| known.iter().any(|known| same_key(known, key));
-    named(DATA_COMPONENT_TYPE_777.names()) && !named(DATA_COMPONENT_TYPE_776.names())
+    source_only(
+        DATA_COMPONENT_TYPE_777.names(),
+        DATA_COMPONENT_TYPE_776.names(),
+        key,
+    )
 }
 
 fn source_only_attribute(name: &str) -> bool {
-    EnvironmentAttribute::read(name).is_some_and(|key| {
-        ENVIRONMENT_ATTRIBUTE_777.id(key).is_some() && ENVIRONMENT_ATTRIBUTE_776.id(key).is_none()
-    })
+    source_only(
+        ENVIRONMENT_ATTRIBUTE_777.names(),
+        ENVIRONMENT_ATTRIBUTE_776.names(),
+        name,
+    )
 }

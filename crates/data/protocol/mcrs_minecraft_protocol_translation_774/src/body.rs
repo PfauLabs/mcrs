@@ -9,15 +9,16 @@ use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
     HoverItem, Hovers, ObjectContent, apply_block_rules, child_mut, direct_sound,
 };
-use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_sound, substitute_key};
+use mcrs_minecraft_protocol_translation_rules::{
+    same_key, source_only, source_only_sound, substitute_key,
+};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
 use mcrs_minecraft_environment_key::environment_attribute_keys::{
-    ENVIRONMENT_ATTRIBUTE_774, ENVIRONMENT_ATTRIBUTE_775, EnvironmentAttribute,
+    ENVIRONMENT_ATTRIBUTE_774, ENVIRONMENT_ATTRIBUTE_775,
 };
 use mcrs_minecraft_game_registries::test_environment_definition_type_keys::{
     TEST_ENVIRONMENT_DEFINITION_TYPE_774, TEST_ENVIRONMENT_DEFINITION_TYPE_775,
-    TestEnvironmentDefinitionType,
 };
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::{
     DATA_COMPONENT_PREDICATE_TYPE_774, DATA_COMPONENT_PREDICATE_TYPE_775,
@@ -368,20 +369,18 @@ fn source_only_predicate(key: &str) -> bool {
     )
 }
 
-fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {
-    let named = |keys: &[&str]| keys.iter().any(|known| same_key(known, key));
-    named(newer) && !named(older)
-}
-
 fn source_only_attribute(name: &str) -> bool {
-    EnvironmentAttribute::read(name).is_some_and(|key| {
-        ENVIRONMENT_ATTRIBUTE_775.id(key).is_some() && ENVIRONMENT_ATTRIBUTE_774.id(key).is_none()
-    })
+    source_only(
+        ENVIRONMENT_ATTRIBUTE_775.names(),
+        ENVIRONMENT_ATTRIBUTE_774.names(),
+        name,
+    )
 }
 
 fn source_only_test_environment(name: &str) -> bool {
-    TestEnvironmentDefinitionType::read(name).is_some_and(|key| {
-        TEST_ENVIRONMENT_DEFINITION_TYPE_775.id(key).is_some()
-            && TEST_ENVIRONMENT_DEFINITION_TYPE_774.id(key).is_none()
-    })
+    source_only(
+        TEST_ENVIRONMENT_DEFINITION_TYPE_775.names(),
+        TEST_ENVIRONMENT_DEFINITION_TYPE_774.names(),
+        name,
+    )
 }

@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
     HoverItem, Hovers, ObjectContent, apply_block_rules, child_mut, direct_sound,
 };
-use mcrs_minecraft_protocol_translation_rules::{source_only_sound, substitute_key};
+use mcrs_minecraft_protocol_translation_rules::{source_only, source_only_sound, substitute_key};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
 use mcrs_minecraft_attribute_key::attribute_keys::{ATTRIBUTE_775, ATTRIBUTE_776};
@@ -225,16 +225,6 @@ fn source_only_attribute(modifier: &NbtTag) -> bool {
     matches!(modifier, NbtTag::Compound(modifier) if modifier.get_string(TYPE).is_some_and(|kind| {
         source_only(ATTRIBUTE_776.names(), ATTRIBUTE_775.names(), kind)
     }))
-}
-
-fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {
-    let named = |keys: &[&str]| {
-        keys.iter().any(|known| {
-            known.strip_prefix(NAMESPACE).unwrap_or(known)
-                == key.strip_prefix(NAMESPACE).unwrap_or(key)
-        })
-    };
-    named(newer) && !named(older)
 }
 
 fn part_index(key: &str) -> Option<usize> {

@@ -5,7 +5,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_773;
 use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, child_mut};
-use mcrs_minecraft_protocol_translation_rules::{Nested, same_key, substitute_key};
+use mcrs_minecraft_protocol_translation_rules::{Nested, same_key, source_only, substitute_key};
 
 use crate::data::KEY_SUBSTITUTES;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DATA_COMPONENT_PREDICATE_TYPE_773;
@@ -104,8 +104,11 @@ pub(crate) fn predicates_down(predicates: &mut NbtCompound) -> u64 {
 }
 
 fn source_only_component(key: &str) -> bool {
-    let named = |keys: &[&str]| keys.iter().any(|known| same_key(known, key));
-    named(DATA_COMPONENT_TYPE_774.names()) && !named(DATA_COMPONENT_TYPE_773.names())
+    source_only(
+        DATA_COMPONENT_TYPE_774.names(),
+        DATA_COMPONENT_TYPE_773.names(),
+        key,
+    )
 }
 
 pub(crate) fn substitute_atlas(atlas: &mut String) {

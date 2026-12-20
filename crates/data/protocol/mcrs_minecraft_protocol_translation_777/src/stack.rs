@@ -25,7 +25,6 @@ use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol_translation_core::Direction;
 
 use mcrs_minecraft_protocol_translation_core::Editor;
-use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::AdvancementPosition;
@@ -109,13 +108,7 @@ fn walk(
 }
 
 fn whole_stack(bytes: &[u8]) -> Result<(), TranslateError> {
-    let mut rest = bytes;
-    scan_wire(&SHAPES, &mut rest, &mut |_, _| {}, &mut |_| {}).map_err(TranslateError::from)?;
-    if rest.is_empty() {
-        Ok(())
-    } else {
-        Err(TranslateError::Malformed(Malformed::Stack))
-    }
+    mcrs_minecraft_protocol_translation_rules::whole_stack(&SHAPES, bytes)
 }
 
 const fn shapes(hop: Direction) -> &'static ShapeTable<'static> {

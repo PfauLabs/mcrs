@@ -1,24 +1,20 @@
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol_translation_rules::source_only;
 
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::{
     ENCHANTMENT_EFFECT_COMPONENT_TYPE_773, ENCHANTMENT_EFFECT_COMPONENT_TYPE_774,
-    EnchantmentEffectComponentType,
 };
 use mcrs_minecraft_enchantment_key::enchantment_entity_effect_type_keys::{
     ENCHANTMENT_ENTITY_EFFECT_TYPE_773, ENCHANTMENT_ENTITY_EFFECT_TYPE_774,
-    EnchantmentEntityEffectType,
 };
 use mcrs_minecraft_enchantment_key::enchantment_level_based_value_type_keys::{
     ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_773, ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_774,
-    EnchantmentLevelBasedValueType,
 };
 use mcrs_minecraft_enchantment_key::enchantment_location_based_effect_type_keys::{
     ENCHANTMENT_LOCATION_BASED_EFFECT_TYPE_773, ENCHANTMENT_LOCATION_BASED_EFFECT_TYPE_774,
-    EnchantmentLocationBasedEffectType,
 };
 use mcrs_minecraft_enchantment_key::enchantment_value_effect_type_keys::{
     ENCHANTMENT_VALUE_EFFECT_TYPE_773, ENCHANTMENT_VALUE_EFFECT_TYPE_774,
-    EnchantmentValueEffectType,
 };
 
 const EFFECTS: &str = "effects";
@@ -71,24 +67,29 @@ fn has_source_only(tag: &NbtTag) -> bool {
 }
 
 fn source_only_component(name: &str) -> bool {
-    EnchantmentEffectComponentType::read(name).is_some_and(|key| {
-        ENCHANTMENT_EFFECT_COMPONENT_TYPE_774.id(key).is_some()
-            && ENCHANTMENT_EFFECT_COMPONENT_TYPE_773.id(key).is_none()
-    })
+    source_only(
+        ENCHANTMENT_EFFECT_COMPONENT_TYPE_774.names(),
+        ENCHANTMENT_EFFECT_COMPONENT_TYPE_773.names(),
+        name,
+    )
 }
 
 fn source_only_type(name: &str) -> bool {
-    EnchantmentEntityEffectType::read(name).is_some_and(|key| {
-        ENCHANTMENT_ENTITY_EFFECT_TYPE_774.id(key).is_some()
-            && ENCHANTMENT_ENTITY_EFFECT_TYPE_773.id(key).is_none()
-    }) || EnchantmentLocationBasedEffectType::read(name).is_some_and(|key| {
-        ENCHANTMENT_LOCATION_BASED_EFFECT_TYPE_774.id(key).is_some()
-            && ENCHANTMENT_LOCATION_BASED_EFFECT_TYPE_773.id(key).is_none()
-    }) || EnchantmentLevelBasedValueType::read(name).is_some_and(|key| {
-        ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_774.id(key).is_some()
-            && ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_773.id(key).is_none()
-    }) || EnchantmentValueEffectType::read(name).is_some_and(|key| {
-        ENCHANTMENT_VALUE_EFFECT_TYPE_774.id(key).is_some()
-            && ENCHANTMENT_VALUE_EFFECT_TYPE_773.id(key).is_none()
-    })
+    source_only(
+        ENCHANTMENT_ENTITY_EFFECT_TYPE_774.names(),
+        ENCHANTMENT_ENTITY_EFFECT_TYPE_773.names(),
+        name,
+    ) || source_only(
+        ENCHANTMENT_LOCATION_BASED_EFFECT_TYPE_774.names(),
+        ENCHANTMENT_LOCATION_BASED_EFFECT_TYPE_773.names(),
+        name,
+    ) || source_only(
+        ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_774.names(),
+        ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_773.names(),
+        name,
+    ) || source_only(
+        ENCHANTMENT_VALUE_EFFECT_TYPE_774.names(),
+        ENCHANTMENT_VALUE_EFFECT_TYPE_773.names(),
+        name,
+    )
 }

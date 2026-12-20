@@ -225,10 +225,8 @@ fn end_level_records(
         if out.is_empty() {
             continue;
         }
-        let rest = route.get(index + 1..).ok_or(TranslateError::Internal)?;
-        let rest_hops = hops.get(index + 1..).ok_or(TranslateError::Internal)?;
         let ran = run(
-            rest.iter().zip(rest_hops),
+            route.iter().zip(hops).skip(index + 1),
             session,
             Pass::SessionDown,
             Phase::Game,
@@ -340,26 +338,19 @@ fn chain(
     let hops = core::mem::take(&mut session.shared.hops);
     let mut buffers = core::mem::take(&mut session.shared.chain);
     let steps = route.iter().zip(&hops);
+    let start = Ran::Frame(frame.id);
     let ran = if pass == Pass::Up {
         run(
             steps.rev(),
             session,
             pass,
             phase,
-            Ran::Frame(frame.id),
+            start,
             frame.body,
             &mut buffers,
         )
     } else {
-        run(
-            steps,
-            session,
-            pass,
-            phase,
-            Ran::Frame(frame.id),
-            frame.body,
-            &mut buffers,
-        )
+        run(steps, session, pass, phase, start, frame.body, &mut buffers)
     };
     session.shared.hops = hops;
     session.shared.chain = buffers;

@@ -45,7 +45,6 @@ pub(crate) static LAYOUTS_775: Layouts = Layouts {
     level_particles_head: Some(46),
     particles: Some(&mcrs_minecraft_particle::PARTICLES_775),
     base: Some(&LAYOUTS_776),
-    names: NAMES,
     stacks: SHAPES_775,
     tables: TABLES,
     index: PacketIndex::new(&NAMES, &INDEX),

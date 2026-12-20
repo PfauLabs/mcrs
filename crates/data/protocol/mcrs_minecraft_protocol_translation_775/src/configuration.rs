@@ -3,21 +3,19 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
-use mcrs_minecraft_protocol::configuration::{Entry, RegistryTags, TagGroup};
+use mcrs_minecraft_protocol::configuration::{RegistryTags, TagGroup};
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_resource::rl;
 
-use mcrs_minecraft_protocol_translation_core::HolderId;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::{Domain, Frame, HopContext, Registry};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, Records, SessionState};
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, record_holders};
 use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
 
 use crate::body;
 use mcrs_minecraft_item_table::DEFAULT_PATCHES_775;
-use mcrs_minecraft_item_table::DefaultValue;
 
 const SULFUR_CUBE_ARCHETYPE: &str = "minecraft:sulfur_cube_archetype";
 const BLOCK: &str = "minecraft:block";
@@ -57,7 +55,7 @@ fn registry_data(
         return Ok(());
     }
     session.note_synced_registry(hop.older, &registry);
-    record_holders(session, &registry, &packet.entries);
+    record_holders(session, &DEFAULT_PATCHES_775, &registry, &packet.entries);
     for entry in &mut packet.entries {
         let data = entry.data.as_mut().ok_or(TranslateError::Unsupported)?;
         session.count_degraded(body::down(&registry, data.to_mut()));
@@ -67,34 +65,6 @@ fn registry_data(
         let here = e.here();
         e.insert(&here, &packet)
     })
-}
-
-fn record_holders(session: &mut SessionState, registry: &str, entries: &[Entry<'_>]) {
-    for row in DEFAULT_PATCHES_775.rows {
-        let DefaultValue::Holder {
-            registry: name,
-            key,
-        } = row.value
-        else {
-            continue;
-        };
-        if name != registry {
-            continue;
-        }
-        let holder_ids = &mut session.writer_facts.edit().holder_ids;
-        holder_ids.retain(|holder| holder.registry != name || holder.key != key);
-        let id = entries
-            .iter()
-            .position(|entry| entry.id == key)
-            .and_then(|at| u32::try_from(at).ok());
-        if let Some(id) = id {
-            holder_ids.push(HolderId {
-                registry: name.into(),
-                key: key.into(),
-                id,
-            });
-        }
-    }
 }
 
 fn tags(

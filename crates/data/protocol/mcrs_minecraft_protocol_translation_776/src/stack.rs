@@ -260,13 +260,7 @@ fn walk(
 }
 
 fn whole_stack(bytes: &[u8]) -> Result<(), TranslateError> {
-    let mut rest = bytes;
-    scan_wire(&SHAPES_777, &mut rest, &mut |_, _| {}, &mut |_| {}).map_err(TranslateError::from)?;
-    if rest.is_empty() {
-        Ok(())
-    } else {
-        Err(malformed())
-    }
+    mcrs_minecraft_protocol_translation_rules::whole_stack(&SHAPES_777, bytes)
 }
 
 const fn shapes(hop: Direction) -> &'static ShapeTable<'static> {

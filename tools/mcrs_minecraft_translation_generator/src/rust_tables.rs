@@ -489,29 +489,33 @@ fn default_value(
     old_type: &str,
     mapped: Option<String>,
 ) -> Result<String> {
-    let holder = rules.holder.get(old_type).map_or("", String::as_str);
+    let holder = rules
+        .holder
+        .get(old_type)
+        .filter(|holder| !holder.is_empty());
     let words = rules.words.get(old_type);
-    Ok(match mapped {
-        None => "DefaultValue::Remove".to_owned(),
-        Some(text) if rules.var_int.contains(old_type) => {
+    Ok(match (mapped, words, holder) {
+        (None, _, _) => "DefaultValue::Remove".to_owned(),
+        (Some(text), _, _) if rules.var_int.contains(old_type) => {
             let value: u32 = serde_json::from_str(&text)
                 .map_err(|_| invalid(format!("{key}: {old_type} is not a VarInt")))?;
             format!("DefaultValue::VarInt({value})")
         }
-        Some(text) if words.is_some() => {
+        (Some(text), Some(words), _) => {
             let word: String = serde_json::from_str(&text)
                 .map_err(|_| invalid(format!("{key}: {old_type} is not a word")))?;
             let at = words
-                .and_then(|words| words.iter().position(|known| *known == word))
+                .iter()
+                .position(|known| *known == word)
                 .ok_or_else(|| invalid(format!("{key}: {word} is not a word of {old_type}")))?;
             format!("DefaultValue::VarInt({at})")
         }
-        Some(text) if !holder.is_empty() => {
+        (Some(text), None, Some(holder)) => {
             let entry: String = serde_json::from_str(&text)
                 .map_err(|_| invalid(format!("{key}: the default of {old_type} is not a key")))?;
             format!("DefaultValue::Holder {{ registry: {holder:?}, key: {entry:?} }}")
         }
-        Some(_) => {
+        (Some(_), None, None) => {
             return Err(invalid(format!(
                 "{key}: the default of {old_type} has no wire encoding"
             )));
