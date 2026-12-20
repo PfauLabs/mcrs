@@ -13,9 +13,10 @@ use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_sound};
 
 use crate::data::SOURCE_ONLY_ATTRIBUTES;
 use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
-use crate::stack::DARKER_TRIM_ASSETS;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
+
+pub(crate) const DARKER_TRIM_ASSETS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];
 
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &KEY_SUBSTITUTES,

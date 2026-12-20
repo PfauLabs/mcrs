@@ -53,7 +53,6 @@ use mcrs_minecraft_protocol_translation_rules::splice_stack;
 pub(crate) const POTIONS: &[u8] = b"potions";
 const EFFECTS: &[u8] = b"effects";
 pub(crate) const MIN_USE_SECONDS: f32 = 0.05;
-pub(crate) const DARKER_TRIM_ASSETS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];
 
 pub(crate) fn component_down(remaps: &Remaps, source: u32) -> Option<u32> {
     if source == u32::from(newer::data_component_type::ATTACK_ANIMATION) {
@@ -199,8 +198,7 @@ pub(crate) const fn malformed() -> TranslateError {
     TranslateError::Malformed(Malformed::Stack)
 }
 
-pub(crate) const SHERD_SIDES: [&str; 4] = ["back", "left", "right", "front"];
-const POT_SIDES: usize = SHERD_SIDES.len();
+const POT_SIDES: usize = block_entity::SHERD_SIDES.len();
 const TRIM_PALETTE_PREFIX: &str = "minecraft:trim/";
 
 pub(crate) static RULES: StackRules = StackRules {
@@ -483,7 +481,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         let asset = path.rsplit_once('/').map_or(path, |(_, name)| name);
         let material = self.core.replace(at, input, &VarInt(0))?;
         self.insert_text(&material, &[asset])?;
-        if DARKER_TRIM_ASSETS.contains(&asset) {
+        if body::DARKER_TRIM_ASSETS.contains(&asset) {
             self.core.insert(&material, &VarInt(1))?;
             self.insert_text(&material, &["minecraft:", asset])?;
             self.insert_text(&material, &[asset, "_darker"])
