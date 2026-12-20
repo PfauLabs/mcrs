@@ -10410,6 +10410,7 @@ dependencies = [
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_translation_776",
  "mcrs_minecraft_protocol_translation_core",
+ "mcrs_minecraft_protocol_translation_rules",
  "serde_json",
 ]
 
@@ -10446,6 +10447,7 @@ dependencies = [
  "mcrs_minecraft_protocol_translation_776",
  "mcrs_minecraft_protocol_translation_777",
  "mcrs_minecraft_protocol_translation_core",
+ "mcrs_minecraft_protocol_translation_rules",
  "mcrs_test_alloc",
  "serde",
  "serde_json",
@@ -10588,7 +10590,6 @@ dependencies = [
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_layout",
- "mcrs_minecraft_random",
  "mcrs_test_alloc",
  "proptest",
  "serde",

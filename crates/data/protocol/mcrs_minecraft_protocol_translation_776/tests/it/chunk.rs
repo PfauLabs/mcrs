@@ -3,7 +3,9 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_translation_776::down;
+use mcrs_minecraft_protocol_translation_776::State;
+
+use crate::driver::hop_down;
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Frame, HopContext, Phase, Records, Remap, Schema, SessionState, Settings,
@@ -21,12 +23,13 @@ fn translate(id: i32, body: &[u8]) -> (i32, Vec<u8>) {
     let hop = HopContext::new(schema(777), schema(776)).unwrap();
     let mut state = SessionState::new(Settings::default(), schema(777), schema(776)).unwrap();
     let mut buf = Vec::new();
-    down(
+    hop_down(
         &hop,
         &mut state,
+        &mut State::default(),
         Phase::Game,
         Frame { id, body },
-        &mut Records { buf: &mut buf },
+        Records { buf: &mut buf },
     )
     .unwrap();
     let length = u32::from_be_bytes(buf[..4].try_into().unwrap()) as usize;

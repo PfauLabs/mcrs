@@ -9,14 +9,14 @@ use mcrs_minecraft_random::zoom::{FiddleCache, cell_corners};
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_protocol_translation_core::Remap;
-use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
-use mcrs_minecraft_protocol_translation_core::{
-    Dimensions, Editor, HopContext, Records, SessionState,
-};
+use mcrs_minecraft_protocol_translation_core::ids::v777;
+use mcrs_minecraft_protocol_translation_core::{Dimensions, Editor, Frame, SessionState};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{
-    SECTION_COUNTS_BYTES, SectionCounts, map_section_updates, map_sections_with,
+    Ctx, SECTION_COUNTS_BYTES, SectionCounts, map_section_updates, map_sections_with,
 };
+
+use crate::hop::State;
 
 const CELLS: usize = Blocks::ENTRY_COUNT;
 
@@ -26,14 +26,7 @@ const BLOCK_STATE_EVENTS: [i32; 3] = [2001, 2014, 3008];
 
 const LEVEL_EVENTS: [(i32, i32); 4] = [(1055, 1045), (1056, 1040), (1057, 1041), (1058, 1041)];
 
-pub(crate) fn configure(
-    dimensions: &mut Dimensions,
-    id: i32,
-    body: &[u8],
-) -> Result<(), TranslateError> {
-    if id != v778::configuration_clientbound::REGISTRY_DATA {
-        return Ok(());
-    }
+pub(crate) fn configure(dimensions: &mut Dimensions, body: &[u8]) -> Result<(), TranslateError> {
     dimensions.read_dimension_types(body)?;
     let mut name = body;
     let registry = <&str>::decode(&mut name).map_err(|_| MALFORMED)?;
@@ -45,107 +38,99 @@ pub(crate) fn configure(
     Ok(())
 }
 
-pub(crate) fn down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
+pub(crate) fn level_chunk_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
 ) -> Result<bool, TranslateError> {
-    let states = hop.down.block_state;
-    match id {
-        v778::play_clientbound::LOGIN => {
-            session.dimensions.enter_login(body)?;
-            Ok(false)
-        }
-        v778::play_clientbound::RESPAWN => {
-            session.dimensions.enter_respawn(body)?;
-            Ok(false)
-        }
-        v778::play_clientbound::LEVEL_CHUNK_WITH_LIGHT => {
-            let biomes = BiomeContext::of(session)?;
-            let (sections, cache) = (&mut session.scratch, &mut session.fiddles);
-            out.edit(
-                &mut session.edits,
-                v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
-                body,
-                |e| level_chunk(e, &states, biomes, sections, cache),
-            )?;
-            Ok(true)
-        }
-        v778::play_clientbound::CHUNKS_BIOMES => {
-            let biomes = BiomeContext::of(session)?;
-            let height = session
-                .dimensions
-                .level_height
-                .ok_or(TranslateError::Internal)?;
-            let sections = usize::try_from(height >> 4).map_err(|_| TranslateError::Internal)?;
-            let (containers, cache) = (&mut session.scratch, &mut session.fiddles);
-            out.edit(
-                &mut session.edits,
-                v777::play_clientbound::CHUNKS_BIOMES,
-                body,
-                |e| chunks_biomes(e, biomes, sections, containers, cache),
-            )?;
-            Ok(true)
-        }
-        v778::play_clientbound::BLOCK_UPDATE => {
-            out.edit(
-                &mut session.edits,
-                v777::play_clientbound::BLOCK_UPDATE,
-                body,
-                |e| {
-                    e.bytes(8)?;
-                    e.map_var_int(&states).map(drop)
-                },
-            )?;
-            Ok(true)
-        }
-        v778::play_clientbound::ADD_TRANSIENT_BLOCK => {
-            out.edit(
-                &mut session.edits,
-                v777::play_clientbound::ADD_TRANSIENT_BLOCK,
-                body,
-                |e| {
-                    e.bytes(8)?;
-                    e.map_var_int(&states).map(drop)
-                },
-            )?;
-            Ok(true)
-        }
-        v778::play_clientbound::SECTION_BLOCKS_UPDATE => {
-            out.edit(
-                &mut session.edits,
-                v777::play_clientbound::SECTION_BLOCKS_UPDATE,
-                body,
-                |e| map_section_updates(e, &states),
-            )?;
-            Ok(true)
-        }
-        v778::play_clientbound::BLOCK_EVENT => {
-            let blocks = hop.down.block;
-            out.edit(
-                &mut session.edits,
-                v777::play_clientbound::BLOCK_EVENT,
-                body,
-                |e| {
-                    e.bytes(10)?;
-                    e.map_var_int(&blocks).map(drop)
-                },
-            )?;
-            Ok(true)
-        }
-        v778::play_clientbound::LEVEL_EVENT => {
-            out.edit(
-                &mut session.edits,
-                v777::play_clientbound::LEVEL_EVENT,
-                body,
-                |e| level_event(e, &states),
-            )?;
-            Ok(true)
-        }
-        _ => Ok(false),
-    }
+    let states = c.hop.down.block_state;
+    let biomes = BiomeContext::of(c.session)?;
+    let (sections, cache) = (&mut c.session.scratch, &mut c.state.fiddles);
+    c.out.edit(
+        &mut c.session.edits,
+        v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+        frame.body,
+        |e| level_chunk(e, &states, biomes, sections, cache),
+    )?;
+    Ok(true)
+}
+
+pub(crate) fn chunks_biomes_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<bool, TranslateError> {
+    let biomes = BiomeContext::of(c.session)?;
+    let height = c
+        .session
+        .dimensions
+        .level_height
+        .ok_or(TranslateError::Internal)?;
+    let sections = usize::try_from(height >> 4).map_err(|_| TranslateError::Internal)?;
+    let (containers, cache) = (&mut c.session.scratch, &mut c.state.fiddles);
+    c.out.edit(
+        &mut c.session.edits,
+        v777::play_clientbound::CHUNKS_BIOMES,
+        frame.body,
+        |e| chunks_biomes(e, biomes, sections, containers, cache),
+    )?;
+    Ok(true)
+}
+
+pub(crate) fn block_update(
+    c: &mut Ctx<'_, State>,
+    target: i32,
+    body: &[u8],
+) -> Result<bool, TranslateError> {
+    let states = &c.hop.down.block_state;
+    c.out.edit(&mut c.session.edits, target, body, |e| {
+        e.bytes(8)?;
+        e.map_var_int(states).map(drop)
+    })?;
+    Ok(true)
+}
+
+pub(crate) fn section_blocks_update(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<bool, TranslateError> {
+    let states = &c.hop.down.block_state;
+    c.out.edit(
+        &mut c.session.edits,
+        v777::play_clientbound::SECTION_BLOCKS_UPDATE,
+        frame.body,
+        |e| map_section_updates(e, states),
+    )?;
+    Ok(true)
+}
+
+pub(crate) fn block_event(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<bool, TranslateError> {
+    let blocks = &c.hop.down.block;
+    c.out.edit(
+        &mut c.session.edits,
+        v777::play_clientbound::BLOCK_EVENT,
+        frame.body,
+        |e| {
+            e.bytes(10)?;
+            e.map_var_int(blocks).map(drop)
+        },
+    )?;
+    Ok(true)
+}
+
+pub(crate) fn level_event_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<bool, TranslateError> {
+    let states = &c.hop.down.block_state;
+    c.out.edit(
+        &mut c.session.edits,
+        v777::play_clientbound::LEVEL_EVENT,
+        frame.body,
+        |e| level_event(e, states),
+    )?;
+    Ok(true)
 }
 
 #[derive(Clone, Copy)]

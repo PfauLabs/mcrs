@@ -5,10 +5,11 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol_layout::{
     FlagWidth, LAYOUTS_778, Layout, LayoutError, Layouts, Walker, When,
 };
-use mcrs_minecraft_protocol_translation_776::{down, session_down, session_scope};
+use mcrs_minecraft_protocol_translation_776::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
+use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
 
 use crate::items::{MAGIC, be, capture, read_json, var_int};
 
@@ -164,6 +165,7 @@ fn every_stack_carrying_packet_of_a_26_3_session_decodes_by_the_26_2_layout() {
         Schema::of(776).unwrap(),
     )
     .unwrap();
+    let mut hop_state = State::default();
     let source_names = read_json(777, "packets.json");
     let target_names = read_json(776, "packets.json");
     let bytes = capture(777);
@@ -187,23 +189,13 @@ fn every_stack_carrying_packet_of_a_26_3_session_decodes_by_the_26_2_layout() {
         }
         let mut buf = Vec::new();
         let frame = Frame { id, body: packet };
-        let result = if session_scope(Phase::Game, id) {
-            session_down(
-                &hop,
-                &mut state,
-                Phase::Game,
-                frame,
-                &mut Records { buf: &mut buf },
-            )
-        } else {
-            down(
-                &hop,
-                &mut state,
-                Phase::Game,
-                frame,
-                &mut Records { buf: &mut buf },
-            )
+        let ctx = &mut Ctx {
+            hop: &hop,
+            session: &mut state,
+            state: &mut hop_state,
+            out: Records { buf: &mut buf },
         };
+        let result = rules::down(&HOP, ctx, Phase::Game, frame);
         assert!(matches!(result, Ok(Translated::Written)), "{name}");
         assert_eq!(state.counters.dropped, 0, "{name}");
         let written = records(&buf);

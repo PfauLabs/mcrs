@@ -5,10 +5,10 @@ use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_translation::{Hop, down, session_down, up};
+use mcrs_minecraft_protocol_translation::{Hop, Session, down, session_down, up};
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v778};
 use mcrs_minecraft_protocol_translation_core::{
-    Counters, Malformed, Phase, SessionState, Settings, TranslateError,
+    Counters, Malformed, Phase, Settings, TranslateError,
 };
 
 const MAGIC: &[u8] = b"MCRSCAP\x01";
@@ -118,7 +118,7 @@ fn replay() -> Replay {
             }
         }
     }
-    let (queued, written) = (queue.counters, writer.counters);
+    let (queued, written) = (queue.shared.counters, writer.shared.counters);
     result.counters = Counters {
         dropped: queued.dropped + written.dropped,
         degraded: queued.degraded + written.degraded,
@@ -130,10 +130,10 @@ fn replay() -> Replay {
 
 fn select_known_packs(
     route: &[mcrs_minecraft_protocol_translation::HopRules],
-    queue: &mut SessionState,
+    queue: &mut Session,
     body: &[u8],
 ) -> usize {
-    assert_eq!(queue.phase, Phase::Configuration);
+    assert_eq!(queue.shared.phase, Phase::Configuration);
     let frame = PacketFrame {
         id: v776::configuration_serverbound::SELECT_KNOWN_PACKS,
         body: Bytes::copy_from_slice(body),
@@ -160,7 +160,7 @@ fn string(text: &str) -> Vec<u8> {
     .concat()
 }
 
-fn configuration_session() -> SessionState {
+fn configuration_session() -> Session {
     let route = Hop::V776.route();
     let mut queue = Hop::V776.session(Settings::default()).unwrap();
     let login_finished = [vec![v778::login_clientbound::LOGIN_FINISHED as u8]].concat();

@@ -44,12 +44,14 @@ fn newer_configuration() -> Packets {
     let data = std::fs::read(path).unwrap();
     let mut rest = data.strip_prefix(b"MCRSCAP\x01").unwrap();
     let hop = HopContext::new(Schema::of(775).unwrap(), Schema::of(774).unwrap()).unwrap();
-    let mut state = SessionState::new(
-        Settings::default(),
-        Schema::of(775).unwrap(),
-        Schema::of(774).unwrap(),
-    )
-    .unwrap();
+    let mut state = mcrs_minecraft_protocol_translation::Session::new(
+        SessionState::new(
+            Settings::default(),
+            Schema::of(775).unwrap(),
+            Schema::of(774).unwrap(),
+        )
+        .unwrap(),
+    );
     let stage = Hop::V774.route().last().unwrap().down;
     let mut packets = Vec::new();
     while let Some((header, tail)) = rest.split_first_chunk::<HEADER>() {
@@ -66,7 +68,7 @@ fn newer_configuration() -> Packets {
             &mut state,
             Phase::Configuration,
             Frame { id, body: &body },
-            &mut Records { buf: &mut buf },
+            Records { buf: &mut buf },
         )
         .unwrap();
         if translated == Translated::Unchanged {

@@ -8,15 +8,17 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 
-use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
+use mcrs_minecraft_protocol_translation_core::ids::v776;
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, Editor, HopContext, MALFORMED, Records, Remap, SessionState, TranslateError,
+    Domain, Editor, Frame, HopContext, MALFORMED, Remap, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_protocol_translation_rules::{
     SECTION_COUNTS_BYTES, copy_biomes, map_block_states_direct,
 };
 
 use crate::block_entity;
+use crate::hop::State;
 
 const BLOCK_ENTITY_HEADER_BYTES: usize = 3;
 
@@ -26,57 +28,60 @@ const END_TAG: u8 = 0;
 
 const BIT_SETS: usize = 4;
 
-pub(crate) fn down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
+pub(crate) fn level_chunk_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
 ) -> Result<bool, TranslateError> {
-    match id {
-        v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT => {
-            let width = state_width(hop)?;
-            let mut sections = core::mem::take(&mut session.scratch);
-            let degraded = &mut session.counters.degraded;
-            let written = out.edit(
-                &mut session.edits,
-                v776::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
-                body,
-                |e| level_chunk(e, &mut sections, &hop.down.block_state, width, degraded),
-            );
-            session.scratch = sections;
-            written?;
-            Ok(true)
-        }
-        v777::play_clientbound::LIGHT_UPDATE => {
-            out.edit(
-                &mut session.edits,
-                v776::play_clientbound::LIGHT_UPDATE,
-                body,
-                |e| {
-                    e.read::<VarInt>()?;
-                    e.read::<VarInt>()?;
-                    light(e)
-                },
-            )?;
-            Ok(true)
-        }
-        v777::play_clientbound::BLOCK_ENTITY_DATA => {
-            let degraded = &mut session.counters.degraded;
-            out.edit(
-                &mut session.edits,
-                v776::play_clientbound::BLOCK_ENTITY_DATA,
-                body,
-                |e| {
-                    e.bytes(POSITION_BYTES)?;
-                    e.read::<VarInt>()?;
-                    nbt(e, degraded)
-                },
-            )?;
-            Ok(true)
-        }
-        _ => Ok(false),
-    }
+    let hop = c.hop;
+    let session = &mut *c.session;
+    let width = state_width(hop)?;
+    let mut sections = core::mem::take(&mut session.scratch);
+    let degraded = &mut session.counters.degraded;
+    let written = c.out.edit(
+        &mut session.edits,
+        v776::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+        frame.body,
+        |e| level_chunk(e, &mut sections, &hop.down.block_state, width, degraded),
+    );
+    session.scratch = sections;
+    written?;
+    Ok(true)
+}
+
+pub(crate) fn light_update(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<bool, TranslateError> {
+    c.out.edit(
+        &mut c.session.edits,
+        v776::play_clientbound::LIGHT_UPDATE,
+        frame.body,
+        |e| {
+            e.read::<VarInt>()?;
+            e.read::<VarInt>()?;
+            light(e)
+        },
+    )?;
+    Ok(true)
+}
+
+pub(crate) fn block_entity_data(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<bool, TranslateError> {
+    let session = &mut *c.session;
+    let degraded = &mut session.counters.degraded;
+    c.out.edit(
+        &mut session.edits,
+        v776::play_clientbound::BLOCK_ENTITY_DATA,
+        frame.body,
+        |e| {
+            e.bytes(POSITION_BYTES)?;
+            e.read::<VarInt>()?;
+            nbt(e, degraded)
+        },
+    )?;
+    Ok(true)
 }
 
 fn state_width(hop: &HopContext) -> Result<u32, TranslateError> {

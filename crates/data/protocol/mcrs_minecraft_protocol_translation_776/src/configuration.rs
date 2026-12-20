@@ -9,14 +9,16 @@ use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
+use mcrs_minecraft_protocol_translation_core::Frame;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
+use mcrs_minecraft_protocol_translation_core::ids::v776;
 use mcrs_minecraft_protocol_translation_core::{Domain, HopContext, Registry};
-use mcrs_minecraft_protocol_translation_core::{MALFORMED, Records, SessionState};
-use mcrs_minecraft_protocol_translation_rules::TextPacket;
+use mcrs_minecraft_protocol_translation_core::{MALFORMED, SessionState};
+use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
 
 use crate::body;
+use crate::hop::State;
 use mcrs_minecraft_protocol_translation_core::registry_ids::{v776 as older, v777 as newer};
 
 const DECORATED_POT_PATTERN: &str = "minecraft:decorated_pot_pattern";
@@ -69,92 +71,40 @@ static RENAMED_REGISTRIES: [Renamed; 4] = [
     },
 ];
 
-pub(crate) fn down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
+pub(crate) fn registry_data_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
 ) -> Result<bool, TranslateError> {
-    if id == v777::configuration_clientbound::REGISTRY_DATA {
-        registry_data(hop, session, body, out)?;
-        return Ok(true);
-    }
-    if id == v777::configuration_clientbound::UPDATE_TAGS {
-        tags_packet(
-            hop,
-            session,
-            v776::configuration_clientbound::UPDATE_TAGS,
-            body,
-            out,
-        )?;
-        return Ok(true);
-    }
-    let Some((target, layout)) = text_packet(id) else {
-        return Ok(false);
-    };
-    let Some(degraded) = body::HOVERS.rewrite(out, &mut session.edits, target, layout, body)?
-    else {
-        return Ok(false);
-    };
-    session.count_degraded(degraded);
-    Ok(true)
+    registry_data(c, frame.body).map(|()| true)
 }
 
-fn text_packet(id: i32) -> Option<(i32, TextPacket)> {
-    let packet = match id {
-        v777::configuration_clientbound::DISCONNECT => (
-            v776::configuration_clientbound::DISCONNECT,
-            TextPacket::Text,
-        ),
-        v777::configuration_clientbound::SERVER_LINKS => (
-            v776::configuration_clientbound::SERVER_LINKS,
-            TextPacket::ServerLinks,
-        ),
-        v777::configuration_clientbound::SHOW_DIALOG => (
-            v776::configuration_clientbound::SHOW_DIALOG,
-            TextPacket::Dialog,
-        ),
-        v777::configuration_clientbound::RESOURCE_PACK_PUSH => (
-            v776::configuration_clientbound::RESOURCE_PACK_PUSH,
-            TextPacket::ResourcePackPush,
-        ),
-        _ => return None,
-    };
-    Some(packet)
-}
-
-pub(crate) fn play_down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
+pub(crate) fn tags_packet(
+    c: &mut Ctx<'_, State>,
+    target: i32,
     body: &[u8],
-    out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
-    if id == v777::play_clientbound::UPDATE_TAGS {
-        tags_packet(hop, session, v776::play_clientbound::UPDATE_TAGS, body, out)?;
-        return Ok(true);
-    }
-    Ok(false)
+    let packet = tags(c, body)?;
+    c.out
+        .edit(&mut c.session.edits, target, &[], |e| {
+            let here = e.here();
+            e.insert(&here, &packet)
+        })
+        .map(|()| true)
 }
 
-fn record_pot_patterns(session: &mut SessionState, entries: &[Entry<'_>]) {
-    session.decorated_pot_patterns.clear();
+fn record_pot_patterns(patterns: &mut Vec<Option<u16>>, entries: &[Entry<'_>]) {
+    patterns.clear();
     for entry in entries {
         let index = older::decorated_pot_pattern::KEYS
             .iter()
             .position(|key| entry.id == *key)
             .and_then(|at| u16::try_from(at).ok());
-        session.decorated_pot_patterns.push(index);
+        patterns.push(index);
     }
 }
 
-fn registry_data(
-    hop: &HopContext,
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
+fn registry_data(c: &mut Ctx<'_, State>, body: &[u8]) -> Result<(), TranslateError> {
+    let (hop, session, out) = (c.hop, &mut *c.session, &mut c.out);
     let mut input = body;
     let mut packet = without_nbt_budget(|| ClientboundRegistryData::decode(&mut input))
         .map_err(|_| MALFORMED)?;
@@ -164,7 +114,7 @@ fn registry_data(
     let registry = packet.registry;
     if SOURCE_ONLY_REGISTRIES.iter().any(|name| registry == *name) {
         if registry == DECORATED_POT_PATTERN {
-            record_pot_patterns(session, &packet.entries);
+            record_pot_patterns(&mut c.state.decorated_pot_patterns, &packet.entries);
         }
         session.count_pruned(1);
         return Ok(());
@@ -215,25 +165,11 @@ impl TagRemap {
     }
 }
 
-fn tags_packet(
-    hop: &HopContext,
-    session: &mut SessionState,
-    target: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    let packet = tags(hop, session, body)?;
-    out.edit(&mut session.edits, target, &[], |e| {
-        let here = e.here();
-        e.insert(&here, &packet)
-    })
-}
-
 fn tags<'a>(
-    hop: &HopContext,
-    session: &mut SessionState,
+    c: &mut Ctx<'_, State>,
     body: &'a [u8],
 ) -> Result<ClientboundUpdateTags<'a>, TranslateError> {
+    let (hop, session, patterns) = (c.hop, &mut *c.session, &c.state.decorated_pot_patterns);
     let mut input = body;
     let packet = ClientboundUpdateTags::decode(&mut input).map_err(|_| MALFORMED)?;
     if !input.is_empty() {
@@ -263,7 +199,7 @@ fn tags<'a>(
                     .into_iter()
                     .map(|TagGroup { name, entries }| TagGroup {
                         name,
-                        entries: pot_pattern_ids(session, &entries),
+                        entries: pot_pattern_ids(session, patterns, &entries),
                     })
                     .collect();
                 registries.push(RegistryTags { registry, tags });
@@ -284,12 +220,16 @@ fn tags<'a>(
     Ok(ClientboundUpdateTags { registries })
 }
 
-fn pot_pattern_ids(session: &mut SessionState, entries: &[VarInt]) -> Vec<VarInt> {
+fn pot_pattern_ids(
+    session: &mut SessionState,
+    patterns: &[Option<u16>],
+    entries: &[VarInt],
+) -> Vec<VarInt> {
     let mut ids = Vec::with_capacity(entries.len());
     for entry in entries {
         let id = usize::try_from(entry.0)
             .ok()
-            .and_then(|at| session.decorated_pot_patterns.get(at).copied().flatten());
+            .and_then(|at| patterns.get(at).copied().flatten());
         match id {
             Some(id) => ids.push(VarInt(i32::from(id))),
             None => session.count_pruned(1),

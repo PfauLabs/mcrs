@@ -1,7 +1,7 @@
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt, VarLong};
-use mcrs_minecraft_protocol_translation_776::down;
+use mcrs_minecraft_protocol_translation_776::State;
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::registry_ids::{v776 as older, v777 as newer};
 use mcrs_minecraft_protocol_translation_core::{
@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::chunk::{entity_chunk, schema, var_int};
-use crate::driver::id;
+use crate::driver::{hop_down, id};
 
 type Record = (i32, Vec<u8>);
 
@@ -34,12 +34,13 @@ fn run_on(
     body: &[u8],
 ) -> Vec<Record> {
     let mut buf = Vec::new();
-    down(
+    hop_down(
         hop,
         state,
+        &mut State::default(),
         phase,
         Frame { id: hop_id, body },
-        &mut Records { buf: &mut buf },
+        Records { buf: &mut buf },
     )
     .unwrap();
     let mut records = Vec::new();

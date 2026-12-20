@@ -6,11 +6,12 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, Frame, HopContext, MALFORMED, Phase, Records, Remaps, SessionState,
-    TranslateError,
+    Editor, Edits, Frame, HopContext, MALFORMED, Records, Remaps, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_claim_with};
 
+use crate::hop::State;
 use crate::stack;
 use mcrs_minecraft_protocol_translation_core::registry_ids::{v776 as older, v777 as newer};
 use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Stacks, creative_slot};
@@ -29,59 +30,74 @@ const POSITION_LEN: usize = 8;
 const SLOT_LEN: usize = 2;
 const CLICK_SLOT_LEN: usize = 3;
 
-pub(crate) fn up(
-    hop: &HopContext,
-    session: &mut SessionState,
-    phase: Phase,
+pub(crate) fn pending_teleport(
+    c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-    out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
-    if phase != Phase::Game {
+    let Some(teleport) = c.state.inbound.pending_teleport.take() else {
         return Ok(false);
+    };
+    if frame.id != v776::play_serverbound::MOVE_PLAYER_POS_ROT {
+        return Err(TranslateError::Internal);
     }
-    let body = frame.body;
-    if let Some(teleport) = session.inbound.pending_teleport.take() {
-        if frame.id != v776::play_serverbound::MOVE_PLAYER_POS_ROT {
-            return Err(TranslateError::Internal);
-        }
-        accept_teleportation(&mut session.edits, teleport, body, out)?;
-        return Ok(true);
+    accept_teleportation(&mut c.session.edits, teleport, frame.body, &mut c.out)?;
+    Ok(true)
+}
+
+pub(crate) fn accept_teleportation_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<bool, TranslateError> {
+    let mut input = frame.body;
+    let teleport = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    if !input.is_empty() {
+        return Err(MALFORMED);
     }
-    match frame.id {
-        v776::play_serverbound::ACCEPT_TELEPORTATION => {
-            let mut input = body;
-            let teleport = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-            if !input.is_empty() {
-                return Err(MALFORMED);
-            }
-            session.inbound.pending_teleport = Some(teleport);
-            Ok(true)
-        }
-        v776::play_serverbound::SWING => swing(session, body, out),
-        v776::play_serverbound::CLIENT_TICK_END => {
-            session.inbound.ticks_since_use = session.inbound.ticks_since_use.saturating_add(1);
-            Ok(false)
-        }
-        v776::play_serverbound::USE_ITEM_ON
-        | v776::play_serverbound::USE_ITEM
-        | v776::play_serverbound::INTERACT => {
-            session.inbound.ticks_since_use = 0;
-            Ok(false)
-        }
-        v776::play_serverbound::PLAYER_ACTION => player_action(session, body, out),
-        v776::play_serverbound::SIGN_UPDATE => {
-            sign_update(&mut session.edits, body, out).map(|()| true)
-        }
-        v776::play_serverbound::CONTAINER_CLICK => {
-            container_click(hop, session, body, out).map(|()| true)
-        }
-        v776::play_serverbound::SET_CREATIVE_MODE_SLOT => {
-            let mut stacks = Stacks::new(&hop.up, &[], &mut session.counters.pruned);
-            let scratch = &mut session.scratch;
-            set_creative_mode_slot(&mut stacks, &mut session.edits, scratch, body, out)
-        }
-        _ => Ok(false),
-    }
+    c.state.inbound.pending_teleport = Some(teleport);
+    Ok(true)
+}
+
+pub(crate) fn client_tick_end(
+    c: &mut Ctx<'_, State>,
+    _: Frame<'_>,
+) -> Result<bool, TranslateError> {
+    c.state.inbound.ticks_since_use = c.state.inbound.ticks_since_use.saturating_add(1);
+    Ok(false)
+}
+
+pub(crate) fn used(c: &mut Ctx<'_, State>, _: Frame<'_>) -> Result<bool, TranslateError> {
+    c.state.inbound.ticks_since_use = 0;
+    Ok(false)
+}
+
+pub(crate) fn sign_update_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<bool, TranslateError> {
+    sign_update(&mut c.session.edits, frame.body, &mut c.out).map(|()| true)
+}
+
+pub(crate) fn container_click_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<bool, TranslateError> {
+    container_click(c.hop, c.session, frame.body, &mut c.out).map(|()| true)
+}
+
+pub(crate) fn creative_slot_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<bool, TranslateError> {
+    let session = &mut *c.session;
+    let mut stacks = Stacks::new(&c.hop.up, &[], &mut session.counters.pruned);
+    let scratch = &mut session.scratch;
+    set_creative_mode_slot(
+        &mut stacks,
+        &mut session.edits,
+        scratch,
+        frame.body,
+        &mut c.out,
+    )
 }
 
 fn accept_teleportation(
@@ -105,17 +121,14 @@ fn accept_teleportation(
     )
 }
 
-fn swing(
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    let mut input = body;
+pub(crate) fn swing(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<bool, TranslateError> {
+    let (session, out) = (&mut *c.session, &mut c.out);
+    let mut input = frame.body;
     let hand = Hand::decode(&mut input).map_err(|_| MALFORMED)?;
     if !input.is_empty() {
         return Err(MALFORMED);
     }
-    if hand == Hand::Main && session.inbound.ticks_since_use >= SWING_WINDOW_TICKS {
+    if hand == Hand::Main && c.state.inbound.ticks_since_use >= SWING_WINDOW_TICKS {
         out.edit(
             &mut session.edits,
             v777::play_serverbound::PUNCH,
@@ -126,18 +139,18 @@ fn swing(
     Ok(true)
 }
 
-fn player_action(
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
+pub(crate) fn player_action(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
 ) -> Result<bool, TranslateError> {
+    let (session, out, body) = (&mut *c.session, &mut c.out, frame.body);
     let mut input = body;
     let action = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     if !(0..=LAST_ACTION).contains(&action) {
         return Err(MALFORMED);
     }
     if action == DROP_STACK || action == DROP_ITEM {
-        session.inbound.ticks_since_use = 0;
+        c.state.inbound.ticks_since_use = 0;
     }
     if action == 0 {
         return Ok(false);
@@ -317,4 +330,19 @@ fn component(remaps: &Remaps, id: u32) -> Result<i32, TranslateError> {
         return Ok(i32::from(newer::data_component_type::ATTACK_ANIMATION));
     }
     remaps.data_component_type.wire(id)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct InboundState {
+    pending_teleport: Option<i32>,
+    ticks_since_use: u8,
+}
+
+impl Default for InboundState {
+    fn default() -> Self {
+        Self {
+            pending_teleport: None,
+            ticks_since_use: u8::MAX,
+        }
+    }
 }

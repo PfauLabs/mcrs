@@ -9,20 +9,20 @@ use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
-use crate::commands;
+use crate::hop::State;
 
 use crate::data::SOURCE_ONLY_ATTRIBUTES;
 use crate::data::SOURCE_ONLY_COMPONENTS;
 use mcrs_minecraft_protocol_translation_core::HopContext;
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{Domain, Registry};
-use mcrs_minecraft_protocol_translation_core::{Editor, Records, SessionState};
+use mcrs_minecraft_protocol_translation_core::{Editor, Frame, Records, SessionState};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, Malformed, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::source_only_sound;
 use mcrs_minecraft_protocol_translation_rules::{
-    ComponentDefaults, HoverItem, Hovers, KeySubstitute, ObjectContent, TextPacket,
-    apply_block_rules, child_mut, direct_sound,
+    ComponentDefaults, Ctx, HoverItem, Hovers, KeySubstitute, ObjectContent, apply_block_rules,
+    child_mut, direct_sound,
 };
 use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
 
@@ -162,106 +162,28 @@ const ENTITY_TYPE_TAGS: [DerivedTag; 2] = [
     },
 ];
 
-pub(crate) fn down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
+pub(crate) fn release_held(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
 ) -> Result<bool, TranslateError> {
-    if id == v778::configuration_clientbound::REGISTRY_DATA {
-        registry_data(hop, session, body, out)?;
-        return Ok(true);
-    }
-    let flushed = !session.held.is_empty();
-    release(session, None, out)?;
-    if id == v778::configuration_clientbound::UPDATE_TAGS {
-        let packet = tags(hop, session, body)?;
-        out.edit(
-            &mut session.edits,
-            v777::configuration_clientbound::UPDATE_TAGS,
-            &[],
-            |e| put(e, &packet),
-        )?;
-        return Ok(true);
-    }
-    if id == v778::configuration_clientbound::COMMANDS {
-        session.count_drop();
-        return Ok(true);
-    }
-    if id == v778::configuration_clientbound::TRANSFER {
-        return transfer(
-            session,
-            v777::configuration_clientbound::TRANSFER,
-            body,
-            out,
-        );
-    }
-    if let Some((target, layout)) = text_packet(id)
-        && let Some(degraded) = HOVERS.rewrite(out, &mut session.edits, target, layout, body)?
-    {
-        session.count_degraded(degraded);
-        return Ok(true);
-    }
-    if flushed {
-        out.copy(id, body)?;
-    }
-    Ok(flushed)
-}
-
-fn text_packet(id: i32) -> Option<(i32, TextPacket)> {
-    let packet = match id {
-        v778::configuration_clientbound::DISCONNECT => (
-            v777::configuration_clientbound::DISCONNECT,
-            TextPacket::Text,
-        ),
-        v778::configuration_clientbound::SERVER_LINKS => (
-            v777::configuration_clientbound::SERVER_LINKS,
-            TextPacket::ServerLinks,
-        ),
-        v778::configuration_clientbound::SHOW_DIALOG => (
-            v777::configuration_clientbound::SHOW_DIALOG,
-            TextPacket::Dialog,
-        ),
-        v778::configuration_clientbound::RESOURCE_PACK_PUSH => (
-            v777::configuration_clientbound::RESOURCE_PACK_PUSH,
-            TextPacket::ResourcePackPush,
-        ),
-        _ => return None,
-    };
-    Some(packet)
-}
-
-pub(crate) fn play_down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    if id == v778::play_clientbound::UPDATE_TAGS {
-        let packet = tags(hop, session, body)?;
-        out.edit(
-            &mut session.edits,
-            v777::play_clientbound::UPDATE_TAGS,
-            &[],
-            |e| put(e, &packet),
-        )?;
-        return Ok(true);
-    }
-    if id == v778::play_clientbound::COMMANDS {
-        commands::down(hop, session, body, out)?;
-        return Ok(true);
+    if frame.id != v778::configuration_clientbound::REGISTRY_DATA {
+        release(&mut c.state.held, None, &mut c.out)?;
     }
     Ok(false)
 }
 
-fn registry_data(
-    hop: &HopContext,
-    session: &mut SessionState,
+pub(crate) fn tags_packet(
+    c: &mut Ctx<'_, State>,
+    target: i32,
     body: &[u8],
-    out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
+    let packet = tags(c.hop, c.session, body)?;
+    c.out
+        .edit(&mut c.session.edits, target, &[], |e| put(e, &packet))
+}
+
+pub(crate) fn registry_data(c: &mut Ctx<'_, State>, body: &[u8]) -> Result<(), TranslateError> {
+    let (hop, session, pending, out) = (c.hop, &mut *c.session, &mut c.state.held, &mut c.out);
     let mut input = body;
     let mut packet = without_nbt_budget(|| ClientboundRegistryData::decode(&mut input))
         .map_err(|_| MALFORMED)?;
@@ -307,24 +229,24 @@ fn registry_data(
         .map_err(|_| TranslateError::Internal)?;
     if let Some(pair) = first {
         out.raw(&bytes)?;
-        return release(session, Some(pair.variant), out);
+        return release(pending, Some(pair.variant), out);
     }
-    hold(session, &bytes)
+    hold(pending, &bytes)
 }
 
-fn hold(session: &mut SessionState, packet: &[u8]) -> Result<(), TranslateError> {
+fn hold(held: &mut Vec<u8>, packet: &[u8]) -> Result<(), TranslateError> {
     let length = u32::try_from(packet.len()).map_err(|_| TranslateError::Internal)?;
-    session.held.extend_from_slice(&length.to_be_bytes());
-    session.held.extend_from_slice(packet);
+    held.extend_from_slice(&length.to_be_bytes());
+    held.extend_from_slice(packet);
     Ok(())
 }
 
 fn release(
-    session: &mut SessionState,
+    pending: &mut Vec<u8>,
     only: Option<&str>,
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    let held = core::mem::take(&mut session.held);
+    let held = core::mem::take(pending);
     let mut rest = held.as_slice();
     while let Some((length, tail)) = rest.split_first_chunk::<4>() {
         let length =
@@ -336,7 +258,7 @@ fn release(
         if only.is_none_or(|name| held_registry(packet) == Some(name)) {
             out.raw(packet)?;
         } else {
-            hold(session, packet)?;
+            hold(pending, packet)?;
         }
     }
     if !rest.is_empty() {

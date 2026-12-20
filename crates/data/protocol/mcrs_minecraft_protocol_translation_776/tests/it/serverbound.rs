@@ -4,13 +4,13 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_layout::{LAYOUTS_778, Walker};
 use mcrs_minecraft_protocol_translation::Hop;
-use mcrs_minecraft_protocol_translation_776::up;
+use mcrs_minecraft_protocol_translation_776::State;
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, Malformed, Phase, Records, SessionState, Settings, TranslateError,
 };
 
-use crate::driver::{Packet, id, lengthed, unlengthed};
+use crate::driver::{Packet, hop_up, id, lengthed, unlengthed};
 use mcrs_minecraft_item_shape::SHAPES_776;
 
 const MAGIC: &[u8] = b"MCRSCAP\x01";
@@ -34,13 +34,17 @@ fn string(value: &str) -> Vec<u8> {
 
 struct Inbound {
     state: SessionState,
+    hop: State,
 }
 
 impl Inbound {
     fn new() -> Self {
-        let mut state = Hop::V776.session(Settings::default()).unwrap();
+        let mut state = Hop::V776.session(Settings::default()).unwrap().shared;
         state.phase = Phase::Game;
-        Self { state }
+        Self {
+            state,
+            hop: State::default(),
+        }
     }
 
     fn send(&mut self, id: i32, body: &[u8]) -> Result<Vec<Packet>, TranslateError> {
@@ -53,12 +57,13 @@ impl Inbound {
         };
         let body = sent.as_slice();
         let mut buf = Vec::new();
-        let translated = up(
+        let translated = hop_up(
             &hop,
             &mut self.state,
+            &mut self.hop,
             Phase::Game,
             Frame { id, body },
-            &mut Records { buf: &mut buf },
+            Records { buf: &mut buf },
         )?;
         if translated == Translated::Unchanged {
             let renumbered = hop.plans.up(Phase::Game).unwrap().renumber(id)?;

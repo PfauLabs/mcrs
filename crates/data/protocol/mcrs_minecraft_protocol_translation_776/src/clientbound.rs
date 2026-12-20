@@ -2,19 +2,21 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_layout::{BLOCK_EVENT_HEAD, BLOCK_STATE_EVENTS};
 
+use mcrs_minecraft_protocol_translation_core::Frame;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, Edits, HopContext, MALFORMED, Records, Registry, Remap, Remaps, SessionState,
     TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_protocol_translation_rules::{
-    TextPacket, award_stats_merged, map_section_updates, map_sound,
+    award_stats_merged, map_section_updates, map_sound,
 };
 
 use crate::body::HOVERS;
 use crate::chunk::bit_set;
-use crate::{commands, entity, particle, stack};
+use crate::hop::State;
+use crate::particle;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 
@@ -50,146 +52,95 @@ const ANIMATIONS: [Animation; 3] = [
     },
 ];
 
-pub(crate) fn down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
+pub(crate) fn login(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<bool, TranslateError> {
+    c.out
+        .edit(&mut c.session.edits, target::LOGIN, frame.body, |e| {
+            login_head(e)?;
+            spawn_info(e)
+        })
+        .map(|()| true)
+}
+
+pub(crate) fn respawn(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<bool, TranslateError> {
+    c.out
+        .edit(
+            &mut c.session.edits,
+            target::RESPAWN,
+            frame.body,
+            spawn_info,
+        )
+        .map(|()| true)
+}
+
+pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<bool, TranslateError> {
+    let hop = c.hop;
+    let (play_sound, body) = frame.body.split_last().ok_or(MALFORMED)?;
+    let session = &mut *c.session;
+    let mut stacks = Stacks::new(&hop.down, &[], &mut session.counters.degraded);
+    c.out
+        .edit(&mut session.edits, target::EXPLODE, body, |e| {
+            explosion(hop, &mut stacks, *play_sound, e)
+        })
+        .map(|()| true)
+}
+
+pub(crate) fn block_update(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
 ) -> Result<bool, TranslateError> {
-    let down = &hop.down;
-    match id {
-        source::LOGIN => out
-            .edit(&mut session.edits, target::LOGIN, body, |e| {
-                login_head(e)?;
-                spawn_info(e)
-            })
-            .map(|()| true),
-        source::RESPAWN => out
-            .edit(&mut session.edits, target::RESPAWN, body, spawn_info)
-            .map(|()| true),
-        source::ENTITY_POSITION_SYNC => entity::position_sync(session, body, out),
-        source::MOVE_ENTITY_POS => {
-            entity::relative_move(&mut session.edits, entity::Move::Pos, body, out)
-        }
-        source::MOVE_ENTITY_POS_ROT => {
-            entity::relative_move(&mut session.edits, entity::Move::PosRot, body, out)
-        }
-        source::MOVE_ENTITY_ROT => {
-            entity::relative_move(&mut session.edits, entity::Move::Rot, body, out)
-        }
-        source::ADD_ENTITY => entity::add_entity(down, &mut session.edits, body, out),
-        source::SET_ENTITY_DATA => entity::entity_data(hop, session, body, out),
-        source::LEVEL_PARTICLES => particle::level_particles(hop, session, body, out),
-        source::EXPLODE => {
-            let (play_sound, body) = body.split_last().ok_or(MALFORMED)?;
-            let mut stacks = Stacks::new(down, &[], &mut session.counters.degraded);
-            out.edit(&mut session.edits, target::EXPLODE, body, |e| {
-                explosion(hop, &mut stacks, *play_sound, e)
-            })
-            .map(|()| true)
-        }
-        source::SWING_ANIMATION => swing(session, body, out),
-        source::ANIMATE => animate(session, body, out),
-        source::LEVEL_EVENT => level_event(down, session, body, out),
-        source::BLOCK_UPDATE => out
-            .edit(&mut session.edits, target::BLOCK_UPDATE, body, |e| {
+    let down = &c.hop.down;
+    c.out
+        .edit(
+            &mut c.session.edits,
+            target::BLOCK_UPDATE,
+            frame.body,
+            |e| {
                 e.bytes(8)?;
                 e.map_var_int(&down.block_state).map(drop)
-            })
-            .map(|()| true),
-        source::SECTION_BLOCKS_UPDATE => out
-            .edit(
-                &mut session.edits,
-                target::SECTION_BLOCKS_UPDATE,
-                body,
-                |e| map_section_updates(e, &down.block_state),
-            )
-            .map(|()| true),
-        source::BLOCK_EVENT => out
-            .edit(&mut session.edits, target::BLOCK_EVENT, body, |e| {
-                e.bytes(BLOCK_EVENT_HEAD)?;
-                e.map_var_int(&down.block).map(drop)
-            })
-            .map(|()| true),
-        source::SOUND | source::SOUND_ENTITY => {
-            let sound = if id == source::SOUND {
-                target::SOUND
-            } else {
-                target::SOUND_ENTITY
-            };
-            out.edit(&mut session.edits, sound, body, |e| {
-                map_sound(e, &down.sound_event)
-            })
-            .map(|()| true)
-        }
-        source::PLAYER_CHAT => player_chat(session, body, out),
-        source::COMMANDS => commands::down(hop, session, body, out),
-        source::DEBUG_BLOCK_VALUE
-        | source::DEBUG_CHUNK_VALUE
-        | source::DEBUG_ENTITY_VALUE
-        | source::DEBUG_EVENT => {
-            session.count_drop();
-            Ok(true)
-        }
-        _ => match text_packet(id) {
-            Some((target, layout)) => {
-                match HOVERS.rewrite(out, &mut session.edits, target, layout, body)? {
-                    Some(degraded) => {
-                        session.count_degraded(degraded);
-                        Ok(true)
-                    }
-                    None => Ok(false),
-                }
-            }
-            None => items(hop, session, id, body, out),
-        },
-    }
+            },
+        )
+        .map(|()| true)
 }
 
-fn text_packet(id: i32) -> Option<(i32, TextPacket)> {
-    let packet = match id {
-        source::SYSTEM_CHAT => (target::SYSTEM_CHAT, TextPacket::Text),
-        source::SET_ACTION_BAR_TEXT => (target::SET_ACTION_BAR_TEXT, TextPacket::Text),
-        source::SET_TITLE_TEXT => (target::SET_TITLE_TEXT, TextPacket::Text),
-        source::SET_SUBTITLE_TEXT => (target::SET_SUBTITLE_TEXT, TextPacket::Text),
-        source::DISCONNECT => (target::DISCONNECT, TextPacket::Text),
-        source::TAB_LIST => (target::TAB_LIST, TextPacket::TabList),
-        source::PLAYER_COMBAT_KILL => (target::PLAYER_COMBAT_KILL, TextPacket::CombatKill),
-        source::OPEN_SCREEN => (target::OPEN_SCREEN, TextPacket::OpenScreen),
-        source::DISGUISED_CHAT => (target::DISGUISED_CHAT, TextPacket::DisguisedChat),
-        source::SET_PLAYER_TEAM => (target::SET_PLAYER_TEAM, TextPacket::Team),
-        source::PLAYER_INFO_UPDATE => (target::PLAYER_INFO_UPDATE, TextPacket::PlayerInfoUpdate),
-        source::COMMAND_SUGGESTIONS => {
-            (target::COMMAND_SUGGESTIONS, TextPacket::CommandSuggestions)
-        }
-        source::SERVER_LINKS => (target::SERVER_LINKS, TextPacket::ServerLinks),
-        source::SHOW_DIALOG => (target::SHOW_DIALOG, TextPacket::DialogHolder),
-        source::BOSS_EVENT => (target::BOSS_EVENT, TextPacket::BossEvent),
-        source::SET_OBJECTIVE => (target::SET_OBJECTIVE, TextPacket::Objective),
-        source::SET_SCORE => (target::SET_SCORE, TextPacket::Score),
-        source::SERVER_DATA => (target::SERVER_DATA, TextPacket::Text),
-        source::RESOURCE_PACK_PUSH => (target::RESOURCE_PACK_PUSH, TextPacket::ResourcePackPush),
-        source::TEST_INSTANCE_BLOCK_STATUS => {
-            (target::TEST_INSTANCE_BLOCK_STATUS, TextPacket::Text)
-        }
-        _ => return None,
-    };
-    Some(packet)
-}
-
-fn items(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
+pub(crate) fn section_blocks_update(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
 ) -> Result<bool, TranslateError> {
-    match id {
-        source::AWARD_STATS => award_stats(hop, session, body, out),
-        source::MAP_ITEM_DATA => map_item_data(hop, session, body, out),
-        _ => stack::item_packets(hop, session, id, body, out),
-    }
+    let down = &c.hop.down;
+    c.out
+        .edit(
+            &mut c.session.edits,
+            target::SECTION_BLOCKS_UPDATE,
+            frame.body,
+            |e| map_section_updates(e, &down.block_state),
+        )
+        .map(|()| true)
+}
+
+pub(crate) fn block_event(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<bool, TranslateError> {
+    let down = &c.hop.down;
+    c.out
+        .edit(&mut c.session.edits, target::BLOCK_EVENT, frame.body, |e| {
+            e.bytes(BLOCK_EVENT_HEAD)?;
+            e.map_var_int(&down.block).map(drop)
+        })
+        .map(|()| true)
+}
+
+pub(crate) fn sound(
+    c: &mut Ctx<'_, State>,
+    packet: i32,
+    body: &[u8],
+) -> Result<bool, TranslateError> {
+    let down = &c.hop.down;
+    c.out
+        .edit(&mut c.session.edits, packet, body, |e| {
+            map_sound(e, &down.sound_event)
+        })
+        .map(|()| true)
 }
 
 fn login_head(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
@@ -220,7 +171,7 @@ fn spawn_info(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     e.replace(&modes, &value)
 }
 
-fn swing(
+pub(crate) fn swing(
     session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
@@ -238,7 +189,7 @@ fn swing(
     animation(out, &mut session.edits, entity, action).map(|()| true)
 }
 
-fn animate(
+pub(crate) fn animate(
     session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
@@ -268,7 +219,7 @@ fn animation(
     })
 }
 
-fn level_event(
+pub(crate) fn level_event(
     down: &Remaps,
     session: &mut SessionState,
     body: &[u8],
@@ -352,7 +303,7 @@ fn explosion(
     Ok(())
 }
 
-fn player_chat(
+pub(crate) fn player_chat(
     session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
@@ -366,7 +317,7 @@ fn player_chat(
     Ok(true)
 }
 
-fn award_stats(
+pub(crate) fn award_stats(
     hop: &HopContext,
     session: &mut SessionState,
     body: &[u8],
@@ -393,7 +344,7 @@ fn award_stats(
     Ok(true)
 }
 
-fn map_item_data(
+pub(crate) fn map_item_data(
     hop: &HopContext,
     session: &mut SessionState,
     body: &[u8],

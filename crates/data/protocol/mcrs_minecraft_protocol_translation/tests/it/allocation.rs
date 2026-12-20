@@ -429,7 +429,7 @@ fn a_warm_chunk_with_a_biome_resample_translates_without_allocating() {
 fn a_warm_inbound_rewrite_translates_without_allocating() {
     let route = Hop::V776.route();
     let mut session = Hop::V776.session(Settings::default()).unwrap();
-    session.phase = Phase::Game;
+    session.shared.phase = Phase::Game;
     let click = PacketFrame {
         id: v776::play_serverbound::CONTAINER_CLICK,
         body: Bytes::from(
@@ -464,7 +464,7 @@ fn a_warm_inbound_rewrite_translates_without_allocating() {
 fn a_warm_inbound_swing_translates_without_allocating() {
     let route = Hop::V776.route();
     let mut session = Hop::V776.session(Settings::default()).unwrap();
-    session.phase = Phase::Game;
+    session.shared.phase = Phase::Game;
     let swing = PacketFrame {
         id: v776::play_serverbound::SWING,
         body: Bytes::from_static(&[0]),

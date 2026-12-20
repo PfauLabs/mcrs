@@ -3,11 +3,9 @@ use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_translation::{Hop, down, session_down, up};
+use mcrs_minecraft_protocol_translation::{Hop, Session, down, session_down, up};
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
-use mcrs_minecraft_protocol_translation_core::{
-    Counters, Schema, SessionState, Settings, TranslateError,
-};
+use mcrs_minecraft_protocol_translation_core::{Counters, Schema, Settings, TranslateError};
 
 use crate::wire_names;
 
@@ -67,8 +65,8 @@ pub fn login_body(entity: i32) -> Vec<u8> {
 }
 
 pub struct Driver {
-    queue: SessionState,
-    writer: SessionState,
+    queue: Session,
+    writer: Session,
 }
 
 impl Driver {
@@ -104,7 +102,7 @@ impl Driver {
     }
 
     pub fn counters(&self) -> Counters {
-        let (queue, writer) = (self.queue.counters, self.writer.counters);
+        let (queue, writer) = (self.queue.shared.counters, self.writer.shared.counters);
         Counters {
             translated: queue.translated + writer.translated,
             dropped: queue.dropped + writer.dropped,

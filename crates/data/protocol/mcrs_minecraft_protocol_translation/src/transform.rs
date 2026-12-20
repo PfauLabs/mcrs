@@ -6,18 +6,17 @@ use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{
     CloseClass, FrameTransform, PacketFrame, TransformFault, Translated,
 };
-use mcrs_minecraft_protocol_translation_core::{
-    Counters, FACT_RECORD, SessionState, TranslateError, split_id,
-};
+use mcrs_minecraft_protocol_translation_core::{Counters, FACT_RECORD, TranslateError, split_id};
 
 use crate::chain;
 use crate::hop::Hop;
+use crate::session::Session;
 
 #[derive(Clone, Debug, Default)]
 pub enum Transform {
     #[default]
     Native,
-    Translated(Hop, Box<SessionState>, Option<Role>),
+    Translated(Hop, Box<Session>, Option<Role>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,7 +31,7 @@ impl Transform {
     pub fn counters(&self) -> Option<Counters> {
         match self {
             Self::Native => None,
-            Self::Translated(_, session, _) => Some(session.counters),
+            Self::Translated(_, session, _) => Some(session.shared.counters),
         }
     }
 }
@@ -50,7 +49,7 @@ impl Drop for Transform {
             emulated,
             entity_cap_reached,
             resynced,
-        } = session.counters;
+        } = session.shared.counters;
         tracing::info!(
             hop = ?hop,
             copy = ?role,
@@ -133,7 +132,7 @@ impl FrameTransform for Transform {
     fn take_inbound_fact(&mut self) -> Option<Bytes> {
         match self {
             Self::Native => None,
-            Self::Translated(_, session, _) => match session.reader_facts.take()? {
+            Self::Translated(_, session, _) => match session.shared.reader_facts.take()? {
                 Ok(fact) => Some(fact),
                 Err(error) => {
                     tracing::warn!("the facts for the reader copy do not encode: {error:?}");
@@ -148,6 +147,7 @@ impl FrameTransform for Transform {
             Self::Native => Ok(()),
             Self::Translated(_, session, _) => {
                 session
+                    .shared
                     .reader_facts
                     .read(fact)
                     .map_err(|error| TransformFault {
@@ -167,7 +167,9 @@ impl FrameTransform for Transform {
     ) -> &'a [u8] {
         match self {
             Self::Native => native,
-            Self::Translated(_, session, _) => chain::disconnect(session, state, native),
+            Self::Translated(_, session, _) => {
+                chain::disconnect(&mut session.shared, state, native)
+            }
         }
     }
 }

@@ -2,20 +2,22 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
-use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, VarInt};
+use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, EndpointProfile, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
     FACT_RECORD, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState, TranslateError,
     next_record, put_record, split_id,
 };
 
+use crate::session::Session;
+
 const BODY_ARENA: usize = 4096;
 
 pub type Stage = fn(
     &HopContext,
-    &mut SessionState,
+    &mut Session,
     Phase,
     Frame<'_>,
-    &mut Records<'_>,
+    Records<'_>,
 ) -> Result<Translated, TranslateError>;
 
 pub type LevelEnd =
@@ -23,6 +25,7 @@ pub type LevelEnd =
 
 #[derive(Clone, Copy, Debug)]
 pub struct HopRules {
+    pub profile: fn() -> Option<&'static EndpointProfile>,
     pub down: Stage,
     pub session_down: Stage,
     pub up: Stage,
@@ -56,11 +59,12 @@ enum Step {
 
 pub fn down(
     route: &[HopRules],
-    state: &mut SessionState,
+    session: &mut Session,
     packet: &[u8],
     records: &mut BytesMut,
 ) -> Result<Translated, TranslateError> {
     let Frame { id, body } = split_id(packet)?;
+    let state = &mut session.shared;
     let phase = state.phase;
     state.phase = state.source_down.next(phase, id);
     if state.source_down.is_login(phase, id) {
@@ -75,16 +79,17 @@ pub fn down(
             .and_then(|mark| put_record(records, mark, body))
             .map(|()| Translated::Written)
     } else {
-        let ran = chain(route, state, Pass::Down, phase, Frame { id, body });
+        let ran = chain(route, session, Pass::Down, phase, Frame { id, body });
         ran.and_then(|ran| match ran {
             Ran::Frame(target) if target == id => Ok(Translated::Unchanged),
             Ran::Frame(target) => put_record(records, target, body).map(|()| Translated::Written),
             Ran::Records(side) => {
-                records.extend_from_slice(buffer(&state.chain, side));
+                records.extend_from_slice(buffer(&session.shared.chain, side));
                 Ok(Translated::Written)
             }
         })
     };
+    let state = &mut session.shared;
     let written = written.and_then(|written| publish_facts(state, id, body, records, written));
     match written {
         Ok(Translated::Written) => {
@@ -115,11 +120,12 @@ fn publish_facts(
 
 pub fn session_down(
     route: &[HopRules],
-    state: &mut SessionState,
+    session: &mut Session,
     packet: &[u8],
     records: &mut BytesMut,
 ) -> Result<Translated, TranslateError> {
     let Frame { id, body } = split_id(packet)?;
+    let state = &mut session.shared;
     if id == FACT_RECORD {
         state.writer_facts.read(body)?;
         return Ok(Translated::Written);
@@ -168,7 +174,7 @@ pub fn session_down(
     let start = records.len();
     let ran = chain(
         route,
-        state,
+        session,
         Pass::SessionDown,
         phase,
         Frame { id: source, body },
@@ -176,7 +182,7 @@ pub fn session_down(
     let written = ran.and_then(|ran| match ran {
         Ran::Frame(target) => put_record(records, target, body),
         Ran::Records(side) => {
-            records.extend_from_slice(buffer(&state.chain, side));
+            records.extend_from_slice(buffer(&session.shared.chain, side));
             Ok(())
         }
     });
@@ -211,17 +217,18 @@ fn end_level(
 
 pub fn up(
     route: &[HopRules],
-    state: &mut SessionState,
+    session: &mut Session,
     frame: &PacketFrame,
     out: &mut Vec<PacketFrame>,
 ) -> Result<Translated, TranslateError> {
+    let state = &mut session.shared;
     let phase = state.phase;
     state.phase = state.target_up.next(phase, frame.id);
     let body = Frame {
         id: frame.id,
         body: &frame.body,
     };
-    match chain(route, state, Pass::Up, phase, body)? {
+    match chain(route, session, Pass::Up, phase, body)? {
         Ran::Frame(target) if target == frame.id => Ok(Translated::Unchanged),
         Ran::Frame(target) => {
             out.push(PacketFrame {
@@ -231,6 +238,7 @@ pub fn up(
             Ok(Translated::Written)
         }
         Ran::Records(side) => {
+            let state = &mut session.shared;
             let mut rest = buffer(&state.chain, side);
             while let Some(record) = next_record(&mut rest)? {
                 let bodies = &mut state.inbound_bodies;
@@ -290,30 +298,30 @@ fn session_scope(route: &[HopRules], hops: &[HopContext], phase: Phase, id: i32)
 
 fn chain(
     route: &[HopRules],
-    state: &mut SessionState,
+    session: &mut Session,
     pass: Pass,
     phase: Phase,
     frame: Frame<'_>,
 ) -> Result<Ran, TranslateError> {
-    if route.len() != state.hops.len() {
+    if route.len() != session.shared.hops.len() {
         return Err(TranslateError::Internal);
     }
-    let hops = core::mem::take(&mut state.hops);
-    let mut buffers = core::mem::take(&mut state.chain);
+    let hops = core::mem::take(&mut session.shared.hops);
+    let mut buffers = core::mem::take(&mut session.shared.chain);
     let steps = route.iter().zip(&hops);
     let ran = if pass == Pass::Up {
-        run(steps.rev(), state, pass, phase, frame, &mut buffers)
+        run(steps.rev(), session, pass, phase, frame, &mut buffers)
     } else {
-        run(steps, state, pass, phase, frame, &mut buffers)
+        run(steps, session, pass, phase, frame, &mut buffers)
     };
-    state.hops = hops;
-    state.chain = buffers;
+    session.shared.hops = hops;
+    session.shared.chain = buffers;
     ran
 }
 
 fn run<'a>(
     steps: impl Iterator<Item = (&'a HopRules, &'a HopContext)>,
-    state: &mut SessionState,
+    session: &mut Session,
     pass: Pass,
     phase: Phase,
     frame: Frame<'_>,
@@ -329,7 +337,7 @@ fn run<'a>(
                     id,
                     body: frame.body,
                 };
-                match step(rules, hop, state, pass, phase, frame, out)? {
+                match step(rules, hop, session, pass, phase, frame, out)? {
                     Step::Renumbered(id) => Ran::Frame(id),
                     Step::Written => Ran::Records(Side::First),
                 }
@@ -339,7 +347,7 @@ fn run<'a>(
                 out.clear();
                 let mut rest = input.as_slice();
                 while let Some(record) = next_record(&mut rest)? {
-                    match step(rules, hop, state, pass, phase, record, out)? {
+                    match step(rules, hop, session, pass, phase, record, out)? {
                         Step::Renumbered(id) => Records { buf: out }.copy(id, record.body)?,
                         Step::Written => {}
                     }
@@ -354,7 +362,7 @@ fn run<'a>(
 fn step(
     rules: &HopRules,
     hop: &HopContext,
-    state: &mut SessionState,
+    session: &mut Session,
     pass: Pass,
     phase: Phase,
     frame: Frame<'_>,
@@ -369,7 +377,7 @@ fn step(
         Pass::Up => (rules.up, hop.plans.up(phase)),
     };
     let start = out.len();
-    match stage(hop, state, phase, frame, &mut Records { buf: out })? {
+    match stage(hop, session, phase, frame, Records { buf: out })? {
         Translated::Written => Ok(Step::Written),
         Translated::Unchanged => {
             out.truncate(start);

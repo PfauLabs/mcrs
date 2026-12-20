@@ -24,11 +24,8 @@ use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v778 as registry;
 
 use mcrs_minecraft_protocol_translation_core::Editor;
-use mcrs_minecraft_protocol_translation_core::HopContext;
 use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
-use mcrs_minecraft_protocol_translation_core::Records;
-use mcrs_minecraft_protocol_translation_core::SessionState;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::AdvancementPosition;
 use mcrs_minecraft_protocol_translation_rules::StackForm;
@@ -39,7 +36,6 @@ use mcrs_minecraft_protocol_translation_rules::TagForm;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::splice_required;
 use mcrs_minecraft_protocol_translation_rules::splice_stack;
-use mcrs_minecraft_protocol_translation_rules::{item_packet, item_route};
 
 use crate::configuration::HOVERS;
 
@@ -49,7 +45,7 @@ const TOOLTIP_DISPLAY: ComponentType =
 const CONSUMABLE: ComponentType = ComponentType(registry::data_component_type::CONSUMABLE);
 const EQUIPPABLE: ComponentType = ComponentType(registry::data_component_type::EQUIPPABLE);
 
-static RULES_777: StackRules = StackRules {
+pub(crate) static RULES: StackRules = StackRules {
     stack: down,
     template: template_down,
     required,
@@ -59,21 +55,6 @@ static RULES_777: StackRules = StackRules {
     advancement: AdvancementPosition::KeptAfterRequirements,
     text: |e, field| HOVERS.text(e, field),
 };
-
-pub(crate) fn item_packets(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    let Some(route) = item_route(&hop.plans, id)? else {
-        return Ok(false);
-    };
-    let mut stacks = Stacks::new(&hop.down, &[], &mut session.counters.degraded);
-    let (edits, scratch) = (&mut session.edits, &mut session.scratch);
-    item_packet(&RULES_777, route, &mut stacks, edits, scratch, body, out).map(|()| true)
-}
 
 pub(crate) fn down(
     stacks: &mut Stacks<'_>,

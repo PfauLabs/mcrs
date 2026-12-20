@@ -1,0 +1,57 @@
+use mcrs_minecraft_protocol_translation_core::SessionState;
+#[cfg(feature = "oldest-777")]
+use mcrs_minecraft_protocol_translation_core::{HopContext, Records};
+#[cfg(feature = "oldest-777")]
+use mcrs_minecraft_protocol_translation_rules::Ctx;
+
+#[derive(Clone, Debug)]
+pub struct Session {
+    pub shared: SessionState,
+    states: HopStates,
+}
+
+#[derive(Clone, Debug, Default)]
+struct HopStates {
+    #[cfg(feature = "oldest-777")]
+    v777: mcrs_minecraft_protocol_translation_777::State,
+    #[cfg(feature = "oldest-776")]
+    v776: mcrs_minecraft_protocol_translation_776::State,
+}
+
+impl Session {
+    #[must_use]
+    pub fn new(shared: SessionState) -> Self {
+        Self {
+            shared,
+            states: HopStates::default(),
+        }
+    }
+
+    #[cfg(feature = "oldest-777")]
+    pub(crate) fn v777<'c>(
+        &'c mut self,
+        hop: &'c HopContext,
+        out: Records<'c>,
+    ) -> Ctx<'c, mcrs_minecraft_protocol_translation_777::State> {
+        Ctx {
+            hop,
+            session: &mut self.shared,
+            state: &mut self.states.v777,
+            out,
+        }
+    }
+
+    #[cfg(feature = "oldest-776")]
+    pub(crate) fn v776<'c>(
+        &'c mut self,
+        hop: &'c HopContext,
+        out: Records<'c>,
+    ) -> Ctx<'c, mcrs_minecraft_protocol_translation_776::State> {
+        Ctx {
+            hop,
+            session: &mut self.shared,
+            state: &mut self.states.v776,
+            out,
+        }
+    }
+}

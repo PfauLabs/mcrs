@@ -10,7 +10,6 @@ use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
-use mcrs_minecraft_random::zoom::FiddleCache;
 
 use crate::data::ids::v778::{
     configuration_clientbound, configuration_serverbound, login_clientbound, login_serverbound,
@@ -222,21 +221,6 @@ impl Transitions {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct InboundState {
-    pub pending_teleport: Option<i32>,
-    pub ticks_since_use: u8,
-}
-
-impl Default for InboundState {
-    fn default() -> Self {
-        Self {
-            pending_teleport: None,
-            ticks_since_use: u8::MAX,
-        }
-    }
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct Dimensions {
     pub min_y: Vec<Option<i32>>,
@@ -345,7 +329,6 @@ pub struct SessionState {
     pub dimensions: Dimensions,
     pub player: Option<i32>,
     pub entities: HashMap<i32, u32>,
-    pub jukebox_windows: Vec<i32>,
     pub game_time: i64,
     pub angers: Vec<Anger>,
     pub hidden_mount_screen: Option<i32>,
@@ -358,17 +341,13 @@ pub struct SessionState {
     pub player_rotation: PlayerRotation,
     pub npcs: Npcs,
     pub reader_facts: Tracked<ReaderFacts>,
-    pub held: Vec<u8>,
     pub scratch: Vec<u8>,
-    pub fiddles: FiddleCache,
-    pub decorated_pot_patterns: Vec<Option<u16>>,
     pub writer_facts: Tracked<WriterFacts>,
     pub synced_registries: HashMap<i32, HashSet<String>>,
     pub chain: [Vec<u8>; 2],
     pub edits: Edits,
     pub inbound_bodies: BytesMut,
     pub counters: Counters,
-    pub inbound: InboundState,
 }
 
 impl SessionState {
@@ -399,7 +378,6 @@ impl SessionState {
             dimensions: Dimensions::default(),
             player: None,
             entities: HashMap::new(),
-            jukebox_windows: Vec::new(),
             game_time: 0,
             angers: Vec::new(),
             hidden_mount_screen: None,
@@ -412,17 +390,13 @@ impl SessionState {
             player_rotation: PlayerRotation::default(),
             npcs: Npcs::default(),
             reader_facts: Tracked::default(),
-            held: Vec::new(),
             scratch: Vec::new(),
-            fiddles: FiddleCache::default(),
-            decorated_pot_patterns: Vec::new(),
             writer_facts: Tracked::default(),
             synced_registries: HashMap::new(),
             chain: [Vec::new(), Vec::new()],
             edits: Edits::default(),
             inbound_bodies: BytesMut::new(),
             counters: Counters::default(),
-            inbound: InboundState::default(),
         })
     }
 

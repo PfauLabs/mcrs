@@ -2,9 +2,9 @@ use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::configuration::{ClientboundUpdateTags, RegistryTags, TagGroup};
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_translation::{Hop, down, session_down};
+use mcrs_minecraft_protocol_translation::{Hop, Session, down, session_down};
 use mcrs_minecraft_protocol_translation_core::ids::{v775, v778};
-use mcrs_minecraft_protocol_translation_core::{Phase, SessionState, Settings};
+use mcrs_minecraft_protocol_translation_core::{Phase, Settings};
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::capture::{Record, capture, split};
@@ -51,7 +51,7 @@ fn the_route_of_775_cuts_the_session_id_and_then_translates_the_configuration() 
         records(&out),
         [(v775::login_clientbound::LOGIN_FINISHED, login_finished(775))]
     );
-    assert_eq!(session.phase, Phase::Configuration);
+    assert_eq!(session.shared.phase, Phase::Configuration);
 
     let tags = ClientboundUpdateTags {
         registries: vec![RegistryTags {
@@ -85,7 +85,7 @@ fn the_route_of_775_cuts_the_session_id_and_then_translates_the_configuration() 
     );
 }
 
-fn deliver(session: &mut SessionState, id: i32, body: &[u8]) -> Vec<(i32, Vec<u8>)> {
+fn deliver(session: &mut Session, id: i32, body: &[u8]) -> Vec<(i32, Vec<u8>)> {
     let route = Hop::V775.route();
     let packet = [var_int(id), body.to_vec()].concat();
     let mut out = BytesMut::new();
@@ -102,9 +102,9 @@ fn deliver(session: &mut SessionState, id: i32, body: &[u8]) -> Vec<(i32, Vec<u8
     delivered
 }
 
-fn spawned() -> SessionState {
+fn spawned() -> Session {
     let mut session = Hop::V775.session(Settings::default()).unwrap();
-    session.phase = Phase::Game;
+    session.shared.phase = Phase::Game;
     let spawn = |entity: i32, key: &str| {
         let kind = id(778, "minecraft:entity_type", key);
         [
@@ -130,11 +130,11 @@ fn spawned() -> SessionState {
     session
 }
 
-fn check(session: &mut SessionState, cases: Vec<(&str, i32, Vec<u8>, Vec<(i32, Vec<u8>)>, u64)>) {
+fn check(session: &mut Session, cases: Vec<(&str, i32, Vec<u8>, Vec<(i32, Vec<u8>)>, u64)>) {
     for (name, source, body, expected, dropped) in cases {
-        let before = session.counters.dropped;
+        let before = session.shared.counters.dropped;
         assert_eq!(deliver(session, source, &body), expected, "{name}");
-        assert_eq!(session.counters.dropped - before, dropped, "{name}");
+        assert_eq!(session.shared.counters.dropped - before, dropped, "{name}");
     }
 }
 

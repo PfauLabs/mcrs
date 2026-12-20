@@ -1,5 +1,5 @@
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol_translation_776::{down, session_down};
+use mcrs_minecraft_protocol_translation_776::State;
 use mcrs_minecraft_protocol_translation_core::ids::v777;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777::data_component_type as component;
 use mcrs_minecraft_protocol_translation_core::{
@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_test_alloc::allocations;
 
 use crate::chunk::{chunk_body, masks, no_arrays, pack, schema, single_biomes, var_int};
-use crate::driver::id;
+use crate::driver::{hop_down, id};
 
 #[test]
 fn a_warm_chunk_translates_without_allocating() {
@@ -36,15 +36,16 @@ fn a_warm_chunk_translates_without_allocating() {
     let mut buf = Vec::new();
     let mut run = |buf: &mut Vec<u8>| {
         buf.clear();
-        down(
+        hop_down(
             &hop,
             &mut state,
+            &mut State::default(),
             Phase::Game,
             Frame {
                 id: v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
                 body: &body,
             },
-            &mut Records { buf },
+            Records { buf },
         )
         .unwrap();
     };
@@ -77,15 +78,16 @@ fn a_warm_entity_data_packet_translates_without_allocating() {
     let mut buf = Vec::new();
     let mut run = |buf: &mut Vec<u8>| {
         buf.clear();
-        down(
+        hop_down(
             &hop,
             &mut state,
+            &mut State::default(),
             Phase::Game,
             Frame {
                 id: v777::play_clientbound::SET_ENTITY_DATA,
                 body: &body,
             },
-            &mut Records { buf },
+            Records { buf },
         )
         .unwrap();
     };
@@ -114,15 +116,16 @@ fn a_warm_chat_that_names_hover_event_in_its_content_passes_without_allocating()
     let mut buf = Vec::new();
     let mut run = |buf: &mut Vec<u8>| {
         buf.clear();
-        let translated = down(
+        let translated = hop_down(
             &hop,
             &mut state,
+            &mut State::default(),
             Phase::Game,
             Frame {
                 id: v777::play_clientbound::SYSTEM_CHAT,
                 body: &body,
             },
-            &mut Records { buf },
+            Records { buf },
         )
         .unwrap();
         assert_eq!(translated, Translated::Unchanged);
@@ -159,15 +162,16 @@ fn a_warm_container_slot_translates_without_allocating() {
     let mut buf = Vec::new();
     let mut run = |buf: &mut Vec<u8>| {
         buf.clear();
-        let translated = session_down(
+        let translated = hop_down(
             &hop,
             &mut state,
+            &mut State::default(),
             Phase::Game,
             Frame {
                 id: v777::play_clientbound::CONTAINER_SET_SLOT,
                 body: &body,
             },
-            &mut Records { buf },
+            Records { buf },
         )
         .unwrap();
         assert_eq!(translated, Translated::Written);
@@ -214,15 +218,16 @@ fn a_warm_trade_list_with_a_required_component_translates_without_allocating() {
     let mut buf = Vec::new();
     let mut run = |buf: &mut Vec<u8>| {
         buf.clear();
-        let translated = down(
+        let translated = hop_down(
             &hop,
             &mut state,
+            &mut State::default(),
             Phase::Game,
             Frame {
                 id: v777::play_clientbound::MERCHANT_OFFERS,
                 body: &body,
             },
-            &mut Records { buf },
+            Records { buf },
         )
         .unwrap();
         assert_eq!(translated, Translated::Written);

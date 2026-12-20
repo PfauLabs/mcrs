@@ -18,4 +18,5 @@ mcrs_minecraft_protocol.workspace = true
 [dev-dependencies]
 mcrs_minecraft_protocol_translation_776.workspace = true
 mcrs_minecraft_protocol_translation_core.workspace = true
+mcrs_minecraft_protocol_translation_rules.workspace = true
 serde_json.workspace = true

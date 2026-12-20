@@ -2,8 +2,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_translation::{HopRules, down, session_down};
-use mcrs_minecraft_protocol_translation_core::SessionState;
+use mcrs_minecraft_protocol_translation::{HopRules, Session, down, session_down};
 use mcrs_minecraft_protocol_translation_core::ids::v778;
 
 pub const PLAYER: i32 = 7;
@@ -70,22 +69,18 @@ pub fn spawn(entity: i32, kind: EntityType) -> Vec<u8> {
 
 pub struct Pipeline<'a> {
     route: &'a [HopRules],
-    queue: SessionState,
-    writer: SessionState,
+    queue: Session,
+    writer: Session,
     queued: BytesMut,
     sent: BytesMut,
 }
 
 impl<'a> Pipeline<'a> {
-    pub fn play(route: &'a [HopRules], state: SessionState) -> Self {
+    pub fn play(route: &'a [HopRules], state: Session) -> Self {
         Self::configured(route, state, &[])
     }
 
-    pub fn configured(
-        route: &'a [HopRules],
-        state: SessionState,
-        configuration: &[Vec<u8>],
-    ) -> Self {
+    pub fn configured(route: &'a [HopRules], state: Session, configuration: &[Vec<u8>]) -> Self {
         let mut pipeline = Self {
             route,
             queue: state.clone(),
@@ -140,11 +135,11 @@ impl<'a> Pipeline<'a> {
     }
 
     pub fn dropped(&self) -> u64 {
-        self.queue.counters.dropped
+        self.queue.shared.counters.dropped
     }
 }
 
-fn stage_two(route: &[HopRules], writer: &mut SessionState, packet: &[u8], sent: &mut BytesMut) {
+fn stage_two(route: &[HopRules], writer: &mut Session, packet: &[u8], sent: &mut BytesMut) {
     if session_down(route, writer, packet, sent).unwrap() == Translated::Unchanged {
         sent.extend_from_slice(&u32::try_from(packet.len()).unwrap().to_be_bytes());
         sent.extend_from_slice(packet);

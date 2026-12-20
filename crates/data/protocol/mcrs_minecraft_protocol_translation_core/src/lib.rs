@@ -53,7 +53,6 @@ pub use session::ClockState;
 pub use session::Counters;
 pub use session::Dimensions;
 pub use session::HopContext;
-pub use session::InboundState;
 pub use session::InteractAt;
 pub use session::Phase;
 pub use session::Plans;

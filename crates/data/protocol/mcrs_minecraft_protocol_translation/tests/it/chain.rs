@@ -1,19 +1,20 @@
+use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol_translation::{Hop, HopRules, down};
+use mcrs_minecraft_protocol_translation::{Hop, HopRules, Session, down};
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{
-    Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
+    Frame, HopContext, Phase, Records, Schema, Settings, TranslateError,
 };
 
 use crate::pipeline::{PLAYER, Pipeline, ZOMBIE, packet, var_int};
 
 fn split(
     _: &HopContext,
-    _: &mut SessionState,
+    _: &mut Session,
     phase: Phase,
     frame: Frame<'_>,
-    out: &mut Records<'_>,
+    mut out: Records<'_>,
 ) -> Result<Translated, TranslateError> {
     if phase != Phase::Game
         || ![
@@ -33,14 +34,18 @@ fn never(_: Phase, _: i32) -> bool {
     false
 }
 
+fn no_profile() -> Option<&'static EndpointProfile> {
+    None
+}
+
 fn emulate(
     _: &HopContext,
-    state: &mut SessionState,
+    session: &mut Session,
     _: Phase,
     _: Frame<'_>,
-    _: &mut Records<'_>,
+    _: Records<'_>,
 ) -> Result<Translated, TranslateError> {
-    state.count_emulation();
+    session.shared.count_emulation();
     Ok(Translated::Unchanged)
 }
 
@@ -49,6 +54,7 @@ fn older_keep_alive(phase: Phase, id: i32) -> bool {
 }
 
 const SPLIT: HopRules = HopRules {
+    profile: no_profile,
     down: split,
     session_down: split,
     up: split,
@@ -77,8 +83,9 @@ fn a_session_scope_packet_leaves_stage_one_in_source_form() {
 #[test]
 fn a_packet_that_a_later_hop_holds_for_stage_two_runs_no_earlier_hop_in_stage_one() {
     let mut state = Hop::V776.session(Settings::default()).unwrap();
-    state.phase = Phase::Game;
+    state.shared.phase = Phase::Game;
     let first = HopRules {
+        profile: no_profile,
         down: emulate,
         session_down: emulate,
         up: emulate,
@@ -107,7 +114,7 @@ fn a_packet_that_a_later_hop_holds_for_stage_two_runs_no_earlier_hop_in_stage_on
     .concat();
     assert_eq!(translated, Ok(Translated::Written));
     assert_eq!(records.to_vec(), expected);
-    assert_eq!(state.counters.emulated, 0);
+    assert_eq!(state.shared.counters.emulated, 0);
 }
 
 #[test]
@@ -126,7 +133,7 @@ fn a_packet_without_an_id_in_the_oldest_schema_is_a_counted_drop() {
 fn each_hop_of_a_chain_reads_every_frame_that_the_hop_before_it_wrote() {
     let single = Hop::V777.session(Settings::default()).unwrap();
     let mut chained = single.clone();
-    chained.hops.insert(
+    chained.shared.hops.insert(
         0,
         HopContext::new(Schema::native(), Schema::native()).unwrap(),
     );

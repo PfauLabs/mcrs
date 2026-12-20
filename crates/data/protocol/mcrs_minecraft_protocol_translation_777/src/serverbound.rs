@@ -3,14 +3,14 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v778 as registry;
 
+use crate::hop::State;
 use crate::stack;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_protocol_translation_core::Remaps;
-use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
-use mcrs_minecraft_protocol_translation_core::{
-    Counters, Editor, Edits, Frame, HopContext, Phase, Records, SessionState,
-};
+use mcrs_minecraft_protocol_translation_core::ids::v778;
+use mcrs_minecraft_protocol_translation_core::{Counters, Editor, Edits, Frame, Records};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Stacks, creative_slot};
 use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_claim_with};
 
@@ -26,58 +26,58 @@ const UNSAFE_VALUES: [u16; 2] = [
 
 const PRESENT: u8 = 1;
 
-pub(crate) fn up(
-    hop: &HopContext,
-    session: &mut SessionState,
-    phase: Phase,
+pub(crate) fn no_known_packs(
+    c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-    out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
-    let body = frame.body;
-    if phase == Phase::Configuration {
-        if frame.id != v777::configuration_serverbound::SELECT_KNOWN_PACKS {
-            return Ok(false);
-        }
-        no_known_packs(&mut session.edits, body, out)?;
-        return Ok(true);
-    }
-    if phase != Phase::Game {
-        return Ok(false);
-    }
-    match frame.id {
-        v777::play_serverbound::PLAYER_ACTION => player_action(&mut session.edits, body, out),
-        v777::play_serverbound::SET_CREATIVE_MODE_SLOT => {
-            let mut discarded = 0u64;
-            let mut stacks = Stacks::new(&hop.up, &[], &mut discarded);
-            creative_slot(
-                &mut stacks,
-                &mut session.edits,
-                &mut session.scratch,
-                CreativeTarget {
-                    packet: v778::play_serverbound::SET_CREATIVE_MODE_SLOT,
-                    shapes: &SHAPES,
-                },
-                body,
-                out,
-                stack::up,
-            )
-            .map(|()| true)
-        }
-        v777::play_serverbound::CONTAINER_CLICK => {
-            let counters = &mut session.counters;
-            out.edit(
-                &mut session.edits,
-                v778::play_serverbound::CONTAINER_CLICK,
-                body,
-                |e| container_click(&hop.up, counters, e),
-            )
-            .map(|()| true)
-        }
-        _ => Ok(false),
-    }
+    known_packs(&mut c.session.edits, frame.body, &mut c.out).map(|()| true)
 }
 
-fn no_known_packs(
+pub(crate) fn player_action(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<bool, TranslateError> {
+    swap_action(&mut c.session.edits, frame.body, &mut c.out)
+}
+
+pub(crate) fn creative_slot_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<bool, TranslateError> {
+    let mut discarded = 0u64;
+    let mut stacks = Stacks::new(&c.hop.up, &[], &mut discarded);
+    creative_slot(
+        &mut stacks,
+        &mut c.session.edits,
+        &mut c.session.scratch,
+        CreativeTarget {
+            packet: v778::play_serverbound::SET_CREATIVE_MODE_SLOT,
+            shapes: &SHAPES,
+        },
+        frame.body,
+        &mut c.out,
+        stack::up,
+    )
+    .map(|()| true)
+}
+
+pub(crate) fn container_click_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<bool, TranslateError> {
+    let remaps = &c.hop.up;
+    let counters = &mut c.session.counters;
+    c.out
+        .edit(
+            &mut c.session.edits,
+            v778::play_serverbound::CONTAINER_CLICK,
+            frame.body,
+            |e| container_click(remaps, counters, e),
+        )
+        .map(|()| true)
+}
+
+fn known_packs(
     edits: &mut Edits,
     body: &[u8],
     out: &mut Records<'_>,
@@ -95,7 +95,7 @@ fn no_known_packs(
     )
 }
 
-fn player_action(
+fn swap_action(
     edits: &mut Edits,
     body: &[u8],
     out: &mut Records<'_>,

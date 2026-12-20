@@ -38,7 +38,6 @@ use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
-use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
 use mcrs_minecraft_protocol_translation_rules::AdvancementPosition;
 use mcrs_minecraft_protocol_translation_rules::DefaultPatch;
 use mcrs_minecraft_protocol_translation_rules::StackForm;
@@ -49,7 +48,6 @@ use mcrs_minecraft_protocol_translation_rules::TagForm;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::splice_required;
 use mcrs_minecraft_protocol_translation_rules::splice_stack;
-use mcrs_minecraft_protocol_translation_rules::{item_packet, item_route};
 
 pub(crate) const STACK_COMPONENTS_LEVEL: u32 = 2;
 pub(crate) const POTIONS: &[u8] = b"potions";
@@ -204,7 +202,7 @@ pub(crate) const fn malformed() -> TranslateError {
 const POT_SIDES: usize = 4;
 const TRIM_PALETTE_PREFIX: &str = "minecraft:trim/";
 
-pub(crate) static RULES_776: StackRules = StackRules {
+pub(crate) static RULES: StackRules = StackRules {
     stack: down,
     template: template_down,
     required,
@@ -214,21 +212,6 @@ pub(crate) static RULES_776: StackRules = StackRules {
     advancement: AdvancementPosition::AfterRequirements,
     text: |e, field| body::HOVERS.text(e, field),
 };
-
-pub(crate) fn item_packets(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    let Some(route) = item_route(&hop.plans, id)? else {
-        return Ok(false);
-    };
-    let mut stacks = Stacks::new(&hop.down, &[], &mut session.counters.degraded);
-    let (edits, scratch) = (&mut session.edits, &mut session.scratch);
-    item_packet(&RULES_776, route, &mut stacks, edits, scratch, body, out).map(|()| true)
-}
 
 pub(crate) fn down(
     stacks: &mut Stacks<'_>,

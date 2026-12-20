@@ -9,6 +9,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{
     EntityDataValue, FlagWidth, IdValue, LAYOUTS_778, Layout, Walker,
 };
+use mcrs_minecraft_protocol_translation_776::State;
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::registry_ids::{v776 as older, v777 as newer};
 use mcrs_minecraft_protocol_translation_core::{
@@ -58,9 +59,10 @@ fn stack_of(item: i32, added: &[(u16, Vec<u8>)], removed: &[u16]) -> Vec<u8> {
 type Entry = fn(
     &HopContext,
     &mut SessionState,
+    &mut State,
     Phase,
     Frame<'_>,
-    &mut Records<'_>,
+    Records<'_>,
 ) -> Result<Translated, TranslateError>;
 
 struct Carrier<'a> {
@@ -92,9 +94,10 @@ fn walked(
     let translated = (carrier.entry)(
         hop,
         &mut state,
+        &mut State::default(),
         Phase::Game,
         frame,
-        &mut Records { buf: &mut buf },
+        Records { buf: &mut buf },
     );
     if translated.is_err() {
         assert!(buf.is_empty());
@@ -124,7 +127,7 @@ fn walked(
 }
 
 const CURSOR: Carrier<'static> = Carrier {
-    entry: mcrs_minecraft_protocol_translation_776::down,
+    entry: crate::driver::hop_down,
     id: v777::play_clientbound::SET_CURSOR_ITEM,
     head: &[],
     tail: &[],
@@ -132,7 +135,7 @@ const CURSOR: Carrier<'static> = Carrier {
 };
 
 const CREATIVE_SLOT: Carrier<'static> = Carrier {
-    entry: mcrs_minecraft_protocol_translation_776::up,
+    entry: crate::driver::hop_up,
     id: v776::play_serverbound::SET_CREATIVE_MODE_SLOT,
     head: &[0, 0],
     tail: &[],
@@ -167,7 +170,7 @@ fn template_down(hop: &HopContext, input: &[u8]) -> Result<(Vec<u8>, u64), Trans
     let (head, tail) = stonecutter_result(777);
     assert_eq!(stonecutter_result(776), (head.clone(), tail.clone()));
     let carrier = Carrier {
-        entry: mcrs_minecraft_protocol_translation_776::down,
+        entry: crate::driver::hop_down,
         id: v777::play_clientbound::PLACE_GHOST_RECIPE,
         head: &head,
         tail: &tail,

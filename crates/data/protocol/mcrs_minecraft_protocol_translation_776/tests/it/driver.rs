@@ -5,11 +5,57 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_translation::{Hop, down, session_down};
+use mcrs_minecraft_protocol_translation::{Hop, Session, down, session_down};
+use mcrs_minecraft_protocol_translation_776::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
-use mcrs_minecraft_protocol_translation_core::{SessionState, Settings, TranslateError};
+use mcrs_minecraft_protocol_translation_core::{
+    Frame, HopContext, Phase, Records, SessionState, Settings, TranslateError,
+};
+use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
 
 pub type Packet = (i32, Vec<u8>);
+
+pub fn hop_down(
+    hop: &HopContext,
+    session: &mut SessionState,
+    state: &mut State,
+    phase: Phase,
+    frame: Frame<'_>,
+    out: Records<'_>,
+) -> Result<Translated, TranslateError> {
+    rules::down(
+        &HOP,
+        &mut Ctx {
+            hop,
+            session,
+            state,
+            out,
+        },
+        phase,
+        frame,
+    )
+}
+
+pub fn hop_up(
+    hop: &HopContext,
+    session: &mut SessionState,
+    state: &mut State,
+    phase: Phase,
+    frame: Frame<'_>,
+    out: Records<'_>,
+) -> Result<Translated, TranslateError> {
+    rules::up(
+        &HOP,
+        &mut Ctx {
+            hop,
+            session,
+            state,
+            out,
+        },
+        phase,
+        frame,
+    )
+}
 
 pub fn id(protocol: i32, registry: &str, key: &str) -> i32 {
     let path = format!(
@@ -36,8 +82,8 @@ pub fn bare(id: i32) -> Vec<u8> {
 }
 
 pub struct Driver {
-    queue: SessionState,
-    writer: SessionState,
+    queue: Session,
+    writer: Session,
 }
 
 impl Driver {
@@ -62,7 +108,7 @@ impl Driver {
     }
 
     pub fn pruned(&self) -> u64 {
-        self.queue.counters.pruned + self.writer.counters.pruned
+        self.queue.shared.counters.pruned + self.writer.shared.counters.pruned
     }
 
     pub fn send(&mut self, packet: &[u8]) -> Result<Vec<Packet>, TranslateError> {
