@@ -87,8 +87,11 @@ fn walked(
         Phase::Game,
         frame,
         &mut Records { buf: &mut buf },
-    )?;
-    let written = match translated {
+    );
+    if translated.is_err() {
+        assert!(buf.is_empty());
+    }
+    let written = match translated? {
         Translated::Written => {
             let (length, mut packet) = buf.split_first_chunk::<4>().unwrap();
             assert_eq!(
