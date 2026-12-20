@@ -34,7 +34,11 @@ impl<K: StaticEntry> KeyOrder<K> {
 
     #[must_use]
     pub fn id(&self, key: K) -> Option<u32> {
-        self.ids.get(key.id().index()).copied().flatten().map(u32::from)
+        self.ids
+            .get(key.id().index())
+            .copied()
+            .flatten()
+            .map(u32::from)
     }
 
     #[must_use]
