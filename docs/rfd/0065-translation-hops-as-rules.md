@@ -482,7 +482,9 @@ maintainer decided points 5 and 6 on 2026-12-20. This amendment records how step
 1. **`registry_ids` in the core.** The generator writes `registry_ids` once, into
    `generated/registry_ids.rs` of the core. The file holds one module `vNNN` for each version.
    `data.rs` includes it as `registry_ids`, beside `ids`. The core `src/` gets no new entry. Each
-   hop imports the ids from the core. No hop re-exports them.
+   hop imports the ids from the core. No hop re-exports them. Each module `vNNN` also holds
+   `keys`, which gives the keys of a `NameTable` of that version. The saved stack walks of hops
+   772 and 773 use it, so the two hops do not repeat one lookup.
 2. **The particle tables.** The generator writes `PARTICLES_773` to `PARTICLES_778` into
    `generated/particles.rs` of the layout crate. The input is a hand-written table in the
    generator: the name of each particle type with options, its option form and the first version
