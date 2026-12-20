@@ -21,7 +21,6 @@ use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -31,6 +30,8 @@ use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::Steering;
 
 const TICKS: u64 = 60;
@@ -59,7 +60,7 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
             &NoGravity,
             &Travel,
             Option<&Gait>,
-            &MotionKind,
+            &EntityType,
             &MotionId,
             Option<&Steering>,
         )>();
@@ -74,7 +75,7 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
                         gait: gait.map(|gait| *gait.state()),
                         no_gravity: no_gravity.get(),
                     };
-                    (entity, *key, start, kind.0, id.0, steering.copied())
+                    (entity, *key, start, *kind, id.0, steering.copied())
                 },
             )
             .collect();
@@ -177,14 +178,13 @@ fn the_grid_that_the_pass_keeps_equals_a_rebuild() {
             &EntityUuid,
             &Body,
             &StepOutcome,
-            &MotionKind,
             &MotionId,
             Option<&Attributes>,
             Has<Dying>,
         ), With<Gait>>();
         let rows: Vec<GridRow> = query
             .iter(world)
-            .map(|(key, body, outcome, kind, id, attributes, dying)| {
+            .map(|(key, body, outcome, id, attributes, dying)| {
                 let flags = if dying {
                     GridFlags::empty()
                 } else {
@@ -197,7 +197,7 @@ fn the_grid_that_the_pass_keeps_equals_a_rebuild() {
                     *key,
                     body.state(),
                     outcome.path,
-                    &kind.0,
+                    &MotionRow::zombie(),
                     scale,
                     id.0,
                     flags,

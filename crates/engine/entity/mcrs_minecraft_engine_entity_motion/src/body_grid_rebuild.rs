@@ -13,18 +13,19 @@ use mcrs_minecraft_body_grid::TileRows;
 use mcrs_minecraft_body_grid::grid_row;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use crate::Body;
 use crate::Gait;
 use crate::living_flags::{liveness, living_flags};
+use crate::motion_row::motion_row;
 
 const BATCHES_PER_THREAD: usize = 4;
 
-type Bodies = (With<Body>, With<Gait>, With<MotionKind>, With<MotionId>);
+type Bodies = (With<Body>, With<Gait>, With<EntityType>, With<MotionId>);
 
 #[derive(Default)]
 pub(crate) struct RebuildParts {
@@ -43,7 +44,7 @@ pub(crate) fn rebuild_body_grid(
             &EntityUuid,
             &Body,
             &StepOutcome,
-            &MotionKind,
+            &EntityType,
             &MotionId,
             Option<&Attributes>,
             Option<&Dying>,
@@ -57,7 +58,10 @@ pub(crate) fn rebuild_body_grid(
     let gathering = &*gathered;
     bodies.par_iter().for_each_init(
         || gathering.borrow_local_mut(),
-        |part, (key, body, outcome, kind, id, attributes, dying)| {
+        |part, (key, body, outcome, &entity_type, id, attributes, dying)| {
+            let Some(motion) = motion_row(entity_type) else {
+                return;
+            };
             let scale = attributes
                 .and_then(|attributes| attributes.instances().value(Attribute::Scale))
                 .unwrap_or(Attribute::Scale.definition().default);
@@ -66,7 +70,7 @@ pub(crate) fn rebuild_body_grid(
                 *key,
                 body.state(),
                 outcome.path,
-                &kind.0,
+                &motion,
                 scale,
                 id.0,
                 flags,

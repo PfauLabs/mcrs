@@ -3,9 +3,7 @@ use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_player::apply_entity_data;
 use mcrs_minecraft_client_session::{InSession, JoinedGame, Player};
-use mcrs_minecraft_engine_entity_motion_state::{
-    BodyRequest, BodyWrite, MotionKind, RequestAttempt,
-};
+use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite, RequestAttempt};
 use mcrs_minecraft_engine_mob_attributes::{
     AttributeChanged, AttributeEdit, AttributeEditKind, Attributes, spawn_attributes,
 };
@@ -19,7 +17,7 @@ use mcrs_minecraft_entity_visual::{
 };
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_motion_state::{Age, BodyState, MotionRow};
+use mcrs_minecraft_motion_state::{Age, BodyState};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
     ClientboundLogin, ClientboundRemoveEntities, ClientboundRespawn, ClientboundRotateHead,
@@ -98,9 +96,8 @@ fn on_add_entity(
     ));
     let velocity = packet.movement.0;
     match simulated_motion(&client, position, velocity) {
-        Some((start, kind)) => {
+        Some(start) => {
             spawn_body(spawned.reborrow(), start);
-            spawned.insert(kind);
             match client.kind {
                 EntityType::ExperienceOrb => {
                     spawned.insert((OrbTarget::default(), OrbTurn::default()));
@@ -414,26 +411,19 @@ fn on_ticking_step(event: On<Received<ClientboundTickingStep>>, ticking: ResMut<
     }
 }
 
-fn simulated_motion(
-    client: &ClientEntity,
-    position: DVec3,
-    velocity: DVec3,
-) -> Option<(BodyStart, MotionKind)> {
-    let row = motion_row(client.kind)?;
-    let start = BodyStart::other(BodyState {
-        position,
-        velocity,
-        ..BodyState::default()
-    });
-    Some((start, MotionKind(row)))
+fn simulated_motion(client: &ClientEntity, position: DVec3, velocity: DVec3) -> Option<BodyStart> {
+    steps_type(client.kind).then(|| {
+        BodyStart::other(BodyState {
+            position,
+            velocity,
+            ..BodyState::default()
+        })
+    })
 }
 
-fn motion_row(kind: EntityType) -> Option<MotionRow> {
-    match kind {
-        EntityType::Item => Some(MotionRow::item()),
-        EntityType::FallingBlock => Some(MotionRow::falling_block()),
-        EntityType::Tnt => Some(MotionRow::primed_tnt()),
-        EntityType::ExperienceOrb => Some(MotionRow::experience_orb()),
-        _ => None,
-    }
+const fn steps_type(kind: EntityType) -> bool {
+    matches!(
+        kind,
+        EntityType::Item | EntityType::FallingBlock | EntityType::Tnt | EntityType::ExperienceOrb
+    )
 }

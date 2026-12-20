@@ -17,8 +17,8 @@ use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Expired;
 use mcrs_minecraft_engine_entity_motion::Rest;
+use mcrs_minecraft_engine_entity_motion::motion_row;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
-use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
@@ -29,7 +29,6 @@ use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
@@ -82,12 +81,12 @@ fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
     app
 }
 
-fn spawn(world: &mut World, entity_type: EntityType, row: MotionRow, position: DVec3) -> Entity {
+fn spawn(world: &mut World, entity_type: EntityType, position: DVec3) -> Entity {
     let body = BodyState {
         position,
         ..BodyState::default()
     };
-    let entity = world.spawn((MotionKind(row), Age::new(0))).id();
+    let entity = world.spawn(Age::new(0)).id();
     spawn_server_body(
         world.commands().entity(entity),
         EntityUuid::from_u128(7),
@@ -113,12 +112,7 @@ fn rest_of(app: &App, entity: Entity) -> RestState {
 #[test]
 fn a_block_placed_under_a_resting_item_wakes_it() {
     let mut app = app(|blocks| blocks.stone);
-    let item = spawn(
-        app.world_mut(),
-        EntityType::Item,
-        MotionRow::item(),
-        DVec3::new(0.5, 0.0, 0.5),
-    );
+    let item = spawn(app.world_mut(), EntityType::Item, DVec3::new(0.5, 0.0, 0.5));
     for _ in 0..100 {
         tick(&mut app);
     }
@@ -147,45 +141,38 @@ fn a_block_placed_under_a_resting_item_wakes_it() {
 }
 
 #[test]
-fn an_item_loaded_past_its_lifetime_expires_on_its_first_step() {
-    let mut app = app(|blocks| blocks.stone);
-    let row = MotionRow::item();
-    let lifetime = row.lifetime.expect("an item has a lifetime");
-    let item = spawn(
-        app.world_mut(),
-        EntityType::Item,
-        row,
-        DVec3::new(0.5, 2.0, 0.5),
-    );
-    app.world_mut()
-        .entity_mut(item)
-        .insert(Age::new(lifetime + 10));
-    tick(&mut app);
+fn a_body_loaded_past_its_lifetime_expires_on_its_first_step_except_an_item_of_the_server() {
+    for (entity_type, expires) in [(EntityType::ExperienceOrb, true), (EntityType::Item, false)] {
+        let mut app = app(|blocks| blocks.stone);
+        let lifetime = motion_row(entity_type)
+            .and_then(|row| row.lifetime)
+            .expect("the row has a lifetime");
+        let body = spawn(app.world_mut(), entity_type, DVec3::new(0.5, 2.0, 0.5));
+        app.world_mut()
+            .entity_mut(body)
+            .insert(Age::new(lifetime + 10));
+        tick(&mut app);
 
-    let expired: Vec<Entity> = app
-        .world()
-        .resource::<Expired>()
-        .entries()
-        .iter()
-        .map(|expiry| expiry.entity)
-        .collect();
-    assert_eq!(expired, [item], "the overdue item expires");
+        let expired: Vec<Entity> = app
+            .world()
+            .resource::<Expired>()
+            .entries()
+            .iter()
+            .map(|expiry| expiry.entity)
+            .collect();
+        let expected: &[Entity] = if expires { &[body] } else { &[] };
+        assert_eq!(expired, expected, "{entity_type:?}");
+    }
 }
 
 #[test]
 fn entity_in_unloaded_section_is_not_stepped_and_outcome_says_so() {
     let mut app = app(|blocks| blocks.stone);
     let start = DVec3::new(100.5, 3.0, 0.5);
-    let unloaded = spawn(
-        app.world_mut(),
-        EntityType::FallingBlock,
-        MotionRow::falling_block(),
-        start,
-    );
+    let unloaded = spawn(app.world_mut(), EntityType::FallingBlock, start);
     let loaded = spawn(
         app.world_mut(),
         EntityType::FallingBlock,
-        MotionRow::falling_block(),
         DVec3::new(0.5, 3.0, 0.5),
     );
     tick(&mut app);

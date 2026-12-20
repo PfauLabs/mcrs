@@ -25,7 +25,6 @@ use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::{MobPublish, PhysicsTables};
@@ -41,7 +40,6 @@ use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::MobReport;
@@ -101,14 +99,13 @@ fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
     app
 }
 
-fn spawn(world: &mut World, row: MotionRow, position: DVec3) -> Entity {
+fn spawn(world: &mut World, entity_type: EntityType, position: DVec3) -> Entity {
     let body = BodyState {
         position,
         ..BodyState::default()
     };
     let entity = world
         .spawn((
-            MotionKind(row),
             Age::new(0),
             Appearance {
                 kind: &EntityTypeData::ITEM,
@@ -119,7 +116,7 @@ fn spawn(world: &mut World, row: MotionRow, position: DVec3) -> Entity {
     spawn_server_body(
         world.commands().entity(entity),
         EntityUuid::from_u128(7),
-        EntityType::Item,
+        entity_type,
         BodyStart::other(body),
     );
     world.flush();
@@ -175,7 +172,7 @@ fn a_falling_block_lands_on_the_floor_and_falls_silent_at_rest() {
     let mut app = app(|blocks| blocks.stone);
     let block = spawn(
         app.world_mut(),
-        MotionRow::falling_block(),
+        EntityType::FallingBlock,
         DVec3::new(0.5, 3.0, 0.5),
     );
     let mut ticks = Vec::new();
@@ -215,11 +212,7 @@ fn a_falling_block_lands_on_the_floor_and_falls_silent_at_rest() {
 #[test]
 fn an_item_at_rest_on_the_floor_publishes_nothing() {
     let mut app = app(|blocks| blocks.stone);
-    let item = spawn(
-        app.world_mut(),
-        MotionRow::item(),
-        DVec3::new(0.5, 0.0, 0.5),
-    );
+    let item = spawn(app.world_mut(), EntityType::Item, DVec3::new(0.5, 0.0, 0.5));
     for _ in 0..100 {
         tick(&mut app);
     }
@@ -241,11 +234,7 @@ fn an_item_at_rest_on_the_floor_publishes_nothing() {
 #[test]
 fn an_item_that_bounces_on_slime_reports_the_bounce_in_that_tick_only() {
     let mut app = app(|blocks| blocks.slime);
-    let item = spawn(
-        app.world_mut(),
-        MotionRow::item(),
-        DVec3::new(0.5, 3.0, 0.5),
-    );
+    let item = spawn(app.world_mut(), EntityType::Item, DVec3::new(0.5, 3.0, 0.5));
     tick(&mut app);
     let mut bounces = 0;
     for at in 1..60 {
@@ -286,7 +275,7 @@ fn an_item_that_bounces_on_slime_reports_the_bounce_in_that_tick_only() {
 fn an_entity_without_an_appearance_waits_unseen_and_spawns_with_it() {
     let mut app = app(|blocks| blocks.stone);
     let start = DVec3::new(0.5, 3.0, 0.5);
-    let block = spawn(app.world_mut(), MotionRow::falling_block(), start);
+    let block = spawn(app.world_mut(), EntityType::FallingBlock, start);
     let appearance = app
         .world_mut()
         .entity_mut(block)
@@ -305,7 +294,7 @@ fn an_entity_without_an_appearance_waits_unseen_and_spawns_with_it() {
 fn falling_block_spawn_shows_start_then_first_step_as_move() {
     let mut app = app(|blocks| blocks.stone);
     let start = DVec3::new(0.5, 3.0, 0.5);
-    spawn(app.world_mut(), MotionRow::falling_block(), start);
+    spawn(app.world_mut(), EntityType::FallingBlock, start);
 
     app.world_mut().run_schedule(FixedFirst);
     app.world_mut().run_schedule(FixedUpdate);
@@ -363,7 +352,7 @@ fn a_write_of_another_system_to_an_entity_at_rest_is_published_once() {
     let mut app = app(|blocks| blocks.stone);
     let block = spawn(
         app.world_mut(),
-        MotionRow::falling_block(),
+        EntityType::FallingBlock,
         DVec3::new(0.5, 3.0, 0.5),
     );
     request(&mut app, block, BodyWrite::NoGravity(true));
@@ -384,7 +373,7 @@ fn a_write_to_a_held_entity_at_rest_wakes_it_after_the_release() {
     let mut app = app(|blocks| blocks.stone);
     let block = spawn(
         app.world_mut(),
-        MotionRow::falling_block(),
+        EntityType::FallingBlock,
         DVec3::new(0.5, 3.0, 0.5),
     );
     for _ in 0..60 {
@@ -424,7 +413,7 @@ fn a_body_without_an_age_steps_whichever_order_its_id_and_body_come_in() {
         let mut app = app(|blocks| blocks.stone);
         let start = DVec3::new(0.5, 3.0, 0.5);
         let world = app.world_mut();
-        let entity = world.spawn(MotionKind(MotionRow::falling_block())).id();
+        let entity = world.spawn_empty().id();
         let numbered = MotionId(EntityId(900));
         let body = BodyStart::other(BodyState {
             position: start,

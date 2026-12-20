@@ -29,13 +29,11 @@ use mcrs_minecraft_entity_data_key::damage_type_keys;
 use mcrs_minecraft_entity_data_key::registry_keys::DAMAGE_TYPE;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, RequestOrder, WriterKey};
 use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::Category;
-use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
-use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_voxel::BlockPos;
@@ -114,7 +112,7 @@ fn pen() -> TestScene {
     }
     let width = f64::from(2 * PEN);
     let count = (width * width * DENSITY) as u32;
-    let motion = MotionRow::living(Category::Walker, Dimensions::scalable(0.9, 0.9));
+    let motion = EntityType::Pig;
     let mut rng = TestRng(5);
     let edge = f64::from(PEN) - 0.45;
     for index in 0..count {
@@ -168,7 +166,7 @@ static CRAMMING: LazyLock<u32> = LazyLock::new(|| {
 });
 
 fn add_pig(scene: &mut TestScene, index: u32, position: DVec3, health: f32) -> Entity {
-    let motion = MotionRow::living(Category::Walker, Dimensions::scalable(0.9, 0.9));
+    let motion = EntityType::Pig;
     let body = BodyState {
         position,
         ..BodyState::default()

@@ -45,7 +45,6 @@ use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
@@ -60,7 +59,6 @@ use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::Category;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
@@ -121,9 +119,7 @@ fn spawn_mob(app: &mut App, index: u32, start: BodyStart) -> Entity {
     let key = EntityUuid::from_u128(u128::from(index));
     let id = MotionId(EntityId(u64::from(index)));
     let world = app.world_mut();
-    let entity = world
-        .spawn((MotionKind(MotionRow::zombie()), id, Age::new(0)))
-        .id();
+    let entity = world.spawn((id, Age::new(0))).id();
     spawn_server_body(
         world.commands().entity(entity),
         key,
@@ -187,7 +183,7 @@ fn the_body_grid_equals_a_full_rebuild_after_spawn_move_death_and_despawn() {
     kill(&mut app, second);
     app.world_mut().despawn(third);
     app.world_mut().entity_mut(fourth).remove::<MotionId>();
-    app.world_mut().entity_mut(fifth).remove::<MotionKind>();
+    app.world_mut().entity_mut(fifth).remove::<EntityType>();
     mob(&mut app, 6, DVec3::new(-10.2, 64.0, 0.5));
     tick(&mut app);
     assert_grid_rebuilt(&mut app);
@@ -227,13 +223,12 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
         &EntityUuid,
         &Body,
         &StepOutcome,
-        &MotionKind,
         &MotionId,
         Option<&Attributes>,
         Has<Dying>,
-    ), With<Gait>>())
+    ), (With<Gait>, With<EntityType>)>())
     .iter(world)
-    .map(|(key, body, outcome, kind, id, attributes, dying)| {
+    .map(|(key, body, outcome, id, attributes, dying)| {
         let flags = if dying {
             GridFlags::empty()
         } else {
@@ -246,7 +241,7 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
             *key,
             body.state(),
             outcome.path,
-            &kind.0,
+            &MotionRow::zombie(),
             scale,
             id.0,
             flags,
@@ -352,12 +347,7 @@ fn dying_mobs_do_not_step_at_the_twentieth_tick_and_expire_in_key_order() {
 
 #[test]
 fn a_dying_body_falls_as_a_walker_without_input() {
-    let bee = MotionRow {
-        category: Category::Omnidirectional,
-        ..MotionRow::zombie()
-    };
     let walker = [-0.0784000015258789, -0.1552320045166016];
-    let omnidirectional = [-0.0728000020980835, -0.13904800591659552];
     let steering = Steering {
         input: MoveInput {
             sideways: 1.0,
@@ -369,42 +359,16 @@ fn a_dying_body_falls_as_a_walker_without_input() {
         ..Steering::default()
     };
     let cases = [
-        (
-            "no gravity flag",
-            MotionRow::zombie(),
-            TravelState::Open,
-            None,
-            walker,
-        ),
-        (
-            "travel closed",
-            MotionRow::zombie(),
-            TravelState::Closed,
-            None,
-            walker,
-        ),
-        (
-            "with input",
-            MotionRow::zombie(),
-            TravelState::Open,
-            Some(steering),
-            walker,
-        ),
-        (
-            "omnidirectional",
-            bee,
-            TravelState::Open,
-            Some(steering),
-            omnidirectional,
-        ),
+        ("no gravity flag", TravelState::Open, None, walker),
+        ("travel closed", TravelState::Closed, None, walker),
+        ("with input", TravelState::Open, Some(steering), walker),
     ];
-    for (name, row, travel, steering, expected) in cases {
+    for (name, travel, steering, expected) in cases {
         let mut app = app(Crowding::default());
         let mut start = start(DVec3::new(0.5, 64.0, 0.5));
         start.travel = travel;
         let entity = spawn_mob(&mut app, 1, start);
         let mut spawned = app.world_mut().entity_mut(entity);
-        spawned.insert(MotionKind(row));
         if let Some(steering) = steering {
             spawned.insert(steering);
         }

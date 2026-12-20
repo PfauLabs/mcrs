@@ -11,7 +11,6 @@ use mcrs_minecraft_engine_dimension::EntityBirths;
 use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, spawn_server_body};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::SpawnOrder;
-use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_entity::EntityTypeData;
@@ -26,7 +25,6 @@ use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_replication::SpawnLook;
 
@@ -40,13 +38,6 @@ pub(crate) struct Newcomer {
     sequence: Option<u64>,
     index: usize,
     stack: Entity,
-}
-
-fn motion_row() -> MotionRow {
-    MotionRow {
-        lifetime: None,
-        ..MotionRow::item()
-    }
 }
 
 #[cfg_attr(
@@ -111,7 +102,6 @@ pub(crate) fn spawn_motions(
         };
         let motion = (
             Age::new(0),
-            MotionKind(motion_row()),
             Appearance {
                 kind: &EntityTypeData::ITEM,
                 look: SpawnLook::Item(wire),

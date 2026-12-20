@@ -14,7 +14,6 @@ use mcrs_minecraft_engine_dimension::CellEntityIds;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobChanges;
 use mcrs_minecraft_engine_mob::MobIndex;
@@ -29,10 +28,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::Category;
-use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::TravelState;
-use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_registries::CurrentRegistries;
 use std::collections::VecDeque;
@@ -97,7 +93,6 @@ pub(crate) fn spawn_mob_entities(
         let Some(request) = waiting.pop_front() else {
             break;
         };
-        let row = mob_row(request.kind);
         let mut start = mob_body(request.position);
         start.body.flags.on_ground = request.extras.on_ground;
         if request.extras.no_ai {
@@ -120,7 +115,7 @@ pub(crate) fn spawn_mob_entities(
         if let Some(bases) = request.kind.attribute_bases() {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
-        spawned.insert((MotionKind(row), MotionId(id), Age::new(0)));
+        spawned.insert((MotionId(id), Age::new(0)));
         spawn_server_body(spawned.reborrow(), key, request.kind.entity_type, start);
         spawned.insert(mob);
         let entity = spawned.id();
@@ -159,14 +154,6 @@ fn drop_repeated_uuids(queued: &mut [MobSpawnRequest], start: usize) -> usize {
         kept += 1;
     }
     kept
-}
-
-#[must_use]
-pub fn mob_row(kind: &EntityTypeData) -> MotionRow {
-    MotionRow::living(
-        Category::Walker,
-        Dimensions::scalable(kind.width, kind.height).with_eye_height(kind.eye_height),
-    )
 }
 
 #[must_use]

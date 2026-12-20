@@ -11,6 +11,5 @@ pub use entity_motion_plugin::EntityMotionPlugin;
 pub use entity_physics_plugin::EntityPhysicsPlugin;
 pub use mob_spawn::mob_body;
 pub use mob_spawn::mob_health;
-pub use mob_spawn::mob_row;
 pub use swing_mob::MobSwingSpec;
 pub use swing_mob::swing_mob;

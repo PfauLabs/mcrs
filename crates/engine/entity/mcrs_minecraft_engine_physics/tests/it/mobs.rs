@@ -29,7 +29,6 @@ use mcrs_minecraft_engine_mob::Spawned;
 use mcrs_minecraft_engine_mob_ai::AiBody;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics::mob_health;
-use mcrs_minecraft_engine_physics::mob_row;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_tick::PaceEdit;
@@ -45,10 +44,15 @@ use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
 
 fn pig(scene: &mut TestScene, id: u64, position: DVec3) -> Entity {
-    let row = mob_row(&EntityTypeData::PIG);
     let key = EntityUuid::from_u128(u128::from(id));
     let health = mob_health(&EntityTypeData::PIG).health;
-    scene.spawn_with_health(EntityId(id), key, mob_body(position), row, health)
+    scene.spawn_with_health(
+        EntityId(id),
+        key,
+        mob_body(position),
+        EntityType::Pig,
+        health,
+    )
 }
 
 fn position(scene: &TestScene, entity: Entity) -> DVec3 {

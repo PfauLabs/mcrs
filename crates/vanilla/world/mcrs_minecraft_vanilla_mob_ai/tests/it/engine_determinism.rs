@@ -20,7 +20,6 @@ use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_ai::AiBody;
 use mcrs_minecraft_engine_mob_ai::AiDriver;
@@ -30,7 +29,6 @@ use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics::mob_health;
-use mcrs_minecraft_engine_physics::mob_row;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
@@ -123,14 +121,9 @@ impl Run {
             let Some(&position) = positions.get(index as usize) else {
                 continue;
             };
-            let row = mob_row(&EntityTypeData::PIG);
             let key = EntityUuid::from_u128(u128::from(index));
             let entity = world
-                .spawn((
-                    Age::new(0),
-                    MotionKind(row),
-                    MotionId(EntityId(u64::from(index))),
-                ))
+                .spawn((Age::new(0), MotionId(EntityId(u64::from(index)))))
                 .id();
             spawn_server_body(
                 world.commands().entity(entity),
@@ -322,12 +315,9 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
         .insert_resource(AiDriver::new(WorldSeed(42), pig_goals))
         .insert_resource(AiDriver::new(WorldSeed(42), second_ai))
         .insert_resource(GameTime(1));
-    let row = mob_row(&EntityTypeData::PIG);
     let key = EntityUuid::from_u128(1);
     let world = scene.app.world_mut();
-    let pig = world
-        .spawn((Age::new(0), MotionKind(row), MotionId(EntityId(1))))
-        .id();
+    let pig = world.spawn((Age::new(0), MotionId(EntityId(1)))).id();
     let start = mob_body(DVec3::new(0.5, f64::from(FLOOR), 0.5));
     spawn_server_body(world.commands().entity(pig), key, EntityType::Pig, start);
     world.commands().entity(pig).insert(pig_mob());
@@ -366,15 +356,9 @@ fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
         .add_plugins(MobAiPlugin::new(pig_goals, PANIC_CAUSES))
         .insert_resource(AiDriver::new(WorldSeed(42), pig_goals))
         .insert_resource(GameTime(1));
-    let row = mob_row(&EntityTypeData::PIG);
     let world = scene.app.world_mut();
     let pig = world
-        .spawn((
-            Age::new(0),
-            MotionKind(row),
-            MotionId(EntityId(1)),
-            MotionHold,
-        ))
+        .spawn((Age::new(0), MotionId(EntityId(1)), MotionHold))
         .id();
     let start = mob_body(DVec3::new(0.5, f64::from(FLOOR), 0.5));
     spawn_server_body(

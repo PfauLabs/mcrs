@@ -4,6 +4,7 @@ use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
@@ -49,6 +50,18 @@ fn fill(scene: &mut TestScene, min: BlockPos, max: BlockPos, state: BlockStateId
     }
 }
 
+fn entity_type_of(kind: &str) -> EntityType {
+    match kind {
+        "armor_stand" => EntityType::ArmorStand,
+        "item" => EntityType::Item,
+        "falling_block" => EntityType::FallingBlock,
+        "tnt" => EntityType::Tnt,
+        "experience_orb" => EntityType::ExperienceOrb,
+        "zombie" => EntityType::Zombie,
+        _ => panic!("the fixture has no type {kind}"),
+    }
+}
+
 fn replay(fixture: &Fixture, phase: u8) -> Vec<Failure> {
     let mut scene = scene_of(fixture);
     let recorded: Vec<_> = fixture::simulated(fixture).collect();
@@ -64,7 +77,8 @@ fn replay(fixture: &Fixture, phase: u8) -> Vec<Failure> {
         };
         body.travel = start.travel;
         body.no_gravity = start.no_gravity;
-        let spawned = scene.spawn(EntityId(index as u64 + 1), key, body, *row);
+        let entity_type = entity_type_of(&entity.kind);
+        let spawned = scene.spawn(EntityId(index as u64 + 1), key, body, entity_type);
         if let Some(instances) = start.instances {
             let world = scene.app.world_mut();
             spawn_attributes(world.commands().entity(spawned), instances);

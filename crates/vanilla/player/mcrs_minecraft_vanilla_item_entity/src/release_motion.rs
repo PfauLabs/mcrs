@@ -8,7 +8,6 @@ use mcrs_minecraft_engine_entity_motion::{Body, NoGravity, Orientation, Rest, Tr
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::PublishedTile;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_item_entity::ItemEntity;
@@ -36,7 +35,6 @@ pub(crate) fn release_motion(
         Travel,
         Rest,
         StepOutcome,
-        MotionKind,
         Appearance,
     )>();
 }

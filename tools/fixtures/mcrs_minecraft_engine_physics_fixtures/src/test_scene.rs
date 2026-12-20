@@ -25,7 +25,6 @@ use mcrs_minecraft_engine_entity_motion::{
     Body, BodyStart, Gait, Orientation, Rest, spawn_server_body,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_mob_ai::AiDriver;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiSet;
@@ -39,7 +38,6 @@ use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics::mob_health;
-use mcrs_minecraft_engine_physics::mob_row;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking, WorldViewMut};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet, tick_runs_normally};
 use mcrs_minecraft_entity::EntityTypeData;
@@ -49,9 +47,9 @@ use mcrs_minecraft_entity_attribute::InstanceModifier;
 use mcrs_minecraft_entity_attribute::ModifierKind;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
@@ -97,7 +95,7 @@ impl TestScene {
             let x = rng.range(-range, range);
             let z = rng.range(-range, range);
             let (motion, body, yaw, steering) = if index < walkers {
-                let motion = MotionRow::zombie();
+                let motion = EntityType::Zombie;
                 let yaw = rng.range(0.0, 360.0) as f32;
                 let steering = (index % 2 == 0).then_some(Steering {
                     input: MoveInput {
@@ -119,7 +117,7 @@ impl TestScene {
                     velocity: DVec3::new(rng.range(-0.1, 0.1), 0.2, rng.range(-0.1, 0.1)),
                     ..BodyState::default()
                 };
-                (MotionRow::item(), body, None, None)
+                (EntityType::Item, body, None, None)
             };
             let start = match yaw {
                 Some(yaw) => {
@@ -242,13 +240,13 @@ impl TestScene {
         id: EntityId,
         key: EntityUuid,
         start: BodyStart,
-        motion: MotionRow,
+        entity_type: EntityType,
     ) -> Entity {
         self.spawn_with_health(
             id,
             key,
             start,
-            motion,
+            entity_type,
             mob_health(&EntityTypeData::PIG).health,
         )
     }
@@ -258,16 +256,11 @@ impl TestScene {
         id: EntityId,
         key: EntityUuid,
         start: BodyStart,
-        motion: MotionRow,
+        entity_type: EntityType,
         health: f32,
     ) -> Entity {
         let world = self.app.world_mut();
         let living = start.gait.is_some();
-        let kind = if living {
-            &EntityTypeData::PIG
-        } else {
-            &EntityTypeData::ITEM
-        };
         let mob = Mob {
             looks: MobLooks::default(),
             custom_name: None,
@@ -275,11 +268,16 @@ impl TestScene {
         };
         let mut commands = world.commands();
         let mut spawned = commands.spawn_empty();
+        let kind = if living {
+            &EntityTypeData::PIG
+        } else {
+            &EntityTypeData::ITEM
+        };
         if let Some(bases) = kind.attribute_bases() {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
-        spawned.insert((MotionKind(motion), MotionId(id), Age::new(0)));
-        spawn_server_body(spawned.reborrow(), key, kind.entity_type, start);
+        spawned.insert((MotionId(id), Age::new(0)));
+        spawn_server_body(spawned.reborrow(), key, entity_type, start);
         spawned.insert(mob);
         let entity = spawned.id();
         world.flush();
@@ -496,7 +494,6 @@ impl TestScene {
 
     fn spawn_pigs(&mut self, positions: &[DVec3]) -> Vec<Entity> {
         let kind = &EntityTypeData::PIG;
-        let row = mob_row(kind);
         let mut spawns: Vec<(u32, DVec3)> = (0..).zip(positions.iter().copied()).collect();
         spawns.sort_by_key(|&(index, position)| (TileKey::at(position), index));
         let mut pigs: Vec<(u32, Entity)> = spawns
@@ -510,7 +507,7 @@ impl TestScene {
                         id,
                         key,
                         mob_body(position),
-                        row,
+                        kind.entity_type,
                         mob_health(kind).health,
                     ),
                 )

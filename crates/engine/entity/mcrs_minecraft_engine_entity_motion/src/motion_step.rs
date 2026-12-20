@@ -45,7 +45,6 @@ use mcrs_minecraft_engine_damage::Seat;
 use mcrs_minecraft_engine_damage::{CrowdCounts, CrowdMember};
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_tick::BirthClock;
@@ -94,6 +93,7 @@ use crate::Travel;
 use crate::crowd_candidates::CrowdList;
 use crate::living_flags::{liveness, living_flags};
 use crate::motion_collection::MoverQueues;
+use crate::motion_row::motion_row;
 use crate::pass_queue::PassQueue;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -124,7 +124,6 @@ pub(crate) struct Stepped {
     travel: &'static Travel,
     gait: Option<&'static mut Gait>,
     rest: &'static mut Rest,
-    kind: &'static MotionKind,
     outcome: &'static mut StepOutcome,
     steering: Option<&'static Steering>,
     attributes: Option<Ref<'static, Attributes>>,
@@ -158,7 +157,7 @@ type ServerBodies<'w, 's> = Populated<
         Stepped,
         &'static EntityUuid,
         &'static mut Age,
-        Option<&'static EntityType>,
+        &'static EntityType,
     ),
 >;
 type ViewerBodies<'w, 's> = Populated<'w, 's, (Stepped, &'static ClientEntity, Ref<'static, Age>)>;
@@ -211,15 +210,23 @@ impl BlockPass for ServerPass<'_, '_, '_, '_, '_> {
             .batching_strategy(BatchingStrategy::new().batches_per_thread(4))
             .for_each_init(
                 || buffers.borrow_local_mut(),
-                |buffers, (stepped, key, age, entity_type)| {
+                |buffers, (stepped, key, age, &entity_type)| {
                     let StepBuffers { scratch, actions } = &mut **buffers;
-                    let head_yaw_limit = entity_type
-                        .and_then(|entity_type| EntityTypeData::of(*entity_type))
+                    let Some(row) = motion_row(entity_type) else {
+                        return;
+                    };
+                    let head_yaw_limit = EntityTypeData::of(entity_type)
                         .and_then(EntityTypeData::mob)
                         .map(|mob| mob.head_yaw_limit);
+                    let lifetime = match entity_type {
+                        EntityType::Item => None,
+                        _ => row.lifetime,
+                    };
                     let body = StepBody {
                         key: *key,
                         head_yaw_limit,
+                        row,
+                        lifetime,
                     };
                     step(stepped, body, age, pass, scratch, actions);
                 },
@@ -250,10 +257,15 @@ impl BlockPass for ViewerPass<'_, '_, '_, '_, '_> {
                     } else {
                         VIEWER_LAG
                     };
+                    let Some(row) = motion_row(client.kind) else {
+                        return;
+                    };
                     let mut steps = Age::new(age.get().saturating_sub(lag));
                     let body = StepBody {
                         key: EntityUuid(client.uuid),
                         head_yaw_limit: None,
+                        row,
+                        lifetime: row.lifetime,
                     };
                     step(stepped, body, &mut steps, pass, scratch, actions);
                 },
@@ -323,6 +335,8 @@ impl<W> PassInput<'_, W> {
 struct StepBody {
     key: EntityUuid,
     head_yaw_limit: Option<f32>,
+    row: MotionRow,
+    lifetime: Option<u32>,
 }
 
 struct Stepping<'a> {
@@ -330,6 +344,7 @@ struct Stepping<'a> {
     key: EntityUuid,
     head_yaw_limit: Option<f32>,
     kind: &'a MotionRow,
+    lifetime: Option<u32>,
     dying: Option<&'a Dying>,
     liveness: Liveness,
     own: Option<GridRow>,
@@ -356,6 +371,8 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
     StepBody {
         key,
         head_yaw_limit,
+        row,
+        lifetime,
     }: StepBody,
     mut age: A,
     pass: &PassInput<'_, W>,
@@ -370,7 +387,6 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
         travel,
         gait,
         mut rest,
-        kind,
         outcome,
         steering,
         attributes,
@@ -388,7 +404,8 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
             body,
             no_gravity: no_gravity.get(),
             rest,
-            kind,
+            kind: &row,
+            lifetime,
             outcome,
             held,
             written,
@@ -424,10 +441,11 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
         entity,
         key,
         head_yaw_limit,
-        kind: &kind.0,
+        kind: &row,
+        lifetime,
         dying,
         liveness,
-        own: id.map(|id| grid_row(key, &start, path, &kind.0, attributes.scale, id.0, flags)),
+        own: id.map(|id| grid_row(key, &start, path, &row, attributes.scale, id.0, flags)),
         start,
         looked,
         steering,
@@ -522,7 +540,8 @@ struct Drifting<'a> {
     body: Mut<'a, Body>,
     no_gravity: bool,
     rest: Mut<'a, Rest>,
-    kind: &'a MotionKind,
+    kind: &'a MotionRow,
+    lifetime: Option<u32>,
     outcome: Mut<'a, StepOutcome>,
     held: bool,
     written: bool,
@@ -543,6 +562,7 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
         no_gravity,
         mut rest,
         kind,
+        lifetime,
         mut outcome,
         held,
         written,
@@ -564,7 +584,7 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
     let mut path = outcome.path;
     let moving = Moving {
         key,
-        kind: &kind.0,
+        kind,
         body: body.step(),
         age: age.get(),
         phase: key.phase_offset(),
@@ -584,7 +604,7 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
         path,
         stepped_at,
     });
-    if (kind.0.lifetime).is_some_and(|lifetime| age.get() >= lifetime) {
+    if lifetime.is_some_and(|lifetime| age.get() >= lifetime) {
         let expiry = Expiry {
             entity,
             key,
@@ -735,7 +755,7 @@ fn removed(at: &Stepping<'_>) -> Option<Expiry> {
 }
 
 fn expire(at: &Stepping<'_>, age: u32) -> Option<Expiry> {
-    let expires = (at.kind.lifetime).is_some_and(|lifetime| age >= lifetime);
+    let expires = at.lifetime.is_some_and(|lifetime| age >= lifetime);
     expires.then_some(Expiry {
         entity: at.entity,
         key: at.key,
