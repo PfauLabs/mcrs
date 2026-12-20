@@ -333,21 +333,27 @@ pub(crate) fn item_packets(
     item_packet(&RULES_776, &mut stacks, edits, scratch, id, body, out)
 }
 
-pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+pub(crate) fn down(
+    stacks: &mut Stacks<'_>,
+    editor: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
     let mut probe = editor.rest();
     scan_wire(&SHAPES_777, &mut probe, &mut |_, _| {}, &mut |_| {})
         .map_err(TranslateError::from)?;
     walk(Hop::Down, StackForm::Stack, stacks, editor)
 }
 
-pub fn template_down(
+pub(crate) fn template_down(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     walk(Hop::Down, StackForm::Template, stacks, editor)
 }
 
-pub fn up(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+pub(crate) fn up(
+    stacks: &mut Stacks<'_>,
+    editor: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
     let stack = editor.span(|editor| walk(Hop::Up, StackForm::Stack, stacks, editor))?;
     editor.check(&stack, whole_stack)
 }

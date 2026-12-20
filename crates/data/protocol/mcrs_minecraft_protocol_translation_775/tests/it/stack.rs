@@ -10,14 +10,11 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol_layout::{FlagWidth, LAYOUTS_778, Layout, Walker, When};
 use mcrs_minecraft_protocol_translation_775::registry_ids::{v775 as older, v776 as newer};
-use mcrs_minecraft_protocol_translation_775::stack;
 use mcrs_minecraft_protocol_translation_775::{down, up};
 use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, Frame, HolderId, HopContext, Phase, Records, Schema, SessionState, Settings,
-    TranslateError,
+    Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::capture::{Record, capture, split};
 
@@ -136,34 +133,74 @@ pub(crate) fn typed_nbt(protocol: i32, kind: &str, fields: Vec<(&str, NbtTag)>) 
     out
 }
 
-fn run(
-    hop: &HopContext,
-    holders: &[HolderId],
-    input: &[u8],
-    walk: fn(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
-    remaps: fn(&HopContext) -> &mcrs_minecraft_protocol_translation_core::Remaps,
-) -> (Result<Vec<u8>, TranslateError>, u64) {
-    let mut dropped = 0;
-    let mut out = Vec::new();
-    let mut stacks = Stacks::new(remaps(hop), holders, &mut dropped);
-    let result = Records { buf: &mut out }.edit(&mut Edits::default(), 0, input, |e| {
-        walk(&mut stacks, e)?;
-        assert!(e.rest().is_empty());
-        Ok(())
-    });
-    (
-        result.map(|()| out.get(5..).unwrap_or_default().to_vec()),
-        dropped,
-    )
+type Entry = fn(
+    &HopContext,
+    &mut SessionState,
+    Phase,
+    Frame<'_>,
+    &mut Records<'_>,
+) -> Result<Translated, TranslateError>;
+
+struct Carrier {
+    entry: Entry,
+    id: i32,
+    head: &'static [u8],
+    counter: fn(&Counters) -> u64,
 }
 
-fn stack_down(input: &[u8], holders: &[HolderId]) -> (Vec<u8>, u64) {
-    let (out, dropped) = run(&hop(), holders, input, stack::down, |hop| &hop.down);
+const CURSOR: Carrier = Carrier {
+    entry: down,
+    id: v776::play_clientbound::SET_CURSOR_ITEM,
+    head: &[],
+    counter: |counters| counters.degraded,
+};
+
+const CREATIVE_SLOT: Carrier = Carrier {
+    entry: up,
+    id: v775::play_serverbound::SET_CREATIVE_MODE_SLOT,
+    head: &[0, 0],
+    counter: |counters| counters.pruned,
+};
+
+fn run(
+    hop: &HopContext,
+    carrier: &Carrier,
+    input: &[u8],
+) -> (Result<Vec<u8>, TranslateError>, u64) {
+    let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    let body = [carrier.head, input].concat();
+    let mut buf = Vec::new();
+    let frame = Frame {
+        id: carrier.id,
+        body: &body,
+    };
+    let translated = (carrier.entry)(
+        hop,
+        &mut state,
+        Phase::Game,
+        frame,
+        &mut Records { buf: &mut buf },
+    );
+    let written = translated.map(|translated| {
+        let body = match translated {
+            Translated::Written => {
+                let [(_, body)] = packets(&buf).try_into().unwrap();
+                body
+            }
+            Translated::Unchanged => body,
+        };
+        body.strip_prefix(carrier.head).unwrap().to_vec()
+    });
+    (written, (carrier.counter)(&state.counters))
+}
+
+fn stack_down(input: &[u8]) -> (Vec<u8>, u64) {
+    let (out, dropped) = run(&hop(), &CURSOR, input);
     (out.unwrap(), dropped)
 }
 
 fn stack_up(input: &[u8]) -> (Result<Vec<u8>, TranslateError>, u64) {
-    run(&hop(), &[], input, stack::up, |hop| &hop.up)
+    run(&hop(), &CREATIVE_SLOT, input)
 }
 
 fn modifier(attribute: i32) -> Vec<u8> {
@@ -217,7 +254,7 @@ fn the_26_2_only_components_and_attributes_leave_a_stack_going_down() {
         ],
         &[],
     );
-    assert_eq!(stack_down(&source, &[]), (expected, 2));
+    assert_eq!(stack_down(&source), (expected, 2));
 }
 
 #[test]
@@ -256,7 +293,7 @@ fn each_test_entry_of_the_sulfur_cube_content_is_removed_and_counted() {
         ),
     ];
     for (source, expected, dropped) in cases {
-        assert_eq!(stack_down(&source, &[]), (expected, dropped));
+        assert_eq!(stack_down(&source), (expected, dropped));
     }
 }
 
@@ -294,7 +331,7 @@ fn a_nested_potent_sulfur_block_entity_is_removed_and_counted_and_its_removal_st
         )],
         &[older::data_component_type::BLOCK_ENTITY_DATA],
     );
-    let (out, dropped) = stack_down(&source, &[]);
+    let (out, dropped) = stack_down(&source);
     assert_eq!((&out, dropped), (&expected, 1));
     Walker::new(SHAPES_775, |_| {})
         .body(&Layout::Stack, &out)
@@ -586,7 +623,7 @@ fn every_stack_of_a_26_2_session_goes_down_and_every_stack_of_a_26_1_session_goe
     assert!(up_found.stacks.len() > 200);
     let mut walker = Walker::new(SHAPES_776, |_| {});
     for source in &up_found.stacks {
-        let (out, dropped) = run(&hop, &[], source, stack::up, |hop| &hop.up);
+        let (out, dropped) = run(&hop, &CREATIVE_SLOT, source);
         walker.body(&Layout::Stack, &out.unwrap()).unwrap();
         assert_eq!(dropped, 0);
     }

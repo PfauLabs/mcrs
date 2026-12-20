@@ -49,7 +49,7 @@ const STACK_COMPONENTS_LEVEL: u32 = 2;
 const ATTRIBUTE: &str = "minecraft:attribute";
 const BLOCK_ENTITY_TYPE: &str = "minecraft:block_entity_type";
 
-pub static RULES_775: StackRules = StackRules {
+pub(crate) static RULES_775: StackRules = StackRules {
     stack: down,
     template: template_down,
     required: required_down,
@@ -119,21 +119,27 @@ pub(crate) fn creative_mode_slot(
     Ok(true)
 }
 
-pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+pub(crate) fn down(
+    stacks: &mut Stacks<'_>,
+    editor: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
     let mut probe = editor.rest();
     scan_wire(&SHAPES_776, &mut probe, &mut |_, _| {}, &mut |_| {})
         .map_err(TranslateError::from)?;
     translate(Hop::Down, StackForm::Stack, stacks, editor)
 }
 
-pub fn template_down(
+pub(crate) fn template_down(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     translate(Hop::Down, StackForm::Template, stacks, editor)
 }
 
-pub fn up(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+pub(crate) fn up(
+    stacks: &mut Stacks<'_>,
+    editor: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
     let stack = editor.span(|editor| translate(Hop::Up, StackForm::Stack, stacks, editor))?;
     editor.check(&stack, whole_stack)
 }

@@ -1,16 +1,17 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_shape::{SHAPES_776, SHAPES_777};
+use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{FlagWidth, LAYOUTS_778, Layout, Walker};
 use mcrs_minecraft_protocol_translation_776::registry_ids::{v776 as older, v777 as newer};
-use mcrs_minecraft_protocol_translation_776::stack;
+use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, HopContext, Records, Remaps, Schema, TranslateError,
+    Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::driver::id;
 
@@ -52,25 +53,115 @@ fn stack_of(item: i32, added: &[(u16, Vec<u8>)], removed: &[u16]) -> Vec<u8> {
     out
 }
 
-type Walk = fn(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>;
+type Entry = fn(
+    &HopContext,
+    &mut SessionState,
+    Phase,
+    Frame<'_>,
+    &mut Records<'_>,
+) -> Result<Translated, TranslateError>;
 
-fn walked(remaps: &Remaps, walk: Walk, input: &[u8]) -> Result<(Vec<u8>, u64), TranslateError> {
-    let mut dropped = 0;
-    let mut out = Vec::new();
-    let written = Records { buf: &mut out }.edit(&mut Edits::default(), 0, input, |e| {
-        walk(&mut Stacks::new(remaps, &[], &mut dropped), e)?;
-        assert!(e.rest().is_empty());
-        Ok(())
-    });
-    if written.is_err() {
-        assert!(out.is_empty());
-    }
-    written?;
-    Ok((out.split_off(5), dropped))
+struct Carrier<'a> {
+    entry: Entry,
+    id: i32,
+    head: &'a [u8],
+    tail: &'a [u8],
+    counter: fn(&Counters) -> u64,
+}
+
+fn walked(
+    hop: &HopContext,
+    carrier: &Carrier<'_>,
+    input: &[u8],
+) -> Result<(Vec<u8>, u64), TranslateError> {
+    let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    let body = [carrier.head, input, carrier.tail].concat();
+    let mut buf = Vec::new();
+    let frame = Frame {
+        id: carrier.id,
+        body: &body,
+    };
+    let translated = (carrier.entry)(
+        hop,
+        &mut state,
+        Phase::Game,
+        frame,
+        &mut Records { buf: &mut buf },
+    )?;
+    let written = match translated {
+        Translated::Written => {
+            let (length, mut packet) = buf.split_first_chunk::<4>().unwrap();
+            assert_eq!(
+                usize::try_from(u32::from_be_bytes(*length)).unwrap(),
+                packet.len()
+            );
+            VarInt::decode(&mut packet).unwrap();
+            packet.to_vec()
+        }
+        Translated::Unchanged => body,
+    };
+    let inner = written
+        .strip_prefix(carrier.head)
+        .and_then(|rest| rest.strip_suffix(carrier.tail))
+        .unwrap();
+    Ok((inner.to_vec(), (carrier.counter)(&state.counters)))
+}
+
+const CURSOR: Carrier<'static> = Carrier {
+    entry: mcrs_minecraft_protocol_translation_776::down,
+    id: v777::play_clientbound::SET_CURSOR_ITEM,
+    head: &[],
+    tail: &[],
+    counter: |counters| counters.degraded,
+};
+
+const CREATIVE_SLOT: Carrier<'static> = Carrier {
+    entry: mcrs_minecraft_protocol_translation_776::up,
+    id: v776::play_serverbound::SET_CREATIVE_MODE_SLOT,
+    head: &[0, 0],
+    tail: &[],
+    counter: |counters| counters.pruned,
+};
+
+fn stonecutter_result(protocol: i32) -> (Vec<u8>, Vec<u8>) {
+    let display = |name: &str| {
+        let display = id(
+            protocol,
+            "minecraft:slot_display",
+            &format!("minecraft:{name}"),
+        );
+        var(display)
+    };
+    let stonecutter = id(
+        protocol,
+        "minecraft:recipe_display",
+        "minecraft:stonecutter",
+    );
+    let head = [
+        var(0),
+        var(stonecutter),
+        display("empty"),
+        display("item_stack"),
+    ]
+    .concat();
+    (head, display("empty"))
+}
+
+fn template_down(hop: &HopContext, input: &[u8]) -> Result<(Vec<u8>, u64), TranslateError> {
+    let (head, tail) = stonecutter_result(777);
+    assert_eq!(stonecutter_result(776), (head.clone(), tail.clone()));
+    let carrier = Carrier {
+        entry: mcrs_minecraft_protocol_translation_776::down,
+        id: v777::play_clientbound::PLACE_GHOST_RECIPE,
+        head: &head,
+        tail: &tail,
+        counter: |counters| counters.degraded,
+    };
+    walked(hop, &carrier, input)
 }
 
 fn edited(hop: &HopContext, input: &[u8]) -> Result<(Vec<u8>, u64), TranslateError> {
-    walked(&hop.down, stack::down, input)
+    walked(hop, &CURSOR, input)
 }
 
 fn counted(input: &[u8]) -> (Vec<u8>, u64) {
@@ -82,7 +173,7 @@ fn down(input: &[u8]) -> Vec<u8> {
 }
 
 fn up(input: &[u8]) -> Vec<u8> {
-    walked(&hop().up, stack::up, input).unwrap().0
+    walked(&hop(), &CREATIVE_SLOT, input).unwrap().0
 }
 
 fn item(protocol: i32, key: &str) -> i32 {
@@ -1212,7 +1303,7 @@ fn every_stack_of_a_26_2_session_rewrites_up_and_every_stack_of_a_26_3_session_r
 
     let mut rewritten = Vec::new();
     for source in &older_session.stacks {
-        rewritten.push(walked(&hop.up, stack::up, source).unwrap().0);
+        rewritten.push(walked(&hop, &CREATIVE_SLOT, source).unwrap().0);
     }
     check(&rewritten, SHAPES_777, &Layout::Stack);
 
@@ -1232,7 +1323,7 @@ fn every_stack_of_a_26_2_session_rewrites_up_and_every_stack_of_a_26_3_session_r
 
     let mut rewritten = Vec::new();
     for source in &newer_session.templates {
-        match walked(&hop.down, stack::template_down, source) {
+        match template_down(&hop, source) {
             Ok((out, _)) => rewritten.push(out),
             Err(TranslateError::MissingMapping { domain, .. }) => {
                 assert_eq!(domain, hop.down.item.domain());

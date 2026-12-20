@@ -13,7 +13,7 @@ mod hop;
 mod login;
 mod particle;
 mod serverbound;
-pub mod stack;
+mod stack;
 
 pub use data::registry_ids;
 pub use hop::complete;
