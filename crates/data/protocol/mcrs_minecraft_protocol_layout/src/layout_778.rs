@@ -288,7 +288,7 @@ const MOB_EFFECT: Layout =
 const BLOCK_STATE_UPDATE: Layout =
     Layout::Record(&[POSITION, Layout::Id(IdKind::BlockState), Layout::Rest]);
 const CHAT_DECORATION: Layout = Layout::Record(&[STRING, Layout::List(&Layout::VarInt), TEXT]);
-const CHAT_TYPE: Layout = Layout::Record(&[
+pub(crate) const CHAT_TYPE: Layout = Layout::Record(&[
     Layout::Holder(&Layout::Record(&[CHAT_DECORATION, CHAT_DECORATION])),
     TEXT,
     Layout::Optional(&TEXT),

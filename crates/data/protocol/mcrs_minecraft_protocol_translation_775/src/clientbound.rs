@@ -37,17 +37,6 @@ pub(crate) fn respawn(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled, 
     Ok(Handled::Pass)
 }
 
-pub(crate) fn sound(
-    c: &mut Ctx<'_, ()>,
-    target: i32,
-    body: &[u8],
-) -> Result<Handled, TranslateError> {
-    let sounds = &c.hop.down.sound_event;
-    c.out
-        .edit(&mut c.session.edits, target, body, |e| map_sound(e, sounds))
-        .map(|()| Handled::Done)
-}
-
 pub(crate) fn explode(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
     let session = &mut *c.session;
     let mut stacks = Stacks::new(
