@@ -24,15 +24,8 @@ impl Plugin for MobAttributesPlugin {
         {
             tracing::error!("a player does not require its attributes: {error}");
         }
-        app.add_message::<AttributeEdit>();
-        app.add_message::<AttributeChanged>();
+        add_fixed_edits(app);
         app.configure_sets(FixedUpdate, AttributeEdits.in_set(TickSet::Project));
-        app.add_systems(
-            FixedUpdate,
-            apply_attribute_edits
-                .run_if(messages_pending::<AttributeEdit>)
-                .in_set(AttributeEdits),
-        );
         app.add_systems(
             CommandSettle,
             apply_attribute_edits
@@ -47,14 +40,7 @@ pub struct AttributeEditPlugin;
 
 impl Plugin for AttributeEditPlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<AttributeEdit>();
-        app.add_message::<AttributeChanged>();
-        app.add_systems(
-            FixedUpdate,
-            apply_attribute_edits
-                .run_if(messages_pending::<AttributeEdit>)
-                .in_set(AttributeEdits),
-        );
+        add_fixed_edits(app);
         app.add_systems(
             Update,
             apply_attribute_edits
@@ -66,6 +52,17 @@ impl Plugin for AttributeEditPlugin {
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct AttributeEdits;
+
+fn add_fixed_edits(app: &mut App) {
+    app.add_message::<AttributeEdit>();
+    app.add_message::<AttributeChanged>();
+    app.add_systems(
+        FixedUpdate,
+        apply_attribute_edits
+            .run_if(messages_pending::<AttributeEdit>)
+            .in_set(AttributeEdits),
+    );
+}
 
 fn player_attributes() -> Attributes {
     Attributes::new(AttributeInstances::new(PLAYER_BASES))
