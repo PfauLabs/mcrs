@@ -457,6 +457,68 @@ fn registry_keys<'a>(schema: &'a Schema, registry: &str) -> Result<&'a Vec<Strin
         .ok_or_else(|| invalid(format!("{}: no {registry}", schema.protocol)))
 }
 
+fn compared_components<'a>(
+    rules: &'a DefaultRules,
+    old_types: &'a [String],
+    new_types: &[String],
+) -> Result<Vec<(usize, &'a str, &'a str)>> {
+    let new_type_index = key_index(new_types);
+    let mut compared = Vec::new();
+    for (id, old) in old_types.iter().enumerate() {
+        let new = rules
+            .renamed
+            .iter()
+            .find(|(_, renamed)| *renamed == old)
+            .map_or(old.as_str(), |(new, _)| new.as_str());
+        if new_type_index.contains_key(new)
+            && !rules.ignored.contains(new)
+            && !rules.ignored.contains(old)
+        {
+            if id >= DEFAULT_MASK_BITS {
+                return Err(invalid(format!("{old}: the id is out of the default mask")));
+            }
+            compared.push((id, new, old.as_str()));
+        }
+    }
+    Ok(compared)
+}
+
+fn default_value(
+    rules: &DefaultRules,
+    key: &str,
+    old_type: &str,
+    mapped: Option<String>,
+) -> Result<String> {
+    let holder = rules.holder.get(old_type).map_or("", String::as_str);
+    let words = rules.words.get(old_type);
+    Ok(match mapped {
+        None => "DefaultValue::Remove".to_owned(),
+        Some(text) if rules.var_int.contains(old_type) => {
+            let value: u32 = serde_json::from_str(&text)
+                .map_err(|_| invalid(format!("{key}: {old_type} is not a VarInt")))?;
+            format!("DefaultValue::VarInt({value})")
+        }
+        Some(text) if words.is_some() => {
+            let word: String = serde_json::from_str(&text)
+                .map_err(|_| invalid(format!("{key}: {old_type} is not a word")))?;
+            let at = words
+                .and_then(|words| words.iter().position(|known| *known == word))
+                .ok_or_else(|| invalid(format!("{key}: {word} is not a word of {old_type}")))?;
+            format!("DefaultValue::VarInt({at})")
+        }
+        Some(text) if !holder.is_empty() => {
+            let entry: String = serde_json::from_str(&text)
+                .map_err(|_| invalid(format!("{key}: the default of {old_type} is not a key")))?;
+            format!("DefaultValue::Holder {{ registry: {holder:?}, key: {entry:?} }}")
+        }
+        Some(_) => {
+            return Err(invalid(format!(
+                "{key}: the default of {old_type} has no wire encoding"
+            )));
+        }
+    })
+}
+
 fn default_patches(
     translation: &Path,
     native: &NativeTables<'_>,
@@ -481,24 +543,7 @@ fn default_patches(
         registry_keys(newer, DATA_COMPONENT_TYPE)?,
     );
     let item_index = key_index(old_items);
-    let new_type_index = key_index(new_types);
-    let mut compared: Vec<(usize, &str, &str)> = Vec::new();
-    for (id, old) in old_types.iter().enumerate() {
-        let new = rules
-            .renamed
-            .iter()
-            .find(|(_, renamed)| *renamed == old)
-            .map_or(old.as_str(), |(new, _)| new.as_str());
-        if new_type_index.contains_key(new)
-            && !rules.ignored.contains(new)
-            && !rules.ignored.contains(old)
-        {
-            if id >= DEFAULT_MASK_BITS {
-                return Err(invalid(format!("{old}: the id is out of the default mask")));
-            }
-            compared.push((id, new, old));
-        }
-    }
+    let compared = compared_components(&rules, old_types, new_types)?;
     let mut rows: Vec<(usize, usize, String)> = Vec::new();
     for key in new_items {
         if rules.substitutes_only && item_index.contains_key(key.as_str()) {
@@ -518,37 +563,7 @@ fn default_patches(
             if mapped.as_deref() == current {
                 continue;
             }
-            let holder = rules.holder.get(old_type).map_or("", String::as_str);
-            let words = rules.words.get(old_type);
-            let value = match mapped {
-                None => "DefaultValue::Remove".to_owned(),
-                Some(text) if rules.var_int.contains(old_type) => {
-                    let value: u32 = serde_json::from_str(&text)
-                        .map_err(|_| invalid(format!("{key}: {old_type} is not a VarInt")))?;
-                    format!("DefaultValue::VarInt({value})")
-                }
-                Some(text) if words.is_some() => {
-                    let word: String = serde_json::from_str(&text)
-                        .map_err(|_| invalid(format!("{key}: {old_type} is not a word")))?;
-                    let at = words
-                        .and_then(|words| words.iter().position(|known| *known == word))
-                        .ok_or_else(|| {
-                            invalid(format!("{key}: {word} is not a word of {old_type}"))
-                        })?;
-                    format!("DefaultValue::VarInt({at})")
-                }
-                Some(text) if !holder.is_empty() => {
-                    let entry: String = serde_json::from_str(&text).map_err(|_| {
-                        invalid(format!("{key}: the default of {old_type} is not a key"))
-                    })?;
-                    format!("DefaultValue::Holder {{ registry: {holder:?}, key: {entry:?} }}")
-                }
-                Some(_) => {
-                    return Err(invalid(format!(
-                        "{key}: the default of {old_type} has no wire encoding"
-                    )));
-                }
-            };
+            let value = default_value(&rules, key, old_type, mapped)?;
             if old_type != new_type {
                 return Err(invalid(format!(
                     "{key}: {old_type} is {new_type} in the native tables"
@@ -817,19 +832,9 @@ fn endpoint_releases(root: &Path, schemas: &[Schema], native: &Schema) -> Result
     Ok(out)
 }
 
-pub fn generate(root: &Path) -> Result<Vec<Output>> {
-    let translation = root.join("assets/mcrs/protocol_translation");
-    let version: VersionFile = read_json(&root.join("assets/minecraft/version.json"))?;
-
-    let mut schemas = read_schemas(&translation)?;
-    attach_substitutes(&translation, &mut schemas)?;
-    let native = schemas
-        .iter()
-        .position(|schema| schema.protocol == version.protocol_version)
-        .ok_or_else(|| invalid("the protocol of version.json has no translation schema"))?;
-
+fn registry_names(schemas: &[Schema]) -> Vec<&str> {
     let mut domains: BTreeSet<&str> = BTreeSet::new();
-    for schema in &schemas {
+    for schema in schemas {
         domains.extend(
             schema
                 .domains
@@ -838,28 +843,20 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
                 .map(String::as_str),
         );
     }
-    let registries: Vec<&str> = domains.into_iter().collect();
-    let mut order: Vec<String> = registries.iter().map(|name| (*name).to_owned()).collect();
-    order.push("block_state".to_owned());
-    order.extend(PACKET_TABLES.iter().map(|table| format!("packets:{table}")));
+    domains.into_iter().collect()
+}
 
-    let mut out = Generated::default();
-    for domain in &order {
-        out.domain(&schemas, native, domain)?;
-    }
-
-    let rows = schema_rows(&schemas)?;
-    let native_schema = schemas
-        .get(native)
-        .ok_or_else(|| invalid("the native schema has no row"))?;
-    let releases = endpoint_releases(root, &schemas, native_schema)?;
-    let particle_forms: Vec<ParticleRow> =
-        read_json(&root.join(PARTICLE_CRATE).join("data/option_forms.json"))?;
-
+fn tables_source(
+    schemas: &[Schema],
+    native: usize,
+    registries: &[&str],
+    domain_count: usize,
+    rows: &str,
+    out: &Generated,
+) -> String {
     let count = schemas.len();
     let hops = count.saturating_sub(1);
-    let domain_count = order.len();
-    let mut source = format!(
+    format!(
         "pub(crate) const SCHEMA_COUNT: usize = {count};\n\
          pub(crate) const HOPS: usize = {hops};\n\
          pub(crate) const DOMAINS: usize = {domain_count};\n\
@@ -879,8 +876,40 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
         out.down,
         out.to_native,
         out.from_native,
-        empty_sounds(&schemas),
-    );
+        empty_sounds(schemas),
+    )
+}
+
+pub fn generate(root: &Path) -> Result<Vec<Output>> {
+    let translation = root.join("assets/mcrs/protocol_translation");
+    let version: VersionFile = read_json(&root.join("assets/minecraft/version.json"))?;
+
+    let mut schemas = read_schemas(&translation)?;
+    attach_substitutes(&translation, &mut schemas)?;
+    let native = schemas
+        .iter()
+        .position(|schema| schema.protocol == version.protocol_version)
+        .ok_or_else(|| invalid("the protocol of version.json has no translation schema"))?;
+
+    let registries = registry_names(&schemas);
+    let mut order: Vec<String> = registries.iter().map(|name| (*name).to_owned()).collect();
+    order.push("block_state".to_owned());
+    order.extend(PACKET_TABLES.iter().map(|table| format!("packets:{table}")));
+
+    let mut out = Generated::default();
+    for domain in &order {
+        out.domain(&schemas, native, domain)?;
+    }
+
+    let rows = schema_rows(&schemas)?;
+    let native_schema = schemas
+        .get(native)
+        .ok_or_else(|| invalid("the native schema has no row"))?;
+    let releases = endpoint_releases(root, &schemas, native_schema)?;
+    let particle_forms: Vec<ParticleRow> =
+        read_json(&root.join(PARTICLE_CRATE).join("data/option_forms.json"))?;
+
+    let mut source = tables_source(&schemas, native, &registries, order.len(), &rows, &out);
     source.push_str(&source_only_sounds(&schemas, native)?);
     source.push_str(&flowing_fluids(&schemas)?);
     let mut outputs = vec![
