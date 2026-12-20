@@ -1,25 +1,16 @@
-use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
 
 use mcrs_minecraft_protocol_layout::{LEVEL_PARTICLES_HEAD_774, PARTICLES_774};
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::{
-    Editor, Frame, MALFORMED, Remap, TranslateError, mob_effect,
-};
+use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, Remap, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::command_tree;
 use mcrs_minecraft_protocol_translation_rules::map_sound;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks, award_stats_round_trip};
 use mcrs_minecraft_protocol_translation_rules::{map_level_particles, map_particle};
 
-use crate::saved::HOVERS;
 use crate::stack;
 use crate::state::State;
 
-const TEAM_ADD: u8 = 0;
-const TEAM_CHANGE: u8 = 2;
-const TEAM_OPTIONS: usize = 1;
-const TEAM_RULES: usize = 3;
-const TEAM_AFFIXES: usize = 2;
 const EXPLOSION_HEAD: usize = 32;
 const KNOCKBACK: usize = 24;
 const BLOCK_PARTICLE_FACTORS: usize = 8;
@@ -27,20 +18,6 @@ const BORDER_HEAD: usize = 32;
 const BORDER_SIZES: usize = 16;
 const MILLISECONDS_PER_TICK: i64 = 50;
 const TICKS_PER_SECOND: i32 = 20;
-
-pub(crate) fn sound(
-    c: &mut Ctx<'_, State>,
-    target: i32,
-    body: &[u8],
-) -> Result<Handled, TranslateError> {
-    let session = &mut *c.session;
-    let sounds = &c.hop.down.sound_event;
-    let degraded = direct_sound(sounds, body)?;
-    c.out
-        .edit(&mut session.edits, target, body, |e| map_sound(e, sounds))?;
-    session.count_degraded(degraded);
-    Ok(Handled::Done)
-}
 
 pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
     let session = &mut *c.session;
@@ -78,25 +55,6 @@ pub(crate) fn commands(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     command_tree(c.hop, c.session, target::COMMANDS, frame.body, &mut c.out).map(|()| Handled::Done)
-}
-
-pub(crate) fn player_team(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let session = &mut *c.session;
-    let mut degraded = 0u64;
-    c.out.edit(
-        &mut session.edits,
-        target::SET_PLAYER_TEAM,
-        frame.body,
-        |e| {
-            degraded = team(e)?;
-            Ok(())
-        },
-    )?;
-    session.count_degraded(degraded);
-    Ok(Handled::Done)
 }
 
 pub(crate) fn level_particles(
@@ -180,17 +138,6 @@ pub(crate) fn border_warning_delay(
     Ok(Handled::Done)
 }
 
-pub(crate) fn mob_effect_packet(
-    c: &mut Ctx<'_, State>,
-    target: i32,
-    body: &[u8],
-) -> Result<Handled, TranslateError> {
-    let down = &c.hop.down;
-    c.out
-        .edit(&mut c.session.edits, target, body, |e| mob_effect(e, down))
-        .map(|()| Handled::Done)
-}
-
 fn direct_sound(remap: &Remap, body: &[u8]) -> Result<u64, TranslateError> {
     let mut input = body;
     let holder = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
@@ -198,25 +145,6 @@ fn direct_sound(remap: &Remap, body: &[u8]) -> Result<u64, TranslateError> {
         return Ok(0);
     };
     Ok(u64::from(remap.get(id).is_none()))
-}
-
-fn team(e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
-    e.read::<&[u8]>()?;
-    let method = *e.read::<u8>()?.value();
-    if method != TEAM_ADD && method != TEAM_CHANGE {
-        return Ok(0);
-    }
-    let name = e.read::<WireNbt>()?;
-    let mut degraded = HOVERS.text(e, &name)?;
-    e.bytes(TEAM_OPTIONS)?;
-    for _ in 0..TEAM_RULES {
-        e.read::<VarInt>()?;
-    }
-    for _ in 0..TEAM_AFFIXES {
-        let affix = e.read::<WireNbt>()?;
-        degraded = degraded.saturating_add(HOVERS.text(e, &affix)?);
-    }
-    Ok(degraded)
 }
 
 fn lerp_time(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {

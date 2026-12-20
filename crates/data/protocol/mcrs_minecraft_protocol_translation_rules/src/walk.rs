@@ -90,6 +90,9 @@ impl Leaves<'_, '_, '_, '_> {
         if mapped != SoundHolder::Id(holder.value().0) {
             e.replace(&holder, &mapped)?;
         }
+        if matches!(mapped, SoundHolder::Direct(_)) {
+            *self.degraded = self.degraded.saturating_add(1);
+        }
         Ok(Visited::Read)
     }
 }

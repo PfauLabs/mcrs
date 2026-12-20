@@ -2,9 +2,8 @@ use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, TextPacket, entity_type};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, entity_type};
 
-use crate::saved::HOVERS;
 use crate::state::State;
 
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773::entity_type as older;
@@ -21,24 +20,9 @@ const HORSE_FAMILY: [u32; 8] = [
     older::CAMEL,
 ];
 
-pub(crate) fn open_screen(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
+pub(crate) fn open_screen(c: &mut Ctx<'_, State>, _: Frame<'_>) -> Result<Handled, TranslateError> {
     c.state.hidden_mount_screen = None;
-    let session = &mut *c.session;
-    let Some(degraded) = HOVERS.rewrite(
-        &mut c.out,
-        &mut session.edits,
-        target::OPEN_SCREEN,
-        TextPacket::OpenScreen,
-        frame.body,
-    )?
-    else {
-        return Ok(Handled::Pass);
-    };
-    session.count_degraded(degraded);
-    Ok(Handled::Done)
+    Ok(Handled::Pass)
 }
 
 pub(crate) fn mount_screen_open(
