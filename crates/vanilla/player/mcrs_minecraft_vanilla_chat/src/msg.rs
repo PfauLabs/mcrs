@@ -9,7 +9,7 @@ use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Effe
 use mcrs_minecraft_engine_bus::PacketTarget;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_vanilla_command_set::{
-    DeadPlayers, SelectionBuffers, VanillaCommands, VanillaContext, message_content, select,
+    DeadPlayers, SelectionBuffers, VanillaCommands, VanillaContext, message_content, select_players,
 };
 
 #[derive(Clone, Copy)]
@@ -49,19 +49,13 @@ pub(crate) fn run(
     let content = message_content(&context, invocation, message, &mut content_found)?;
     let source = source(&context, &invocation.source)?;
     found.with(|targets| {
-        select(
+        select_players(
             &context,
             invocation,
             call.command.targets,
             DeadPlayers::Select,
             targets,
         )?;
-        if targets.is_empty() {
-            return Err(CommandFailure::translate(
-                "argument.entity.notfound.player",
-                vec![],
-            ));
-        }
         let count = i32::try_from(targets.len()).map_err(|_| CommandFailure::failed())?;
         let mut deliveries = Vec::with_capacity(targets.len().saturating_mul(2));
         for target in targets.players() {

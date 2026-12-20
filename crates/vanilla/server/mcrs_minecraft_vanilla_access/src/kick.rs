@@ -7,7 +7,7 @@ use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feed
 use mcrs_minecraft_engine_bus::disconnect;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{
-    DeadPlayers, SelectionBuffers, VanillaCommands, VanillaContext, message_content, select,
+    DeadPlayers, SelectionBuffers, VanillaCommands, VanillaContext, message_content, select_players,
 };
 
 #[derive(Clone, Copy)]
@@ -48,21 +48,14 @@ pub(crate) fn run(
         None => Text::translate("multiplayer.disconnect.kicked", vec![]),
     };
     found.with(|targets| {
-        select(
+        select_players(
             &context,
             &call.invocation,
             command.targets,
             DeadPlayers::Select,
             targets,
         )?;
-        if targets.is_empty() {
-            return Err(CommandFailure::translate(
-                "argument.entity.notfound.player",
-                vec![],
-            ));
-        }
-        let kicked =
-            i32::try_from(targets.players().count()).map_err(|_| CommandFailure::failed())?;
+        let kicked = i32::try_from(targets.len()).map_err(|_| CommandFailure::failed())?;
         for target in targets.players() {
             output.send(disconnect(target.session, reason.clone()));
             output.success(

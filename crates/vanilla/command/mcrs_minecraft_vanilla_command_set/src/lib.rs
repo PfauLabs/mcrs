@@ -14,6 +14,6 @@ pub use loot_check::LootChecker;
 pub use loot_host::CommandLootHost;
 pub use message_content::{joined_names, message_content};
 pub use select::{
-    DeadPlayers, Selection, SelectionBuffers, SelfSource, select, select_parsed, targets_or_self,
+    DeadPlayers, Selection, SelectionBuffers, SelfSource, select, select_parsed, select_players, targets_or_self,
 };
 pub use set::{VanillaCommands, VanillaContext, VanillaWorld};

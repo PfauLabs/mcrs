@@ -204,6 +204,25 @@ impl SelfSource {
     }
 }
 
+pub fn select_players<'c>(
+    context: &'c VanillaContext,
+    call: &Invocation,
+    arg: ArgumentHandle<EntityArgument>,
+    dead: DeadPlayers,
+    out: &mut Selection<'c>,
+) -> Result<(), CommandFailure> {
+    select(context, call, arg, dead, out)?;
+    out.found
+        .retain(|found| matches!(found, EntityView::Player(_)));
+    if out.is_empty() {
+        return Err(CommandFailure::translate(
+            "argument.entity.notfound.player",
+            vec![],
+        ));
+    }
+    Ok(())
+}
+
 pub fn targets_or_self<'c>(
     context: &'c VanillaContext,
     call: &Invocation,
