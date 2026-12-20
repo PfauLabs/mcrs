@@ -3,7 +3,7 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_layout::{
-    BLOCK_EVENT_HEAD, BLOCK_STATE_EVENTS, ENTRY_HEADER_BYTES, NON_AIR_COUNT_BYTES, POSITION_BYTES,
+    BLOCK_STATE_EVENTS, ENTRY_HEADER_BYTES, NON_AIR_COUNT_BYTES, POSITION_BYTES,
 };
 
 use mcrs_minecraft_protocol_translation_core::ids::v774 as target;
@@ -58,24 +58,6 @@ pub(crate) fn block_entity_data(
         .map(|()| Handled::Done)
 }
 
-pub(crate) fn block_update(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let down = &c.hop.down;
-    c.out
-        .edit(
-            &mut c.session.edits,
-            target::play_clientbound::BLOCK_UPDATE,
-            frame.body,
-            |e| {
-                e.bytes(POSITION_BYTES)?;
-                e.map_var_int(&down.block_state).map(drop)
-            },
-        )
-        .map(|()| Handled::Done)
-}
-
 pub(crate) fn section_blocks_update(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
@@ -87,24 +69,6 @@ pub(crate) fn section_blocks_update(
             target::play_clientbound::SECTION_BLOCKS_UPDATE,
             frame.body,
             |e| map_section_updates(e, &down.block_state),
-        )
-        .map(|()| Handled::Done)
-}
-
-pub(crate) fn block_event(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let down = &c.hop.down;
-    c.out
-        .edit(
-            &mut c.session.edits,
-            target::play_clientbound::BLOCK_EVENT,
-            frame.body,
-            |e| {
-                e.bytes(BLOCK_EVENT_HEAD)?;
-                e.map_var_int(&down.block).map(drop)
-            },
         )
         .map(|()| Handled::Done)
 }
