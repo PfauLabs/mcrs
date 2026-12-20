@@ -4,7 +4,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_player::{FoodLevel, HardcoreMode};
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::GuiTick;
-use mcrs_minecraft_engine_damage::Health;
+use mcrs_minecraft_engine_damage::{Health, player_max_health};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 
@@ -126,9 +126,7 @@ fn draw_health_hud(
     }
     let hearts = Hearts {
         health: health.state().health,
-        max_health: attributes
-            .and_then(|attributes| attributes.instances().value(Attribute::MaxHealth))
-            .unwrap_or(Attribute::MaxHealth.definition().default) as f32,
+        max_health: player_max_health(attributes),
         hardcore: hardcore.copied().unwrap_or_default(),
         tick: ticks.0,
     };
