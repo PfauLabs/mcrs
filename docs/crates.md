@@ -172,7 +172,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_protocol_translation_776`: The translation hop between protocol 777 and protocol 776 of Minecraft: Java Edition: the rules of each changed packet in both directions, configuration, chunks, commands, entities, particles, item stacks and the data of the hop
 - `mcrs_minecraft_protocol_translation_777`: The translation hop between protocol 778 and protocol 777 of Minecraft: Java Edition: the rules of each changed packet in both directions, chunks, configuration, item stacks and the data of the hop
 - `mcrs_minecraft_protocol_translation_core`: The engine of the translation between the protocol schemas of Minecraft: Java Edition: schema identity, id remaps, translation plans, the sink and its budget and the session state
-- `mcrs_minecraft_protocol_translation_rules`: The shared translation rules of Minecraft: Java Edition hops: block state rules, hashed component claims, key substitutes, object text content, saved entries, chunk sections and tag joins
+- `mcrs_minecraft_protocol_translation_rules`: The shared translation rules of Minecraft: Java Edition hops: award stats, block entities, block state rules, command trees, container click claims, entity data, hashed component claims, key substitutes, object text content, particles, saved entries, chunk sections, sound holders and tag joins
 - `mcrs_minecraft_protocol_translation_stack`: The item stack walks that the Minecraft: Java Edition translation hops share: the lazy stack splice, the hook table of a hop, the slot display walks, the item packet walks and the default patch of a target
 
 ### recipe
