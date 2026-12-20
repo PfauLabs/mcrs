@@ -429,6 +429,24 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
 }
 
 #[test]
+fn a_host_without_a_world_seed_still_thinks() {
+    use_threads(1);
+    let mut scene = TestScene::new(1, 0, 0, 1);
+    scene
+        .app
+        .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
+        .insert_resource(AiDriver::new(watched))
+        .insert_resource(GameTime(1));
+    let pig = one_pig(&mut scene, false);
+    for tick in 1..=3 {
+        scene.app.world_mut().insert_resource(GameTime(tick));
+        scene.step();
+    }
+    let ticks: Vec<u64> = seen(&scene, pig).iter().map(|seen| seen.tick).collect();
+    assert_eq!(ticks.first(), Some(&1), "the pig thinks: {ticks:?}");
+}
+
+#[test]
 fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
     use_threads(1);
     let mut scene = TestScene::new(1, 0, 0, 1);

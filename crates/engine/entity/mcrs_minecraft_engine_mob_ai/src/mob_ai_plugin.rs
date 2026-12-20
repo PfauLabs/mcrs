@@ -92,6 +92,7 @@ struct MobAiSetPlugin;
 
 impl Plugin for MobAiSetPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<WorldSeed>();
         app.configure_sets(
             FixedUpdate,
             MobAiSet
@@ -139,8 +140,7 @@ where
                     .in_set(ThinkSlot(slot))
                     .after(decay_steering)
                     .run_if(resource_exists::<AiDriver<A>>)
-                    .run_if(resource_exists::<GameTime>)
-                    .run_if(resource_exists::<WorldSeed>),
+                    .run_if(resource_exists::<GameTime>),
             ),
         );
         if let Some(previous) = slot.checked_sub(1) {
