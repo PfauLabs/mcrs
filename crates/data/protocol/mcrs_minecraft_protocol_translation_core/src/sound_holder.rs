@@ -36,7 +36,7 @@ pub fn sound_holder(remap: &Remap, id: u32) -> Result<SoundHolder, TranslateErro
             .ok_or(TranslateError::Internal);
     }
     let key = if remap.from() > remap.to() {
-        remap.to().source_only_sound(id)
+        remap.from().source_only_sound(remap.to(), id)
     } else {
         older_only_sound(remap, id)
     };

@@ -1,10 +1,8 @@
-use mcrs_minecraft_protocol::{Encode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_clientbound::head;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, Remap, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks, award_stats_merged};
+use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks, award_stats_merged, map_sound};
 
-use crate::data::SOURCE_ONLY_SOUNDS;
 use crate::particle;
 
 pub(crate) fn explode(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
@@ -82,39 +80,4 @@ fn sound_packet(c: &mut Ctx<'_, ()>, id: i32, body: &[u8]) -> Result<Handled, Tr
     c.out
         .edit(&mut c.session.edits, id, body, |e| map_sound(e, sounds))
         .map(|()| Handled::Done)
-}
-
-fn map_sound(e: &mut Editor<'_, '_>, remap: &Remap) -> Result<(), TranslateError> {
-    let holder = e.read::<VarInt>()?;
-    if holder.value().0 == 0 {
-        let length = e.length()?;
-        e.bytes(*length.value())?;
-        if e.read::<u8>()?.value() != &0 {
-            e.bytes(4)?;
-        }
-        return Ok(());
-    }
-    let id = u32::try_from(holder.value().0.wrapping_sub(1)).map_err(|_| MALFORMED)?;
-    match remap.get(id) {
-        Some(target) => {
-            let target = i32::try_from(target).map_err(|_| TranslateError::Internal)?;
-            e.replace(
-                &holder,
-                &VarInt(target.checked_add(1).ok_or(TranslateError::Internal)?),
-            )
-        }
-        None => {
-            let [key] = SOURCE_ONLY_SOUNDS;
-            let mut direct = alloc::vec::Vec::new();
-            VarInt(0)
-                .encode(&mut direct)
-                .map_err(|_| TranslateError::Internal)?;
-            VarInt(i32::try_from(key.len()).map_err(|_| TranslateError::Internal)?)
-                .encode(&mut direct)
-                .map_err(|_| TranslateError::Internal)?;
-            direct.extend_from_slice(key.as_bytes());
-            direct.push(0);
-            e.replace(&holder, &RawBytes(&direct))
-        }
-    }
 }

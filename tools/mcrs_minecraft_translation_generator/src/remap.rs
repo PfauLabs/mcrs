@@ -881,30 +881,34 @@ const KEY_MAPPED_REGISTRIES: [&str; 8] = [
 ];
 
 pub(crate) fn source_only_sounds(schemas: &[Schema], native: usize) -> Result<String> {
-    let keys = schemas
-        .get(native)
-        .and_then(|schema| schema.domains.get(SOUND_EVENT))
-        .ok_or_else(|| invalid("the native schema has no sound events"))?;
     let mut rows = String::new();
     let mut len = 0usize;
-    for schema in (0..schemas.len()).filter(|index| *index != native) {
-        let Some(table) = chain(schemas, SOUND_EVENT, native, schema)? else {
+    for from in 0..schemas.len() {
+        let keys = schemas
+            .get(from)
+            .and_then(|schema| schema.domains.get(SOUND_EVENT));
+        let Some(keys) = keys else {
             continue;
         };
-        for (id, _) in table.iter().enumerate().filter(|(_, entry)| **entry == 0) {
-            let key = keys
-                .get(id)
-                .ok_or_else(|| invalid(format!("{SOUND_EVENT}: {id} has no key")))?;
-            writeln!(
-                rows,
-                "SourceOnlySound {{ schema: {schema}, id: {id}, key: {key:?} }},"
-            )
-            .map_err(invalid)?;
-            len = len.saturating_add(1);
+        for to in (0..from).filter(|to| from == native || to.saturating_add(1) == from) {
+            let Some(table) = chain(schemas, SOUND_EVENT, from, to)? else {
+                continue;
+            };
+            for (id, _) in table.iter().enumerate().filter(|(_, entry)| **entry == 0) {
+                let key = keys
+                    .get(id)
+                    .ok_or_else(|| invalid(format!("{SOUND_EVENT}: {id} has no key")))?;
+                writeln!(
+                    rows,
+                    "SourceOnlySound {{ from: {from}, to: {to}, id: {id}, key: {key:?} }},"
+                )
+                .map_err(invalid)?;
+                len = len.saturating_add(1);
+            }
         }
     }
     Ok(format!(
-        "pub(crate) struct SourceOnlySound {{ pub(crate) schema: usize, pub(crate) id: u32, pub(crate) key: &'static str }}\n\
+        "pub(crate) struct SourceOnlySound {{ pub(crate) from: usize, pub(crate) to: usize, pub(crate) id: u32, pub(crate) key: &'static str }}\n\
          pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; {len}] = [\n{rows}];\n"
     ))
 }

@@ -71,9 +71,11 @@ impl Schema {
     }
 
     #[must_use]
-    pub(crate) fn source_only_sound(self, id: u32) -> Option<&'static str> {
+    pub(crate) fn source_only_sound(self, to: Self, id: u32) -> Option<&'static str> {
         let at = SOURCE_ONLY_SOUNDS
-            .binary_search_by_key(&(self.index(), id), |sound| (sound.schema, sound.id))
+            .binary_search_by_key(&(self.index(), to.index(), id), |sound| {
+                (sound.from, sound.to, sound.id)
+            })
             .ok()?;
         SOURCE_ONLY_SOUNDS.get(at).map(|sound| sound.key)
     }
