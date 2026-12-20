@@ -7,7 +7,7 @@ use mcrs_minecraft_item_shape::{
 };
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
-    EntryChange, HoverItem, Hovers, ObjectContent, full_key, parse_hyphenated_uuid,
+    EntryChange, HoverItem, Hovers, ObjectContent, full_key, int_or_hyphenated_uuid,
     substitute_entry,
 };
 
@@ -17,12 +17,11 @@ use mcrs_minecraft_protocol_translation_core::registry_ids::{v772 as older, v773
 
 const BLOCK: &str = "minecraft:block";
 const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];
-const UUID_INTS: usize = 4;
 
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &KEY_SUBSTITUTES,
     item: hover_item,
-    uuid,
+    uuid: int_or_hyphenated_uuid,
     atlases: &[],
     objects: ObjectContent::Literal,
 };
@@ -236,15 +235,4 @@ fn skin_patch(profile: &mut NbtTag) -> bool {
         .child_tags
         .retain(|(key, _)| !SKIN_PATCH.contains(&key.as_str()));
     profile.child_tags.len() != listed
-}
-
-fn uuid(value: Option<&NbtTag>) -> bool {
-    match value {
-        Some(NbtTag::IntArray(ints)) => ints.len() == UUID_INTS,
-        Some(NbtTag::List(ints)) => {
-            ints.len() == UUID_INTS && ints.iter().all(|int| matches!(int, NbtTag::Int(_)))
-        }
-        Some(NbtTag::String(text)) => parse_hyphenated_uuid(text).is_some(),
-        _ => false,
-    }
 }

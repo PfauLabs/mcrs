@@ -5,7 +5,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{WireNbt, WireString, split_wire_strings, without_nbt_budget};
 use mcrs_minecraft_protocol::wire::VarInt;
-use mcrs_minecraft_text::{ItemHover, Text};
+use mcrs_minecraft_text::{ItemHover, Text, parse_hyphenated_uuid};
 
 use crate::block_rule::child_mut;
 use crate::object_content::{OBJECT_KEYS, ObjectContent, literal_object};
@@ -13,6 +13,7 @@ use mcrs_minecraft_protocol_translation_core::Records;
 use mcrs_minecraft_protocol_translation_core::{Editor, Edits, Part};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 
+const UUID_INTS: usize = 4;
 const SOUND_ID: &str = "sound_id";
 
 const HOVER_EVENT: &str = "hover_event";
@@ -124,6 +125,18 @@ impl KeySubstitute {
 #[must_use]
 pub fn any_uuid(_uuid: Option<&NbtTag>) -> bool {
     true
+}
+
+#[must_use]
+pub fn int_or_hyphenated_uuid(value: Option<&NbtTag>) -> bool {
+    match value {
+        Some(NbtTag::IntArray(ints)) => ints.len() == UUID_INTS,
+        Some(NbtTag::List(ints)) => {
+            ints.len() == UUID_INTS && ints.iter().all(|int| matches!(int, NbtTag::Int(_)))
+        }
+        Some(NbtTag::String(text)) => parse_hyphenated_uuid(text).is_some(),
+        _ => false,
+    }
 }
 
 #[must_use]
