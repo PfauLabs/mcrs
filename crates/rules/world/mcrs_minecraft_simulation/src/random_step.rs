@@ -6,7 +6,7 @@ use crate::cx::Cx;
 use crate::output::StepOutput;
 use crate::region::colour;
 use crate::shard::{Env, StepState};
-use crate::tile_task::TileTask;
+use crate::tile_task::{TileTask, random_pick};
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
 use mcrs_minecraft_random_tick::{
     GameTick, RandomPicks, Spread, StreamKey, block_tile, precipitation_hits,
@@ -58,7 +58,7 @@ pub fn random_step<K, V, F, B, P, S, O>(
 {
     state.shard.chain.reset();
     let mut cx = Cx::new(state.reborrow(), volume, out, env, now);
-    cx.precipitation_step(picks);
+    precipitation_step(&mut cx, picks);
 
     let TileRun { scratch, spread } = tiles;
     let TileScratch { tasks, reruns } = scratch;
@@ -80,12 +80,12 @@ pub fn random_step<K, V, F, B, P, S, O>(
         .saturating_add(u32::try_from(reruns.len()).unwrap_or(u32::MAX));
     let mut cx = Cx::new(state, volume, out, env, now);
     for hit in reruns.iter().filter_map(|&index| picks.hits.get(index)) {
-        cx.random_pick(hit.at, &mut hit.random.clone(), picks.table);
+        random_pick(&mut cx, hit.at, &mut hit.random.clone(), picks.table);
     }
     reruns.clear();
 }
 
-impl<K, V, F, B, O> Cx<'_, K, V, F, B, O>
+fn precipitation_step<K, V, F, B, O>(cx: &mut Cx<'_, K, V, F, B, O>, picks: RandomPicks<'_>)
 where
     K: Kinds,
     V: SimulationVolume,
@@ -93,26 +93,22 @@ where
     B: BlockBehaviour<K>,
     O: BodyView,
 {
-    fn precipitation_step(&mut self, picks: RandomPicks<'_>) {
-        let mut hits = mem::take(&mut self.shard.rain_hits);
-        for group in picks
-            .columns
-            .chunk_by(|a, b| block_tile(*a) == block_tile(*b))
-        {
-            let Some(&first) = group.first() else {
-                continue;
-            };
-            let tile = block_tile(first);
-            let mut random = picks
-                .seed
-                .stream(self.now, StreamKey::Precipitation { tile });
-            hits.clear();
-            precipitation_hits(group, picks.speed, &mut random, &mut hits);
-            let behaviour = self.behaviour;
-            for hit in &hits {
-                behaviour.precipitation(self, hit.x, hit.z, &mut random);
-            }
+    let mut hits = mem::take(&mut cx.shard.rain_hits);
+    for group in picks
+        .columns
+        .chunk_by(|a, b| block_tile(*a) == block_tile(*b))
+    {
+        let Some(&first) = group.first() else {
+            continue;
+        };
+        let tile = block_tile(first);
+        let mut random = picks.seed.stream(cx.now, StreamKey::Precipitation { tile });
+        hits.clear();
+        precipitation_hits(group, picks.speed, &mut random, &mut hits);
+        let behaviour = cx.behaviour;
+        for hit in &hits {
+            behaviour.precipitation(cx, hit.x, hit.z, &mut random);
         }
-        self.shard.rain_hits = hits;
     }
+    cx.shard.rain_hits = hits;
 }
