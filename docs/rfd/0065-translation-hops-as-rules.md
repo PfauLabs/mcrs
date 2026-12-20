@@ -609,10 +609,11 @@ points complete them.
 
 6. **Two directions.** A clientbound id and a serverbound id can be equal. The table holds
    one set of hooks for the down direction and one set for the up direction.
-7. **The hook signature.** A hook is `fn(&mut Ctx<S>, Frame) -> Result<bool, TranslateError>`.
-   The result `true` tells that the hook wrote the packet or dropped it. The result `false`
-   tells that the engine continues with the next step. A hook that only reads the packet
-   returns `false`. Examples are the dimension facts of the login and the entity removals.
+7. **The hook signature.** A hook is `fn(&mut Ctx<S>, Frame) -> Result<Handled, TranslateError>`.
+   The enum `Handled` has two values. The value `Done` tells that the hook wrote the packet or
+   dropped it. The value `Pass` tells that the engine continues with the next step. A hook that
+   only reads the packet returns `Pass`. Examples are the dimension facts of the login and the
+   entity removals.
 8. **A phase hook.** Some rules apply to each packet of a phase. Hop 777 releases its held
    registry data before each configuration packet. Hop 776 holds a teleport answer until the
    next play packet. Each set of hooks holds at most one phase hook for each phase. The engine
