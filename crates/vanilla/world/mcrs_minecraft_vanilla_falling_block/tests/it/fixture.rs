@@ -20,7 +20,6 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_engine_block::BlockSimulationPlugin;
 use mcrs_minecraft_engine_block::BlockSimulationSet;
-use mcrs_minecraft_engine_block::InertBlocks;
 use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_dimension::{
     CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
