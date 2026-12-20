@@ -6,19 +6,12 @@ use mcrs_minecraft_protocol::PacketSide;
 use crate::data::DOMAIN_LENS;
 use crate::data::EMPTY_SOUND;
 use crate::data::FLOWING_FLUIDS;
-use crate::data::Fingerprint;
 use crate::data::NATIVE;
 use crate::data::REGISTRY_NAMES;
 use crate::data::SCHEMA_COUNT;
 use crate::data::SCHEMA_ROWS;
 use crate::data::SOURCE_ONLY_SOUNDS;
 use crate::data::SchemaRow;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct SchemaId {
-    pub protocol: i32,
-    pub fingerprint: Fingerprint,
-}
 
 #[derive(Clone, Copy)]
 pub struct Schema(&'static SchemaRow);
@@ -44,19 +37,6 @@ impl Schema {
     #[must_use]
     pub fn protocol(self) -> i32 {
         self.0.protocol
-    }
-
-    #[must_use]
-    pub fn release(self) -> &'static str {
-        self.0.release
-    }
-
-    #[must_use]
-    pub fn id(self) -> SchemaId {
-        SchemaId {
-            protocol: self.0.protocol,
-            fingerprint: self.0.fingerprint,
-        }
     }
 
     #[must_use]

@@ -28,11 +28,10 @@ use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_serverbound as older_serverbound;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
-use mcrs_minecraft_protocol_translation_stack::{creative_slot, item_packet};
+use mcrs_minecraft_protocol_translation_stack::{creative_slot, item_packet, item_route};
 
 use crate::body;
 use crate::data::DEFAULT_PATCHES;
-use crate::data::ITEM_PACKETS;
 use mcrs_minecraft_item_shape::{SHAPES_775, SHAPES_776};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775 as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as newer;
@@ -56,7 +55,6 @@ pub(crate) static RULES_775: StackRules = StackRules {
     tags: TagForm::Name,
     advancement: AdvancementPosition::InDisplay,
     text: |e, field| body::HOVERS.text(e, field),
-    items: ITEM_PACKETS,
 };
 
 pub(crate) fn item_packets(
@@ -66,13 +64,16 @@ pub(crate) fn item_packets(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
+    let Some(route) = item_route(&hop.plans, id)? else {
+        return Ok(false);
+    };
     let mut stacks = Stacks::new(
         &hop.down,
         &session.writer_facts.get().holder_ids,
         &mut session.counters.degraded,
     );
     let (edits, scratch) = (&mut session.edits, &mut session.scratch);
-    item_packet(&RULES_775, &mut stacks, edits, scratch, id, body, out)
+    item_packet(&RULES_775, route, &mut stacks, edits, scratch, body, out).map(|()| true)
 }
 
 pub(crate) fn creative_mode_slot(

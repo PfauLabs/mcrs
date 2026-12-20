@@ -985,32 +985,3 @@ pub(crate) static BLOCK_RULES: [BlockRule; 20] = [
         mapped: &[],
     },
 ];
-use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target_play;
-use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as source_play;
-use mcrs_minecraft_protocol_translation_stack::{ItemPacketIds, ItemPackets};
-pub(crate) const ITEM_PACKETS: ItemPackets = ItemPackets {
-    source: ItemPacketIds {
-        set_cursor_item: source_play::SET_CURSOR_ITEM,
-        set_player_inventory: source_play::SET_PLAYER_INVENTORY,
-        set_equipment: source_play::SET_EQUIPMENT,
-        container_set_content: source_play::CONTAINER_SET_CONTENT,
-        container_set_slot: source_play::CONTAINER_SET_SLOT,
-        merchant_offers: source_play::MERCHANT_OFFERS,
-        update_recipes: source_play::UPDATE_RECIPES,
-        recipe_book_add: source_play::RECIPE_BOOK_ADD,
-        place_ghost_recipe: source_play::PLACE_GHOST_RECIPE,
-        update_advancements: source_play::UPDATE_ADVANCEMENTS,
-    },
-    target: ItemPacketIds {
-        set_cursor_item: target_play::SET_CURSOR_ITEM,
-        set_player_inventory: target_play::SET_PLAYER_INVENTORY,
-        set_equipment: target_play::SET_EQUIPMENT,
-        container_set_content: target_play::CONTAINER_SET_CONTENT,
-        container_set_slot: target_play::CONTAINER_SET_SLOT,
-        merchant_offers: target_play::MERCHANT_OFFERS,
-        update_recipes: target_play::UPDATE_RECIPES,
-        recipe_book_add: target_play::RECIPE_BOOK_ADD,
-        place_ghost_recipe: target_play::PLACE_GHOST_RECIPE,
-        update_advancements: target_play::UPDATE_ADVANCEMENTS,
-    },
-};

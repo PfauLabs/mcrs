@@ -21,9 +21,8 @@ use mcrs_minecraft_protocol_translation_stack::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
 };
-use mcrs_minecraft_protocol_translation_stack::{creative_slot, item_packet};
+use mcrs_minecraft_protocol_translation_stack::{creative_slot, item_packet, item_route};
 
-use crate::data::ITEM_PACKETS;
 use crate::profile;
 use crate::saved::{self, HOVERS};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as newer;
@@ -45,7 +44,6 @@ pub static RULES_772: StackRules = StackRules {
     tags: TagForm::Name,
     advancement: AdvancementPosition::InDisplay,
     text: |e, field| HOVERS.text(e, field),
-    items: ITEM_PACKETS,
 };
 
 pub(crate) fn item_packets(
@@ -55,13 +53,16 @@ pub(crate) fn item_packets(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
+    let Some(route) = item_route(&hop.plans, id)? else {
+        return Ok(false);
+    };
     let mut stacks = Stacks::new(
         &hop.down,
         &session.writer_facts.get().holder_ids,
         &mut session.counters.degraded,
     );
     let (edits, scratch) = (&mut session.edits, &mut session.scratch);
-    item_packet(&RULES_772, &mut stacks, edits, scratch, id, body, out)
+    item_packet(&RULES_772, route, &mut stacks, edits, scratch, body, out).map(|()| true)
 }
 
 pub(crate) fn creative_mode_slot(

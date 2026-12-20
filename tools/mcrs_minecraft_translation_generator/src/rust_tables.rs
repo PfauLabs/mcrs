@@ -66,27 +66,41 @@ pub const ENDPOINT_RELEASES: &str =
 pub const REMAP_BIN: &str = "assets/mcrs/protocol_translation/remap.bin";
 const REMAP_BIN_FROM_GENERATED: &str = "../../../../../assets/mcrs/protocol_translation/remap.bin";
 
-const ID_REGISTRIES: [&str; 20] = [
-    "minecraft:command_argument_type",
-    "minecraft:attribute",
-    "minecraft:block_entity_type",
-    "minecraft:consume_effect_type",
-    "minecraft:data_component_predicate_type",
-    "minecraft:data_component_type",
-    "minecraft:custom_stat",
-    "minecraft:debug_subscription",
-    "minecraft:entity_type",
-    "minecraft:entity_sub_predicate_type",
-    "minecraft:particle_type",
-    "minecraft:decorated_pot_pattern",
-    "minecraft:worldgen/carver",
-    "minecraft:worldgen/carver_type",
-    "minecraft:worldgen/feature",
-    "minecraft:worldgen/feature_type",
-    "minecraft:worldgen/material_condition",
-    "minecraft:worldgen/material_condition_type",
-    "minecraft:worldgen/material_rule",
-    "minecraft:worldgen/material_rule_type",
+enum Emit {
+    Constants,
+    Keys,
+}
+
+struct IdRegistry {
+    registry: &'static str,
+    emit: Emit,
+}
+
+const fn id_registry(registry: &'static str, emit: Emit) -> IdRegistry {
+    IdRegistry { registry, emit }
+}
+
+const ID_REGISTRIES: [IdRegistry; 20] = [
+    id_registry("minecraft:command_argument_type", Emit::Constants),
+    id_registry("minecraft:attribute", Emit::Keys),
+    id_registry("minecraft:block_entity_type", Emit::Constants),
+    id_registry("minecraft:consume_effect_type", Emit::Keys),
+    id_registry("minecraft:data_component_predicate_type", Emit::Constants),
+    id_registry("minecraft:data_component_type", Emit::Constants),
+    id_registry("minecraft:custom_stat", Emit::Constants),
+    id_registry("minecraft:debug_subscription", Emit::Constants),
+    id_registry("minecraft:entity_type", Emit::Constants),
+    id_registry("minecraft:entity_sub_predicate_type", Emit::Constants),
+    id_registry("minecraft:particle_type", Emit::Constants),
+    id_registry("minecraft:decorated_pot_pattern", Emit::Keys),
+    id_registry("minecraft:worldgen/carver", Emit::Keys),
+    id_registry("minecraft:worldgen/carver_type", Emit::Keys),
+    id_registry("minecraft:worldgen/feature", Emit::Keys),
+    id_registry("minecraft:worldgen/feature_type", Emit::Keys),
+    id_registry("minecraft:worldgen/material_condition", Emit::Keys),
+    id_registry("minecraft:worldgen/material_condition_type", Emit::Keys),
+    id_registry("minecraft:worldgen/material_rule", Emit::Keys),
+    id_registry("minecraft:worldgen/material_rule_type", Emit::Keys),
 ];
 
 struct NameTableRow {
@@ -137,12 +151,12 @@ fn registry_ids(schemas: &[Schema]) -> Result<String> {
     let mut out = String::new();
     for schema in schemas {
         writeln!(out, "pub mod v{} {{", schema.protocol).map_err(invalid)?;
-        for registry in ID_REGISTRIES {
-            let Some(keys) = schema.domains.get(registry) else {
+        for IdRegistry { registry, emit } in &ID_REGISTRIES {
+            let Some(keys) = schema.domains.get(*registry) else {
                 continue;
             };
             let module = module_name(registry);
-            let kind = if registry == DATA_COMPONENT_TYPE {
+            let kind = if *registry == DATA_COMPONENT_TYPE {
                 "u16"
             } else {
                 "u32"
@@ -150,6 +164,9 @@ fn registry_ids(schemas: &[Schema]) -> Result<String> {
             let mut names = BTreeSet::new();
             writeln!(out, "pub mod {module} {{").map_err(invalid)?;
             for (id, key) in keys.iter().enumerate() {
+                if matches!(emit, Emit::Keys) {
+                    break;
+                }
                 let name = constant_name(key);
                 if name.starts_with(|c: char| c.is_ascii_digit()) || !names.insert(name.clone()) {
                     return Err(invalid(format!(
@@ -365,7 +382,6 @@ struct DefaultRules {
 
 const DEFAULT_MASK_BITS: usize = 128;
 const STACK_CRATE: &str = "mcrs_minecraft_protocol_translation_stack";
-const IDS_PATH: &str = "mcrs_minecraft_protocol_translation_core::ids";
 
 type ItemDefaults = BTreeMap<String, BTreeMap<String, Box<RawValue>>>;
 
@@ -406,8 +422,8 @@ struct PotSides {
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum PotDecorations {
-    List(IgnoredAny),
     Sides(PotSides),
+    List(IgnoredAny),
 }
 
 fn mapped_default(
@@ -636,49 +652,6 @@ fn removed_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Resul
     ))
 }
 
-const ITEM_PACKET_FIELDS: [&str; 10] = [
-    "set_cursor_item",
-    "set_player_inventory",
-    "set_equipment",
-    "container_set_content",
-    "container_set_slot",
-    "merchant_offers",
-    "update_recipes",
-    "recipe_book_add",
-    "place_ghost_recipe",
-    "update_advancements",
-];
-
-fn item_packet_ids(schema: &Schema, alias: &str) -> Result<String> {
-    let mut out = String::from("ItemPacketIds {\n");
-    for field in ITEM_PACKET_FIELDS {
-        registry_id(
-            schema,
-            "packets:play/clientbound",
-            &format!("minecraft:{field}"),
-        )?;
-        writeln!(out, "{field}: {alias}::{},", field.to_uppercase()).map_err(invalid)?;
-    }
-    out.push('}');
-    Ok(out)
-}
-
-fn item_packets(older: &Schema, newer: &Schema) -> Result<String> {
-    Ok(format!(
-        "use {STACK_CRATE}::{{ItemPacketIds, ItemPackets}};\n\
-         use {IDS_PATH}::v{}::play_clientbound as source_play;\n\
-         use {IDS_PATH}::v{}::play_clientbound as target_play;\n\
-         pub(crate) const ITEM_PACKETS: ItemPackets = ItemPackets {{\n\
-         source: {},\n\
-         target: {},\n\
-         }};\n",
-        newer.protocol,
-        older.protocol,
-        item_packet_ids(newer, "source_play")?,
-        item_packet_ids(older, "target_play")?,
-    ))
-}
-
 struct SourceOnlyList {
     hop: i32,
     name: &'static str,
@@ -773,7 +746,6 @@ fn hop_tables(translation: &Path, older: &Schema, newer: &Schema) -> Result<Stri
     if REMOVED_DEFAULT_HOPS.contains(&older.protocol) {
         source.push_str(&removed_defaults(translation, older, newer)?);
     }
-    source.push_str(&item_packets(older, newer)?);
     source.push_str(&source_only_lists(older, newer)?);
     Ok(source)
 }
@@ -832,15 +804,14 @@ fn read_schemas(translation: &Path) -> Result<Vec<Schema>> {
 fn schema_rows(schemas: &[Schema]) -> Result<String> {
     let mut rows = String::new();
     for (index, schema) in schemas.iter().enumerate() {
-        let [packets, registries, blocks] = &schema.fingerprint;
         let data_registries = match &schema.data_registries {
             Some(names) => format!("Some(&{names:?})"),
             None => "None".to_owned(),
         };
         writeln!(
             rows,
-            "SchemaRow {{ index: {index}, protocol: {}, release: {:?}, fingerprint: Fingerprint {{ packets: {packets:?}, registries: {registries:?}, blocks: {blocks:?} }}, data_registries: {data_registries} }},",
-            schema.protocol, schema.release,
+            "SchemaRow {{ index: {index}, protocol: {}, data_registries: {data_registries} }},",
+            schema.protocol,
         )
         .map_err(invalid)?;
     }

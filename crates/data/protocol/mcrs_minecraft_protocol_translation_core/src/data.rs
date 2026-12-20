@@ -1,16 +1,7 @@
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Fingerprint {
-    pub packets: [u8; 32],
-    pub registries: [u8; 32],
-    pub blocks: [u8; 32],
-}
-
 #[derive(Debug)]
 pub(crate) struct SchemaRow {
     pub(crate) index: usize,
     pub(crate) protocol: i32,
-    pub(crate) release: &'static str,
-    pub(crate) fingerprint: Fingerprint,
     pub(crate) data_registries: Option<&'static [&'static str]>,
 }
 

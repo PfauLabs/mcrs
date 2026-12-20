@@ -6,7 +6,6 @@ use std::fs;
 
 use std::path::Path;
 
-use mcrs_minecraft_wire::Hex;
 use serde::Deserialize;
 
 use crate::error::TranslationError;
@@ -23,8 +22,6 @@ pub(crate) const PACKET_TABLES: [&str; 9] = [
     "play/serverbound",
 ];
 
-const FINGERPRINTED: [&str; 3] = ["packets.json", "registries.json", "blocks.json"];
-
 #[derive(Deserialize)]
 pub(crate) struct VersionFile {
     pub(crate) protocol_version: i32,
@@ -33,9 +30,7 @@ pub(crate) struct VersionFile {
 #[derive(Deserialize)]
 struct SchemaFile {
     protocol: i32,
-    release: String,
     releases: Vec<String>,
-    reports: BTreeMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -77,9 +72,7 @@ struct PacketRow {
 
 pub(crate) struct Schema {
     pub(crate) protocol: i32,
-    pub(crate) release: String,
     pub(crate) releases: Vec<String>,
-    pub(crate) fingerprint: [[u8; 32]; 3],
     pub(crate) domains: BTreeMap<String, Vec<String>>,
     pub(crate) data_registries: Option<Vec<String>>,
     pub(crate) blocks: Vec<BlockRow>,
@@ -129,22 +122,6 @@ pub(crate) fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T> 
         .map_err(|source| TranslationError::json(path.display().to_string(), source))
 }
 
-fn digest(hex: &str) -> Result<[u8; 32]> {
-    let mut out = [0u8; 32];
-    let pairs = hex.as_bytes().as_chunks::<2>();
-    if !pairs.1.is_empty() || pairs.0.len() != out.len() {
-        return Err(invalid(format!("{hex} is not a SHA-256 digest")));
-    }
-    for (slot, pair) in out.iter_mut().zip(pairs.0) {
-        let [high, low] = pair.map(Hex::digit);
-        let (Some(high), Some(low)) = (high, low) else {
-            return Err(invalid(format!("{hex} is not a SHA-256 digest")));
-        };
-        *slot = high << 4 | low;
-    }
-    Ok(out)
-}
-
 fn block_keys(file: &BlocksFile) -> Result<Vec<String>> {
     let mut keys = Vec::new();
     for block in &file.blocks {
@@ -176,14 +153,6 @@ fn block_keys(file: &BlocksFile) -> Result<Vec<String>> {
 
 pub(crate) fn read_schema(dir: &Path) -> Result<Schema> {
     let schema: SchemaFile = read_json(&dir.join("schema.json"))?;
-    let mut fingerprint = [[0u8; 32]; 3];
-    for (slot, report) in fingerprint.iter_mut().zip(FINGERPRINTED) {
-        let hex = schema
-            .reports
-            .get(report)
-            .ok_or_else(|| invalid(format!("{}: no fingerprint of {report}", dir.display())))?;
-        *slot = digest(hex)?;
-    }
     let mut domains: BTreeMap<String, Vec<String>> = read_json(&dir.join("registries.json"))?;
     let packets: BTreeMap<String, Vec<String>> = read_json(&dir.join("packets.json"))?;
     for (table, names) in packets {
@@ -203,9 +172,7 @@ pub(crate) fn read_schema(dir: &Path) -> Result<Schema> {
     };
     Ok(Schema {
         protocol: schema.protocol,
-        release: schema.release,
         releases: schema.releases,
-        fingerprint,
         domains,
         data_registries,
         blocks: blocks.blocks,
@@ -1194,9 +1161,7 @@ mod tests {
         );
         Schema {
             protocol,
-            release: String::new(),
             releases: Vec::new(),
-            fingerprint: [[0; 32]; 3],
             domains,
             data_registries: None,
             blocks,

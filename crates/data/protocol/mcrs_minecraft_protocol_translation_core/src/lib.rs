@@ -14,7 +14,6 @@ mod session;
 mod sound_holder;
 mod translate_error;
 
-pub use data::Fingerprint;
 pub use data::ids;
 pub use data::registry_ids;
 pub use direction::Direction;
@@ -49,7 +48,6 @@ pub use remap::Remaps;
 pub use schema::Domain;
 pub use schema::Registry;
 pub use schema::Schema;
-pub use schema::SchemaId;
 pub use session::Anger;
 pub use session::ClockState;
 pub use session::Counters;

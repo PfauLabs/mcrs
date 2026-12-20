@@ -6,8 +6,10 @@ use mcrs_minecraft_protocol::wire::MAX_NESTING;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
+use mcrs_minecraft_protocol_translation_core::Plans;
 use mcrs_minecraft_protocol_translation_core::Records;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
+use mcrs_minecraft_protocol_translation_core::ids::v778::play_clientbound;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 
 use crate::splice::Stacks;
@@ -22,62 +24,52 @@ const SLOT_LEN: usize = 2;
 
 type ItemWalk = fn(&StackRules, &mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>;
 
+#[derive(Clone, Copy)]
+enum ItemPacket {
+    MerchantOffers,
+    Walk(ItemWalk),
+}
+
+#[derive(Clone, Copy)]
+pub struct ItemRoute {
+    packet: ItemPacket,
+    target: i32,
+}
+
+pub fn item_route(plans: &Plans, id: i32) -> Result<Option<ItemRoute>, TranslateError> {
+    let Ok(native) = plans.native_play().renumber(id) else {
+        return Ok(None);
+    };
+    let packet = match native {
+        play_clientbound::MERCHANT_OFFERS => ItemPacket::MerchantOffers,
+        play_clientbound::SET_CURSOR_ITEM => ItemPacket::Walk(cursor_item),
+        play_clientbound::SET_PLAYER_INVENTORY => ItemPacket::Walk(player_inventory),
+        play_clientbound::SET_EQUIPMENT => ItemPacket::Walk(equipment),
+        play_clientbound::CONTAINER_SET_CONTENT => ItemPacket::Walk(container_content),
+        play_clientbound::CONTAINER_SET_SLOT => ItemPacket::Walk(container_slot),
+        play_clientbound::UPDATE_RECIPES => ItemPacket::Walk(recipes),
+        play_clientbound::RECIPE_BOOK_ADD => ItemPacket::Walk(recipe_book_add),
+        play_clientbound::PLACE_GHOST_RECIPE => ItemPacket::Walk(ghost_recipe),
+        play_clientbound::UPDATE_ADVANCEMENTS => ItemPacket::Walk(advancements),
+        _ => return Ok(None),
+    };
+    let target = plans.play_down().renumber(id)?;
+    Ok(Some(ItemRoute { packet, target }))
+}
+
 pub fn item_packet(
     rules: &StackRules,
+    route: ItemRoute,
     stacks: &mut Stacks<'_>,
     edits: &mut Edits,
     scratch: &mut Vec<u8>,
-    id: i32,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    let (source, target) = (&rules.items.source, &rules.items.target);
-    if id == source.merchant_offers {
-        out.edit(edits, target.merchant_offers, body, |e| {
-            merchant_offers(rules, stacks, e, scratch)
-        })?;
-        return Ok(true);
-    }
-    let walks: [(i32, i32, ItemWalk); 9] = [
-        (source.set_cursor_item, target.set_cursor_item, cursor_item),
-        (
-            source.set_player_inventory,
-            target.set_player_inventory,
-            player_inventory,
-        ),
-        (source.set_equipment, target.set_equipment, equipment),
-        (
-            source.container_set_content,
-            target.container_set_content,
-            container_content,
-        ),
-        (
-            source.container_set_slot,
-            target.container_set_slot,
-            container_slot,
-        ),
-        (source.update_recipes, target.update_recipes, recipes),
-        (
-            source.recipe_book_add,
-            target.recipe_book_add,
-            recipe_book_add,
-        ),
-        (
-            source.place_ghost_recipe,
-            target.place_ghost_recipe,
-            ghost_recipe,
-        ),
-        (
-            source.update_advancements,
-            target.update_advancements,
-            advancements,
-        ),
-    ];
-    let Some((_, packet, walk)) = walks.into_iter().find(|(from, ..)| *from == id) else {
-        return Ok(false);
-    };
-    out.edit(edits, packet, body, |e| walk(rules, stacks, e))?;
-    Ok(true)
+) -> Result<(), TranslateError> {
+    out.edit(edits, route.target, body, |e| match route.packet {
+        ItemPacket::MerchantOffers => merchant_offers(rules, stacks, e, scratch),
+        ItemPacket::Walk(walk) => walk(rules, stacks, e),
+    })
 }
 
 pub fn creative_slot(

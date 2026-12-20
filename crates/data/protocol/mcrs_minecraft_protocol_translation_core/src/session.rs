@@ -96,6 +96,7 @@ pub struct Plans {
     pub(crate) game_down: Plan,
     pub(crate) configuration_up: Plan,
     pub(crate) game_up: Plan,
+    pub(crate) game_native: Plan,
 }
 
 impl Plans {
@@ -108,6 +109,13 @@ impl Plans {
             game_down: down(ConnectionState::Game)?,
             configuration_up: up(ConnectionState::Configuration)?,
             game_up: up(ConnectionState::Game)?,
+            game_native: Plan::new(
+                newer,
+                Schema::native(),
+                ConnectionState::Game,
+                PacketSide::Clientbound,
+            )
+            .ok()?,
         })
     }
 
@@ -118,6 +126,16 @@ impl Plans {
             Phase::Configuration => Some(self.configuration_down),
             Phase::Game => Some(self.game_down),
         }
+    }
+
+    #[must_use]
+    pub fn play_down(&self) -> Plan {
+        self.game_down
+    }
+
+    #[must_use]
+    pub fn native_play(&self) -> Plan {
+        self.game_native
     }
 
     #[must_use]

@@ -119,41 +119,6 @@ pub mod v772 {
         ];
     }
     pub mod attribute {
-        pub const ARMOR: u32 = 0;
-        pub const ARMOR_TOUGHNESS: u32 = 1;
-        pub const ATTACK_DAMAGE: u32 = 2;
-        pub const ATTACK_KNOCKBACK: u32 = 3;
-        pub const ATTACK_SPEED: u32 = 4;
-        pub const BLOCK_BREAK_SPEED: u32 = 5;
-        pub const BLOCK_INTERACTION_RANGE: u32 = 6;
-        pub const BURNING_TIME: u32 = 7;
-        pub const CAMERA_DISTANCE: u32 = 8;
-        pub const EXPLOSION_KNOCKBACK_RESISTANCE: u32 = 9;
-        pub const ENTITY_INTERACTION_RANGE: u32 = 10;
-        pub const FALL_DAMAGE_MULTIPLIER: u32 = 11;
-        pub const FLYING_SPEED: u32 = 12;
-        pub const FOLLOW_RANGE: u32 = 13;
-        pub const GRAVITY: u32 = 14;
-        pub const JUMP_STRENGTH: u32 = 15;
-        pub const KNOCKBACK_RESISTANCE: u32 = 16;
-        pub const LUCK: u32 = 17;
-        pub const MAX_ABSORPTION: u32 = 18;
-        pub const MAX_HEALTH: u32 = 19;
-        pub const MINING_EFFICIENCY: u32 = 20;
-        pub const MOVEMENT_EFFICIENCY: u32 = 21;
-        pub const MOVEMENT_SPEED: u32 = 22;
-        pub const OXYGEN_BONUS: u32 = 23;
-        pub const SAFE_FALL_DISTANCE: u32 = 24;
-        pub const SCALE: u32 = 25;
-        pub const SNEAKING_SPEED: u32 = 26;
-        pub const SPAWN_REINFORCEMENTS: u32 = 27;
-        pub const STEP_HEIGHT: u32 = 28;
-        pub const SUBMERGED_MINING_SPEED: u32 = 29;
-        pub const SWEEPING_DAMAGE_RATIO: u32 = 30;
-        pub const TEMPT_RANGE: u32 = 31;
-        pub const WATER_MOVEMENT_EFFICIENCY: u32 = 32;
-        pub const WAYPOINT_TRANSMIT_RANGE: u32 = 33;
-        pub const WAYPOINT_RECEIVE_RANGE: u32 = 34;
         pub const KEYS: [&str; 35] = [
             "minecraft:armor",
             "minecraft:armor_toughness",
@@ -291,11 +256,6 @@ pub mod v772 {
         ];
     }
     pub mod consume_effect_type {
-        pub const APPLY_EFFECTS: u32 = 0;
-        pub const REMOVE_EFFECTS: u32 = 1;
-        pub const CLEAR_ALL_EFFECTS: u32 = 2;
-        pub const TELEPORT_RANDOMLY: u32 = 3;
-        pub const PLAY_SOUND: u32 = 4;
         pub const KEYS: [&str; 5] = [
             "minecraft:apply_effects",
             "minecraft:remove_effects",
@@ -1243,30 +1203,6 @@ pub mod v772 {
         ];
     }
     pub mod decorated_pot_pattern {
-        pub const ANGLER: u32 = 0;
-        pub const ARCHER: u32 = 1;
-        pub const ARMS_UP: u32 = 2;
-        pub const BLADE: u32 = 3;
-        pub const BREWER: u32 = 4;
-        pub const BURN: u32 = 5;
-        pub const DANGER: u32 = 6;
-        pub const EXPLORER: u32 = 7;
-        pub const FLOW: u32 = 8;
-        pub const FRIEND: u32 = 9;
-        pub const GUSTER: u32 = 10;
-        pub const HEART: u32 = 11;
-        pub const HEARTBREAK: u32 = 12;
-        pub const HOWL: u32 = 13;
-        pub const MINER: u32 = 14;
-        pub const MOURNER: u32 = 15;
-        pub const PLENTY: u32 = 16;
-        pub const PRIZE: u32 = 17;
-        pub const SCRAPE: u32 = 18;
-        pub const SHEAF: u32 = 19;
-        pub const SHELTER: u32 = 20;
-        pub const SKULL: u32 = 21;
-        pub const SNORT: u32 = 22;
-        pub const BLANK: u32 = 23;
         pub const KEYS: [&str; 24] = [
             "minecraft:angler",
             "minecraft:archer",
@@ -1295,9 +1231,6 @@ pub mod v772 {
         ];
     }
     pub mod worldgen_carver {
-        pub const CAVE: u32 = 0;
-        pub const NETHER_CAVE: u32 = 1;
-        pub const CANYON: u32 = 2;
         pub const KEYS: [&str; 3] = [
             "minecraft:cave",
             "minecraft:nether_cave",
@@ -1305,69 +1238,6 @@ pub mod v772 {
         ];
     }
     pub mod worldgen_feature {
-        pub const NO_OP: u32 = 0;
-        pub const TREE: u32 = 1;
-        pub const FALLEN_TREE: u32 = 2;
-        pub const FLOWER: u32 = 3;
-        pub const NO_BONEMEAL_FLOWER: u32 = 4;
-        pub const RANDOM_PATCH: u32 = 5;
-        pub const BLOCK_PILE: u32 = 6;
-        pub const SPRING_FEATURE: u32 = 7;
-        pub const CHORUS_PLANT: u32 = 8;
-        pub const REPLACE_SINGLE_BLOCK: u32 = 9;
-        pub const VOID_START_PLATFORM: u32 = 10;
-        pub const DESERT_WELL: u32 = 11;
-        pub const FOSSIL: u32 = 12;
-        pub const HUGE_RED_MUSHROOM: u32 = 13;
-        pub const HUGE_BROWN_MUSHROOM: u32 = 14;
-        pub const ICE_SPIKE: u32 = 15;
-        pub const GLOWSTONE_BLOB: u32 = 16;
-        pub const FREEZE_TOP_LAYER: u32 = 17;
-        pub const VINES: u32 = 18;
-        pub const BLOCK_COLUMN: u32 = 19;
-        pub const VEGETATION_PATCH: u32 = 20;
-        pub const WATERLOGGED_VEGETATION_PATCH: u32 = 21;
-        pub const ROOT_SYSTEM: u32 = 22;
-        pub const MULTIFACE_GROWTH: u32 = 23;
-        pub const UNDERWATER_MAGMA: u32 = 24;
-        pub const MONSTER_ROOM: u32 = 25;
-        pub const BLUE_ICE: u32 = 26;
-        pub const ICEBERG: u32 = 27;
-        pub const FOREST_ROCK: u32 = 28;
-        pub const DISK: u32 = 29;
-        pub const LAKE: u32 = 30;
-        pub const ORE: u32 = 31;
-        pub const END_PLATFORM: u32 = 32;
-        pub const END_SPIKE: u32 = 33;
-        pub const END_ISLAND: u32 = 34;
-        pub const END_GATEWAY: u32 = 35;
-        pub const SEAGRASS: u32 = 36;
-        pub const KELP: u32 = 37;
-        pub const CORAL_TREE: u32 = 38;
-        pub const CORAL_MUSHROOM: u32 = 39;
-        pub const CORAL_CLAW: u32 = 40;
-        pub const SEA_PICKLE: u32 = 41;
-        pub const SIMPLE_BLOCK: u32 = 42;
-        pub const BAMBOO: u32 = 43;
-        pub const HUGE_FUNGUS: u32 = 44;
-        pub const NETHER_FOREST_VEGETATION: u32 = 45;
-        pub const WEEPING_VINES: u32 = 46;
-        pub const TWISTING_VINES: u32 = 47;
-        pub const BASALT_COLUMNS: u32 = 48;
-        pub const DELTA_FEATURE: u32 = 49;
-        pub const NETHERRACK_REPLACE_BLOBS: u32 = 50;
-        pub const FILL_LAYER: u32 = 51;
-        pub const BONUS_CHEST: u32 = 52;
-        pub const BASALT_PILLAR: u32 = 53;
-        pub const SCATTERED_ORE: u32 = 54;
-        pub const RANDOM_SELECTOR: u32 = 55;
-        pub const SIMPLE_RANDOM_SELECTOR: u32 = 56;
-        pub const RANDOM_BOOLEAN_SELECTOR: u32 = 57;
-        pub const GEODE: u32 = 58;
-        pub const DRIPSTONE_CLUSTER: u32 = 59;
-        pub const LARGE_DRIPSTONE: u32 = 60;
-        pub const POINTED_DRIPSTONE: u32 = 61;
-        pub const SCULK_PATCH: u32 = 62;
         pub const KEYS: [&str; 63] = [
             "minecraft:no_op",
             "minecraft:tree",
@@ -1435,17 +1305,6 @@ pub mod v772 {
         ];
     }
     pub mod worldgen_material_condition {
-        pub const BIOME: u32 = 0;
-        pub const NOISE_THRESHOLD: u32 = 1;
-        pub const VERTICAL_GRADIENT: u32 = 2;
-        pub const Y_ABOVE: u32 = 3;
-        pub const WATER: u32 = 4;
-        pub const TEMPERATURE: u32 = 5;
-        pub const STEEP: u32 = 6;
-        pub const NOT: u32 = 7;
-        pub const HOLE: u32 = 8;
-        pub const ABOVE_PRELIMINARY_SURFACE: u32 = 9;
-        pub const STONE_DEPTH: u32 = 10;
         pub const KEYS: [&str; 11] = [
             "minecraft:biome",
             "minecraft:noise_threshold",
@@ -1461,10 +1320,6 @@ pub mod v772 {
         ];
     }
     pub mod worldgen_material_rule {
-        pub const BANDLANDS: u32 = 0;
-        pub const BLOCK: u32 = 1;
-        pub const SEQUENCE: u32 = 2;
-        pub const CONDITION: u32 = 3;
         pub const KEYS: [&str; 4] = [
             "minecraft:bandlands",
             "minecraft:block",
@@ -1616,41 +1471,6 @@ pub mod v773 {
         ];
     }
     pub mod attribute {
-        pub const ARMOR: u32 = 0;
-        pub const ARMOR_TOUGHNESS: u32 = 1;
-        pub const ATTACK_DAMAGE: u32 = 2;
-        pub const ATTACK_KNOCKBACK: u32 = 3;
-        pub const ATTACK_SPEED: u32 = 4;
-        pub const BLOCK_BREAK_SPEED: u32 = 5;
-        pub const BLOCK_INTERACTION_RANGE: u32 = 6;
-        pub const BURNING_TIME: u32 = 7;
-        pub const CAMERA_DISTANCE: u32 = 8;
-        pub const EXPLOSION_KNOCKBACK_RESISTANCE: u32 = 9;
-        pub const ENTITY_INTERACTION_RANGE: u32 = 10;
-        pub const FALL_DAMAGE_MULTIPLIER: u32 = 11;
-        pub const FLYING_SPEED: u32 = 12;
-        pub const FOLLOW_RANGE: u32 = 13;
-        pub const GRAVITY: u32 = 14;
-        pub const JUMP_STRENGTH: u32 = 15;
-        pub const KNOCKBACK_RESISTANCE: u32 = 16;
-        pub const LUCK: u32 = 17;
-        pub const MAX_ABSORPTION: u32 = 18;
-        pub const MAX_HEALTH: u32 = 19;
-        pub const MINING_EFFICIENCY: u32 = 20;
-        pub const MOVEMENT_EFFICIENCY: u32 = 21;
-        pub const MOVEMENT_SPEED: u32 = 22;
-        pub const OXYGEN_BONUS: u32 = 23;
-        pub const SAFE_FALL_DISTANCE: u32 = 24;
-        pub const SCALE: u32 = 25;
-        pub const SNEAKING_SPEED: u32 = 26;
-        pub const SPAWN_REINFORCEMENTS: u32 = 27;
-        pub const STEP_HEIGHT: u32 = 28;
-        pub const SUBMERGED_MINING_SPEED: u32 = 29;
-        pub const SWEEPING_DAMAGE_RATIO: u32 = 30;
-        pub const TEMPT_RANGE: u32 = 31;
-        pub const WATER_MOVEMENT_EFFICIENCY: u32 = 32;
-        pub const WAYPOINT_TRANSMIT_RANGE: u32 = 33;
-        pub const WAYPOINT_RECEIVE_RANGE: u32 = 34;
         pub const KEYS: [&str; 35] = [
             "minecraft:armor",
             "minecraft:armor_toughness",
@@ -1792,11 +1612,6 @@ pub mod v773 {
         ];
     }
     pub mod consume_effect_type {
-        pub const APPLY_EFFECTS: u32 = 0;
-        pub const REMOVE_EFFECTS: u32 = 1;
-        pub const CLEAR_ALL_EFFECTS: u32 = 2;
-        pub const TELEPORT_RANDOMLY: u32 = 3;
-        pub const PLAY_SOUND: u32 = 4;
         pub const KEYS: [&str; 5] = [
             "minecraft:apply_effects",
             "minecraft:remove_effects",
@@ -2786,30 +2601,6 @@ pub mod v773 {
         ];
     }
     pub mod decorated_pot_pattern {
-        pub const ANGLER: u32 = 0;
-        pub const ARCHER: u32 = 1;
-        pub const ARMS_UP: u32 = 2;
-        pub const BLADE: u32 = 3;
-        pub const BREWER: u32 = 4;
-        pub const BURN: u32 = 5;
-        pub const DANGER: u32 = 6;
-        pub const EXPLORER: u32 = 7;
-        pub const FLOW: u32 = 8;
-        pub const FRIEND: u32 = 9;
-        pub const GUSTER: u32 = 10;
-        pub const HEART: u32 = 11;
-        pub const HEARTBREAK: u32 = 12;
-        pub const HOWL: u32 = 13;
-        pub const MINER: u32 = 14;
-        pub const MOURNER: u32 = 15;
-        pub const PLENTY: u32 = 16;
-        pub const PRIZE: u32 = 17;
-        pub const SCRAPE: u32 = 18;
-        pub const SHEAF: u32 = 19;
-        pub const SHELTER: u32 = 20;
-        pub const SKULL: u32 = 21;
-        pub const SNORT: u32 = 22;
-        pub const BLANK: u32 = 23;
         pub const KEYS: [&str; 24] = [
             "minecraft:angler",
             "minecraft:archer",
@@ -2838,9 +2629,6 @@ pub mod v773 {
         ];
     }
     pub mod worldgen_carver {
-        pub const CAVE: u32 = 0;
-        pub const NETHER_CAVE: u32 = 1;
-        pub const CANYON: u32 = 2;
         pub const KEYS: [&str; 3] = [
             "minecraft:cave",
             "minecraft:nether_cave",
@@ -2848,69 +2636,6 @@ pub mod v773 {
         ];
     }
     pub mod worldgen_feature {
-        pub const NO_OP: u32 = 0;
-        pub const TREE: u32 = 1;
-        pub const FALLEN_TREE: u32 = 2;
-        pub const FLOWER: u32 = 3;
-        pub const NO_BONEMEAL_FLOWER: u32 = 4;
-        pub const RANDOM_PATCH: u32 = 5;
-        pub const BLOCK_PILE: u32 = 6;
-        pub const SPRING_FEATURE: u32 = 7;
-        pub const CHORUS_PLANT: u32 = 8;
-        pub const REPLACE_SINGLE_BLOCK: u32 = 9;
-        pub const VOID_START_PLATFORM: u32 = 10;
-        pub const DESERT_WELL: u32 = 11;
-        pub const FOSSIL: u32 = 12;
-        pub const HUGE_RED_MUSHROOM: u32 = 13;
-        pub const HUGE_BROWN_MUSHROOM: u32 = 14;
-        pub const ICE_SPIKE: u32 = 15;
-        pub const GLOWSTONE_BLOB: u32 = 16;
-        pub const FREEZE_TOP_LAYER: u32 = 17;
-        pub const VINES: u32 = 18;
-        pub const BLOCK_COLUMN: u32 = 19;
-        pub const VEGETATION_PATCH: u32 = 20;
-        pub const WATERLOGGED_VEGETATION_PATCH: u32 = 21;
-        pub const ROOT_SYSTEM: u32 = 22;
-        pub const MULTIFACE_GROWTH: u32 = 23;
-        pub const UNDERWATER_MAGMA: u32 = 24;
-        pub const MONSTER_ROOM: u32 = 25;
-        pub const BLUE_ICE: u32 = 26;
-        pub const ICEBERG: u32 = 27;
-        pub const FOREST_ROCK: u32 = 28;
-        pub const DISK: u32 = 29;
-        pub const LAKE: u32 = 30;
-        pub const ORE: u32 = 31;
-        pub const END_PLATFORM: u32 = 32;
-        pub const END_SPIKE: u32 = 33;
-        pub const END_ISLAND: u32 = 34;
-        pub const END_GATEWAY: u32 = 35;
-        pub const SEAGRASS: u32 = 36;
-        pub const KELP: u32 = 37;
-        pub const CORAL_TREE: u32 = 38;
-        pub const CORAL_MUSHROOM: u32 = 39;
-        pub const CORAL_CLAW: u32 = 40;
-        pub const SEA_PICKLE: u32 = 41;
-        pub const SIMPLE_BLOCK: u32 = 42;
-        pub const BAMBOO: u32 = 43;
-        pub const HUGE_FUNGUS: u32 = 44;
-        pub const NETHER_FOREST_VEGETATION: u32 = 45;
-        pub const WEEPING_VINES: u32 = 46;
-        pub const TWISTING_VINES: u32 = 47;
-        pub const BASALT_COLUMNS: u32 = 48;
-        pub const DELTA_FEATURE: u32 = 49;
-        pub const NETHERRACK_REPLACE_BLOBS: u32 = 50;
-        pub const FILL_LAYER: u32 = 51;
-        pub const BONUS_CHEST: u32 = 52;
-        pub const BASALT_PILLAR: u32 = 53;
-        pub const SCATTERED_ORE: u32 = 54;
-        pub const RANDOM_SELECTOR: u32 = 55;
-        pub const SIMPLE_RANDOM_SELECTOR: u32 = 56;
-        pub const RANDOM_BOOLEAN_SELECTOR: u32 = 57;
-        pub const GEODE: u32 = 58;
-        pub const DRIPSTONE_CLUSTER: u32 = 59;
-        pub const LARGE_DRIPSTONE: u32 = 60;
-        pub const POINTED_DRIPSTONE: u32 = 61;
-        pub const SCULK_PATCH: u32 = 62;
         pub const KEYS: [&str; 63] = [
             "minecraft:no_op",
             "minecraft:tree",
@@ -2978,17 +2703,6 @@ pub mod v773 {
         ];
     }
     pub mod worldgen_material_condition {
-        pub const BIOME: u32 = 0;
-        pub const NOISE_THRESHOLD: u32 = 1;
-        pub const VERTICAL_GRADIENT: u32 = 2;
-        pub const Y_ABOVE: u32 = 3;
-        pub const WATER: u32 = 4;
-        pub const TEMPERATURE: u32 = 5;
-        pub const STEEP: u32 = 6;
-        pub const NOT: u32 = 7;
-        pub const HOLE: u32 = 8;
-        pub const ABOVE_PRELIMINARY_SURFACE: u32 = 9;
-        pub const STONE_DEPTH: u32 = 10;
         pub const KEYS: [&str; 11] = [
             "minecraft:biome",
             "minecraft:noise_threshold",
@@ -3004,10 +2718,6 @@ pub mod v773 {
         ];
     }
     pub mod worldgen_material_rule {
-        pub const BANDLANDS: u32 = 0;
-        pub const BLOCK: u32 = 1;
-        pub const SEQUENCE: u32 = 2;
-        pub const CONDITION: u32 = 3;
         pub const KEYS: [&str; 4] = [
             "minecraft:bandlands",
             "minecraft:block",
@@ -3159,41 +2869,6 @@ pub mod v774 {
         ];
     }
     pub mod attribute {
-        pub const ARMOR: u32 = 0;
-        pub const ARMOR_TOUGHNESS: u32 = 1;
-        pub const ATTACK_DAMAGE: u32 = 2;
-        pub const ATTACK_KNOCKBACK: u32 = 3;
-        pub const ATTACK_SPEED: u32 = 4;
-        pub const BLOCK_BREAK_SPEED: u32 = 5;
-        pub const BLOCK_INTERACTION_RANGE: u32 = 6;
-        pub const BURNING_TIME: u32 = 7;
-        pub const CAMERA_DISTANCE: u32 = 8;
-        pub const EXPLOSION_KNOCKBACK_RESISTANCE: u32 = 9;
-        pub const ENTITY_INTERACTION_RANGE: u32 = 10;
-        pub const FALL_DAMAGE_MULTIPLIER: u32 = 11;
-        pub const FLYING_SPEED: u32 = 12;
-        pub const FOLLOW_RANGE: u32 = 13;
-        pub const GRAVITY: u32 = 14;
-        pub const JUMP_STRENGTH: u32 = 15;
-        pub const KNOCKBACK_RESISTANCE: u32 = 16;
-        pub const LUCK: u32 = 17;
-        pub const MAX_ABSORPTION: u32 = 18;
-        pub const MAX_HEALTH: u32 = 19;
-        pub const MINING_EFFICIENCY: u32 = 20;
-        pub const MOVEMENT_EFFICIENCY: u32 = 21;
-        pub const MOVEMENT_SPEED: u32 = 22;
-        pub const OXYGEN_BONUS: u32 = 23;
-        pub const SAFE_FALL_DISTANCE: u32 = 24;
-        pub const SCALE: u32 = 25;
-        pub const SNEAKING_SPEED: u32 = 26;
-        pub const SPAWN_REINFORCEMENTS: u32 = 27;
-        pub const STEP_HEIGHT: u32 = 28;
-        pub const SUBMERGED_MINING_SPEED: u32 = 29;
-        pub const SWEEPING_DAMAGE_RATIO: u32 = 30;
-        pub const TEMPT_RANGE: u32 = 31;
-        pub const WATER_MOVEMENT_EFFICIENCY: u32 = 32;
-        pub const WAYPOINT_TRANSMIT_RANGE: u32 = 33;
-        pub const WAYPOINT_RECEIVE_RANGE: u32 = 34;
         pub const KEYS: [&str; 35] = [
             "minecraft:armor",
             "minecraft:armor_toughness",
@@ -3335,11 +3010,6 @@ pub mod v774 {
         ];
     }
     pub mod consume_effect_type {
-        pub const APPLY_EFFECTS: u32 = 0;
-        pub const REMOVE_EFFECTS: u32 = 1;
-        pub const CLEAR_ALL_EFFECTS: u32 = 2;
-        pub const TELEPORT_RANDOMLY: u32 = 3;
-        pub const PLAY_SOUND: u32 = 4;
         pub const KEYS: [&str; 5] = [
             "minecraft:apply_effects",
             "minecraft:remove_effects",
@@ -4355,30 +4025,6 @@ pub mod v774 {
         ];
     }
     pub mod decorated_pot_pattern {
-        pub const ANGLER: u32 = 0;
-        pub const ARCHER: u32 = 1;
-        pub const ARMS_UP: u32 = 2;
-        pub const BLADE: u32 = 3;
-        pub const BREWER: u32 = 4;
-        pub const BURN: u32 = 5;
-        pub const DANGER: u32 = 6;
-        pub const EXPLORER: u32 = 7;
-        pub const FLOW: u32 = 8;
-        pub const FRIEND: u32 = 9;
-        pub const GUSTER: u32 = 10;
-        pub const HEART: u32 = 11;
-        pub const HEARTBREAK: u32 = 12;
-        pub const HOWL: u32 = 13;
-        pub const MINER: u32 = 14;
-        pub const MOURNER: u32 = 15;
-        pub const PLENTY: u32 = 16;
-        pub const PRIZE: u32 = 17;
-        pub const SCRAPE: u32 = 18;
-        pub const SHEAF: u32 = 19;
-        pub const SHELTER: u32 = 20;
-        pub const SKULL: u32 = 21;
-        pub const SNORT: u32 = 22;
-        pub const BLANK: u32 = 23;
         pub const KEYS: [&str; 24] = [
             "minecraft:angler",
             "minecraft:archer",
@@ -4407,9 +4053,6 @@ pub mod v774 {
         ];
     }
     pub mod worldgen_carver {
-        pub const CAVE: u32 = 0;
-        pub const NETHER_CAVE: u32 = 1;
-        pub const CANYON: u32 = 2;
         pub const KEYS: [&str; 3] = [
             "minecraft:cave",
             "minecraft:nether_cave",
@@ -4417,69 +4060,6 @@ pub mod v774 {
         ];
     }
     pub mod worldgen_feature {
-        pub const NO_OP: u32 = 0;
-        pub const TREE: u32 = 1;
-        pub const FALLEN_TREE: u32 = 2;
-        pub const FLOWER: u32 = 3;
-        pub const NO_BONEMEAL_FLOWER: u32 = 4;
-        pub const RANDOM_PATCH: u32 = 5;
-        pub const BLOCK_PILE: u32 = 6;
-        pub const SPRING_FEATURE: u32 = 7;
-        pub const CHORUS_PLANT: u32 = 8;
-        pub const REPLACE_SINGLE_BLOCK: u32 = 9;
-        pub const VOID_START_PLATFORM: u32 = 10;
-        pub const DESERT_WELL: u32 = 11;
-        pub const FOSSIL: u32 = 12;
-        pub const HUGE_RED_MUSHROOM: u32 = 13;
-        pub const HUGE_BROWN_MUSHROOM: u32 = 14;
-        pub const ICE_SPIKE: u32 = 15;
-        pub const GLOWSTONE_BLOB: u32 = 16;
-        pub const FREEZE_TOP_LAYER: u32 = 17;
-        pub const VINES: u32 = 18;
-        pub const BLOCK_COLUMN: u32 = 19;
-        pub const VEGETATION_PATCH: u32 = 20;
-        pub const WATERLOGGED_VEGETATION_PATCH: u32 = 21;
-        pub const ROOT_SYSTEM: u32 = 22;
-        pub const MULTIFACE_GROWTH: u32 = 23;
-        pub const UNDERWATER_MAGMA: u32 = 24;
-        pub const MONSTER_ROOM: u32 = 25;
-        pub const BLUE_ICE: u32 = 26;
-        pub const ICEBERG: u32 = 27;
-        pub const FOREST_ROCK: u32 = 28;
-        pub const DISK: u32 = 29;
-        pub const LAKE: u32 = 30;
-        pub const ORE: u32 = 31;
-        pub const END_PLATFORM: u32 = 32;
-        pub const END_SPIKE: u32 = 33;
-        pub const END_ISLAND: u32 = 34;
-        pub const END_GATEWAY: u32 = 35;
-        pub const SEAGRASS: u32 = 36;
-        pub const KELP: u32 = 37;
-        pub const CORAL_TREE: u32 = 38;
-        pub const CORAL_MUSHROOM: u32 = 39;
-        pub const CORAL_CLAW: u32 = 40;
-        pub const SEA_PICKLE: u32 = 41;
-        pub const SIMPLE_BLOCK: u32 = 42;
-        pub const BAMBOO: u32 = 43;
-        pub const HUGE_FUNGUS: u32 = 44;
-        pub const NETHER_FOREST_VEGETATION: u32 = 45;
-        pub const WEEPING_VINES: u32 = 46;
-        pub const TWISTING_VINES: u32 = 47;
-        pub const BASALT_COLUMNS: u32 = 48;
-        pub const DELTA_FEATURE: u32 = 49;
-        pub const NETHERRACK_REPLACE_BLOBS: u32 = 50;
-        pub const FILL_LAYER: u32 = 51;
-        pub const BONUS_CHEST: u32 = 52;
-        pub const BASALT_PILLAR: u32 = 53;
-        pub const SCATTERED_ORE: u32 = 54;
-        pub const RANDOM_SELECTOR: u32 = 55;
-        pub const SIMPLE_RANDOM_SELECTOR: u32 = 56;
-        pub const RANDOM_BOOLEAN_SELECTOR: u32 = 57;
-        pub const GEODE: u32 = 58;
-        pub const DRIPSTONE_CLUSTER: u32 = 59;
-        pub const LARGE_DRIPSTONE: u32 = 60;
-        pub const POINTED_DRIPSTONE: u32 = 61;
-        pub const SCULK_PATCH: u32 = 62;
         pub const KEYS: [&str; 63] = [
             "minecraft:no_op",
             "minecraft:tree",
@@ -4547,17 +4127,6 @@ pub mod v774 {
         ];
     }
     pub mod worldgen_material_condition {
-        pub const BIOME: u32 = 0;
-        pub const NOISE_THRESHOLD: u32 = 1;
-        pub const VERTICAL_GRADIENT: u32 = 2;
-        pub const Y_ABOVE: u32 = 3;
-        pub const WATER: u32 = 4;
-        pub const TEMPERATURE: u32 = 5;
-        pub const STEEP: u32 = 6;
-        pub const NOT: u32 = 7;
-        pub const HOLE: u32 = 8;
-        pub const ABOVE_PRELIMINARY_SURFACE: u32 = 9;
-        pub const STONE_DEPTH: u32 = 10;
         pub const KEYS: [&str; 11] = [
             "minecraft:biome",
             "minecraft:noise_threshold",
@@ -4573,10 +4142,6 @@ pub mod v774 {
         ];
     }
     pub mod worldgen_material_rule {
-        pub const BANDLANDS: u32 = 0;
-        pub const BLOCK: u32 = 1;
-        pub const SEQUENCE: u32 = 2;
-        pub const CONDITION: u32 = 3;
         pub const KEYS: [&str; 4] = [
             "minecraft:bandlands",
             "minecraft:block",
@@ -4728,41 +4293,6 @@ pub mod v775 {
         ];
     }
     pub mod attribute {
-        pub const ARMOR: u32 = 0;
-        pub const ARMOR_TOUGHNESS: u32 = 1;
-        pub const ATTACK_DAMAGE: u32 = 2;
-        pub const ATTACK_KNOCKBACK: u32 = 3;
-        pub const ATTACK_SPEED: u32 = 4;
-        pub const BLOCK_BREAK_SPEED: u32 = 5;
-        pub const BLOCK_INTERACTION_RANGE: u32 = 6;
-        pub const BURNING_TIME: u32 = 7;
-        pub const CAMERA_DISTANCE: u32 = 8;
-        pub const EXPLOSION_KNOCKBACK_RESISTANCE: u32 = 9;
-        pub const ENTITY_INTERACTION_RANGE: u32 = 10;
-        pub const FALL_DAMAGE_MULTIPLIER: u32 = 11;
-        pub const FLYING_SPEED: u32 = 12;
-        pub const FOLLOW_RANGE: u32 = 13;
-        pub const GRAVITY: u32 = 14;
-        pub const JUMP_STRENGTH: u32 = 15;
-        pub const KNOCKBACK_RESISTANCE: u32 = 16;
-        pub const LUCK: u32 = 17;
-        pub const MAX_ABSORPTION: u32 = 18;
-        pub const MAX_HEALTH: u32 = 19;
-        pub const MINING_EFFICIENCY: u32 = 20;
-        pub const MOVEMENT_EFFICIENCY: u32 = 21;
-        pub const MOVEMENT_SPEED: u32 = 22;
-        pub const OXYGEN_BONUS: u32 = 23;
-        pub const SAFE_FALL_DISTANCE: u32 = 24;
-        pub const SCALE: u32 = 25;
-        pub const SNEAKING_SPEED: u32 = 26;
-        pub const SPAWN_REINFORCEMENTS: u32 = 27;
-        pub const STEP_HEIGHT: u32 = 28;
-        pub const SUBMERGED_MINING_SPEED: u32 = 29;
-        pub const SWEEPING_DAMAGE_RATIO: u32 = 30;
-        pub const TEMPT_RANGE: u32 = 31;
-        pub const WATER_MOVEMENT_EFFICIENCY: u32 = 32;
-        pub const WAYPOINT_TRANSMIT_RANGE: u32 = 33;
-        pub const WAYPOINT_RECEIVE_RANGE: u32 = 34;
         pub const KEYS: [&str; 35] = [
             "minecraft:armor",
             "minecraft:armor_toughness",
@@ -4904,11 +4434,6 @@ pub mod v775 {
         ];
     }
     pub mod consume_effect_type {
-        pub const APPLY_EFFECTS: u32 = 0;
-        pub const REMOVE_EFFECTS: u32 = 1;
-        pub const CLEAR_ALL_EFFECTS: u32 = 2;
-        pub const TELEPORT_RANDOMLY: u32 = 3;
-        pub const PLAY_SOUND: u32 = 4;
         pub const KEYS: [&str; 5] = [
             "minecraft:apply_effects",
             "minecraft:remove_effects",
@@ -5942,30 +5467,6 @@ pub mod v775 {
         ];
     }
     pub mod decorated_pot_pattern {
-        pub const ANGLER: u32 = 0;
-        pub const ARCHER: u32 = 1;
-        pub const ARMS_UP: u32 = 2;
-        pub const BLADE: u32 = 3;
-        pub const BREWER: u32 = 4;
-        pub const BURN: u32 = 5;
-        pub const DANGER: u32 = 6;
-        pub const EXPLORER: u32 = 7;
-        pub const FLOW: u32 = 8;
-        pub const FRIEND: u32 = 9;
-        pub const GUSTER: u32 = 10;
-        pub const HEART: u32 = 11;
-        pub const HEARTBREAK: u32 = 12;
-        pub const HOWL: u32 = 13;
-        pub const MINER: u32 = 14;
-        pub const MOURNER: u32 = 15;
-        pub const PLENTY: u32 = 16;
-        pub const PRIZE: u32 = 17;
-        pub const SCRAPE: u32 = 18;
-        pub const SHEAF: u32 = 19;
-        pub const SHELTER: u32 = 20;
-        pub const SKULL: u32 = 21;
-        pub const SNORT: u32 = 22;
-        pub const BLANK: u32 = 23;
         pub const KEYS: [&str; 24] = [
             "minecraft:angler",
             "minecraft:archer",
@@ -5994,9 +5495,6 @@ pub mod v775 {
         ];
     }
     pub mod worldgen_carver {
-        pub const CAVE: u32 = 0;
-        pub const NETHER_CAVE: u32 = 1;
-        pub const CANYON: u32 = 2;
         pub const KEYS: [&str; 3] = [
             "minecraft:cave",
             "minecraft:nether_cave",
@@ -6004,66 +5502,6 @@ pub mod v775 {
         ];
     }
     pub mod worldgen_feature {
-        pub const NO_OP: u32 = 0;
-        pub const TREE: u32 = 1;
-        pub const FALLEN_TREE: u32 = 2;
-        pub const BLOCK_PILE: u32 = 3;
-        pub const SPRING_FEATURE: u32 = 4;
-        pub const CHORUS_PLANT: u32 = 5;
-        pub const REPLACE_SINGLE_BLOCK: u32 = 6;
-        pub const VOID_START_PLATFORM: u32 = 7;
-        pub const DESERT_WELL: u32 = 8;
-        pub const FOSSIL: u32 = 9;
-        pub const HUGE_RED_MUSHROOM: u32 = 10;
-        pub const HUGE_BROWN_MUSHROOM: u32 = 11;
-        pub const SPIKE: u32 = 12;
-        pub const GLOWSTONE_BLOB: u32 = 13;
-        pub const FREEZE_TOP_LAYER: u32 = 14;
-        pub const VINES: u32 = 15;
-        pub const BLOCK_COLUMN: u32 = 16;
-        pub const VEGETATION_PATCH: u32 = 17;
-        pub const WATERLOGGED_VEGETATION_PATCH: u32 = 18;
-        pub const ROOT_SYSTEM: u32 = 19;
-        pub const MULTIFACE_GROWTH: u32 = 20;
-        pub const UNDERWATER_MAGMA: u32 = 21;
-        pub const MONSTER_ROOM: u32 = 22;
-        pub const BLUE_ICE: u32 = 23;
-        pub const ICEBERG: u32 = 24;
-        pub const BLOCK_BLOB: u32 = 25;
-        pub const DISK: u32 = 26;
-        pub const LAKE: u32 = 27;
-        pub const ORE: u32 = 28;
-        pub const END_PLATFORM: u32 = 29;
-        pub const END_SPIKE: u32 = 30;
-        pub const END_ISLAND: u32 = 31;
-        pub const END_GATEWAY: u32 = 32;
-        pub const SEAGRASS: u32 = 33;
-        pub const KELP: u32 = 34;
-        pub const CORAL_TREE: u32 = 35;
-        pub const CORAL_MUSHROOM: u32 = 36;
-        pub const CORAL_CLAW: u32 = 37;
-        pub const SEA_PICKLE: u32 = 38;
-        pub const SIMPLE_BLOCK: u32 = 39;
-        pub const BAMBOO: u32 = 40;
-        pub const HUGE_FUNGUS: u32 = 41;
-        pub const NETHER_FOREST_VEGETATION: u32 = 42;
-        pub const WEEPING_VINES: u32 = 43;
-        pub const TWISTING_VINES: u32 = 44;
-        pub const BASALT_COLUMNS: u32 = 45;
-        pub const DELTA_FEATURE: u32 = 46;
-        pub const NETHERRACK_REPLACE_BLOBS: u32 = 47;
-        pub const FILL_LAYER: u32 = 48;
-        pub const BONUS_CHEST: u32 = 49;
-        pub const BASALT_PILLAR: u32 = 50;
-        pub const SCATTERED_ORE: u32 = 51;
-        pub const RANDOM_SELECTOR: u32 = 52;
-        pub const SIMPLE_RANDOM_SELECTOR: u32 = 53;
-        pub const RANDOM_BOOLEAN_SELECTOR: u32 = 54;
-        pub const GEODE: u32 = 55;
-        pub const DRIPSTONE_CLUSTER: u32 = 56;
-        pub const LARGE_DRIPSTONE: u32 = 57;
-        pub const POINTED_DRIPSTONE: u32 = 58;
-        pub const SCULK_PATCH: u32 = 59;
         pub const KEYS: [&str; 60] = [
             "minecraft:no_op",
             "minecraft:tree",
@@ -6128,17 +5566,6 @@ pub mod v775 {
         ];
     }
     pub mod worldgen_material_condition {
-        pub const BIOME: u32 = 0;
-        pub const NOISE_THRESHOLD: u32 = 1;
-        pub const VERTICAL_GRADIENT: u32 = 2;
-        pub const Y_ABOVE: u32 = 3;
-        pub const WATER: u32 = 4;
-        pub const TEMPERATURE: u32 = 5;
-        pub const STEEP: u32 = 6;
-        pub const NOT: u32 = 7;
-        pub const HOLE: u32 = 8;
-        pub const ABOVE_PRELIMINARY_SURFACE: u32 = 9;
-        pub const STONE_DEPTH: u32 = 10;
         pub const KEYS: [&str; 11] = [
             "minecraft:biome",
             "minecraft:noise_threshold",
@@ -6154,10 +5581,6 @@ pub mod v775 {
         ];
     }
     pub mod worldgen_material_rule {
-        pub const BANDLANDS: u32 = 0;
-        pub const BLOCK: u32 = 1;
-        pub const SEQUENCE: u32 = 2;
-        pub const CONDITION: u32 = 3;
         pub const KEYS: [&str; 4] = [
             "minecraft:bandlands",
             "minecraft:block",
@@ -6309,46 +5732,6 @@ pub mod v776 {
         ];
     }
     pub mod attribute {
-        pub const AIR_DRAG_MODIFIER: u32 = 0;
-        pub const ARMOR: u32 = 1;
-        pub const ARMOR_TOUGHNESS: u32 = 2;
-        pub const ATTACK_DAMAGE: u32 = 3;
-        pub const ATTACK_KNOCKBACK: u32 = 4;
-        pub const ATTACK_SPEED: u32 = 5;
-        pub const BELOW_NAME_DISTANCE: u32 = 6;
-        pub const BLOCK_BREAK_SPEED: u32 = 7;
-        pub const BLOCK_INTERACTION_RANGE: u32 = 8;
-        pub const BOUNCINESS: u32 = 9;
-        pub const BURNING_TIME: u32 = 10;
-        pub const CAMERA_DISTANCE: u32 = 11;
-        pub const EXPLOSION_KNOCKBACK_RESISTANCE: u32 = 12;
-        pub const ENTITY_INTERACTION_RANGE: u32 = 13;
-        pub const FALL_DAMAGE_MULTIPLIER: u32 = 14;
-        pub const FLYING_SPEED: u32 = 15;
-        pub const FOLLOW_RANGE: u32 = 16;
-        pub const FRICTION_MODIFIER: u32 = 17;
-        pub const GRAVITY: u32 = 18;
-        pub const JUMP_STRENGTH: u32 = 19;
-        pub const KNOCKBACK_RESISTANCE: u32 = 20;
-        pub const LUCK: u32 = 21;
-        pub const MAX_ABSORPTION: u32 = 22;
-        pub const MAX_HEALTH: u32 = 23;
-        pub const MINING_EFFICIENCY: u32 = 24;
-        pub const MOVEMENT_EFFICIENCY: u32 = 25;
-        pub const MOVEMENT_SPEED: u32 = 26;
-        pub const NAME_TAG_DISTANCE: u32 = 27;
-        pub const OXYGEN_BONUS: u32 = 28;
-        pub const SAFE_FALL_DISTANCE: u32 = 29;
-        pub const SCALE: u32 = 30;
-        pub const SNEAKING_SPEED: u32 = 31;
-        pub const SPAWN_REINFORCEMENTS: u32 = 32;
-        pub const STEP_HEIGHT: u32 = 33;
-        pub const SUBMERGED_MINING_SPEED: u32 = 34;
-        pub const SWEEPING_DAMAGE_RATIO: u32 = 35;
-        pub const TEMPT_RANGE: u32 = 36;
-        pub const WATER_MOVEMENT_EFFICIENCY: u32 = 37;
-        pub const WAYPOINT_TRANSMIT_RANGE: u32 = 38;
-        pub const WAYPOINT_RECEIVE_RANGE: u32 = 39;
         pub const KEYS: [&str; 40] = [
             "minecraft:air_drag_modifier",
             "minecraft:armor",
@@ -6495,11 +5878,6 @@ pub mod v776 {
         ];
     }
     pub mod consume_effect_type {
-        pub const APPLY_EFFECTS: u32 = 0;
-        pub const REMOVE_EFFECTS: u32 = 1;
-        pub const CLEAR_ALL_EFFECTS: u32 = 2;
-        pub const TELEPORT_RANDOMLY: u32 = 3;
-        pub const PLAY_SOUND: u32 = 4;
         pub const KEYS: [&str; 5] = [
             "minecraft:apply_effects",
             "minecraft:remove_effects",
@@ -7591,30 +6969,6 @@ pub mod v776 {
         ];
     }
     pub mod decorated_pot_pattern {
-        pub const ANGLER: u32 = 0;
-        pub const ARCHER: u32 = 1;
-        pub const ARMS_UP: u32 = 2;
-        pub const BLADE: u32 = 3;
-        pub const BREWER: u32 = 4;
-        pub const BURN: u32 = 5;
-        pub const DANGER: u32 = 6;
-        pub const EXPLORER: u32 = 7;
-        pub const FLOW: u32 = 8;
-        pub const FRIEND: u32 = 9;
-        pub const GUSTER: u32 = 10;
-        pub const HEART: u32 = 11;
-        pub const HEARTBREAK: u32 = 12;
-        pub const HOWL: u32 = 13;
-        pub const MINER: u32 = 14;
-        pub const MOURNER: u32 = 15;
-        pub const PLENTY: u32 = 16;
-        pub const PRIZE: u32 = 17;
-        pub const SCRAPE: u32 = 18;
-        pub const SHEAF: u32 = 19;
-        pub const SHELTER: u32 = 20;
-        pub const SKULL: u32 = 21;
-        pub const SNORT: u32 = 22;
-        pub const BLANK: u32 = 23;
         pub const KEYS: [&str; 24] = [
             "minecraft:angler",
             "minecraft:archer",
@@ -7643,9 +6997,6 @@ pub mod v776 {
         ];
     }
     pub mod worldgen_carver {
-        pub const CAVE: u32 = 0;
-        pub const NETHER_CAVE: u32 = 1;
-        pub const CANYON: u32 = 2;
         pub const KEYS: [&str; 3] = [
             "minecraft:cave",
             "minecraft:nether_cave",
@@ -7653,69 +7004,6 @@ pub mod v776 {
         ];
     }
     pub mod worldgen_feature {
-        pub const NO_OP: u32 = 0;
-        pub const TREE: u32 = 1;
-        pub const FALLEN_TREE: u32 = 2;
-        pub const BLOCK_PILE: u32 = 3;
-        pub const SPRING_FEATURE: u32 = 4;
-        pub const CHORUS_PLANT: u32 = 5;
-        pub const REPLACE_SINGLE_BLOCK: u32 = 6;
-        pub const VOID_START_PLATFORM: u32 = 7;
-        pub const DESERT_WELL: u32 = 8;
-        pub const FOSSIL: u32 = 9;
-        pub const HUGE_RED_MUSHROOM: u32 = 10;
-        pub const HUGE_BROWN_MUSHROOM: u32 = 11;
-        pub const SPIKE: u32 = 12;
-        pub const GLOWSTONE_BLOB: u32 = 13;
-        pub const FREEZE_TOP_LAYER: u32 = 14;
-        pub const VINES: u32 = 15;
-        pub const BLOCK_COLUMN: u32 = 16;
-        pub const VEGETATION_PATCH: u32 = 17;
-        pub const WATERLOGGED_VEGETATION_PATCH: u32 = 18;
-        pub const ROOT_SYSTEM: u32 = 19;
-        pub const MULTIFACE_GROWTH: u32 = 20;
-        pub const UNDERWATER_MAGMA: u32 = 21;
-        pub const MONSTER_ROOM: u32 = 22;
-        pub const BLUE_ICE: u32 = 23;
-        pub const ICEBERG: u32 = 24;
-        pub const BLOCK_BLOB: u32 = 25;
-        pub const DISK: u32 = 26;
-        pub const LAKE: u32 = 27;
-        pub const ORE: u32 = 28;
-        pub const END_PLATFORM: u32 = 29;
-        pub const END_SPIKE: u32 = 30;
-        pub const END_ISLAND: u32 = 31;
-        pub const END_GATEWAY: u32 = 32;
-        pub const SEAGRASS: u32 = 33;
-        pub const KELP: u32 = 34;
-        pub const CORAL_TREE: u32 = 35;
-        pub const CORAL_MUSHROOM: u32 = 36;
-        pub const CORAL_CLAW: u32 = 37;
-        pub const SEA_PICKLE: u32 = 38;
-        pub const SIMPLE_BLOCK: u32 = 39;
-        pub const BAMBOO: u32 = 40;
-        pub const HUGE_FUNGUS: u32 = 41;
-        pub const NETHER_FOREST_VEGETATION: u32 = 42;
-        pub const WEEPING_VINES: u32 = 43;
-        pub const TWISTING_VINES: u32 = 44;
-        pub const BASALT_COLUMNS: u32 = 45;
-        pub const DELTA_FEATURE: u32 = 46;
-        pub const NETHERRACK_REPLACE_BLOBS: u32 = 47;
-        pub const FILL_LAYER: u32 = 48;
-        pub const BONUS_CHEST: u32 = 49;
-        pub const BASALT_PILLAR: u32 = 50;
-        pub const SCATTERED_ORE: u32 = 51;
-        pub const RANDOM_SELECTOR: u32 = 52;
-        pub const WEIGHTED_RANDOM_SELECTOR: u32 = 53;
-        pub const SIMPLE_RANDOM_SELECTOR: u32 = 54;
-        pub const RANDOM_BOOLEAN_SELECTOR: u32 = 55;
-        pub const SEQUENCE: u32 = 56;
-        pub const TEMPLATE: u32 = 57;
-        pub const GEODE: u32 = 58;
-        pub const SPELEOTHEM_CLUSTER: u32 = 59;
-        pub const LARGE_DRIPSTONE: u32 = 60;
-        pub const SPELEOTHEM: u32 = 61;
-        pub const SCULK_PATCH: u32 = 62;
         pub const KEYS: [&str; 63] = [
             "minecraft:no_op",
             "minecraft:tree",
@@ -7783,17 +7071,6 @@ pub mod v776 {
         ];
     }
     pub mod worldgen_material_condition {
-        pub const BIOME: u32 = 0;
-        pub const NOISE_THRESHOLD: u32 = 1;
-        pub const VERTICAL_GRADIENT: u32 = 2;
-        pub const Y_ABOVE: u32 = 3;
-        pub const WATER: u32 = 4;
-        pub const TEMPERATURE: u32 = 5;
-        pub const STEEP: u32 = 6;
-        pub const NOT: u32 = 7;
-        pub const HOLE: u32 = 8;
-        pub const ABOVE_PRELIMINARY_SURFACE: u32 = 9;
-        pub const STONE_DEPTH: u32 = 10;
         pub const KEYS: [&str; 11] = [
             "minecraft:biome",
             "minecraft:noise_threshold",
@@ -7809,10 +7086,6 @@ pub mod v776 {
         ];
     }
     pub mod worldgen_material_rule {
-        pub const BANDLANDS: u32 = 0;
-        pub const BLOCK: u32 = 1;
-        pub const SEQUENCE: u32 = 2;
-        pub const CONDITION: u32 = 3;
         pub const KEYS: [&str; 4] = [
             "minecraft:bandlands",
             "minecraft:block",
@@ -7974,46 +7247,6 @@ pub mod v777 {
         ];
     }
     pub mod attribute {
-        pub const AIR_DRAG_MODIFIER: u32 = 0;
-        pub const ARMOR: u32 = 1;
-        pub const ARMOR_TOUGHNESS: u32 = 2;
-        pub const ATTACK_DAMAGE: u32 = 3;
-        pub const ATTACK_KNOCKBACK: u32 = 4;
-        pub const ATTACK_SPEED: u32 = 5;
-        pub const BELOW_NAME_DISTANCE: u32 = 6;
-        pub const BLOCK_BREAK_SPEED: u32 = 7;
-        pub const BLOCK_INTERACTION_RANGE: u32 = 8;
-        pub const BOUNCINESS: u32 = 9;
-        pub const BURNING_TIME: u32 = 10;
-        pub const CAMERA_DISTANCE: u32 = 11;
-        pub const EXPLOSION_KNOCKBACK_RESISTANCE: u32 = 12;
-        pub const ENTITY_INTERACTION_RANGE: u32 = 13;
-        pub const FALL_DAMAGE_MULTIPLIER: u32 = 14;
-        pub const FLYING_SPEED: u32 = 15;
-        pub const FOLLOW_RANGE: u32 = 16;
-        pub const FRICTION_MODIFIER: u32 = 17;
-        pub const GRAVITY: u32 = 18;
-        pub const JUMP_STRENGTH: u32 = 19;
-        pub const KNOCKBACK_RESISTANCE: u32 = 20;
-        pub const LUCK: u32 = 21;
-        pub const MAX_ABSORPTION: u32 = 22;
-        pub const MAX_HEALTH: u32 = 23;
-        pub const MINING_EFFICIENCY: u32 = 24;
-        pub const MOVEMENT_EFFICIENCY: u32 = 25;
-        pub const MOVEMENT_SPEED: u32 = 26;
-        pub const NAME_TAG_DISTANCE: u32 = 27;
-        pub const OXYGEN_BONUS: u32 = 28;
-        pub const SAFE_FALL_DISTANCE: u32 = 29;
-        pub const SCALE: u32 = 30;
-        pub const SNEAKING_SPEED: u32 = 31;
-        pub const SPAWN_REINFORCEMENTS: u32 = 32;
-        pub const STEP_HEIGHT: u32 = 33;
-        pub const SUBMERGED_MINING_SPEED: u32 = 34;
-        pub const SWEEPING_DAMAGE_RATIO: u32 = 35;
-        pub const TEMPT_RANGE: u32 = 36;
-        pub const WATER_MOVEMENT_EFFICIENCY: u32 = 37;
-        pub const WAYPOINT_TRANSMIT_RANGE: u32 = 38;
-        pub const WAYPOINT_RECEIVE_RANGE: u32 = 39;
         pub const KEYS: [&str; 40] = [
             "minecraft:air_drag_modifier",
             "minecraft:armor",
@@ -8160,11 +7393,6 @@ pub mod v777 {
         ];
     }
     pub mod consume_effect_type {
-        pub const APPLY_EFFECTS: u32 = 0;
-        pub const REMOVE_EFFECTS: u32 = 1;
-        pub const CLEAR_ALL_EFFECTS: u32 = 2;
-        pub const TELEPORT_RANDOMLY: u32 = 3;
-        pub const PLAY_SOUND: u32 = 4;
         pub const KEYS: [&str; 5] = [
             "minecraft:apply_effects",
             "minecraft:remove_effects",
@@ -9292,69 +8520,9 @@ pub mod v777 {
         ];
     }
     pub mod worldgen_carver_type {
-        pub const CAVE: u32 = 0;
-        pub const CANYON: u32 = 1;
         pub const KEYS: [&str; 2] = ["minecraft:cave", "minecraft:canyon"];
     }
     pub mod worldgen_feature_type {
-        pub const BAMBOO: u32 = 0;
-        pub const BLOCK_BLOB: u32 = 1;
-        pub const BLOCK_COLUMN: u32 = 2;
-        pub const BLOCK_PILE: u32 = 3;
-        pub const BLUE_ICE: u32 = 4;
-        pub const BONUS_CHEST: u32 = 5;
-        pub const CHORUS_PLANT: u32 = 6;
-        pub const CORAL_CLAW: u32 = 7;
-        pub const CORAL_TREE: u32 = 8;
-        pub const DELTA_FEATURE: u32 = 9;
-        pub const DISK: u32 = 10;
-        pub const END_GATEWAY: u32 = 11;
-        pub const END_ISLAND: u32 = 12;
-        pub const END_PLATFORM: u32 = 13;
-        pub const END_PODIUM: u32 = 14;
-        pub const END_SPIKE: u32 = 15;
-        pub const FALLEN_TREE: u32 = 16;
-        pub const FILL_LAYER: u32 = 17;
-        pub const FOSSIL: u32 = 18;
-        pub const FREEZE_TOP_LAYER: u32 = 19;
-        pub const GEODE: u32 = 20;
-        pub const HUGE_BROWN_MUSHROOM: u32 = 21;
-        pub const HUGE_FUNGUS: u32 = 22;
-        pub const HUGE_RED_MUSHROOM: u32 = 23;
-        pub const ICEBERG: u32 = 24;
-        pub const LAKE: u32 = 25;
-        pub const LARGE_DRIPSTONE: u32 = 26;
-        pub const MONSTER_ROOM: u32 = 27;
-        pub const MULTIFACE_GROWTH: u32 = 28;
-        pub const NETHERRACK_REPLACE_BLOBS: u32 = 29;
-        pub const NO_OP: u32 = 30;
-        pub const ORE: u32 = 31;
-        pub const OVERLAY: u32 = 32;
-        pub const PROJECTED_RANDOM_PATCHY_SQUARE: u32 = 33;
-        pub const RANDOM_BOOLEAN_SELECTOR: u32 = 34;
-        pub const RANDOM_NEIGHBOR_SPREAD: u32 = 35;
-        pub const RANDOM_SELECTOR: u32 = 36;
-        pub const REPLACE_SINGLE_BLOCK: u32 = 37;
-        pub const ROOT_SYSTEM: u32 = 38;
-        pub const SCATTERED_ORE: u32 = 39;
-        pub const SCULK_PATCH: u32 = 40;
-        pub const SEQUENCE: u32 = 41;
-        pub const SIMPLE_BLOCK: u32 = 42;
-        pub const SIMPLE_RANDOM_SELECTOR: u32 = 43;
-        pub const SINGLE_BLOCK_PILLAR: u32 = 44;
-        pub const SPELEOTHEM: u32 = 45;
-        pub const SPELEOTHEM_CLUSTER: u32 = 46;
-        pub const SPIKE: u32 = 47;
-        pub const SPRING_FEATURE: u32 = 48;
-        pub const STEPPED_COLUMN_CLUSTER: u32 = 49;
-        pub const TEMPLATE: u32 = 50;
-        pub const TREE: u32 = 51;
-        pub const UNDERWATER_MAGMA: u32 = 52;
-        pub const VEGETATION_PATCH: u32 = 53;
-        pub const VINES: u32 = 54;
-        pub const VOID_START_PLATFORM: u32 = 55;
-        pub const WATERLOGGED_VEGETATION_PATCH: u32 = 56;
-        pub const WEIGHTED_RANDOM_SELECTOR: u32 = 57;
         pub const KEYS: [&str; 58] = [
             "minecraft:bamboo",
             "minecraft:block_blob",
@@ -9417,17 +8585,6 @@ pub mod v777 {
         ];
     }
     pub mod worldgen_material_condition_type {
-        pub const BIOME: u32 = 0;
-        pub const NOISE_THRESHOLD: u32 = 1;
-        pub const VERTICAL_GRADIENT: u32 = 2;
-        pub const Y_ABOVE: u32 = 3;
-        pub const WATER: u32 = 4;
-        pub const TEMPERATURE: u32 = 5;
-        pub const STEEP: u32 = 6;
-        pub const NOT: u32 = 7;
-        pub const HOLE: u32 = 8;
-        pub const ABOVE_PRELIMINARY_SURFACE: u32 = 9;
-        pub const STONE_DEPTH: u32 = 10;
         pub const KEYS: [&str; 11] = [
             "minecraft:biome",
             "minecraft:noise_threshold",
@@ -9443,11 +8600,6 @@ pub mod v777 {
         ];
     }
     pub mod worldgen_material_rule_type {
-        pub const BLOCK: u32 = 0;
-        pub const BANDLANDS: u32 = 1;
-        pub const SEQUENCE: u32 = 2;
-        pub const CONDITION: u32 = 3;
-        pub const ORE_VEIN: u32 = 4;
         pub const KEYS: [&str; 5] = [
             "minecraft:block",
             "minecraft:bandlands",
@@ -9609,46 +8761,6 @@ pub mod v778 {
         ];
     }
     pub mod attribute {
-        pub const AIR_DRAG_MODIFIER: u32 = 0;
-        pub const ARMOR: u32 = 1;
-        pub const ARMOR_TOUGHNESS: u32 = 2;
-        pub const ATTACK_DAMAGE: u32 = 3;
-        pub const ATTACK_KNOCKBACK: u32 = 4;
-        pub const ATTACK_SPEED: u32 = 5;
-        pub const BELOW_NAME_DISTANCE: u32 = 6;
-        pub const BLOCK_BREAK_SPEED: u32 = 7;
-        pub const BLOCK_INTERACTION_RANGE: u32 = 8;
-        pub const BOUNCINESS: u32 = 9;
-        pub const BURNING_TIME: u32 = 10;
-        pub const CAMERA_DISTANCE: u32 = 11;
-        pub const EXPLOSION_KNOCKBACK_RESISTANCE: u32 = 12;
-        pub const ENTITY_INTERACTION_RANGE: u32 = 13;
-        pub const FALL_DAMAGE_MULTIPLIER: u32 = 14;
-        pub const FLYING_SPEED: u32 = 15;
-        pub const FOLLOW_RANGE: u32 = 16;
-        pub const FRICTION_MODIFIER: u32 = 17;
-        pub const GRAVITY: u32 = 18;
-        pub const JUMP_STRENGTH: u32 = 19;
-        pub const KNOCKBACK_RESISTANCE: u32 = 20;
-        pub const LUCK: u32 = 21;
-        pub const MAX_ABSORPTION: u32 = 22;
-        pub const MAX_HEALTH: u32 = 23;
-        pub const MINING_EFFICIENCY: u32 = 24;
-        pub const MOVEMENT_EFFICIENCY: u32 = 25;
-        pub const MOVEMENT_SPEED: u32 = 26;
-        pub const NAME_TAG_DISTANCE: u32 = 27;
-        pub const OXYGEN_BONUS: u32 = 28;
-        pub const SAFE_FALL_DISTANCE: u32 = 29;
-        pub const SCALE: u32 = 30;
-        pub const SNEAKING_SPEED: u32 = 31;
-        pub const SPAWN_REINFORCEMENTS: u32 = 32;
-        pub const STEP_HEIGHT: u32 = 33;
-        pub const SUBMERGED_MINING_SPEED: u32 = 34;
-        pub const SWEEPING_DAMAGE_RATIO: u32 = 35;
-        pub const TEMPT_RANGE: u32 = 36;
-        pub const WATER_MOVEMENT_EFFICIENCY: u32 = 37;
-        pub const WAYPOINT_TRANSMIT_RANGE: u32 = 38;
-        pub const WAYPOINT_RECEIVE_RANGE: u32 = 39;
         pub const KEYS: [&str; 40] = [
             "minecraft:air_drag_modifier",
             "minecraft:armor",
@@ -9795,11 +8907,6 @@ pub mod v778 {
         ];
     }
     pub mod consume_effect_type {
-        pub const APPLY_EFFECTS: u32 = 0;
-        pub const REMOVE_EFFECTS: u32 = 1;
-        pub const CLEAR_ALL_EFFECTS: u32 = 2;
-        pub const TELEPORT_RANDOMLY: u32 = 3;
-        pub const PLAY_SOUND: u32 = 4;
         pub const KEYS: [&str; 5] = [
             "minecraft:apply_effects",
             "minecraft:remove_effects",
@@ -10933,70 +10040,9 @@ pub mod v778 {
         ];
     }
     pub mod worldgen_carver_type {
-        pub const CAVE: u32 = 0;
-        pub const CANYON: u32 = 1;
         pub const KEYS: [&str; 2] = ["minecraft:cave", "minecraft:canyon"];
     }
     pub mod worldgen_feature_type {
-        pub const BAMBOO: u32 = 0;
-        pub const BLOCK_BLOB: u32 = 1;
-        pub const BLOCK_COLUMN: u32 = 2;
-        pub const BLOCK_PILE: u32 = 3;
-        pub const BLUE_ICE: u32 = 4;
-        pub const BONUS_CHEST: u32 = 5;
-        pub const CHORUS_PLANT: u32 = 6;
-        pub const CORAL_CLAW: u32 = 7;
-        pub const CORAL_TREE: u32 = 8;
-        pub const CREVASSE: u32 = 9;
-        pub const DELTA_FEATURE: u32 = 10;
-        pub const DISK: u32 = 11;
-        pub const END_GATEWAY: u32 = 12;
-        pub const END_ISLAND: u32 = 13;
-        pub const END_PLATFORM: u32 = 14;
-        pub const END_PODIUM: u32 = 15;
-        pub const END_SPIKE: u32 = 16;
-        pub const FALLEN_TREE: u32 = 17;
-        pub const FILL_LAYER: u32 = 18;
-        pub const FOSSIL: u32 = 19;
-        pub const FREEZE_TOP_LAYER: u32 = 20;
-        pub const GEODE: u32 = 21;
-        pub const HUGE_BROWN_MUSHROOM: u32 = 22;
-        pub const HUGE_FUNGUS: u32 = 23;
-        pub const HUGE_RED_MUSHROOM: u32 = 24;
-        pub const ICEBERG: u32 = 25;
-        pub const LAKE: u32 = 26;
-        pub const LARGE_SPELEOTHEM: u32 = 27;
-        pub const MONSTER_ROOM: u32 = 28;
-        pub const MULTIFACE_GROWTH: u32 = 29;
-        pub const NETHERRACK_REPLACE_BLOBS: u32 = 30;
-        pub const NO_OP: u32 = 31;
-        pub const ORE: u32 = 32;
-        pub const OVERLAY: u32 = 33;
-        pub const PROJECTED_RANDOM_PATCHY_SQUARE: u32 = 34;
-        pub const RANDOM_BOOLEAN_SELECTOR: u32 = 35;
-        pub const RANDOM_NEIGHBOR_SPREAD: u32 = 36;
-        pub const RANDOM_SELECTOR: u32 = 37;
-        pub const REPLACE_SINGLE_BLOCK: u32 = 38;
-        pub const ROOT_SYSTEM: u32 = 39;
-        pub const SCATTERED_ORE: u32 = 40;
-        pub const SCULK_PATCH: u32 = 41;
-        pub const SEQUENCE: u32 = 42;
-        pub const SIMPLE_BLOCK: u32 = 43;
-        pub const SIMPLE_RANDOM_SELECTOR: u32 = 44;
-        pub const SINGLE_BLOCK_PILLAR: u32 = 45;
-        pub const SPELEOTHEM: u32 = 46;
-        pub const SPELEOTHEM_CLUSTER: u32 = 47;
-        pub const SPIKE: u32 = 48;
-        pub const SPRING_FEATURE: u32 = 49;
-        pub const STEPPED_COLUMN_CLUSTER: u32 = 50;
-        pub const TEMPLATE: u32 = 51;
-        pub const TREE: u32 = 52;
-        pub const UNDERWATER_MAGMA: u32 = 53;
-        pub const VEGETATION_PATCH: u32 = 54;
-        pub const VINES: u32 = 55;
-        pub const VOID_START_PLATFORM: u32 = 56;
-        pub const WATERLOGGED_VEGETATION_PATCH: u32 = 57;
-        pub const WEIGHTED_RANDOM_SELECTOR: u32 = 58;
         pub const KEYS: [&str; 59] = [
             "minecraft:bamboo",
             "minecraft:block_blob",
@@ -11060,17 +10106,6 @@ pub mod v778 {
         ];
     }
     pub mod worldgen_material_condition_type {
-        pub const BIOME: u32 = 0;
-        pub const NOISE_THRESHOLD: u32 = 1;
-        pub const VERTICAL_GRADIENT: u32 = 2;
-        pub const Y_ABOVE: u32 = 3;
-        pub const WATER: u32 = 4;
-        pub const TEMPERATURE: u32 = 5;
-        pub const STEEP: u32 = 6;
-        pub const NOT: u32 = 7;
-        pub const HOLE: u32 = 8;
-        pub const ABOVE_PRELIMINARY_SURFACE: u32 = 9;
-        pub const STONE_DEPTH: u32 = 10;
         pub const KEYS: [&str; 11] = [
             "minecraft:biome",
             "minecraft:noise_threshold",
@@ -11086,11 +10121,6 @@ pub mod v778 {
         ];
     }
     pub mod worldgen_material_rule_type {
-        pub const BLOCK: u32 = 0;
-        pub const BANDLANDS: u32 = 1;
-        pub const SEQUENCE: u32 = 2;
-        pub const CONDITION: u32 = 3;
-        pub const ORE_VEIN: u32 = 4;
         pub const KEYS: [&str; 5] = [
             "minecraft:block",
             "minecraft:bandlands",

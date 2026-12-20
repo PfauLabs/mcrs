@@ -36,13 +36,12 @@ use mcrs_minecraft_protocol_translation_stack::StackRules;
 use mcrs_minecraft_protocol_translation_stack::StackSplice;
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 use mcrs_minecraft_protocol_translation_stack::TagForm;
-use mcrs_minecraft_protocol_translation_stack::item_packet;
 use mcrs_minecraft_protocol_translation_stack::slot_display;
 use mcrs_minecraft_protocol_translation_stack::splice_required;
 use mcrs_minecraft_protocol_translation_stack::splice_stack;
+use mcrs_minecraft_protocol_translation_stack::{item_packet, item_route};
 
 use crate::configuration::HOVERS;
-use crate::data::ITEM_PACKETS;
 
 const STACK_COMPONENTS_LEVEL: u32 = 2;
 const TOOLTIP_DISPLAY: ComponentType =
@@ -59,7 +58,6 @@ static RULES_777: StackRules = StackRules {
     tags: TagForm::KeptHolderSet,
     advancement: AdvancementPosition::KeptAfterRequirements,
     text: |e, field| HOVERS.text(e, field),
-    items: ITEM_PACKETS,
 };
 
 pub(crate) fn item_packets(
@@ -69,9 +67,12 @@ pub(crate) fn item_packets(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
+    let Some(route) = item_route(&hop.plans, id)? else {
+        return Ok(false);
+    };
     let mut stacks = Stacks::new(&hop.down, &[], &mut session.counters.degraded);
     let (edits, scratch) = (&mut session.edits, &mut session.scratch);
-    item_packet(&RULES_777, &mut stacks, edits, scratch, id, body, out)
+    item_packet(&RULES_777, route, &mut stacks, edits, scratch, body, out).map(|()| true)
 }
 
 pub(crate) fn down(

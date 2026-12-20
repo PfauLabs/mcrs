@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_protocol::ConnectionState;
@@ -7,11 +6,6 @@ use mcrs_minecraft_protocol_translation_core::Schema;
 use serde::Deserialize;
 
 use crate::assets::read;
-
-#[derive(Deserialize)]
-pub struct SchemaFile {
-    pub reports: BTreeMap<String, String>,
-}
 
 #[derive(Deserialize)]
 pub struct BlocksFile {
@@ -33,14 +27,12 @@ pub struct PropertyRow {
 }
 
 pub struct Reports {
-    pub schema: SchemaFile,
     pub blocks: BlocksFile,
 }
 
 static REPORTS: LazyLock<Vec<Reports>> = LazyLock::new(|| {
     Schema::all()
         .map(|schema| Reports {
-            schema: read(schema.protocol(), "schema.json"),
             blocks: read(schema.protocol(), "blocks.json"),
         })
         .collect()
