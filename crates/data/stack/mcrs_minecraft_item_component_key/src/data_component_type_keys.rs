@@ -240,6 +240,8 @@ pub static DATA_COMPONENT_TYPE_772: KeyOrder<DataComponentType> = KeyOrder::new(
     ],
 );
 
+pub const MAP_COLOR_772: u32 = 36;
+
 #[rustfmt::skip]
 pub static DATA_COMPONENT_TYPE_773: KeyOrder<DataComponentType> = KeyOrder::new(
     &[
@@ -345,6 +347,8 @@ pub static DATA_COMPONENT_TYPE_773: KeyOrder<DataComponentType> = KeyOrder::new(
         Some(95), None, None, None, None, None,
     ],
 );
+
+pub const MAP_COLOR_773: u32 = 36;
 
 #[rustfmt::skip]
 pub static DATA_COMPONENT_TYPE_774: KeyOrder<DataComponentType> = KeyOrder::new(
@@ -459,6 +463,10 @@ pub static DATA_COMPONENT_TYPE_774: KeyOrder<DataComponentType> = KeyOrder::new(
         Some(101), Some(102), Some(103), None, None, None, None, None,
     ],
 );
+
+pub const SWING_ANIMATION_774: u32 = 40;
+
+pub const MAP_COLOR_774: u32 = 43;
 
 #[rustfmt::skip]
 pub static DATA_COMPONENT_TYPE_775: KeyOrder<DataComponentType> = KeyOrder::new(
@@ -580,6 +588,10 @@ pub static DATA_COMPONENT_TYPE_775: KeyOrder<DataComponentType> = KeyOrder::new(
         None, None, None,
     ],
 );
+
+pub const SWING_ANIMATION_775: u32 = 40;
+
+pub const MAP_COLOR_775: u32 = 45;
 
 #[rustfmt::skip]
 pub static DATA_COMPONENT_TYPE_776: KeyOrder<DataComponentType> = KeyOrder::new(
@@ -703,6 +715,10 @@ pub static DATA_COMPONENT_TYPE_776: KeyOrder<DataComponentType> = KeyOrder::new(
         None, None, None,
     ],
 );
+
+pub const SWING_ANIMATION_776: u32 = 40;
+
+pub const MAP_COLOR_776: u32 = 45;
 
 #[rustfmt::skip]
 pub static DATA_COMPONENT_TYPE_777: KeyOrder<DataComponentType> = KeyOrder::new(

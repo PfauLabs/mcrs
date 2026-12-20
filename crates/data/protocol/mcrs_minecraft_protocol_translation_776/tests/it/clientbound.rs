@@ -1,9 +1,10 @@
+use crate::components::{newer_id, older_id};
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt, VarLong};
 use mcrs_minecraft_protocol_translation_776::State;
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
-use mcrs_minecraft_protocol_translation_core::registry_ids::{v776 as older, v777 as newer};
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, SessionState, Settings,
 };
@@ -1216,8 +1217,8 @@ fn named(text: &NbtTag) -> Vec<u8> {
 fn a_hover_maps_its_item_and_entity_keys_by_field() {
     let stone = id(777, "minecraft:item", "minecraft:stone");
     let name = (
-        i32::from(newer::data_component_type::CUSTOM_NAME),
-        i32::from(older::data_component_type::CUSTOM_NAME),
+        i32::from(newer_id(DataComponentType::CustomName)),
+        i32::from(older_id(DataComponentType::CustomName)),
     );
     let stack = |text: &NbtTag, component: i32| {
         let head = [var_int(1), var_int(stone), var_int(1), var_int(0)];

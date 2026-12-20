@@ -14,7 +14,9 @@ use mcrs_minecraft_protocol_translation_rules::{entity_type, entity_value, map_p
 use crate::body::HOVERS;
 use crate::stack;
 use crate::state::State;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v775::data_component_type::PROFILE;
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_775, DataComponentType,
+};
 
 const AGEABLE: [EntityType; 39] = [
     EntityType::Armadillo,
@@ -175,8 +177,11 @@ pub(crate) fn entity_data(
                             IdValue::Stack => stack::down(&mut stacks, e),
                             IdValue::Profile => {
                                 let mut rest = e.rest();
+                                let profile = DATA_COMPONENT_TYPE_775
+                                    .id_u16(DataComponentType::Profile)
+                                    .ok_or(MALFORMED)?;
                                 SHAPES_775
-                                    .check(ComponentType(PROFILE), &mut rest, 0)
+                                    .check(ComponentType(profile), &mut rest, 0)
                                     .map_err(|_| MALFORMED)?;
                                 e.read_to(rest).map(drop)
                             }

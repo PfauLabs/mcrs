@@ -13,7 +13,9 @@ use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_sound};
 
 use crate::data::SOURCE_ONLY_ATTRIBUTES;
 use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
-use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as older;
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_776, DATA_COMPONENT_TYPE_777,
+};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
 
 pub(crate) const DARKER_TRIM_ASSETS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];
@@ -386,5 +388,5 @@ fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
 
 fn source_only_component(key: &str) -> bool {
     let named = |known: &[&str]| known.iter().any(|known| same_key(known, key));
-    named(&newer::data_component_type::KEYS) && !named(&older::data_component_type::KEYS)
+    named(DATA_COMPONENT_TYPE_777.names()) && !named(DATA_COMPONENT_TYPE_776.names())
 }

@@ -42,8 +42,9 @@ use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 use crate::body;
 use crate::data::REMOVED_DEFAULTS;
 use crate::state::State;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v774 as older;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v774::data_component_type::POTION_CONTENTS;
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_774, DATA_COMPONENT_TYPE_775, DataComponentType,
+};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775 as newer;
 
 const PRESENT: u8 = 1;
@@ -215,48 +216,20 @@ fn translate(
 }
 
 fn special(hop: Direction, component: ComponentType) -> Option<Special> {
-    let id = component.0;
-    let (ids, holders) = match hop {
-        Direction::Down => (
-            [
-                newer::data_component_type::JUKEBOX_PLAYABLE,
-                newer::data_component_type::INSTRUMENT,
-                newer::data_component_type::PROVIDES_TRIM_MATERIAL,
-                newer::data_component_type::DAMAGE_RESISTANT,
-                newer::data_component_type::BLOCKS_ATTACKS,
-            ],
-            [
-                newer::data_component_type::USE_REMAINDER,
-                newer::data_component_type::CHARGED_PROJECTILES,
-                newer::data_component_type::BUNDLE_CONTENTS,
-                newer::data_component_type::CONTAINER,
-            ],
-        ),
-        Direction::Up => (
-            [
-                older::data_component_type::JUKEBOX_PLAYABLE,
-                older::data_component_type::INSTRUMENT,
-                older::data_component_type::PROVIDES_TRIM_MATERIAL,
-                older::data_component_type::DAMAGE_RESISTANT,
-                older::data_component_type::BLOCKS_ATTACKS,
-            ],
-            [
-                older::data_component_type::USE_REMAINDER,
-                older::data_component_type::CHARGED_PROJECTILES,
-                older::data_component_type::BUNDLE_CONTENTS,
-                older::data_component_type::CONTAINER,
-            ],
-        ),
+    let order = match hop {
+        Direction::Down => &DATA_COMPONENT_TYPE_775,
+        Direction::Up => &DATA_COMPONENT_TYPE_774,
     };
-    if holders.contains(&id) {
-        return Some(Special::Holder);
-    }
-    match ids {
-        [jukebox, ..] if id == jukebox => Some(Special::Reference(JUKEBOX_SONG)),
-        [_, instrument, ..] if id == instrument => Some(Special::Reference(INSTRUMENT)),
-        [_, _, trim, ..] if id == trim => Some(Special::Reference(TRIM_MATERIAL)),
-        [_, _, _, damage, _] if id == damage => Some(Special::DamageTypes),
-        [_, _, _, _, blocks] if id == blocks => Some(Special::BlocksAttacks),
+    match order.key(u32::from(component.0))? {
+        DataComponentType::UseRemainder
+        | DataComponentType::ChargedProjectiles
+        | DataComponentType::BundleContents
+        | DataComponentType::Container => Some(Special::Holder),
+        DataComponentType::JukeboxPlayable => Some(Special::Reference(JUKEBOX_SONG)),
+        DataComponentType::Instrument => Some(Special::Reference(INSTRUMENT)),
+        DataComponentType::ProvidesTrimMaterial => Some(Special::Reference(TRIM_MATERIAL)),
+        DataComponentType::DamageResistant => Some(Special::DamageTypes),
+        DataComponentType::BlocksAttacks => Some(Special::BlocksAttacks),
         _ => None,
     }
 }
@@ -818,6 +791,10 @@ fn potions(
         .domain_len(remaps.potion.domain())
         .ok_or(TranslateError::Internal)?;
     let potions = i32::try_from(potions).map_err(|_| TranslateError::Internal)?;
+    let potion_contents = DATA_COMPONENT_TYPE_774
+        .id(DataComponentType::PotionContents)
+        .and_then(|id| i32::try_from(id).ok())
+        .ok_or(TranslateError::Internal)?;
     e.remove(&display)?;
     e.insert(&at, &(older(SlotDisplayType::Composite)?, VarInt(potions)))?;
     let stack = [
@@ -826,7 +803,7 @@ fn potions(
         VarInt(item),
         ONE,
         NONE,
-        VarInt(i32::from(POTION_CONTENTS)),
+        VarInt(potion_contents),
     ];
     (0..potions).try_for_each(|potion| e.insert(&at, &(stack, PRESENT, VarInt(potion), ABSENT)))
 }

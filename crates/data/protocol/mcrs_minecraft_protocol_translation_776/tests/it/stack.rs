@@ -1,3 +1,7 @@
+use crate::components::{newer_id, older_id, retired};
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DataComponentType, MAP_COLOR_776, SWING_ANIMATION_776,
+};
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_shape::{SHAPES_776, SHAPES_777};
@@ -10,7 +14,6 @@ use mcrs_minecraft_protocol_field::{EntityDataValue, IdValue};
 use mcrs_minecraft_protocol_layout::{FlagWidth, LAYOUTS_778, Layout, Walker};
 use mcrs_minecraft_protocol_translation_776::State;
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
-use mcrs_minecraft_protocol_translation_core::registry_ids::{v776 as older, v777 as newer};
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
@@ -206,41 +209,33 @@ fn description() -> Vec<u8> {
 fn an_attack_animation_removal_and_a_swing_animation_removal_swap() {
     let apple = |protocol| item(protocol, "minecraft:apple");
     assert_eq!(
-        up(&stack_of(
-            apple(776),
-            &[],
-            &[older::data_component_type::SWING_ANIMATION]
-        )),
+        up(&stack_of(apple(776), &[], &[retired(SWING_ANIMATION_776)])),
         stack_of(
             apple(777),
             &[],
-            &[newer::data_component_type::ATTACK_ANIMATION]
+            &[newer_id(DataComponentType::AttackAnimation)]
         )
     );
     assert_eq!(
         down(&stack_of(
             apple(777),
             &[],
-            &[newer::data_component_type::ATTACK_ANIMATION]
+            &[newer_id(DataComponentType::AttackAnimation)]
         )),
-        stack_of(
-            apple(776),
-            &[],
-            &[older::data_component_type::SWING_ANIMATION]
-        )
+        stack_of(apple(776), &[], &[retired(SWING_ANIMATION_776)])
     );
 }
 
 #[test]
 fn a_map_color_is_removed_going_up_and_the_count_follows() {
     let apple = |protocol| item(protocol, "minecraft:apple");
-    let kept = (older::data_component_type::MAX_STACK_SIZE, var(16));
-    let colour = (older::data_component_type::MAP_COLOR, vec![0, 1, 2, 3]);
+    let kept = (older_id(DataComponentType::MaxStackSize), var(16));
+    let colour = (retired(MAP_COLOR_776), vec![0, 1, 2, 3]);
     assert_eq!(
         up(&stack_of(apple(776), &[colour, kept.clone()], &[])),
         stack_of(
             apple(777),
-            &[(newer::data_component_type::MAX_STACK_SIZE, var(16))],
+            &[(newer_id(DataComponentType::MaxStackSize), var(16))],
             &[]
         )
     );
@@ -252,8 +247,8 @@ fn pot_decorations_change_between_a_list_of_items_and_four_optional_stacks() {
     let brick = |protocol| item(protocol, "minecraft:brick");
     let apple = |protocol| item(protocol, "minecraft:apple");
     let side = |item: i32| [vec![1], var(item), var(1), var(0), var(0)].concat();
-    let pots_776 = |list: Vec<u8>| (older::data_component_type::POT_DECORATIONS, list);
-    let pots_777 = |sides: Vec<u8>| (newer::data_component_type::POT_DECORATIONS, sides);
+    let pots_776 = |list: Vec<u8>| (older_id(DataComponentType::PotDecorations), list);
+    let pots_777 = |sides: Vec<u8>| (newer_id(DataComponentType::PotDecorations), sides);
     let short_776 = [var(2), var(sherd(776)), var(brick(776))].concat();
     let present_777 = [
         side(sherd(777)),
@@ -316,8 +311,8 @@ fn sherds_of_block_entity_data_go_up_as_four_present_id_only_sides() {
         let of =
             |protocol, kind, data| stack_of(apple(protocol), &[(kind, value(protocol, data))], &[]);
         assert_eq!(
-            up(&of(776, older::data_component_type::BLOCK_ENTITY_DATA, old)),
-            of(777, newer::data_component_type::BLOCK_ENTITY_DATA, new)
+            up(&of(776, older_id(DataComponentType::BlockEntityData), old)),
+            of(777, newer_id(DataComponentType::BlockEntityData), new)
         );
     }
 }
@@ -328,13 +323,13 @@ fn a_trim_material_is_named_by_an_asset_in_776_and_by_a_palette_in_777() {
     let darker = [var(1), text("minecraft:iron"), text("iron_darker")].concat();
     let holders = [
         (
-            older::data_component_type::TRIM,
-            newer::data_component_type::TRIM,
+            older_id(DataComponentType::Trim),
+            newer_id(DataComponentType::Trim),
             var(1),
         ),
         (
-            older::data_component_type::PROVIDES_TRIM_MATERIAL,
-            newer::data_component_type::PROVIDES_TRIM_MATERIAL,
+            older_id(DataComponentType::ProvidesTrimMaterial),
+            newer_id(DataComponentType::ProvidesTrimMaterial),
             Vec::new(),
         ),
     ];
@@ -382,14 +377,14 @@ fn an_inline_instrument_gains_and_loses_its_durability_damage() {
         up(&stack_of(
             apple(776),
             &[(
-                older::data_component_type::INSTRUMENT,
+                older_id(DataComponentType::Instrument),
                 instrument_776.clone()
             )],
             &[]
         )),
         stack_of(
             apple(777),
-            &[(newer::data_component_type::INSTRUMENT, instrument_777)],
+            &[(newer_id(DataComponentType::Instrument), instrument_777)],
             &[]
         )
     );
@@ -398,12 +393,12 @@ fn an_inline_instrument_gains_and_loses_its_durability_damage() {
     assert_eq!(
         down(&stack_of(
             apple(777),
-            &[(newer::data_component_type::INSTRUMENT, zero)],
+            &[(newer_id(DataComponentType::Instrument), zero)],
             &[]
         )),
         stack_of(
             apple(776),
-            &[(older::data_component_type::INSTRUMENT, floored)],
+            &[(older_id(DataComponentType::Instrument), floored)],
             &[]
         )
     );
@@ -420,7 +415,7 @@ fn a_teleport_effect_gains_and_loses_its_particle_flag() {
         up(&stack_of(
             apple(776),
             &[(
-                older::data_component_type::CONSUMABLE,
+                older_id(DataComponentType::Consumable),
                 consumable_776.clone()
             )],
             &[]
@@ -428,7 +423,7 @@ fn a_teleport_effect_gains_and_loses_its_particle_flag() {
         stack_of(
             apple(777),
             &[(
-                newer::data_component_type::CONSUMABLE,
+                newer_id(DataComponentType::Consumable),
                 consumable_777.clone()
             )],
             &[]
@@ -437,12 +432,12 @@ fn a_teleport_effect_gains_and_loses_its_particle_flag() {
     assert_eq!(
         down(&stack_of(
             apple(777),
-            &[(newer::data_component_type::CONSUMABLE, consumable_777)],
+            &[(newer_id(DataComponentType::Consumable), consumable_777)],
             &[]
         )),
         stack_of(
             apple(776),
-            &[(older::data_component_type::CONSUMABLE, consumable_776)],
+            &[(older_id(DataComponentType::Consumable), consumable_776)],
             &[]
         )
     );
@@ -476,7 +471,7 @@ fn a_potion_predicate_wraps_its_value_going_up_and_unwraps_it_going_down() {
         vec![0],
     ]
     .concat();
-    let can_break = older::data_component_type::CAN_BREAK;
+    let can_break = older_id(DataComponentType::CanBreak);
     assert_eq!(
         up(&stack_of(
             apple(776),
@@ -507,7 +502,7 @@ fn a_potion_predicate_wraps_its_value_going_up_and_unwraps_it_going_down() {
 fn a_potion_predicate_without_potions_is_cut_going_down() {
     let apple = |protocol| item(protocol, "minecraft:apple");
     let other = vec![10, 1, 0, 1, b'a', 1, 0];
-    let can_break = older::data_component_type::CAN_BREAK;
+    let can_break = older_id(DataComponentType::CanBreak);
     assert_eq!(
         down(&stack_of(
             apple(777),
@@ -521,15 +516,15 @@ fn a_potion_predicate_without_potions_is_cut_going_down() {
 #[test]
 fn each_entry_that_the_down_hop_removes_from_a_stack_is_counted() {
     let apple = |protocol| item(protocol, "minecraft:apple");
-    let waxed = newer::data_component_type::WAXED;
-    let compostable = newer::data_component_type::COMPOSTABLE;
+    let waxed = newer_id(DataComponentType::Waxed);
+    let compostable = newer_id(DataComponentType::Compostable);
     let can_break = |protocol| match protocol {
-        777 => newer::data_component_type::CAN_BREAK,
-        _ => older::data_component_type::CAN_BREAK,
+        777 => newer_id(DataComponentType::CanBreak),
+        _ => older_id(DataComponentType::CanBreak),
     };
     let bundle = |protocol| match protocol {
-        777 => newer::data_component_type::BUNDLE_CONTENTS,
-        _ => older::data_component_type::BUNDLE_CONTENTS,
+        777 => newer_id(DataComponentType::BundleContents),
+        _ => older_id(DataComponentType::BundleContents),
     };
     let predicate = |protocol, entry: Vec<u8>| {
         let count = var(i32::from(!entry.is_empty()));
@@ -554,8 +549,8 @@ fn each_entry_that_the_down_hop_removes_from_a_stack_is_counted() {
     ]
     .concat();
     let size = |protocol| match protocol {
-        777 => (newer::data_component_type::MAX_STACK_SIZE, var(16)),
-        _ => (older::data_component_type::MAX_STACK_SIZE, var(16)),
+        777 => (newer_id(DataComponentType::MaxStackSize), var(16)),
+        _ => (older_id(DataComponentType::MaxStackSize), var(16)),
     };
     let table = [
         (
@@ -604,22 +599,22 @@ fn each_value_that_the_down_hop_loses_inside_a_component_is_counted() {
     let instrument = |protocol| {
         kind(
             protocol,
-            newer::data_component_type::INSTRUMENT,
-            older::data_component_type::INSTRUMENT,
+            newer_id(DataComponentType::Instrument),
+            older_id(DataComponentType::Instrument),
         )
     };
     let consumable = |protocol| {
         kind(
             protocol,
-            newer::data_component_type::CONSUMABLE,
-            older::data_component_type::CONSUMABLE,
+            newer_id(DataComponentType::Consumable),
+            older_id(DataComponentType::Consumable),
         )
     };
     let pots = |protocol| {
         kind(
             protocol,
-            newer::data_component_type::POT_DECORATIONS,
-            older::data_component_type::POT_DECORATIONS,
+            newer_id(DataComponentType::PotDecorations),
+            older_id(DataComponentType::PotDecorations),
         )
     };
     let single =
@@ -721,9 +716,9 @@ fn string(text: &str) -> NbtTag {
 
 #[test]
 fn a_substituted_cushion_or_straw_bed_gets_the_stack_size_and_cushions_lose_the_equippable() {
-    let stack_size = |value| (older::data_component_type::MAX_STACK_SIZE, var(value));
-    let equippable = older::data_component_type::EQUIPPABLE;
-    let kept = (older::data_component_type::REPAIR_COST, var(3));
+    let stack_size = |value| (older_id(DataComponentType::MaxStackSize), var(value));
+    let equippable = older_id(DataComponentType::Equippable);
+    let kept = (older_id(DataComponentType::RepairCost), var(3));
     let colors = [
         "white",
         "orange",
@@ -769,15 +764,15 @@ fn a_substituted_cushion_or_straw_bed_gets_the_stack_size_and_cushions_lose_the_
         down(&stack_of(
             white,
             &[
-                (newer::data_component_type::MAX_STACK_SIZE, var(8)),
-                (newer::data_component_type::REPAIR_COST, var(3)),
+                (newer_id(DataComponentType::MaxStackSize), var(8)),
+                (newer_id(DataComponentType::RepairCost), var(3)),
             ],
-            &[newer::data_component_type::EQUIPPABLE]
+            &[newer_id(DataComponentType::Equippable)]
         )),
         stack_of(
             carpet,
             &[
-                (older::data_component_type::MAX_STACK_SIZE, var(8)),
+                (older_id(DataComponentType::MaxStackSize), var(8)),
                 kept.clone()
             ],
             &[equippable]
@@ -808,33 +803,33 @@ fn nested_stack_of(item: i32, added: &[(u16, Vec<u8>)]) -> Vec<u8> {
 fn a_nested_straw_bed_gets_the_stack_size_of_its_patch_in_each_holder() {
     let bed = item(777, "minecraft:straw_bed");
     let snow = item(776, "minecraft:snow");
-    let size = [(older::data_component_type::MAX_STACK_SIZE, var(16))];
+    let size = [(older_id(DataComponentType::MaxStackSize), var(16))];
     let list = |stack: Vec<u8>| [var(1), stack].concat();
     let slots = |stack: Vec<u8>| [var(2), vec![0], vec![1], stack].concat();
     let cases: [(u16, u16, fn(Vec<u8>) -> Vec<u8>); 5] = [
         (
-            newer::data_component_type::BUNDLE_CONTENTS,
-            older::data_component_type::BUNDLE_CONTENTS,
+            newer_id(DataComponentType::BundleContents),
+            older_id(DataComponentType::BundleContents),
             list,
         ),
         (
-            newer::data_component_type::CHARGED_PROJECTILES,
-            older::data_component_type::CHARGED_PROJECTILES,
+            newer_id(DataComponentType::ChargedProjectiles),
+            older_id(DataComponentType::ChargedProjectiles),
             list,
         ),
         (
-            newer::data_component_type::CONTAINER,
-            older::data_component_type::CONTAINER,
+            newer_id(DataComponentType::Container),
+            older_id(DataComponentType::Container),
             slots,
         ),
         (
-            newer::data_component_type::USE_REMAINDER,
-            older::data_component_type::USE_REMAINDER,
+            newer_id(DataComponentType::UseRemainder),
+            older_id(DataComponentType::UseRemainder),
             |stack| stack,
         ),
         (
-            newer::data_component_type::SULFUR_CUBE_CONTENT,
-            older::data_component_type::SULFUR_CUBE_CONTENT,
+            newer_id(DataComponentType::SulfurCubeContent),
+            older_id(DataComponentType::SulfurCubeContent),
             |stack| stack,
         ),
     ];
@@ -890,12 +885,12 @@ fn a_map_decoration_of_a_new_structure_becomes_a_red_marker() {
     assert_eq!(
         down(&stack_of(
             map,
-            &[(newer::data_component_type::MAP_DECORATIONS, source)],
+            &[(newer_id(DataComponentType::MapDecorations), source)],
             &[]
         )),
         stack_of(
             map_776,
-            &[(older::data_component_type::MAP_DECORATIONS, expected)],
+            &[(older_id(DataComponentType::MapDecorations), expected)],
             &[]
         )
     );
@@ -956,7 +951,7 @@ fn a_decorated_pot_stack_gets_the_sherd_list_and_the_block_state_form() {
         down(&stack_of(
             apple(777),
             &[(
-                newer::data_component_type::BLOCK_ENTITY_DATA,
+                newer_id(DataComponentType::BlockEntityData),
                 value(777, &data)
             )],
             &[]
@@ -964,7 +959,7 @@ fn a_decorated_pot_stack_gets_the_sherd_list_and_the_block_state_form() {
         stack_of(
             apple(776),
             &[(
-                older::data_component_type::BLOCK_ENTITY_DATA,
+                older_id(DataComponentType::BlockEntityData),
                 value(776, &expected)
             )],
             &[]
@@ -1054,12 +1049,12 @@ fn the_entity_data_of_a_stack_gets_the_block_state_form_and_the_substitute_entit
         assert_eq!(
             down(&stack_of(
                 apple(777),
-                &[(newer::data_component_type::ENTITY_DATA, source)],
+                &[(newer_id(DataComponentType::EntityData), source)],
                 &[]
             )),
             stack_of(
                 apple(776),
-                &[(older::data_component_type::ENTITY_DATA, expected)],
+                &[(older_id(DataComponentType::EntityData), expected)],
                 &[]
             )
         );
@@ -1084,9 +1079,9 @@ fn a_bucket_entity_keeps_its_fields_going_down_and_gets_the_block_state_form_goi
     ]);
     let of = |protocol, value: &Vec<u8>| {
         let kind = if protocol == 776 {
-            older::data_component_type::BUCKET_ENTITY_DATA
+            older_id(DataComponentType::BucketEntityData)
         } else {
-            newer::data_component_type::BUCKET_ENTITY_DATA
+            newer_id(DataComponentType::BucketEntityData)
         };
         stack_of(apple(protocol), &[(kind, value.clone())], &[])
     };

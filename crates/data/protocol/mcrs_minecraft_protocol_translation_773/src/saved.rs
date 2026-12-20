@@ -14,6 +14,9 @@ use crate::body::{
     self, ATLASES, components_down, item_components, predicates_down, string, substitute_atlas,
 };
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_773, DATA_COMPONENT_TYPE_774, DataComponentType,
+};
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::registry_ids::{v773 as older, v774 as newer};
 
@@ -78,7 +81,12 @@ struct Proof {
 
 impl SavedSink for Proof {
     fn rejected(&mut self, key: Rejected, error: ShapeError) -> Result<(), ShapeError> {
-        if key != Rejected::Value(ComponentType(newer::data_component_type::LOCK)) {
+        let lock = matches!(
+            key,
+            Rejected::Value(ComponentType(id))
+                if DATA_COMPONENT_TYPE_774.key(u32::from(id)) == Some(DataComponentType::Lock)
+        );
+        if !lock {
             return Err(error);
         }
         self.lost = self.lost.saturating_add(1);
@@ -118,7 +126,9 @@ impl SavedSink for Saved<'_> {
         component: ComponentType,
         value: &mut NbtTag,
     ) -> Result<(), ShapeError> {
-        if component.0 == older::data_component_type::CONSUMABLE {
+        if DATA_COMPONENT_TYPE_773.key(u32::from(component.0))
+            == Some(DataComponentType::Consumable)
+        {
             self.changed |= body::animation(value);
         }
         Ok(())
@@ -126,9 +136,12 @@ impl SavedSink for Saved<'_> {
 
     fn rejected(&mut self, key: Rejected, error: ShapeError) -> Result<(), ShapeError> {
         let counted = match key {
-            Rejected::Unknown
-            | Rejected::Check(_)
-            | Rejected::Value(ComponentType(older::data_component_type::LOCK)) => true,
+            Rejected::Unknown | Rejected::Check(_) => true,
+            Rejected::Value(ComponentType(id))
+                if DATA_COMPONENT_TYPE_773.key(u32::from(id)) == Some(DataComponentType::Lock) =>
+            {
+                true
+            }
             Rejected::Removal => false,
             Rejected::Value(_) => return Err(error),
         };
@@ -149,7 +162,9 @@ impl SavedSink for Up {
         component: ComponentType,
         value: &mut NbtTag,
     ) -> Result<(), ShapeError> {
-        if component.0 == newer::data_component_type::CONSUMABLE {
+        if DATA_COMPONENT_TYPE_774.key(u32::from(component.0))
+            == Some(DataComponentType::Consumable)
+        {
             self.changed |= body::animation_up(value);
         }
         Ok(())

@@ -37,8 +37,9 @@ use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Ctx, Handled, cr
 use crate::data::REMOVED_DEFAULTS;
 use crate::saved::{self};
 use crate::state::State;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as older;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v774 as newer;
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_773, DATA_COMPONENT_TYPE_774, DataComponentType,
+};
 
 const TYPED: u8 = 1;
 const PREDICATES: &str = "predicates";
@@ -163,25 +164,21 @@ fn translate(
 }
 
 fn special(hop: Direction, component: ComponentType) -> Option<Special> {
-    let id = component.0;
-    let (place, destroy, consumable) = match hop {
-        Direction::Down => (
-            newer::data_component_type::CAN_PLACE_ON,
-            newer::data_component_type::CAN_BREAK,
-            Some(newer::data_component_type::CONSUMABLE),
-        ),
-        Direction::Up => (
-            older::data_component_type::CAN_PLACE_ON,
-            older::data_component_type::CAN_BREAK,
-            None,
-        ),
-    };
-    if id == place || id == destroy {
-        Some(Special::BlockPredicates)
-    } else if consumable == Some(id) {
-        Some(Special::Consumable)
-    } else {
-        None
+    let id = u32::from(component.0);
+    match hop {
+        Direction::Down => match DATA_COMPONENT_TYPE_774.key(id)? {
+            DataComponentType::CanPlaceOn | DataComponentType::CanBreak => {
+                Some(Special::BlockPredicates)
+            }
+            DataComponentType::Consumable => Some(Special::Consumable),
+            _ => None,
+        },
+        Direction::Up => match DATA_COMPONENT_TYPE_773.key(id)? {
+            DataComponentType::CanPlaceOn | DataComponentType::CanBreak => {
+                Some(Special::BlockPredicates)
+            }
+            _ => None,
+        },
     }
 }
 

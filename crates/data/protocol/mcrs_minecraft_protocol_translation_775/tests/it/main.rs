@@ -3,6 +3,7 @@
 mod body;
 mod capture;
 mod chunk;
+mod components;
 mod driver;
 mod play;
 mod route;

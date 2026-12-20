@@ -16,7 +16,9 @@ use crate::body::HOVERS;
 use crate::particle::particle;
 use crate::stack;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v776::data_component_type::PROFILE;
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_776, DataComponentType,
+};
 
 const CUBE_MOBS: [EntityType; 3] = [
     EntityType::Slime,
@@ -71,8 +73,11 @@ pub(crate) fn entity_data(
                                 IdValue::Stack => stack::down(&mut stacks, e),
                                 IdValue::Profile => {
                                     let mut rest = e.rest();
+                                    let profile = DATA_COMPONENT_TYPE_776
+                                        .id_u16(DataComponentType::Profile)
+                                        .ok_or(MALFORMED)?;
                                     SHAPES_776
-                                        .check(ComponentType(PROFILE), &mut rest, 0)
+                                        .check(ComponentType(profile), &mut rest, 0)
                                         .map_err(|_| MALFORMED)?;
                                     e.read_to(rest).map(drop)
                                 }

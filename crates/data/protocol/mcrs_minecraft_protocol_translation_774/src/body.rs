@@ -14,6 +14,9 @@ use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_sound, sub
 use crate::data::SOURCE_ONLY_ATTRIBUTES;
 use crate::data::SOURCE_ONLY_TEST_ENVIRONMENTS;
 use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_774, DATA_COMPONENT_TYPE_775,
+};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v774 as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775 as newer;
 
@@ -344,8 +347,8 @@ fn predicates_down(predicates: &mut NbtCompound) -> u64 {
 
 fn source_only_component(key: &str) -> bool {
     source_only(
-        &newer::data_component_type::KEYS,
-        &older::data_component_type::KEYS,
+        DATA_COMPONENT_TYPE_775.names(),
+        DATA_COMPONENT_TYPE_774.names(),
         key,
     )
 }

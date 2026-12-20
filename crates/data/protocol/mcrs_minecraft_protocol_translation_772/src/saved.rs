@@ -12,6 +12,9 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_772, DATA_COMPONENT_TYPE_773, DataComponentType,
+};
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::registry_ids::{v772 as older, v773 as newer};
 
@@ -64,9 +67,12 @@ pub(crate) struct Walked {
 
 pub(crate) fn debug_stick_node(hop: Direction, node: NodeId) -> bool {
     let input = tables(hop).input;
-    let component = match hop {
-        Direction::Down => newer::data_component_type::DEBUG_STICK_STATE,
-        Direction::Up => older::data_component_type::DEBUG_STICK_STATE,
+    let (order, component) = match hop {
+        Direction::Down => (&DATA_COMPONENT_TYPE_773, DataComponentType::DebugStickState),
+        Direction::Up => (&DATA_COMPONENT_TYPE_772, DataComponentType::DebugStickState),
+    };
+    let Some(component) = order.id_u16(component) else {
+        return false;
     };
     let root = input.component_root(ComponentType(component));
     matches!(root.and_then(|root| input.node(root)), Some(Shape::SavedNbt(inner)) if *inner == node)
@@ -196,16 +202,17 @@ impl SavedSink for Saved<'_> {
         component: ComponentType,
         value: &mut NbtTag,
     ) -> Result<(), ShapeError> {
-        if self.hop == Direction::Down && component.0 == older::data_component_type::PROFILE {
+        let own = DATA_COMPONENT_TYPE_772.key(u32::from(component.0));
+        if self.hop == Direction::Down && own == Some(DataComponentType::Profile) {
             let removed = skin_patch(value);
             self.lose(u64::from(removed));
             self.changed |= removed;
         }
-        let debug_stick_state = match self.hop {
-            Direction::Down => older::data_component_type::DEBUG_STICK_STATE,
-            Direction::Up => newer::data_component_type::DEBUG_STICK_STATE,
+        let source = match self.hop {
+            Direction::Down => own,
+            Direction::Up => DATA_COMPONENT_TYPE_773.key(u32::from(component.0)),
         };
-        if component.0 == debug_stick_state {
+        if source == Some(DataComponentType::DebugStickState) {
             let walked = debug_stick(self.hop, value);
             self.lose(walked.lost);
             self.changed |= walked.changed;
@@ -215,7 +222,11 @@ impl SavedSink for Saved<'_> {
 
     fn rejected(&mut self, key: Rejected, error: ShapeError) -> Result<(), ShapeError> {
         let counted = match (self.recovery, key) {
-            (_, Rejected::Value(ComponentType(older::data_component_type::LOCK))) => true,
+            (_, Rejected::Value(ComponentType(id)))
+                if DATA_COMPONENT_TYPE_772.key(u32::from(id)) == Some(DataComponentType::Lock) =>
+            {
+                true
+            }
             (Recovery::Hover, Rejected::Value(_) | Rejected::Unknown) => true,
             (Recovery::Hover, Rejected::Removal) => false,
             (Recovery::Lock, _) | (Recovery::Hover, Rejected::Check(_)) => return Err(error),

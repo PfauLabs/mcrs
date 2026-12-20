@@ -7,8 +7,10 @@ use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, ComponentDefaul
 use mcrs_minecraft_protocol_translation_rules::{Nested, same_key, substitute_key};
 
 use crate::data::{HOVER_DEFAULTS, KEY_SUBSTITUTES};
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_773, DATA_COMPONENT_TYPE_774,
+};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as older;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v774 as newer;
 
 pub(crate) static ATLASES: [AtlasSubstitute; 1] = [AtlasSubstitute {
     atlas: "minecraft:items",
@@ -86,7 +88,8 @@ pub(crate) fn predicates_down(predicates: &mut NbtCompound) -> u64 {
         let predicate = older::data_component_predicate_type::KEYS
             .iter()
             .any(|known| same_key(known, key));
-        let component = newer::data_component_type::KEYS
+        let component = DATA_COMPONENT_TYPE_774
+            .names()
             .iter()
             .any(|known| same_key(known, key));
         predicate || !component
@@ -96,7 +99,7 @@ pub(crate) fn predicates_down(predicates: &mut NbtCompound) -> u64 {
 
 fn source_only_component(key: &str) -> bool {
     let named = |keys: &[&str]| keys.iter().any(|known| same_key(known, key));
-    named(&newer::data_component_type::KEYS) && !named(&older::data_component_type::KEYS)
+    named(DATA_COMPONENT_TYPE_774.names()) && !named(DATA_COMPONENT_TYPE_773.names())
 }
 
 pub(crate) fn substitute_atlas(atlas: &mut String) {

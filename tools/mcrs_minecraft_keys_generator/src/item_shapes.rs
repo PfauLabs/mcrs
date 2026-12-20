@@ -12,7 +12,7 @@ use crate::constant_name;
 use crate::crate_dirs::CrateDirs;
 use crate::error::KeysError;
 use crate::key_module::by_protocol_id;
-use crate::keys::{Files, Owner, ValueType};
+use crate::keys::{ENUM_MACRO, Files, Owner, ValueType};
 use crate::shape_file::{
     self, COMPONENT_TYPE, KeyedValue, Node, NodeId, PREDICATE_TYPE, SHAPES, Saved, ShapeFile,
     SwapAnimation,
@@ -810,11 +810,15 @@ pub fn add_history(
             })?;
         let module = constant_name::identity(registry)?;
         let path = dirs.source(owner.krate, &format!("{module}_keys"))?;
-        let text = history_text(registry, name, report, protocols)?;
-        files
+        let file = files
             .get_mut(&path)
-            .ok_or_else(|| KeysError::NotGenerated { file: path.clone() })?
-            .push_str(&text);
+            .ok_or_else(|| KeysError::NotGenerated { file: path.clone() })?;
+        let key_order = if file.contains(ENUM_MACRO) {
+            "mcrs_minecraft_registries::static_key::KeyOrder"
+        } else {
+            "mcrs_minecraft_static_registry::KeyOrder"
+        };
+        file.push_str(&history_text(registry, name, key_order, report, protocols)?);
     }
     Ok(())
 }
@@ -822,6 +826,7 @@ pub fn add_history(
 fn history_text(
     registry: &str,
     name: &str,
+    key_order: &str,
     report: &registries::Registry,
     protocols: &[ProtocolRegistries],
 ) -> Result<String, KeysError> {
@@ -833,13 +838,14 @@ fn history_text(
             .map(|(id, (constant, key))| (key, (id, constant_name::variant(&constant))))
             .collect();
     let stem = constant_name::identity(registry)?.to_ascii_uppercase();
-    let mut out = String::from("\nuse mcrs_minecraft_static_registry::KeyOrder;\n");
+    let mut out = format!("\nuse {key_order};\n");
     for ProtocolRegistries { protocol, lists } in protocols {
         let Some(keys) = lists.get(registry) else {
             continue;
         };
         let mut ids: Vec<Option<usize>> = vec![None; native.len()];
         let mut typed = Vec::with_capacity(keys.len());
+        let mut retired = String::new();
         for (old, key) in keys.iter().enumerate() {
             match variants.get(key.as_str()) {
                 Some((id, variant)) => {
@@ -848,7 +854,13 @@ fn history_text(
                     }
                     typed.push(format!("Some({name}::{variant}),"));
                 }
-                None => typed.push("None,".to_owned()),
+                None => {
+                    typed.push("None,".to_owned());
+                    let constant = constant_name::constant(registry, key)?;
+                    retired.push_str(&format!(
+                        "\npub const {constant}_{protocol}: u32 = {old};\n"
+                    ));
+                }
             }
         }
         let names: Vec<String> = keys.iter().map(|key| format!("{key:?},")).collect();
@@ -862,6 +874,7 @@ fn history_text(
             packed(&typed),
             packed(&ids),
         ));
+        out.push_str(&retired);
     }
     Ok(out)
 }

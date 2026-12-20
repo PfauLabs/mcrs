@@ -32,9 +32,10 @@ use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Ctx, Handled, cr
 
 use crate::body;
 use crate::data::DEFAULT_PATCHES;
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_775, DATA_COMPONENT_TYPE_776, DataComponentType,
+};
 use mcrs_minecraft_item_shape::{SHAPES_775, SHAPES_776};
-use mcrs_minecraft_protocol_translation_core::registry_ids::v775 as older;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as newer;
 use mcrs_minecraft_protocol_translation_rules::DefaultPatch;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -207,32 +208,24 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     }
 
     fn special(&self, component: ComponentType) -> Option<Special> {
-        let id = component.0;
+        let id = u32::from(component.0);
         match self.hop {
-            Direction::Down if id == newer::data_component_type::ATTRIBUTE_MODIFIERS => {
-                Some(Special::Attributes)
-            }
-            Direction::Down if id == newer::data_component_type::BLOCK_ENTITY_DATA => {
-                Some(Special::BlockEntity)
-            }
-            Direction::Down
-                if id == newer::data_component_type::ENTITY_DATA
-                    || id == newer::data_component_type::BUCKET_ENTITY_DATA =>
-            {
-                Some(Special::EntityNbt)
-            }
-            Direction::Down
-                if id == newer::data_component_type::USE_REMAINDER
-                    || id == newer::data_component_type::CHARGED_PROJECTILES
-                    || id == newer::data_component_type::BUNDLE_CONTENTS
-                    || id == newer::data_component_type::CONTAINER =>
-            {
-                Some(Special::Holder)
-            }
-            Direction::Up if id == older::data_component_type::BLOCK_ENTITY_DATA => {
-                Some(Special::BlockEntity)
-            }
-            Direction::Down | Direction::Up => None,
+            Direction::Down => match DATA_COMPONENT_TYPE_776.key(id)? {
+                DataComponentType::AttributeModifiers => Some(Special::Attributes),
+                DataComponentType::BlockEntityData => Some(Special::BlockEntity),
+                DataComponentType::EntityData | DataComponentType::BucketEntityData => {
+                    Some(Special::EntityNbt)
+                }
+                DataComponentType::UseRemainder
+                | DataComponentType::ChargedProjectiles
+                | DataComponentType::BundleContents
+                | DataComponentType::Container => Some(Special::Holder),
+                _ => None,
+            },
+            Direction::Up => match DATA_COMPONENT_TYPE_775.key(id)? {
+                DataComponentType::BlockEntityData => Some(Special::BlockEntity),
+                _ => None,
+            },
         }
     }
 

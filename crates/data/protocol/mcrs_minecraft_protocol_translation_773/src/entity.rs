@@ -20,7 +20,9 @@ use mcrs_minecraft_protocol_translation_rules::{
 use crate::saved::HOVERS;
 use crate::stack;
 use crate::state::{Anger, State};
-use mcrs_minecraft_protocol_translation_core::registry_ids::v774::data_component_type::PROFILE;
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_774, DataComponentType,
+};
 
 const KINETIC_HIT: u8 = 2;
 
@@ -281,8 +283,11 @@ fn mapped_value(
             IdValue::Stack => stack::down(stacks, e),
             IdValue::Profile => {
                 let mut rest = e.rest();
+                let profile = DATA_COMPONENT_TYPE_774
+                    .id_u16(DataComponentType::Profile)
+                    .ok_or(MALFORMED)?;
                 SHAPES_774
-                    .check(ComponentType(PROFILE), &mut rest, 0)
+                    .check(ComponentType(profile), &mut rest, 0)
                     .map_err(|_| MALFORMED)?;
                 e.read_to(rest).map(drop)
             }

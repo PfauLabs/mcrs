@@ -17,7 +17,10 @@ use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_
 
 use crate::stack;
 use crate::state::State;
-use mcrs_minecraft_protocol_translation_core::registry_ids::{v776 as older, v777 as newer};
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_776, DATA_COMPONENT_TYPE_777, DataComponentType, MAP_COLOR_776,
+    SWING_ANIMATION_776,
+};
 use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Stacks, creative_slot};
 
 const ABSENT: u8 = 0;
@@ -302,31 +305,39 @@ fn never_matches(mut claim: &[u8]) -> Result<bool, TranslateError> {
     for _ in 0..entry_count(&mut claim)? {
         let component = VarInt::decode(&mut claim).map_err(|_| MALFORMED)?.0;
         claim = claim.get(4..).ok_or(MALFORMED)?;
-        never |= is_component(component, older::data_component_type::MAP_COLOR)
-            || is_component(component, older::data_component_type::TRIM)
-            || is_component(
-                component,
-                older::data_component_type::PROVIDES_TRIM_MATERIAL,
-            )
-            || is_component(component, older::data_component_type::INSTRUMENT)
-            || is_component(component, older::data_component_type::BLOCK_ENTITY_DATA)
-            || is_component(component, older::data_component_type::ENTITY_DATA)
-            || is_component(component, older::data_component_type::BUCKET_ENTITY_DATA);
+        never |= never_component(component);
     }
     for _ in 0..entry_count(&mut claim)? {
         let component = VarInt::decode(&mut claim).map_err(|_| MALFORMED)?.0;
-        never |= is_component(component, older::data_component_type::MAP_COLOR);
+        never |= u32::try_from(component) == Ok(MAP_COLOR_776);
     }
     Ok(never)
 }
 
-fn is_component(id: i32, component: u16) -> bool {
-    id == i32::from(component)
+fn never_component(id: i32) -> bool {
+    let Ok(id) = u32::try_from(id) else {
+        return false;
+    };
+    id == MAP_COLOR_776
+        || matches!(
+            DATA_COMPONENT_TYPE_776.key(id),
+            Some(
+                DataComponentType::Trim
+                    | DataComponentType::ProvidesTrimMaterial
+                    | DataComponentType::Instrument
+                    | DataComponentType::BlockEntityData
+                    | DataComponentType::EntityData
+                    | DataComponentType::BucketEntityData
+            )
+        )
 }
 
 fn component(remaps: &Remaps, id: u32) -> Result<i32, TranslateError> {
-    if id == u32::from(older::data_component_type::SWING_ANIMATION) {
-        return Ok(i32::from(newer::data_component_type::ATTACK_ANIMATION));
+    if id == SWING_ANIMATION_776 {
+        return DATA_COMPONENT_TYPE_777
+            .id(DataComponentType::AttackAnimation)
+            .and_then(|id| i32::try_from(id).ok())
+            .ok_or(TranslateError::Internal);
     }
     remaps.data_component_type.wire(id)
 }

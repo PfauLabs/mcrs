@@ -42,6 +42,11 @@ impl<K: StaticEntry> KeyOrder<K> {
     }
 
     #[must_use]
+    pub fn id_u16(&self, key: K) -> Option<u16> {
+        self.ids.get(key.id().index()).copied().flatten()
+    }
+
+    #[must_use]
     pub fn id_of(&self, name: &str) -> Option<u32> {
         let at = self.names.iter().position(|held| *held == name)?;
         u32::try_from(at).ok()

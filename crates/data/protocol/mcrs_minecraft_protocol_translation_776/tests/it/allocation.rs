@@ -1,7 +1,8 @@
+use crate::components::newer_id;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol_translation_776::State;
 use mcrs_minecraft_protocol_translation_core::ids::v777;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v777::data_component_type as component;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, SessionState, Settings,
 };
@@ -150,11 +151,11 @@ fn a_warm_container_slot_translates_without_allocating() {
         var_int(cushion),
         var_int(2),
         var_int(1),
-        var_int(i32::from(component::MAX_STACK_SIZE)),
+        var_int(i32::from(newer_id(DataComponentType::MaxStackSize))),
         var_int(8),
-        var_int(i32::from(component::REPAIR_COST)),
+        var_int(i32::from(newer_id(DataComponentType::RepairCost))),
         var_int(3),
-        var_int(i32::from(component::EQUIPPABLE)),
+        var_int(i32::from(newer_id(DataComponentType::Equippable))),
     ]
     .concat();
     let hop = HopContext::new(schema(777), schema(776)).unwrap();
@@ -191,7 +192,7 @@ fn a_warm_trade_list_with_a_required_component_translates_without_allocating() {
         var_int(id(777, "minecraft:item", "minecraft:emerald")),
         var_int(3),
         var_int(1),
-        var_int(i32::from(component::CUSTOM_NAME)),
+        var_int(i32::from(newer_id(DataComponentType::CustomName))),
         vec![8, 0, 4],
         b"Coin".to_vec(),
     ]

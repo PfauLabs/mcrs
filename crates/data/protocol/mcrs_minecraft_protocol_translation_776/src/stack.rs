@@ -4,6 +4,10 @@ use crate::data::DEFAULT_PATCHES;
 use crate::data::REMOVED_DEFAULTS;
 use alloc::vec::Vec;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_776, DATA_COMPONENT_TYPE_777, DataComponentType, MAP_COLOR_776,
+    SWING_ANIMATION_776,
+};
 use mcrs_minecraft_item_shape::CheckOnly;
 use mcrs_minecraft_item_shape::Cut;
 use mcrs_minecraft_item_shape::Field;
@@ -55,8 +59,8 @@ const EFFECTS: &[u8] = b"effects";
 pub(crate) const MIN_USE_SECONDS: f32 = 0.05;
 
 pub(crate) fn component_down(remaps: &Remaps, source: u32) -> Option<u32> {
-    if source == u32::from(newer::data_component_type::ATTACK_ANIMATION) {
-        Some(u32::from(older::data_component_type::SWING_ANIMATION))
+    if DATA_COMPONENT_TYPE_777.key(source) == Some(DataComponentType::AttackAnimation) {
+        Some(SWING_ANIMATION_776)
     } else {
         remaps.data_component_type.get(source)
     }
@@ -74,60 +78,37 @@ pub(crate) enum Special {
     Holder,
 }
 
-pub(crate) const HOLDERS: [u16; 5] = [
-    newer::data_component_type::BUNDLE_CONTENTS,
-    newer::data_component_type::CONTAINER,
-    newer::data_component_type::CHARGED_PROJECTILES,
-    newer::data_component_type::USE_REMAINDER,
-    newer::data_component_type::SULFUR_CUBE_CONTENT,
-];
-
 pub(crate) fn special(hop: Direction, component: ComponentType) -> Option<Special> {
-    let (pots, trim, material, instrument, nbt) = match hop {
-        Direction::Down => (
-            newer::data_component_type::POT_DECORATIONS,
-            newer::data_component_type::TRIM,
-            newer::data_component_type::PROVIDES_TRIM_MATERIAL,
-            newer::data_component_type::INSTRUMENT,
-            [
-                newer::data_component_type::ENTITY_DATA,
-                newer::data_component_type::BUCKET_ENTITY_DATA,
-                newer::data_component_type::BLOCK_ENTITY_DATA,
-            ],
-        ),
-        Direction::Up => (
-            older::data_component_type::POT_DECORATIONS,
-            older::data_component_type::TRIM,
-            older::data_component_type::PROVIDES_TRIM_MATERIAL,
-            older::data_component_type::INSTRUMENT,
-            [
-                older::data_component_type::ENTITY_DATA,
-                older::data_component_type::BUCKET_ENTITY_DATA,
-                older::data_component_type::BLOCK_ENTITY_DATA,
-            ],
-        ),
+    let id = u32::from(component.0);
+    let down = hop == Direction::Down;
+    let order = match hop {
+        Direction::Down => &DATA_COMPONENT_TYPE_777,
+        Direction::Up => &DATA_COMPONENT_TYPE_776,
     };
-    let id = component.0;
-    if hop == Direction::Down && id == newer::data_component_type::MAP_DECORATIONS {
-        Some(Special::MapDecorations)
-    } else if hop == Direction::Down && HOLDERS.contains(&id) {
-        Some(Special::Holder)
-    } else if nbt.contains(&id) {
-        Some(Special::NbtData)
-    } else if id == pots {
-        Some(Special::PotDecorations)
-    } else if id == trim {
-        Some(Special::Trim)
-    } else if id == material {
-        Some(Special::TrimMaterial)
-    } else if id == instrument {
-        Some(Special::Instrument)
-    } else if id == older::data_component_type::CONSUMABLE
-        || id == older::data_component_type::DEATH_PROTECTION
-    {
-        Some(Special::ConsumeEffects)
-    } else {
-        None
+    match order.key(id) {
+        Some(DataComponentType::MapDecorations) if down => Some(Special::MapDecorations),
+        Some(
+            DataComponentType::BundleContents
+            | DataComponentType::Container
+            | DataComponentType::ChargedProjectiles
+            | DataComponentType::UseRemainder
+            | DataComponentType::SulfurCubeContent,
+        ) if down => Some(Special::Holder),
+        Some(
+            DataComponentType::EntityData
+            | DataComponentType::BucketEntityData
+            | DataComponentType::BlockEntityData,
+        ) => Some(Special::NbtData),
+        Some(DataComponentType::PotDecorations) => Some(Special::PotDecorations),
+        Some(DataComponentType::Trim) => Some(Special::Trim),
+        Some(DataComponentType::ProvidesTrimMaterial) => Some(Special::TrimMaterial),
+        Some(DataComponentType::Instrument) => Some(Special::Instrument),
+        _ => match DATA_COMPONENT_TYPE_776.key(id) {
+            Some(DataComponentType::Consumable | DataComponentType::DeathProtection) => {
+                Some(Special::ConsumeEffects)
+            }
+            _ => None,
+        },
     }
 }
 
@@ -719,13 +700,13 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         };
         let mapped = match self.hop {
             Direction::Down => component_down(self.core.remaps(), source),
-            Direction::Up => (source == u32::from(older::data_component_type::SWING_ANIMATION))
-                .then_some(u32::from(newer::data_component_type::ATTACK_ANIMATION))
+            Direction::Up => (source == SWING_ANIMATION_776)
+                .then(|| DATA_COMPONENT_TYPE_777.id(DataComponentType::AttackAnimation))
+                .flatten()
                 .or_else(|| self.core.remaps().data_component_type.get(source)),
         };
         let Some(target) = mapped else {
-            let removable = self.hop == Direction::Down
-                || source == u32::from(older::data_component_type::MAP_COLOR);
+            let removable = self.hop == Direction::Down || source == MAP_COLOR_776;
             return if removable {
                 Ok(Patch::Drop(raw))
             } else {

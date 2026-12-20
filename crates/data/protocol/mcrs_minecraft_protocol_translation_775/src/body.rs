@@ -12,6 +12,9 @@ use mcrs_minecraft_protocol_translation_rules::{
 use mcrs_minecraft_protocol_translation_rules::{source_only_sound, substitute_key};
 
 use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_775, DATA_COMPONENT_TYPE_776,
+};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775 as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as newer;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776::entity_sub_predicate_type;
@@ -167,14 +170,14 @@ fn components_down(components: &mut NbtCompound, counted: impl Fn(&str) -> bool)
     components.child_tags.retain(|(key, value)| {
         let kept = match key.strip_prefix(REMOVED) {
             Some(removed) => !source_only(
-                &newer::data_component_type::KEYS,
-                &older::data_component_type::KEYS,
+                DATA_COMPONENT_TYPE_776.names(),
+                DATA_COMPONENT_TYPE_775.names(),
                 removed,
             ),
             None => {
                 !source_only(
-                    &newer::data_component_type::KEYS,
-                    &older::data_component_type::KEYS,
+                    DATA_COMPONENT_TYPE_776.names(),
+                    DATA_COMPONENT_TYPE_775.names(),
                     key,
                 ) && !(key == BLOCK_ENTITY_DATA && source_only_block_entity(value))
             }
@@ -201,8 +204,8 @@ fn predicates_down(predicates: &mut NbtCompound) -> u64 {
     let listed = predicates.child_tags.len();
     predicates.child_tags.retain(|(key, _)| {
         !source_only(
-            &newer::data_component_type::KEYS,
-            &older::data_component_type::KEYS,
+            DATA_COMPONENT_TYPE_776.names(),
+            DATA_COMPONENT_TYPE_775.names(),
             key,
         )
     });

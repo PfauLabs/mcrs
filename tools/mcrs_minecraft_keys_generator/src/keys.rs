@@ -51,7 +51,7 @@ pub struct Crates {
 
 const NO_CONSTANTS: [&str; 2] = ["minecraft:recipe", "minecraft:advancement"];
 
-const ENUM_MACRO: &str = "mcrs_minecraft_registries::static_registry!";
+pub(crate) const ENUM_MACRO: &str = "mcrs_minecraft_registries::static_registry!";
 
 const KEY_CRATE_ENUM_MACRO: &str = "mcrs_minecraft_static_registry::static_registry!";
 

@@ -1,3 +1,5 @@
+use crate::components::{newer_id, older_id};
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use std::collections::BTreeMap;
 
 use crate::driver::up;
@@ -13,7 +15,6 @@ use mcrs_minecraft_protocol_translation_core::{
 use crate::capture::split;
 use crate::stack::{item, lengthed, stack_of, typed_nbt, unlengthed};
 use mcrs_minecraft_item_shape::SHAPES_775;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v775 as older;
 
 const ACCEPT_TELEPORTATION: &str = "minecraft:accept_teleportation";
 const MAGIC: &[u8] = b"MCRSCAP\x01";
@@ -282,7 +283,7 @@ fn a_bed_block_entity_of_a_creative_stack_is_pruned_going_up() {
                 slot.clone(),
                 stack_of(
                     apple(775),
-                    &[(older::data_component_type::BLOCK_ENTITY_DATA, bed)],
+                    &[(older_id(DataComponentType::BlockEntityData), bed)],
                     &[]
                 )
             ]
@@ -326,8 +327,8 @@ fn a_claim_of_a_container_click_maps_its_item_and_component_ids_and_keeps_hash_a
         ]
         .concat()
     };
-    let older = registry_ids::v775::data_component_type::LOCK;
-    let newer = registry_ids::v776::data_component_type::LOCK;
+    let older = older_id(DataComponentType::Lock);
+    let newer = newer_id(DataComponentType::Lock);
     assert_ne!(older, newer);
     let mut inbound = Inbound::new();
     let got = inbound

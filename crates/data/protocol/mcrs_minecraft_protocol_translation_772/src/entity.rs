@@ -28,7 +28,9 @@ use crate::profile;
 use crate::saved::HOVERS;
 use crate::stack;
 use crate::state::NpcValue;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v773::data_component_type::PROFILE;
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_773, DataComponentType,
+};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773::particle_type as newer_particle;
 
 const ANGLES: usize = 3;
@@ -327,8 +329,11 @@ fn mapped_value(
             IdValue::Stack => stack::down(stacks, e),
             IdValue::Profile => {
                 let mut rest = e.rest();
+                let profile = DATA_COMPONENT_TYPE_773
+                    .id_u16(DataComponentType::Profile)
+                    .ok_or(MALFORMED)?;
                 SHAPES_773
-                    .check(ComponentType(PROFILE), &mut rest, 0)
+                    .check(ComponentType(profile), &mut rest, 0)
                     .map_err(|_| MALFORMED)?;
                 e.read_to(rest).map(drop)
             }

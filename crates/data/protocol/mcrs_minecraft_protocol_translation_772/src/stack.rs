@@ -29,6 +29,10 @@ use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 use crate::profile;
 use crate::saved::{self, HOVERS};
 use crate::state::State;
+use mcrs_minecraft_entity_type_key::entity_type_keys::ENTITY_TYPE_773;
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_773, DataComponentType,
+};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as newer;
 
 const NBT_COMPOUND: u8 = 10;
@@ -165,15 +169,13 @@ fn translate(
 }
 
 fn special(component: ComponentType) -> Option<Special> {
-    match component.0 {
-        newer::data_component_type::ENTITY_DATA => {
-            Some(Special::TypedData(&newer::entity_type::KEYS))
-        }
-        newer::data_component_type::BLOCK_ENTITY_DATA => {
+    match DATA_COMPONENT_TYPE_773.key(u32::from(component.0))? {
+        DataComponentType::EntityData => Some(Special::TypedData(ENTITY_TYPE_773.names())),
+        DataComponentType::BlockEntityData => {
             Some(Special::TypedData(&newer::block_entity_type::KEYS))
         }
-        newer::data_component_type::BEES => Some(Special::Bees),
-        newer::data_component_type::PROFILE => Some(Special::Profile),
+        DataComponentType::Bees => Some(Special::Bees),
+        DataComponentType::Profile => Some(Special::Profile),
         _ => None,
     }
 }
@@ -282,7 +284,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         let nbt_level = level.saturating_sub(OCCUPANT_NBT_DEPTH);
         let mut occupants = Vec::new();
         for _ in 0..self.occupants(input)? {
-            let compound = self.keyed_compound(&newer::entity_type::KEYS, input, nbt_level)?;
+            let compound = self.keyed_compound(ENTITY_TYPE_773.names(), input, nbt_level)?;
             let ticks_in_hive = VarInt(self.var_int(input)?);
             let min_ticks_in_hive = VarInt(self.var_int(input)?);
             occupants.push((compound, ticks_in_hive, min_ticks_in_hive));
@@ -301,7 +303,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             let ticks_in_hive = VarInt(self.var_int(input)?);
             let min_ticks_in_hive = VarInt(self.var_int(input)?);
             let typed = compound(span).and_then(|compound| {
-                type_id(&compound, &newer::entity_type::KEYS).map(|id| (id, compound))
+                type_id(&compound, ENTITY_TYPE_773.names()).map(|id| (id, compound))
             });
             let Some((id, mut compound)) = typed else {
                 pruned = pruned.saturating_add(1);
@@ -334,13 +336,16 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             .map(drop)
     }
 
+    fn profile_id(&mut self) -> Result<u16, ShapeError> {
+        DATA_COMPONENT_TYPE_773
+            .id_u16(DataComponentType::Profile)
+            .ok_or_else(|| self.core.fail(TranslateError::Internal))
+    }
+
     fn profile_down(&mut self, input: &mut &'a [u8], level: u32) -> Result<(), ShapeError> {
         let at = *input;
-        SHAPES_773.check(
-            ComponentType(newer::data_component_type::PROFILE),
-            input,
-            level,
-        )?;
+        let profile = self.profile_id()?;
+        SHAPES_773.check(ComponentType(profile), input, level)?;
         let mut fields = at;
         let read = profile::read_773(&mut fields).map_err(|error| self.core.fail(error))?;
         let skin = fields
@@ -362,11 +367,8 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
 
     fn profile_up(&mut self, input: &mut &'a [u8], level: u32) -> Result<(), ShapeError> {
         let at = *input;
-        SHAPES_772.check(
-            ComponentType(newer::data_component_type::PROFILE),
-            input,
-            level,
-        )?;
+        let profile = self.profile_id()?;
+        SHAPES_772.check(ComponentType(profile), input, level)?;
         let mut fields = at;
         let read = profile::read_772(&mut fields).map_err(|error| self.core.fail(error))?;
         let properties = RawBytes(read.properties);
