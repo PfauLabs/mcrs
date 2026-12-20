@@ -17,7 +17,7 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_damage::{Dying, InitialHealth, spawn_health_now, type_max_health};
+use mcrs_minecraft_engine_damage::{Dying, InitialHealth, spawn_health, type_max_health};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
@@ -281,7 +281,8 @@ impl TestScene {
         let entity = spawned.id();
         world.flush();
         if living {
-            spawn_health_now(&mut world.entity_mut(entity), InitialHealth::new(health));
+            spawn_health(world.commands().entity(entity), InitialHealth::new(health));
+            world.flush();
         }
         entity
     }

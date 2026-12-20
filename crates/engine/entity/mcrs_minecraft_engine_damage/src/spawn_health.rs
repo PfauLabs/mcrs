@@ -1,5 +1,4 @@
 use bevy_ecs::system::EntityCommands;
-use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_damage::{DyingState, HealthState, HitRecordState, HurtTimersState, max_health};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
@@ -78,15 +77,6 @@ impl HealthParts {
 }
 
 pub fn spawn_health(mut entity: EntityCommands, initial: InitialHealth) {
-    let parts = HealthParts::new(initial);
-    entity.insert(parts.components);
-    match parts.dying {
-        Some(dying) => entity.insert(dying),
-        None => entity.remove::<Dying>(),
-    };
-}
-
-pub fn spawn_health_now(entity: &mut EntityWorldMut, initial: InitialHealth) {
     let parts = HealthParts::new(initial);
     entity.insert(parts.components);
     match parts.dying {

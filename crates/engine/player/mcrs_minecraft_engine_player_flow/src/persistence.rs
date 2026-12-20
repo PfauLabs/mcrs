@@ -1471,7 +1471,7 @@ mod tests {
     fn a_dimension_change_keeps_a_health_above_the_base_maximum_from_a_transient_modifier() {
         use mcrs_minecraft_attribute_key::ModifierOperation;
         use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-        use mcrs_minecraft_engine_damage::spawn_health_now;
+        use mcrs_minecraft_engine_damage::spawn_health;
         use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
         use mcrs_minecraft_resource::ResourceLocationBuf;
 
@@ -1493,7 +1493,8 @@ mod tests {
         let world = app.world_mut();
         spawn_attributes(world.commands().entity(traveller), attributes);
         world.flush();
-        spawn_health_now(&mut world.entity_mut(traveller), InitialHealth::new(30.0));
+        spawn_health(world.commands().entity(traveller), InitialHealth::new(30.0));
+        world.flush();
         let registry = app
             .world_mut()
             .remove_resource::<PersistedRegistry>()

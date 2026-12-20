@@ -110,7 +110,7 @@ mod tests {
     use super::*;
     use alloc::vec;
     use mcrs_minecraft_engine_damage::InitialHealth;
-    use mcrs_minecraft_engine_damage::spawn_health_now;
+    use mcrs_minecraft_engine_damage::spawn_health;
     use mcrs_minecraft_engine_session::PlayerSession;
 
     #[test]
@@ -126,7 +126,8 @@ mod tests {
                     PlayerGameMode(GameMode::Survival),
                 ))
                 .id();
-            spawn_health_now(&mut world.entity_mut(player), InitialHealth::new(health));
+            spawn_health(world.commands().entity(player), InitialHealth::new(health));
+            world.flush();
 
             world.trigger(Received::<ServerboundChangeGameMode>::new(
                 player,
@@ -155,7 +156,8 @@ mod tests {
                     PlayerFlying(false),
                 ))
                 .id();
-            spawn_health_now(&mut world.entity_mut(player), InitialHealth::new(health));
+            spawn_health(world.commands().entity(player), InitialHealth::new(health));
+            world.flush();
 
             world.trigger(Received::<ServerboundPlayerAbilities>::new(
                 player,
