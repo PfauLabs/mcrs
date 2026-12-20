@@ -7,10 +7,10 @@ use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as sou
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, PlayerRotation, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::command_tree;
 use mcrs_minecraft_protocol_translation_rules::map_sound;
 use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket, award_stats_round_trip};
-use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::entity::velocity;
 use crate::npc::TEAM;

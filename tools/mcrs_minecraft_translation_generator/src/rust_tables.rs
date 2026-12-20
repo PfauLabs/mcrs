@@ -381,7 +381,7 @@ struct DefaultRules {
 }
 
 const DEFAULT_MASK_BITS: usize = 128;
-const STACK_CRATE: &str = "mcrs_minecraft_protocol_translation_stack";
+const STACK_CRATE: &str = "mcrs_minecraft_protocol_translation_rules";
 
 type ItemDefaults = BTreeMap<String, BTreeMap<String, Box<RawValue>>>;
 

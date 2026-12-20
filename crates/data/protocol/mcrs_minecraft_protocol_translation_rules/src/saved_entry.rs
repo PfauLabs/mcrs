@@ -4,7 +4,7 @@ use alloc::string::{String, ToString};
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 
-use crate::key_substitute::{KeySubstitute, direct_sound};
+use crate::text::{KeySubstitute, direct_sound};
 
 const NAMESPACE: &str = "minecraft:";
 

@@ -16,12 +16,12 @@ use mcrs_minecraft_protocol_translation_core::ids::v773::play_serverbound as new
 use mcrs_minecraft_protocol_translation_core::{Editor, Malformed, Part, TranslateError};
 use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
 use mcrs_minecraft_protocol_translation_rules::same_key;
-use mcrs_minecraft_protocol_translation_stack::slot_display_774;
-use mcrs_minecraft_protocol_translation_stack::{
+use mcrs_minecraft_protocol_translation_rules::slot_display_774;
+use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
 };
-use mcrs_minecraft_protocol_translation_stack::{
+use mcrs_minecraft_protocol_translation_rules::{
     CreativeTarget, creative_slot, item_packet, item_route,
 };
 

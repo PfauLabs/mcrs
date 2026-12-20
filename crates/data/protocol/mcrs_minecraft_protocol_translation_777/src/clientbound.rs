@@ -17,11 +17,11 @@ use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, HopContext, Part, Records, SessionState, mob_effect,
 };
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
     FilterMask, TextPacket, add_entity, entity_value, map_particle_with, map_sound,
     particle_options,
 };
-use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::configuration::{HOVERS, transfer};
 

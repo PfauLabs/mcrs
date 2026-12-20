@@ -16,7 +16,7 @@ use crate::body::HOVERS;
 use crate::chunk::bit_set;
 use crate::{commands, entity, particle, stack};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
-use mcrs_minecraft_protocol_translation_stack::Stacks;
+use mcrs_minecraft_protocol_translation_rules::Stacks;
 
 const NO_GAME_MODE: u8 = 0xFF;
 const CUSTOM_STAT: &str = "minecraft:custom_stat";

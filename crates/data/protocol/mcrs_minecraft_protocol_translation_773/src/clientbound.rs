@@ -7,11 +7,11 @@ use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as sou
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, Records, Remap, SessionState, TranslateError, mob_effect,
 };
+use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::command_tree;
 use mcrs_minecraft_protocol_translation_rules::map_sound;
 use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket, award_stats_round_trip};
 use mcrs_minecraft_protocol_translation_rules::{map_level_particles, map_particle};
-use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::saved::HOVERS;
 use crate::stack;

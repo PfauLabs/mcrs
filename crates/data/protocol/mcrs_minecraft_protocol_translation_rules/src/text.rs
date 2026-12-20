@@ -1,17 +1,15 @@
+use crate::chunk::child_mut;
+use alloc::format;
 use alloc::string::{String, ToString};
-
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{WireNbt, WireString, split_wire_strings, without_nbt_budget};
 use mcrs_minecraft_protocol::wire::VarInt;
-use mcrs_minecraft_text::{ItemHover, Text, parse_hyphenated_uuid};
-
-use crate::block_rule::child_mut;
-use crate::object_content::{OBJECT_KEYS, ObjectContent, literal_object};
 use mcrs_minecraft_protocol_translation_core::Records;
 use mcrs_minecraft_protocol_translation_core::{Editor, Edits, Part};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
+use mcrs_minecraft_text::{ItemHover, Text, parse_hyphenated_uuid};
 
 const UUID_INTS: usize = 4;
 const SOUND_ID: &str = "sound_id";
@@ -755,4 +753,83 @@ fn marks_rewrite(string: WireString<'_>) -> bool {
             value.strip_prefix(NAMESPACE.as_bytes()).unwrap_or(value) == SHOW_DIALOG.as_bytes()
         }
     }
+}
+
+const OBJECT: &str = "object";
+const TEXT: &str = "text";
+const SPRITE: &str = "sprite";
+const PLAYER: &str = "player";
+pub(crate) const OBJECT_KEYS: [&str; 3] = [OBJECT, SPRITE, PLAYER];
+const OTHER_CONTENTS: [&str; 6] = [TEXT, "translate", "score", "selector", "keybind", "nbt"];
+const OBJECT_FIELDS: [&str; 6] = [TYPE, OBJECT, SPRITE, "atlas", PLAYER, "hat"];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ObjectContent {
+    Keep,
+    Literal,
+}
+
+pub fn literal_object(text: &mut NbtCompound) -> bool {
+    let has = |key: &str| text.child_tags.iter().any(|(name, _)| name == key);
+    let object = match text.get_string(TYPE) {
+        Some(kind) => kind == OBJECT,
+        None => {
+            OBJECT_KEYS.iter().any(|key| has(key)) && !OTHER_CONTENTS.iter().any(|key| has(key))
+        }
+    };
+    if !object {
+        return false;
+    }
+    let label = match (text.get_string(SPRITE), text.get(PLAYER)) {
+        (Some(sprite), _) => String::from(sprite),
+        (None, Some(NbtTag::String(name))) => name.clone(),
+        (None, Some(NbtTag::Compound(profile))) => {
+            String::from(profile.get_string(NAME).unwrap_or_default())
+        }
+        _ => String::new(),
+    };
+    text.child_tags
+        .retain(|(name, _)| !OBJECT_FIELDS.contains(&name.as_str()));
+    text.put_string(TEXT, format!("[{label}]"));
+    true
+}
+
+pub struct Nested {
+    pub degraded: u64,
+    pub direct: Option<NbtTag>,
+}
+
+impl From<u64> for Nested {
+    fn from(degraded: u64) -> Self {
+        Self {
+            degraded,
+            direct: None,
+        }
+    }
+}
+
+impl Nested {
+    #[must_use]
+    pub fn sound(key: &mut String, degraded: u64) -> Self {
+        Self {
+            degraded,
+            direct: Some(direct_sound(core::mem::take(key))),
+        }
+    }
+}
+
+#[must_use]
+pub fn same_key(known: &str, key: &str) -> bool {
+    known.strip_prefix(NAMESPACE).unwrap_or(known) == key.strip_prefix(NAMESPACE).unwrap_or(key)
+}
+
+pub fn substitute_key(table: &[KeySubstitute], key: &mut String) {
+    if let Some(row) = KeySubstitute::rows(table, key).first() {
+        *key = row.substitute.to_string();
+    }
+}
+
+#[must_use]
+pub fn source_only_sound(sounds: &[&str], key: &str) -> bool {
+    sounds.binary_search(&key).is_ok()
 }

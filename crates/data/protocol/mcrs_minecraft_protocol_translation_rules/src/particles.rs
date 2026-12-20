@@ -1,7 +1,10 @@
+use crate::stack::Stacks;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_layout::{ParticleOptions, ParticleTable};
-use mcrs_minecraft_protocol_translation_core::{Editor, Edits, MALFORMED, Records, TranslateError};
-use mcrs_minecraft_protocol_translation_stack::Stacks;
+use mcrs_minecraft_protocol_translation_core::{
+    Editor, MALFORMED, Remap, TranslateError, sound_holder,
+};
+use mcrs_minecraft_protocol_translation_core::{Edits, Records};
 
 pub fn particle_options(
     stacks: &mut Stacks<'_>,
@@ -80,4 +83,18 @@ pub fn map_level_particles(
         }
         Ok(())
     })
+}
+
+pub fn map_sound(e: &mut Editor<'_, '_>, remap: &Remap) -> Result<(), TranslateError> {
+    let holder = e.read::<VarInt>()?;
+    if holder.value().0 == 0 {
+        let length = e.length()?;
+        e.bytes(*length.value())?;
+        if e.read::<u8>()?.value() != &0 {
+            e.bytes(4)?;
+        }
+        return Ok(());
+    }
+    let id = u32::try_from(holder.value().0.wrapping_sub(1)).map_err(|_| MALFORMED)?;
+    e.replace(&holder, &sound_holder(remap, id)?)
 }

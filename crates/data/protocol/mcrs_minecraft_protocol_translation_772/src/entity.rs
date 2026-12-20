@@ -14,8 +14,8 @@ use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as tar
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, NpcValue, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{entity_type, entity_value};
-use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::particle::particle;
 use crate::profile;

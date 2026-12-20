@@ -15,8 +15,8 @@ use crate::stack;
 use mcrs_minecraft_protocol_layout::PARTICLES_777;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776::particle_type as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777::particle_type as newer;
+use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::particle_options;
-use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 pub(crate) use older::WAX_ON;
 

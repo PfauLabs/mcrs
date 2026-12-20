@@ -7,9 +7,9 @@ use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 
-use crate::splice::Stacks;
-use crate::stack_rules::StackRules;
-use crate::stack_rules::TagForm;
+use crate::stack::StackRules;
+use crate::stack::Stacks;
+use crate::stack::TagForm;
 
 const OLDER_EMPTY: i32 = 0;
 const OLDER_ANY_FUEL: i32 = 1;

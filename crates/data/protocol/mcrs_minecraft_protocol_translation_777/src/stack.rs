@@ -30,16 +30,16 @@ use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Records;
 use mcrs_minecraft_protocol_translation_core::SessionState;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_stack::AdvancementPosition;
-use mcrs_minecraft_protocol_translation_stack::StackForm;
-use mcrs_minecraft_protocol_translation_stack::StackRules;
-use mcrs_minecraft_protocol_translation_stack::StackSplice;
-use mcrs_minecraft_protocol_translation_stack::Stacks;
-use mcrs_minecraft_protocol_translation_stack::TagForm;
-use mcrs_minecraft_protocol_translation_stack::slot_display;
-use mcrs_minecraft_protocol_translation_stack::splice_required;
-use mcrs_minecraft_protocol_translation_stack::splice_stack;
-use mcrs_minecraft_protocol_translation_stack::{item_packet, item_route};
+use mcrs_minecraft_protocol_translation_rules::AdvancementPosition;
+use mcrs_minecraft_protocol_translation_rules::StackForm;
+use mcrs_minecraft_protocol_translation_rules::StackRules;
+use mcrs_minecraft_protocol_translation_rules::StackSplice;
+use mcrs_minecraft_protocol_translation_rules::Stacks;
+use mcrs_minecraft_protocol_translation_rules::TagForm;
+use mcrs_minecraft_protocol_translation_rules::slot_display;
+use mcrs_minecraft_protocol_translation_rules::splice_required;
+use mcrs_minecraft_protocol_translation_rules::splice_stack;
+use mcrs_minecraft_protocol_translation_rules::{item_packet, item_route};
 
 use crate::configuration::HOVERS;
 

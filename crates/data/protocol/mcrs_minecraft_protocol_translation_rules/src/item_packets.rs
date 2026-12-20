@@ -14,9 +14,9 @@ use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::ids::v778::play_clientbound;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 
-use crate::splice::Stacks;
-use crate::stack_rules::AdvancementPosition;
-use crate::stack_rules::StackRules;
+use crate::stack::AdvancementPosition;
+use crate::stack::StackRules;
+use crate::stack::Stacks;
 
 const ADVANCEMENT_BACKGROUND: i32 = 1;
 const ADVANCEMENT_POSITION: usize = 8;

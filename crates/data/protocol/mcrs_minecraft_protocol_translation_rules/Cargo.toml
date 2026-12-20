@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_protocol_translation_rules"
-description = "The shared translation rules of Minecraft: Java Edition hops: award stats, block entities, block state rules, command trees, container click claims, entity data, hashed component claims, key substitutes, object text content, particles, saved entries, chunk sections, sound holders and tag joins"
+description = "The shared translation rules of Minecraft: Java Edition hops: award stats, block entities, block state rules, command trees, container click claims, entity data, hashed component claims, key substitutes, object text content, particles, saved entries, chunk sections, sound holders, tag joins and the item stack walks"
 version.workspace = true
 edition.workspace = true
 
@@ -12,11 +12,14 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_stack_wire.workspace = true
+mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_predicate_key.workspace = true
+mcrs_minecraft_recipe_key.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_layout.workspace = true
 mcrs_minecraft_protocol_translation_core.workspace = true
-mcrs_minecraft_protocol_translation_stack.workspace = true
 mcrs_minecraft_text.workspace = true

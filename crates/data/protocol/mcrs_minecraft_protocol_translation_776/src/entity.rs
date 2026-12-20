@@ -17,7 +17,7 @@ use crate::stack;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776::entity_type as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777::data_component_type::PROFILE;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777::entity_type as newer;
-use mcrs_minecraft_protocol_translation_stack::Stacks;
+use mcrs_minecraft_protocol_translation_rules::Stacks;
 
 const ENTITY_DATA_END: u8 = 0xFF;
 const DYE_COLOUR_SERIALIZER: i32 = 43;

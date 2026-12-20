@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_core::{
     SessionState, TranslateError,
 };
 
-use crate::key_substitute::Hovers;
+use crate::text::Hovers;
 
 const POSITION: usize = 24;
 const ENTITY_TYPE: &str = "minecraft:entity_type";

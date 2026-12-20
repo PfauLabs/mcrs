@@ -7,8 +7,8 @@ use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as tar
 use mcrs_minecraft_protocol_translation_core::{
     HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{entity_type, entity_value, map_particle};
-use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::body::HOVERS;
 use crate::stack;

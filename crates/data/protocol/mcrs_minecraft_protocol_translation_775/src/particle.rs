@@ -1,10 +1,10 @@
 use mcrs_minecraft_protocol_layout::{LEVEL_PARTICLES_HEAD_776, PARTICLES_776};
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Editor, Edits, Records, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
     map_level_particles, map_particle_with, particle_options,
 };
-use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::stack;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776::particle_type as newer;

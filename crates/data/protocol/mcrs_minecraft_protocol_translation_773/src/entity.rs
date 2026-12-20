@@ -9,10 +9,10 @@ use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as sou
 use mcrs_minecraft_protocol_translation_core::{
     Anger, Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
     add_entity, entity_type, entity_value, map_particle,
 };
-use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::saved::HOVERS;
 use crate::stack;
