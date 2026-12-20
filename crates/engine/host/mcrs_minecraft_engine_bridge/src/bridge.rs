@@ -2,7 +2,7 @@ use bevy_ecs::schedule::ScheduleLabel;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Add;
-use bevy_ecs::message::{Message, Messages};
+use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::Commands;
 use bevy_ecs::resource::Resource;
@@ -101,10 +101,6 @@ pub fn attach_outbound_queue(
 pub struct OutboundScratch {
     recipients: Vec<Entity>,
     buffer: PacketBuffer,
-}
-
-pub(crate) fn messages_pending<M: Message>(messages: Res<Messages<M>>) -> bool {
-    !messages.is_empty()
 }
 
 pub(crate) fn inbound_held(sessions: Query<&PendingInbound>) -> bool {

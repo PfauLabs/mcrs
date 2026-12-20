@@ -55,10 +55,6 @@ type Targets<'w, 's> = Query<
     ),
 >;
 
-pub(crate) fn has_health_requests(messages: Option<Res<Messages<HealthRequest>>>) -> bool {
-    messages.is_some_and(|messages| !messages.is_empty())
-}
-
 pub(crate) fn apply_health_requests(
     mut messages: ResMut<Messages<HealthRequest>>,
     mut run: Local<RequestRun<HealthRequest>>,

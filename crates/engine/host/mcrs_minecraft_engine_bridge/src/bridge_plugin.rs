@@ -9,6 +9,7 @@ use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_host::HostNoticeSystems;
 use mcrs_minecraft_engine_session::SessionPlacement;
 use mcrs_minecraft_engine_shared::{InboundPlayerPacket, OutboundPlayerAttached};
+use mcrs_minecraft_engine_tick::messages_pending;
 
 use crate::bridge;
 use crate::bridge_queue::OutboundQueue;
@@ -33,7 +34,7 @@ impl Plugin for BridgePlugin {
         app.add_systems(
             bridge::OutboundFlush,
             (
-                bridge::bridge_outbound.run_if(bridge::messages_pending::<OutboundPlayerPacket>),
+                bridge::bridge_outbound.run_if(messages_pending::<OutboundPlayerPacket>),
                 bridge::dispatch_encode
                     .run_if(any_match_filter::<(With<OutboundQueue>, With<ServerSideConnection>)>),
             )
@@ -51,10 +52,8 @@ impl Plugin for BridgePlugin {
         app.add_systems(
             Update,
             (
-                bridge::bridge_inbound_to_channel
-                    .run_if(bridge::messages_pending::<InboundPlayerPacket>),
-                bridge::bridge_player_attach
-                    .run_if(bridge::messages_pending::<OutboundPlayerAttached>),
+                bridge::bridge_inbound_to_channel.run_if(messages_pending::<InboundPlayerPacket>),
+                bridge::bridge_player_attach.run_if(messages_pending::<OutboundPlayerAttached>),
                 bridge::forward_pending_inbound.run_if(bridge::inbound_held),
                 online_count::send_online_count
                     .run_if(

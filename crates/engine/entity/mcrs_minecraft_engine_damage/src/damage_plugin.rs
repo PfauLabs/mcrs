@@ -9,7 +9,7 @@ use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, AttributeEdits};
 use mcrs_minecraft_engine_tick::{
-    CommandSettle, GameTickSystems, SettleSet, TickSet, tick_runs_normally,
+    CommandSettle, GameTickSystems, SettleSet, TickSet, messages_pending, tick_runs_normally,
 };
 use mcrs_minecraft_registries::CurrentRegistries;
 
@@ -24,9 +24,7 @@ use crate::apply_hits::{apply_command_hits, apply_hits};
 use crate::bake_damage_types::{ImmunityTable, bake_damage_types, bake_immunity};
 use crate::count_timers::{count_player_timers, count_timers, has_other_timers, has_player_timers};
 use crate::health::TimerWork;
-use crate::health_request::{
-    ClampCursor, apply_health_requests, clamp_health, has_health_requests,
-};
+use crate::health_request::{ClampCursor, apply_health_requests, clamp_health};
 use crate::pending_hits::{CommandHits, has_command_hits, has_pending_hits};
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -38,7 +36,7 @@ impl Plugin for HealthRequestPlugin {
         app.add_systems(
             Update,
             apply_health_requests
-                .run_if(has_health_requests)
+                .run_if(messages_pending::<HealthRequest>)
                 .in_set(DamageSet::FrameRequests),
         );
     }
@@ -120,7 +118,7 @@ impl Plugin for DamagePlugin {
                     .run_if(on_message::<AttributeChanged>)
                     .in_set(DamageSet::Clamp),
                 apply_health_requests
-                    .run_if(has_health_requests)
+                    .run_if(messages_pending::<HealthRequest>)
                     .in_set(DamageSet::PacketRequests),
                 apply_hits
                     .with_input(ApplyOrder::Queue)
@@ -137,7 +135,7 @@ impl Plugin for DamagePlugin {
                     .run_if(has_player_timers)
                     .in_set(DamageSet::PlayerCount),
                 apply_health_requests
-                    .run_if(has_health_requests)
+                    .run_if(messages_pending::<HealthRequest>)
                     .in_set(DamageSet::Requests),
             ),
         );

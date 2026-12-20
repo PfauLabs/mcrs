@@ -20,6 +20,7 @@ mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_move_report.workspace = true
 mcrs_minecraft_move_validate.workspace = true
 mcrs_minecraft_engine_packet_events.workspace = true
