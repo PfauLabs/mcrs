@@ -30,7 +30,7 @@ struct Leaves<'w, 'a, 'e, 's> {
     hovers: &'w Hovers,
     rules: &'w StackRules,
     stacks: Stacks<'s>,
-    degraded: u64,
+    degraded: &'w mut u64,
 }
 
 pub(crate) fn walk(
@@ -42,18 +42,20 @@ pub(crate) fn walk(
     editor: &mut Editor<'_, '_>,
 ) -> Result<u64, TranslateError> {
     let body = editor.rest();
-    let mut walker = Walker::new(
+    let mut degraded = 0u64;
+    Walker::new(
         layouts.stacks,
         Leaves {
             editor,
             hovers,
             rules,
             stacks,
-            degraded: 0,
+            degraded: &mut degraded,
         },
-    );
-    walker.body(layout, body).map_err(|Failed(error)| error)?;
-    Ok(walker.visitor().degraded)
+    )
+    .body(layout, body)
+    .map_err(|Failed(error)| error)?;
+    Ok(degraded)
 }
 
 fn remap(remaps: &Remaps, kind: IdKind) -> &Remap {
@@ -69,7 +71,7 @@ fn remap(remaps: &Remaps, kind: IdKind) -> &Remap {
     }
 }
 
-impl<'a> Leaves<'_, 'a, '_, '_> {
+impl Leaves<'_, '_, '_, '_> {
     fn holder(&mut self, kind: IdKind, input: &[u8]) -> Result<Visited, TranslateError> {
         let mut peek = input;
         if VarInt::decode(&mut peek).map_err(|_| MALFORMED)?.0 == 0 {
@@ -79,12 +81,11 @@ impl<'a> Leaves<'_, 'a, '_, '_> {
         let holder = e.read::<VarInt>()?;
         let id = u32::try_from(holder.value().0.wrapping_sub(1)).map_err(|_| MALFORMED)?;
         let remap = remap(self.stacks.remaps(), kind);
-        let mapped = match kind {
-            IdKind::SoundEvent => sound_holder(remap, id)?,
-            _ => {
-                let target = remap.wire(id)?;
-                SoundHolder::Id(target.checked_add(1).ok_or(TranslateError::Internal)?)
-            }
+        let mapped = if kind == IdKind::SoundEvent {
+            sound_holder(remap, id)?
+        } else {
+            let target = remap.wire(id)?;
+            SoundHolder::Id(target.checked_add(1).ok_or(TranslateError::Internal)?)
         };
         if mapped != SoundHolder::Id(holder.value().0) {
             e.replace(&holder, &mapped)?;
@@ -97,19 +98,19 @@ impl<'a> Visit<'a> for Leaves<'_, 'a, '_, '_> {
     type Error = Failed;
 
     fn leaf(&mut self, leaf: Leaf, input: &mut &'a [u8]) -> Result<Visited, Failed> {
-        self.editor.read_to(*input)?;
+        self.editor.read_to(input)?;
         let visited = match leaf {
             Leaf::Text(TextForm::Component) => {
                 let text = self.editor.read::<WireNbt>()?;
-                self.degraded += self.hovers.text(self.editor, &text)?;
+                *self.degraded += self.hovers.text(self.editor, &text)?;
                 Visited::Read
             }
             Leaf::Text(TextForm::Json) => {
-                self.degraded += self.hovers.json_text(self.editor)?;
+                *self.degraded += self.hovers.json_text(self.editor)?;
                 Visited::Read
             }
             Leaf::Text(TextForm::Dialog) => {
-                self.degraded += self.hovers.dialog_nbt(self.editor)?;
+                *self.degraded += self.hovers.dialog_nbt(self.editor)?;
                 Visited::Read
             }
             Leaf::Id(kind) => {
@@ -117,7 +118,7 @@ impl<'a> Visit<'a> for Leaves<'_, 'a, '_, '_> {
                 self.editor.map_var_int(remap)?;
                 Visited::Read
             }
-            Leaf::IdHolder(kind) => self.holder(kind, input)?,
+            Leaf::IdHolder(kind, _) => self.holder(kind, input)?,
             Leaf::Stack => {
                 (self.rules.stack)(&mut self.stacks, self.editor)?;
                 Visited::Read

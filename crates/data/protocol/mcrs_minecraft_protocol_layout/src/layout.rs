@@ -102,7 +102,7 @@ pub enum IdKind {
 pub enum Leaf {
     Text(TextForm),
     Id(IdKind),
-    IdHolder(IdKind),
+    IdHolder(IdKind, &'static Layout),
     Stack,
     Template,
     EntityData(EntityDataTable),
@@ -384,10 +384,6 @@ impl<'t, V> Walker<'t, V> {
         Self { stacks, visitor }
     }
 
-    pub fn visitor(&mut self) -> &mut V {
-        &mut self.visitor
-    }
-
     pub fn body<'a>(&mut self, layout: &Layout, mut input: &'a [u8]) -> Result<(), V::Error>
     where
         V: Visit<'a>,
@@ -400,18 +396,25 @@ impl<'t, V> Walker<'t, V> {
         }
     }
 
-    fn visit<'a>(
-        &mut self,
-        leaf: Leaf,
-        input: &mut &'a [u8],
-        read: impl FnOnce(&mut Self, &mut &'a [u8]) -> Result<(), V::Error>,
-    ) -> Result<(), V::Error>
+    fn visit<'a>(&mut self, leaf: Leaf, input: &mut &'a [u8]) -> Result<(), V::Error>
     where
         V: Visit<'a>,
     {
-        match self.visitor.leaf(leaf, input)? {
-            Visited::Read => Ok(()),
-            Visited::Skipped => read(self, input),
+        if self.visitor.leaf(leaf, input)? == Visited::Read {
+            return Ok(());
+        }
+        match leaf {
+            Leaf::Text(TextForm::Component | TextForm::Dialog) => self.walk(&Layout::Nbt, input),
+            Leaf::Text(TextForm::Json) => self.walk(&Layout::String(JSON_TEXT_LENGTH), input),
+            Leaf::Id(_) => Ok(var_int(input).map(drop)?),
+            Leaf::IdHolder(_, inline) => self.walk(&Layout::Holder(inline), input),
+            Leaf::Stack => self.stack(input),
+            Leaf::Template => self.template(input),
+            Leaf::EntityData(table) => {
+                let tag = var_int(input)?;
+                let value = table.value(tag).ok_or(LayoutError::BadTag(tag))?;
+                self.entity_data(value, input)
+            }
         }
     }
 
@@ -420,32 +423,12 @@ impl<'t, V> Walker<'t, V> {
         V: Visit<'a>,
     {
         match layout {
-            Layout::Text(form) => self.visit(Leaf::Text(*form), input, |walker, input| {
-                let raw = match form {
-                    TextForm::Component | TextForm::Dialog => Layout::Nbt,
-                    TextForm::Json => Layout::String(JSON_TEXT_LENGTH),
-                };
-                walker.walk(&raw, input)
-            }),
-            Layout::Id(kind) => self.visit(Leaf::Id(*kind), input, |_, input| {
-                Ok(var_int(input).map(drop)?)
-            }),
-            Layout::IdHolder(kind, inline) => {
-                self.visit(Leaf::IdHolder(*kind), input, |walker, input| {
-                    walker.walk(&Layout::Holder(inline), input)
-                })
-            }
-            Layout::Stack => self.visit(Leaf::Stack, input, |walker, input| walker.stack(input)),
-            Layout::Template => self.visit(Leaf::Template, input, |walker, input| {
-                walker.template(input)
-            }),
-            Layout::EntityData(table) => {
-                self.visit(Leaf::EntityData(*table), input, |walker, input| {
-                    let tag = var_int(input)?;
-                    let value = table.value(tag).ok_or(LayoutError::BadTag(tag))?;
-                    walker.entity_data(value, input)
-                })
-            }
+            Layout::Text(form) => self.visit(Leaf::Text(*form), input),
+            Layout::Id(kind) => self.visit(Leaf::Id(*kind), input),
+            Layout::IdHolder(kind, inline) => self.visit(Leaf::IdHolder(*kind, inline), input),
+            Layout::Stack => self.visit(Leaf::Stack, input),
+            Layout::Template => self.visit(Leaf::Template, input),
+            Layout::EntityData(table) => self.visit(Leaf::EntityData(*table), input),
             Layout::NbtOrEnd => match input.split_first() {
                 Some((0, rest)) => {
                     *input = rest;
