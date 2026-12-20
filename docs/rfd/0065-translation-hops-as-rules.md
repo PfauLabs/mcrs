@@ -10,6 +10,9 @@
   `mcrs_minecraft_protocol_layout`). Amendment 2 of this RFD (the hooks that hop 777 needs in
   step 4, and the command tree and the scratch buffers of step 4b). Amendment 3 of this RFD (the
   crate of the modifier arithmetic). Amendment 4 of this RFD (the generated tables of step 5).
+  Amendments 5 to 12 of this RFD (one engine crate, no runtime completeness gate, a hop as a
+  static table, the state of a hop, the scope of the engine, entity data, data versus rule, and
+  one description of a packet).
 
 This RFD moves the mechanisms that the translation hops share out of the hop crates into two
 engine crates. After the work, a hop crate holds only its rules, a thin dispatch and a table of
@@ -521,6 +524,167 @@ maintainer decided points 5 and 6 on 2026-12-20. This amendment records how step
 - **The option forms leave `layout_77N`.** Amendment 1, point 1, puts the wire facts of a version
   in the layout crate. The generated tables are in the layout crate, but the hand input is in
   the generator. The alternative costs a dependency or a copy of the ids. It stands.
+
+## Amendment 5
+
+The maintainer decided on 2026-12-20, after a review of the built code, that the two engine
+crates merge. This amendment replaces point 3 of the determination, section "The engine crates"
+(the stack crate, its table of modules and its directory), and the paragraph "Direction" of the
+rules crate.
+
+### Determination
+
+1. **One engine crate.** `mcrs_minecraft_protocol_translation_stack` merges into
+   `mcrs_minecraft_protocol_translation_rules`. The stack crate goes. No re-export of the old
+   path stays.
+2. **Modules.** The crate splits by what a walk reads: `stack`, `text`, `chunk`, `commands`,
+   `particles` and `entity_data`. A module `dispatch` holds the skeleton of Amendment 7. The
+   rules `src/` stays flat.
+3. **Graph.** The hops depend on the rules crate. The rules crate depends on the core, on
+   `mcrs_minecraft_protocol_layout` and on `mcrs_minecraft_item_shape`. No hop depends on
+   another hop.
+
+### Reason
+
+The cut rested on one import: the particle walk of the rules crate uses `Stacks`. No user takes
+one of the two crates without the other. RFD 2, "Independent capabilities, cohesive
+implementation", asks for one cohesive crate here. RFD 51 needs a reason for a cut, and the
+reason does not exist.
+
+## Amendment 6
+
+The maintainer decided on 2026-12-20 that a hop has one way to be "not ready". This amendment
+replaces each runtime gate of completeness: the function `complete()`, the constant
+`HOP_COMPLETE`, and `with_incomplete_routes` and `admit_incomplete`. It also replaces the server
+setting `incomplete_translation` that RFD 59, section "Features", states.
+
+### Determination
+
+1. **Removal.** The code removes `complete()`, `HOP_COMPLETE`, `with_incomplete_routes` and
+   `admit_incomplete`.
+2. **The feature is the gate.** A hop that is not finished is not in the default build. Its cargo
+   feature `oldest-77N` is off.
+3. **A default feature means complete.** A hop in a default feature has a rule for each packet
+   of its manifest.
+4. **The generator checks.** The generator checks completeness when it builds the tables. It
+   fails the generation when a hop in a default feature has a packet with no rule.
+
+### Reason
+
+RFD 2, "One way to do one thing". A feature and a runtime flag said the same fact in two places.
+
+## Amendment 7
+
+The maintainer decided on 2026-12-20 that a hop is data and the engine owns the skeleton. This
+amendment replaces section "The hook table" in the part that gives each hop its own dispatch, and
+the list in section "What stays in each hop". It also replaces the sentence of the introduction
+that a hop holds "a thin dispatch".
+
+### Determination
+
+1. **A hop is a static table.** A hop declares `static HOP: Hop<S>`, where `S` is the state type
+   of the hop (Amendment 8). The table holds:
+   - the profile of the hop;
+   - the session packets;
+   - the rows of text packets: `(phase, source id, target id, TextPacket)`;
+   - the stack specification: the down shapes, the up shapes, the defaults and the hooks;
+   - the subset lists that the specification chooses (Amendment 11);
+   - the hooks: `(phase, source packet id, fn)`, only for a packet whose layout or content
+     changes.
+2. **The engine owns the skeleton.** The rules crate holds `down`, `up`, `session_down`,
+   `login_down`, the item packets, the text rewrite, the registry data and the tags. A hop
+   writes none of these.
+3. **Fixed order for each packet.** The engine runs the hook of the hop for that
+   `(phase, id)`, if one exists. Then it runs the shared walks. A packet with no hook is only
+   renumbered by name through its `Plan`.
+4. **At most one hook for each `(phase, id)`.** A second row for the same key is an error when
+   the table is built.
+5. **Hooks are `fn` pointers.** The skeleton uses no trait and no `dyn`.
+
+## Amendment 8
+
+The maintainer decided on 2026-12-20 that the state of a hop belongs to the hop. This amendment
+replaces the rule that the hops share one `SessionState` for the facts that only one hop reads.
+
+### Determination
+
+1. **State leaves the core.** State that only one hop reads leaves `SessionState` of the core.
+   Examples are the NPCs, the player rotation, the anger, the world clock and the interact-at
+   fact, and the fields of hops 773, 776 and 777.
+2. **The hop declares `S`.** A hook is `fn(&mut Ctx<S>)`. `Ctx` lends the shared session and the
+   state of the hop.
+3. **The chain holds one field for each compiled hop.** `mcrs_minecraft_protocol_translation`
+   holds one state field for each hop that the build compiles. It dispatches on its enum `Hop`
+   with a `match`.
+4. **The core stays shared.** The core keeps only the facts that two or more hops read. It
+   names no hop.
+
+## Amendment 9
+
+The maintainer decided on 2026-12-20 how a reviewer decides where an item lives. This amendment
+adds a rule. It replaces no point.
+
+### Determination
+
+An item of the engine has two or more hops as users. An item with one hop as its user lives in
+that hop. A reviewer checks this for each item that a change adds to the engine, and for each
+item that a change leaves with one user.
+
+## Amendment 10
+
+The maintainer decided on 2026-12-20 that entity data has one representation. This amendment
+replaces point 5 of Amendment 1 and point 5 of Amendment 4 in the part that keeps two models, and
+it replaces the walk of 772 that reads the entity data by another path.
+
+### Determination
+
+1. **One table for each version.** The entity data of every version, 772 included, uses the
+   serializer table `EntityDataTable`.
+2. **No second list.** A `Layout` list of the entity data values does not exist beside the
+   table. `layout_772` also reads the table of its version.
+
+## Amendment 11
+
+The maintainer decided on 2026-12-20 which lists are generated and which are written by hand.
+This amendment replaces point 7 of Amendment 4 for the lists that it leaves in the hop.
+
+### Determination
+
+1. **Derived lists are generated.** A list that registries derive is generated. Examples are the
+   keys of a source-only registry and the entries that exist in one version only.
+2. **A chosen subset is a row of the hop table.** A subset that the specification chooses is a
+   row of the table of Amendment 7, in code next to the hooks. Examples are source-only
+   registries, tag registries and the entries with no counterpart.
+3. **The generator does not read the choice.** The generator emits no subset that a rule of a
+   specification selects.
+
+## Amendment 12
+
+The maintainer decided on 2026-12-20 that `mcrs_minecraft_protocol_layout` is the only
+description of a packet field, and that tests follow the code that they test. This amendment
+replaces the objection "Two lists of entity data in one crate" of Amendment 1 and the walks of
+the rules crate that read fields without the layout.
+
+### Determination
+
+1. **One description.** The layout crate is the only place that describes the fields of a
+   packet. The engine holds no second model of a packet.
+2. **The walker gets a visitor.** `Walker` calls a visitor at the leaves of the kinds Text,
+   Stack, Id and EntityData. `Layout` gets a distinct form `Layout::Text`.
+3. **The field walks use it.** The field walks of the engine go through the walker. They cover
+   the hover text of packets, the player info, the player chat, the command nodes and the entity
+   data values. They edit through the `Editor` of the core.
+4. **Versions 773 to 777 are differences from 778.** A table of one of these versions describes
+   only the packets that a hop edits, as a difference from the table of 778.
+5. **No hole on an edited packet.** An `Undescribed` field on a packet that a hop edits is
+   filled.
+6. **Tests follow the code.** An engine function has its test in the engine crate. A hop tests
+   its table rows and its hooks, in one table-driven test where the cases differ only in data.
+   No crate holds a shared test harness.
+
+### Reason
+
+RFD 2, "One model at the boundary". Two descriptions of one packet differ over time.
 
 ## References
 
