@@ -9,11 +9,11 @@ cargo run -p mcrs_minecraft_translation_generator
 
 The generator reads `assets/mcrs/protocol_translation` and `assets/minecraft/version.json`,
 and needs no network. It writes `assets/mcrs/protocol_translation/remap.bin`, the files
-`generated/tables.rs`, `generated/packet_ids.rs` and `generated/registry_ids.rs` of the crate
+`generated/tables.rs` and `generated/registry_ids.rs` of the crate
 `mcrs_minecraft_protocol_translation_core`, and the file `generated/tables.rs` of each hop crate
 `mcrs_minecraft_protocol_translation_77N`. `registry_ids.rs` holds the named registry ids of each
 version once. The `tables.rs` of a hop also holds `ITEM_PACKETS`, the ids of the packets that
-carry item stacks, and each source-only list that is exactly a difference of registries. It also writes `generated/option_forms.rs` of the crate `mcrs_minecraft_particle` and
+carry item stacks, and each source-only list that is exactly a difference of registries. It writes `generated/packet_ids.rs` of the crates `mcrs_minecraft_protocol_clientbound` and `mcrs_minecraft_protocol_serverbound`: the id constants and the name tables of each version, one direction in each crate. It also writes `generated/option_forms.rs` of the crate `mcrs_minecraft_particle` and
 `generated/command_arguments.rs` of the crate `mcrs_minecraft_command_tree`: the option form of
 each particle type and the property form of each command argument type, keyed by the ids of each
 version. The particle forms come from `data/option_forms.json` of the particle crate, keyed by

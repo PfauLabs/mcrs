@@ -4,8 +4,8 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::level_event;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::Frame;
-use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, Edits, HopContext, MALFORMED, Records, Registry, Remap, Remaps, SessionState,
     TranslateError,

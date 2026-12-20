@@ -11,16 +11,18 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 
-use crate::data::ids::v778::{
-    configuration_clientbound, configuration_serverbound, login_clientbound, login_serverbound,
-    play_clientbound, play_serverbound,
-};
 use crate::editor::Edits;
 use crate::facts::{ReaderFacts, Tracked, WriterFacts};
 use crate::plan::Plan;
 use crate::remap::Remaps;
 use crate::schema::Schema;
 use crate::translate_error::{MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778::{
+    configuration_clientbound, login_clientbound, play_clientbound,
+};
+use mcrs_minecraft_protocol_serverbound::packet_ids::v778::{
+    configuration_serverbound, login_serverbound, play_serverbound,
+};
 
 const DEFAULT_ENTITY_CAP: usize = 4096;
 

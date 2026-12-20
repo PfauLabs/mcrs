@@ -7,8 +7,9 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_v773;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
 use mcrs_minecraft_protocol_translation::Hop;
-use mcrs_minecraft_protocol_translation_core::ids::{v773, v774};
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
@@ -126,12 +127,12 @@ fn a_1_21_10_configuration_loses_the_source_only_registries_and_takes_the_held_o
     let mut written = Vec::new();
     for (id, body) in newer_configuration() {
         let got = session.down(Phase::Configuration, id, &body);
-        if id == v774::configuration_clientbound::REGISTRY_DATA {
+        if id == clientbound_v774::configuration_clientbound::REGISTRY_DATA {
             held.push(decoded(&body).registry);
             assert_eq!(got, [], "a registry data packet waits for the tags");
         }
         for (id, body) in got {
-            if id == v773::configuration_clientbound::REGISTRY_DATA {
+            if id == clientbound_v773::configuration_clientbound::REGISTRY_DATA {
                 written.push(decoded(&body).registry);
             }
         }
@@ -161,7 +162,7 @@ fn released(session: &mut Session, sent: &[Vec<u8>], last: (i32, Vec<u8>)) -> Pa
     for body in sent {
         let got = session.down(
             Phase::Configuration,
-            v774::configuration_clientbound::REGISTRY_DATA,
+            clientbound_v774::configuration_clientbound::REGISTRY_DATA,
             body,
         );
         assert_eq!(got, []);
@@ -171,7 +172,7 @@ fn released(session: &mut Session, sent: &[Vec<u8>], last: (i32, Vec<u8>)) -> Pa
 
 fn finish() -> (i32, Vec<u8>) {
     (
-        v774::configuration_clientbound::FINISH_CONFIGURATION,
+        clientbound_v774::configuration_clientbound::FINISH_CONFIGURATION,
         Vec::new(),
     )
 }
@@ -179,7 +180,7 @@ fn finish() -> (i32, Vec<u8>) {
 fn bodies(packets: &Packets, registry: &str) -> Vec<NbtTag> {
     packets
         .iter()
-        .filter(|(id, _)| *id == v773::configuration_clientbound::REGISTRY_DATA)
+        .filter(|(id, _)| *id == clientbound_v773::configuration_clientbound::REGISTRY_DATA)
         .map(|(_, body)| decoded(body))
         .filter(|packet| packet.registry == registry)
         .flat_map(|packet| packet.entries)
@@ -221,7 +222,7 @@ fn a_dimension_type_takes_the_1_21_10_fields() {
         );
         assert_eq!(
             got.last().map(|packet| packet.0),
-            Some(v773::configuration_clientbound::FINISH_CONFIGURATION),
+            Some(clientbound_v773::configuration_clientbound::FINISH_CONFIGURATION),
             "{name}"
         );
         assert_eq!(
@@ -272,7 +273,7 @@ fn a_biome_takes_its_effects_from_the_attributes() {
             ),
         ],
         (
-            v774::configuration_clientbound::UPDATE_TAGS,
+            clientbound_v774::configuration_clientbound::UPDATE_TAGS,
             biome_update(BIOME, &[("minecraft:is_end", &[1])]),
         ),
     );
@@ -424,7 +425,7 @@ fn tr773_cfg_009_an_entry_that_cannot_be_read_closes_the_session() {
         let mut session = Session::new();
         let held = session.down(
             Phase::Configuration,
-            v774::configuration_clientbound::REGISTRY_DATA,
+            clientbound_v774::configuration_clientbound::REGISTRY_DATA,
             &registry_data(registry, &[(key, body)]),
         );
         assert_eq!(held, [], "{name}");
@@ -472,16 +473,19 @@ fn the_tags_gain_the_two_biome_tags_in_both_states() {
             ],
         )],
         (
-            v774::configuration_clientbound::UPDATE_TAGS,
+            clientbound_v774::configuration_clientbound::UPDATE_TAGS,
             biome_update(BIOME, &[("minecraft:is_overworld", &[0, 1, 2])]),
         ),
     );
     let (id, body) = got.last().unwrap();
-    assert_eq!(*id, v773::configuration_clientbound::UPDATE_TAGS);
+    assert_eq!(
+        *id,
+        clientbound_v773::configuration_clientbound::UPDATE_TAGS
+    );
     let play = session
         .down(
             Phase::Game,
-            v774::play_clientbound::UPDATE_TAGS,
+            clientbound_v774::play_clientbound::UPDATE_TAGS,
             &biome_update(BIOME, &[]),
         )
         .pop()
@@ -501,7 +505,7 @@ fn the_tags_gain_the_two_biome_tags_in_both_states() {
     let mut session = Session::new();
     let dropped = session.down(
         Phase::Game,
-        v774::play_clientbound::UPDATE_TAGS,
+        clientbound_v774::play_clientbound::UPDATE_TAGS,
         &biome_update(SOURCE_ONLY_REGISTRIES[1], &[("minecraft:a", &[0])]),
     );
     let (_, body) = dropped.last().unwrap();

@@ -12,8 +12,11 @@ use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_layout::{FlagWidth, LAYOUTS_778, Layout, Walker, When};
-use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
+use mcrs_minecraft_protocol_serverbound::packet_ids::v775 as serverbound_v775;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
@@ -152,14 +155,14 @@ struct Carrier {
 
 const CURSOR: Carrier = Carrier {
     entry: down,
-    id: v776::play_clientbound::SET_CURSOR_ITEM,
+    id: clientbound_v776::play_clientbound::SET_CURSOR_ITEM,
     head: &[],
     counter: |counters| counters.degraded,
 };
 
 const CREATIVE_SLOT: Carrier = Carrier {
     entry: up,
-    id: v775::play_serverbound::SET_CREATIVE_MODE_SLOT,
+    id: serverbound_v775::play_serverbound::SET_CREATIVE_MODE_SLOT,
     head: &[0, 0],
     counter: |counters| counters.pruned,
 };
@@ -170,7 +173,7 @@ fn run(
     input: &[u8],
 ) -> (Result<Vec<u8>, TranslateError>, u64) {
     let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
-    let creative = carrier.id == v775::play_serverbound::SET_CREATIVE_MODE_SLOT;
+    let creative = carrier.id == serverbound_v775::play_serverbound::SET_CREATIVE_MODE_SLOT;
     let body = [carrier.head, input].concat();
     let body = if creative {
         lengthed(&SHAPES_775, &body)
@@ -683,7 +686,8 @@ fn configured() -> (HopContext, SessionState, i32) {
             .iter()
             .map(|(id, body)| (*id, body.as_slice()))
         {
-            if phase != Phase::Configuration || id != v775::configuration_clientbound::REGISTRY_DATA
+            if phase != Phase::Configuration
+                || id != clientbound_v775::configuration_clientbound::REGISTRY_DATA
             {
                 continue;
             }
@@ -723,10 +727,13 @@ fn a_bounce_disc_names_the_bounce_song_by_its_place_in_the_sent_registry() {
             &hop,
             &mut state,
             Phase::Game,
-            v776::play_clientbound::CONTAINER_SET_SLOT,
+            clientbound_v776::play_clientbound::CONTAINER_SET_SLOT,
             &source
         ),
-        vec![(v775::play_clientbound::CONTAINER_SET_SLOT, expected)]
+        vec![(
+            clientbound_v775::play_clientbound::CONTAINER_SET_SLOT,
+            expected
+        )]
     );
 
     let playable = [(older_id(DataComponentType::JukeboxPlayable), var(song + 1))];
@@ -766,11 +773,11 @@ fn a_bounce_disc_names_the_bounce_song_by_its_place_in_the_sent_registry() {
                 &hop,
                 &mut state,
                 Phase::Game,
-                v776::play_clientbound::CONTAINER_SET_SLOT,
+                clientbound_v776::play_clientbound::CONTAINER_SET_SLOT,
                 &holder(776, source_kind, source)
             ),
             vec![(
-                v775::play_clientbound::CONTAINER_SET_SLOT,
+                clientbound_v775::play_clientbound::CONTAINER_SET_SLOT,
                 holder(775, target_kind, expected)
             )],
             "{target_kind}"
@@ -796,11 +803,11 @@ fn a_stack_in_an_entry_of_a_trade_cost_gets_its_default_patch_and_the_cost_gets_
             &hop,
             &mut state,
             Phase::Game,
-            v776::play_clientbound::MERCHANT_OFFERS,
+            clientbound_v776::play_clientbound::MERCHANT_OFFERS,
             &cost(776, newer_id(DataComponentType::BundleContents), disc, &[])
         ),
         vec![(
-            v775::play_clientbound::MERCHANT_OFFERS,
+            clientbound_v775::play_clientbound::MERCHANT_OFFERS,
             cost(
                 775,
                 older_id(DataComponentType::BundleContents),
@@ -822,17 +829,26 @@ fn the_trade_list_of_a_26_2_session_takes_the_bytes_of_the_26_1_session() {
             .unwrap()
             .1
     };
-    let source = find("776-items.cap", v776::play_clientbound::MERCHANT_OFFERS);
-    let expected = find("775-items.cap", v775::play_clientbound::MERCHANT_OFFERS);
+    let source = find(
+        "776-items.cap",
+        clientbound_v776::play_clientbound::MERCHANT_OFFERS,
+    );
+    let expected = find(
+        "775-items.cap",
+        clientbound_v775::play_clientbound::MERCHANT_OFFERS,
+    );
     assert_eq!(
         translate(
             &hop,
             &mut state,
             Phase::Game,
-            v776::play_clientbound::MERCHANT_OFFERS,
+            clientbound_v776::play_clientbound::MERCHANT_OFFERS,
             &source
         ),
-        vec![(v775::play_clientbound::MERCHANT_OFFERS, expected)]
+        vec![(
+            clientbound_v775::play_clientbound::MERCHANT_OFFERS,
+            expected
+        )]
     );
 }
 
@@ -878,10 +894,13 @@ fn a_26_2_only_entry_of_a_trade_cost_is_removed_and_counted() {
             &hop,
             &mut state,
             Phase::Game,
-            v776::play_clientbound::MERCHANT_OFFERS,
+            clientbound_v776::play_clientbound::MERCHANT_OFFERS,
             &source
         ),
-        vec![(v775::play_clientbound::MERCHANT_OFFERS, expected)]
+        vec![(
+            clientbound_v775::play_clientbound::MERCHANT_OFFERS,
+            expected
+        )]
     );
     assert_eq!(state.counters.degraded, 1);
 }
@@ -900,7 +919,7 @@ fn a_creative_slot_carries_its_stack_up() {
     };
     let mut buf = Vec::new();
     let frame = Frame {
-        id: v775::play_serverbound::SET_CREATIVE_MODE_SLOT,
+        id: serverbound_v775::play_serverbound::SET_CREATIVE_MODE_SLOT,
         body: &body(775),
     };
     let translated = up(
@@ -914,7 +933,10 @@ fn a_creative_slot_carries_its_stack_up() {
     assert!(matches!(translated, Translated::Written));
     assert_eq!(
         packets(&buf),
-        vec![(v776::play_serverbound::SET_CREATIVE_MODE_SLOT, body(776))]
+        vec![(
+            serverbound_v776::play_serverbound::SET_CREATIVE_MODE_SLOT,
+            body(776)
+        )]
     );
 }
 

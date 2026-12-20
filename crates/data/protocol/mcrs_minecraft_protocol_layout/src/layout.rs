@@ -8,6 +8,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt;
+use mcrs_minecraft_protocol::table::PacketNames;
 
 use mcrs_minecraft_protocol_field::EntityDataTable;
 use mcrs_minecraft_protocol_field::EntityDataValue;
@@ -244,16 +245,10 @@ pub struct PacketTable {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct PacketNames {
-    pub key: &'static str,
-    pub names: &'static [&'static str],
-}
-
-#[derive(Clone, Copy, Debug)]
 pub struct Layouts {
     pub protocol: i32,
     pub base: Option<&'static Layouts>,
-    pub names: &'static [PacketNames],
+    pub names: [&'static [PacketNames]; 2],
     pub stacks: ShapeTable<'static>,
     pub tables: &'static [PacketTable],
     pub particles: Option<&'static OptionsTable>,
@@ -272,6 +267,7 @@ impl Layouts {
         let name = self
             .names
             .iter()
+            .flat_map(|names| names.iter())
             .find(|names| names.key == table)?
             .names
             .get(index)?;

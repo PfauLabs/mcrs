@@ -1,8 +1,8 @@
+use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as source;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v773::play_serverbound as older;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v774::play_serverbound as newer;
 use mcrs_minecraft_protocol_translation_core::Phase;
-use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::ids::v773::play_serverbound as older;
-use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
-use mcrs_minecraft_protocol_translation_core::ids::v774::play_serverbound as newer;
 use mcrs_minecraft_snbt::parse_tag;
 
 use crate::harness::{Session, counted, encoded, id, var_int};

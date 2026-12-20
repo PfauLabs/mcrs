@@ -5,13 +5,13 @@ use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol::wire::MAX_NESTING;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Plans;
 use mcrs_minecraft_protocol_translation_core::Records;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::ids::v778::play_clientbound;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 
 use crate::stack::AdvancementPosition;

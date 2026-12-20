@@ -3,8 +3,9 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt, VarLong};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_translation_776::State;
-use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, SessionState, Settings,
 };
@@ -88,7 +89,7 @@ fn spawn_info_game_modes_become_bytes() {
     for (mode, previous, want_mode, want_previous) in table {
         let tail = vec![9, 9];
         let login = [login_head.clone(), spawn_info(mode, previous), tail.clone()].concat();
-        let (records, _) = run(v777::play_clientbound::LOGIN, &login);
+        let (records, _) = run(clientbound_v777::play_clientbound::LOGIN, &login);
         let expected = [
             login_head.clone(),
             [
@@ -101,10 +102,13 @@ fn spawn_info_game_modes_become_bytes() {
             tail.clone(),
         ]
         .concat();
-        assert_eq!(records, vec![(v776::play_clientbound::LOGIN, expected)]);
+        assert_eq!(
+            records,
+            vec![(clientbound_v776::play_clientbound::LOGIN, expected)]
+        );
 
         let respawn = [spawn_info(mode, previous), tail.clone()].concat();
-        let (records, _) = run(v777::play_clientbound::RESPAWN, &respawn);
+        let (records, _) = run(clientbound_v777::play_clientbound::RESPAWN, &respawn);
         let expected = [
             var_int(0),
             string("minecraft:overworld"),
@@ -113,14 +117,17 @@ fn spawn_info_game_modes_become_bytes() {
             tail,
         ]
         .concat();
-        assert_eq!(records, vec![(v776::play_clientbound::RESPAWN, expected)]);
+        assert_eq!(
+            records,
+            vec![(clientbound_v776::play_clientbound::RESPAWN, expected)]
+        );
     }
 }
 
 #[test]
 fn swing_and_animate_map_their_actions() {
-    let swing = v777::play_clientbound::SWING_ANIMATION;
-    let animate = v777::play_clientbound::ANIMATE;
+    let swing = clientbound_v777::play_clientbound::SWING_ANIMATION;
+    let animate = clientbound_v777::play_clientbound::ANIMATE;
     let table = [
         (swing, vec![5, 0], Some(vec![5, 0])),
         (swing, vec![5, 1], Some(vec![5, 3])),
@@ -133,7 +140,10 @@ fn swing_and_animate_map_their_actions() {
     for (packet, body, want) in table {
         let (records, dropped) = run(packet, &body);
         if let Some(body) = want {
-            assert_eq!(records, vec![(v776::play_clientbound::ANIMATE, body)]);
+            assert_eq!(
+                records,
+                vec![(clientbound_v776::play_clientbound::ANIMATE, body)]
+            );
             assert_eq!(dropped.dropped, 0);
         } else {
             assert!(records.is_empty());
@@ -163,11 +173,11 @@ fn a_partial_filter_mask_changes_from_bytes_to_longs() {
     ];
     for (mask, longs) in table {
         let body = [signed.clone(), mask, names.clone()].concat();
-        let (records, _) = run(v777::play_clientbound::PLAYER_CHAT, &body);
+        let (records, _) = run(clientbound_v777::play_clientbound::PLAYER_CHAT, &body);
         let expected = [signed.clone(), longs, names.clone()].concat();
         assert_eq!(
             records,
-            vec![(v776::play_clientbound::PLAYER_CHAT, expected)]
+            vec![(clientbound_v776::play_clientbound::PLAYER_CHAT, expected)]
         );
     }
 }
@@ -190,18 +200,21 @@ fn relative_moves_split_when_the_sum_leaves_a_short() {
         vec![10, 20],
     ]
     .concat();
-    let (records, _) = run(v777::play_clientbound::MOVE_ENTITY_POS_ROT, &body);
+    let (records, _) = run(
+        clientbound_v777::play_clientbound::MOVE_ENTITY_POS_ROT,
+        &body,
+    );
     let shorts =
         |delta: [i16; 3]| -> Vec<u8> { delta.iter().flat_map(|axis| axis.to_be_bytes()).collect() };
     assert_eq!(
         records,
         vec![
             (
-                v776::play_clientbound::MOVE_ENTITY_POS,
+                clientbound_v776::play_clientbound::MOVE_ENTITY_POS,
                 [entity.clone(), shorts([20000, 0, -5]), vec![0]].concat()
             ),
             (
-                v776::play_clientbound::MOVE_ENTITY_POS_ROT,
+                clientbound_v776::play_clientbound::MOVE_ENTITY_POS_ROT,
                 [entity, shorts([20000, 1, -5]), vec![10, 20, 1]].concat()
             ),
         ]
@@ -223,7 +236,7 @@ fn a_cushion_spawns_an_interaction_with_its_size() {
         vec![],
     ]
     .concat();
-    let (records, _) = run(v777::play_clientbound::ADD_ENTITY, &body);
+    let (records, _) = run(clientbound_v777::play_clientbound::ADD_ENTITY, &body);
     let expected_data = [
         var_int(4),
         vec![8, 3],
@@ -234,7 +247,7 @@ fn a_cushion_spawns_an_interaction_with_its_size() {
     ]
     .concat();
     assert_eq!(records.len(), 2);
-    assert_eq!(records[0].0, v776::play_clientbound::ADD_ENTITY);
+    assert_eq!(records[0].0, clientbound_v776::play_clientbound::ADD_ENTITY);
     assert_eq!(
         records[0].1,
         [
@@ -250,7 +263,10 @@ fn a_cushion_spawns_an_interaction_with_its_size() {
     );
     assert_eq!(
         records[1],
-        (v776::play_clientbound::SET_ENTITY_DATA, expected_data)
+        (
+            clientbound_v776::play_clientbound::SET_ENTITY_DATA,
+            expected_data
+        )
     );
 }
 
@@ -278,11 +294,11 @@ fn entity_data_drops_the_dye_colour_value_and_keeps_a_profile() {
         ),
     ];
     for (body, want) in table {
-        let (records, dropped) = run(v777::play_clientbound::SET_ENTITY_DATA, &body);
+        let (records, dropped) = run(clientbound_v777::play_clientbound::SET_ENTITY_DATA, &body);
         if let Some(body) = want {
             assert_eq!(
                 records,
-                vec![(v776::play_clientbound::SET_ENTITY_DATA, body)]
+                vec![(clientbound_v776::play_clientbound::SET_ENTITY_DATA, body)]
             );
             assert_eq!(dropped.dropped, 0);
         } else {
@@ -298,14 +314,23 @@ fn level_events_without_a_counterpart_are_dropped() {
         [code.to_be_bytes().to_vec(), vec![0; 8], vec![0; 4], vec![0]].concat()
     };
     for code in [1053, 1054, 2014, 2020] {
-        let (records, dropped) = run(v777::play_clientbound::LEVEL_EVENT, &event(code));
+        let (records, dropped) = run(
+            clientbound_v777::play_clientbound::LEVEL_EVENT,
+            &event(code),
+        );
         assert!(records.is_empty());
         assert_eq!(dropped.dropped, 1);
     }
-    let (records, dropped) = run(v777::play_clientbound::LEVEL_EVENT, &event(3003));
+    let (records, dropped) = run(
+        clientbound_v777::play_clientbound::LEVEL_EVENT,
+        &event(3003),
+    );
     assert_eq!(dropped.dropped, 0);
     assert_eq!(records.len(), 1);
-    assert_eq!(records[0].0, v776::play_clientbound::LEVEL_PARTICLES);
+    assert_eq!(
+        records[0].0,
+        clientbound_v776::play_clientbound::LEVEL_PARTICLES
+    );
 }
 
 #[test]
@@ -328,7 +353,7 @@ fn particles_of_count_zero_carry_the_velocity_in_the_distances() {
         var_int(0),
     ]
     .concat();
-    let (records, _) = run(v777::play_clientbound::LEVEL_PARTICLES, &body);
+    let (records, _) = run(clientbound_v777::play_clientbound::LEVEL_PARTICLES, &body);
     let expected = [
         vec![0, 0],
         vec![0; 24],
@@ -340,7 +365,10 @@ fn particles_of_count_zero_carry_the_velocity_in_the_distances() {
     .concat();
     assert_eq!(
         records,
-        vec![(v776::play_clientbound::LEVEL_PARTICLES, expected)]
+        vec![(
+            clientbound_v776::play_clientbound::LEVEL_PARTICLES,
+            expected
+        )]
     );
 }
 
@@ -378,7 +406,7 @@ fn an_explosion_that_plays_no_sound_uses_the_empty_sound() {
             vec![flag],
         ]
         .concat();
-        let (records, _) = run(v777::play_clientbound::EXPLODE, &body);
+        let (records, _) = run(clientbound_v777::play_clientbound::EXPLODE, &body);
         let expected = [
             head.clone(),
             var_int(smoke_776),
@@ -386,7 +414,10 @@ fn an_explosion_that_plays_no_sound_uses_the_empty_sound() {
             var_int(0),
         ]
         .concat();
-        assert_eq!(records, vec![(v776::play_clientbound::EXPLODE, expected)]);
+        assert_eq!(
+            records,
+            vec![(clientbound_v776::play_clientbound::EXPLODE, expected)]
+        );
     }
 }
 
@@ -439,7 +470,7 @@ fn the_argument_of_a_command_node_is_translated() {
         var_int(0),
     ]
     .concat();
-    let (records, _) = run(v777::play_clientbound::COMMANDS, &body);
+    let (records, _) = run(clientbound_v777::play_clientbound::COMMANDS, &body);
     let expected = [
         var_int(2),
         node(2, [var_int(5), var_int(0)].concat()),
@@ -450,7 +481,10 @@ fn the_argument_of_a_command_node_is_translated() {
         var_int(0),
     ]
     .concat();
-    assert_eq!(records, vec![(v776::play_clientbound::COMMANDS, expected)]);
+    assert_eq!(
+        records,
+        vec![(clientbound_v776::play_clientbound::COMMANDS, expected)]
+    );
 }
 
 #[test]
@@ -463,7 +497,7 @@ fn a_poplar_particle_becomes_tinted_leaves_with_its_colour() {
     ];
     for (key, colour) in table {
         let (records, _) = run(
-            v777::play_clientbound::LEVEL_PARTICLES,
+            clientbound_v777::play_clientbound::LEVEL_PARTICLES,
             &particle_body(key, 0, 0),
         );
         let expected_tail = [var_int(tinted), colour.to_be_bytes().to_vec()].concat();
@@ -474,7 +508,7 @@ fn a_poplar_particle_becomes_tinted_leaves_with_its_colour() {
 #[test]
 fn a_random_mode_burst_stops_at_the_limit_and_counts_the_rest() {
     let (records, dropped) = run(
-        v777::play_clientbound::LEVEL_PARTICLES,
+        clientbound_v777::play_clientbound::LEVEL_PARTICLES,
         &particle_body("minecraft:end_rod", 70, 1),
     );
     assert_eq!(records.len(), 64);
@@ -524,7 +558,7 @@ fn an_item_in_entity_data_particles_and_advancements_maps_to_26_2() {
         vec![0xFF],
     ]
     .concat();
-    let (records, dropped) = run(v777::play_clientbound::SET_ENTITY_DATA, &body);
+    let (records, dropped) = run(clientbound_v777::play_clientbound::SET_ENTITY_DATA, &body);
     let want = [
         var_int(4),
         vec![0],
@@ -538,7 +572,7 @@ fn an_item_in_entity_data_particles_and_advancements_maps_to_26_2() {
     .concat();
     assert_eq!(
         records,
-        vec![(v776::play_clientbound::SET_ENTITY_DATA, want)]
+        vec![(clientbound_v776::play_clientbound::SET_ENTITY_DATA, want)]
     );
     assert_eq!(dropped.dropped, 0);
 
@@ -568,7 +602,10 @@ fn an_item_in_entity_data_particles_and_advancements_maps_to_26_2() {
     };
     let position = [1.5f32.to_be_bytes(), 2.5f32.to_be_bytes()].concat();
     let source = [advancement(apple_new, &position, &[]), vec![0, 0, 0]].concat();
-    let (records, dropped) = run(v777::play_clientbound::UPDATE_ADVANCEMENTS, &source);
+    let (records, dropped) = run(
+        clientbound_v777::play_clientbound::UPDATE_ADVANCEMENTS,
+        &source,
+    );
     let want = [
         vec![0],
         var_int(1),
@@ -592,7 +629,10 @@ fn an_item_in_entity_data_particles_and_advancements_maps_to_26_2() {
     .concat();
     assert_eq!(
         records,
-        vec![(v776::play_clientbound::UPDATE_ADVANCEMENTS, want)]
+        vec![(
+            clientbound_v776::play_clientbound::UPDATE_ADVANCEMENTS,
+            want
+        )]
     );
     assert_eq!(dropped.dropped, 0);
 }
@@ -615,7 +655,10 @@ fn a_tag_display_with_a_list_of_items_becomes_a_composite() {
         var_int(display("empty")),
     ]
     .concat();
-    let (records, dropped) = run(v777::play_clientbound::PLACE_GHOST_RECIPE, &body);
+    let (records, dropped) = run(
+        clientbound_v777::play_clientbound::PLACE_GHOST_RECIPE,
+        &body,
+    );
     let want = [
         var_int(9),
         var_int(stonecutter),
@@ -632,7 +675,7 @@ fn a_tag_display_with_a_list_of_items_becomes_a_composite() {
     .concat();
     assert_eq!(
         records,
-        vec![(v776::play_clientbound::PLACE_GHOST_RECIPE, want)]
+        vec![(clientbound_v776::play_clientbound::PLACE_GHOST_RECIPE, want)]
     );
     assert_eq!(dropped.dropped, 0);
 }
@@ -669,7 +712,7 @@ fn statistics_that_map_to_one_entry_are_summed() {
         var_int(1),
     ]
     .concat();
-    let (records, dropped) = run(v777::play_clientbound::AWARD_STATS, &body);
+    let (records, dropped) = run(clientbound_v777::play_clientbound::AWARD_STATS, &body);
     let want = [
         var_int(3),
         var_int(stat("crafted")),
@@ -683,7 +726,10 @@ fn statistics_that_map_to_one_entry_are_summed() {
         var_int(1),
     ]
     .concat();
-    assert_eq!(records, vec![(v776::play_clientbound::AWARD_STATS, want)]);
+    assert_eq!(
+        records,
+        vec![(clientbound_v776::play_clientbound::AWARD_STATS, want)]
+    );
     assert_eq!(dropped.dropped, 0);
 }
 
@@ -770,10 +816,13 @@ fn a_trade_cost_maps_each_required_component_like_an_added_value() {
             .concat()
         };
         let body = packet(777, &entries);
-        let (records, dropped) = run(v777::play_clientbound::MERCHANT_OFFERS, &body);
+        let (records, dropped) = run(clientbound_v777::play_clientbound::MERCHANT_OFFERS, &body);
         assert_eq!(
             records,
-            vec![(v776::play_clientbound::MERCHANT_OFFERS, packet(776, &want))]
+            vec![(
+                clientbound_v776::play_clientbound::MERCHANT_OFFERS,
+                packet(776, &want)
+            )]
         );
         assert_eq!(dropped.degraded, 2 * cut);
     }
@@ -804,10 +853,13 @@ fn a_map_decoration_keeps_its_rotation_and_its_optional_name() {
         ]
         .concat()
     };
-    let (records, dropped) = run(v777::play_clientbound::MAP_ITEM_DATA, &body(777));
+    let (records, dropped) = run(
+        clientbound_v777::play_clientbound::MAP_ITEM_DATA,
+        &body(777),
+    );
     assert_eq!(
         records,
-        vec![(v776::play_clientbound::MAP_ITEM_DATA, body(776))]
+        vec![(clientbound_v776::play_clientbound::MAP_ITEM_DATA, body(776))]
     );
     assert_eq!(dropped.dropped, 0);
 }
@@ -857,10 +909,13 @@ fn a_slot_display_with_a_component_maps_the_type_by_key() {
             var_int(display("empty")),
         ]
         .concat();
-        let (records, dropped) = run(v777::play_clientbound::PLACE_GHOST_RECIPE, &body);
+        let (records, dropped) = run(
+            clientbound_v777::play_clientbound::PLACE_GHOST_RECIPE,
+            &body,
+        );
         assert_eq!(
             records,
-            vec![(v776::play_clientbound::PLACE_GHOST_RECIPE, want)]
+            vec![(clientbound_v776::play_clientbound::PLACE_GHOST_RECIPE, want)]
         );
         assert_eq!(dropped.degraded, cut);
     }
@@ -895,13 +950,13 @@ fn block_and_sound_packets_map_the_ids_of_their_registries() {
     let local = 0x123;
     let table = [
         (
-            v777::play_clientbound::BLOCK_UPDATE,
+            clientbound_v777::play_clientbound::BLOCK_UPDATE,
             [position.clone(), var_int(state)].concat(),
-            v776::play_clientbound::BLOCK_UPDATE,
+            clientbound_v776::play_clientbound::BLOCK_UPDATE,
             [position.clone(), var_int(mapped_state)].concat(),
         ),
         (
-            v777::play_clientbound::SECTION_BLOCKS_UPDATE,
+            clientbound_v777::play_clientbound::SECTION_BLOCKS_UPDATE,
             [
                 position.clone(),
                 var_int(2),
@@ -909,7 +964,7 @@ fn block_and_sound_packets_map_the_ids_of_their_registries() {
                 long(local),
             ]
             .concat(),
-            v776::play_clientbound::SECTION_BLOCKS_UPDATE,
+            clientbound_v776::play_clientbound::SECTION_BLOCKS_UPDATE,
             [
                 position.clone(),
                 var_int(2),
@@ -919,21 +974,21 @@ fn block_and_sound_packets_map_the_ids_of_their_registries() {
             .concat(),
         ),
         (
-            v777::play_clientbound::BLOCK_EVENT,
+            clientbound_v777::play_clientbound::BLOCK_EVENT,
             [position.clone(), vec![1, 2], var_int(emerald_block.0)].concat(),
-            v776::play_clientbound::BLOCK_EVENT,
+            clientbound_v776::play_clientbound::BLOCK_EVENT,
             [position.clone(), vec![1, 2], var_int(emerald_block.1)].concat(),
         ),
         (
-            v777::play_clientbound::SOUND,
+            clientbound_v777::play_clientbound::SOUND,
             [holder(777), vec![9; 4]].concat(),
-            v776::play_clientbound::SOUND,
+            clientbound_v776::play_clientbound::SOUND,
             [holder(776), vec![9; 4]].concat(),
         ),
         (
-            v777::play_clientbound::SOUND_ENTITY,
+            clientbound_v777::play_clientbound::SOUND_ENTITY,
             [holder(777), vec![9; 4]].concat(),
-            v776::play_clientbound::SOUND_ENTITY,
+            clientbound_v776::play_clientbound::SOUND_ENTITY,
             [holder(776), vec![9; 4]].concat(),
         ),
     ];
@@ -950,32 +1005,32 @@ fn the_stacks_of_each_item_carrier_take_the_26_2_item() {
     let stack = |item| [var_int(1), var_int(item), var_int(0), var_int(0)].concat();
     let table = [
         (
-            v777::play_clientbound::SET_CURSOR_ITEM,
-            v776::play_clientbound::SET_CURSOR_ITEM,
+            clientbound_v777::play_clientbound::SET_CURSOR_ITEM,
+            clientbound_v776::play_clientbound::SET_CURSOR_ITEM,
             vec![],
             vec![],
         ),
         (
-            v777::play_clientbound::SET_PLAYER_INVENTORY,
-            v776::play_clientbound::SET_PLAYER_INVENTORY,
+            clientbound_v777::play_clientbound::SET_PLAYER_INVENTORY,
+            clientbound_v776::play_clientbound::SET_PLAYER_INVENTORY,
             var_int(3),
             vec![],
         ),
         (
-            v777::play_clientbound::SET_EQUIPMENT,
-            v776::play_clientbound::SET_EQUIPMENT,
+            clientbound_v777::play_clientbound::SET_EQUIPMENT,
+            clientbound_v776::play_clientbound::SET_EQUIPMENT,
             [var_int(5), vec![0]].concat(),
             vec![],
         ),
         (
-            v777::play_clientbound::CONTAINER_SET_SLOT,
-            v776::play_clientbound::CONTAINER_SET_SLOT,
+            clientbound_v777::play_clientbound::CONTAINER_SET_SLOT,
+            clientbound_v776::play_clientbound::CONTAINER_SET_SLOT,
             [var_int(1), var_int(2), vec![0, 4]].concat(),
             vec![],
         ),
         (
-            v777::play_clientbound::CONTAINER_SET_CONTENT,
-            v776::play_clientbound::CONTAINER_SET_CONTENT,
+            clientbound_v777::play_clientbound::CONTAINER_SET_CONTENT,
+            clientbound_v776::play_clientbound::CONTAINER_SET_CONTENT,
             [var_int(1), var_int(2), var_int(1)].concat(),
             var_int(0),
         ),
@@ -991,12 +1046,12 @@ fn the_stacks_of_each_item_carrier_take_the_26_2_item() {
 #[test]
 fn packets_without_a_26_2_layout_are_counted_drops() {
     let play = [
-        v777::play_clientbound::ADD_TRANSIENT_BLOCK,
-        v777::play_clientbound::POST_EFFECTS,
-        v777::play_clientbound::DEBUG_BLOCK_VALUE,
-        v777::play_clientbound::DEBUG_CHUNK_VALUE,
-        v777::play_clientbound::DEBUG_ENTITY_VALUE,
-        v777::play_clientbound::DEBUG_EVENT,
+        clientbound_v777::play_clientbound::ADD_TRANSIENT_BLOCK,
+        clientbound_v777::play_clientbound::POST_EFFECTS,
+        clientbound_v777::play_clientbound::DEBUG_BLOCK_VALUE,
+        clientbound_v777::play_clientbound::DEBUG_CHUNK_VALUE,
+        clientbound_v777::play_clientbound::DEBUG_ENTITY_VALUE,
+        clientbound_v777::play_clientbound::DEBUG_EVENT,
     ];
     for source in play {
         let (records, dropped) = run(source, &[1, 2, 3]);
@@ -1005,7 +1060,7 @@ fn packets_without_a_26_2_layout_are_counted_drops() {
     }
     let (records, dropped) = run_in(
         Phase::Configuration,
-        v777::configuration_clientbound::POST_EFFECTS,
+        clientbound_v777::configuration_clientbound::POST_EFFECTS,
         &[0],
     );
     assert!(records.is_empty());
@@ -1027,16 +1082,25 @@ fn a_stepped_position_sync_keeps_its_last_position_and_an_empty_one_is_dropped()
         tail.clone(),
     ]
     .concat();
-    let (records, dropped) = run(v777::play_clientbound::ENTITY_POSITION_SYNC, &stepped);
+    let (records, dropped) = run(
+        clientbound_v777::play_clientbound::ENTITY_POSITION_SYNC,
+        &stepped,
+    );
     let want = [var_int(9), position(2), position(0), tail.clone()].concat();
     assert_eq!(
         records,
-        vec![(v776::play_clientbound::ENTITY_POSITION_SYNC, want)]
+        vec![(
+            clientbound_v776::play_clientbound::ENTITY_POSITION_SYNC,
+            want
+        )]
     );
     assert_eq!(dropped.dropped, 0);
 
     let empty = [var_int(9), var_int(1), var_int(0), tail].concat();
-    let (records, dropped) = run(v777::play_clientbound::ENTITY_POSITION_SYNC, &empty);
+    let (records, dropped) = run(
+        clientbound_v777::play_clientbound::ENTITY_POSITION_SYNC,
+        &empty,
+    );
     assert!(records.is_empty());
     assert_eq!(dropped.dropped, 1);
 }
@@ -1137,22 +1201,22 @@ type HoverRow = ((Phase, i32, i32), Vec<u8>, Vec<u8>, u64);
 
 fn dialog_rows() -> [HoverRow; 6] {
     let system = play(
-        v777::play_clientbound::SYSTEM_CHAT,
-        v776::play_clientbound::SYSTEM_CHAT,
+        clientbound_v777::play_clientbound::SYSTEM_CHAT,
+        clientbound_v776::play_clientbound::SYSTEM_CHAT,
     );
     let shown = play(
-        v777::play_clientbound::SHOW_DIALOG,
-        v776::play_clientbound::SHOW_DIALOG,
+        clientbound_v777::play_clientbound::SHOW_DIALOG,
+        clientbound_v776::play_clientbound::SHOW_DIALOG,
     );
     let configured = (
         Phase::Configuration,
-        v777::configuration_clientbound::SHOW_DIALOG,
-        v776::configuration_clientbound::SHOW_DIALOG,
+        clientbound_v777::configuration_clientbound::SHOW_DIALOG,
+        clientbound_v776::configuration_clientbound::SHOW_DIALOG,
     );
     let disconnect = (
         Phase::Configuration,
-        v777::configuration_clientbound::DISCONNECT,
-        v776::configuration_clientbound::DISCONNECT,
+        clientbound_v777::configuration_clientbound::DISCONNECT,
+        clientbound_v776::configuration_clientbound::DISCONNECT,
     );
     [
         (
@@ -1225,16 +1289,16 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
         [head.concat(), var_int(component), nbt(text)].concat()
     };
     let system = play(
-        v777::play_clientbound::SYSTEM_CHAT,
-        v776::play_clientbound::SYSTEM_CHAT,
+        clientbound_v777::play_clientbound::SYSTEM_CHAT,
+        clientbound_v776::play_clientbound::SYSTEM_CHAT,
     );
     let data = play(
-        v777::play_clientbound::SET_ENTITY_DATA,
-        v776::play_clientbound::SET_ENTITY_DATA,
+        clientbound_v777::play_clientbound::SET_ENTITY_DATA,
+        clientbound_v776::play_clientbound::SET_ENTITY_DATA,
     );
     let cursor = play(
-        v777::play_clientbound::SET_CURSOR_ITEM,
-        v776::play_clientbound::SET_CURSOR_ITEM,
+        clientbound_v777::play_clientbound::SET_CURSOR_ITEM,
+        clientbound_v776::play_clientbound::SET_CURSOR_ITEM,
     );
     let table = [
         (
@@ -1310,8 +1374,8 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
 #[test]
 fn a_hover_with_nothing_to_map_passes_through() {
     let system = play(
-        v777::play_clientbound::SYSTEM_CHAT,
-        v776::play_clientbound::SYSTEM_CHAT,
+        clientbound_v777::play_clientbound::SYSTEM_CHAT,
+        clientbound_v776::play_clientbound::SYSTEM_CHAT,
     );
     let kept = literal(
         "minecraft:red_cushion",
@@ -1429,8 +1493,8 @@ fn list_and_inline_rows(signed: &[Vec<u8>]) -> [LayoutRow; 6] {
     ];
     [
         (
-            v777::play_clientbound::PLAYER_INFO_UPDATE,
-            v776::play_clientbound::PLAYER_INFO_UPDATE,
+            clientbound_v777::play_clientbound::PLAYER_INFO_UPDATE,
+            clientbound_v776::play_clientbound::PLAYER_INFO_UPDATE,
             same(
                 [
                     vec![0xFF],
@@ -1447,8 +1511,8 @@ fn list_and_inline_rows(signed: &[Vec<u8>]) -> [LayoutRow; 6] {
             same([var_int(1), vec![0]].concat()),
         ),
         (
-            v777::play_clientbound::COMMAND_SUGGESTIONS,
-            v776::play_clientbound::COMMAND_SUGGESTIONS,
+            clientbound_v777::play_clientbound::COMMAND_SUGGESTIONS,
+            clientbound_v776::play_clientbound::COMMAND_SUGGESTIONS,
             same(
                 [
                     var_int(1),
@@ -1465,8 +1529,8 @@ fn list_and_inline_rows(signed: &[Vec<u8>]) -> [LayoutRow; 6] {
             same(vec![]),
         ),
         (
-            v777::play_clientbound::SERVER_LINKS,
-            v776::play_clientbound::SERVER_LINKS,
+            clientbound_v777::play_clientbound::SERVER_LINKS,
+            clientbound_v776::play_clientbound::SERVER_LINKS,
             same(
                 [
                     var_int(2),
@@ -1480,20 +1544,20 @@ fn list_and_inline_rows(signed: &[Vec<u8>]) -> [LayoutRow; 6] {
             same(string("https://b")),
         ),
         (
-            v777::play_clientbound::MAP_ITEM_DATA,
-            v776::play_clientbound::MAP_ITEM_DATA,
+            clientbound_v777::play_clientbound::MAP_ITEM_DATA,
+            clientbound_v776::play_clientbound::MAP_ITEM_DATA,
             (map(777), map(776)),
             same(vec![0]),
         ),
         (
-            v777::play_clientbound::DISGUISED_CHAT,
-            v776::play_clientbound::DISGUISED_CHAT,
+            clientbound_v777::play_clientbound::DISGUISED_CHAT,
+            clientbound_v776::play_clientbound::DISGUISED_CHAT,
             same([plain(), inline_chat.concat()].concat()),
             same([plain(), vec![0]].concat()),
         ),
         (
-            v777::play_clientbound::PLAYER_CHAT,
-            v776::play_clientbound::PLAYER_CHAT,
+            clientbound_v777::play_clientbound::PLAYER_CHAT,
+            clientbound_v776::play_clientbound::PLAYER_CHAT,
             same([&signed[..9], &inline_chat[..]].concat().concat()),
             same([plain(), vec![0]].concat()),
         ),
@@ -1514,16 +1578,16 @@ fn each_status_and_score_text_maps_its_hover() {
     let rows = [
         (
             play(
-                v777::play_clientbound::BOSS_EVENT,
-                v776::play_clientbound::BOSS_EVENT,
+                clientbound_v777::play_clientbound::BOSS_EVENT,
+                clientbound_v776::play_clientbound::BOSS_EVENT,
             ),
             [vec![7; 16], var_int(0)].concat(),
             [vec![0; 4], vec![6, 0, 0]].concat(),
         ),
         (
             play(
-                v777::play_clientbound::SET_OBJECTIVE,
-                v776::play_clientbound::SET_OBJECTIVE,
+                clientbound_v777::play_clientbound::SET_OBJECTIVE,
+                clientbound_v776::play_clientbound::SET_OBJECTIVE,
             ),
             [
                 string("o"),
@@ -1538,40 +1602,40 @@ fn each_status_and_score_text_maps_its_hover() {
         ),
         (
             play(
-                v777::play_clientbound::SET_SCORE,
-                v776::play_clientbound::SET_SCORE,
+                clientbound_v777::play_clientbound::SET_SCORE,
+                clientbound_v776::play_clientbound::SET_SCORE,
             ),
             [score.clone(), vec![1]].concat(),
             [vec![1], var_int(2), plain()].concat(),
         ),
         (
             play(
-                v777::play_clientbound::SET_SCORE,
-                v776::play_clientbound::SET_SCORE,
+                clientbound_v777::play_clientbound::SET_SCORE,
+                clientbound_v776::play_clientbound::SET_SCORE,
             ),
             [score, vec![0, 1], var_int(2)].concat(),
             vec![],
         ),
         (
             play(
-                v777::play_clientbound::SERVER_DATA,
-                v776::play_clientbound::SERVER_DATA,
+                clientbound_v777::play_clientbound::SERVER_DATA,
+                clientbound_v776::play_clientbound::SERVER_DATA,
             ),
             vec![],
             vec![0],
         ),
         (
             play(
-                v777::play_clientbound::TEST_INSTANCE_BLOCK_STATUS,
-                v776::play_clientbound::TEST_INSTANCE_BLOCK_STATUS,
+                clientbound_v777::play_clientbound::TEST_INSTANCE_BLOCK_STATUS,
+                clientbound_v776::play_clientbound::TEST_INSTANCE_BLOCK_STATUS,
             ),
             vec![],
             [vec![1], var_int(300), var_int(-1), var_int(5)].concat(),
         ),
         (
             play(
-                v777::play_clientbound::RESOURCE_PACK_PUSH,
-                v776::play_clientbound::RESOURCE_PACK_PUSH,
+                clientbound_v777::play_clientbound::RESOURCE_PACK_PUSH,
+                clientbound_v776::play_clientbound::RESOURCE_PACK_PUSH,
             ),
             pack.clone(),
             vec![],
@@ -1579,8 +1643,8 @@ fn each_status_and_score_text_maps_its_hover() {
         (
             (
                 Phase::Configuration,
-                v777::configuration_clientbound::RESOURCE_PACK_PUSH,
-                v776::configuration_clientbound::RESOURCE_PACK_PUSH,
+                clientbound_v777::configuration_clientbound::RESOURCE_PACK_PUSH,
+                clientbound_v776::configuration_clientbound::RESOURCE_PACK_PUSH,
             ),
             pack,
             vec![],
@@ -1628,38 +1692,38 @@ fn the_last_text_of_each_layout_maps_its_hover() {
     ];
     let packets = [
         (
-            v777::play_clientbound::SET_PLAYER_TEAM,
-            v776::play_clientbound::SET_PLAYER_TEAM,
+            clientbound_v777::play_clientbound::SET_PLAYER_TEAM,
+            clientbound_v776::play_clientbound::SET_PLAYER_TEAM,
             same([string("t"), vec![0], plain(), plain()].concat()),
             same([var_int(0), var_int(0), vec![0], vec![0], var_int(0)].concat()),
         ),
         (
-            v777::play_clientbound::DISGUISED_CHAT,
-            v776::play_clientbound::DISGUISED_CHAT,
+            clientbound_v777::play_clientbound::DISGUISED_CHAT,
+            clientbound_v776::play_clientbound::DISGUISED_CHAT,
             same([plain(), var_int(1), plain(), vec![1]].concat()),
             same(vec![]),
         ),
         (
-            v777::play_clientbound::PLAYER_CHAT,
-            v776::play_clientbound::PLAYER_CHAT,
+            clientbound_v777::play_clientbound::PLAYER_CHAT,
+            clientbound_v776::play_clientbound::PLAYER_CHAT,
             same(signed.concat()),
             same(vec![0]),
         ),
         (
-            v777::play_clientbound::TAB_LIST,
-            v776::play_clientbound::TAB_LIST,
+            clientbound_v777::play_clientbound::TAB_LIST,
+            clientbound_v776::play_clientbound::TAB_LIST,
             same(plain()),
             same(vec![]),
         ),
         (
-            v777::play_clientbound::PLAYER_COMBAT_KILL,
-            v776::play_clientbound::PLAYER_COMBAT_KILL,
+            clientbound_v777::play_clientbound::PLAYER_COMBAT_KILL,
+            clientbound_v776::play_clientbound::PLAYER_COMBAT_KILL,
             same(var_int(5)),
             same(vec![]),
         ),
         (
-            v777::play_clientbound::OPEN_SCREEN,
-            v776::play_clientbound::OPEN_SCREEN,
+            clientbound_v777::play_clientbound::OPEN_SCREEN,
+            clientbound_v776::play_clientbound::OPEN_SCREEN,
             (
                 [var_int(3), menu(777)].concat(),
                 [var_int(3), menu(776)].concat(),
@@ -1667,20 +1731,20 @@ fn the_last_text_of_each_layout_maps_its_hover() {
             same(vec![]),
         ),
         (
-            v777::play_clientbound::UPDATE_ADVANCEMENTS,
-            v776::play_clientbound::UPDATE_ADVANCEMENTS,
+            clientbound_v777::play_clientbound::UPDATE_ADVANCEMENTS,
+            clientbound_v776::play_clientbound::UPDATE_ADVANCEMENTS,
             same([vec![0], var_int(1), string("a:b"), vec![0, 1], plain()].concat()),
             advancement_after,
         ),
         (
-            v777::play_clientbound::SET_CURSOR_ITEM,
-            v776::play_clientbound::SET_CURSOR_ITEM,
+            clientbound_v777::play_clientbound::SET_CURSOR_ITEM,
+            clientbound_v776::play_clientbound::SET_CURSOR_ITEM,
             (lore(777), lore(776)),
             same(vec![]),
         ),
         (
-            v777::play_clientbound::SET_CURSOR_ITEM,
-            v776::play_clientbound::SET_CURSOR_ITEM,
+            clientbound_v777::play_clientbound::SET_CURSOR_ITEM,
+            clientbound_v776::play_clientbound::SET_CURSOR_ITEM,
             (book(777), book(776)),
             same(vec![0, 0]),
         ),
@@ -1760,7 +1824,7 @@ fn a_stack_in_block_entity_or_entity_nbt_loses_its_26_3_component_keys() {
     };
     let table = [
         (
-            v777::play_clientbound::BLOCK_ENTITY_DATA,
+            clientbound_v777::play_clientbound::BLOCK_ENTITY_DATA,
             [
                 vec![0; 8],
                 var_int(7),
@@ -1770,12 +1834,12 @@ fn a_stack_in_block_entity_or_entity_nbt_loses_its_26_3_component_keys() {
             chest(&target),
         ),
         (
-            v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+            clientbound_v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
             entity_chunk(&chest(&source)),
             chest(&target),
         ),
         (
-            v777::play_clientbound::SET_CURSOR_ITEM,
+            clientbound_v777::play_clientbound::SET_CURSOR_ITEM,
             cursor(
                 "block_entity_data",
                 typed(
@@ -1787,7 +1851,7 @@ fn a_stack_in_block_entity_or_entity_nbt_loses_its_26_3_component_keys() {
             chest(&target),
         ),
         (
-            v777::play_clientbound::SET_CURSOR_ITEM,
+            clientbound_v777::play_clientbound::SET_CURSOR_ITEM,
             cursor(
                 "entity_data",
                 typed(
@@ -1841,7 +1905,7 @@ fn a_login_disconnect_maps_the_hovers_of_its_json_text() {
     for (source, expected, degraded) in table {
         let (records, dropped) = run_in(
             Phase::Login,
-            v777::login_clientbound::LOGIN_DISCONNECT,
+            clientbound_v777::login_clientbound::LOGIN_DISCONNECT,
             &string(&source),
         );
         let translated = records
@@ -1853,7 +1917,7 @@ fn a_login_disconnect_maps_the_hovers_of_its_json_text() {
             })
             .collect::<Vec<_>>();
         let expected = expected
-            .map(|json| (v776::login_clientbound::LOGIN_DISCONNECT, json))
+            .map(|json| (clientbound_v776::login_clientbound::LOGIN_DISCONNECT, json))
             .into_iter()
             .collect::<Vec<_>>();
         assert_eq!(translated, expected, "{source}");
@@ -1888,7 +1952,7 @@ fn commands_after_sync(synced: Option<&'static str>, input: &[u8]) -> Vec<Record
             &hop,
             &mut state,
             Phase::Configuration,
-            v777::configuration_clientbound::REGISTRY_DATA,
+            clientbound_v777::configuration_clientbound::REGISTRY_DATA,
             &body,
         );
     }
@@ -1896,7 +1960,7 @@ fn commands_after_sync(synced: Option<&'static str>, input: &[u8]) -> Vec<Record
         &hop,
         &mut state,
         Phase::Game,
-        v777::play_clientbound::COMMANDS,
+        clientbound_v777::play_clientbound::COMMANDS,
         input,
     )
 }
@@ -1990,7 +2054,7 @@ fn a_resource_argument_follows_the_registries_the_client_holds() {
         assert_eq!(
             commands_after_sync(synced, &argument_node(777, source, registry)),
             vec![(
-                v776::play_clientbound::COMMANDS,
+                clientbound_v776::play_clientbound::COMMANDS,
                 argument_node(776, target, expected)
             )],
             "{name}"

@@ -3,7 +3,7 @@ use mcrs_minecraft_protocol_clientbound::head;
 use mcrs_minecraft_protocol_clientbound::{PositionFlag, PositionFlags};
 use mcrs_minecraft_protocol_field::LpVec3;
 
-use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Frame, MALFORMED, Records, SessionState, TranslateError,
 };

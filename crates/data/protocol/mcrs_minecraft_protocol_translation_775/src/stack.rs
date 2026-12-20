@@ -17,6 +17,7 @@ use mcrs_minecraft_item_stack_wire::scan_wire;
 
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v776::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Domain;
 use mcrs_minecraft_protocol_translation_core::Editor;
@@ -27,7 +28,6 @@ use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Registry;
 use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::ids::v776::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Ctx, Handled, creative_slot};
 
 use crate::body;

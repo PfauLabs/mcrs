@@ -1,5 +1,7 @@
-use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
-
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation_core::{
     Malformed, Remaps, Schema, Settings, TranslateError,
 };
@@ -60,12 +62,14 @@ fn stack(item: &'static str, components: &[Vec<Part>]) -> Vec<Part> {
 }
 
 fn down(parts: &[Part]) -> Result<Vec<u8>, TranslateError> {
-    let mut records = Driver::play(Settings::default())
-        .down(v778::play_clientbound::SET_CURSOR_ITEM, &bytes(778, parts))?;
+    let mut records = Driver::play(Settings::default()).down(
+        clientbound_v778::play_clientbound::SET_CURSOR_ITEM,
+        &bytes(778, parts),
+    )?;
     let (id, body) = records.pop().unwrap();
     assert_eq!(
         (id, records.len()),
-        (v777::play_clientbound::SET_CURSOR_ITEM, 0)
+        (clientbound_v777::play_clientbound::SET_CURSOR_ITEM, 0)
     );
     Ok(body)
 }
@@ -73,13 +77,16 @@ fn down(parts: &[Part]) -> Result<Vec<u8>, TranslateError> {
 fn up(input: &[u8]) -> Result<Vec<u8>, TranslateError> {
     let slot = [0x00, 0x24];
     let mut records = Driver::play(Settings::default()).up(
-        v777::play_serverbound::SET_CREATIVE_MODE_SLOT,
+        serverbound_v777::play_serverbound::SET_CREATIVE_MODE_SLOT,
         &[slot.to_vec(), input.to_vec()].concat(),
     )?;
     let (id, body) = records.pop().unwrap();
     assert_eq!(
         (id, records.len()),
-        (v778::play_serverbound::SET_CREATIVE_MODE_SLOT, 0)
+        (
+            serverbound_v778::play_serverbound::SET_CREATIVE_MODE_SLOT,
+            0
+        )
     );
     assert_eq!(body[..2], slot);
     Ok(body[2..].to_vec())
@@ -233,7 +240,7 @@ fn the_up_hop_maps_the_ids_of_a_hashed_stack() {
         (
             claim(777, &hashed(Item("apple"))),
             Ok(vec![(
-                v778::play_serverbound::CONTAINER_CLICK,
+                serverbound_v778::play_serverbound::CONTAINER_CLICK,
                 click(&claim(778, &hashed(Item("apple")))),
             )]),
         ),

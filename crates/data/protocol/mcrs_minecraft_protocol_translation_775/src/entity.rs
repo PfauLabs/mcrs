@@ -2,12 +2,12 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_776;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::entity_data_index::{
     CUBE_REMOVED_776, CUBE_SIZE_775, CUBE_SIZE_776,
 };
 use mcrs_minecraft_protocol_field::{ENTITY_DATA_776, IdValue};
-use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
 use mcrs_minecraft_protocol_translation_rules::{entity_type, entity_value};

@@ -5,13 +5,14 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_translation_core::ids::{v775 as target, v776 as source};
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Domain, Frame, HopContext, Phase, Records, Registry, Remap, Schema, SessionState,
     Settings,
 };
 
 use crate::capture::{Record, capture, records, split};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_source;
 
 const OVERWORLD_MIN_Y: i32 = -64;
 const FIRST_BED_STATE: u32 = 1931;
@@ -76,7 +77,7 @@ impl Session {
             }
         }
         for Record { phase, id, body } in records("776-play.cap") {
-            if id == source::play_clientbound::LOGIN {
+            if id == clientbound_source::play_clientbound::LOGIN {
                 session.send(phase, id, &body);
             }
         }
@@ -189,12 +190,15 @@ fn a_bed_in_a_section_gets_a_block_entity_with_the_world_height() {
     );
     let got = session.send(
         Phase::Game,
-        source::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+        clientbound_source::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         &input,
     );
     assert_eq!(
         got,
-        [(target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT, expected)]
+        [(
+            clientbound_target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+            expected
+        )]
     );
 }
 
@@ -211,13 +215,13 @@ fn a_source_only_block_entity_leaves_the_chunk_and_is_counted() {
     );
     let got = session.send(
         Phase::Game,
-        source::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+        clientbound_source::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         &input,
     );
     assert_eq!(
         got,
         [(
-            target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+            clientbound_target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
             chunk(&[section(to, None)], &[])
         )]
     );
@@ -234,13 +238,13 @@ fn a_block_entity_of_a_shared_type_keeps_its_data() {
     let input = chunk(&[section(from, None)], &[(0x45, 9, kind, &EMPTY_COMPOUND)]);
     let got = session.send(
         Phase::Game,
-        source::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+        clientbound_source::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         &input,
     );
     assert_eq!(
         got,
         [(
-            target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+            clientbound_target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
             chunk(&[section(to, None)], &[(0x45, 9, mapped, &EMPTY_COMPOUND)])
         )]
     );
@@ -254,7 +258,7 @@ fn block_entity_data_of_a_source_only_type_is_dropped() {
         session
             .send(
                 Phase::Game,
-                source::play_clientbound::BLOCK_ENTITY_DATA,
+                clientbound_source::play_clientbound::BLOCK_ENTITY_DATA,
                 &body
             )
             .is_empty()
@@ -271,11 +275,15 @@ fn a_block_update_to_a_bed_is_followed_by_an_empty_block_entity() {
     let mut mapped = position(-3, 70, 11).to_vec();
     var_int(&mut mapped, i32::from(to[1]));
     assert_eq!(
-        session.send(Phase::Game, source::play_clientbound::BLOCK_UPDATE, &body),
+        session.send(
+            Phase::Game,
+            clientbound_source::play_clientbound::BLOCK_UPDATE,
+            &body
+        ),
         [
-            (target::play_clientbound::BLOCK_UPDATE, mapped),
+            (clientbound_target::play_clientbound::BLOCK_UPDATE, mapped),
             (
-                target::play_clientbound::BLOCK_ENTITY_DATA,
+                clientbound_target::play_clientbound::BLOCK_ENTITY_DATA,
                 block_entity_data(-3, 70, 11, BED_ENTITY, &EMPTY_COMPOUND)
             ),
         ]
@@ -314,20 +322,20 @@ fn a_section_update_sends_one_block_entity_for_each_bed_in_entry_order() {
     assert_eq!(
         session.send(
             Phase::Game,
-            source::play_clientbound::SECTION_BLOCKS_UPDATE,
+            clientbound_source::play_clientbound::SECTION_BLOCKS_UPDATE,
             &build(&entries)
         ),
         [
             (
-                target::play_clientbound::SECTION_BLOCKS_UPDATE,
+                clientbound_target::play_clientbound::SECTION_BLOCKS_UPDATE,
                 build(&expected_entries)
             ),
             (
-                target::play_clientbound::BLOCK_ENTITY_DATA,
+                clientbound_target::play_clientbound::BLOCK_ENTITY_DATA,
                 block_entity_data(16 + 3, 3 * 16 + 1, 32 + 2, BED_ENTITY, &EMPTY_COMPOUND)
             ),
             (
-                target::play_clientbound::BLOCK_ENTITY_DATA,
+                clientbound_target::play_clientbound::BLOCK_ENTITY_DATA,
                 block_entity_data(16 + 15, 3 * 16, 32 + 15, BED_ENTITY, &EMPTY_COMPOUND)
             ),
         ]
@@ -347,7 +355,7 @@ fn a_block_event_of_a_source_only_block_is_dropped_and_others_map() {
         session
             .send(
                 Phase::Game,
-                source::play_clientbound::BLOCK_EVENT,
+                clientbound_source::play_clientbound::BLOCK_EVENT,
                 &event(POTENT_SULFUR_BLOCK)
             )
             .is_empty()
@@ -358,10 +366,13 @@ fn a_block_event_of_a_source_only_block_is_dropped_and_others_map() {
     assert_eq!(
         session.send(
             Phase::Game,
-            source::play_clientbound::BLOCK_EVENT,
+            clientbound_source::play_clientbound::BLOCK_EVENT,
             &event(block)
         ),
-        [(target::play_clientbound::BLOCK_EVENT, event(mapped))]
+        [(
+            clientbound_target::play_clientbound::BLOCK_EVENT,
+            event(mapped)
+        )]
     );
 }
 
@@ -386,11 +397,11 @@ fn level_events_map_their_id_or_their_block_state() {
         assert_eq!(
             session.send(
                 Phase::Game,
-                source::play_clientbound::LEVEL_EVENT,
+                clientbound_source::play_clientbound::LEVEL_EVENT,
                 &event(id, data)
             ),
             [(
-                target::play_clientbound::LEVEL_EVENT,
+                clientbound_target::play_clientbound::LEVEL_EVENT,
                 event(mapped_id, mapped_data)
             )],
             "event {id}"
@@ -471,7 +482,9 @@ fn the_chunks_of_a_26_2_capture_decode_by_the_26_1_section_layout() {
     let mut other = 0;
     for Record { phase, id, body } in records("776-play.cap") {
         let got = session.send(phase, id, &body);
-        if id != source::play_clientbound::LEVEL_CHUNK_WITH_LIGHT || phase != Phase::Game {
+        if id != clientbound_source::play_clientbound::LEVEL_CHUNK_WITH_LIGHT
+            || phase != Phase::Game
+        {
             other += usize::from(phase == Phase::Game);
             continue;
         }
@@ -479,7 +492,10 @@ fn the_chunks_of_a_26_2_capture_decode_by_the_26_1_section_layout() {
         let [(out_id, out_body)] = got.as_slice() else {
             panic!("one chunk packet");
         };
-        assert_eq!(*out_id, target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT);
+        assert_eq!(
+            *out_id,
+            clientbound_target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT
+        );
         let (old, new) = (parse(&body), parse(out_body));
         assert_eq!(new.heightmaps, old.heightmaps);
         assert_eq!(new.biomes, old.biomes);

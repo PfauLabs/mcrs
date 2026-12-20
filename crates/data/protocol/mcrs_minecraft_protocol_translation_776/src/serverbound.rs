@@ -7,7 +7,8 @@ use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_serverbound::action_id::{
     DROP_ITEM_776, DROP_STACK_776, LAST_ACTION_776, SIGN_BACK_776, SIGN_FRONT_776,
 };
-use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
+use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, Frame, HopContext, MALFORMED, Records, Remaps, SessionState, TranslateError,
 };
@@ -39,7 +40,7 @@ pub(crate) fn pending_teleport(
     let Some(teleport) = c.state.inbound.pending_teleport.take() else {
         return Ok(Handled::Pass);
     };
-    if frame.id != v776::play_serverbound::MOVE_PLAYER_POS_ROT {
+    if frame.id != serverbound_v776::play_serverbound::MOVE_PLAYER_POS_ROT {
         return Err(TranslateError::Internal);
     }
     accept_teleportation(&mut c.session.edits, teleport, frame.body, &mut c.out)?;
@@ -114,7 +115,7 @@ fn accept_teleportation(
     let placement = body.get(..MOVE_BODY_LEN - 1).ok_or(MALFORMED)?;
     out.edit(
         edits,
-        v777::play_serverbound::ACCEPT_TELEPORTATION,
+        serverbound_v777::play_serverbound::ACCEPT_TELEPORTATION,
         &[],
         |e| {
             let here = e.here();
@@ -133,7 +134,7 @@ pub(crate) fn swing(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled,
     if hand == Hand::Main && c.state.inbound.ticks_since_use >= SWING_WINDOW_TICKS {
         out.edit(
             &mut session.edits,
-            v777::play_serverbound::PUNCH,
+            serverbound_v777::play_serverbound::PUNCH,
             &[],
             |_| Ok(()),
         )?;
@@ -159,7 +160,7 @@ pub(crate) fn player_action(
     }
     out.edit(
         &mut session.edits,
-        v777::play_serverbound::PLAYER_ACTION,
+        serverbound_v777::play_serverbound::PLAYER_ACTION,
         body,
         |e| {
             let field = e.read::<VarInt>()?;
@@ -174,24 +175,29 @@ fn sign_update(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    out.edit(edits, v777::play_serverbound::SIGN_UPDATE, body, |e| {
-        e.bytes(POSITION_LEN)?;
-        let side = e.read::<u8>()?;
-        let front = match *side.value() {
-            0 => SIGN_BACK_776,
-            1 => SIGN_FRONT_776,
-            _ => return Err(MALFORMED),
-        };
-        e.remove(&side)?;
-        for _ in 0..SIGN_LINES {
-            e.read::<&[u8]>()?;
-        }
-        if !e.rest().is_empty() {
-            return Err(MALFORMED);
-        }
-        let end = e.here();
-        e.insert(&end, &VarInt(front))
-    })
+    out.edit(
+        edits,
+        serverbound_v777::play_serverbound::SIGN_UPDATE,
+        body,
+        |e| {
+            e.bytes(POSITION_LEN)?;
+            let side = e.read::<u8>()?;
+            let front = match *side.value() {
+                0 => SIGN_BACK_776,
+                1 => SIGN_FRONT_776,
+                _ => return Err(MALFORMED),
+            };
+            e.remove(&side)?;
+            for _ in 0..SIGN_LINES {
+                e.read::<&[u8]>()?;
+            }
+            if !e.rest().is_empty() {
+                return Err(MALFORMED);
+            }
+            let end = e.here();
+            e.insert(&end, &VarInt(front))
+        },
+    )
 }
 
 fn set_creative_mode_slot(
@@ -214,7 +220,7 @@ fn set_creative_mode_slot(
             Err(MALFORMED)
         };
     }
-    let target = v777::play_serverbound::SET_CREATIVE_MODE_SLOT;
+    let target = serverbound_v777::play_serverbound::SET_CREATIVE_MODE_SLOT;
     creative_slot(
         stacks,
         edits,
@@ -244,7 +250,7 @@ fn container_click(
     let resynced = &mut session.counters.resynced;
     out.edit(
         &mut session.edits,
-        v777::play_serverbound::CONTAINER_CLICK,
+        serverbound_v777::play_serverbound::CONTAINER_CLICK,
         body,
         |e| {
             e.read::<VarInt>()?;

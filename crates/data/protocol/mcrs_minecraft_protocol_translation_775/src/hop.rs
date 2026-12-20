@@ -1,11 +1,12 @@
 use mcrs_minecraft_protocol::PROTOCOL_26_1;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775::configuration_clientbound as configuration_target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776::configuration_clientbound as configuration_source;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as source;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v775 as serverbound_v775;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v775::play_serverbound as upward;
 use mcrs_minecraft_protocol_translation_core::Phase;
-use mcrs_minecraft_protocol_translation_core::ids::v775::configuration_clientbound as configuration_target;
-use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::ids::v775::play_serverbound as upward;
-use mcrs_minecraft_protocol_translation_core::ids::v776::configuration_clientbound as configuration_source;
-use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as source;
-use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
 use mcrs_minecraft_protocol_translation_rules::{
     Handled, HookRow, Hooks, Hop, block_entity_data, dropped,
 };
@@ -34,7 +35,7 @@ const _: () = assert!(HOP.unique(), "a key of the hop 775 table has two rules");
 const DOWN: &[HookRow<()>] = &[
     HookRow::new(
         Phase::Login,
-        v776::login_clientbound::LOGIN_FINISHED,
+        clientbound_v776::login_clientbound::LOGIN_FINISHED,
         login::finished,
     ),
     HookRow::new(
@@ -95,7 +96,7 @@ const DOWN: &[HookRow<()>] = &[
 const UP: &[HookRow<()>] = &[
     HookRow::new(
         Phase::Configuration,
-        v775::configuration_serverbound::SELECT_KNOWN_PACKS,
+        serverbound_v775::configuration_serverbound::SELECT_KNOWN_PACKS,
         serverbound::no_known_packs,
     ),
     HookRow::play(upward::SPECTATE_ENTITY, serverbound::spectate),

@@ -1,7 +1,15 @@
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::frame::PacketFrame;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v772 as clientbound_v772;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_v773;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::{Hop, up};
-use mcrs_minecraft_protocol_translation_core::ids::{v772, v773, v774, v775, v776, v777, v778};
 use mcrs_minecraft_protocol_translation_core::{Phase, Settings};
 use mcrs_test_alloc::allocations;
 
@@ -16,7 +24,7 @@ fn explosion(item: &str) -> Vec<u8> {
         "minecraft:entity.generic.explode",
     );
     packet(
-        v778::play_clientbound::EXPLODE,
+        clientbound_v778::play_clientbound::EXPLODE,
         &[
             vec![0; 32],
             vec![1],
@@ -40,7 +48,7 @@ fn explosion(item: &str) -> Vec<u8> {
 fn merchant_offer() -> Vec<u8> {
     let emerald = registry_id(778, "minecraft:item", "minecraft:emerald");
     packet(
-        v778::play_clientbound::MERCHANT_OFFERS,
+        clientbound_v778::play_clientbound::MERCHANT_OFFERS,
         &[
             var_int(3),
             var_int(1),
@@ -70,7 +78,7 @@ fn merchant_offer() -> Vec<u8> {
 
 fn award_stats() -> Vec<u8> {
     packet(
-        v778::play_clientbound::AWARD_STATS,
+        clientbound_v778::play_clientbound::AWARD_STATS,
         &[
             var_int(1),
             var_int(registry_id(778, "minecraft:stat_type", "minecraft:mined")),
@@ -91,13 +99,13 @@ fn plain(targets: Targets) -> Vec<(&'static str, Vec<u8>, i32)> {
     vec![
         (
             "renumber only",
-            packet(v778::play_clientbound::KEEP_ALIVE, &[0; 8]),
+            packet(clientbound_v778::play_clientbound::KEEP_ALIVE, &[0; 8]),
             targets.keep_alive,
         ),
         (
             "block update",
             packet(
-                v778::play_clientbound::BLOCK_UPDATE,
+                clientbound_v778::play_clientbound::BLOCK_UPDATE,
                 &[vec![0; 8], var_int(1)].concat(),
             ),
             targets.block_update,
@@ -105,7 +113,7 @@ fn plain(targets: Targets) -> Vec<(&'static str, Vec<u8>, i32)> {
         (
             "entity data",
             packet(
-                v778::play_clientbound::SET_ENTITY_DATA,
+                clientbound_v778::play_clientbound::SET_ENTITY_DATA,
                 &[var_int(ZOMBIE), vec![19, 1, 8, 20, 1, 5, 0xFF]].concat(),
             ),
             targets.entity_data,
@@ -121,42 +129,42 @@ fn a_warm_chain_translates_without_allocating() {
             vec![
                 (
                     "renumber only",
-                    packet(v778::play_clientbound::KEEP_ALIVE, &[0; 8]),
-                    v777::play_clientbound::KEEP_ALIVE,
+                    packet(clientbound_v778::play_clientbound::KEEP_ALIVE, &[0; 8]),
+                    clientbound_v777::play_clientbound::KEEP_ALIVE,
                 ),
                 (
                     "block update",
                     packet(
-                        v778::play_clientbound::BLOCK_UPDATE,
+                        clientbound_v778::play_clientbound::BLOCK_UPDATE,
                         &[vec![0; 8], var_int(1)].concat(),
                     ),
-                    v777::play_clientbound::BLOCK_UPDATE,
+                    clientbound_v777::play_clientbound::BLOCK_UPDATE,
                 ),
                 (
                     "entity data",
                     packet(
-                        v778::play_clientbound::SET_ENTITY_DATA,
+                        clientbound_v778::play_clientbound::SET_ENTITY_DATA,
                         &[var_int(ZOMBIE), vec![19, 1, 8, 20, 1, 5, 0xFF]].concat(),
                     ),
-                    v777::play_clientbound::SET_ENTITY_DATA,
+                    clientbound_v777::play_clientbound::SET_ENTITY_DATA,
                 ),
                 (
                     "player info without a display name",
                     packet(
-                        v778::play_clientbound::PLAYER_INFO_UPDATE,
+                        clientbound_v778::play_clientbound::PLAYER_INFO_UPDATE,
                         &[vec![0x10], var_int(1), vec![0; 16], var_int(5)].concat(),
                     ),
-                    v777::play_clientbound::PLAYER_INFO_UPDATE,
+                    clientbound_v777::play_clientbound::PLAYER_INFO_UPDATE,
                 ),
                 (
                     "dialog by reference",
-                    packet(v778::play_clientbound::SHOW_DIALOG, &var_int(3)),
-                    v777::play_clientbound::SHOW_DIALOG,
+                    packet(clientbound_v778::play_clientbound::SHOW_DIALOG, &var_int(3)),
+                    clientbound_v777::play_clientbound::SHOW_DIALOG,
                 ),
                 (
                     "merchant offer with a required component",
                     merchant_offer(),
-                    v777::play_clientbound::MERCHANT_OFFERS,
+                    clientbound_v777::play_clientbound::MERCHANT_OFFERS,
                 ),
             ],
         ),
@@ -165,18 +173,18 @@ fn a_warm_chain_translates_without_allocating() {
             vec![
                 (
                     "renumber only",
-                    packet(v778::play_clientbound::KEEP_ALIVE, &[0; 8]),
-                    v776::play_clientbound::KEEP_ALIVE,
+                    packet(clientbound_v778::play_clientbound::KEEP_ALIVE, &[0; 8]),
+                    clientbound_v776::play_clientbound::KEEP_ALIVE,
                 ),
                 (
                     "explosion with a stack that gets a default patch",
                     explosion("minecraft:white_cushion"),
-                    v776::play_clientbound::EXPLODE,
+                    clientbound_v776::play_clientbound::EXPLODE,
                 ),
                 (
                     "explosion with a stack without a default patch",
                     explosion("minecraft:stone"),
-                    v776::play_clientbound::EXPLODE,
+                    clientbound_v776::play_clientbound::EXPLODE,
                 ),
             ],
         ),
@@ -184,14 +192,14 @@ fn a_warm_chain_translates_without_allocating() {
             Hop::V775,
             [
                 plain(Targets {
-                    keep_alive: v775::play_clientbound::KEEP_ALIVE,
-                    block_update: v775::play_clientbound::BLOCK_UPDATE,
-                    entity_data: v775::play_clientbound::SET_ENTITY_DATA,
+                    keep_alive: clientbound_v775::play_clientbound::KEEP_ALIVE,
+                    block_update: clientbound_v775::play_clientbound::BLOCK_UPDATE,
+                    entity_data: clientbound_v775::play_clientbound::SET_ENTITY_DATA,
                 }),
                 vec![(
                     "award stats that the hops merge",
                     award_stats(),
-                    v775::play_clientbound::AWARD_STATS,
+                    clientbound_v775::play_clientbound::AWARD_STATS,
                 )],
             ]
             .concat(),
@@ -199,23 +207,23 @@ fn a_warm_chain_translates_without_allocating() {
         (
             Hop::V774,
             plain(Targets {
-                keep_alive: v774::play_clientbound::KEEP_ALIVE,
-                block_update: v774::play_clientbound::BLOCK_UPDATE,
-                entity_data: v774::play_clientbound::SET_ENTITY_DATA,
+                keep_alive: clientbound_v774::play_clientbound::KEEP_ALIVE,
+                block_update: clientbound_v774::play_clientbound::BLOCK_UPDATE,
+                entity_data: clientbound_v774::play_clientbound::SET_ENTITY_DATA,
             }),
         ),
         (
             Hop::V773,
             [
                 plain(Targets {
-                    keep_alive: v773::play_clientbound::KEEP_ALIVE,
-                    block_update: v773::play_clientbound::BLOCK_UPDATE,
-                    entity_data: v773::play_clientbound::SET_ENTITY_DATA,
+                    keep_alive: clientbound_v773::play_clientbound::KEEP_ALIVE,
+                    block_update: clientbound_v773::play_clientbound::BLOCK_UPDATE,
+                    entity_data: clientbound_v773::play_clientbound::SET_ENTITY_DATA,
                 }),
                 vec![(
                     "award stats that the hops keep in order",
                     award_stats(),
-                    v773::play_clientbound::AWARD_STATS,
+                    clientbound_v773::play_clientbound::AWARD_STATS,
                 )],
             ]
             .concat(),
@@ -224,23 +232,23 @@ fn a_warm_chain_translates_without_allocating() {
             Hop::V772,
             [
                 plain(Targets {
-                    keep_alive: v772::play_clientbound::KEEP_ALIVE,
-                    block_update: v772::play_clientbound::BLOCK_UPDATE,
-                    entity_data: v772::play_clientbound::SET_ENTITY_DATA,
+                    keep_alive: clientbound_v772::play_clientbound::KEEP_ALIVE,
+                    block_update: clientbound_v772::play_clientbound::BLOCK_UPDATE,
+                    entity_data: clientbound_v772::play_clientbound::SET_ENTITY_DATA,
                 }),
                 vec![
                     (
                         "removal of an entity that is not an NPC",
                         packet(
-                            v778::play_clientbound::REMOVE_ENTITIES,
+                            clientbound_v778::play_clientbound::REMOVE_ENTITIES,
                             &[var_int(1), var_int(UNKNOWN)].concat(),
                         ),
-                        v772::play_clientbound::REMOVE_ENTITIES,
+                        clientbound_v772::play_clientbound::REMOVE_ENTITIES,
                     ),
                     (
                         "award stats that the hops keep in order",
                         award_stats(),
-                        v772::play_clientbound::AWARD_STATS,
+                        clientbound_v772::play_clientbound::AWARD_STATS,
                     ),
                 ],
             ]
@@ -294,7 +302,7 @@ fn registry_data(registry: &str, entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
         .flat_map(|(key, nbt)| [string(key), vec![1], nbt.clone()].concat())
         .collect();
     packet(
-        v778::configuration_clientbound::REGISTRY_DATA,
+        clientbound_v778::configuration_clientbound::REGISTRY_DATA,
         &[string(registry), count, entries].concat(),
     )
 }
@@ -357,7 +365,7 @@ fn mixed_biomes() -> Vec<u8> {
 fn mixed_biome_chunk() -> Vec<u8> {
     let section = [vec![0, 0, 0, 0, 0], var_int(0), mixed_biomes()].concat();
     packet(
-        v778::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+        clientbound_v778::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         &[
             0i32.to_be_bytes().to_vec(),
             0i32.to_be_bytes().to_vec(),
@@ -374,7 +382,7 @@ fn mixed_biome_chunk() -> Vec<u8> {
 fn mixed_chunks_biomes() -> Vec<u8> {
     let biomes = mixed_biomes();
     packet(
-        v778::play_clientbound::CHUNKS_BIOMES,
+        clientbound_v778::play_clientbound::CHUNKS_BIOMES,
         &[
             var_int(1),
             0i32.to_be_bytes().to_vec(),
@@ -394,19 +402,19 @@ fn a_warm_chunk_with_a_biome_resample_translates_without_allocating() {
             "chunk without a hashed seed",
             Settings::default(),
             mixed_biome_chunk(),
-            v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+            clientbound_v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         ),
         (
             "chunk with a hashed seed",
             seeded,
             mixed_biome_chunk(),
-            v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+            clientbound_v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         ),
         (
             "chunk biomes with a hashed seed",
             seeded,
             mixed_chunks_biomes(),
-            v777::play_clientbound::CHUNKS_BIOMES,
+            clientbound_v777::play_clientbound::CHUNKS_BIOMES,
         ),
     ];
     for (name, settings, chunk, target) in cases {
@@ -431,7 +439,7 @@ fn a_warm_inbound_rewrite_translates_without_allocating() {
     let mut session = Hop::V776.session(Settings::default()).unwrap();
     session.shared.phase = Phase::Game;
     let click = PacketFrame {
-        id: v776::play_serverbound::CONTAINER_CLICK,
+        id: serverbound_v776::play_serverbound::CONTAINER_CLICK,
         body: Bytes::from(
             [
                 var_int(3),
@@ -457,7 +465,7 @@ fn a_warm_inbound_rewrite_translates_without_allocating() {
 
     assert_eq!(allocated, 0);
     let ids: Vec<_> = out.iter().map(|frame| frame.id).collect();
-    assert_eq!(ids, [v778::play_serverbound::CONTAINER_CLICK]);
+    assert_eq!(ids, [serverbound_v778::play_serverbound::CONTAINER_CLICK]);
 }
 
 #[test]
@@ -466,7 +474,7 @@ fn a_warm_inbound_swing_translates_without_allocating() {
     let mut session = Hop::V776.session(Settings::default()).unwrap();
     session.shared.phase = Phase::Game;
     let swing = PacketFrame {
-        id: v776::play_serverbound::SWING,
+        id: serverbound_v776::play_serverbound::SWING,
         body: Bytes::from_static(&[0]),
     };
     let mut out = Vec::new();
@@ -482,5 +490,5 @@ fn a_warm_inbound_swing_translates_without_allocating() {
 
     assert_eq!(allocated, 0);
     let ids: Vec<_> = out.iter().map(|frame| frame.id).collect();
-    assert_eq!(ids, [v778::play_serverbound::PUNCH]);
+    assert_eq!(ids, [serverbound_v778::play_serverbound::PUNCH]);
 }

@@ -3,7 +3,7 @@ use alloc::string::ToString;
 use mcrs_minecraft_command_tree::ArgumentForm;
 use mcrs_minecraft_keys::command_suggestion_type as suggestion;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_translation_core::ids::v777;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, Records, RegistryHold, SessionState, TranslateError,
 };
@@ -40,14 +40,19 @@ pub(crate) fn down(
 ) -> Result<(), TranslateError> {
     let mut edits = core::mem::take(&mut session.edits);
     let state = &*session;
-    let written = out.edit(&mut edits, v777::play_clientbound::COMMANDS, body, |e| {
-        command_nodes(
-            e,
-            NodeChecks::Strict,
-            |e| parser(hop, state, e),
-            suggestions,
-        )
-    });
+    let written = out.edit(
+        &mut edits,
+        clientbound_v777::play_clientbound::COMMANDS,
+        body,
+        |e| {
+            command_nodes(
+                e,
+                NodeChecks::Strict,
+                |e| parser(hop, state, e),
+                suggestions,
+            )
+        },
+    );
     session.edits = edits;
     written
 }

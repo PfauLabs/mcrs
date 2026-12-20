@@ -6,7 +6,8 @@ use crate::driver::up;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_layout::{LAYOUTS_778, Walker};
-use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
+use mcrs_minecraft_protocol_serverbound::packet_ids::v775 as serverbound_v775;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_translation_core::registry_ids;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Malformed, Phase, Records, Schema, SessionState, Settings, TranslateError,
@@ -48,7 +49,8 @@ impl Inbound {
         id: i32,
         body: &[u8],
     ) -> Result<Vec<Packet>, TranslateError> {
-        let creative = phase == Phase::Game && id == v775::play_serverbound::SET_CREATIVE_MODE_SLOT;
+        let creative = phase == Phase::Game
+            && id == serverbound_v775::play_serverbound::SET_CREATIVE_MODE_SLOT;
         let sent = if creative {
             lengthed(&SHAPES_775, body)
         } else {
@@ -177,10 +179,18 @@ fn a_spectator_attack_becomes_the_entity_id_plus_one() {
     for (entity, action) in cases {
         let mut inbound = Inbound::new();
         let got = inbound
-            .send(v775::play_serverbound::SPECTATE_ENTITY, &var_int(entity))
+            .send(
+                serverbound_v775::play_serverbound::SPECTATE_ENTITY,
+                &var_int(entity),
+            )
             .unwrap();
         let expected: Vec<Packet> = action
-            .map(|action| (v776::play_serverbound::SPECTATOR_ACTION, var_int(action)))
+            .map(|action| {
+                (
+                    serverbound_v776::play_serverbound::SPECTATOR_ACTION,
+                    var_int(action),
+                )
+            })
             .into_iter()
             .collect();
         assert_eq!(got, expected, "{entity}");
@@ -207,14 +217,14 @@ fn a_debug_subscription_request_keeps_each_id_once_in_the_order_of_its_first_pla
         let mut inbound = Inbound::new();
         let got = inbound
             .send(
-                v775::play_serverbound::DEBUG_SUBSCRIPTION_REQUEST,
+                serverbound_v775::play_serverbound::DEBUG_SUBSCRIPTION_REQUEST,
                 &request(ids),
             )
             .unwrap();
         assert_eq!(
             got,
             vec![(
-                v776::play_serverbound::DEBUG_SUBSCRIPTION_REQUEST,
+                serverbound_v776::play_serverbound::DEBUG_SUBSCRIPTION_REQUEST,
                 request(expected)
             )]
         );
@@ -223,7 +233,7 @@ fn a_debug_subscription_request_keeps_each_id_once_in_the_order_of_its_first_pla
         let mut inbound = Inbound::new();
         assert_eq!(
             inbound.send(
-                v775::play_serverbound::DEBUG_SUBSCRIPTION_REQUEST,
+                serverbound_v775::play_serverbound::DEBUG_SUBSCRIPTION_REQUEST,
                 &request(&[0, outside])
             ),
             Err(TranslateError::Malformed(Malformed::Body)),
@@ -243,12 +253,12 @@ fn an_answer_of_known_packs_goes_up_as_an_empty_list() {
             inbound
                 .send_in(
                     Phase::Configuration,
-                    v775::configuration_serverbound::SELECT_KNOWN_PACKS,
+                    serverbound_v775::configuration_serverbound::SELECT_KNOWN_PACKS,
                     &answer(count)
                 )
                 .unwrap(),
             vec![(
-                v776::configuration_serverbound::SELECT_KNOWN_PACKS,
+                serverbound_v776::configuration_serverbound::SELECT_KNOWN_PACKS,
                 var_int(0)
             )],
             "{count}"
@@ -263,7 +273,7 @@ fn an_answer_of_known_packs_goes_up_as_an_empty_list() {
     assert_eq!(
         inbound.send_in(
             Phase::Configuration,
-            v775::configuration_serverbound::SELECT_KNOWN_PACKS,
+            serverbound_v775::configuration_serverbound::SELECT_KNOWN_PACKS,
             &answer(65)
         ),
         Err(TranslateError::Malformed(Malformed::Body))
@@ -278,7 +288,7 @@ fn a_bed_block_entity_of_a_creative_stack_is_pruned_going_up() {
     let mut inbound = Inbound::new();
     assert_eq!(
         inbound.send(
-            v775::play_serverbound::SET_CREATIVE_MODE_SLOT,
+            serverbound_v775::play_serverbound::SET_CREATIVE_MODE_SLOT,
             &[
                 slot.clone(),
                 stack_of(
@@ -290,7 +300,7 @@ fn a_bed_block_entity_of_a_creative_stack_is_pruned_going_up() {
             .concat()
         ),
         Ok(vec![(
-            v776::play_serverbound::SET_CREATIVE_MODE_SLOT,
+            serverbound_v776::play_serverbound::SET_CREATIVE_MODE_SLOT,
             [slot, stack_of(apple(776), &[], &[])].concat()
         )])
     );
@@ -333,14 +343,14 @@ fn a_claim_of_a_container_click_maps_its_item_and_component_ids_and_keeps_hash_a
     let mut inbound = Inbound::new();
     let got = inbound
         .send(
-            v775::play_serverbound::CONTAINER_CLICK,
+            serverbound_v775::play_serverbound::CONTAINER_CLICK,
             &click(registry_ids::v775::item::BRICK, older),
         )
         .unwrap();
     assert_eq!(
         got,
         vec![(
-            v776::play_serverbound::CONTAINER_CLICK,
+            serverbound_v776::play_serverbound::CONTAINER_CLICK,
             click(registry_ids::v776::item::BRICK, newer)
         )]
     );

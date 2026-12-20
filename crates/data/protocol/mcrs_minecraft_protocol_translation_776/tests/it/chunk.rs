@@ -3,10 +3,11 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_translation_776::State;
 
 use crate::driver::hop_down;
-use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Frame, HopContext, Phase, Records, Remap, Schema, SessionState, Settings,
 };
@@ -152,8 +153,8 @@ fn light_masks_are_written_in_the_long_form() {
             no_arrays(),
         ]
         .concat();
-        let (id, translated) = translate(v777::play_clientbound::LIGHT_UPDATE, &body);
-        assert_eq!(id, v776::play_clientbound::LIGHT_UPDATE);
+        let (id, translated) = translate(clientbound_v777::play_clientbound::LIGHT_UPDATE, &body);
+        assert_eq!(id, clientbound_v776::play_clientbound::LIGHT_UPDATE);
         let expected = [
             var_int(3),
             var_int(-4),
@@ -189,8 +190,14 @@ fn a_direct_palette_is_packed_again_with_15_bits() {
     .concat();
     let light = [masks([&[], &[], &[], &[]]), no_arrays()].concat();
     let body = chunk_body(&section, &[], 0, &light);
-    let (id, translated) = translate(v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT, &body);
-    assert_eq!(id, v776::play_clientbound::LEVEL_CHUNK_WITH_LIGHT);
+    let (id, translated) = translate(
+        clientbound_v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+        &body,
+    );
+    assert_eq!(
+        id,
+        clientbound_v776::play_clientbound::LEVEL_CHUNK_WITH_LIGHT
+    );
 
     let header = 8 + 1;
     let data_len = var_int(0x1000 / 4 * 8 + 4 + 1 + 3).len();
@@ -220,7 +227,10 @@ fn an_indirect_palette_keeps_its_data_and_maps_its_entries() {
     .concat();
     let light = [masks([&[], &[], &[], &[]]), no_arrays()].concat();
     let body = chunk_body(&section, &[], 0, &light);
-    let (_, translated) = translate(v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT, &body);
+    let (_, translated) = translate(
+        clientbound_v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+        &body,
+    );
     let expected = [
         vec![0, 9, 0, 0],
         vec![4],
@@ -251,7 +261,7 @@ pub fn entity_chunk(data: &NbtCompound) -> Vec<u8> {
 
 fn translated_entity(data: &NbtCompound) -> NbtCompound {
     let (_, translated) = translate(
-        v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+        clientbound_v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         &entity_chunk(data),
     );
     let at = translated
@@ -327,8 +337,8 @@ fn a_block_state_of_a_spawn_data_takes_the_26_2_form() {
 fn the_block_entity_packet_maps_like_the_chunk_entity() {
     let data = compound(vec![("sherds", NbtTag::Compound(compound(vec![])))]);
     let body = [vec![0; 8], var_int(7), nbt(&data)].concat();
-    let (id, translated) = translate(v777::play_clientbound::BLOCK_ENTITY_DATA, &body);
-    assert_eq!(id, v776::play_clientbound::BLOCK_ENTITY_DATA);
+    let (id, translated) = translate(clientbound_v777::play_clientbound::BLOCK_ENTITY_DATA, &body);
+    assert_eq!(id, clientbound_v776::play_clientbound::BLOCK_ENTITY_DATA);
     let out = entity_nbt(&translated[9..]);
     let NbtTag::List(items) = out.get("sherds").unwrap() else {
         panic!("sherds list");
@@ -461,15 +471,27 @@ fn mask_bytes(body: &[u8], long_form: bool) -> Vec<Vec<u8>> {
 
 #[test]
 fn the_chunks_of_the_26_3_capture_decode_by_the_26_2_layout() {
-    let chunks = capture_chunks(777, v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT);
+    let chunks = capture_chunks(
+        777,
+        clientbound_v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+    );
     assert!(!chunks.is_empty());
-    let reference = capture_chunks(776, v776::play_clientbound::LEVEL_CHUNK_WITH_LIGHT);
+    let reference = capture_chunks(
+        776,
+        clientbound_v776::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+    );
     assert!(!reference.is_empty());
     let coordinates = |body: &[u8]| (body[..4].to_vec(), body[4..8].to_vec());
     let mut compared = 0;
     for chunk in &chunks {
-        let (id, translated) = translate(v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT, chunk);
-        assert_eq!(id, v776::play_clientbound::LEVEL_CHUNK_WITH_LIGHT);
+        let (id, translated) = translate(
+            clientbound_v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+            chunk,
+        );
+        assert_eq!(
+            id,
+            clientbound_v776::play_clientbound::LEVEL_CHUNK_WITH_LIGHT
+        );
         check_chunk(&translated);
         if let Some(same) = reference
             .iter()

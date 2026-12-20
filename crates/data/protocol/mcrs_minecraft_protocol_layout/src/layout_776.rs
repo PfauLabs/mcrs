@@ -11,7 +11,8 @@ use crate::layout::TEXT;
 use crate::layout::UUID;
 use crate::layout_778::CHAT_TYPE;
 use crate::layout_778::LAYOUTS_778;
-use crate::packet_names::PACKET_NAMES_776;
+use mcrs_minecraft_protocol_clientbound::packet_ids::PACKET_NAMES_776 as CLIENTBOUND_NAMES;
+use mcrs_minecraft_protocol_serverbound::packet_ids::PACKET_NAMES_776 as SERVERBOUND_NAMES;
 
 const PLAYER_CHAT: Layout = Layout::Record(&[
     Layout::VarInt,
@@ -33,7 +34,7 @@ pub static LAYOUTS_776: Layouts = Layouts {
     level_particles_head: Some(46),
     particles: Some(&mcrs_minecraft_particle::PARTICLES_776),
     base: Some(&LAYOUTS_778),
-    names: PACKET_NAMES_776,
+    names: [CLIENTBOUND_NAMES, SERVERBOUND_NAMES],
     stacks: SHAPES_776,
     tables: &[PacketTable {
         key: "play/clientbound",

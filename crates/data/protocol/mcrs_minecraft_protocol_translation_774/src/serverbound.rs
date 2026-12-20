@@ -3,7 +3,8 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_serverbound::action_id::{ATTACK_774, INTERACT_774, INTERACT_AT_774};
-use mcrs_minecraft_protocol_translation_core::ids::{v774, v775};
+use mcrs_minecraft_protocol_serverbound::packet_ids::v774 as serverbound_v774;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v775 as serverbound_v775;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, MALFORMED, Records, SessionState, TranslateError,
 };
@@ -15,7 +16,7 @@ pub(crate) fn clear_interact_at(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    if frame.id != v774::play_serverbound::INTERACT {
+    if frame.id != serverbound_v774::play_serverbound::INTERACT {
         c.state.interact_at = None;
     }
     Ok(Handled::Pass)
@@ -28,7 +29,7 @@ pub(crate) fn container_click_packet(
     container_click(
         &c.hop.up,
         &mut c.session.edits,
-        v775::play_serverbound::CONTAINER_CLICK,
+        serverbound_v775::play_serverbound::CONTAINER_CLICK,
         frame.body,
         &mut c.out,
     )
@@ -59,9 +60,9 @@ fn interact(
                 return Err(MALFORMED);
             }
             let id = if state.spectator {
-                v775::play_serverbound::SPECTATE_ENTITY
+                serverbound_v775::play_serverbound::SPECTATE_ENTITY
             } else {
-                v775::play_serverbound::ATTACK
+                serverbound_v775::play_serverbound::ATTACK
             };
             return out.edit(&mut session.edits, id, &[], |e| {
                 let here = e.here();
@@ -92,7 +93,7 @@ fn interact(
     }
     out.edit(
         &mut session.edits,
-        v775::play_serverbound::INTERACT,
+        serverbound_v775::play_serverbound::INTERACT,
         &[],
         |e| {
             let here = e.here();

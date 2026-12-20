@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_translation_core::ids::v775;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
@@ -134,29 +134,35 @@ pub fn sorted(tag: NbtTag) -> NbtTag {
 type Registries = Vec<(String, BTreeMap<String, NbtTag>)>;
 
 fn registries(records: &[Record]) -> Registries {
-    bodies(records, v775::configuration_clientbound::REGISTRY_DATA)
-        .into_iter()
-        .map(|mut body| {
-            let packet = without_nbt_budget(|| ClientboundRegistryData::decode(&mut body)).unwrap();
-            let entries = packet
-                .entries
-                .into_iter()
-                .map(|entry| {
-                    (
-                        entry.id.to_string(),
-                        sorted(entry.data.unwrap().into_owned()),
-                    )
-                })
-                .collect();
-            (packet.registry.to_string(), entries)
-        })
-        .collect()
+    bodies(
+        records,
+        clientbound_v775::configuration_clientbound::REGISTRY_DATA,
+    )
+    .into_iter()
+    .map(|mut body| {
+        let packet = without_nbt_budget(|| ClientboundRegistryData::decode(&mut body)).unwrap();
+        let entries = packet
+            .entries
+            .into_iter()
+            .map(|entry| {
+                (
+                    entry.id.to_string(),
+                    sorted(entry.data.unwrap().into_owned()),
+                )
+            })
+            .collect();
+        (packet.registry.to_string(), entries)
+    })
+    .collect()
 }
 
 type Tags = BTreeMap<(String, String), Vec<i32>>;
 
 fn tags(records: &[Record]) -> Tags {
-    let [mut body] = bodies(records, v775::configuration_clientbound::UPDATE_TAGS)[..] else {
+    let [mut body] = bodies(
+        records,
+        clientbound_v775::configuration_clientbound::UPDATE_TAGS,
+    )[..] else {
         panic!("one update_tags packet");
     };
     let packet = ClientboundUpdateTags::decode(&mut body).unwrap();
@@ -182,7 +188,8 @@ fn a_26_2_login_and_configuration_translate_to_the_26_1_2_capture() {
         records
             .iter()
             .find(|record| {
-                record.phase == Phase::Login && record.id == v775::login_clientbound::LOGIN_FINISHED
+                record.phase == Phase::Login
+                    && record.id == clientbound_v775::login_clientbound::LOGIN_FINISHED
             })
             .map(|record| record.body.clone())
     };

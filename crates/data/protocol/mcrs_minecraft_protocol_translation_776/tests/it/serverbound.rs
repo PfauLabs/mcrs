@@ -3,9 +3,10 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_layout::{LAYOUTS_778, Walker};
+use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_translation::Hop;
 use mcrs_minecraft_protocol_translation_776::State;
-use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, Malformed, Phase, Records, SessionState, Settings, TranslateError,
 };
@@ -49,7 +50,7 @@ impl Inbound {
 
     fn send(&mut self, id: i32, body: &[u8]) -> Result<Vec<Packet>, TranslateError> {
         let hop = self.state.hops[1];
-        let creative = id == v776::play_serverbound::SET_CREATIVE_MODE_SLOT;
+        let creative = id == serverbound_v776::play_serverbound::SET_CREATIVE_MODE_SLOT;
         let sent = if creative {
             lengthed(&SHAPES_776, body)
         } else {
@@ -81,11 +82,12 @@ impl Inbound {
                 tail.split_at(usize::try_from(u32::from_be_bytes(*length)).unwrap());
             rest = tail;
             let id = VarInt::decode(&mut packet).unwrap().0;
-            let body = if creative && id == v777::play_serverbound::SET_CREATIVE_MODE_SLOT {
-                unlengthed(packet)
-            } else {
-                packet.to_vec()
-            };
+            let body =
+                if creative && id == serverbound_v777::play_serverbound::SET_CREATIVE_MODE_SLOT {
+                    unlengthed(packet)
+                } else {
+                    packet.to_vec()
+                };
             packets.push((id, body));
         }
         Ok(packets)
@@ -143,7 +145,7 @@ fn every_serverbound_record_of_the_capture_translates_and_decodes() {
         merged += usize::from(out.is_empty());
         let after_accept = std::mem::replace(
             &mut waiting,
-            id == v776::play_serverbound::ACCEPT_TELEPORTATION,
+            id == serverbound_v776::play_serverbound::ACCEPT_TELEPORTATION,
         );
         let mut name = &older[usize::try_from(id).unwrap()];
         for (target, translated) in &out {
@@ -170,27 +172,42 @@ fn an_accepted_teleport_takes_the_position_of_the_next_move() {
     let body = [placement.clone(), vec![1]].concat();
     let mut inbound = Inbound::new();
     assert_eq!(
-        inbound.send(v776::play_serverbound::ACCEPT_TELEPORTATION, &var_int(300)),
+        inbound.send(
+            serverbound_v776::play_serverbound::ACCEPT_TELEPORTATION,
+            &var_int(300)
+        ),
         Ok(vec![])
     );
     assert_eq!(
-        inbound.send(v776::play_serverbound::MOVE_PLAYER_POS_ROT, &body),
+        inbound.send(
+            serverbound_v776::play_serverbound::MOVE_PLAYER_POS_ROT,
+            &body
+        ),
         Ok(vec![(
-            v777::play_serverbound::ACCEPT_TELEPORTATION,
+            serverbound_v777::play_serverbound::ACCEPT_TELEPORTATION,
             [var_int(300), placement].concat()
         )])
     );
     assert_eq!(
-        inbound.send(v776::play_serverbound::MOVE_PLAYER_POS_ROT, &body),
-        Ok(vec![(v777::play_serverbound::MOVE_PLAYER_POS_ROT, body)])
+        inbound.send(
+            serverbound_v776::play_serverbound::MOVE_PLAYER_POS_ROT,
+            &body
+        ),
+        Ok(vec![(
+            serverbound_v777::play_serverbound::MOVE_PLAYER_POS_ROT,
+            body
+        )])
     );
 
     let mut inbound = Inbound::new();
     inbound
-        .send(v776::play_serverbound::ACCEPT_TELEPORTATION, &var_int(1))
+        .send(
+            serverbound_v776::play_serverbound::ACCEPT_TELEPORTATION,
+            &var_int(1),
+        )
         .unwrap();
     assert_eq!(
-        inbound.send(v776::play_serverbound::CLIENT_TICK_END, &[]),
+        inbound.send(serverbound_v776::play_serverbound::CLIENT_TICK_END, &[]),
         Err(TranslateError::Internal)
     );
 }
@@ -198,15 +215,15 @@ fn an_accepted_teleport_takes_the_position_of_the_next_move() {
 #[test]
 fn a_swing_becomes_a_punch_except_after_a_use_or_a_drop() {
     let swing = |inbound: &mut Inbound, hand: i32| {
-        inbound.send(v776::play_serverbound::SWING, &var_int(hand))
+        inbound.send(serverbound_v776::play_serverbound::SWING, &var_int(hand))
     };
-    let punch = Ok(vec![(v777::play_serverbound::PUNCH, vec![])]);
+    let punch = Ok(vec![(serverbound_v777::play_serverbound::PUNCH, vec![])]);
     let action = |action: i32| [var_int(action), vec![0; 8], vec![1], var_int(5)].concat();
     let uses: [(i32, Vec<u8>); 4] = [
-        (v776::play_serverbound::USE_ITEM_ON, vec![]),
-        (v776::play_serverbound::USE_ITEM, vec![]),
-        (v776::play_serverbound::PLAYER_ACTION, action(4)),
-        (v776::play_serverbound::PLAYER_ACTION, action(3)),
+        (serverbound_v776::play_serverbound::USE_ITEM_ON, vec![]),
+        (serverbound_v776::play_serverbound::USE_ITEM, vec![]),
+        (serverbound_v776::play_serverbound::PLAYER_ACTION, action(4)),
+        (serverbound_v776::play_serverbound::PLAYER_ACTION, action(3)),
     ];
 
     let mut inbound = Inbound::new();
@@ -220,19 +237,22 @@ fn a_swing_becomes_a_punch_except_after_a_use_or_a_drop() {
         for _ in 0..2 {
             assert_eq!(swing(&mut inbound, 0), Ok(vec![]), "{id}");
             inbound
-                .send(v776::play_serverbound::CLIENT_TICK_END, &[])
+                .send(serverbound_v776::play_serverbound::CLIENT_TICK_END, &[])
                 .unwrap();
         }
         assert_eq!(swing(&mut inbound, 0), Ok(vec![]), "{id} in the third tick");
         inbound
-            .send(v776::play_serverbound::CLIENT_TICK_END, &[])
+            .send(serverbound_v776::play_serverbound::CLIENT_TICK_END, &[])
             .unwrap();
         assert_eq!(swing(&mut inbound, 0), punch, "{id} after the window");
         assert_eq!(inbound.state.counters, Counters::default(), "{id}");
     }
     let mut inbound = Inbound::new();
     inbound
-        .send(v776::play_serverbound::PLAYER_ACTION, &action(2))
+        .send(
+            serverbound_v776::play_serverbound::PLAYER_ACTION,
+            &action(2),
+        )
         .unwrap();
     assert_eq!(swing(&mut inbound, 0), punch, "a dig is not a use");
     assert_eq!(swing(&mut inbound, 2), malformed());
@@ -244,9 +264,9 @@ fn player_actions_after_the_first_move_up_by_one() {
     for (from, to) in [(0, 0), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7)] {
         let body = [var_int(from), tail.clone()].concat();
         assert_eq!(
-            Inbound::new().send(v776::play_serverbound::PLAYER_ACTION, &body),
+            Inbound::new().send(serverbound_v776::play_serverbound::PLAYER_ACTION, &body),
             Ok(vec![(
-                v777::play_serverbound::PLAYER_ACTION,
+                serverbound_v777::play_serverbound::PLAYER_ACTION,
                 [var_int(to), tail.clone()].concat()
             )]),
             "action {from}"
@@ -254,7 +274,7 @@ fn player_actions_after_the_first_move_up_by_one() {
     }
     let body = [var_int(7), tail].concat();
     assert_eq!(
-        Inbound::new().send(v776::play_serverbound::PLAYER_ACTION, &body),
+        Inbound::new().send(serverbound_v776::play_serverbound::PLAYER_ACTION, &body),
         malformed()
     );
 }
@@ -265,16 +285,16 @@ fn a_sign_update_moves_the_front_flag_to_a_trailing_side() {
     for (front, side) in [(0, 0), (1, 1)] {
         let body = [vec![7; 8], vec![front], lines.clone()].concat();
         assert_eq!(
-            Inbound::new().send(v776::play_serverbound::SIGN_UPDATE, &body),
+            Inbound::new().send(serverbound_v776::play_serverbound::SIGN_UPDATE, &body),
             Ok(vec![(
-                v777::play_serverbound::SIGN_UPDATE,
+                serverbound_v777::play_serverbound::SIGN_UPDATE,
                 [vec![7; 8], lines.clone(), var_int(side)].concat()
             )])
         );
     }
     let short = [vec![7; 8], vec![1], string("a")].concat();
     assert_eq!(
-        Inbound::new().send(v776::play_serverbound::SIGN_UPDATE, &short),
+        Inbound::new().send(serverbound_v776::play_serverbound::SIGN_UPDATE, &short),
         malformed()
     );
 }
@@ -396,9 +416,12 @@ fn claims_map_by_key_and_unsafe_types_never_match() {
     for (carried, expected, resynced) in cases {
         let mut inbound = Inbound::new();
         assert_eq!(
-            inbound.send(v776::play_serverbound::CONTAINER_CLICK, &click(&carried)),
+            inbound.send(
+                serverbound_v776::play_serverbound::CONTAINER_CLICK,
+                &click(&carried)
+            ),
             Ok(vec![(
-                v777::play_serverbound::CONTAINER_CLICK,
+                serverbound_v777::play_serverbound::CONTAINER_CLICK,
                 click(&expected)
             )])
         );
@@ -407,7 +430,7 @@ fn claims_map_by_key_and_unsafe_types_never_match() {
     assert!(
         Inbound::new()
             .send(
-                v776::play_serverbound::CONTAINER_CLICK,
+                serverbound_v776::play_serverbound::CONTAINER_CLICK,
                 &click(&claim(apple, &[(500, 1)], &[]))
             )
             .is_err(),
@@ -423,11 +446,11 @@ fn a_creative_stack_maps_its_item_and_rewrites_its_patch() {
         |item: i32, adds: i32| [var_int(5), var_int(item), var_int(adds), var_int(0)].concat();
     assert_eq!(
         Inbound::new().send(
-            v776::play_serverbound::SET_CREATIVE_MODE_SLOT,
+            serverbound_v776::play_serverbound::SET_CREATIVE_MODE_SLOT,
             &[slot.clone(), stack(apple(776), 0)].concat()
         ),
         Ok(vec![(
-            v777::play_serverbound::SET_CREATIVE_MODE_SLOT,
+            serverbound_v777::play_serverbound::SET_CREATIVE_MODE_SLOT,
             [slot.clone(), stack(apple(777), 0)].concat()
         )])
     );
@@ -435,22 +458,22 @@ fn a_creative_stack_maps_its_item_and_rewrites_its_patch() {
     let map_color = [var_int(45), vec![0, 1, 2, 3]].concat();
     assert_eq!(
         inbound.send(
-            v776::play_serverbound::SET_CREATIVE_MODE_SLOT,
+            serverbound_v776::play_serverbound::SET_CREATIVE_MODE_SLOT,
             &[slot.clone(), stack(apple(776), 1), map_color].concat()
         ),
         Ok(vec![(
-            v777::play_serverbound::SET_CREATIVE_MODE_SLOT,
+            serverbound_v777::play_serverbound::SET_CREATIVE_MODE_SLOT,
             [slot.clone(), stack(apple(777), 0)].concat()
         )])
     );
     assert_eq!((inbound.dropped(), inbound.pruned()), (0, 1));
     assert_eq!(
         Inbound::new().send(
-            v776::play_serverbound::SET_CREATIVE_MODE_SLOT,
+            serverbound_v776::play_serverbound::SET_CREATIVE_MODE_SLOT,
             &[slot.clone(), var_int(0)].concat()
         ),
         Ok(vec![(
-            v777::play_serverbound::SET_CREATIVE_MODE_SLOT,
+            serverbound_v777::play_serverbound::SET_CREATIVE_MODE_SLOT,
             [slot, var_int(0)].concat()
         )])
     );

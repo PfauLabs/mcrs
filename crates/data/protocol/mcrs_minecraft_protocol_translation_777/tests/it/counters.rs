@@ -1,5 +1,5 @@
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::Settings;
-use mcrs_minecraft_protocol_translation_core::ids::v778::play_clientbound as source;
 
 use crate::clientbound::{named_stack, show_item, spawn};
 use crate::configuration::{compound, registry_data};

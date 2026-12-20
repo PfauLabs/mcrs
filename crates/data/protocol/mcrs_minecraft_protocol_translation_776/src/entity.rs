@@ -10,8 +10,8 @@ use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_777;
 use mcrs_minecraft_protocol::Decode;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_field::{ENTITY_DATA_776, ENTITY_DATA_777, EntityDataKind, IdValue};
-use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, HopContext, MALFORMED, Records, Remaps, SessionState, TranslateError,
 };

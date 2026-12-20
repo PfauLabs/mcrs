@@ -1,11 +1,11 @@
 use mcrs_minecraft_chunk::{BLOCK_ENTITY_HEADER_BYTES, POSITION_BYTES};
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_translation_core::ids::v773 as target;
 use mcrs_minecraft_protocol_translation_core::{Frame, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, block_entity_counted};
 
 use crate::saved;
 use crate::state::State;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_target;
 
 pub(crate) fn level_chunk(
     c: &mut Ctx<'_, State>,
@@ -16,7 +16,7 @@ pub(crate) fn level_chunk(
     c.out
         .edit(
             &mut session.edits,
-            target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+            clientbound_target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
             frame.body,
             |e| {
                 e.bytes(2 * size_of::<i32>())?;
@@ -51,7 +51,7 @@ pub(crate) fn block_entity_data(
     c.out
         .edit(
             &mut session.edits,
-            target::play_clientbound::BLOCK_ENTITY_DATA,
+            clientbound_target::play_clientbound::BLOCK_ENTITY_DATA,
             frame.body,
             |e| {
                 e.bytes(POSITION_BYTES)?;

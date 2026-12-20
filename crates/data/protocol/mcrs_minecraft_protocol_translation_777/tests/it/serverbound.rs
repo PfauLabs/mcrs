@@ -1,4 +1,5 @@
-use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
+use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation_core::{Malformed, Settings, TranslateError};
 
 use crate::driver::{Driver, Packet, id, string, var_int};
@@ -31,7 +32,10 @@ pub fn click(carried: &[u8]) -> Vec<u8> {
 }
 
 pub fn click_result(carried: &[u8]) -> Result<Vec<Packet>, TranslateError> {
-    Driver::play(Settings::default()).up(v777::play_serverbound::CONTAINER_CLICK, &click(carried))
+    Driver::play(Settings::default()).up(
+        serverbound_v777::play_serverbound::CONTAINER_CLICK,
+        &click(carried),
+    )
 }
 
 #[test]
@@ -41,14 +45,19 @@ fn player_action_moves_the_actions_after_release_use_item() {
         let body = [var_int(from), tail.to_vec()].concat();
         let expected = [var_int(to), tail.to_vec()].concat();
         assert_eq!(
-            Driver::play(Settings::default()).up(v777::play_serverbound::PLAYER_ACTION, &body),
-            Ok(vec![(v778::play_serverbound::PLAYER_ACTION, expected)]),
+            Driver::play(Settings::default())
+                .up(serverbound_v777::play_serverbound::PLAYER_ACTION, &body),
+            Ok(vec![(
+                serverbound_v778::play_serverbound::PLAYER_ACTION,
+                expected
+            )]),
             "action {from}"
         );
     }
     let body = [var_int(9), tail.to_vec()].concat();
     assert_eq!(
-        Driver::play(Settings::default()).up(v777::play_serverbound::PLAYER_ACTION, &body),
+        Driver::play(Settings::default())
+            .up(serverbound_v777::play_serverbound::PLAYER_ACTION, &body),
         Err(TranslateError::Malformed(Malformed::Body)),
         "an action that 26.3 does not have is refused"
     );
@@ -93,8 +102,11 @@ fn claims_map_by_key_and_unsafe_values_never_match() {
         .concat();
         let mut driver = Driver::play(Settings::default());
         assert_eq!(
-            driver.up(v777::play_serverbound::CONTAINER_CLICK, &body),
-            Ok(vec![(v778::play_serverbound::CONTAINER_CLICK, expected)])
+            driver.up(serverbound_v777::play_serverbound::CONTAINER_CLICK, &body),
+            Ok(vec![(
+                serverbound_v778::play_serverbound::CONTAINER_CLICK,
+                expected
+            )])
         );
         assert_eq!(driver.counters().resynced, resynced);
     }
@@ -110,7 +122,10 @@ fn claims_that_do_not_decode_in_the_older_form_close_the_session() {
         let mut driver = Driver::play(Settings::default());
         assert!(
             driver
-                .up(v777::play_serverbound::CONTAINER_CLICK, &click(&carried))
+                .up(
+                    serverbound_v777::play_serverbound::CONTAINER_CLICK,
+                    &click(&carried)
+                )
                 .is_err(),
             "an unknown id is a decode error"
         );
@@ -129,16 +144,19 @@ fn known_packs_of_the_older_client_reach_the_server_as_an_empty_list() {
     .concat();
     let mut driver = Driver::configuration(Settings::default());
     assert_eq!(
-        driver.up(v777::configuration_serverbound::SELECT_KNOWN_PACKS, &answer),
+        driver.up(
+            serverbound_v777::configuration_serverbound::SELECT_KNOWN_PACKS,
+            &answer
+        ),
         Ok(vec![(
-            v778::configuration_serverbound::SELECT_KNOWN_PACKS,
+            serverbound_v778::configuration_serverbound::SELECT_KNOWN_PACKS,
             var_int(0)
         )])
     );
     assert!(
         driver
             .up(
-                v777::configuration_serverbound::SELECT_KNOWN_PACKS,
+                serverbound_v777::configuration_serverbound::SELECT_KNOWN_PACKS,
                 &answer[..answer.len() - 1]
             )
             .is_err()
@@ -159,7 +177,8 @@ fn container_click_with_a_cut_claim_is_malformed() {
     body.extend(claim(12, 3, &[(45, -7)], &[]));
     body.truncate(body.len() - 2);
     assert_eq!(
-        Driver::play(Settings::default()).up(v777::play_serverbound::CONTAINER_CLICK, &body),
+        Driver::play(Settings::default())
+            .up(serverbound_v777::play_serverbound::CONTAINER_CLICK, &body),
         Err(TranslateError::Malformed(Malformed::Body))
     );
 }
@@ -173,10 +192,12 @@ fn creative_slot_stacks_take_the_778_item_ids_and_keep_substitutes() {
         let body = [vec![0x00, 0x24], stack(from)].concat();
         let expected = [vec![0x00, 0x24], stack(to)].concat();
         assert_eq!(
-            Driver::play(Settings::default())
-                .up(v777::play_serverbound::SET_CREATIVE_MODE_SLOT, &body),
+            Driver::play(Settings::default()).up(
+                serverbound_v777::play_serverbound::SET_CREATIVE_MODE_SLOT,
+                &body
+            ),
             Ok(vec![(
-                v778::play_serverbound::SET_CREATIVE_MODE_SLOT,
+                serverbound_v778::play_serverbound::SET_CREATIVE_MODE_SLOT,
                 expected
             )])
         );
@@ -188,7 +209,10 @@ fn creative_slot_with_an_unreadable_stack_is_refused() {
     let body = [vec![0x00, 0x24], var_int(1)].concat();
     assert!(
         Driver::play(Settings::default())
-            .up(v777::play_serverbound::SET_CREATIVE_MODE_SLOT, &body)
+            .up(
+                serverbound_v777::play_serverbound::SET_CREATIVE_MODE_SLOT,
+                &body
+            )
             .is_err(),
         "the session closes on a stack that does not translate"
     );

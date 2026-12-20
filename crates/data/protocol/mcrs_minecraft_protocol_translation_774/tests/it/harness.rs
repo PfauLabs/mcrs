@@ -71,7 +71,7 @@ impl Session {
 
     pub fn up(&mut self, phase: Phase, id: i32, body: &[u8]) -> Packets {
         let creative = phase == Phase::Game
-            && id == mcrs_minecraft_protocol_translation_core::ids::v774::play_serverbound::SET_CREATIVE_MODE_SLOT;
+            && id == mcrs_minecraft_protocol_serverbound::packet_ids::v774::play_serverbound::SET_CREATIVE_MODE_SLOT;
         let sent = if creative {
             lengthed(&SHAPES_774, body)
         } else {

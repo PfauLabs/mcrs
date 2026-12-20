@@ -2,11 +2,11 @@ use std::collections::BTreeMap;
 
 use glam::DVec3;
 use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as clientbound;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as source;
 use mcrs_minecraft_protocol_field::LpVec3;
-use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as clientbound;
-use mcrs_minecraft_protocol_translation_core::ids::v774::play_serverbound as older;
-use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as source;
-use mcrs_minecraft_protocol_translation_core::ids::v775::play_serverbound as newer;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v774::play_serverbound as older;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v775::play_serverbound as newer;
 use mcrs_minecraft_protocol_translation_core::{Counters, Frame, Malformed, Phase, TranslateError};
 
 use crate::harness::{Packets, Session, counted, encoded, id, var_int};

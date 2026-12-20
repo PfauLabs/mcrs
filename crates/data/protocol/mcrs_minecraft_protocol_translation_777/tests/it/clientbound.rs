@@ -12,12 +12,13 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundMerchantOffers, ClientboundRecipeBookAdd, ClientboundUpdateAdvancements,
     ClientboundUpdateRecipes,
 };
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777::play_clientbound as target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound as source;
 use mcrs_minecraft_protocol_clientbound::recipe::{RecipeBookEntry, RecipeDisplay, SlotDisplay};
 use mcrs_minecraft_protocol_clientbound::trade::MerchantOffer;
 use mcrs_minecraft_protocol_translation_core::Settings;
-use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::ids::v778::play_clientbound as source;
-use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_recipe::Ingredient;
 use mcrs_minecraft_recipe_key::recipe_book_category_keys::RecipeBookCategory;
 use mcrs_minecraft_registries::{Wire, WireSet};
@@ -1109,14 +1110,14 @@ fn layout_rows() -> [LayoutRow; 7] {
         ),
         (
             configured,
-            v778::configuration_clientbound::DISCONNECT,
-            v777::configuration_clientbound::DISCONNECT,
+            clientbound_v778::configuration_clientbound::DISCONNECT,
+            clientbound_v777::configuration_clientbound::DISCONNECT,
             both(&[], &[]),
         ),
         (
             configured,
-            v778::configuration_clientbound::SERVER_LINKS,
-            v777::configuration_clientbound::SERVER_LINKS,
+            clientbound_v778::configuration_clientbound::SERVER_LINKS,
+            clientbound_v777::configuration_clientbound::SERVER_LINKS,
             both(&[var_int(1), vec![0]], &[string("https://b")]),
         ),
     ]
@@ -1140,8 +1141,8 @@ fn status_rows() -> [LayoutRow; 8] {
     [
         (
             configured,
-            v778::configuration_clientbound::RESOURCE_PACK_PUSH,
-            v777::configuration_clientbound::RESOURCE_PACK_PUSH,
+            clientbound_v778::configuration_clientbound::RESOURCE_PACK_PUSH,
+            clientbound_v777::configuration_clientbound::RESOURCE_PACK_PUSH,
             both(std::slice::from_ref(&pack), &[]),
         ),
         (
@@ -1216,10 +1217,10 @@ fn dialog_rows() -> [HoverRow; 4] {
         ),
         (
             configured,
-            v778::configuration_clientbound::SHOW_DIALOG,
+            clientbound_v778::configuration_clientbound::SHOW_DIALOG,
             nbt(&dialog("minecraft:frostbite", "minecraft:ice_ball")),
             (
-                v777::configuration_clientbound::SHOW_DIALOG,
+                clientbound_v777::configuration_clientbound::SHOW_DIALOG,
                 nbt(&dialog("minecraft:zombie", "minecraft:snowball")),
             ),
             0,
@@ -1383,7 +1384,7 @@ fn a_login_disconnect_maps_the_hovers_of_its_json_text() {
     );
     let records = run(
         &mut session,
-        v778::login_clientbound::LOGIN_DISCONNECT,
+        clientbound_v778::login_clientbound::LOGIN_DISCONNECT,
         &string(&source),
     );
     let [(id, body)] = records.as_slice() else {
@@ -1396,7 +1397,7 @@ fn a_login_disconnect_maps_the_hovers_of_its_json_text() {
         "minecraft:zombie",
         r#""minecraft:rarity":"rare""#,
     );
-    assert_eq!(*id, v777::login_clientbound::LOGIN_DISCONNECT);
+    assert_eq!(*id, clientbound_v777::login_clientbound::LOGIN_DISCONNECT);
     assert_eq!(json, expected.as_bytes());
     assert_eq!(session.counters().degraded, 1);
 }

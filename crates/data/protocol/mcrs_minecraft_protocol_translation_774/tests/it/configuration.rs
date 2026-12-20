@@ -4,8 +4,9 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_translation_core::Phase;
-use mcrs_minecraft_protocol_translation_core::ids::{v774, v775};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::parse_tag;
 
@@ -64,7 +65,7 @@ fn a_26_1_configuration_loses_only_the_source_only_registries() {
     let mut sent = Vec::new();
     let mut clock = None;
     for (id, body) in configuration_records() {
-        if id == v775::configuration_clientbound::REGISTRY_DATA {
+        if id == clientbound_v775::configuration_clientbound::REGISTRY_DATA {
             let packet = decoded(&body);
             if packet.registry == "minecraft:world_clock" {
                 clock = packet
@@ -75,7 +76,7 @@ fn a_26_1_configuration_loses_only_the_source_only_registries() {
             sent.push(packet.registry);
         }
         for (id, body) in session.down(Phase::Configuration, id, &body) {
-            if id == v774::configuration_clientbound::REGISTRY_DATA {
+            if id == clientbound_v774::configuration_clientbound::REGISTRY_DATA {
                 let name = decoded(&body).registry;
                 assert!(!SOURCE_ONLY_REGISTRIES.contains(&name.as_str()), "{name}");
                 sent.retain(|other| *other != name);
@@ -102,13 +103,16 @@ fn body_down(registry: &'static str, source: &str) -> NbtTag {
     };
     let got = session.down(
         Phase::Configuration,
-        v775::configuration_clientbound::REGISTRY_DATA,
+        clientbound_v775::configuration_clientbound::REGISTRY_DATA,
         &encoded(&packet),
     );
     let [(id, body)] = got.as_slice() else {
         panic!("{source}: {got:?}");
     };
-    assert_eq!(*id, v774::configuration_clientbound::REGISTRY_DATA);
+    assert_eq!(
+        *id,
+        clientbound_v774::configuration_clientbound::REGISTRY_DATA
+    );
     decoded(body).entries.pop().unwrap().1.unwrap()
 }
 

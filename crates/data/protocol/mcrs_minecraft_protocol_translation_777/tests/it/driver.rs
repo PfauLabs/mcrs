@@ -3,8 +3,11 @@ use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
 use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::{Hop, Session, down, session_down, up};
-use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{Counters, Schema, Settings, TranslateError};
 
 use crate::wire_names;
@@ -81,14 +84,20 @@ impl Driver {
     pub fn configuration(settings: Settings) -> Self {
         let mut driver = Self::login(settings);
         driver
-            .send(&packet(v777::login_clientbound::LOGIN_FINISHED, &[]))
+            .send(&packet(
+                clientbound_v777::login_clientbound::LOGIN_FINISHED,
+                &[],
+            ))
             .unwrap();
         driver
     }
 
     pub fn play(settings: Settings) -> Self {
         let mut driver = Self::configuration(settings);
-        let finish = packet(v778::configuration_clientbound::FINISH_CONFIGURATION, &[]);
+        let finish = packet(
+            clientbound_v778::configuration_clientbound::FINISH_CONFIGURATION,
+            &[],
+        );
         driver.send(&finish).unwrap();
         driver
     }
@@ -96,7 +105,10 @@ impl Driver {
     pub fn player(entity: i32) -> Self {
         let mut driver = Self::play(Settings::default());
         driver
-            .down(v778::play_clientbound::LOGIN, &login_body(entity))
+            .down(
+                clientbound_v778::play_clientbound::LOGIN,
+                &login_body(entity),
+            )
             .unwrap();
         driver
     }
@@ -139,7 +151,7 @@ impl Driver {
     }
 
     pub fn up(&mut self, id: i32, body: &[u8]) -> Result<Vec<Packet>, TranslateError> {
-        let creative = id == v777::play_serverbound::SET_CREATIVE_MODE_SLOT;
+        let creative = id == serverbound_v777::play_serverbound::SET_CREATIVE_MODE_SLOT;
         let sent = if creative {
             lengthed(&SHAPES_777, body)
         } else {
@@ -152,7 +164,7 @@ impl Driver {
         let mut out = Vec::new();
         let translated = up(Hop::V777.route(), &mut self.queue, &frame, &mut out)?;
         let restored = |id: i32, body: &[u8]| {
-            if creative && id == v778::play_serverbound::SET_CREATIVE_MODE_SLOT {
+            if creative && id == serverbound_v778::play_serverbound::SET_CREATIVE_MODE_SLOT {
                 unlengthed(body)
             } else {
                 body.to_vec()

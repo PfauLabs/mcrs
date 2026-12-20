@@ -1,6 +1,8 @@
 use alloc::string::String;
 use alloc::string::ToString;
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
@@ -15,7 +17,6 @@ use crate::state::State;
 use crate::data::SOURCE_ONLY_ATTRIBUTES;
 use crate::data::SOURCE_ONLY_COMPONENTS;
 use mcrs_minecraft_protocol_translation_core::HopContext;
-use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{Domain, Registry};
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, Records, SessionState};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, Malformed, TranslateError};
@@ -167,7 +168,7 @@ pub(crate) fn release_held(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    if frame.id != v778::configuration_clientbound::REGISTRY_DATA {
+    if frame.id != clientbound_v778::configuration_clientbound::REGISTRY_DATA {
         release(&mut c.state.held, None, &mut c.out)?;
     }
     Ok(Handled::Pass)
@@ -216,13 +217,13 @@ pub(crate) fn registry_data(c: &mut Ctx<'_, State>, body: &[u8]) -> Result<(), T
     if first.is_none() && !held {
         return out.edit(
             &mut session.edits,
-            v777::configuration_clientbound::REGISTRY_DATA,
+            clientbound_v777::configuration_clientbound::REGISTRY_DATA,
             &[],
             |e| put(e, &packet),
         );
     }
     let mut bytes = Vec::new();
-    VarInt(v777::configuration_clientbound::REGISTRY_DATA)
+    VarInt(clientbound_v777::configuration_clientbound::REGISTRY_DATA)
         .encode(&mut bytes)
         .map_err(|_| TranslateError::Internal)?;
     packet

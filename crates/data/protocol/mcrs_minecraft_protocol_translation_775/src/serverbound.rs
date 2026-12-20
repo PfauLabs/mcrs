@@ -1,7 +1,7 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
-use mcrs_minecraft_protocol_translation_core::ids::v776;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, container_click};
 
@@ -18,7 +18,7 @@ pub(crate) fn spectate(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled,
     match entity.checked_add(1).filter(|_| entity >= 0) {
         Some(action) => out.edit(
             &mut session.edits,
-            v776::play_serverbound::SPECTATOR_ACTION,
+            serverbound_v776::play_serverbound::SPECTATOR_ACTION,
             &[],
             |e| {
                 let here = e.here();
@@ -42,7 +42,7 @@ pub(crate) fn no_known_packs(
     }
     out.edit(
         &mut session.edits,
-        v776::configuration_serverbound::SELECT_KNOWN_PACKS,
+        serverbound_v776::configuration_serverbound::SELECT_KNOWN_PACKS,
         &[],
         |e| {
             let here = e.here();
@@ -85,7 +85,7 @@ pub(crate) fn debug_subscriptions(
     let ids = kept.get(..len).ok_or(TranslateError::Internal)?;
     out.edit(
         edits,
-        v776::play_serverbound::DEBUG_SUBSCRIPTION_REQUEST,
+        serverbound_v776::play_serverbound::DEBUG_SUBSCRIPTION_REQUEST,
         &[],
         |e| {
             let here = e.here();
@@ -106,7 +106,7 @@ pub(crate) fn container_click_packet(
     container_click(
         &c.hop.up,
         &mut c.session.edits,
-        v776::play_serverbound::CONTAINER_CLICK,
+        serverbound_v776::play_serverbound::CONTAINER_CLICK,
         frame.body,
         &mut c.out,
     )

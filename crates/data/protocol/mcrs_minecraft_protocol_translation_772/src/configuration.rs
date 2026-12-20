@@ -6,10 +6,10 @@ use mcrs_minecraft_protocol::configuration::RegistryTags;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v772 as clientbound_v772;
 
+use mcrs_minecraft_protocol_clientbound::packet_ids::v772::configuration_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::ids::v772;
-use mcrs_minecraft_protocol_translation_core::ids::v772::configuration_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Domain, HopContext, Registry};
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, Records, SessionState};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
@@ -40,7 +40,7 @@ pub(crate) fn play_update_tags(
     tags(
         c.hop,
         c.session,
-        v772::play_clientbound::UPDATE_TAGS,
+        clientbound_v772::play_clientbound::UPDATE_TAGS,
         frame.body,
         &mut c.out,
     )?;

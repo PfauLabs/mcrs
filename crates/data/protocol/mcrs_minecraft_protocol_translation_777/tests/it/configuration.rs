@@ -7,9 +7,10 @@ use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Clientboun
 use mcrs_minecraft_protocol::configuration::{Entry, RegistryTags, TagGroup};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_resource::ResourceLocation;
 
-use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{Settings, TranslateError};
 
 use crate::driver::{Driver, id};
@@ -59,7 +60,7 @@ fn string(text: &str) -> NbtTag {
 
 pub(crate) fn registry_data(registry: &'static str, body: NbtTag) -> Vec<u8> {
     packet(
-        v778::configuration_clientbound::REGISTRY_DATA,
+        clientbound_v778::configuration_clientbound::REGISTRY_DATA,
         &ClientboundRegistryData {
             registry: location(registry),
             entries: vec![Entry {
@@ -74,7 +75,7 @@ fn decoded_registry(packet: &[u8]) -> (String, NbtTag) {
     let mut input = packet;
     assert_eq!(
         VarInt::decode(&mut input).unwrap().0,
-        v777::configuration_clientbound::REGISTRY_DATA
+        clientbound_v777::configuration_clientbound::REGISTRY_DATA
     );
     let mut data = ClientboundRegistryData::decode(&mut input).unwrap();
     let entry = data.entries.pop().unwrap();
@@ -310,7 +311,9 @@ fn a_held_variant_goes_out_before_the_next_packet() {
     let mut session = configuration();
     let variant = registry_data("minecraft:chicken_variant", compound(vec![]));
     assert_eq!(send(&mut session, &variant).unwrap(), Vec::<Vec<u8>>::new());
-    let finish = [u8::try_from(v778::configuration_clientbound::FINISH_CONFIGURATION).unwrap()];
+    let finish = [
+        u8::try_from(clientbound_v778::configuration_clientbound::FINISH_CONFIGURATION).unwrap(),
+    ];
     let output = send(&mut session, &finish).unwrap();
     assert_eq!(output.len(), 2);
     assert_eq!(decoded_registry(&output[0]).0, "minecraft:chicken_variant");
@@ -472,13 +475,13 @@ fn tags_join_by_key_in_both_states() {
     let cases = [
         (
             configuration(),
-            v778::configuration_clientbound::UPDATE_TAGS,
-            v777::configuration_clientbound::UPDATE_TAGS,
+            clientbound_v778::configuration_clientbound::UPDATE_TAGS,
+            clientbound_v777::configuration_clientbound::UPDATE_TAGS,
         ),
         (
             play(),
-            v778::play_clientbound::UPDATE_TAGS,
-            v777::play_clientbound::UPDATE_TAGS,
+            clientbound_v778::play_clientbound::UPDATE_TAGS,
+            clientbound_v777::play_clientbound::UPDATE_TAGS,
         ),
     ];
     for (mut session, native, target) in cases {
@@ -522,7 +525,7 @@ fn argument_node(
 
 fn commands_packet(nodes: Vec<CommandNode<'static>>) -> Vec<u8> {
     let mut bytes = Vec::new();
-    VarInt(v778::play_clientbound::COMMANDS)
+    VarInt(clientbound_v778::play_clientbound::COMMANDS)
         .encode(&mut bytes)
         .unwrap();
     nodes.encode(&mut bytes).unwrap();
@@ -568,7 +571,15 @@ fn a_command_tree_takes_the_argument_types_of_the_target() {
             Some(SuggestionType::Key(location("minecraft:available_sounds"))),
         ),
     ]);
-    let mut expected = vec![byte(v777::play_clientbound::COMMANDS), 4, 0x00, 3, 1, 2, 3];
+    let mut expected = vec![
+        byte(clientbound_v777::play_clientbound::COMMANDS),
+        4,
+        0x00,
+        3,
+        1,
+        2,
+        3,
+    ];
     expected.extend([0x16, 0, 3]);
     expected.extend(b"pos");
     expected.push(byte(old("minecraft:vec3")));
@@ -605,7 +616,13 @@ fn a_command_tree_takes_the_argument_types_of_the_target() {
         (argument::PATTERN, pattern, "brigadier:string", Some(0)),
     ] {
         let input = commands_packet(vec![argument_node("flag", key, properties, None)]);
-        let mut expected = vec![byte(v777::play_clientbound::COMMANDS), 1, 0x06, 0, 4];
+        let mut expected = vec![
+            byte(clientbound_v777::play_clientbound::COMMANDS),
+            1,
+            0x06,
+            0,
+            4,
+        ];
         expected.extend(b"flag");
         expected.push(byte(old(target)));
         expected.extend(kind);
@@ -676,7 +693,7 @@ fn a_resource_argument_follows_the_registries_the_client_holds() {
         let mut driver = configuration();
         if let Some(synced) = synced {
             let data = packet(
-                v778::configuration_clientbound::REGISTRY_DATA,
+                clientbound_v778::configuration_clientbound::REGISTRY_DATA,
                 &ClientboundRegistryData {
                     registry: location(synced),
                     entries: vec![],
@@ -684,8 +701,10 @@ fn a_resource_argument_follows_the_registries_the_client_holds() {
             );
             send(&mut driver, &data).unwrap();
         }
-        let finish =
-            crate::driver::packet(v778::configuration_clientbound::FINISH_CONFIGURATION, &[]);
+        let finish = crate::driver::packet(
+            clientbound_v778::configuration_clientbound::FINISH_CONFIGURATION,
+            &[],
+        );
         send(&mut driver, &finish).unwrap();
         let input = commands_packet(vec![argument_node(
             "x",
@@ -693,7 +712,13 @@ fn a_resource_argument_follows_the_registries_the_client_holds() {
             ParserProperties::Registry(location(registry)),
             None,
         )]);
-        let mut want = vec![byte(v777::play_clientbound::COMMANDS), 1, 0x06, 0, 1];
+        let mut want = vec![
+            byte(clientbound_v777::play_clientbound::COMMANDS),
+            1,
+            0x06,
+            0,
+            1,
+        ];
         want.extend(b"x");
         want.push(old(target));
         if let Some(registry) = expected {
@@ -709,7 +734,7 @@ fn a_resource_argument_follows_the_registries_the_client_holds() {
 fn the_configuration_command_tree_is_a_counted_drop() {
     let mut session = configuration();
     let mut tree = commands_packet(vec![]);
-    tree[0] = byte(v778::configuration_clientbound::COMMANDS);
+    tree[0] = byte(clientbound_v778::configuration_clientbound::COMMANDS);
     assert_eq!(send(&mut session, &tree).unwrap(), Vec::<Vec<u8>>::new());
     assert_eq!(session.counters().dropped, 1);
 }
@@ -719,7 +744,7 @@ fn a_configuration_transfer_loses_its_map_of_values() {
     let mut session = configuration();
     let head = ("example.org", VarInt(25565));
     let mut native = Vec::new();
-    VarInt(v778::configuration_clientbound::TRANSFER)
+    VarInt(clientbound_v778::configuration_clientbound::TRANSFER)
         .encode(&mut native)
         .unwrap();
     head.0.encode(&mut native).unwrap();
@@ -728,7 +753,7 @@ fn a_configuration_transfer_loses_its_map_of_values() {
     "key".encode(&mut native).unwrap();
     "value".encode(&mut native).unwrap();
     let mut expected = Vec::new();
-    VarInt(v777::configuration_clientbound::TRANSFER)
+    VarInt(clientbound_v777::configuration_clientbound::TRANSFER)
         .encode(&mut expected)
         .unwrap();
     head.0.encode(&mut expected).unwrap();

@@ -11,12 +11,12 @@ use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as source;
 use mcrs_minecraft_protocol_clientbound::player_list::PlayerListActions;
 use mcrs_minecraft_protocol_clientbound::{PositionFlag, PositionFlags};
 use mcrs_minecraft_protocol_field::ByteAngle;
 use mcrs_minecraft_protocol_field::position_delta::STEPS_PER_BLOCK;
-use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, MALFORMED, Phase, Records, SessionState, TranslateError, drop_unmapped,
 };

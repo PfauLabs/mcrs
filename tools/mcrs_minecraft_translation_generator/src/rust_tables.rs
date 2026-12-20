@@ -12,7 +12,7 @@ use crate::error::TranslationError;
 use crate::remap::{
     BLOCK, Generated, ITEM, PACKET_TABLES, Result, Schema, VersionFile, attach_substitutes,
     bed_states, block_rules, check_hop_complete, empty_sounds, flowing_fluids, invalid, key_index,
-    key_renames, key_substitutes, packet_ids, packet_names, pair_sounds, read_json, read_schema,
+    key_renames, key_substitutes, packet_ids, pair_sounds, read_json, read_schema,
     source_only_entity_blocks, source_only_sounds,
 };
 use serde::de::IgnoredAny;
@@ -56,8 +56,10 @@ pub struct Output {
 
 pub const TABLES: &str =
     "crates/data/protocol/mcrs_minecraft_protocol_translation_core/generated/tables.rs";
-pub const PACKET_IDS: &str =
-    "crates/data/protocol/mcrs_minecraft_protocol_translation_core/generated/packet_ids.rs";
+pub const PACKET_IDS_CLIENTBOUND: &str =
+    "crates/data/protocol/mcrs_minecraft_protocol_clientbound/generated/packet_ids.rs";
+pub const PACKET_IDS_SERVERBOUND: &str =
+    "crates/data/protocol/mcrs_minecraft_protocol_serverbound/generated/packet_ids.rs";
 pub const REGISTRY_IDS: &str =
     "crates/data/protocol/mcrs_minecraft_protocol_translation_core/generated/registry_ids.rs";
 const HOP_CRATES: &str = "crates/data/protocol";
@@ -178,7 +180,6 @@ fn registry_ids(schemas: &[Schema]) -> Result<String> {
     Ok(out)
 }
 
-const LAYOUT_CRATE: &str = "crates/data/protocol/mcrs_minecraft_protocol_layout";
 const COMMAND_TREE_CRATE: &str = "crates/data/protocol/mcrs_minecraft_command_tree";
 const PARTICLE_TYPE: &str = "minecraft:particle_type";
 const COMMAND_ARGUMENT_TYPE: &str = "minecraft:command_argument_type";
@@ -842,8 +843,12 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
             bytes: rustfmt(&source)?,
         },
         Output {
-            path: PACKET_IDS.to_owned(),
-            bytes: rustfmt(&packet_ids(&schemas)?)?,
+            path: PACKET_IDS_CLIENTBOUND.to_owned(),
+            bytes: rustfmt(&packet_ids(&schemas, "clientbound")?)?,
+        },
+        Output {
+            path: PACKET_IDS_SERVERBOUND.to_owned(),
+            bytes: rustfmt(&packet_ids(&schemas, "serverbound")?)?,
         },
         Output {
             path: REGISTRY_IDS.to_owned(),
@@ -852,10 +857,6 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
         Output {
             path: format!("{PARTICLE_CRATE}/generated/option_forms.rs"),
             bytes: rustfmt(&particle_tables(&schemas, &particle_forms)?)?,
-        },
-        Output {
-            path: format!("{LAYOUT_CRATE}/generated/packet_names.rs"),
-            bytes: rustfmt(&packet_names(&schemas)?)?,
         },
         Output {
             path: format!("{COMMAND_TREE_CRATE}/generated/command_arguments.rs"),

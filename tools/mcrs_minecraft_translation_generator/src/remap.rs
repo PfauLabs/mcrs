@@ -638,11 +638,11 @@ impl Generated {
     }
 }
 
-pub(crate) fn packet_ids(schemas: &[Schema]) -> Result<String> {
-    let mut out = String::new();
+pub(crate) fn packet_ids(schemas: &[Schema], side: &str) -> Result<String> {
+    let mut out = String::from("use mcrs_minecraft_protocol::table::PacketNames;\n");
     for schema in schemas {
         writeln!(out, "pub mod v{} {{", schema.protocol).map_err(invalid)?;
-        for table in PACKET_TABLES {
+        for table in PACKET_TABLES.iter().filter(|table| table.ends_with(side)) {
             let Some(names) = schema.domains.get(&format!("packets:{table}")) else {
                 continue;
             };
@@ -660,11 +660,6 @@ pub(crate) fn packet_ids(schemas: &[Schema]) -> Result<String> {
         }
         writeln!(out, "}}").map_err(invalid)?;
     }
-    Ok(out)
-}
-
-pub(crate) fn packet_names(schemas: &[Schema]) -> Result<String> {
-    let mut out = String::new();
     for schema in schemas {
         writeln!(
             out,
@@ -672,7 +667,7 @@ pub(crate) fn packet_names(schemas: &[Schema]) -> Result<String> {
             schema.protocol
         )
         .map_err(invalid)?;
-        for table in PACKET_TABLES {
+        for table in PACKET_TABLES.iter().filter(|table| table.ends_with(side)) {
             let Some(names) = schema.domains.get(&format!("packets:{table}")) else {
                 continue;
             };

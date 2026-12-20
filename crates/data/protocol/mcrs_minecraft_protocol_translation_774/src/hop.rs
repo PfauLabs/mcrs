@@ -1,10 +1,10 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_11;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v774::configuration_clientbound as configuration_target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775::configuration_clientbound as configuration_source;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as source;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v774::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::Phase;
-use mcrs_minecraft_protocol_translation_core::ids::v774::configuration_clientbound as configuration_target;
-use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::ids::v774::play_serverbound as older;
-use mcrs_minecraft_protocol_translation_core::ids::v775::configuration_clientbound as configuration_source;
-use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_rules::{HookRow, Hooks, Hop, PhaseHook, dropped};
 
 use crate::body::HOVERS;

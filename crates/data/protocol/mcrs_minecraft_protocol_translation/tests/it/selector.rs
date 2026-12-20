@@ -3,8 +3,10 @@ use mcrs_minecraft_protocol::frame::{
     FaultKind, FrameTransform, PacketFrame, TransformFault, TransformSelector, Translated,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_1_21_7, PROTOCOL_26_3};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_translation::{Hop, Selector, Transform};
-use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 
 #[test]
 fn the_selector_picks_the_hop_of_the_profile_and_reports_its_faults_by_packet_id() {
@@ -27,8 +29,8 @@ fn the_selector_picks_the_hop_of_the_profile_and_reports_its_faults_by_packet_id
         })
     );
     for id in [
-        v777::login_clientbound::LOGIN_FINISHED,
-        v778::configuration_clientbound::FINISH_CONFIGURATION,
+        clientbound_v777::login_clientbound::LOGIN_FINISHED,
+        clientbound_v778::configuration_clientbound::FINISH_CONFIGURATION,
     ] {
         assert_eq!(
             transform.outbound(&[u8::try_from(id).unwrap()], &mut records),
@@ -36,13 +38,13 @@ fn the_selector_picks_the_hop_of_the_profile_and_reports_its_faults_by_packet_id
         );
     }
     let action = PacketFrame {
-        id: v777::play_serverbound::PLAYER_ACTION,
+        id: serverbound_v777::play_serverbound::PLAYER_ACTION,
         body: Bytes::from_static(&[9, 0, 0, 0, 0, 0, 0, 0, 1, 2, 5]),
     };
     assert_eq!(
         transform.inbound(&action, &mut Vec::new()),
         Err(TransformFault {
-            id: v777::play_serverbound::PLAYER_ACTION,
+            id: serverbound_v777::play_serverbound::PLAYER_ACTION,
             kind: FaultKind::Malformed
         })
     );

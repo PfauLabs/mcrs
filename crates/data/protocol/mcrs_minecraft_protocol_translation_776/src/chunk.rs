@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_chunk::{
@@ -11,7 +12,6 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 
-use mcrs_minecraft_protocol_translation_core::ids::v776;
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, Frame, HopContext, MALFORMED, Remap, TranslateError,
 };
@@ -34,7 +34,7 @@ pub(crate) fn level_chunk_packet(
     let degraded = &mut session.counters.degraded;
     let written = c.out.edit(
         &mut session.edits,
-        v776::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+        clientbound_v776::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         frame.body,
         |e| level_chunk(e, &mut sections, &hop.down.block_state, width, degraded),
     );
@@ -49,7 +49,7 @@ pub(crate) fn light_update(
 ) -> Result<Handled, TranslateError> {
     c.out.edit(
         &mut c.session.edits,
-        v776::play_clientbound::LIGHT_UPDATE,
+        clientbound_v776::play_clientbound::LIGHT_UPDATE,
         frame.body,
         |e| {
             e.read::<VarInt>()?;
@@ -68,7 +68,7 @@ pub(crate) fn block_entity_data(
     let degraded = &mut session.counters.degraded;
     c.out.edit(
         &mut session.edits,
-        v776::play_clientbound::BLOCK_ENTITY_DATA,
+        clientbound_v776::play_clientbound::BLOCK_ENTITY_DATA,
         frame.body,
         |e| {
             e.bytes(POSITION_BYTES)?;

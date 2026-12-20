@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Editor, Edits, Records, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{

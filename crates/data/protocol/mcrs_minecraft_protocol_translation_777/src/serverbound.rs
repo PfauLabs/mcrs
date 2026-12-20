@@ -5,13 +5,13 @@ use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol_serverbound::action_id::{
     STAB_777, STAB_778, SWAP_ITEM_WITH_OFFHAND_777, SWAP_ITEM_WITH_OFFHAND_778,
 };
+use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use crate::stack;
 use crate::state::State;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_protocol_translation_core::Remaps;
-use mcrs_minecraft_protocol_translation_core::ids::v778;
 use mcrs_minecraft_protocol_translation_core::{Counters, Editor, Edits, Frame, Records};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
@@ -50,7 +50,7 @@ pub(crate) fn creative_slot_packet(
         &mut c.session.edits,
         &mut c.session.scratch,
         CreativeTarget {
-            packet: v778::play_serverbound::SET_CREATIVE_MODE_SLOT,
+            packet: serverbound_v778::play_serverbound::SET_CREATIVE_MODE_SLOT,
             shapes: &SHAPES,
         },
         frame.body,
@@ -69,7 +69,7 @@ pub(crate) fn container_click_packet(
     c.out
         .edit(
             &mut c.session.edits,
-            v778::play_serverbound::CONTAINER_CLICK,
+            serverbound_v778::play_serverbound::CONTAINER_CLICK,
             frame.body,
             |e| container_click(remaps, counters, e),
         )
@@ -88,7 +88,7 @@ fn known_packs(
     }
     out.edit(
         edits,
-        v778::configuration_serverbound::SELECT_KNOWN_PACKS,
+        serverbound_v778::configuration_serverbound::SELECT_KNOWN_PACKS,
         &[],
         |e| e.insert(&e.here(), &VarInt(0)),
     )
@@ -105,10 +105,15 @@ fn swap_action(
         STAB_777 => STAB_778,
         _ => return Err(MALFORMED),
     };
-    out.edit(edits, v778::play_serverbound::PLAYER_ACTION, body, |e| {
-        let read = e.read::<VarInt>()?;
-        e.replace(&read, &VarInt(action))
-    })?;
+    out.edit(
+        edits,
+        serverbound_v778::play_serverbound::PLAYER_ACTION,
+        body,
+        |e| {
+            let read = e.read::<VarInt>()?;
+            e.replace(&read, &VarInt(action))
+        },
+    )?;
     Ok(Handled::Done)
 }
 

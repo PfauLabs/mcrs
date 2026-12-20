@@ -7,7 +7,6 @@ use mcrs_minecraft_chunk::{
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 
-use mcrs_minecraft_protocol_translation_core::ids::v774 as target;
 use mcrs_minecraft_protocol_translation_core::{
     Edits, Frame, HopContext, MALFORMED, Records, TranslateError,
 };
@@ -17,6 +16,7 @@ use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_sections};
 
 use crate::body;
 use crate::state::State;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_target;
 
 const SECTIONS: SectionCounts = SectionCounts {
     read: SECTION_COUNTS_BYTES,
@@ -48,7 +48,7 @@ pub(crate) fn block_entity_data(
     c.out
         .edit(
             &mut session.edits,
-            target::play_clientbound::BLOCK_ENTITY_DATA,
+            clientbound_target::play_clientbound::BLOCK_ENTITY_DATA,
             frame.body,
             |e| {
                 e.bytes(POSITION_BYTES)?;
@@ -67,7 +67,7 @@ pub(crate) fn section_blocks_update(
     c.out
         .edit(
             &mut c.session.edits,
-            target::play_clientbound::SECTION_BLOCKS_UPDATE,
+            clientbound_target::play_clientbound::SECTION_BLOCKS_UPDATE,
             frame.body,
             |e| map_section_updates(e, &down.block_state),
         )
@@ -91,7 +91,7 @@ fn level_chunk(
 ) -> Result<(), TranslateError> {
     out.edit(
         edits,
-        target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+        clientbound_target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         body,
         |e| {
             e.bytes(2 * size_of::<i32>())?;
@@ -124,19 +124,24 @@ fn level_event(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    out.edit(edits, target::play_clientbound::LEVEL_EVENT, body, |e| {
-        let event = *e.read::<i32>()?.value();
-        e.bytes(POSITION_BYTES)?;
-        let data = e.read::<i32>()?;
-        if !level_event::BLOCK_STATE_777.contains(&event) {
-            return Ok(());
-        }
-        let state = u32::try_from(*data.value()).map_err(|_| MALFORMED)?;
-        let mapped = i32::try_from(hop.down.block_state.map(state)?)
-            .map_err(|_| TranslateError::Internal)?;
-        if mapped != *data.value() {
-            e.replace(&data, &mapped)?;
-        }
-        Ok(())
-    })
+    out.edit(
+        edits,
+        clientbound_target::play_clientbound::LEVEL_EVENT,
+        body,
+        |e| {
+            let event = *e.read::<i32>()?.value();
+            e.bytes(POSITION_BYTES)?;
+            let data = e.read::<i32>()?;
+            if !level_event::BLOCK_STATE_777.contains(&event) {
+                return Ok(());
+            }
+            let state = u32::try_from(*data.value()).map_err(|_| MALFORMED)?;
+            let mapped = i32::try_from(hop.down.block_state.map(state)?)
+                .map_err(|_| TranslateError::Internal)?;
+            if mapped != *data.value() {
+                e.replace(&data, &mapped)?;
+            }
+            Ok(())
+        },
+    )
 }

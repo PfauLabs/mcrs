@@ -15,6 +15,8 @@ mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_particle.workspace = true
 mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
 
 [dev-dependencies]

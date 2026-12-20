@@ -11,8 +11,14 @@ use mcrs_minecraft_protocol::{
     Decode, Encode, EndpointProfile, PROTOCOL_1_21_7, PROTOCOL_1_21_9, PROTOCOL_1_21_11,
     PROTOCOL_26_1, VarInt, VarLong,
 };
+use mcrs_minecraft_protocol_clientbound::packet_ids::v772 as clientbound_v772;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_v773;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v774 as serverbound_v774;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
-use mcrs_minecraft_protocol_translation_core::ids::{v772, v773, v774, v775, v778};
 
 use crate::capture::{CAPTURE, records_of, split};
 use crate::pipeline::{registry_id, spawn};
@@ -46,7 +52,7 @@ impl Copies {
             copies.send(&record.packet);
         }
         copies
-            .receive(v774::login_serverbound::LOGIN_ACKNOWLEDGED, &[])
+            .receive(serverbound_v774::login_serverbound::LOGIN_ACKNOWLEDGED, &[])
             .unwrap();
         copies.configure(edit);
         copies
@@ -57,10 +63,16 @@ impl Copies {
         for record in join.clone().filter(|record| record.state == CONFIGURATION) {
             self.send(&edit(&record.packet));
         }
-        self.receive(v774::configuration_serverbound::FINISH_CONFIGURATION, &[])
-            .unwrap();
+        self.receive(
+            serverbound_v774::configuration_serverbound::FINISH_CONFIGURATION,
+            &[],
+        )
+        .unwrap();
         let login = join.clone().find(|record| record.state == PLAY).unwrap();
-        assert_eq!(split(&login.packet).0, v778::play_clientbound::LOGIN);
+        assert_eq!(
+            split(&login.packet).0,
+            clientbound_v778::play_clientbound::LOGIN
+        );
         self.send(&login.packet);
     }
 
@@ -135,13 +147,13 @@ struct ProtocolIds {
 fn protocol_ids(protocol: i32) -> ProtocolIds {
     match protocol {
         PROTOCOL_26_1 => ProtocolIds {
-            registry_data: v775::configuration_clientbound::REGISTRY_DATA,
+            registry_data: clientbound_v775::configuration_clientbound::REGISTRY_DATA,
         },
         PROTOCOL_1_21_11 => ProtocolIds {
-            registry_data: v774::configuration_clientbound::REGISTRY_DATA,
+            registry_data: clientbound_v774::configuration_clientbound::REGISTRY_DATA,
         },
         PROTOCOL_1_21_9 => ProtocolIds {
-            registry_data: v773::configuration_clientbound::REGISTRY_DATA,
+            registry_data: clientbound_v773::configuration_clientbound::REGISTRY_DATA,
         },
         _ => unreachable!("no route under test for {protocol}"),
     }
@@ -213,21 +225,30 @@ fn a_bounce_disc_in_a_container_names_the_bounce_song_like_the_same_disc_on_the_
         &[(component(775, "minecraft:jukebox_playable"), var(song + 1))],
     );
 
-    let cursor = copies.send(&packet(v778::play_clientbound::SET_CURSOR_ITEM, &disc));
+    let cursor = copies.send(&packet(
+        clientbound_v778::play_clientbound::SET_CURSOR_ITEM,
+        &disc,
+    ));
     assert_eq!(
         cursor,
-        [(v775::play_clientbound::SET_CURSOR_ITEM, expected.clone())]
+        [(
+            clientbound_v775::play_clientbound::SET_CURSOR_ITEM,
+            expected.clone()
+        )]
     );
 
     let slot =
         |stack: &[u8]| [var(0), var(1), 5i16.to_be_bytes().to_vec(), stack.to_vec()].concat();
     let container = copies.send(&packet(
-        v778::play_clientbound::CONTAINER_SET_SLOT,
+        clientbound_v778::play_clientbound::CONTAINER_SET_SLOT,
         &slot(&disc),
     ));
     assert_eq!(
         container,
-        [(v775::play_clientbound::CONTAINER_SET_SLOT, slot(&expected))]
+        [(
+            clientbound_v775::play_clientbound::CONTAINER_SET_SLOT,
+            slot(&expected)
+        )]
     );
 }
 
@@ -254,7 +275,7 @@ fn a_creative_stack_with_a_holder_by_key_reads_like_the_same_holder_by_id() {
             "minecraft:iron",
         ),
     ];
-    let slot = v774::play_serverbound::SET_CREATIVE_MODE_SLOT;
+    let slot = serverbound_v774::play_serverbound::SET_CREATIVE_MODE_SLOT;
     let creative = |item_key: &str, component_key: &str, holder: Vec<u8>| {
         let bare = stack(
             item(774, item_key),
@@ -272,7 +293,10 @@ fn a_creative_stack_with_a_holder_by_key_reads_like_the_same_holder_by_id() {
             .receive(slot, &creative(item_key, component_key, holder))
             .unwrap();
         assert_eq!(by_id.len(), 1, "{component_key}");
-        assert_eq!(by_id[0].0, v778::play_serverbound::SET_CREATIVE_MODE_SLOT);
+        assert_eq!(
+            by_id[0].0,
+            serverbound_v778::play_serverbound::SET_CREATIVE_MODE_SLOT
+        );
         by_ids.push(by_id);
     }
     for ((item_key, component_key, _, key), by_id) in cases.into_iter().zip(by_ids) {
@@ -286,23 +310,26 @@ fn a_creative_stack_with_a_holder_by_key_reads_like_the_same_holder_by_id() {
 fn an_attack_of_a_spectator_stays_an_attack_while_rfd_59_defers_the_game_mode_fact() {
     let mut copies = Copies::joined(PROTOCOL_1_21_11, <[u8]>::to_vec);
     let attack = [var(5), var(1), vec![0]].concat();
-    let interact = v774::play_serverbound::INTERACT;
+    let interact = serverbound_v774::play_serverbound::INTERACT;
     assert_eq!(
         copies.receive(interact, &attack),
-        Ok(vec![(v778::play_serverbound::ATTACK, var(5))])
+        Ok(vec![(serverbound_v778::play_serverbound::ATTACK, var(5))])
     );
 
     let spectator = [vec![3], 3.0f32.to_be_bytes().to_vec()].concat();
-    copies.send(&packet(v778::play_clientbound::GAME_EVENT, &spectator));
+    copies.send(&packet(
+        clientbound_v778::play_clientbound::GAME_EVENT,
+        &spectator,
+    ));
     assert_eq!(
         copies.receive(interact, &attack),
-        Ok(vec![(v778::play_serverbound::ATTACK, var(5))])
+        Ok(vec![(serverbound_v778::play_serverbound::ATTACK, var(5))])
     );
 }
 
 fn reversed_world_clocks(record: &[u8]) -> Vec<u8> {
     let (id, body) = split(record);
-    if id != v778::configuration_clientbound::REGISTRY_DATA {
+    if id != clientbound_v778::configuration_clientbound::REGISTRY_DATA {
         return record.to_vec();
     }
     let mut data = registry_data(body);
@@ -351,8 +378,11 @@ fn the_day_time_follows_the_overworld_clock_when_it_is_not_the_first_clock() {
     ]
     .concat();
     assert_eq!(
-        copies.send(&packet(v778::play_clientbound::SET_TIME, &time)),
-        [(v774::play_clientbound::SET_TIME, day_time(100, 6_000, true))]
+        copies.send(&packet(clientbound_v778::play_clientbound::SET_TIME, &time)),
+        [(
+            clientbound_v774::play_clientbound::SET_TIME,
+            day_time(100, 6_000, true)
+        )]
     );
 }
 
@@ -361,20 +391,38 @@ fn a_reconfiguration_with_new_world_clocks_forgets_the_clock_state_of_the_last_l
     let mut copies = Copies::joined(PROTOCOL_1_21_11, <[u8]>::to_vec);
     let running = [100i64.to_be_bytes().to_vec(), var(1), clock(0, 6_000, 1.0)].concat();
     assert_eq!(
-        copies.send(&packet(v778::play_clientbound::SET_TIME, &running)),
-        [(v774::play_clientbound::SET_TIME, day_time(100, 6_000, true))]
+        copies.send(&packet(
+            clientbound_v778::play_clientbound::SET_TIME,
+            &running
+        )),
+        [(
+            clientbound_v774::play_clientbound::SET_TIME,
+            day_time(100, 6_000, true)
+        )]
     );
 
-    copies.send(&packet(v778::play_clientbound::START_CONFIGURATION, &[]));
+    copies.send(&packet(
+        clientbound_v778::play_clientbound::START_CONFIGURATION,
+        &[],
+    ));
     copies
-        .receive(v774::play_serverbound::CONFIGURATION_ACKNOWLEDGED, &[])
+        .receive(
+            serverbound_v774::play_serverbound::CONFIGURATION_ACKNOWLEDGED,
+            &[],
+        )
         .unwrap();
     copies.configure(reversed_world_clocks);
 
     let empty = [200i64.to_be_bytes().to_vec(), var(0)].concat();
     assert_eq!(
-        copies.send(&packet(v778::play_clientbound::SET_TIME, &empty)),
-        [(v774::play_clientbound::SET_TIME, day_time(200, 0, false))]
+        copies.send(&packet(
+            clientbound_v778::play_clientbound::SET_TIME,
+            &empty
+        )),
+        [(
+            clientbound_v774::play_clientbound::SET_TIME,
+            day_time(200, 0, false)
+        )]
     );
 }
 
@@ -384,7 +432,7 @@ fn a_mount_screen_of_a_nautilus_hides_its_container_packets_until_it_closes() {
     const CONTAINER: i32 = 1;
     let mut copies = Copies::joined(PROTOCOL_1_21_9, <[u8]>::to_vec);
     copies.send(&packet(
-        v778::play_clientbound::ADD_ENTITY,
+        clientbound_v778::play_clientbound::ADD_ENTITY,
         &spawn(NAUTILUS, EntityType::Nautilus),
     ));
     let screen = [var(CONTAINER), var(3), NAUTILUS.to_be_bytes().to_vec()].concat();
@@ -396,15 +444,24 @@ fn a_mount_screen_of_a_nautilus_hides_its_container_packets_until_it_closes() {
     .concat();
     let close = var(CONTAINER);
     for (id, body) in [
-        (v778::play_clientbound::MOUNT_SCREEN_OPEN, &screen),
-        (v778::play_clientbound::CONTAINER_SET_DATA, &data),
-        (v778::play_clientbound::CONTAINER_CLOSE, &close),
+        (
+            clientbound_v778::play_clientbound::MOUNT_SCREEN_OPEN,
+            &screen,
+        ),
+        (
+            clientbound_v778::play_clientbound::CONTAINER_SET_DATA,
+            &data,
+        ),
+        (clientbound_v778::play_clientbound::CONTAINER_CLOSE, &close),
     ] {
         assert_eq!(copies.send(&packet(id, body)), []);
     }
     assert_eq!(
-        copies.send(&packet(v778::play_clientbound::CONTAINER_CLOSE, &close)),
-        [(v773::play_clientbound::CONTAINER_CLOSE, close)]
+        copies.send(&packet(
+            clientbound_v778::play_clientbound::CONTAINER_CLOSE,
+            &close
+        )),
+        [(clientbound_v773::play_clientbound::CONTAINER_CLOSE, close)]
     );
 }
 
@@ -414,23 +471,26 @@ fn a_mannequin_reaches_a_1_21_8_client_as_a_listed_player_until_the_level_ends()
     let ids = |packets: Vec<Packet>| packets.into_iter().map(|(id, _)| id).collect::<Vec<_>>();
     let mut copies = Copies::joined(PROTOCOL_1_21_7, <[u8]>::to_vec);
     let spawned = copies.send(&packet(
-        v778::play_clientbound::ADD_ENTITY,
+        clientbound_v778::play_clientbound::ADD_ENTITY,
         &spawn(MANNEQUIN, EntityType::Mannequin),
     ));
     assert_eq!(
         ids(spawned),
         [
-            v772::play_clientbound::PLAYER_INFO_UPDATE,
-            v772::play_clientbound::SET_PLAYER_TEAM,
-            v772::play_clientbound::ADD_ENTITY,
+            clientbound_v772::play_clientbound::PLAYER_INFO_UPDATE,
+            clientbound_v772::play_clientbound::SET_PLAYER_TEAM,
+            clientbound_v772::play_clientbound::ADD_ENTITY,
         ]
     );
-    let ended = copies.send(&packet(v778::play_clientbound::START_CONFIGURATION, &[]));
+    let ended = copies.send(&packet(
+        clientbound_v778::play_clientbound::START_CONFIGURATION,
+        &[],
+    ));
     assert_eq!(
         ids(ended),
         [
-            v772::play_clientbound::PLAYER_INFO_REMOVE,
-            v772::play_clientbound::START_CONFIGURATION,
+            clientbound_v772::play_clientbound::PLAYER_INFO_REMOVE,
+            clientbound_v772::play_clientbound::START_CONFIGURATION,
         ]
     );
 }

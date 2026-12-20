@@ -511,7 +511,7 @@ maintainer decided points 5 and 6 on 2026-12-20. This amendment records how step
    with `ENTITY_DATA_778`, and its second list goes. `layout_772` keeps its `Layout` list, because
    no walk reads a serializer table of 772.
 6. **Item packets.** The generator writes `ITEM_PACKETS` of type `ItemPackets` into each hop from
-   772 to 777. Each id is a named packet id of the two versions in `core::ids`, so the ids stay
+   772 to 777. Each id is a named packet id of the two versions in the `packet_ids` module of the clientbound and serverbound crates, so the ids stay
    in one place.
 7. **Source-only lists.** The generator writes a source-only list when the list is exactly the
    keys of one or more registries of the source version that the target version does not have.

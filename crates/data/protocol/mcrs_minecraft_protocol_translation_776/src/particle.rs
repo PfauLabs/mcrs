@@ -5,7 +5,7 @@ use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
-use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };

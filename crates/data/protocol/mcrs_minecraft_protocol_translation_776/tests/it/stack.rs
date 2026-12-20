@@ -10,10 +10,11 @@ use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_field::{EntityDataValue, IdValue};
 use mcrs_minecraft_protocol_layout::{FlagWidth, LAYOUTS_778, Layout, Walker};
+use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_translation_776::State;
-use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
@@ -81,7 +82,7 @@ fn walked(
     input: &[u8],
 ) -> Result<(Vec<u8>, u64), TranslateError> {
     let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
-    let creative = carrier.id == v776::play_serverbound::SET_CREATIVE_MODE_SLOT;
+    let creative = carrier.id == serverbound_v776::play_serverbound::SET_CREATIVE_MODE_SLOT;
     let body = [carrier.head, input, carrier.tail].concat();
     let body = if creative {
         crate::driver::lengthed(&SHAPES_776, &body)
@@ -130,7 +131,7 @@ fn walked(
 
 const CURSOR: Carrier<'static> = Carrier {
     entry: crate::driver::hop_down,
-    id: v777::play_clientbound::SET_CURSOR_ITEM,
+    id: clientbound_v777::play_clientbound::SET_CURSOR_ITEM,
     head: &[],
     tail: &[],
     counter: |counters| counters.degraded,
@@ -138,7 +139,7 @@ const CURSOR: Carrier<'static> = Carrier {
 
 const CREATIVE_SLOT: Carrier<'static> = Carrier {
     entry: crate::driver::hop_up,
-    id: v776::play_serverbound::SET_CREATIVE_MODE_SLOT,
+    id: serverbound_v776::play_serverbound::SET_CREATIVE_MODE_SLOT,
     head: &[0, 0],
     tail: &[],
     counter: |counters| counters.pruned,
@@ -173,7 +174,7 @@ fn template_down(hop: &HopContext, input: &[u8]) -> Result<(Vec<u8>, u64), Trans
     assert_eq!(stonecutter_result(776), (head.clone(), tail.clone()));
     let carrier = Carrier {
         entry: crate::driver::hop_down,
-        id: v777::play_clientbound::PLACE_GHOST_RECIPE,
+        id: clientbound_v777::play_clientbound::PLACE_GHOST_RECIPE,
         head: &head,
         tail: &tail,
         counter: |counters| counters.degraded,

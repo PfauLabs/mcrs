@@ -1,5 +1,6 @@
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol_clientbound::level_event;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_chunk::section::{Biomes, Blocks, NoiseBiomes};
@@ -13,7 +14,6 @@ use mcrs_minecraft_random::zoom::{FiddleCache, cell_corners};
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_protocol_translation_core::Remap;
-use mcrs_minecraft_protocol_translation_core::ids::v777;
 use mcrs_minecraft_protocol_translation_core::{Dimensions, Editor, Frame, SessionState};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{
@@ -49,7 +49,7 @@ pub(crate) fn level_chunk_packet(
     let (sections, cache) = (&mut c.session.scratch, &mut c.state.fiddles);
     c.out.edit(
         &mut c.session.edits,
-        v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+        clientbound_v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         frame.body,
         |e| level_chunk(e, &states, biomes, sections, cache),
     )?;
@@ -70,7 +70,7 @@ pub(crate) fn chunks_biomes_packet(
     let (containers, cache) = (&mut c.session.scratch, &mut c.state.fiddles);
     c.out.edit(
         &mut c.session.edits,
-        v777::play_clientbound::CHUNKS_BIOMES,
+        clientbound_v777::play_clientbound::CHUNKS_BIOMES,
         frame.body,
         |e| chunks_biomes(e, biomes, sections, containers, cache),
     )?;
@@ -84,7 +84,7 @@ pub(crate) fn section_blocks_update(
     let states = &c.hop.down.block_state;
     c.out.edit(
         &mut c.session.edits,
-        v777::play_clientbound::SECTION_BLOCKS_UPDATE,
+        clientbound_v777::play_clientbound::SECTION_BLOCKS_UPDATE,
         frame.body,
         |e| map_section_updates(e, states),
     )?;
@@ -98,7 +98,7 @@ pub(crate) fn level_event_packet(
     let states = &c.hop.down.block_state;
     c.out.edit(
         &mut c.session.edits,
-        v777::play_clientbound::LEVEL_EVENT,
+        clientbound_v777::play_clientbound::LEVEL_EVENT,
         frame.body,
         |e| level_event(e, states),
     )?;

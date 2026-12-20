@@ -8,7 +8,8 @@ use crate::layout::PacketTable;
 use crate::layout::STRING;
 use crate::layout::TEXT;
 use crate::layout_776::LAYOUTS_776;
-use crate::packet_names::PACKET_NAMES_775;
+use mcrs_minecraft_protocol_clientbound::packet_ids::PACKET_NAMES_775 as CLIENTBOUND_NAMES;
+use mcrs_minecraft_protocol_serverbound::packet_ids::PACKET_NAMES_775 as SERVERBOUND_NAMES;
 
 const TEAM: Layout = Layout::Record(&[
     TEXT,
@@ -26,7 +27,7 @@ pub static LAYOUTS_775: Layouts = Layouts {
     level_particles_head: Some(46),
     particles: Some(&mcrs_minecraft_particle::PARTICLES_775),
     base: Some(&LAYOUTS_776),
-    names: PACKET_NAMES_775,
+    names: [CLIENTBOUND_NAMES, SERVERBOUND_NAMES],
     stacks: SHAPES_775,
     tables: &[PacketTable {
         key: "play/clientbound",

@@ -5,8 +5,10 @@ use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
 use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::{Hop, Session, down, session_down, up};
-use mcrs_minecraft_protocol_translation_core::ids::{v776, v778};
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Malformed, Phase, Settings, TranslateError,
 };
@@ -89,7 +91,9 @@ fn replay() -> Replay {
     for record in CAPTURE.iter().filter(|record| record.state >= 2) {
         let (id, body) = split(&record.packet);
         if !record.clientbound {
-            if record.state == 3 && id == v778::configuration_serverbound::SELECT_KNOWN_PACKS {
+            if record.state == 3
+                && id == serverbound_v778::configuration_serverbound::SELECT_KNOWN_PACKS
+            {
                 result.rewritten_known_packs += select_known_packs(route, &mut queue, body);
             } else {
                 result.unanswered_known_packs += 1;
@@ -135,7 +139,7 @@ fn select_known_packs(
 ) -> usize {
     assert_eq!(queue.shared.phase, Phase::Configuration);
     let frame = PacketFrame {
-        id: v776::configuration_serverbound::SELECT_KNOWN_PACKS,
+        id: serverbound_v776::configuration_serverbound::SELECT_KNOWN_PACKS,
         body: Bytes::copy_from_slice(body),
     };
     let mut out = Vec::new();
@@ -146,7 +150,7 @@ fn select_known_packs(
     assert_eq!(out.len(), 1);
     assert_eq!(
         out[0].id,
-        v778::configuration_serverbound::SELECT_KNOWN_PACKS
+        serverbound_v778::configuration_serverbound::SELECT_KNOWN_PACKS
     );
     assert_eq!(&out[0].body[..], &[0], "the hop answers with an empty list");
     1
@@ -163,7 +167,10 @@ fn string(text: &str) -> Vec<u8> {
 fn configuration_session() -> Session {
     let route = Hop::V776.route();
     let mut queue = Hop::V776.session(Settings::default()).unwrap();
-    let login_finished = [vec![v778::login_clientbound::LOGIN_FINISHED as u8]].concat();
+    let login_finished = [vec![
+        clientbound_v778::login_clientbound::LOGIN_FINISHED as u8,
+    ]]
+    .concat();
     down(route, &mut queue, &login_finished, &mut BytesMut::new()).unwrap();
     queue
 }
@@ -179,7 +186,7 @@ fn a_vanilla_known_pack_answer_becomes_an_empty_list() {
 fn a_dimension_type_entry_without_data_is_a_malformed_body() {
     let mut queue = configuration_session();
     let body = [
-        vec![v778::configuration_clientbound::REGISTRY_DATA as u8],
+        vec![clientbound_v778::configuration_clientbound::REGISTRY_DATA as u8],
         string("minecraft:dimension_type"),
         vec![1],
         string("minecraft:overworld"),
@@ -232,7 +239,7 @@ fn a_26_4_session_with_full_registry_data_translates_down_to_26_2() {
         .iter()
         .filter(|record| record.clientbound && record.state == 4)
         .map(|record| split(&record.packet))
-        .filter(|(id, _)| *id == v778::play_clientbound::LEVEL_CHUNK_WITH_LIGHT)
+        .filter(|(id, _)| *id == clientbound_v778::play_clientbound::LEVEL_CHUNK_WITH_LIGHT)
         .map(|(_, body)| body[..8].to_vec())
         .collect();
     assert_eq!(sources.len(), 3);

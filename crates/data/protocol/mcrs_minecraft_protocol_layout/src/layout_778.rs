@@ -26,7 +26,8 @@ use crate::layout::TEXT;
 use crate::layout::TextForm;
 use crate::layout::UUID;
 use crate::layout::When;
-use crate::packet_names::PACKET_NAMES_778;
+use mcrs_minecraft_protocol_clientbound::packet_ids::PACKET_NAMES_778 as CLIENTBOUND_NAMES;
+use mcrs_minecraft_protocol_serverbound::packet_ids::PACKET_NAMES_778 as SERVERBOUND_NAMES;
 
 const VEC3: Layout = Layout::Repeat(3, &F64);
 const GLOBAL_POS: Layout = Layout::Record(&[IDENTIFIER, POSITION]);
@@ -776,7 +777,7 @@ pub static LAYOUTS_778: Layouts = Layouts {
     level_particles_head: None,
     particles: Some(&mcrs_minecraft_particle::PARTICLES_778),
     base: None,
-    names: PACKET_NAMES_778,
+    names: [CLIENTBOUND_NAMES, SERVERBOUND_NAMES],
     stacks: SHAPES,
     tables: &[
         PacketTable {

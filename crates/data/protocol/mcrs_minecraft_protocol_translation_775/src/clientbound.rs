@@ -2,7 +2,7 @@ use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::WireNbt;
 
-use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, Frame, MALFORMED, Registry, Remap, TranslateError,
 };

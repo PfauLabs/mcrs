@@ -4,7 +4,8 @@ use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Clientboun
 use mcrs_minecraft_protocol::configuration::{Entry, RegistryTags, TagGroup};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_translation_core::ids::{v776, v778};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::driver::{Driver, id, packet};
@@ -33,7 +34,7 @@ fn list(items: Vec<NbtTag>) -> NbtTag {
 fn translate_body(registry: &'static str, body: NbtTag) -> NbtTag {
     let mut driver = Driver::configuration();
     let input = packet(
-        v778::configuration_clientbound::REGISTRY_DATA,
+        clientbound_v778::configuration_clientbound::REGISTRY_DATA,
         &ClientboundRegistryData {
             registry: location(registry),
             entries: vec![Entry {
@@ -45,7 +46,10 @@ fn translate_body(registry: &'static str, body: NbtTag) -> NbtTag {
     let mut sent = driver.send(&input).unwrap();
     assert_eq!(sent.len(), 1, "one registry data packet for {registry}");
     let (packet_id, body) = sent.pop().unwrap();
-    assert_eq!(packet_id, v776::configuration_clientbound::REGISTRY_DATA);
+    assert_eq!(
+        packet_id,
+        clientbound_v776::configuration_clientbound::REGISTRY_DATA
+    );
     let mut input = body.as_slice();
     let mut data = ClientboundRegistryData::decode(&mut input).unwrap();
     assert_eq!(data.registry, registry);
@@ -474,7 +478,7 @@ fn source_only_registries_send_no_packet() {
     ] {
         let mut driver = Driver::configuration();
         let input = packet(
-            v778::configuration_clientbound::REGISTRY_DATA,
+            clientbound_v778::configuration_clientbound::REGISTRY_DATA,
             &ClientboundRegistryData {
                 registry: location(registry),
                 entries: vec![Entry {
@@ -551,10 +555,13 @@ fn tags_follow_the_registries_of_26_2() {
     ];
     let phases = [
         (
-            v778::configuration_clientbound::UPDATE_TAGS,
+            clientbound_v778::configuration_clientbound::UPDATE_TAGS,
             Driver::configuration(),
         ),
-        (v778::play_clientbound::UPDATE_TAGS, Driver::play()),
+        (
+            clientbound_v778::play_clientbound::UPDATE_TAGS,
+            Driver::play(),
+        ),
     ];
     for (packet_id, driver) in phases {
         let output = translate_tags(packet_id, registries.clone(), driver);
@@ -585,7 +592,7 @@ fn pot_pattern_tags_join_by_key_through_the_registry_data_order() {
         })
         .collect();
     let registry_data = packet(
-        v778::configuration_clientbound::REGISTRY_DATA,
+        clientbound_v778::configuration_clientbound::REGISTRY_DATA,
         &ClientboundRegistryData {
             registry: location("minecraft:decorated_pot_pattern"),
             entries,
@@ -593,7 +600,7 @@ fn pot_pattern_tags_join_by_key_through_the_registry_data_order() {
     );
     assert!(driver.send(&registry_data).unwrap().is_empty());
     let output = translate_tags(
-        v778::configuration_clientbound::UPDATE_TAGS,
+        clientbound_v778::configuration_clientbound::UPDATE_TAGS,
         vec![RegistryTags {
             registry: location("minecraft:decorated_pot_pattern"),
             tags: vec![tag_group("minecraft:any", &[0, 1, 2])],

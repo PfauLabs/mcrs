@@ -5,9 +5,10 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::{Hop, Session, down, session_down};
 use mcrs_minecraft_protocol_translation_776::{HOP, State};
-use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, SessionState, Settings, TranslateError,
 };
@@ -94,7 +95,7 @@ impl Driver {
             writer: session(),
         };
         driver
-            .send(&bare(v777::login_clientbound::LOGIN_FINISHED))
+            .send(&bare(clientbound_v777::login_clientbound::LOGIN_FINISHED))
             .unwrap();
         driver
     }
@@ -102,7 +103,9 @@ impl Driver {
     pub fn play() -> Self {
         let mut driver = Self::configuration();
         driver
-            .send(&bare(v778::configuration_clientbound::FINISH_CONFIGURATION))
+            .send(&bare(
+                clientbound_v778::configuration_clientbound::FINISH_CONFIGURATION,
+            ))
             .unwrap();
         driver
     }

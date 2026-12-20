@@ -5,11 +5,11 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::configuration::{Entry, RegistryTags, TagGroup};
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_resource::rl;
 
 use mcrs_minecraft_protocol_translation_core::HolderId;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::ids::v775;
 use mcrs_minecraft_protocol_translation_core::{Domain, Frame, HopContext, Registry};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, Records, SessionState};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, DefaultValue, Handled};
@@ -61,7 +61,7 @@ fn registry_data(
         let data = entry.data.as_mut().ok_or(TranslateError::Unsupported)?;
         session.count_degraded(body::down(&registry, data.to_mut()));
     }
-    let target = v775::configuration_clientbound::REGISTRY_DATA;
+    let target = clientbound_v775::configuration_clientbound::REGISTRY_DATA;
     out.edit(&mut session.edits, target, &[], |e| {
         let here = e.here();
         e.insert(&here, &packet)

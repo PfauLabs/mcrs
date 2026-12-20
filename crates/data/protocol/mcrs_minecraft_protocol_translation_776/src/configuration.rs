@@ -1,5 +1,6 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_protocol::configuration::{
@@ -12,7 +13,6 @@ use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 use mcrs_minecraft_protocol_translation_core::Frame;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::ids::v776;
 use mcrs_minecraft_protocol_translation_core::{Domain, HopContext, Registry};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, SessionState};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
@@ -137,7 +137,7 @@ fn registry_data(c: &mut Ctx<'_, State>, body: &[u8]) -> Result<(), TranslateErr
     }
     out.edit(
         &mut session.edits,
-        v776::configuration_clientbound::REGISTRY_DATA,
+        clientbound_v776::configuration_clientbound::REGISTRY_DATA,
         &[],
         |e| {
             let here = e.here();

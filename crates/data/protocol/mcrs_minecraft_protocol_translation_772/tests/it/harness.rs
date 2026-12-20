@@ -81,7 +81,7 @@ impl Session {
 
     pub fn up(&mut self, phase: Phase, id: i32, body: &[u8]) -> Packets {
         let creative = phase == Phase::Game
-            && id == mcrs_minecraft_protocol_translation_core::ids::v772::play_serverbound::SET_CREATIVE_MODE_SLOT;
+            && id == mcrs_minecraft_protocol_serverbound::packet_ids::v772::play_serverbound::SET_CREATIVE_MODE_SLOT;
         if !creative {
             return self.up_raw(phase, id, body);
         }

@@ -2,8 +2,9 @@ use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::configuration::{ClientboundUpdateTags, RegistryTags, TagGroup};
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::{Hop, Session, down, session_down};
-use mcrs_minecraft_protocol_translation_core::ids::{v775, v778};
 use mcrs_minecraft_protocol_translation_core::{Phase, Settings};
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -14,7 +15,8 @@ fn login_finished(protocol: i32) -> Vec<u8> {
     capture(protocol)
         .into_iter()
         .find(|record| {
-            record.phase == Phase::Login && record.id == v775::login_clientbound::LOGIN_FINISHED
+            record.phase == Phase::Login
+                && record.id == clientbound_v775::login_clientbound::LOGIN_FINISHED
         })
         .map(|Record { body, .. }| body)
         .unwrap()
@@ -38,7 +40,7 @@ fn the_route_of_775_cuts_the_session_id_and_then_translates_the_configuration() 
     let mut session = Hop::V775.session(Settings::default()).unwrap();
 
     let mut packet = Vec::new();
-    VarInt(v778::login_clientbound::LOGIN_FINISHED)
+    VarInt(clientbound_v778::login_clientbound::LOGIN_FINISHED)
         .encode(&mut packet)
         .unwrap();
     packet.extend(login_finished(776));
@@ -49,7 +51,10 @@ fn the_route_of_775_cuts_the_session_id_and_then_translates_the_configuration() 
     );
     assert_eq!(
         records(&out),
-        [(v775::login_clientbound::LOGIN_FINISHED, login_finished(775))]
+        [(
+            clientbound_v775::login_clientbound::LOGIN_FINISHED,
+            login_finished(775)
+        )]
     );
     assert_eq!(session.shared.phase, Phase::Configuration);
 
@@ -63,7 +68,7 @@ fn the_route_of_775_cuts_the_session_id_and_then_translates_the_configuration() 
         }],
     };
     let mut packet = Vec::new();
-    VarInt(v778::configuration_clientbound::UPDATE_TAGS)
+    VarInt(clientbound_v778::configuration_clientbound::UPDATE_TAGS)
         .encode(&mut packet)
         .unwrap();
     tags.encode(&mut packet).unwrap();
@@ -72,7 +77,10 @@ fn the_route_of_775_cuts_the_session_id_and_then_translates_the_configuration() 
     let [(id, body)] = &records(&out)[..] else {
         panic!("one update_tags record");
     };
-    assert_eq!(*id, v775::configuration_clientbound::UPDATE_TAGS);
+    assert_eq!(
+        *id,
+        clientbound_v775::configuration_clientbound::UPDATE_TAGS
+    );
     let translated = ClientboundUpdateTags::decode(&mut body.as_slice()).unwrap();
     let names: Vec<String> = translated.registries[0]
         .tags
@@ -123,7 +131,7 @@ fn spawned() -> Session {
     ] {
         deliver(
             &mut session,
-            v778::play_clientbound::ADD_ENTITY,
+            clientbound_v778::play_clientbound::ADD_ENTITY,
             &spawn(entity, key),
         );
     }
@@ -150,7 +158,7 @@ fn the_cube_mobs_take_the_26_1_entity_data() {
         vec![
             (
                 "a sulfur cube keeps its size at index 16 and loses the other indices",
-                v778::play_clientbound::SET_ENTITY_DATA,
+                clientbound_v778::play_clientbound::SET_ENTITY_DATA,
                 data(
                     1,
                     &[
@@ -163,31 +171,31 @@ fn the_cube_mobs_take_the_26_1_entity_data() {
                     ],
                 ),
                 vec![(
-                    v775::play_clientbound::SET_ENTITY_DATA,
+                    clientbound_v775::play_clientbound::SET_ENTITY_DATA,
                     data(1, &[int(16, 2), int(1, 7)]),
                 )],
                 0,
             ),
             (
                 "entity data with no index that stays is dropped",
-                v778::play_clientbound::SET_ENTITY_DATA,
+                clientbound_v778::play_clientbound::SET_ENTITY_DATA,
                 data(1, &[boolean(16)]),
                 Vec::new(),
                 1,
             ),
             (
                 "entity data of an id with no kept type and each index below 16 stays",
-                v778::play_clientbound::SET_ENTITY_DATA,
+                clientbound_v778::play_clientbound::SET_ENTITY_DATA,
                 data(9, &[int(1, 7), boolean(15)]),
                 vec![(
-                    v775::play_clientbound::SET_ENTITY_DATA,
+                    clientbound_v775::play_clientbound::SET_ENTITY_DATA,
                     data(9, &[int(1, 7), boolean(15)]),
                 )],
                 0,
             ),
             (
                 "entity data of an id with no kept type and an index of 16 is dropped",
-                v778::play_clientbound::SET_ENTITY_DATA,
+                clientbound_v778::play_clientbound::SET_ENTITY_DATA,
                 data(9, &[int(1, 7), boolean(16)]),
                 Vec::new(),
                 1,
@@ -205,30 +213,39 @@ fn the_tnt_minecart_takes_the_26_1_events() {
         vec![
             (
                 "the fuse event of a tnt minecart becomes 10",
-                v778::play_clientbound::ENTITY_EVENT,
+                clientbound_v778::play_clientbound::ENTITY_EVENT,
                 event(2, 70),
-                vec![(v775::play_clientbound::ENTITY_EVENT, event(2, 10))],
+                vec![(
+                    clientbound_v775::play_clientbound::ENTITY_EVENT,
+                    event(2, 10),
+                )],
                 0,
             ),
             (
                 "the event 70 of another type stays",
-                v778::play_clientbound::ENTITY_EVENT,
+                clientbound_v778::play_clientbound::ENTITY_EVENT,
                 event(3, 70),
-                vec![(v775::play_clientbound::ENTITY_EVENT, event(3, 70))],
+                vec![(
+                    clientbound_v775::play_clientbound::ENTITY_EVENT,
+                    event(3, 70),
+                )],
                 0,
             ),
             (
                 "the event 70 of an id with no kept type is dropped",
-                v778::play_clientbound::ENTITY_EVENT,
+                clientbound_v778::play_clientbound::ENTITY_EVENT,
                 event(9, 70),
                 Vec::new(),
                 1,
             ),
             (
                 "another event of an id with no kept type stays",
-                v778::play_clientbound::ENTITY_EVENT,
+                clientbound_v778::play_clientbound::ENTITY_EVENT,
                 event(9, 3),
-                vec![(v775::play_clientbound::ENTITY_EVENT, event(9, 3))],
+                vec![(
+                    clientbound_v775::play_clientbound::ENTITY_EVENT,
+                    event(9, 3),
+                )],
                 0,
             ),
         ],

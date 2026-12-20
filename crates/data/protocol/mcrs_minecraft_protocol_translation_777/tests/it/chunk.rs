@@ -6,7 +6,8 @@ use mcrs_minecraft_chunk::{Bits, PackedArray};
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt, VarLong};
-use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation_core::{Domain, Remap, Schema, Settings};
 use mcrs_minecraft_random::QuartPos;
 use mcrs_minecraft_random::zoom::{FiddleCache, cell_corners, obfuscate_seed};
@@ -64,7 +65,7 @@ fn registry(name: &str, entries: Vec<(String, NbtTag)>) -> Vec<u8> {
         entries,
     };
     packet(
-        v778::configuration_clientbound::REGISTRY_DATA,
+        clientbound_v778::configuration_clientbound::REGISTRY_DATA,
         &encoded(&data),
     )
 }
@@ -97,10 +98,13 @@ fn level(seed: Option<i64>, min_y: i32, biome_count: usize) -> Driver {
     driver
         .send(&registry("minecraft:worldgen/biome", biomes))
         .unwrap();
-    let finish = packet(v778::configuration_clientbound::FINISH_CONFIGURATION, &[]);
+    let finish = packet(
+        clientbound_v778::configuration_clientbound::FINISH_CONFIGURATION,
+        &[],
+    );
     driver.send(&finish).unwrap();
     driver
-        .down(v778::play_clientbound::LOGIN, &login_body(1))
+        .down(clientbound_v778::play_clientbound::LOGIN, &login_body(1))
         .unwrap();
     driver
 }
@@ -213,10 +217,16 @@ fn biome_quarts(input: &mut &[u8]) -> [u16; QUARTS] {
 
 fn translate_chunk(driver: &mut Driver, body: &[u8]) -> Vec<u8> {
     let mut records = driver
-        .down(v778::play_clientbound::LEVEL_CHUNK_WITH_LIGHT, body)
+        .down(
+            clientbound_v778::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+            body,
+        )
         .unwrap();
     let (id, out) = records.pop().unwrap();
-    assert_eq!(id, v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT);
+    assert_eq!(
+        id,
+        clientbound_v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT
+    );
     assert!(records.is_empty());
     out
 }
@@ -355,7 +365,7 @@ fn level_events_map_their_id_and_their_block_state() {
         (event(1000, CLAY_778), event(1000, CLAY_778)),
     ] {
         assert_eq!(
-            translated(v778::play_clientbound::LEVEL_EVENT, &source),
+            translated(clientbound_v778::play_clientbound::LEVEL_EVENT, &source),
             target
         );
     }
@@ -371,7 +381,7 @@ fn block_update_maps_the_state_and_keeps_the_position() {
     ] {
         let body = [&position[..], &var_int(state)].concat();
         assert_eq!(
-            translated(v778::play_clientbound::BLOCK_UPDATE, &body),
+            translated(clientbound_v778::play_clientbound::BLOCK_UPDATE, &body),
             [&position[..], &var_int(expected)].concat()
         );
     }
@@ -393,7 +403,7 @@ fn section_blocks_update_maps_the_state_of_each_entry_and_keeps_the_local_positi
 
     assert_eq!(
         translated(
-            v778::play_clientbound::SECTION_BLOCKS_UPDATE,
+            clientbound_v778::play_clientbound::SECTION_BLOCKS_UPDATE,
             &build(BRITTLE_ICE_AGE_2_778, CLAY_778)
         ),
         build(ICE_777, CLAY_777)
@@ -409,7 +419,7 @@ fn block_event_maps_the_block_id_and_keeps_the_rest() {
     ] {
         assert_eq!(
             translated(
-                v778::play_clientbound::BLOCK_EVENT,
+                clientbound_v778::play_clientbound::BLOCK_EVENT,
                 &[&head[..], &var_int(block)].concat()
             ),
             [&head[..], &var_int(expected)].concat()
@@ -441,10 +451,13 @@ fn chunks_biomes_maps_each_section_by_the_witness_at_its_height() {
 
     let mut driver = level(Some(seed), min_y, 256);
     let mut records = driver
-        .down(v778::play_clientbound::CHUNKS_BIOMES, &body(&containers))
+        .down(
+            clientbound_v778::play_clientbound::CHUNKS_BIOMES,
+            &body(&containers),
+        )
         .unwrap();
     let (id, out) = records.pop().unwrap();
-    assert_eq!(id, v777::play_clientbound::CHUNKS_BIOMES);
+    assert_eq!(id, clientbound_v777::play_clientbound::CHUNKS_BIOMES);
     let mut input = &out[..];
     assert_eq!(read_var_int(&mut input), 1);
     assert_eq!(take(&mut input, 8), position.to_be_bytes());
@@ -464,7 +477,10 @@ fn chunks_biomes_maps_each_section_by_the_witness_at_its_height() {
         let mut driver = level(Some(seed), min_y, 256);
         assert!(
             driver
-                .down(v778::play_clientbound::CHUNKS_BIOMES, &body(&bad))
+                .down(
+                    clientbound_v778::play_clientbound::CHUNKS_BIOMES,
+                    &body(&bad)
+                )
                 .is_err()
         );
     }

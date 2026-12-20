@@ -1,11 +1,11 @@
 use mcrs_minecraft_protocol::PROTOCOL_26_3;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777::configuration_clientbound as configuration_target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777::play_clientbound as target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778::configuration_clientbound as configuration_source;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound as source;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v777::play_serverbound as upward;
 use mcrs_minecraft_protocol_translation_core::Phase;
-use mcrs_minecraft_protocol_translation_core::ids::v777;
-use mcrs_minecraft_protocol_translation_core::ids::v777::configuration_clientbound as configuration_target;
-use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::ids::v777::play_serverbound as upward;
-use mcrs_minecraft_protocol_translation_core::ids::v778::configuration_clientbound as configuration_source;
-use mcrs_minecraft_protocol_translation_core::ids::v778::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{HookRow, Hooks, Hop, PhaseHook, dropped};
 
@@ -150,7 +150,7 @@ const DOWN: &[HookRow<State>] = &[
 const UP: &[HookRow<State>] = &[
     HookRow::new(
         Phase::Configuration,
-        v777::configuration_serverbound::SELECT_KNOWN_PACKS,
+        serverbound_v777::configuration_serverbound::SELECT_KNOWN_PACKS,
         serverbound::no_known_packs,
     ),
     HookRow::play(upward::PLAYER_ACTION, serverbound::player_action),

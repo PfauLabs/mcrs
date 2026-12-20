@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 
 use mcrs_minecraft_protocol::table::{Decoded, TABLES, Table};
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
+use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound_ids;
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound;
+use mcrs_minecraft_protocol_serverbound::packet_ids as serverbound_ids;
 use mcrs_minecraft_protocol_serverbound::table::game_serverbound;
 use serde::Deserialize;
 
@@ -34,6 +36,19 @@ fn side_key(side: PacketSide) -> &'static str {
     match side {
         PacketSide::Clientbound => "clientbound",
         PacketSide::Serverbound => "serverbound",
+    }
+}
+
+#[test]
+fn the_generated_native_names_are_the_names_of_the_native_tables() {
+    for table in TABLES {
+        let key = format!("{}/{}", state_key(table.state), side_key(table.side));
+        let generated = match table.side {
+            PacketSide::Clientbound => clientbound_ids::PACKET_NAMES_778,
+            PacketSide::Serverbound => serverbound_ids::PACKET_NAMES_778,
+        };
+        let names = generated.iter().find(|names| names.key == key).unwrap();
+        assert_eq!(names.names, table.names, "{key}");
     }
 }
 

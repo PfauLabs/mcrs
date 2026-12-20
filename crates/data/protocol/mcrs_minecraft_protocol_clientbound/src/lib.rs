@@ -9,6 +9,7 @@ mod kept_player_data;
 pub mod level_event;
 pub mod light_codec;
 mod mob_effect_flags;
+pub mod packet_ids;
 pub mod player_list;
 pub mod recipe;
 pub mod table;

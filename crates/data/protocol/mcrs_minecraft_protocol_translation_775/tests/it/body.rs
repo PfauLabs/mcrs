@@ -6,7 +6,8 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, Encode};
-use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
@@ -126,7 +127,7 @@ fn registry_down(registry: &'static str, source: &str) -> (NbtTag, u64) {
     let mut body = Vec::new();
     packet.encode(&mut body).unwrap();
     let frame = Frame {
-        id: v776::configuration_clientbound::REGISTRY_DATA,
+        id: clientbound_v776::configuration_clientbound::REGISTRY_DATA,
         body: &body,
     };
     let mut buf = Vec::new();
@@ -139,7 +140,10 @@ fn registry_down(registry: &'static str, source: &str) -> (NbtTag, u64) {
     );
     assert_eq!(written.unwrap(), Translated::Written, "{source}");
     let (id, body) = split(&buf[4..]);
-    assert_eq!(id, v775::configuration_clientbound::REGISTRY_DATA);
+    assert_eq!(
+        id,
+        clientbound_v775::configuration_clientbound::REGISTRY_DATA
+    );
     let mut input = body.as_slice();
     let packet = without_nbt_budget(|| ClientboundRegistryData::decode(&mut input)).unwrap();
     let got = packet.entries[0].data.clone().unwrap().into_owned();

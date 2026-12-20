@@ -1,11 +1,11 @@
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{DirectWidth, SECTION_COUNTS_BYTES, SectionKind, WireContainer};
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
-use mcrs_minecraft_protocol_translation_core::ids::v775;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, MALFORMED, Part, Records, TranslateError,
 };
@@ -70,8 +70,13 @@ pub(crate) fn bed_data(
     position: BlockPos,
 ) -> Result<(), TranslateError> {
     let bed = VarInt(i32::try_from(BED_775).map_err(|_| TranslateError::Internal)?);
-    out.edit(edits, v775::play_clientbound::BLOCK_ENTITY_DATA, &[], |e| {
-        let here = e.here();
-        e.insert(&here, &(position, bed, NbtCompound::new()))
-    })
+    out.edit(
+        edits,
+        clientbound_v775::play_clientbound::BLOCK_ENTITY_DATA,
+        &[],
+        |e| {
+            let here = e.here();
+            e.insert(&here, &(position, bed, NbtCompound::new()))
+        },
+    )
 }

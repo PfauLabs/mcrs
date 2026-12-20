@@ -43,6 +43,12 @@ pub struct Table {
     pub typed: &'static [&'static str],
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct PacketNames {
+    pub key: &'static str,
+    pub names: &'static [&'static str],
+}
+
 #[derive(Debug)]
 pub enum Decoded<P> {
     Packet(P),

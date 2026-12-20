@@ -1,6 +1,7 @@
-use mcrs_minecraft_protocol_translation_core::ids::v772::configuration_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::ids::v773::configuration_clientbound as source;
-use mcrs_minecraft_protocol_translation_core::ids::{v772, v773};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v772 as clientbound_v772;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v772::configuration_clientbound as target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_v773;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v773::configuration_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{Counters, Phase};
 use mcrs_minecraft_snbt::parse_tag;
 
@@ -92,8 +93,8 @@ fn tags_take_the_1_21_8_ids_in_both_phases() {
         ),
         (
             Phase::Game,
-            v773::play_clientbound::UPDATE_TAGS,
-            v772::play_clientbound::UPDATE_TAGS,
+            clientbound_v773::play_clientbound::UPDATE_TAGS,
+            clientbound_v772::play_clientbound::UPDATE_TAGS,
         ),
     ];
     for (phase, newer, older) in cases {

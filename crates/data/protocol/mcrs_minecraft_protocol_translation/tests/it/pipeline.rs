@@ -2,8 +2,8 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::{HopRules, Session, down, session_down};
-use mcrs_minecraft_protocol_translation_core::ids::v778;
 
 pub const PLAYER: i32 = 7;
 pub const ZOMBIE: i32 = 3;
@@ -89,17 +89,23 @@ impl<'a> Pipeline<'a> {
             sent: BytesMut::new(),
         };
         let profile = [vec![0; 16], var_int(1), b"p".to_vec(), var_int(0)].concat();
-        pipeline.pump(&packet(v778::login_clientbound::LOGIN_FINISHED, &profile));
+        pipeline.pump(&packet(
+            clientbound_v778::login_clientbound::LOGIN_FINISHED,
+            &profile,
+        ));
         for packet in configuration {
             pipeline.pump(packet);
         }
         pipeline.pump(&packet(
-            v778::configuration_clientbound::FINISH_CONFIGURATION,
+            clientbound_v778::configuration_clientbound::FINISH_CONFIGURATION,
             &[],
         ));
-        pipeline.pump(&packet(v778::play_clientbound::LOGIN, &login_body(PLAYER)));
         pipeline.pump(&packet(
-            v778::play_clientbound::ADD_ENTITY,
+            clientbound_v778::play_clientbound::LOGIN,
+            &login_body(PLAYER),
+        ));
+        pipeline.pump(&packet(
+            clientbound_v778::play_clientbound::ADD_ENTITY,
             &spawn(ZOMBIE, EntityType::Zombie),
         ));
         pipeline

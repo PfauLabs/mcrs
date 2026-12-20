@@ -5,7 +5,8 @@ use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
@@ -213,21 +214,27 @@ fn fields_of_changed_layouts_take_the_26_1_form() {
     check(vec![
         (
             "a team colour loses its presence flag",
-            v776::play_clientbound::SET_PLAYER_TEAM,
+            clientbound_v776::play_clientbound::SET_PLAYER_TEAM,
             team(vec![1, 5]),
-            vec![(v775::play_clientbound::SET_PLAYER_TEAM, team_775(5))],
+            vec![(
+                clientbound_v775::play_clientbound::SET_PLAYER_TEAM,
+                team_775(5),
+            )],
             lost(0, 0),
         ),
         (
             "an absent team colour becomes reset",
-            v776::play_clientbound::SET_PLAYER_TEAM,
+            clientbound_v776::play_clientbound::SET_PLAYER_TEAM,
             team(vec![0]),
-            vec![(v775::play_clientbound::SET_PLAYER_TEAM, team_775(21))],
+            vec![(
+                clientbound_v775::play_clientbound::SET_PLAYER_TEAM,
+                team_775(21),
+            )],
             lost(0, 0),
         ),
         (
             "a geyser loses its water blocks",
-            v776::play_clientbound::LEVEL_PARTICLES,
+            clientbound_v776::play_clientbound::LEVEL_PARTICLES,
             [
                 head.clone(),
                 var_int(particle("minecraft:geyser")),
@@ -235,14 +242,14 @@ fn fields_of_changed_layouts_take_the_26_1_form() {
             ]
             .concat(),
             vec![(
-                v775::play_clientbound::LEVEL_PARTICLES,
+                clientbound_v775::play_clientbound::LEVEL_PARTICLES,
                 [head.clone(), var_int(particle_775("minecraft:splash"))].concat(),
             )],
             lost(0, 0),
         ),
         (
             "a geyser poof loses its water blocks and its impulse",
-            v776::play_clientbound::LEVEL_PARTICLES,
+            clientbound_v776::play_clientbound::LEVEL_PARTICLES,
             [
                 head.clone(),
                 var_int(particle("minecraft:geyser_poof")),
@@ -251,16 +258,19 @@ fn fields_of_changed_layouts_take_the_26_1_form() {
             ]
             .concat(),
             vec![(
-                v775::play_clientbound::LEVEL_PARTICLES,
+                clientbound_v775::play_clientbound::LEVEL_PARTICLES,
                 [head.clone(), var_int(particle_775("minecraft:poof"))].concat(),
             )],
             lost(0, 0),
         ),
         (
             "a landed sulfur spike is a landed pointed dripstone",
-            v776::play_clientbound::LEVEL_EVENT,
+            clientbound_v776::play_clientbound::LEVEL_EVENT,
             level_event(1052),
-            vec![(v775::play_clientbound::LEVEL_EVENT, level_event(1045))],
+            vec![(
+                clientbound_v775::play_clientbound::LEVEL_EVENT,
+                level_event(1045),
+            )],
             lost(0, 0),
         ),
     ]);
@@ -289,7 +299,7 @@ fn item_stacks_of_particles_and_entity_data_take_the_26_1_ids() {
     check(vec![
         (
             "an item particle maps its stack",
-            v776::play_clientbound::LEVEL_PARTICLES,
+            clientbound_v776::play_clientbound::LEVEL_PARTICLES,
             [
                 head.clone(),
                 var_int(particle("minecraft:item")),
@@ -297,7 +307,7 @@ fn item_stacks_of_particles_and_entity_data_take_the_26_1_ids() {
             ]
             .concat(),
             vec![(
-                v775::play_clientbound::LEVEL_PARTICLES,
+                clientbound_v775::play_clientbound::LEVEL_PARTICLES,
                 [
                     head.clone(),
                     var_int(particle_775("minecraft:item")),
@@ -309,20 +319,20 @@ fn item_stacks_of_particles_and_entity_data_take_the_26_1_ids() {
         ),
         (
             "a profile value of entity data stays",
-            v776::play_clientbound::SET_ENTITY_DATA,
+            clientbound_v776::play_clientbound::SET_ENTITY_DATA,
             entity_data(PROFILE.to_vec()),
             vec![(
-                v775::play_clientbound::SET_ENTITY_DATA,
+                clientbound_v775::play_clientbound::SET_ENTITY_DATA,
                 entity_data(PROFILE.to_vec()),
             )],
             lost(0, 0),
         ),
         (
             "an item stack value of entity data maps its stack",
-            v776::play_clientbound::SET_ENTITY_DATA,
+            clientbound_v776::play_clientbound::SET_ENTITY_DATA,
             entity_data(stack(776)),
             vec![(
-                v775::play_clientbound::SET_ENTITY_DATA,
+                clientbound_v775::play_clientbound::SET_ENTITY_DATA,
                 entity_data(stack(775)),
             )],
             lost(0, 0),
@@ -350,17 +360,17 @@ fn attributes_without_a_26_1_entry_are_removed() {
     check(vec![
         (
             "a source-only attribute entry is removed",
-            v776::play_clientbound::UPDATE_ATTRIBUTES,
+            clientbound_v776::play_clientbound::UPDATE_ATTRIBUTES,
             attributes(&[max_health, bounciness]),
             vec![(
-                v775::play_clientbound::UPDATE_ATTRIBUTES,
+                clientbound_v775::play_clientbound::UPDATE_ATTRIBUTES,
                 attributes(&[attribute(775, "minecraft:max_health")]),
             )],
             lost(0, 1),
         ),
         (
             "a packet of source-only attributes is dropped",
-            v776::play_clientbound::UPDATE_ATTRIBUTES,
+            clientbound_v776::play_clientbound::UPDATE_ATTRIBUTES,
             attributes(&[bounciness]),
             vec![],
             lost(1, 0),
@@ -386,23 +396,29 @@ fn argument_types_without_a_26_1_entry_are_replaced() {
     check(vec![
         (
             "a resource argument of the sulfur cube archetypes becomes a resource location",
-            v776::play_clientbound::COMMANDS,
+            clientbound_v776::play_clientbound::COMMANDS,
             resource_node([var_int(46), string("minecraft:sulfur_cube_archetype")].concat()),
-            vec![(v775::play_clientbound::COMMANDS, resource_node(var_int(36)))],
+            vec![(
+                clientbound_v775::play_clientbound::COMMANDS,
+                resource_node(var_int(36)),
+            )],
             lost(0, 0),
         ),
         (
             "a resource argument of another registry passes its registry through",
-            v776::play_clientbound::COMMANDS,
+            clientbound_v776::play_clientbound::COMMANDS,
             two_resources.clone(),
-            vec![(v775::play_clientbound::COMMANDS, two_resources)],
+            vec![(clientbound_v775::play_clientbound::COMMANDS, two_resources)],
             lost(0, 0),
         ),
         (
             "the team colour argument keeps its id",
-            v776::play_clientbound::COMMANDS,
+            clientbound_v776::play_clientbound::COMMANDS,
             resource_node(var_int(16)),
-            vec![(v775::play_clientbound::COMMANDS, resource_node(var_int(16)))],
+            vec![(
+                clientbound_v775::play_clientbound::COMMANDS,
+                resource_node(var_int(16)),
+            )],
             lost(0, 0),
         ),
     ]);
@@ -420,13 +436,13 @@ fn statistics_of_blocks_without_a_26_1_entry_go_to_the_substitute() {
     };
     check(vec![(
         "statistics of two blocks with one substitute are summed",
-        v776::play_clientbound::AWARD_STATS,
+        clientbound_v776::play_clientbound::AWARD_STATS,
         mined(&[
             (block(776, "minecraft:sulfur"), 2),
             (block(776, "minecraft:potent_sulfur"), 3),
         ]),
         vec![(
-            v775::play_clientbound::AWARD_STATS,
+            clientbound_v775::play_clientbound::AWARD_STATS,
             mined(&[(block(775, "minecraft:dripstone_block"), 5)]),
         )],
         lost(0, 0),
@@ -439,19 +455,19 @@ fn debug_packets_without_a_26_1_entry_are_dropped() {
         [
             (
                 "a debug block value is dropped",
-                v776::play_clientbound::DEBUG_BLOCK_VALUE,
+                clientbound_v776::play_clientbound::DEBUG_BLOCK_VALUE,
             ),
             (
                 "a debug chunk value is dropped",
-                v776::play_clientbound::DEBUG_CHUNK_VALUE,
+                clientbound_v776::play_clientbound::DEBUG_CHUNK_VALUE,
             ),
             (
                 "a debug entity value is dropped",
-                v776::play_clientbound::DEBUG_ENTITY_VALUE,
+                clientbound_v776::play_clientbound::DEBUG_ENTITY_VALUE,
             ),
             (
                 "a debug event is dropped",
-                v776::play_clientbound::DEBUG_EVENT,
+                clientbound_v776::play_clientbound::DEBUG_EVENT,
             ),
         ]
         .into_iter()
@@ -648,26 +664,26 @@ fn dialog_cases() -> [Case; 2] {
     [
         (
             "a removed component type without a default of the item is not counted",
-            v776::play_clientbound::SYSTEM_CHAT,
+            clientbound_v776::play_clientbound::SYSTEM_CHAT,
             chat(&item(
                 "minecraft:stone",
                 &["!minecraft:sulfur_cube_content"],
             )),
             vec![(
-                v775::play_clientbound::SYSTEM_CHAT,
+                clientbound_v775::play_clientbound::SYSTEM_CHAT,
                 chat(&item("minecraft:stone", &[])),
             )],
             lost(0, 0),
         ),
         (
             "a dialog of a click event maps its texts and items",
-            v776::play_clientbound::SYSTEM_CHAT,
+            clientbound_v776::play_clientbound::SYSTEM_CHAT,
             chat(&clicked(
                 "minecraft:sulfur_cube",
                 "minecraft:sulfur_cube_bucket",
             )),
             vec![(
-                v775::play_clientbound::SYSTEM_CHAT,
+                clientbound_v775::play_clientbound::SYSTEM_CHAT,
                 chat(&clicked("minecraft:slime", "minecraft:tadpole_bucket")),
             )],
             lost(0, 0),
@@ -702,8 +718,8 @@ fn layout_rows() -> [LayoutRow; 6] {
     [
         (
             Phase::Game,
-            v776::play_clientbound::PLAYER_INFO_UPDATE,
-            v775::play_clientbound::PLAYER_INFO_UPDATE,
+            clientbound_v776::play_clientbound::PLAYER_INFO_UPDATE,
+            clientbound_v775::play_clientbound::PLAYER_INFO_UPDATE,
             both(
                 &[vec![0xFF, 2], entry.clone(), vec![0, 1, 0], entry, vec![1]],
                 &[var_int(1), vec![0]],
@@ -711,8 +727,8 @@ fn layout_rows() -> [LayoutRow; 6] {
         ),
         (
             Phase::Game,
-            v776::play_clientbound::COMMAND_SUGGESTIONS,
-            v775::play_clientbound::COMMAND_SUGGESTIONS,
+            clientbound_v776::play_clientbound::COMMAND_SUGGESTIONS,
+            clientbound_v775::play_clientbound::COMMAND_SUGGESTIONS,
             both(
                 &[vec![1, 2, 3, 2], string("a"), vec![0], string("b"), vec![1]],
                 &[],
@@ -720,8 +736,8 @@ fn layout_rows() -> [LayoutRow; 6] {
         ),
         (
             Phase::Game,
-            v776::play_clientbound::SERVER_LINKS,
-            v775::play_clientbound::SERVER_LINKS,
+            clientbound_v776::play_clientbound::SERVER_LINKS,
+            clientbound_v775::play_clientbound::SERVER_LINKS,
             both(
                 &[
                     var_int(2),
@@ -735,8 +751,8 @@ fn layout_rows() -> [LayoutRow; 6] {
         ),
         (
             Phase::Game,
-            v776::play_clientbound::MAP_ITEM_DATA,
-            v775::play_clientbound::MAP_ITEM_DATA,
+            clientbound_v776::play_clientbound::MAP_ITEM_DATA,
+            clientbound_v775::play_clientbound::MAP_ITEM_DATA,
             both(
                 &[
                     vec![5, 0, 0, 1, 2],
@@ -750,14 +766,14 @@ fn layout_rows() -> [LayoutRow; 6] {
         ),
         (
             Phase::Game,
-            v776::play_clientbound::DISGUISED_CHAT,
-            v775::play_clientbound::DISGUISED_CHAT,
+            clientbound_v776::play_clientbound::DISGUISED_CHAT,
+            clientbound_v775::play_clientbound::DISGUISED_CHAT,
             both(&[text("t"), inline_chat], &[text("t"), vec![0]]),
         ),
         (
             Phase::Game,
-            v776::play_clientbound::SHOW_DIALOG,
-            v775::play_clientbound::SHOW_DIALOG,
+            clientbound_v776::play_clientbound::SHOW_DIALOG,
+            clientbound_v775::play_clientbound::SHOW_DIALOG,
             (
                 shown("minecraft:sulfur_cube", "minecraft:sulfur_cube_bucket"),
                 shown("minecraft:slime", "minecraft:tadpole_bucket"),
@@ -788,26 +804,26 @@ fn status_rows() -> [LayoutRow; 10] {
     [
         (
             Phase::Game,
-            v776::play_clientbound::BOSS_EVENT,
-            v775::play_clientbound::BOSS_EVENT,
+            clientbound_v776::play_clientbound::BOSS_EVENT,
+            clientbound_v775::play_clientbound::BOSS_EVENT,
             both(&[bar.clone(), var_int(0)], &[vec![0; 4], vec![6, 0, 0]]),
         ),
         (
             Phase::Game,
-            v776::play_clientbound::BOSS_EVENT,
-            v775::play_clientbound::BOSS_EVENT,
+            clientbound_v776::play_clientbound::BOSS_EVENT,
+            clientbound_v775::play_clientbound::BOSS_EVENT,
             both(&[bar, var_int(3)], &[]),
         ),
         (
             Phase::Game,
-            v776::play_clientbound::SET_OBJECTIVE,
-            v775::play_clientbound::SET_OBJECTIVE,
+            clientbound_v776::play_clientbound::SET_OBJECTIVE,
+            clientbound_v775::play_clientbound::SET_OBJECTIVE,
             both(&[string("o"), vec![0]], &[var_int(0), vec![0]]),
         ),
         (
             Phase::Game,
-            v776::play_clientbound::SET_OBJECTIVE,
-            v775::play_clientbound::SET_OBJECTIVE,
+            clientbound_v776::play_clientbound::SET_OBJECTIVE,
+            clientbound_v775::play_clientbound::SET_OBJECTIVE,
             (
                 [&objective[..], &nbt(&style("minecraft:sulfur_cube"))].concat(),
                 [&objective[..], &nbt(&style("minecraft:slime"))].concat(),
@@ -815,38 +831,38 @@ fn status_rows() -> [LayoutRow; 10] {
         ),
         (
             Phase::Game,
-            v776::play_clientbound::SET_SCORE,
-            v775::play_clientbound::SET_SCORE,
+            clientbound_v776::play_clientbound::SET_SCORE,
+            clientbound_v775::play_clientbound::SET_SCORE,
             both(&[score.clone(), vec![1]], &[vec![1], var_int(2), text("G")]),
         ),
         (
             Phase::Game,
-            v776::play_clientbound::SET_SCORE,
-            v775::play_clientbound::SET_SCORE,
+            clientbound_v776::play_clientbound::SET_SCORE,
+            clientbound_v775::play_clientbound::SET_SCORE,
             both(&[score, vec![0, 1], var_int(2)], &[]),
         ),
         (
             Phase::Game,
-            v776::play_clientbound::SERVER_DATA,
-            v775::play_clientbound::SERVER_DATA,
+            clientbound_v776::play_clientbound::SERVER_DATA,
+            clientbound_v775::play_clientbound::SERVER_DATA,
             both(&[], &[vec![1], var_int(3), vec![1, 2, 3]]),
         ),
         (
             Phase::Game,
-            v776::play_clientbound::TEST_INSTANCE_BLOCK_STATUS,
-            v775::play_clientbound::TEST_INSTANCE_BLOCK_STATUS,
+            clientbound_v776::play_clientbound::TEST_INSTANCE_BLOCK_STATUS,
+            clientbound_v775::play_clientbound::TEST_INSTANCE_BLOCK_STATUS,
             both(&[], &[vec![1], var_int(300), var_int(-1), var_int(5)]),
         ),
         (
             Phase::Game,
-            v776::play_clientbound::RESOURCE_PACK_PUSH,
-            v775::play_clientbound::RESOURCE_PACK_PUSH,
+            clientbound_v776::play_clientbound::RESOURCE_PACK_PUSH,
+            clientbound_v775::play_clientbound::RESOURCE_PACK_PUSH,
             both(std::slice::from_ref(&pack), &[]),
         ),
         (
             Phase::Configuration,
-            v776::configuration_clientbound::RESOURCE_PACK_PUSH,
-            v775::configuration_clientbound::RESOURCE_PACK_PUSH,
+            clientbound_v776::configuration_clientbound::RESOURCE_PACK_PUSH,
+            clientbound_v775::configuration_clientbound::RESOURCE_PACK_PUSH,
             both(&[pack], &[]),
         ),
     ]
@@ -856,8 +872,8 @@ fn configuration_rows() -> [LayoutRow; 3] {
     [
         (
             Phase::Configuration,
-            v776::configuration_clientbound::SHOW_DIALOG,
-            v775::configuration_clientbound::SHOW_DIALOG,
+            clientbound_v776::configuration_clientbound::SHOW_DIALOG,
+            clientbound_v775::configuration_clientbound::SHOW_DIALOG,
             (
                 nbt(&dialog(
                     "minecraft:sulfur_cube",
@@ -868,14 +884,14 @@ fn configuration_rows() -> [LayoutRow; 3] {
         ),
         (
             Phase::Configuration,
-            v776::configuration_clientbound::DISCONNECT,
-            v775::configuration_clientbound::DISCONNECT,
+            clientbound_v776::configuration_clientbound::DISCONNECT,
+            clientbound_v775::configuration_clientbound::DISCONNECT,
             both(&[], &[]),
         ),
         (
             Phase::Configuration,
-            v776::configuration_clientbound::SERVER_LINKS,
-            v775::configuration_clientbound::SERVER_LINKS,
+            clientbound_v776::configuration_clientbound::SERVER_LINKS,
+            clientbound_v775::configuration_clientbound::SERVER_LINKS,
             both(&[var_int(1), vec![0]], &[string("https://b")]),
         ),
     ]
@@ -885,9 +901,9 @@ fn configuration_rows() -> [LayoutRow; 3] {
 fn a_hover_maps_its_item_and_entity_keys_by_field() {
     let system = |text: &NbtTag| {
         (
-            v776::play_clientbound::SYSTEM_CHAT,
+            clientbound_v776::play_clientbound::SYSTEM_CHAT,
             chat(text),
-            vec![(v775::play_clientbound::SYSTEM_CHAT, chat(text))],
+            vec![(clientbound_v775::play_clientbound::SYSTEM_CHAT, chat(text))],
         )
     };
     let bucket = |id: &str, components: &[&str]| chat(&item(id, components));
@@ -897,77 +913,77 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
     let mut cases = vec![
         (
             "an item key without a 26.1 entry takes its substitute",
-            v776::play_clientbound::SYSTEM_CHAT,
+            clientbound_v776::play_clientbound::SYSTEM_CHAT,
             bucket("minecraft:sulfur_cube_bucket", &rarity),
             vec![(
-                v775::play_clientbound::SYSTEM_CHAT,
+                clientbound_v775::play_clientbound::SYSTEM_CHAT,
                 bucket("minecraft:tadpole_bucket", &rarity),
             )],
             lost(0, 0),
         ),
         (
             "a component type without a 26.1 entry is removed",
-            v776::play_clientbound::SYSTEM_CHAT,
+            clientbound_v776::play_clientbound::SYSTEM_CHAT,
             bucket("minecraft:stone", &content),
             vec![(
-                v775::play_clientbound::SYSTEM_CHAT,
+                clientbound_v775::play_clientbound::SYSTEM_CHAT,
                 bucket("minecraft:stone", &rarity),
             )],
             lost(0, 1),
         ),
         (
             "an entity key without a 26.1 entry takes its substitute",
-            v776::play_clientbound::SYSTEM_CHAT,
+            clientbound_v776::play_clientbound::SYSTEM_CHAT,
             chat(&entity("minecraft:sulfur_cube")),
             vec![(
-                v775::play_clientbound::SYSTEM_CHAT,
+                clientbound_v775::play_clientbound::SYSTEM_CHAT,
                 chat(&entity("minecraft:slime")),
             )],
             lost(0, 0),
         ),
         (
             "a known item key stays",
-            v776::play_clientbound::SYSTEM_CHAT,
+            clientbound_v776::play_clientbound::SYSTEM_CHAT,
             kept.1,
             kept.2,
             lost(0, 0),
         ),
         (
             "a custom name of entity data maps its hover",
-            v776::play_clientbound::SET_ENTITY_DATA,
+            clientbound_v776::play_clientbound::SET_ENTITY_DATA,
             named(&entity("minecraft:sulfur_cube")),
             vec![(
-                v775::play_clientbound::SET_ENTITY_DATA,
+                clientbound_v775::play_clientbound::SET_ENTITY_DATA,
                 named(&entity("minecraft:slime")),
             )],
             lost(0, 0),
         ),
         (
             "a team suffix maps its hover",
-            v776::play_clientbound::SET_PLAYER_TEAM,
+            clientbound_v776::play_clientbound::SET_PLAYER_TEAM,
             team(&entity("minecraft:sulfur_cube")),
             vec![(
-                v775::play_clientbound::SET_PLAYER_TEAM,
+                clientbound_v775::play_clientbound::SET_PLAYER_TEAM,
                 team_775(&entity("minecraft:slime")),
             )],
             lost(0, 0),
         ),
         (
             "a stack name maps its hover",
-            v776::play_clientbound::SET_CURSOR_ITEM,
+            clientbound_v776::play_clientbound::SET_CURSOR_ITEM,
             named_stack(776, &entity("minecraft:sulfur_cube")),
             vec![(
-                v775::play_clientbound::SET_CURSOR_ITEM,
+                clientbound_v775::play_clientbound::SET_CURSOR_ITEM,
                 named_stack(775, &entity("minecraft:slime")),
             )],
             lost(0, 0),
         ),
         (
             "a book page maps its hover",
-            v776::play_clientbound::SET_CURSOR_ITEM,
+            clientbound_v776::play_clientbound::SET_CURSOR_ITEM,
             book_stack(776, &item("minecraft:stone", &content)),
             vec![(
-                v775::play_clientbound::SET_CURSOR_ITEM,
+                clientbound_v775::play_clientbound::SET_CURSOR_ITEM,
                 book_stack(775, &item("minecraft:stone", &rarity)),
             )],
             lost(0, 1),
@@ -998,7 +1014,7 @@ fn a_login_disconnect_maps_the_hovers_of_its_json_text() {
     );
     let run = translate_in(
         Phase::Login,
-        v776::login_clientbound::LOGIN_DISCONNECT,
+        clientbound_v776::login_clientbound::LOGIN_DISCONNECT,
         &string(&source),
     );
     let [(id, body)] = run.records.as_slice() else {
@@ -1011,7 +1027,7 @@ fn a_login_disconnect_maps_the_hovers_of_its_json_text() {
         "minecraft:slime",
         r#""minecraft:rarity":"rare""#,
     );
-    assert_eq!(*id, v775::login_clientbound::LOGIN_DISCONNECT);
+    assert_eq!(*id, clientbound_v775::login_clientbound::LOGIN_DISCONNECT);
     assert_eq!(json, expected.as_bytes());
     assert_eq!(run.counters, lost(0, 1));
 }
@@ -1042,7 +1058,7 @@ fn commands_after_sync(synced: Option<&'static str>, input: &[u8]) -> Vec<(i32, 
             &mut state,
             &hop,
             Phase::Configuration,
-            v776::configuration_clientbound::REGISTRY_DATA,
+            clientbound_v776::configuration_clientbound::REGISTRY_DATA,
             &body,
         );
     }
@@ -1050,7 +1066,7 @@ fn commands_after_sync(synced: Option<&'static str>, input: &[u8]) -> Vec<(i32, 
         &mut state,
         &hop,
         Phase::Game,
-        v776::play_clientbound::COMMANDS,
+        clientbound_v776::play_clientbound::COMMANDS,
         input,
     )
     .records
@@ -1129,7 +1145,7 @@ fn a_resource_argument_follows_the_registries_the_client_holds() {
         assert_eq!(
             commands_after_sync(synced, &argument_node(776, source, registry)),
             vec![(
-                v775::play_clientbound::COMMANDS,
+                clientbound_v775::play_clientbound::COMMANDS,
                 argument_node(775, target, expected)
             )],
             "{name}"

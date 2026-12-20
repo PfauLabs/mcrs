@@ -1,8 +1,8 @@
 use crate::components::newer_id;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_translation_776::State;
-use mcrs_minecraft_protocol_translation_core::ids::v777;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, SessionState, Settings,
 };
@@ -43,7 +43,7 @@ fn a_warm_chunk_translates_without_allocating() {
             &mut State::default(),
             Phase::Game,
             Frame {
-                id: v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
+                id: clientbound_v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
                 body: &body,
             },
             Records { buf },
@@ -85,7 +85,7 @@ fn a_warm_entity_data_packet_translates_without_allocating() {
             &mut State::default(),
             Phase::Game,
             Frame {
-                id: v777::play_clientbound::SET_ENTITY_DATA,
+                id: clientbound_v777::play_clientbound::SET_ENTITY_DATA,
                 body: &body,
             },
             Records { buf },
@@ -123,7 +123,7 @@ fn a_warm_chat_that_names_hover_event_in_its_content_passes_without_allocating()
             &mut State::default(),
             Phase::Game,
             Frame {
-                id: v777::play_clientbound::SYSTEM_CHAT,
+                id: clientbound_v777::play_clientbound::SYSTEM_CHAT,
                 body: &body,
             },
             Records { buf },
@@ -169,7 +169,7 @@ fn a_warm_container_slot_translates_without_allocating() {
             &mut State::default(),
             Phase::Game,
             Frame {
-                id: v777::play_clientbound::CONTAINER_SET_SLOT,
+                id: clientbound_v777::play_clientbound::CONTAINER_SET_SLOT,
                 body: &body,
             },
             Records { buf },
@@ -225,7 +225,7 @@ fn a_warm_trade_list_with_a_required_component_translates_without_allocating() {
             &mut State::default(),
             Phase::Game,
             Frame {
-                id: v777::play_clientbound::MERCHANT_OFFERS,
+                id: clientbound_v777::play_clientbound::MERCHANT_OFFERS,
                 body: &body,
             },
             Records { buf },
