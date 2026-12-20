@@ -188,9 +188,9 @@ pub(crate) fn session(
     match id {
         source::ADD_ENTITY => {
             let mut input = body;
-            let entity = var_int(&mut input)?;
+            let entity = VarInt::decode(&mut input)?.0;
             input = input.get(ADD_ENTITY_UUID..).ok_or(MALFORMED)?;
-            let kind = u32::try_from(var_int(&mut input)?).map_err(|_| MALFORMED)?;
+            let kind = u32::try_from(VarInt::decode(&mut input)?.0).map_err(|_| MALFORMED)?;
             add_entity(
                 &hop.down,
                 &mut session.edits,
@@ -210,9 +210,9 @@ pub(crate) fn session(
         | source::CONTAINER_CLOSE => container(hop, session, id, body, out),
         source::REMOVE_ENTITIES => {
             let mut input = body;
-            let count = var_int(&mut input)?;
+            let count = VarInt::decode(&mut input)?.0;
             for _ in 0..count {
-                let entity = var_int(&mut input)?;
+                let entity = VarInt::decode(&mut input)?.0;
                 session.entities.remove(&entity);
             }
             Ok(false)
@@ -297,8 +297,8 @@ fn relative_move(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let mut input = body;
-    var_int(&mut input)?;
-    let properties = var_int(&mut input)?;
+    VarInt::decode(&mut input)?.0;
+    let properties = VarInt::decode(&mut input)?.0;
     if (properties as u32 >> 1) as i32 <= 0 {
         return Ok(false);
     }
@@ -349,7 +349,7 @@ fn knockback(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let mut input = body;
-    let entity = var_int(&mut input)?;
+    let entity = VarInt::decode(&mut input)?.0;
     if session.player != Some(entity) {
         session.count_drop();
         return Ok(true);
@@ -387,7 +387,7 @@ fn lp_vec3(input: &mut &[u8]) -> Result<[f64; 3], TranslateError> {
     let packed = high << 16 | middle << 8 | low;
     let mut scale = low & 3;
     if low & 4 != 0 {
-        scale |= u64::from(var_int(input)? as u32) << 2;
+        scale |= u64::from(VarInt::decode(input)?.0 as u32) << 2;
     }
     let scale = scale as f64;
     Ok([3, 18, 33].map(|shift| {
@@ -484,8 +484,8 @@ fn open_screen(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let mut input = body;
-    let window = var_int(&mut input)?;
-    let menu = u32::try_from(var_int(&mut input)?).map_err(|_| MALFORMED)?;
+    let window = VarInt::decode(&mut input)?.0;
+    let menu = u32::try_from(VarInt::decode(&mut input)?.0).map_err(|_| MALFORMED)?;
     let Some(mapped) = hop.down.menu.get(menu) else {
         if !session.jukebox_windows.contains(&window) {
             session.jukebox_windows.push(window);
@@ -516,7 +516,7 @@ fn container(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
-    let window = var_int(&mut &body[..])?;
+    let window = VarInt::decode(&mut &body[..])?.0;
     if session.jukebox_windows.contains(&window) {
         if id == source::CONTAINER_CLOSE {
             session.jukebox_windows.retain(|open| *open != window);
@@ -546,7 +546,7 @@ fn entity_data(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let mut input = body;
-    let entity = var_int(&mut input)?;
+    let entity = VarInt::decode(&mut input)?.0;
     let kind = if session.player == Some(entity) {
         Some(registry::entity_type::PLAYER)
     } else {
@@ -572,7 +572,7 @@ fn entity_data(
             untyped_index |= kind.is_none() && index >= FROSTBITE_CONVERSION_INDEX;
             if zombie && index == FROSTBITE_CONVERSION_INDEX {
                 let mut probe = e.rest().get(1..).unwrap_or_default();
-                var_int(&mut probe)?;
+                VarInt::decode(&mut probe)?.0;
                 if probe.first().is_some_and(|value| *value != 0) {
                     stacks.count(1);
                 }
@@ -635,10 +635,4 @@ fn text(e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
 
 fn byte(input: &mut &[u8]) -> Result<u8, TranslateError> {
     u8::decode(input).map_err(|_| MALFORMED)
-}
-
-fn var_int(input: &mut &[u8]) -> Result<i32, TranslateError> {
-    VarInt::decode(input)
-        .map(|value| value.0)
-        .map_err(|_| MALFORMED)
 }

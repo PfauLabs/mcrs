@@ -80,6 +80,12 @@ impl From<WireError> for TranslateError {
     }
 }
 
+impl From<mcrs_minecraft_protocol::Error> for TranslateError {
+    fn from(_: mcrs_minecraft_protocol::Error) -> Self {
+        MALFORMED
+    }
+}
+
 impl From<ShapeError> for TranslateError {
     fn from(error: ShapeError) -> Self {
         match error {

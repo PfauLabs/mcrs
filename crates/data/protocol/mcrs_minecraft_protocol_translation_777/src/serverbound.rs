@@ -151,16 +151,16 @@ fn hashed_claim(
 }
 
 fn never_match_item(remaps: &Remaps, mut claim: &[u8]) -> Result<i32, TranslateError> {
-    let item = u32::try_from(var_int(&mut claim)?).map_err(|_| MALFORMED)?;
+    let item = u32::try_from(VarInt::decode(&mut claim)?.0).map_err(|_| MALFORMED)?;
     let native = remaps.item.map(item)?;
     i32::try_from(native).map_err(|_| TranslateError::Internal)
 }
 
 fn has_unsafe_value(remaps: &Remaps, mut claim: &[u8]) -> Result<bool, TranslateError> {
-    var_int(&mut claim)?;
-    var_int(&mut claim)?;
+    VarInt::decode(&mut claim)?.0;
+    VarInt::decode(&mut claim)?.0;
     for _ in 0..entry_count(&mut claim)? {
-        let component = u32::try_from(var_int(&mut claim)?).ok();
+        let component = u32::try_from(VarInt::decode(&mut claim)?.0).ok();
         <[u8; 4]>::decode(&mut claim).map_err(|_| MALFORMED)?;
         let native = component.and_then(|component| remaps.data_component_type.get(component));
         if UNSAFE_VALUES
@@ -171,10 +171,4 @@ fn has_unsafe_value(remaps: &Remaps, mut claim: &[u8]) -> Result<bool, Translate
         }
     }
     Ok(false)
-}
-
-fn var_int(input: &mut &[u8]) -> Result<i32, TranslateError> {
-    VarInt::decode(input)
-        .map(|value| value.0)
-        .map_err(|_| MALFORMED)
 }
