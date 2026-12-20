@@ -7,7 +7,8 @@
   section "Options not chosen", the rule that a hop crate depends only on a newer hop crate.
 - Amends: RFD 62, Amendment 3, point 54: the content of `mcrs_minecraft_protocol_translation_rules`.
 - Amended by: Amendment 1 of this RFD (the wire facts of each protocol version move to
-  `mcrs_minecraft_protocol_layout`).
+  `mcrs_minecraft_protocol_layout`). Amendment 2 of this RFD (the hooks that hop 777 needs in
+  step 4).
 
 This RFD moves the mechanisms that the translation hops share out of the hop crates into two
 engine crates. After the work, a hop crate holds only its rules, a thin dispatch and a table of
@@ -368,6 +369,49 @@ crate and the hops 772 to 777 read the tables.
 - **Literal ids.** The rows copy ids that the generator derives. A change of a registry thus
   needs a change of a row. It stands until a crate below the layout crate holds the generated
   ids.
+
+## Amendment 2
+
+Step 4 moves hop 777 onto the engine. The walks of 777 differ from the engine in a few points.
+This amendment records each point, and the hook or the parameter that keeps the behaviour of
+777. The agent proposes the names. Each name waits for a ruling.
+
+### Determination
+
+1. **Tags of a slot display.** `TagForm::KeptHolderSet` keeps the holder set of a tag display
+   and maps each item id in it. Hops 772 to 775 read a tag name, and hop 776 changes the holder
+   set to a composite display. Hop 777 keeps the form of 778.
+2. **Position of an advancement.** `AdvancementPosition::KeptAfterRequirements` reads the
+   position after the requirements and does not move it. Source and target of hop 777 have the
+   same layout.
+3. **Biomes of a chunk section.** `map_sections_with` takes the walk of the biome container of
+   each section as a closure. `map_sections` calls it with `copy_biomes`. Hop 777 gives the
+   resample of its specification. The caller gives the output buffer, and hop 777 gives the
+   scratch buffer of the session. Thus a chunk of 777 allocates no `Vec`.
+4. **Statistics.** `award_stats_merged` takes a scratch buffer of the caller and a hook that
+   maps a custom statistic. Hops 774 and 775 keep the id. Hop 776 gives its remap of the custom
+   statistics and its substitution of one statistic. Thus the walk of 776 goes, and no hop
+   allocates a `Vec` for this packet. `award_stats_round_trip` of 772 and 773 keeps its `Vec`.
+   Hop 777 keeps its own walk, because it edits the entries in place and keeps their order.
+5. **Unknown particle type.** The particle walk of 777 returns a malformed error for a particle
+   id that has no particle type of 778. The walks of 772 to 776 do not check this. Hop 777 keeps
+   the check in the closure that it gives to `map_particle_with`.
+6. **Error kind.** The engine reports a negative item id or a negative component id in a
+   hashed stack, and a bad item id in a merchant cost, as a malformed body. The walks of 777
+   reported a malformed stack. Only the text of the error changes. The frame fails in both cases.
+7. **The command tree stays in hop 777.** The walk of the rules crate reads the wire of 772 to
+   776: suggestions as a name, and the argument properties by fixed parser ids. The wire of 778
+   has a different form. A port needs a hook for suggestions, the parser table of 778, and the
+   checks of 777 for a node kind and for UTF-8. Without these, malformed input gives a
+   different result. A later step moves the walk when a second hop reads the wire of 778.
+8. **Block entities.** Hop 777 has no walk of block entities, so it has nothing to move.
+
+### Open point
+
+The biome resample of 777 keeps a `FiddleCache` for each chunk. When the session knows the
+hashed seed, `FiddleCache::begin` resizes the buffers of the cache. Thus a chunk allocates in
+this case. A fix moves the cache into `SessionState` of the core crate. That change is outside
+step 4.
 
 ## References
 
