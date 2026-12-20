@@ -28,6 +28,34 @@ impl Registered for DataComponentPredicateType {
 use mcrs_minecraft_static_registry::KeyOrder;
 
 #[rustfmt::skip]
+pub static DATA_COMPONENT_PREDICATE_TYPE_771: KeyOrder<DataComponentPredicateType> = KeyOrder::new(
+    &[
+        "minecraft:damage", "minecraft:enchantments", "minecraft:stored_enchantments",
+        "minecraft:potion_contents", "minecraft:custom_data", "minecraft:container",
+        "minecraft:bundle_contents", "minecraft:firework_explosion", "minecraft:fireworks",
+        "minecraft:writable_book_content", "minecraft:written_book_content",
+        "minecraft:attribute_modifiers", "minecraft:trim", "minecraft:jukebox_playable",
+    ],
+    &[
+        Some(DataComponentPredicateType::Damage), Some(DataComponentPredicateType::Enchantments),
+        Some(DataComponentPredicateType::StoredEnchantments),
+        Some(DataComponentPredicateType::PotionContents),
+        Some(DataComponentPredicateType::CustomData), Some(DataComponentPredicateType::Container),
+        Some(DataComponentPredicateType::BundleContents),
+        Some(DataComponentPredicateType::FireworkExplosion),
+        Some(DataComponentPredicateType::Fireworks),
+        Some(DataComponentPredicateType::WritableBookContent),
+        Some(DataComponentPredicateType::WrittenBookContent),
+        Some(DataComponentPredicateType::AttributeModifiers),
+        Some(DataComponentPredicateType::Trim), Some(DataComponentPredicateType::JukeboxPlayable),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), Some(6), Some(7), Some(8), Some(9),
+        Some(10), Some(11), Some(12), Some(13), None,
+    ],
+);
+
+#[rustfmt::skip]
 pub static DATA_COMPONENT_PREDICATE_TYPE_772: KeyOrder<DataComponentPredicateType> = KeyOrder::new(
     &[
         "minecraft:damage", "minecraft:enchantments", "minecraft:stored_enchantments",

@@ -10450,6 +10450,7 @@ dependencies = [
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_protocol_translation",
+ "mcrs_minecraft_protocol_translation_771",
  "mcrs_minecraft_protocol_translation_772",
  "mcrs_minecraft_protocol_translation_773",
  "mcrs_minecraft_protocol_translation_774",
@@ -10462,6 +10463,23 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "mcrs_minecraft_protocol_translation_771"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_item_shape",
+ "mcrs_minecraft_item_stack_wire",
+ "mcrs_minecraft_item_table",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
+ "mcrs_minecraft_protocol_field",
+ "mcrs_minecraft_protocol_serverbound",
+ "mcrs_minecraft_protocol_translation",
+ "mcrs_minecraft_protocol_translation_core",
+ "mcrs_minecraft_protocol_translation_rules",
 ]
 
 [[package]]

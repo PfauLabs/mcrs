@@ -3,10 +3,30 @@ use crate::{
     ComponentDefaults, DefaultHistory, DefaultItems, DefaultPatch, DefaultPatches, DefaultValue,
 };
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DATA_COMPONENT_TYPE_774, DATA_COMPONENT_TYPE_775, DATA_COMPONENT_TYPE_776,
-    DATA_COMPONENT_TYPE_777, DataComponentType,
+    DATA_COMPONENT_TYPE_771, DATA_COMPONENT_TYPE_774, DATA_COMPONENT_TYPE_775,
+    DATA_COMPONENT_TYPE_776, DATA_COMPONENT_TYPE_777, DataComponentType,
 };
-use mcrs_minecraft_item_key::item_keys::{ITEM_774, ITEM_775, ITEM_776, ITEM_777, Item};
+use mcrs_minecraft_item_key::item_keys::{ITEM_772, ITEM_774, ITEM_775, ITEM_776, ITEM_777, Item};
+static PATCH_ROWS_771: [DefaultPatch; 2] = [
+    DefaultPatch {
+        item: Item::MusicDiscLavaChicken,
+        component: DataComponentType::Rarity,
+        value: DefaultValue::VarInt(2),
+    },
+    DefaultPatch {
+        item: Item::MusicDiscLavaChicken,
+        component: DataComponentType::JukeboxPlayable,
+        value: DefaultValue::Holder {
+            registry: "minecraft:jukebox_song",
+            key: "minecraft:lava_chicken",
+        },
+    },
+];
+pub static DEFAULT_PATCHES_771: DefaultPatches = DefaultPatches {
+    rows: &PATCH_ROWS_771,
+    items: &ITEM_772,
+    components: &DATA_COMPONENT_TYPE_771,
+};
 static DEFAULT_ROWS_773: [ComponentDefaults; 8] = [
     ComponentDefaults {
         component: DataComponentType::UseEffects,

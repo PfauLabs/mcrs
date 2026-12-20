@@ -1,4 +1,5 @@
 use crate::layout::Layouts;
+use crate::layout_771::LAYOUTS_771;
 use crate::layout_772::LAYOUTS_772;
 use crate::layout_773::LAYOUTS_773;
 use crate::layout_774::LAYOUTS_774;
@@ -10,6 +11,7 @@ use crate::layout_778::LAYOUTS_778;
 #[must_use]
 pub fn layouts(protocol: i32) -> Option<&'static Layouts> {
     [
+        &LAYOUTS_771,
         &LAYOUTS_772,
         &LAYOUTS_773,
         &LAYOUTS_774,

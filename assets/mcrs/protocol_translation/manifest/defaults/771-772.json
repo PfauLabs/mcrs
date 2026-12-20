@@ -3,5 +3,6 @@
 "ignored":["minecraft:item_model","minecraft:item_name"],
 "var_int":[],
 "substitutes_only":true,
-"holder":{"minecraft:jukebox_playable":"minecraft:jukebox_song"}
+"holder":{"minecraft:jukebox_playable":"minecraft:jukebox_song"},
+"words":{"minecraft:rarity":["common","uncommon","rare","epic"]}
 }

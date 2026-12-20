@@ -143,7 +143,7 @@ files are:
 
 The tool fails when an id is not dense, a state breaks the property order, or a source is absent.
 The output holds no clock value, so a second run writes the same bytes. The tool needs Java 25 for
-every release 1.21.7 to 26.4.
+every release 1.21.6 to 26.4.
 
 ## The names report
 

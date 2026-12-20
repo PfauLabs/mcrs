@@ -15,7 +15,7 @@ pub use bake::bake;
 pub use bake_error::BakeError;
 pub use default_history::{
     COMPONENT_DEFAULTS_773, COMPONENT_DEFAULTS_774, COMPONENT_DEFAULTS_775, COMPONENT_DEFAULTS_776,
-    COMPONENT_DEFAULTS_777, DEFAULT_PATCHES_775, DEFAULT_PATCHES_776,
+    COMPONENT_DEFAULTS_777, DEFAULT_PATCHES_771, DEFAULT_PATCHES_775, DEFAULT_PATCHES_776,
 };
 pub use item_defaults::{
     ComponentDefaults, DefaultHistory, DefaultItems, DefaultPatch, DefaultPatches, DefaultValue,

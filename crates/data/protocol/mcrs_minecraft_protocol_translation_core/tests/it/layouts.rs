@@ -8,9 +8,9 @@ use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_layout::Walker;
 use mcrs_minecraft_protocol_translation_core::Schema;
 
-use crate::reports;
 use crate::wire_names;
 
+const OLDEST_CAPTURE: i32 = 772;
 const MAGIC: &[u8] = b"MCRSCAP\x01";
 
 #[derive(Default)]
@@ -102,7 +102,7 @@ fn undescribed(extra: &[&str]) -> BTreeSet<String> {
 fn every_frame_of_a_session_walks_to_its_end_with_the_layouts_of_its_version() {
     for (protocol, layouts, extra) in [
         (
-            reports::oldest().protocol(),
+            OLDEST_CAPTURE,
             &LAYOUTS_772,
             &["play/clientbound server_data"][..],
         ),
@@ -120,10 +120,6 @@ fn every_frame_of_a_session_walks_to_its_end_with_the_layouts_of_its_version() {
 
 #[test]
 fn the_native_layouts_reject_a_session_of_the_oldest_version() {
-    let decoded = decode(
-        &capture(reports::oldest().protocol()),
-        reports::oldest().protocol(),
-        &LAYOUTS_778,
-    );
+    let decoded = decode(&capture(OLDEST_CAPTURE), OLDEST_CAPTURE, &LAYOUTS_778);
     assert_ne!(decoded.failures, BTreeMap::new());
 }

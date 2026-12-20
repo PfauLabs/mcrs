@@ -1,0 +1,26 @@
+[package]
+name = "mcrs_minecraft_protocol_translation_771"
+description = "The translation hop between protocol 772 and protocol 771 of Minecraft: Java Edition: the rules of each changed packet in both directions, configuration, chunks, entities, particles, item stacks and the data of the hop"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_protocol_serverbound.workspace = true
+mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_item_table.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_stack_wire.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_protocol_translation_core.workspace = true
+mcrs_minecraft_protocol_translation_rules.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_protocol_translation = { workspace = true, features = ["oldest-771"] }

@@ -17,6 +17,22 @@ impl Registered for ConsumeEffectType {
 use mcrs_minecraft_static_registry::KeyOrder;
 
 #[rustfmt::skip]
+pub static CONSUME_EFFECT_TYPE_771: KeyOrder<ConsumeEffectType> = KeyOrder::new(
+    &[
+        "minecraft:apply_effects", "minecraft:remove_effects", "minecraft:clear_all_effects",
+        "minecraft:teleport_randomly", "minecraft:play_sound",
+    ],
+    &[
+        Some(ConsumeEffectType::ApplyEffects), Some(ConsumeEffectType::RemoveEffects),
+        Some(ConsumeEffectType::ClearAllEffects), Some(ConsumeEffectType::TeleportRandomly),
+        Some(ConsumeEffectType::PlaySound),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4),
+    ],
+);
+
+#[rustfmt::skip]
 pub static CONSUME_EFFECT_TYPE_772: KeyOrder<ConsumeEffectType> = KeyOrder::new(
     &[
         "minecraft:apply_effects", "minecraft:remove_effects", "minecraft:clear_all_effects",

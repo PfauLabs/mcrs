@@ -100,8 +100,8 @@ each release come from the data reports of its jar. The update tool writes them.
 change a field are hand-written Rust, one hop at a time. The byte layouts of a schema are constant
 Rust tables.
 
-**The supported range** (2026-12-16). Clients of protocol 772 (releases 1.21.7 and 1.21.8) to the
-native protocol 778 (26.4). Protocols 769, 770 and 771 are out of scope.
+**The supported range** (2026-12-16). Clients of protocol 771 (release 1.21.6) to the
+native protocol 778 (26.4). Protocols 769 and 770 are out of scope.
 
 **One crate for each hop** (2026-12-16). The translation engine is one crate. Each hop between two
 adjacent protocols is one crate. A user takes the hops from the native protocol down to its oldest
@@ -149,7 +149,7 @@ A native connection uses the variant `Native` of the transform. Its frames pass 
 
 | Crate | Layer | Content |
 |---|---|---|
-| `mcrs_minecraft_protocol` | 2 | `EndpointProfile`, a closed static table with one row for each admitted protocol (772, 773, 774, 775, 776, 777 and the native one); the traits `FrameTransform` and `TransformSelector`; `Identity` |
+| `mcrs_minecraft_protocol` | 2 | `EndpointProfile`, a closed static table with one row for each admitted protocol (771, 772, 773, 774, 775, 776, 777 and the native one); the traits `FrameTransform` and `TransformSelector`; `Identity` |
 | `mcrs_minecraft_network`, `mcrs_minecraft_network_server` | 3 | the reader task, the writer queue and the writer task, generic over the transform; the listener, generic over the selector (RFD 60) |
 | `mcrs_minecraft_protocol_translation_core` | 4 | schema identity, id remaps, plans, the record sink and its budget, the session state, the editor of RFD 62, the error type |
 | `mcrs_minecraft_protocol_translation_rules` | 4 | the engine: the walks over stacks, texts, chunks, commands, particles and entity data, and the dispatch skeleton of a hop |
@@ -159,6 +159,7 @@ A native connection uses the variant `Native` of the transform. Its frames pass 
 | `mcrs_minecraft_protocol_translation_774` | 4 | the hop 775 to 774 |
 | `mcrs_minecraft_protocol_translation_773` | 4 | the hop 774 to 773 |
 | `mcrs_minecraft_protocol_translation_772` | 4 | the hop 773 to 772 |
+| `mcrs_minecraft_protocol_translation_771` | 4 | the hop 772 to 771 |
 | `mcrs_minecraft_protocol_translation` | 4 | the enum `Hop` with one variant for each compiled hop, one state field for each compiled hop, `Transform`, `Selector` and the chain that runs the hops in order |
 | `mcrs_minecraft_protocol_layout` | 4 | the byte layouts of the schemas 772 and 778 as constant tables, and a walker that checks a body against a layout |
 | `mcrs_minecraft_engine_connection`, `mcrs_minecraft_engine_server` | 5 | the server connection and the server plugin take a `Selector` |
@@ -183,14 +184,14 @@ tables live in `mcrs_minecraft_item_shape`. The wire codec of a paletted contain
 
 ### Features
 
-The top crate has the features `oldest-777` to `oldest-772`, one for each hop. Each feature adds
+The top crate has the features `oldest-777` to `oldest-771`, one for each hop. Each feature adds
 its hop and the hops above it. The same features exist on `mcrs_minecraft_engine_connection`, on
-`mcrs_minecraft_engine_server` and at the root of the workspace. The root default is `oldest-772`,
-so a client of each protocol from 772 (1.21.8) to 778 joins.
+`mcrs_minecraft_engine_server` and at the root of the workspace. The root default is `oldest-771`,
+so a client of each protocol from 771 (1.21.6) to 778 joins.
 Without a feature, `Hop` has no variant and only native clients join.
 
 A feature leaves out only the rules of a hop. The core always holds the packet ids of the schemas
-772 to 778 and the id remaps of all releases.
+771 to 778 and the id remaps of all releases.
 
 A hop whose rules are not all written is not in the default build: its feature `oldest-77N` is off.
 A hop in a default feature is complete, and the generator fails when it is not (RFD 65,
@@ -198,7 +199,7 @@ Amendment 6). No server setting and no runtime flag admits an incomplete route.
 
 ### Data
 
-- `assets/mcrs/protocol_translation/<protocol>/` holds the reports of each release from 772 to 778.
+- `assets/mcrs/protocol_translation/<protocol>/` holds the reports of each release from 771 to 778.
 - `assets/mcrs/protocol_translation/manifest/` holds the hand-written manifest of each hop. It has
   one row for each packet in each state and direction, with its translation class, outcome, rule
   and tests.
@@ -435,8 +436,8 @@ returns the same error type, so the error does not depend on the version.
 
 ## What is not done
 
-- **Protocols below 772.** The hops 777 to 772 exist, and the root default compiles all of them.
-  The maintainer decided the range 772 to 778. Protocols below 772 stay out of scope.
+- **Protocols below 771.** The hops 777 to 771 exist, and the root default compiles all of them.
+  The maintainer decided the range 771 to 778. Protocols below 771 stay out of scope.
 - **Open questions of the hops.** The section "Unresolved" of a hop specification lists the
   experiments that are not done. These are TQ-02, TQ-05, TQ-07, TQ-08 and TQ-09 of
   `translation-772.md`, TQ-05 of `translation-773.md` and TQ-09 of `translation-777.md`. The
@@ -478,6 +479,7 @@ The work landed in this order. Each step kept the native client working.
 5. The hops 776 and 775, and the root default `oldest-775`.
 6. The field editor of RFD 62, then the hops 774, 773 and 772, one crate each.
 7. The root default `oldest-772`.
+8. The hop 772 to 771 and the root default `oldest-771`.
 
 ## Options not chosen
 

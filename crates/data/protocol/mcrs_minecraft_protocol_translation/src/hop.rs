@@ -5,6 +5,8 @@ use crate::chain::HopRules;
 use crate::session::Session;
 #[cfg(feature = "oldest-777")]
 use mcrs_minecraft_protocol::frame::Translated;
+#[cfg(feature = "oldest-771")]
+use mcrs_minecraft_protocol_translation_771 as hop771;
 #[cfg(feature = "oldest-772")]
 use mcrs_minecraft_protocol_translation_772 as hop772;
 #[cfg(feature = "oldest-773")]
@@ -37,6 +39,8 @@ pub enum Hop {
     V773,
     #[cfg(feature = "oldest-772")]
     V772,
+    #[cfg(feature = "oldest-771")]
+    V771,
 }
 
 const COMPILED: &[Hop] = &[
@@ -52,6 +56,8 @@ const COMPILED: &[Hop] = &[
     Hop::V773,
     #[cfg(feature = "oldest-772")]
     Hop::V772,
+    #[cfg(feature = "oldest-771")]
+    Hop::V771,
 ];
 
 #[cfg(feature = "oldest-777")]
@@ -186,6 +192,28 @@ fn down_772(
     rules::down(&hop772::HOP, &mut session.v772(hop, out), phase, frame)
 }
 
+#[cfg(feature = "oldest-771")]
+const RULES_771: HopRules = HopRules {
+    profile: || EndpointProfile::of(hop771::HOP.protocol),
+    down: down_771,
+    up: |hop, session, phase, frame, out| {
+        rules::up(&hop771::HOP, &mut session.v771(hop, out), phase, frame)
+    },
+    session_scope: |phase, id| hop771::HOP.is_session(phase, id),
+    level_end: Some(|hop, session, out| hop772::level_end(&mut session.v772(hop, out))),
+};
+
+#[cfg(feature = "oldest-771")]
+fn down_771(
+    hop: &HopContext,
+    session: &mut Session,
+    phase: Phase,
+    frame: Frame<'_>,
+    out: Records<'_>,
+) -> Result<Translated, TranslateError> {
+    rules::down(&hop771::HOP, &mut session.v771(hop, out), phase, frame)
+}
+
 impl Hop {
     #[must_use]
     pub fn of(profile: &EndpointProfile) -> Option<Hop> {
@@ -225,6 +253,10 @@ impl Hop {
             #[cfg(feature = "oldest-772")]
             Self::V772 => &[
                 RULES_777, RULES_776, RULES_775, RULES_774, RULES_773, RULES_772,
+            ],
+            #[cfg(feature = "oldest-771")]
+            Self::V771 => &[
+                RULES_777, RULES_776, RULES_775, RULES_774, RULES_773, RULES_772, RULES_771,
             ],
         }
     }

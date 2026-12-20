@@ -24,6 +24,8 @@ pub struct HopStates {
     v773: mcrs_minecraft_protocol_translation_773::State,
     #[cfg(feature = "oldest-772")]
     v772: mcrs_minecraft_protocol_translation_772::State,
+    #[cfg(feature = "oldest-771")]
+    v771: (),
 }
 
 impl HopStates {
@@ -126,6 +128,18 @@ impl Session {
             hop,
             session: &mut self.shared,
             state: &mut self.states.v772,
+            out,
+        }
+    }
+}
+
+impl Session {
+    #[cfg(feature = "oldest-771")]
+    pub(crate) fn v771<'c>(&'c mut self, hop: &'c HopContext, out: Records<'c>) -> Ctx<'c, ()> {
+        Ctx {
+            hop,
+            session: &mut self.shared,
+            state: &mut self.states.v771,
             out,
         }
     }

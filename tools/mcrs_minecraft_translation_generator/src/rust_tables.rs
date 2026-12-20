@@ -183,7 +183,7 @@ fn registry_ids(schemas: &[Schema]) -> Result<String> {
 const COMMAND_TREE_CRATE: &str = "crates/data/protocol/mcrs_minecraft_command_tree";
 const PARTICLE_TYPE: &str = "minecraft:particle_type";
 const COMMAND_ARGUMENT_TYPE: &str = "minecraft:command_argument_type";
-const FIRST_PARTICLE_TABLE: i32 = 773;
+const FIRST_PARTICLE_TABLE: i32 = 772;
 const COMMAND_ARGUMENT_TABLE: i32 = 777;
 const PARTICLE_CRATE: &str = "crates/data/variant/mcrs_minecraft_particle";
 
@@ -310,6 +310,8 @@ struct DefaultRules {
     substitutes_only: bool,
     #[serde(default)]
     holder: BTreeMap<String, String>,
+    #[serde(default)]
+    words: BTreeMap<String, Vec<String>>,
 }
 
 const DEFAULT_MASK_BITS: usize = 128;
@@ -527,12 +529,23 @@ fn default_patches(
                 continue;
             }
             let holder = rules.holder.get(old_type).map_or("", String::as_str);
+            let words = rules.words.get(old_type);
             let value = match mapped {
                 None => "DefaultValue::Remove".to_owned(),
                 Some(text) if rules.var_int.contains(old_type) => {
                     let value: u32 = serde_json::from_str(&text)
                         .map_err(|_| invalid(format!("{key}: {old_type} is not a VarInt")))?;
                     format!("DefaultValue::VarInt({value})")
+                }
+                Some(text) if words.is_some() => {
+                    let word: String = serde_json::from_str(&text)
+                        .map_err(|_| invalid(format!("{key}: {old_type} is not a word")))?;
+                    let at = words
+                        .and_then(|words| words.iter().position(|known| *known == word))
+                        .ok_or_else(|| {
+                            invalid(format!("{key}: {word} is not a word of {old_type}"))
+                        })?;
+                    format!("DefaultValue::VarInt({at})")
                 }
                 Some(text) if !holder.is_empty() => {
                     let entry: String = serde_json::from_str(&text).map_err(|_| {

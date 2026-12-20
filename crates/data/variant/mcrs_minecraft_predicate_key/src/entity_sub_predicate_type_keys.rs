@@ -38,6 +38,33 @@ impl Registered for EntitySubPredicateType {
 use mcrs_minecraft_static_registry::KeyOrder;
 
 #[rustfmt::skip]
+pub static ENTITY_SUB_PREDICATE_TYPE_771: KeyOrder<EntitySubPredicateType> = KeyOrder::new(
+    &[
+        "minecraft:lightning", "minecraft:fishing_hook", "minecraft:player", "minecraft:slime",
+        "minecraft:raider", "minecraft:sheep",
+    ],
+    &[
+        None, None, None, None, None, None,
+    ],
+    &[
+        None, None, None, None, None, None, None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None, None,
+    ],
+);
+
+pub const LIGHTNING_771: u32 = 0;
+
+pub const FISHING_HOOK_771: u32 = 1;
+
+pub const PLAYER_771: u32 = 2;
+
+pub const SLIME_771: u32 = 3;
+
+pub const RAIDER_771: u32 = 4;
+
+pub const SHEEP_771: u32 = 5;
+
+#[rustfmt::skip]
 pub static ENTITY_SUB_PREDICATE_TYPE_772: KeyOrder<EntitySubPredicateType> = KeyOrder::new(
     &[
         "minecraft:lightning", "minecraft:fishing_hook", "minecraft:player", "minecraft:slime",
