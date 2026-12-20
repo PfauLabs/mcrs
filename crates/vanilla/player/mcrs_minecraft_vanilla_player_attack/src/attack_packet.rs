@@ -1,9 +1,8 @@
 use bevy_ecs::{
     change_detection::DetectChanges, change_detection::DetectChangesMut, change_detection::Ref,
-    entity::Entity, message::MessageWriter, observer::On, query::Has, query::With, system::Query,
-    system::Res, system::ResMut,
+    message::MessageWriter, observer::On, query::Has, query::With, system::Query, system::Res,
+    system::ResMut,
 };
-use glam::DVec3;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_shape::Aabb;
@@ -89,11 +88,9 @@ enum TargetClass {
 
 #[derive(Clone, Copy, Debug)]
 struct Target {
-    entity: Entity,
-    key: EntityUuid,
+    hit: HitTarget,
     kind: EntityType,
     alive: bool,
-    position: DVec3,
     bounds: Aabb,
 }
 
@@ -121,22 +118,26 @@ fn find_target(
     if let Ok((&key, transform, body, dying)) = players.get(entity) {
         let dimensions = body.dimensions();
         return Some(Target {
-            entity,
-            key,
+            hit: HitTarget {
+                entity,
+                key,
+                position: transform.translation,
+            },
             kind: EntityType::Player,
             alive: !dying,
-            position: transform.translation,
             bounds: Aabb::of_body(transform.translation, dimensions.width, dimensions.height),
         });
     }
     let (&key, &kind, body, dying) = others.get(entity).ok()?;
     let row = motion_row(kind)?;
     Some(Target {
-        entity,
-        key,
+        hit: HitTarget {
+            entity,
+            key,
+            position: body.state().position,
+        },
         kind,
         alive: !dying,
-        position: body.state().position,
         bounds: Aabb::of_body(
             body.state().position,
             row.dimensions.width,
@@ -219,7 +220,7 @@ pub(crate) fn on_attack(
         return;
     }
     let class = target_class(target.kind);
-    if target.entity == attacker || class == TargetClass::Invalid {
+    if target.hit.entity == attacker || class == TargetClass::Invalid {
         packets.write(to(
             owner.0,
             PacketPayload::Disconnect(Text::translate(
@@ -254,13 +255,8 @@ pub(crate) fn on_attack(
     let Some(source) = attack_source(registries.as_deref(), *uuid, mode.0) else {
         return;
     };
-    let hit_target = HitTarget {
-        entity: target.entity,
-        key: target.key,
-        position: target.position,
-    };
     pending.push(
-        hit_target,
+        target.hit,
         WriterKey::Entity { key: *uuid },
         time_before_tick(time.as_deref(), tick_state.as_deref()),
         Hit::new(amount, source),
@@ -269,7 +265,7 @@ pub(crate) fn on_attack(
     knockbacks.0.push(AttackKnockback {
         attacker,
         attacker_uuid: *uuid,
-        target: target.entity,
+        target: target.hit.entity,
         knockback: Knockback {
             strength: attack_knockback(
                 attributes,
