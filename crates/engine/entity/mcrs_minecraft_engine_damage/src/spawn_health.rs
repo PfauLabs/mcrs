@@ -48,9 +48,14 @@ impl InitialHealth {
 pub fn player_max_health(attributes: Option<&Attributes>) -> f32 {
     match attributes {
         Some(attributes) => max_health(attributes.instances()),
-        None => mcrs_minecraft_entity::attribute_bases(EntityType::Player)
-            .map_or(0.0, |bases| max_health(&AttributeInstances::new(bases))),
+        None => type_max_health(EntityType::Player),
     }
+}
+
+#[must_use]
+pub fn type_max_health(entity_type: EntityType) -> f32 {
+    mcrs_minecraft_entity::attribute_bases(entity_type)
+        .map_or(0.0, |bases| max_health(&AttributeInstances::new(bases)))
 }
 
 struct HealthParts {

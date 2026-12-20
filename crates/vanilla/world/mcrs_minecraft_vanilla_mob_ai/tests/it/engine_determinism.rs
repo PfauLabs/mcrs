@@ -1,4 +1,3 @@
-use mcrs_minecraft_damage::max_health;
 use std::hash::DefaultHasher;
 use std::hash::Hash;
 use std::hash::Hasher;
@@ -14,6 +13,7 @@ use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::spawn_health;
+use mcrs_minecraft_engine_damage::type_max_health;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::Gait;
@@ -56,12 +56,6 @@ use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_vanilla_mob_ai::PigGoals;
-
-fn pig_health() -> f32 {
-    EntityTypeData::PIG
-        .attribute_bases()
-        .map_or(0.0, |bases| max_health(&AttributeInstances::new(bases)))
-}
 
 const PIGS: u32 = 2000;
 const TICKS: u64 = 200;
@@ -204,7 +198,7 @@ impl Run {
             spawn_pig_attributes(world.commands().entity(entity));
             spawn_health(
                 world.commands().entity(entity),
-                InitialHealth::new(pig_health()),
+                InitialHealth::new(type_max_health(EntityType::Pig)),
             );
             world.flush();
             if index < 40 {
@@ -390,7 +384,7 @@ fn one_pig(scene: &mut TestScene, held: bool) -> Entity {
     spawn_pig_attributes(world.commands().entity(pig));
     spawn_health(
         world.commands().entity(pig),
-        InitialHealth::new(pig_health()),
+        InitialHealth::new(type_max_health(EntityType::Pig)),
     );
     world.flush();
     pig

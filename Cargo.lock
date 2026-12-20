@@ -7056,7 +7056,6 @@ dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_collision_query",
- "mcrs_minecraft_damage",
  "mcrs_minecraft_engine_block_update",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_damage",

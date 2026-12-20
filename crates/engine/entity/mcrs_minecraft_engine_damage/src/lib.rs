@@ -25,4 +25,6 @@ pub use health::{Dying, DyingCause, Health, HitRecord, HurtTimers};
 pub use health_request::{HealthRequest, HealthWrite};
 pub use pending_hits::{CommandHits, PendingHits, time_before_tick, time_in_tick};
 pub use respawn_request::RespawnRequest;
-pub use spawn_health::{InitialHealth, player_max_health, spawn_health, spawn_health_now};
+pub use spawn_health::{
+    InitialHealth, player_max_health, spawn_health, spawn_health_now, type_max_health,
+};

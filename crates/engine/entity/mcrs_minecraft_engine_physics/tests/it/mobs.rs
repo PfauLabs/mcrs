@@ -10,10 +10,10 @@ use glam::DVec3;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
-use mcrs_minecraft_damage::max_health;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::PendingHits;
+use mcrs_minecraft_engine_damage::type_max_health;
 use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
@@ -43,15 +43,9 @@ use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
 
-fn pig_health() -> f32 {
-    EntityTypeData::PIG
-        .attribute_bases()
-        .map_or(0.0, |bases| max_health(&AttributeInstances::new(bases)))
-}
-
 fn pig(scene: &mut TestScene, id: u64, position: DVec3) -> Entity {
     let key = EntityUuid::from_u128(u128::from(id));
-    let health = pig_health();
+    let health = type_max_health(EntityType::Pig);
     scene.spawn_with_health(
         EntityId(id),
         key,

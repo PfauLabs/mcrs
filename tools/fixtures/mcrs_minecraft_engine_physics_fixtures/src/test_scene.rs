@@ -15,10 +15,9 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
-use mcrs_minecraft_damage::max_health;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_damage::{Dying, InitialHealth, spawn_health_now};
+use mcrs_minecraft_engine_damage::{Dying, InitialHealth, spawn_health_now, type_max_health};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
@@ -247,7 +246,7 @@ impl TestScene {
             key,
             start,
             entity_type,
-            type_health(&EntityTypeData::PIG),
+            type_max_health(EntityType::Pig),
         )
     }
 
@@ -505,7 +504,7 @@ impl TestScene {
                         key,
                         mob_body(position),
                         kind.entity_type,
-                        type_health(kind),
+                        type_max_health(kind.entity_type),
                     ),
                 )
             })
@@ -618,9 +617,4 @@ impl TestScene {
             }
         }
     }
-}
-
-fn type_health(kind: &EntityTypeData) -> f32 {
-    kind.attribute_bases()
-        .map_or(0.0, |bases| max_health(&AttributeInstances::new(bases)))
 }
