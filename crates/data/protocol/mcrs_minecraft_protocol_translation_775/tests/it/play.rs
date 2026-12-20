@@ -352,12 +352,11 @@ fn resource_node(parser: Vec<u8>) -> Vec<u8> {
     [var_int(1), vec![2, 0], string("x"), parser, var_int(0)].concat()
 }
 
-#[test]
-fn attributes_without_a_26_1_entry_are_removed() {
+fn attribute_cases() -> Vec<Case> {
     let attribute = |protocol, key: &str| id(protocol, "minecraft:attribute", key);
     let max_health = attribute(776, "minecraft:max_health");
     let bounciness = attribute(776, "minecraft:bounciness");
-    check(vec![
+    vec![
         (
             "a source-only attribute entry is removed",
             clientbound_v776::play_clientbound::UPDATE_ATTRIBUTES,
@@ -375,11 +374,10 @@ fn attributes_without_a_26_1_entry_are_removed() {
             vec![],
             lost(1, 0),
         ),
-    ]);
+    ]
 }
 
-#[test]
-fn argument_types_without_a_26_1_entry_are_replaced() {
+fn argument_cases() -> Vec<Case> {
     let two_resources = [
         var_int(2),
         vec![2, 0],
@@ -393,7 +391,7 @@ fn argument_types_without_a_26_1_entry_are_replaced() {
         var_int(0),
     ]
     .concat();
-    check(vec![
+    vec![
         (
             "a resource argument of the sulfur cube archetypes becomes a resource location",
             clientbound_v776::play_clientbound::COMMANDS,
@@ -421,11 +419,10 @@ fn argument_types_without_a_26_1_entry_are_replaced() {
             )],
             lost(0, 0),
         ),
-    ]);
+    ]
 }
 
-#[test]
-fn statistics_of_blocks_without_a_26_1_entry_go_to_the_substitute() {
+fn statistic_cases() -> Vec<Case> {
     let block = |protocol, key: &str| id(protocol, "minecraft:block", key);
     let mined = |entries: &[(i32, i32)]| {
         let mut body = var_int(entries.len() as i32);
@@ -434,7 +431,7 @@ fn statistics_of_blocks_without_a_26_1_entry_go_to_the_substitute() {
         }
         body
     };
-    check(vec![(
+    vec![(
         "statistics of two blocks with one substitute are summed",
         clientbound_v776::play_clientbound::AWARD_STATS,
         mined(&[
@@ -446,34 +443,43 @@ fn statistics_of_blocks_without_a_26_1_entry_go_to_the_substitute() {
             mined(&[(block(775, "minecraft:dripstone_block"), 5)]),
         )],
         lost(0, 0),
-    )]);
+    )]
 }
 
 #[test]
-fn debug_packets_without_a_26_1_entry_are_dropped() {
-    check(
-        [
-            (
-                "a debug block value is dropped",
-                clientbound_v776::play_clientbound::DEBUG_BLOCK_VALUE,
-            ),
-            (
-                "a debug chunk value is dropped",
-                clientbound_v776::play_clientbound::DEBUG_CHUNK_VALUE,
-            ),
-            (
-                "a debug entity value is dropped",
-                clientbound_v776::play_clientbound::DEBUG_ENTITY_VALUE,
-            ),
-            (
-                "a debug event is dropped",
-                clientbound_v776::play_clientbound::DEBUG_EVENT,
-            ),
-        ]
-        .into_iter()
-        .map(|(name, source)| (name, source, vec![], vec![], lost(1, 0)))
-        .collect(),
-    );
+fn packets_without_a_26_1_form_lose_their_entries_take_a_substitute_or_are_dropped() {
+    for cases in [
+        attribute_cases(),
+        argument_cases(),
+        statistic_cases(),
+        debug_cases(),
+    ] {
+        check(cases);
+    }
+}
+
+fn debug_cases() -> Vec<Case> {
+    [
+        (
+            "a debug block value is dropped",
+            clientbound_v776::play_clientbound::DEBUG_BLOCK_VALUE,
+        ),
+        (
+            "a debug chunk value is dropped",
+            clientbound_v776::play_clientbound::DEBUG_CHUNK_VALUE,
+        ),
+        (
+            "a debug entity value is dropped",
+            clientbound_v776::play_clientbound::DEBUG_ENTITY_VALUE,
+        ),
+        (
+            "a debug event is dropped",
+            clientbound_v776::play_clientbound::DEBUG_EVENT,
+        ),
+    ]
+    .into_iter()
+    .map(|(name, source)| (name, source, vec![], vec![], lost(1, 0)))
+    .collect()
 }
 
 fn nbt(tag: &NbtTag) -> Vec<u8> {

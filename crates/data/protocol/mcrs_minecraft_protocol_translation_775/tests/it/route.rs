@@ -147,10 +147,11 @@ fn check(session: &mut Session, cases: Vec<(&str, i32, Vec<u8>, Vec<(i32, Vec<u8
 }
 
 #[test]
-fn the_cube_mobs_take_the_26_1_entity_data() {
+fn the_cube_mobs_and_the_tnt_minecart_take_the_26_1_entity_data_and_events() {
     let mut session = spawned();
     let boolean = |index: u8| vec![index, 8, 1];
     let int = |index: u8, value: i32| [vec![index, 1], var_int(value)].concat();
+    let event = |entity: i32, event: u8| [entity.to_be_bytes().to_vec(), vec![event]].concat();
     let data =
         |entity: i32, values: &[Vec<u8>]| [var_int(entity), values.concat(), vec![0xFF]].concat();
     check(
@@ -200,17 +201,6 @@ fn the_cube_mobs_take_the_26_1_entity_data() {
                 Vec::new(),
                 1,
             ),
-        ],
-    );
-}
-
-#[test]
-fn the_tnt_minecart_takes_the_26_1_events() {
-    let mut session = spawned();
-    let event = |entity: i32, event: u8| [entity.to_be_bytes().to_vec(), vec![event]].concat();
-    check(
-        &mut session,
-        vec![
             (
                 "the fuse event of a tnt minecart becomes 10",
                 clientbound_v778::play_clientbound::ENTITY_EVENT,
