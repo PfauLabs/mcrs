@@ -6,6 +6,7 @@ mod clientbound;
 mod components;
 mod configuration;
 mod driver;
+mod hovers;
 mod serverbound;
 mod stack;
 
