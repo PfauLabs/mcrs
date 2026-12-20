@@ -3,8 +3,9 @@
 - Authors: andreypfau
 - State: published
 - Labels: architecture, protocol, network, crate
-- Superseded in part by: RFD 65 (determination "One crate for each hop": the engine is the core and two
-  engine crates, and no hop depends on another hop)
+- Superseded in part by: RFD 65 (determination "One crate for each hop": the engine is the core and one
+  engine crate, and no hop depends on another hop; Amendments 5 to 8 of RFD 65 replace the hop
+  rules of this RFD)
 
 This RFD says how mcrs relates to versions of the game. It says which version the core follows,
 which clients can join, how the network edge translates a frame of an older client, and how
@@ -151,18 +152,21 @@ A native connection uses the variant `Native` of the transform. Its frames pass 
 | `mcrs_minecraft_protocol` | 2 | `EndpointProfile`, a closed static table with one row for each admitted protocol (772, 773, 774, 775, 776, 777 and the native one); the traits `FrameTransform` and `TransformSelector`; `Identity` |
 | `mcrs_minecraft_network`, `mcrs_minecraft_network_server` | 3 | the reader task, the writer queue and the writer task, generic over the transform; the listener, generic over the selector (RFD 60) |
 | `mcrs_minecraft_protocol_translation_core` | 4 | schema identity, id remaps, plans, the record sink and its budget, the session state, the editor of RFD 62, the error type |
+| `mcrs_minecraft_protocol_translation_rules` | 4 | the engine: the walks over stacks, texts, chunks, commands, particles and entity data, and the dispatch skeleton of a hop |
 | `mcrs_minecraft_protocol_translation_777` | 4 | the hop 778 to 777 |
 | `mcrs_minecraft_protocol_translation_776` | 4 | the hop 777 to 776 |
 | `mcrs_minecraft_protocol_translation_775` | 4 | the hop 776 to 775 |
 | `mcrs_minecraft_protocol_translation_774` | 4 | the hop 775 to 774 |
 | `mcrs_minecraft_protocol_translation_773` | 4 | the hop 774 to 773 |
 | `mcrs_minecraft_protocol_translation_772` | 4 | the hop 773 to 772 |
-| `mcrs_minecraft_protocol_translation` | 4 | the enum `Hop` with one variant for each compiled hop, `Transform`, `Selector` and the chain that runs the hops in order |
+| `mcrs_minecraft_protocol_translation` | 4 | the enum `Hop` with one variant for each compiled hop, one state field for each compiled hop, `Transform`, `Selector` and the chain that runs the hops in order |
 | `mcrs_minecraft_protocol_layout` | 4 | the byte layouts of the schemas 772 and 778 as constant tables, and a walker that checks a body against a layout |
 | `mcrs_minecraft_engine_connection`, `mcrs_minecraft_engine_server` | 5 | the server connection and the server plugin take a `Selector` |
 
-A hop crate depends on the core. It depends on a newer hop crate only when it uses rules of that
-hop: `mcrs_minecraft_protocol_translation_775` uses rules of 776. No translation crate depends on
+A hop crate depends on the core and on the engine crate `mcrs_minecraft_protocol_translation_rules`.
+It never depends on another hop crate. A hop is a static table of rows and hooks, and the engine
+runs the skeleton (RFD 65, Amendment 7). The state that one hop reads belongs to that hop (RFD 65,
+Amendment 8). No translation crate depends on
 Bevy or tokio, and none depends directly on the registries. One hop crate uses a crate of play
 packet data: `mcrs_minecraft_protocol_translation_776` uses the shared field types of
 `mcrs_minecraft_protocol_field`. Through that crate, the registries reach each build with the hop
@@ -188,8 +192,9 @@ Without a feature, `Hop` has no variant and only native clients join.
 A feature leaves out only the rules of a hop. The core always holds the packet ids of the schemas
 772 to 778 and the id remaps of all releases.
 
-The server setting `incomplete_translation` lets a client join on a route whose rules are not all
-written. It is off by default.
+A hop whose rules are not all written is not in the default build: its feature `oldest-77N` is off.
+A hop in a default feature is complete, and the generator fails when it is not (RFD 65,
+Amendment 6). No server setting and no runtime flag admits an incomplete route.
 
 ### Data
 
@@ -549,3 +554,9 @@ hop is still one crate. The engine is now the core and two crates,
 `mcrs_minecraft_protocol_translation_stack` and `mcrs_minecraft_protocol_translation_rules`. No
 hop depends on another hop. The paragraph after the table "Crates", which lets a hop use the rules
 of a newer hop, ends when step 3 of RFD 65 is built.
+
+2026-12-20: Amendments 5 to 8 of RFD 65 replace the hop rules of this RFD. The engine is the core and
+one crate, `mcrs_minecraft_protocol_translation_rules`; the crate `mcrs_minecraft_protocol_translation_stack`
+goes. A hop is a static table, and the engine owns the skeleton. The state that one hop reads leaves
+the shared session state. The server setting `incomplete_translation` goes, and the feature of a hop
+is the only gate.
