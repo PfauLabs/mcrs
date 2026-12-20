@@ -105,8 +105,17 @@ The reasons:
   functions are public, and its mutators are `pub(crate)`.
 - The component holds one value of a rules crate. That value has the suffix `State`, for example
   `BodyState` or `HealthState`. In these crates the suffix has no other meaning.
-- The type has no `Clone`, `Default`, `Reflect` or `Deserialize`. A spawner calls a spawn function
-  of the owner crate, which uses `insert_if_new`: `spawn_body`, `spawn_health`, `spawn_attributes`.
+- The type has no `Clone`, `Default`, `Reflect` or `Deserialize`. Its constructors are private
+  to the owner crate.
+- The owner declares the existence of its components. It uses required components, component
+  hooks, observers and `register_required_components`. A spawner inserts no owned component of
+  another crate by hand. A spawn function that stays uses `insert_if_new`.
+- `Health` requires `HurtTimers` and `HitRecord`. An insert hook of `Health` inserts or removes
+  `Dying` to agree with the health. An observer of the damage plugin gives the start health to an
+  entity when its `Attributes` arrive, with `insert_if_new`.
+- The owner registers the persisted codec of its components. The restore of a save is a write kind
+  of the owner (section "The write queue").
+- The plugin of an owner initializes each resource that its systems read.
 - No bundle with an owned component leaves the owner crate. No macro and no generic wrapper makes
   these types.
 - No public function and no public system parameter of an owner crate holds mutable access to an
@@ -217,6 +226,7 @@ A request to an entity goes to the owner of the component. Each kind of request 
 | `BodyRequest` | a knockback, an impulse, a teleport, a value that a packet sets | the motion plugin |
 | player request | a placement, a sprint stop | the player motion plugin |
 | health request | a reset (respawn) or a set (client packets) | the damage plugin |
+| restore | the values of a save, through the persisted codec of the owner | the owner, at the load |
 | `AttributeEdit` | put or remove a modifier, set a base, replace an instance, clear the modifiers, reset to the bases | the attribute plugin |
 | local request | a reset of the gait, the flight state, a sprint stop, a received pose | the motion plugin of the client |
 
@@ -224,6 +234,8 @@ A request to an entity goes to the owner of the component. Each kind of request 
 
 - A source never builds a hit entry and never calls the kernel `hurt`. The hit list has one push
   function, which takes the target, its key, its position and the value, and gives the sequence.
+- A hit holds no tick. The apply stamps the tick of the hit record at its call point, from
+  `GameTime` and the tick state. The push function has no time parameter.
 - The caller gives the position of the target. The apply copies it into `Died::position`
   (DMG-DTH-002). No system moves a target between the push and the apply.
 - The packet phase applies the hits in the order of the packets, with no sort.
@@ -316,7 +328,8 @@ reader of the health.
 - `Health` holds the health and the absorption. `HurtTimers` holds the last amount, the damage
   cooldown and the hurt time. `Dying` holds the death time and its cause.
 - `Dying` exists exactly while the health is 0 or less. The damage plugin inserts and removes it
-  after each write of the health, in both directions.
+  after each write of the health, in both directions. The insert hook of `Health` covers an insert;
+  the apply covers a write in place, which gives no hook.
 - The dying test is `Has<Dying>`, for the pass, the AI and the pose.
 - The timers are counts, not end ticks. The save keeps counts (DMG-HIT-006), and a body that does
   not tick must not count.
@@ -516,8 +529,8 @@ A planned feature follows these rules:
 
 - A feature never takes mutable access to an owned component. A missing request kind comes to the
   owner crate with the feature.
-- `Air` is an owned component of the damage plugin. `spawn_health` inserts it, and a health
-  request resets it. The air step pushes the drowning hit.
+- `Air` is an owned component of the damage plugin. `Health` requires it, and a health request
+  resets it. The air step pushes the drowning hit.
 - A hit of the base entity tick gets one more run of the apply of the hits, before the pass. That
   run has its own report set.
 - The fluid contact has one place for each entity and one writer crate for each kind of entity.
