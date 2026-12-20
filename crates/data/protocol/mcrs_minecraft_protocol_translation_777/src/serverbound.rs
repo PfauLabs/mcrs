@@ -4,12 +4,13 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 
 use crate::stack::{hashed_stack_up, stack_up};
+use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Editor, Edits, Frame, HopContext, Phase, Records, SessionState,
 };
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_translation_core::{Remaps, entry_count, hashed_extent};
+use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent};
 
 const SWAP_ITEM_WITH_OFFHAND_777: i32 = 7;
 const STAB_777: i32 = 8;

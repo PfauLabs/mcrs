@@ -10,9 +10,10 @@ use mcrs_minecraft_protocol_translation_776::stack::Stacks;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, Editor, Edits, FilterMask, HopContext, MALFORMED, Records, Registry, Remap, Remaps,
-    SessionState, TextPacket, TranslateError,
+    Domain, Editor, Edits, HopContext, MALFORMED, Records, Registry, Remap, Remaps, SessionState,
+    TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket};
 
 use crate::body::HOVERS;
 use crate::registry_ids::v776::entity_type as newer_entity;

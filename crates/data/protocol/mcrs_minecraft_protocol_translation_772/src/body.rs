@@ -2,7 +2,7 @@ use alloc::string::{String, ToString};
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
-use mcrs_minecraft_protocol_translation_core::{
+use mcrs_minecraft_protocol_translation_rules::{
     KeySubstitute, apply_block_rules, direct_sound, literal_object,
 };
 

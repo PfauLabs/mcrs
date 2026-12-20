@@ -13,9 +13,9 @@ use mcrs_minecraft_protocol_translation_776::stack::Stacks;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
-    ClockState, Editor, FilterMask, HopContext, MALFORMED, Records, SessionState, TextPacket,
-    TranslateError,
+    ClockState, Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket};
 
 use crate::body::HOVERS;
 use crate::registry_ids::v775::entity_type::FALLING_BLOCK;

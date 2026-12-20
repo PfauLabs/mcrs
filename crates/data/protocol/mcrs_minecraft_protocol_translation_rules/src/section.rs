@@ -4,9 +4,9 @@ use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{DirectWidth, MapError, WireContainer};
 use mcrs_minecraft_protocol::VarLong;
 
-use crate::editor::Editor;
-use crate::remap::Remap;
-use crate::translate_error::{MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_core::Editor;
+use mcrs_minecraft_protocol_translation_core::Remap;
+use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 
 pub const SECTION_COUNTS_BYTES: usize = 4;
 

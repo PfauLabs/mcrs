@@ -17,9 +17,9 @@ use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as tar
 use mcrs_minecraft_protocol_translation_core::ids::v778::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{BudgetKind, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, FilterMask, HopContext, Part, Records, SessionState, TextPacket, mob_effect,
-    sound_holder,
+    Editor, Edits, HopContext, Part, Records, SessionState, mob_effect, sound_holder,
 };
+use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket};
 
 use crate::configuration::{HOVERS, transfer};
 

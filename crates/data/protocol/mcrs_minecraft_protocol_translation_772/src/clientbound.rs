@@ -9,9 +9,9 @@ use mcrs_minecraft_protocol_translation_776::stack::Stacks;
 use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, FilterMask, HopContext, MALFORMED, PlayerRotation, Records, SessionState, TextPacket,
-    TranslateError,
+    Editor, HopContext, MALFORMED, PlayerRotation, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket};
 
 use crate::entity::velocity;
 use crate::npc::TEAM;

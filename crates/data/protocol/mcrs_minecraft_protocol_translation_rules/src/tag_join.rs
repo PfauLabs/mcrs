@@ -2,10 +2,10 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::VarInt;
 
-use crate::remap::Remap;
-use crate::schema::{Domain, Schema};
-use crate::session::SessionState;
-use crate::translate_error::{MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_core::Remap;
+use mcrs_minecraft_protocol_translation_core::SessionState;
+use mcrs_minecraft_protocol_translation_core::{Domain, Schema};
+use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 
 #[derive(Clone, Copy, Debug)]
 pub struct TagJoin {

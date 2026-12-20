@@ -10,9 +10,10 @@ use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
 use mcrs_minecraft_protocol_translation_core::ids::v775;
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, Editor, Edits, HopContext, MALFORMED, Part, Records, Registry, Remap,
-    SECTION_COUNTS_BYTES, SessionState, TranslateError,
+    Domain, Editor, Edits, HopContext, MALFORMED, Part, Records, Registry, Remap, SessionState,
+    TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::SECTION_COUNTS_BYTES;
 
 use crate::body;
 use crate::data::BED_STATES;

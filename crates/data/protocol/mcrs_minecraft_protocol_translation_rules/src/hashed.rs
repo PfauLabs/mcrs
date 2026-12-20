@@ -1,9 +1,9 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 
-use crate::editor::Editor;
-use crate::remap::Remaps;
-use crate::translate_error::{MALFORMED, Malformed, TranslateError};
+use mcrs_minecraft_protocol_translation_core::Editor;
+use mcrs_minecraft_protocol_translation_core::Remaps;
+use mcrs_minecraft_protocol_translation_core::{MALFORMED, Malformed, TranslateError};
 
 const ABSENT: u8 = 0;
 const PRESENT: u8 = 1;

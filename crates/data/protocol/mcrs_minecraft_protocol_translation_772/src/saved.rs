@@ -6,7 +6,7 @@ use mcrs_minecraft_item_shape::{
     ShapeTable, walk_saved, walk_stack,
 };
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol_translation_core::{
+use mcrs_minecraft_protocol_translation_rules::{
     EntryChange, HoverItem, Hovers, ObjectContent, full_key, substitute_entry,
 };
 

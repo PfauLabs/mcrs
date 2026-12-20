@@ -4,8 +4,8 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
-use mcrs_minecraft_protocol_translation_core::any_uuid;
-use mcrs_minecraft_protocol_translation_core::{
+use mcrs_minecraft_protocol_translation_rules::any_uuid;
+use mcrs_minecraft_protocol_translation_rules::{
     ComponentDefaults, HoverItem, Hovers, KeySubstitute, ObjectContent, apply_block_rules,
     child_mut, direct_sound,
 };

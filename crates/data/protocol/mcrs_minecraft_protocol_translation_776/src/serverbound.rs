@@ -5,8 +5,9 @@ use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, Frame, HopContext, Malformed, Phase, Records, Remaps, SessionState,
-    TranslateError, entry_count, hashed_extent, map_claim_with,
+    TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_claim_with};
 
 use crate::data::registry_ids::{v776 as older, v777 as newer};
 use crate::stack;

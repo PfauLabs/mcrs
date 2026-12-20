@@ -7,12 +7,14 @@ use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
+use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::ids::v773::configuration_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v774::configuration_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::ids::{v773, v774};
-use mcrs_minecraft_protocol_translation_core::{Domain, Fluids, HopContext, Registry, TagJoin};
+use mcrs_minecraft_protocol_translation_core::{Domain, HopContext, Registry};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, Records, SessionState};
-use mcrs_minecraft_protocol_translation_core::{TextPacket, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::TextPacket;
+use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
 
 use crate::biome;
 use crate::climate::Climate;

@@ -6,8 +6,9 @@ use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_2};
 use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
-    Frame, HopContext, Phase, Records, SessionState, TextPacket, TranslateError, drop_unmapped,
+    Frame, HopContext, Phase, Records, SessionState, TranslateError, drop_unmapped,
 };
+use mcrs_minecraft_protocol_translation_rules::TextPacket;
 
 #[must_use]
 pub fn profile() -> Option<&'static EndpointProfile> {

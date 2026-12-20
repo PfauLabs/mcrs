@@ -1,7 +1,6 @@
 use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
-use mcrs_minecraft_protocol_translation_core::{
-    MALFORMED, Records, SessionState, TextPacket, TranslateError,
-};
+use mcrs_minecraft_protocol_translation_core::{MALFORMED, Records, SessionState, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::TextPacket;
 
 use crate::body::HOVERS;
 

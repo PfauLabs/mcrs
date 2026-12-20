@@ -931,7 +931,7 @@ fn key_substitutes(older: &Schema) -> Result<String> {
         .map_err(invalid)?;
     }
     Ok(format!(
-        "use mcrs_minecraft_protocol_translation_core::KeySubstitute;\n\
+        "use mcrs_minecraft_protocol_translation_rules::KeySubstitute;\n\
          pub(crate) static KEY_SUBSTITUTES: [KeySubstitute; {}] = [\n{rows}];\n",
         targets.len()
     ))
@@ -1065,7 +1065,7 @@ fn block_rules(older: &Schema, newer: &Schema) -> Result<String> {
     .collect();
     let used = used.join(", ");
     Ok(format!(
-        "use mcrs_minecraft_protocol_translation_core::{{{used}}};\n\
+        "use mcrs_minecraft_protocol_translation_rules::{{{used}}};\n\
          pub(crate) static BLOCK_RULES: [BlockRule; {len}] = [\n{rules}];\n"
     ))
 }
@@ -1552,7 +1552,7 @@ fn hover_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Result<
         return Ok(String::new());
     }
     Ok(format!(
-        "use mcrs_minecraft_protocol_translation_core::{{ComponentDefaults, DefaultItems}};\n\
+        "use mcrs_minecraft_protocol_translation_rules::{{ComponentDefaults, DefaultItems}};\n\
          pub(crate) static HOVER_DEFAULTS: [ComponentDefaults; {len}] = [\n{rows}];\n"
     ))
 }

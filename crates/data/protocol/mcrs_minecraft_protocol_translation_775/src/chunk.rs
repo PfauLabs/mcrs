@@ -7,8 +7,10 @@ use mcrs_voxel::{LocalPos, SectionPos};
 
 use mcrs_minecraft_protocol_translation_core::ids::{v775 as target, v776 as source};
 use mcrs_minecraft_protocol_translation_core::{
-    Dimensions, Edits, HopContext, MALFORMED, Records, Remap, SECTION_COUNTS_BYTES, SessionState,
-    TranslateError, copy_biomes, map_block_states, map_section_updates,
+    Dimensions, Edits, HopContext, MALFORMED, Records, Remap, SessionState, TranslateError,
+};
+use mcrs_minecraft_protocol_translation_rules::{
+    SECTION_COUNTS_BYTES, copy_biomes, map_block_states, map_section_updates,
 };
 
 use crate::block_entity;

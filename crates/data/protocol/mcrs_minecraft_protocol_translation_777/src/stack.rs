@@ -22,13 +22,13 @@ use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 
 use mcrs_minecraft_protocol_translation_core::Editor;
-use mcrs_minecraft_protocol_translation_core::MAX_HASHED_ENTRIES;
 use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::entry;
+use mcrs_minecraft_protocol_translation_rules::MAX_HASHED_ENTRIES;
 
 use crate::configuration::HOVERS;
 

@@ -9,10 +9,12 @@ use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
+use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
-use mcrs_minecraft_protocol_translation_core::{Domain, Fluids, HopContext, Registry, TagJoin};
+use mcrs_minecraft_protocol_translation_core::{Domain, HopContext, Registry};
 use mcrs_minecraft_protocol_translation_core::{Malformed, Records, SessionState};
-use mcrs_minecraft_protocol_translation_core::{TextPacket, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::TextPacket;
+use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
 
 use crate::body;
 use crate::data::registry_ids::{v776 as older, v777 as newer};

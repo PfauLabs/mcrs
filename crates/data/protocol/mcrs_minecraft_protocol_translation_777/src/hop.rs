@@ -2,8 +2,9 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{
-    Frame, HopContext, Phase, Records, SessionState, TextPacket, TranslateError,
+    Frame, HopContext, Phase, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::TextPacket;
 
 use crate::chunk;
 use crate::clientbound;

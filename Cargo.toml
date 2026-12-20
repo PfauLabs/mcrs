@@ -108,6 +108,7 @@ mcrs_minecraft_protocol_translation_775 = { path = "crates/data/protocol/mcrs_mi
 mcrs_minecraft_protocol_translation_776 = { path = "crates/data/protocol/mcrs_minecraft_protocol_translation_776" }
 mcrs_minecraft_protocol_translation_777 = { path = "crates/data/protocol/mcrs_minecraft_protocol_translation_777" }
 mcrs_minecraft_protocol_translation_core = { path = "crates/data/protocol/mcrs_minecraft_protocol_translation_core" }
+mcrs_minecraft_protocol_translation_rules = { path = "crates/data/protocol/mcrs_minecraft_protocol_translation_rules" }
 mcrs_minecraft_protocol_layout = { path = "crates/data/protocol/mcrs_minecraft_protocol_layout" }
 mcrs_minecraft_protocol_field = { path = "crates/data/protocol/mcrs_minecraft_protocol_field" }
 mcrs_minecraft_protocol_clientbound = { path = "crates/data/protocol/mcrs_minecraft_protocol_clientbound" }

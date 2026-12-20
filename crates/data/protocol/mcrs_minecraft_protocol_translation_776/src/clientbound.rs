@@ -10,8 +10,9 @@ use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as tar
 use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, Edits, HopContext, MALFORMED, Records, Registry, Remap, Remaps, SessionState,
-    TextPacket, TranslateError, map_section_updates, sound_holder,
+    TranslateError, sound_holder,
 };
+use mcrs_minecraft_protocol_translation_rules::{TextPacket, map_section_updates};
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 
 use crate::body::HOVERS;

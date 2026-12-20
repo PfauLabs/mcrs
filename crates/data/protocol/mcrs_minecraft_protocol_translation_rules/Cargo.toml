@@ -1,0 +1,19 @@
+[package]
+name = "mcrs_minecraft_protocol_translation_rules"
+description = "The shared translation rules of Minecraft: Java Edition hops: block state rules, hashed component claims, key substitutes, object text content, saved entries, chunk sections and tag joins"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_translation_core.workspace = true
+mcrs_minecraft_text.workspace = true

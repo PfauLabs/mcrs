@@ -406,7 +406,7 @@ impl<'a, 'e> Editor<'a, 'e> {
     }
 
     #[must_use]
-    pub(crate) fn changed(&self) -> bool {
+    pub fn changed(&self) -> bool {
         !self.edits.list.is_empty()
     }
 

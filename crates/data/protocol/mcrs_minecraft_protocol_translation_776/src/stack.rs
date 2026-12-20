@@ -39,13 +39,13 @@ use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol_translation_core::BudgetKind;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::HolderId;
-use mcrs_minecraft_protocol_translation_core::Hovers;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::entry;
+use mcrs_minecraft_protocol_translation_rules::Hovers;
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 
 pub(crate) const STACK_COMPONENTS_LEVEL: u32 = 2;

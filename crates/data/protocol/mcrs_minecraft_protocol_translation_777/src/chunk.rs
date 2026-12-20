@@ -11,10 +11,12 @@ use mcrs_voxel::BlockPos;
 use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{
-    Dimensions, Editor, HopContext, Records, SECTION_COUNTS_BYTES, SessionState, map_block_states,
-    map_section_updates,
+    Dimensions, Editor, HopContext, Records, SessionState,
 };
 use mcrs_minecraft_protocol_translation_core::{Malformed, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::{
+    SECTION_COUNTS_BYTES, map_block_states, map_section_updates,
+};
 
 const CELLS: usize = Blocks::ENTRY_COUNT;
 

@@ -15,16 +15,17 @@ use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 use crate::data::registry_ids::v777::command_argument_type as older_argument;
 
-use mcrs_minecraft_protocol_translation_core::any_uuid;
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
-use mcrs_minecraft_protocol_translation_core::{
+use mcrs_minecraft_protocol_translation_core::{Domain, Registry, RegistryHold};
+use mcrs_minecraft_protocol_translation_core::{Editor, Records, SessionState};
+use mcrs_minecraft_protocol_translation_core::{HopContext, Remap};
+use mcrs_minecraft_protocol_translation_core::{Malformed, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::any_uuid;
+use mcrs_minecraft_protocol_translation_rules::{
     ComponentDefaults, HoverItem, Hovers, KeySubstitute, ObjectContent, TextPacket,
     apply_block_rules, child_mut, direct_sound,
 };
-use mcrs_minecraft_protocol_translation_core::{Domain, Registry, RegistryHold};
-use mcrs_minecraft_protocol_translation_core::{Editor, Records, SessionState};
-use mcrs_minecraft_protocol_translation_core::{Fluids, HopContext, Remap, TagJoin};
-use mcrs_minecraft_protocol_translation_core::{Malformed, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
 
 const SOURCE_ONLY_SYNCED: [&str; 2] = ["minecraft:block_sound_set", "minecraft:dispense_behavior"];
 
@@ -832,7 +833,7 @@ fn put(e: &mut Editor<'_, '_>, value: &impl Encode) -> Result<(), TranslateError
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_protocol_translation_core::{
+    use mcrs_minecraft_protocol_translation_rules::{
         BlockRule, FixedProperty, MappedProperty, MappedValue, apply_rule,
     };
 

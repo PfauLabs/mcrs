@@ -10,9 +10,10 @@ use mcrs_minecraft_protocol_translation_776::stack::Stacks;
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, Editor, FilterMask, HopContext, MALFORMED, Records, Registry, Remap, SessionState,
-    TextPacket, TranslateError, mob_effect,
+    Domain, Editor, HopContext, MALFORMED, Records, Registry, Remap, SessionState, TranslateError,
+    mob_effect,
 };
+use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket};
 
 use crate::particle;
 use crate::saved::HOVERS;

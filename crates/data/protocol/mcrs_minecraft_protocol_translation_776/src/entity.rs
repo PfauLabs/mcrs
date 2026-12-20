@@ -7,8 +7,9 @@ use mcrs_minecraft_item_shape::SHAPES_777;
 use mcrs_minecraft_protocol::{Decode, VarLong};
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, HopContext, Hovers, MALFORMED, Records, Remaps, SessionState, TranslateError,
+    Editor, Edits, HopContext, MALFORMED, Records, Remaps, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::Hovers;
 
 use crate::body::HOVERS;
 use crate::particle::particle;

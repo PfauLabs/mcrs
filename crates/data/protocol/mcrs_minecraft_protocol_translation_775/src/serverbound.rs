@@ -4,8 +4,8 @@ use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
 use mcrs_minecraft_protocol_translation_core::{
     Edits, Frame, HopContext, Malformed, Phase, Records, Remaps, SessionState, TranslateError,
-    map_claim_with,
 };
+use mcrs_minecraft_protocol_translation_rules::map_claim_with;
 
 const SUBSCRIPTIONS: usize = 16;
 const MAX_KNOWN_PACKS: usize = 64;

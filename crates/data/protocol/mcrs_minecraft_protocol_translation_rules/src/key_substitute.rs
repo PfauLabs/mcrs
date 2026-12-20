@@ -8,10 +8,10 @@ use mcrs_minecraft_protocol::wire::VarInt;
 use mcrs_minecraft_text::{ItemHover, Text};
 
 use crate::block_rule::child_mut;
-use crate::editor::{Editor, Edits, Part};
 use crate::object_content::{OBJECT_KEYS, ObjectContent, literal_object};
-use crate::records::Records;
-use crate::translate_error::{MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_core::Records;
+use mcrs_minecraft_protocol_translation_core::{Editor, Edits, Part};
+use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 
 const SOUND_ID: &str = "sound_id";
 

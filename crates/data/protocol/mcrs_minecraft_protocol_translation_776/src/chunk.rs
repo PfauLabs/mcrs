@@ -10,8 +10,10 @@ use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, Editor, HopContext, Malformed, Records, Remap, SECTION_COUNTS_BYTES, SessionState,
-    TranslateError, copy_biomes, map_block_states,
+    Domain, Editor, HopContext, Malformed, Records, Remap, SessionState, TranslateError,
+};
+use mcrs_minecraft_protocol_translation_rules::{
+    SECTION_COUNTS_BYTES, copy_biomes, map_block_states,
 };
 
 use crate::block_entity;

@@ -6,7 +6,10 @@ use mcrs_minecraft_protocol_translation_775::block_entity_nbt;
 use mcrs_minecraft_protocol_translation_core::ids::{v772 as target, v773 as source};
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, Edits, HopContext, MALFORMED, Records, Registry, Remap, SessionState,
-    TranslateError, copy_biomes, map_block_states, map_section_updates,
+    TranslateError,
+};
+use mcrs_minecraft_protocol_translation_rules::{
+    copy_biomes, map_block_states, map_section_updates,
 };
 
 use crate::body;
