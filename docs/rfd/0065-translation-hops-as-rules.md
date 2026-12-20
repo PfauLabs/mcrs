@@ -387,7 +387,10 @@ This amendment records each point, and the hook or the parameter that keeps the 
 3. **Biomes of a chunk section.** `map_sections_with` takes the walk of the biome container of
    each section as a closure. `map_sections` calls it with `copy_biomes`. Hop 777 gives the
    resample of its specification. The caller gives the output buffer, and hop 777 gives the
-   scratch buffer of the session. Thus a chunk of 777 allocates no `Vec`.
+   scratch buffer of the session. The resample unpacks a biome container of 778 through
+   `WireContainer::unpack` of `mcrs_minecraft_chunk`. That function reads the packed words
+   from the input bytes and allocates no `Vec`. Thus a chunk of 777 with no hashed seed
+   allocates nothing.
 4. **Statistics.** `award_stats_merged` takes a scratch buffer of the caller and a hook that
    maps a custom statistic. Hops 774 and 775 keep the id. Hop 776 gives its remap of the custom
    statistics and its substitution of one statistic. Thus the walk of 776 goes, and no hop
@@ -399,12 +402,13 @@ This amendment records each point, and the hook or the parameter that keeps the 
 6. **Error kind.** The engine reports a negative item id or a negative component id in a
    hashed stack, and a bad item id in a merchant cost, as a malformed body. The walks of 777
    reported a malformed stack. Only the text of the error changes. The frame fails in both cases.
-7. **The command tree stays in hop 777.** The walk of the rules crate reads the wire of 772 to
-   776: suggestions as a name, and the argument properties by fixed parser ids. The wire of 778
+7. **The command tree stays in hop 777 (proposed, waits for a ruling).** The walk of the rules
+   crate reads the wire of 772 to 776: suggestions as a name, and the argument properties by fixed parser ids. The wire of 778
    has a different form. A port needs a hook for suggestions, the parser table of 778, and the
    checks of 777 for a node kind and for UTF-8. Without these, malformed input gives a
    different result. A later step moves the walk when a second hop reads the wire of 778.
-8. **Block entities.** Hop 777 has no walk of block entities, so it has nothing to move.
+8. **Block entities (proposed, waits for a ruling).** Hop 777 has no walk of block entities,
+   so it has nothing to move.
 
 ### Open point
 
