@@ -1,0 +1,5 @@
+{
+  "source_only": [
+    {"name": "SOURCE_ONLY_ATTRIBUTES", "registries": ["minecraft:environment_attribute"]}
+  ]
+}

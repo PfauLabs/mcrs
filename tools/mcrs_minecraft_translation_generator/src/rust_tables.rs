@@ -101,8 +101,6 @@ const ID_REGISTRIES: [IdRegistry; 3] = [
     ),
 ];
 
-const NAMED_ITEM_PROTOCOLS: [i32; 2] = [775, 776];
-
 fn module_name(registry: &str) -> String {
     registry
         .split_once(':')
@@ -110,7 +108,54 @@ fn module_name(registry: &str) -> String {
         .replace('/', "_")
 }
 
-const NAMED_ITEMS: [&str; 1] = ["minecraft:brick"];
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HopSubsets {
+    #[serde(default)]
+    named_items: Vec<String>,
+    #[serde(default)]
+    source_only_entity_blocks: bool,
+    #[serde(default)]
+    source_only: Vec<SourceOnlyList>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SourceOnlyList {
+    name: String,
+    registries: Vec<String>,
+}
+
+fn read_subsets(translation: &Path, older: &Schema, newer: &Schema) -> Result<HopSubsets> {
+    let path = translation.join(format!(
+        "manifest/subsets/{}-{}.json",
+        older.protocol, newer.protocol
+    ));
+    if path.exists() {
+        read_json(&path)
+    } else {
+        Ok(HopSubsets::default())
+    }
+}
+
+fn named_items(translation: &Path, schemas: &[Schema]) -> Result<BTreeMap<i32, Vec<String>>> {
+    let mut named: BTreeMap<i32, Vec<String>> = BTreeMap::new();
+    for pair in schemas.windows(2) {
+        let [older, newer] = pair else {
+            continue;
+        };
+        let subsets = read_subsets(translation, older, newer)?;
+        for protocol in [older.protocol, newer.protocol] {
+            let keys = named.entry(protocol).or_default();
+            for key in &subsets.named_items {
+                if !keys.contains(key) {
+                    keys.push(key.clone());
+                }
+            }
+        }
+    }
+    Ok(named)
+}
 
 fn constant_name(key: &str) -> String {
     let path = key.split_once(':').map_or(key, |(_, path)| path);
@@ -125,7 +170,8 @@ fn constant_name(key: &str) -> String {
         .collect()
 }
 
-fn registry_ids(schemas: &[Schema]) -> Result<String> {
+fn registry_ids(translation: &Path, schemas: &[Schema]) -> Result<String> {
+    let named = named_items(translation, schemas)?;
     let mut out = String::new();
     for schema in schemas {
         let mut body = String::new();
@@ -165,9 +211,9 @@ fn registry_ids(schemas: &[Schema]) -> Result<String> {
             }
             writeln!(body, "}}").map_err(invalid)?;
         }
-        if NAMED_ITEM_PROTOCOLS.contains(&schema.protocol) {
+        if let Some(keys) = named.get(&schema.protocol).filter(|keys| !keys.is_empty()) {
             writeln!(body, "pub mod item {{").map_err(invalid)?;
-            for key in NAMED_ITEMS {
+            for key in keys {
                 let id = registry_id(schema, "minecraft:item", key)?;
                 writeln!(body, "pub const {}: u32 = {id};", constant_name(key)).map_err(invalid)?;
             }
@@ -295,7 +341,6 @@ fn command_arguments(schemas: &[Schema]) -> Result<String> {
 }
 
 const DATA_COMPONENT_TYPE: &str = "minecraft:data_component_type";
-const ENVIRONMENT_ATTRIBUTE: &str = "minecraft:environment_attribute";
 const POT_DECORATIONS: &str = "minecraft:pot_decorations";
 const ENTITY_DATA: &str = "minecraft:entity_data";
 const ENTITY_TYPE: &str = "minecraft:entity_type";
@@ -655,64 +700,14 @@ fn hover_defaults(
     ))
 }
 
-const SOURCE_ONLY_ENTITY_BLOCK_HOPS: [i32; 1] = [775];
-
-struct SourceOnlyList {
-    hop: i32,
-    name: &'static str,
-    registries: &'static [&'static str],
-}
-
-const fn source_only(
-    hop: i32,
-    name: &'static str,
-    registries: &'static [&'static str],
-) -> SourceOnlyList {
-    SourceOnlyList {
-        hop,
-        name,
-        registries,
-    }
-}
-
-const SOURCE_ONLY_LISTS: [SourceOnlyList; 7] = [
-    source_only(
-        773,
-        "SOURCE_ONLY_COMPONENTS",
-        &["minecraft:enchantment_effect_component_type"],
-    ),
-    source_only(
-        773,
-        "SOURCE_ONLY_TYPES",
-        &[
-            "minecraft:enchantment_entity_effect_type",
-            "minecraft:enchantment_location_based_effect_type",
-            "minecraft:enchantment_level_based_value_type",
-            "minecraft:enchantment_value_effect_type",
-        ],
-    ),
-    source_only(774, "SOURCE_ONLY_ATTRIBUTES", &[ENVIRONMENT_ATTRIBUTE]),
-    source_only(
-        774,
-        "SOURCE_ONLY_TEST_ENVIRONMENTS",
-        &["minecraft:test_environment_definition_type"],
-    ),
-    source_only(776, "SOURCE_ONLY_ATTRIBUTES", &[ENVIRONMENT_ATTRIBUTE]),
-    source_only(777, "SOURCE_ONLY_COMPONENTS", &[DATA_COMPONENT_TYPE]),
-    source_only(777, "SOURCE_ONLY_ATTRIBUTES", &[ENVIRONMENT_ATTRIBUTE]),
-];
-
-fn source_only_lists(older: &Schema, newer: &Schema) -> Result<String> {
+fn source_only_lists(lists: &[SourceOnlyList], older: &Schema, newer: &Schema) -> Result<String> {
     let mut out = String::new();
-    for list in SOURCE_ONLY_LISTS
-        .iter()
-        .filter(|list| list.hop == older.protocol)
-    {
+    for list in lists {
         let mut keys = BTreeSet::new();
-        for registry in list.registries {
+        for registry in &list.registries {
             let known: BTreeSet<&String> = older
                 .domains
-                .get(*registry)
+                .get(registry)
                 .map(|keys| keys.iter().collect())
                 .unwrap_or_default();
             keys.extend(
@@ -740,10 +735,11 @@ fn hop_tables(translation: &Path, older: &Schema, newer: &Schema) -> Result<Stri
     source.push_str(&pair_sounds(older, newer)?);
     source.push_str(&block_rules(older, newer)?);
     source.push_str(&bed_states(older, newer)?);
-    if SOURCE_ONLY_ENTITY_BLOCK_HOPS.contains(&older.protocol) {
+    let subsets = read_subsets(translation, older, newer)?;
+    if subsets.source_only_entity_blocks {
         source.push_str(&source_only_entity_blocks(older, newer)?);
     }
-    source.push_str(&source_only_lists(older, newer)?);
+    source.push_str(&source_only_lists(&subsets.source_only, older, newer)?);
     Ok(source)
 }
 
@@ -990,7 +986,7 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
         },
         Output {
             path: REGISTRY_IDS.to_owned(),
-            bytes: rustfmt(&registry_ids(&schemas)?)?,
+            bytes: rustfmt(&registry_ids(&translation, &schemas)?)?,
         },
         Output {
             path: format!("{PARTICLE_CRATE}/generated/option_forms.rs"),
