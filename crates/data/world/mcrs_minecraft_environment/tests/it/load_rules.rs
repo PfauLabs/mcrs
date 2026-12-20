@@ -93,3 +93,25 @@ fn a_colour_writes_back_as_the_hex_it_was_read_from() {
     }
     assert_eq!(argb_hex([1.5, -0.5, 0.5, 1.0]), "#ffff007f");
 }
+
+#[test]
+fn a_boolean_in_a_file_is_a_json_boolean() {
+    let cases = [
+        (json!(true), true),
+        (json!(false), true),
+        (json!(1), false),
+        (json!(0), false),
+        (json!({"argument": true, "modifier": "and"}), true),
+        (json!({"argument": 1, "modifier": "and"}), false),
+        (
+            json!({"argument": true, "modifier": "override", "comment": 1}),
+            true,
+        ),
+    ];
+    for (entry, loads) in cases {
+        let read = serde_json::from_value::<ModifierMap>(
+            json!({"minecraft:gameplay/water_evaporates": entry}),
+        );
+        assert_eq!(read.is_ok(), loads, "{entry}: {read:?}");
+    }
+}

@@ -100,12 +100,7 @@ fn read_entry(
             "{kind:?}"
         )));
     };
-    let modifier: Operation = match fields.get("modifier") {
-        Some(NbtTag::String(name)) => Operation::from_name(name)
-            .ok_or_else(|| AttributeReadError::UnknownModifier(name.clone()))?,
-        Some(_) => return Err(AttributeReadError::ModifierNotString),
-        None => return Err(AttributeReadError::Missing("modifier")),
-    };
+    let modifier = read_operation(fields.get("modifier"))?;
     let argument = fields
         .get("argument")
         .ok_or(AttributeReadError::Missing("argument"))?;
@@ -113,6 +108,52 @@ fn read_entry(
         modifier,
         argument: read_argument(attribute, modifier, argument)?,
     })
+}
+
+fn read_operation(tag: Option<&NbtTag>) -> Result<Operation, AttributeReadError> {
+    match tag {
+        Some(NbtTag::String(name)) => Operation::from_name(name)
+            .ok_or_else(|| AttributeReadError::UnknownModifier(name.clone())),
+        Some(_) => Err(AttributeReadError::ModifierNotString),
+        None => Err(AttributeReadError::Missing("modifier")),
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Form {
+    File,
+    Network,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum FileBoolean {
+    Value(bool),
+    Modifier {
+        modifier: Option<NbtTag>,
+        argument: bool,
+    },
+    Other(NbtTag),
+}
+
+impl FileBoolean {
+    fn read(self, attribute: EnvironmentAttribute) -> Result<ModifierEntry, AttributeReadError> {
+        match self {
+            Self::Value(value) => read_entry(attribute, &NbtTag::Byte(i8::from(value))),
+            Self::Modifier { modifier, argument } => {
+                let modifier = read_operation(modifier.as_ref())?;
+                Ok(ModifierEntry {
+                    modifier,
+                    argument: read_argument(
+                        attribute,
+                        modifier,
+                        &NbtTag::Byte(i8::from(argument)),
+                    )?,
+                })
+            }
+            Self::Other(_) => Err(AttributeReadError::Expected("a boolean")),
+        }
+    }
 }
 
 impl Serialize for ModifierEntry {
@@ -194,7 +235,7 @@ impl Serialize for ModifierMap {
 
 impl<'de> Deserialize<'de> for ModifierMap {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct MapVisitor;
+        struct MapVisitor(Form);
 
         impl<'de> Visitor<'de> for MapVisitor {
             type Value = ModifierMap;
@@ -206,8 +247,13 @@ impl<'de> Deserialize<'de> for ModifierMap {
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<ModifierMap, A::Error> {
                 let mut entries = BTreeMap::new();
                 while let Some(attribute) = map.next_key::<EnvironmentAttribute>()? {
-                    let tag: NbtTag = map.next_value()?;
-                    let entry = read_entry(attribute, &tag).map_err(|message| {
+                    let entry = match (self.0, info(attribute).kind) {
+                        (Form::File, AttributeType::Boolean) => {
+                            map.next_value::<FileBoolean>()?.read(attribute)
+                        }
+                        _ => read_entry(attribute, &map.next_value::<NbtTag>()?),
+                    };
+                    let entry = entry.map_err(|message| {
                         de::Error::custom(format!("{}: {message}", attribute.as_static_str()))
                     })?;
                     if entries.insert(attribute, entry).is_some() {
@@ -221,6 +267,11 @@ impl<'de> Deserialize<'de> for ModifierMap {
             }
         }
 
-        deserializer.deserialize_map(MapVisitor)
+        let form = if deserializer.is_human_readable() {
+            Form::File
+        } else {
+            Form::Network
+        };
+        deserializer.deserialize_map(MapVisitor(form))
     }
 }
