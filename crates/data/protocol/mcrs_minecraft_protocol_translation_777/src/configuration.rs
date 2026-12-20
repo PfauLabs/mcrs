@@ -15,7 +15,7 @@ use mcrs_minecraft_protocol_translation_core::HopContext;
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{Domain, Registry};
 use mcrs_minecraft_protocol_translation_core::{Editor, Records, SessionState};
-use mcrs_minecraft_protocol_translation_core::{Malformed, TranslateError};
+use mcrs_minecraft_protocol_translation_core::{MALFORMED, Malformed, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
     ComponentDefaults, HoverItem, Hovers, KeySubstitute, ObjectContent, TextPacket,
@@ -257,10 +257,6 @@ pub(crate) fn play_down(
     Ok(false)
 }
 
-fn malformed<E>(_: E) -> TranslateError {
-    TranslateError::Malformed(Malformed::Body)
-}
-
 fn registry_data(
     hop: &HopContext,
     session: &mut SessionState,
@@ -268,8 +264,8 @@ fn registry_data(
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let mut input = body;
-    let mut packet =
-        without_nbt_budget(|| ClientboundRegistryData::decode(&mut input)).map_err(malformed)?;
+    let mut packet = without_nbt_budget(|| ClientboundRegistryData::decode(&mut input))
+        .map_err(|_| MALFORMED)?;
     if !input.is_empty() {
         return Err(TranslateError::Malformed(Malformed::Body));
     }
@@ -428,7 +424,7 @@ pub(crate) fn transfer(
     out.edit(&mut session.edits, id, body, |e| {
         e.read::<&[u8]>()?;
         e.read::<VarInt>()?;
-        entries = VarInt::decode(&mut e.rest()).map_err(malformed)?.0;
+        entries = VarInt::decode(&mut e.rest()).map_err(|_| MALFORMED)?.0;
         let tail = e.read_to(&[])?;
         e.remove(&tail)
     })?;
@@ -590,7 +586,7 @@ fn tags<'b>(
     body: &'b [u8],
 ) -> Result<ClientboundUpdateTags<'b>, TranslateError> {
     let mut input = body;
-    let packet = ClientboundUpdateTags::decode(&mut input).map_err(malformed)?;
+    let packet = ClientboundUpdateTags::decode(&mut input).map_err(|_| MALFORMED)?;
     if !input.is_empty() {
         return Err(TranslateError::Malformed(Malformed::Body));
     }
