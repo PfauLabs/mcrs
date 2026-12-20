@@ -17,7 +17,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{entity_type, entity_value};
 
-use crate::particle::particle;
+use crate::clientbound::particle;
 use crate::profile;
 use crate::saved::HOVERS;
 use crate::stack;

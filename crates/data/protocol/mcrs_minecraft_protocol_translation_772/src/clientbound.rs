@@ -1,44 +1,31 @@
-use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_field::LpVec3;
+use mcrs_minecraft_protocol_layout::{LEVEL_PARTICLES_HEAD_773, PARTICLES_773};
 
 use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v773::particle_type as newer;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Frame, MALFORMED, Records, SessionState, TranslateError,
+    Editor, Edits, Frame, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::award_stats_round_trip;
 use mcrs_minecraft_protocol_translation_rules::command_tree;
 use mcrs_minecraft_protocol_translation_rules::map_sound;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
+use mcrs_minecraft_protocol_translation_rules::{
+    map_level_particles, map_particle_with, particle_options,
+};
 
 use crate::entity::velocity;
 use crate::npc::TEAM;
-use crate::particle;
-use crate::saved::HOVERS;
+use crate::stack;
 use crate::state::{PlayerRotation, State};
 
-const TEAM_ADD: u8 = 0;
-const TEAM_CHANGE: u8 = 2;
-const TEAM_OPTIONS: usize = 1;
-const TEAM_RULES: usize = 3;
-const TEAM_AFFIXES: usize = 2;
 const EXPLOSION_CENTER: usize = 24;
 const EXPLOSION_SIZE: usize = 8;
 const KNOCKBACK: usize = 24;
 const TELEPORT_MOTION: usize = 48;
 const RELATIVE_YAW: i32 = 0x8;
 const RELATIVE_PITCH: i32 = 0x10;
-
-pub(crate) fn sound(
-    c: &mut Ctx<'_, State>,
-    target: i32,
-    body: &[u8],
-) -> Result<Handled, TranslateError> {
-    let sounds = &c.hop.down.sound_event;
-    c.out
-        .edit(&mut c.session.edits, target, body, |e| map_sound(e, sounds))?;
-    Ok(Handled::Done)
-}
 
 pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
     let session = &mut *c.session;
@@ -79,22 +66,10 @@ pub(crate) fn player_team(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let session = &mut *c.session;
-    if team_name(frame.body)? == TEAM {
-        session.count_drop();
-        return Ok(Handled::Done);
+    if team_name(frame.body)? != TEAM {
+        return Ok(Handled::Pass);
     }
-    let mut degraded = 0u64;
-    c.out.edit(
-        &mut session.edits,
-        target::SET_PLAYER_TEAM,
-        frame.body,
-        |e| {
-            degraded = team(e)?;
-            Ok(())
-        },
-    )?;
-    session.count_degraded(degraded);
+    c.session.count_drop();
     Ok(Handled::Done)
 }
 
@@ -108,7 +83,7 @@ pub(crate) fn level_particles_packet(
         &session.writer_facts.get().holder_ids,
         &mut session.counters.degraded,
     );
-    particle::level_particles(&mut stacks, &mut session.edits, frame.body, &mut c.out)?;
+    level_particles(&mut stacks, &mut session.edits, frame.body, &mut c.out)?;
     Ok(Handled::Done)
 }
 
@@ -183,25 +158,6 @@ fn team_name(body: &[u8]) -> Result<&str, TranslateError> {
     <&str>::decode(&mut input).map_err(|_| MALFORMED)
 }
 
-fn team(e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
-    e.read::<&[u8]>()?;
-    let method = *e.read::<u8>()?.value();
-    if method != TEAM_ADD && method != TEAM_CHANGE {
-        return Ok(0);
-    }
-    let name = e.read::<WireNbt>()?;
-    let mut degraded = HOVERS.text(e, &name)?;
-    e.bytes(TEAM_OPTIONS)?;
-    for _ in 0..TEAM_RULES {
-        e.read::<VarInt>()?;
-    }
-    for _ in 0..TEAM_AFFIXES {
-        let affix = e.read::<WireNbt>()?;
-        degraded = degraded.saturating_add(HOVERS.text(e, &affix)?);
-    }
-    Ok(degraded)
-}
-
 fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     let down = stacks.remaps();
     e.bytes(EXPLOSION_CENTER)?;
@@ -210,7 +166,7 @@ fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), Tran
     if *e.read::<u8>()?.value() != 0 {
         e.bytes(KNOCKBACK)?;
     }
-    particle::particle(stacks, e)?;
+    particle(stacks, e)?;
     map_sound(e, &down.sound_event)?;
     let list = e.span(|e| {
         let listed = e.read::<VarInt>()?.value().0;
@@ -273,4 +229,41 @@ fn player_rotation(
         session.count_degraded(1);
     }
     Ok(())
+}
+
+pub(crate) fn level_particles(
+    stacks: &mut Stacks<'_>,
+    edits: &mut Edits,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    map_level_particles(
+        stacks,
+        edits,
+        target::LEVEL_PARTICLES,
+        LEVEL_PARTICLES_HEAD_773,
+        body,
+        out,
+        particle,
+    )
+}
+
+pub(crate) fn particle(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    map_particle_with(stacks, e, options)
+}
+
+fn options(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>, id: u32) -> Result<(), TranslateError> {
+    match id {
+        newer::DRAGON_BREATH | newer::FLASH | newer::EFFECT | newer::INSTANT_EFFECT => {
+            let options =
+                e.span(|e| particle_options(stacks, e, &PARTICLES_773, id, stack::down))?;
+            e.remove(&options)?;
+            stacks.count(1);
+            Ok(())
+        }
+        _ => particle_options(stacks, e, &PARTICLES_773, id, stack::down),
+    }
 }

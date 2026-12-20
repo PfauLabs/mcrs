@@ -11,7 +11,6 @@ mod enchantment;
 mod entity;
 mod hop;
 mod npc;
-mod particle;
 mod profile;
 mod saved;
 mod serverbound;
