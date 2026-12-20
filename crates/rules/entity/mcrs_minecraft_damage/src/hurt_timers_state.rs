@@ -1,3 +1,6 @@
+pub const HURT_COOLDOWN: u8 = 20;
+const HEAL_COOLDOWN: u8 = 10;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct HurtTimersState {
     pub last_damage: f32,
@@ -22,6 +25,14 @@ impl HurtTimersState {
 
     pub const fn decrease_damage_cooldown(&mut self) {
         self.damage_cooldown = self.damage_cooldown.saturating_sub(1);
+    }
+
+    pub const fn follow_received_health(&mut self, old_health: f32, new_health: f32) {
+        if new_health < old_health {
+            self.damage_cooldown = HURT_COOLDOWN;
+        } else if new_health > old_health {
+            self.damage_cooldown = HEAL_COOLDOWN;
+        }
     }
 }
 

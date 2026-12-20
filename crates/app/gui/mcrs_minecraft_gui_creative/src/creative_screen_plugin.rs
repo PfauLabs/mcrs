@@ -225,7 +225,7 @@ fn follow_creative_content(
 
 pub(crate) fn creative_stitch_requests() -> impl Iterator<Item = StitchRequest> {
     CreativeGeometry::sprites()
-        .map(StitchRequest::Sprite)
+        .filter_map(StitchRequest::sprite)
         .chain(CreativeTabKind::backgrounds().filter_map(background_request))
 }
 

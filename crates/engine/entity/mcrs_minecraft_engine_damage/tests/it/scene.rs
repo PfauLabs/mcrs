@@ -42,8 +42,13 @@ pub(crate) enum Executor {
 }
 
 pub(crate) fn app(executor: Executor) -> App {
+    app_after(executor, ())
+}
+
+pub(crate) fn app_after<M>(executor: Executor, first: impl bevy_app::Plugins<M>) -> App {
     ComputeTaskPool::get_or_init(TaskPool::default);
     let mut app = App::new();
+    app.add_plugins(first);
     app.configure_sets(
         FixedUpdate,
         (

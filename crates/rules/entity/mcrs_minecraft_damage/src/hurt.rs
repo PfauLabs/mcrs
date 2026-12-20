@@ -1,10 +1,9 @@
 use crate::{
-    DamageTags, DamageTypeRules, Defence, HealthState, Hit, HitGate, HitOutcome, HitReport,
-    HitResult, HurtTimersState,
+    DamageTags, DamageTypeRules, Defence, HURT_COOLDOWN, HealthState, Hit, HitGate, HitOutcome,
+    HitReport, HitResult, HurtTimersState,
 };
 
 const PARTIAL_ABOVE: u8 = 10;
-const COOLDOWN: u8 = 20;
 const HURT_TIME: u8 = 10;
 const ARMOR_FLOOR_SHARE: f32 = 0.2;
 const ARMOR_LIMIT: f32 = 20.0;
@@ -69,7 +68,7 @@ fn cool_down(
         }
         (HitOutcome::Partial, amount - timers.last_damage)
     } else {
-        timers.damage_cooldown = COOLDOWN;
+        timers.damage_cooldown = HURT_COOLDOWN;
         timers.hurt_time = HURT_TIME;
         (HitOutcome::Full, amount)
     };
