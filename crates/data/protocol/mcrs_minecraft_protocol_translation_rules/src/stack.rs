@@ -70,7 +70,7 @@ impl<M: Copy + PartialEq> Default for Defaults<M> {
 
 impl<M: Copy + PartialEq> Defaults<M> {
     #[must_use]
-    pub fn of(from: Option<&'static DefaultPatches>, item: Option<u32>) -> Self {
+    pub(crate) fn of(from: Option<&'static DefaultPatches>, item: Option<u32>) -> Self {
         let rows = from
             .zip(item)
             .map_or(&[][..], |(patches, id)| patches.of(id));
@@ -82,13 +82,13 @@ impl<M: Copy + PartialEq> Defaults<M> {
         }
     }
 
-    pub fn mention(&mut self, component: u32) {
+    pub(crate) fn mention(&mut self, component: u32) {
         if let Some(bit) = 1u128.checked_shl(component) {
             self.mentioned |= bit;
         }
     }
 
-    pub fn hold(&mut self, count: M) {
+    pub(crate) fn hold(&mut self, count: M) {
         self.header = match self.header {
             Header::Unseen => Header::Values(count),
             Header::Values(values) => Header::Held(Counts {
@@ -102,7 +102,7 @@ impl<M: Copy + PartialEq> Defaults<M> {
     }
 
     #[must_use]
-    pub fn recount(&mut self, mark: M, count: u32) -> bool {
+    pub(crate) fn recount(&mut self, mark: M, count: u32) -> bool {
         let Header::Held(counts) = &mut self.header else {
             return false;
         };
@@ -169,7 +169,7 @@ impl<M: Copy + PartialEq> Defaults<M> {
 }
 
 impl<'a> Defaults<Part<'a, ()>> {
-    pub fn close(
+    pub(crate) fn close(
         &mut self,
         editor: &mut Editor<'a, '_>,
         holders: &[HolderId],
@@ -223,11 +223,6 @@ impl<'s> Stacks<'s> {
     #[must_use]
     pub fn remaps(&self) -> &'s Remaps {
         self.remaps
-    }
-
-    #[must_use]
-    pub fn holders(&self) -> &'s [HolderId] {
-        self.holders
     }
 
     pub fn count(&mut self, count: u64) {
@@ -407,7 +402,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         removed.map_err(|error| self.fail(error))
     }
 
-    pub fn remove_entry(&mut self, at: &'a [u8], rest: &'a [u8]) -> Result<(), ShapeError> {
+    pub(crate) fn remove_entry(&mut self, at: &'a [u8], rest: &'a [u8]) -> Result<(), ShapeError> {
         let entry = self.field(at, rest)?;
         let field = match self.editor.collapse(&entry) {
             Ok(collapsed) => collapsed.field(),
@@ -662,15 +657,16 @@ pub enum AdvancementPosition {
     KeptAfterRequirements,
 }
 
-pub type StackWalk = fn(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>;
+pub(crate) type StackWalk = fn(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>;
 
-pub type RequiredWalk =
+pub(crate) type RequiredWalk =
     fn(&mut Stacks<'_>, &mut Editor<'_, '_>, &mut Vec<u8>) -> Result<(), TranslateError>;
 
-pub type SlotDisplayWalk =
+pub(crate) type SlotDisplayWalk =
     fn(&StackRules, &mut Stacks<'_>, &mut Editor<'_, '_>, u32) -> Result<(), TranslateError>;
 
-pub type TextWalk = for<'a> fn(&mut Editor<'a, '_>, &Part<'a, ()>) -> Result<u64, TranslateError>;
+pub(crate) type TextWalk =
+    for<'a> fn(&mut Editor<'a, '_>, &Part<'a, ()>) -> Result<u64, TranslateError>;
 
 pub struct StackRules {
     pub stack: StackWalk,

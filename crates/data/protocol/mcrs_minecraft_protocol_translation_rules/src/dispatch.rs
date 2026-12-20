@@ -21,7 +21,7 @@ pub enum Handled {
     Pass,
 }
 
-pub type Hook<S> = fn(&mut Ctx<'_, S>, Frame<'_>) -> Result<Handled, TranslateError>;
+pub(crate) type Hook<S> = fn(&mut Ctx<'_, S>, Frame<'_>) -> Result<Handled, TranslateError>;
 
 pub struct HookRow<S: 'static> {
     pub phase: Phase,
@@ -62,7 +62,7 @@ impl<S> HookRow<S> {
 
 impl<S> Hooks<S> {
     #[must_use]
-    pub const fn unique(&self) -> bool {
+    pub(crate) const fn unique(&self) -> bool {
         let mut rest = self.packets;
         while let [row, tail @ ..] = rest {
             if hooked(tail, row.phase, row.id) {

@@ -61,7 +61,7 @@ pub fn apply_block_rules(compound: &mut NbtCompound, rules: &[BlockRule]) {
     }
 }
 
-pub fn apply_rule(compound: &mut NbtCompound, rule: &BlockRule) {
+fn apply_rule(compound: &mut NbtCompound, rule: &BlockRule) {
     let mut values = match child_mut(compound, PROPERTIES) {
         Some(NbtTag::Compound(values)) => core::mem::replace(values, NbtCompound::new()),
         _ => NbtCompound::new(),
@@ -135,7 +135,7 @@ pub fn copy_biomes(input: &mut &[u8], out: &mut Vec<u8>) -> Result<(), Translate
     Ok(())
 }
 
-pub fn map_block_states(
+pub(crate) fn map_block_states(
     input: &mut &[u8],
     out: &mut Vec<u8>,
     states: &Remap,
@@ -143,18 +143,6 @@ pub fn map_block_states(
     WireContainer::read::<Blocks>(input, DirectWidth::Declared)
         .map_err(|_| MALFORMED)?
         .write_mapped(out, |id| states.map_cell(id))
-        .map_err(translate_error)
-}
-
-pub fn map_block_states_direct(
-    input: &mut &[u8],
-    out: &mut Vec<u8>,
-    states: &Remap,
-    direct_bits: u32,
-) -> Result<(), TranslateError> {
-    WireContainer::read::<Blocks>(input, DirectWidth::Declared)
-        .map_err(|_| MALFORMED)?
-        .write_mapped_direct(out, direct_bits, |id| states.map_cell(id))
         .map_err(translate_error)
 }
 
@@ -272,7 +260,7 @@ pub fn block_entity_counted(
     Ok(())
 }
 
-pub fn block_entity_nbt(
+pub(crate) fn block_entity_nbt(
     e: &mut Editor<'_, '_>,
     keys: fn(&mut NbtTag) -> u64,
 ) -> Result<u64, TranslateError> {
@@ -290,4 +278,85 @@ pub fn block_entity_nbt(
     }
     e.replace(&field, &compound)?;
     Ok(dropped)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloc::borrow::ToOwned;
+    use alloc::string::String;
+    use alloc::vec;
+
+    const BLOCK_NAME: &str = "Name";
+    const BLOCK_PROPERTIES: &str = "Properties";
+
+    static RULE: BlockRule = BlockRule {
+        block: "minecraft:shelf_mushroom",
+        dropped: &["flag"],
+        fixed: &[FixedProperty {
+            property: "layers",
+            value: "3",
+        }],
+        mapped: &[MappedProperty {
+            property: "facing",
+            default: "north",
+            values: &[
+                MappedValue {
+                    from: "north",
+                    to: "south",
+                },
+                MappedValue {
+                    from: "south",
+                    to: "north",
+                },
+            ],
+        }],
+    };
+
+    fn state(properties: Option<&[(&str, &str)]>) -> NbtCompound {
+        let mut compound = NbtCompound::new();
+        compound.put_string(BLOCK_NAME, RULE.block.to_owned());
+        if let Some(properties) = properties {
+            let mut values = NbtCompound::new();
+            for (name, value) in properties {
+                values.put_string(name, (*value).to_owned());
+            }
+            compound.put(BLOCK_PROPERTIES, NbtTag::Compound(values));
+        }
+        compound
+    }
+
+    fn properties(compound: &NbtCompound) -> Vec<(String, String)> {
+        let Some(NbtTag::Compound(values)) = compound.get(BLOCK_PROPERTIES) else {
+            return Vec::new();
+        };
+        let mut rows: Vec<(String, String)> = values
+            .child_tags
+            .iter()
+            .filter_map(|(key, tag)| Some((key.clone(), tag.extract_string()?.to_owned())))
+            .collect();
+        rows.sort();
+        rows
+    }
+
+    #[test]
+    fn a_block_rule_drops_maps_and_fixes_the_properties_of_a_state() {
+        let row = |name: &str, value: &str| (name.to_owned(), value.to_owned());
+        let cases = [
+            (
+                Some(&[("facing", "south"), ("flag", "true"), ("age", "1")][..]),
+                vec![row("age", "1"), row("facing", "north"), row("layers", "3")],
+            ),
+            (None, vec![row("facing", "south"), row("layers", "3")]),
+            (
+                Some(&[("facing", "west")][..]),
+                vec![row("facing", "west"), row("layers", "3")],
+            ),
+        ];
+        for (input, expected) in cases {
+            let mut compound = state(input);
+            apply_rule(&mut compound, &RULE);
+            assert_eq!(properties(&compound), expected, "{input:?}");
+        }
+    }
 }

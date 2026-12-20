@@ -32,13 +32,12 @@ use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::RegistryKeys;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::same_key;
-use mcrs_minecraft_protocol_translation_rules::slot_display_id_774;
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
 };
 use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Ctx, Handled, creative_slot};
-use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
+use mcrs_minecraft_recipe_key::slot_display_keys::{SLOT_DISPLAY_774, SlotDisplayType};
 
 use crate::body;
 use crate::state::State;
@@ -760,6 +759,11 @@ fn slot_display(
             (0..listed).try_for_each(|_| slot_display(rules, stacks, e, depth))
         }
     }
+}
+
+fn slot_display_id_774(kind: SlotDisplayType) -> Option<VarInt> {
+    let id = SLOT_DISPLAY_774.id(kind)?;
+    i32::try_from(id).ok().map(VarInt)
 }
 
 fn older(kind: SlotDisplayType) -> Result<VarInt, TranslateError> {

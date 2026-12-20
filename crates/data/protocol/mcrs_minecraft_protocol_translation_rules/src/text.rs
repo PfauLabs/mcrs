@@ -146,7 +146,7 @@ impl Hovers {
         mapped.dropped
     }
 
-    pub fn optional_text(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
+    pub(crate) fn optional_text(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
         if *e.read::<u8>()?.value() == 0 {
             return Ok(0);
         }

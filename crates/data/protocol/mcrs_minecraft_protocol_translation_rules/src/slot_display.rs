@@ -11,11 +11,6 @@ use crate::stack::StackRules;
 use crate::stack::Stacks;
 use crate::stack::TagForm;
 
-pub fn slot_display_id_774(kind: SlotDisplayType) -> Option<VarInt> {
-    let id = SLOT_DISPLAY_774.id(kind)?;
-    i32::try_from(id).ok().map(VarInt)
-}
-
 pub fn slot_display(
     rules: &StackRules,
     stacks: &mut Stacks<'_>,
