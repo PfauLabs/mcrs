@@ -157,6 +157,11 @@ impl<'a> ResourceLocation<'a> {
         Ok(ResourceLocation { namespace, path })
     }
 
+    pub fn split_unchecked(text: &'a str) -> Self {
+        let (namespace, path) = split_namespace(text);
+        ResourceLocation { namespace, path }
+    }
+
     pub(crate) const fn from_checked_parts(namespace: &'a str, path: &'a str) -> Self {
         ResourceLocation { namespace, path }
     }

@@ -19,7 +19,7 @@ macro_rules! static_registry {
             }
 
             pub fn read(text: &str) -> Option<$name> {
-                Self::get($crate::__ResourceLocation::read(text).ok()?)
+                Self::get($crate::__ResourceLocation::split_unchecked(text))
             }
         }
 
