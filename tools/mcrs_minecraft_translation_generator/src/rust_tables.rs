@@ -15,7 +15,9 @@ use crate::remap::{
     key_renames, key_substitutes, packet_ids, pair_sounds, read_json, read_schema,
     source_only_entity_blocks, source_only_sounds,
 };
-use serde::Deserialize;
+use serde::de::IgnoredAny;
+use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 
 fn rustfmt_io(source: io::Error) -> TranslationError {
     TranslationError::io("rustfmt", source)
@@ -348,7 +350,6 @@ const ENVIRONMENT_ATTRIBUTE: &str = "minecraft:environment_attribute";
 const POT_DECORATIONS: &str = "minecraft:pot_decorations";
 const ENTITY_DATA: &str = "minecraft:entity_data";
 const ENTITY_TYPE: &str = "minecraft:entity_type";
-const POT_SIDES: [&str; 4] = ["back", "left", "right", "front"];
 const BRICK: &str = "minecraft:brick";
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -366,7 +367,7 @@ const DEFAULT_MASK_BITS: usize = 128;
 const STACK_CRATE: &str = "mcrs_minecraft_protocol_translation_stack";
 const IDS_PATH: &str = "mcrs_minecraft_protocol_translation_core::ids";
 
-type ItemDefaults = BTreeMap<String, BTreeMap<String, serde_json::Value>>;
+type ItemDefaults = BTreeMap<String, BTreeMap<String, Box<RawValue>>>;
 
 fn older_item<'a>(
     older: &'a Schema,
@@ -383,45 +384,68 @@ fn older_item<'a>(
         .map(|row| row.to.as_str())
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct EntityData {
+    id: String,
+}
+
+#[derive(Deserialize)]
+struct PotSide {
+    id: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct PotSides {
+    back: Option<PotSide>,
+    left: Option<PotSide>,
+    right: Option<PotSide>,
+    front: Option<PotSide>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum PotDecorations {
+    List(IgnoredAny),
+    Sides(PotSides),
+}
+
 fn mapped_default(
     older: &Schema,
     index: &HashMap<&str, usize>,
     component: &str,
-    value: &serde_json::Value,
-) -> serde_json::Value {
-    let serde_json::Value::Object(sides) = value else {
-        return value.clone();
-    };
+    value: &RawValue,
+) -> Result<String> {
     if component == ENTITY_DATA {
-        let mut mapped = sides.clone();
-        let entity = sides.get("id").and_then(serde_json::Value::as_str);
-        let substitute = entity.and_then(|key| {
-            older
-                .substitutes
-                .as_ref()?
-                .get(ENTITY_TYPE)?
-                .get(key)
-                .map(|row| row.to.clone())
-        });
+        let mut data: EntityData = serde_json::from_str(value.get()).map_err(invalid)?;
+        let substitute = older
+            .substitutes
+            .as_ref()
+            .and_then(|substitutes| substitutes.get(ENTITY_TYPE)?.get(&data.id))
+            .map(|row| row.to.clone());
         if let Some(substitute) = substitute {
-            mapped.insert("id".to_owned(), serde_json::Value::String(substitute));
+            data.id = substitute;
         }
-        return serde_json::Value::Object(mapped);
+        return serde_json::to_string(&data).map_err(invalid);
     }
     if component != POT_DECORATIONS {
-        return value.clone();
+        return Ok(value.get().to_owned());
     }
-    POT_SIDES
+    let PotDecorations::Sides(sides) = serde_json::from_str(value.get()).map_err(invalid)? else {
+        return Ok(value.get().to_owned());
+    };
+    let sides = [sides.back, sides.left, sides.right, sides.front];
+    let items: Vec<&str> = sides
         .iter()
         .map(|side| {
-            let key = sides
-                .get(*side)
-                .and_then(|stack| stack.get("id"))
-                .and_then(serde_json::Value::as_str)
+            let key = side
+                .as_ref()
+                .and_then(|side| side.id.as_deref())
                 .unwrap_or(BRICK);
-            serde_json::Value::String(older_item(older, index, key).unwrap_or(key).to_owned())
+            older_item(older, index, key).unwrap_or(key)
         })
-        .collect()
+        .collect();
+    serde_json::to_string(&items).map_err(invalid)
 }
 
 fn registry_keys<'a>(schema: &'a Schema, registry: &str) -> Result<&'a Vec<String>> {
@@ -482,22 +506,24 @@ fn default_patches(translation: &Path, older: &Schema, newer: &Schema) -> Result
         for &(component, new_type, old_type) in &compared {
             let mapped = new
                 .get(new_type)
-                .map(|value| mapped_default(older, &item_index, new_type, value));
-            let current = old.get(old_type);
-            if mapped.as_ref() == current {
+                .map(|value| mapped_default(older, &item_index, new_type, value))
+                .transpose()?;
+            let current = old.get(old_type).map(|value| value.get());
+            if mapped.as_deref() == current {
                 continue;
             }
             let holder = rules.holder.get(old_type).map_or("", String::as_str);
             let value = match mapped {
                 None => "DefaultValue::Remove".to_owned(),
-                Some(serde_json::Value::Number(number)) if rules.var_int.contains(old_type) => {
-                    let value = number
-                        .as_u64()
-                        .and_then(|value| u32::try_from(value).ok())
-                        .ok_or_else(|| invalid(format!("{key}: {old_type} is not a VarInt")))?;
+                Some(text) if rules.var_int.contains(old_type) => {
+                    let value: u32 = serde_json::from_str(&text)
+                        .map_err(|_| invalid(format!("{key}: {old_type} is not a VarInt")))?;
                     format!("DefaultValue::VarInt({value})")
                 }
-                Some(serde_json::Value::String(entry)) if !holder.is_empty() => {
+                Some(text) if !holder.is_empty() => {
+                    let entry: String = serde_json::from_str(&text).map_err(|_| {
+                        invalid(format!("{key}: the default of {old_type} is not a key"))
+                    })?;
                     format!("DefaultValue::Holder {{ registry: {holder:?}, key: {entry:?} }}")
                 }
                 Some(_) => {

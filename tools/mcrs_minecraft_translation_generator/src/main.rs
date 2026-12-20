@@ -1,7 +1,3 @@
-#![expect(
-    clippy::disallowed_types,
-    reason = "the generator compares the default components of two releases as the stored JSON gives them"
-)]
 use std::fs;
 use std::path::PathBuf;
 
