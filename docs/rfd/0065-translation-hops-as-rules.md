@@ -112,16 +112,17 @@ the walks over item stacks:
 | `splice` | `Stacks`, `StackForm`, `StackSplice`, `splice_stack`, `splice_required` |
 | `stack_rules` | the hook table `StackRules` and its hook types, `TagForm`, `AdvancementPosition` |
 | `slot_display` | the slot display walk of the protocols from 775, and the walk of the protocols up to 774 |
-| `item_packets` | the walks of the item packets: advancements, equipment, container content, merchant offers, recipes, the recipe book and a recipe display |
+| `item_packets` | the walks of the item packets: advancements, equipment, container content, merchant offers, recipes, the recipe book and a recipe display, and the dispatch of these packets by the packet ids of a hop |
 | `default_patch` | the default patch of a target: `DefaultPatch`, `DefaultValue`, `Defaults`, `RemovedDefault`, `RemovedItems` |
 
-The saved NBT walk pieces of 772 and 773 also come here, when step 3 merges their copies.
+The saved NBT walks of 772 and 773 stay in the hops. They share only two small types, and each
+branch of the walks differs between the hops (section "What would reopen this", point 2).
 
 - **Reason.** Row "Several crates share a contract" of RFD 51. Five hop crates that exist use
   the walk. The walk keeps its invariants without the code of a hop: the lazy splice, the counts
   of the default patch and no allocation on a warm path.
 - **Reason against a merge into the rules crate.** The rules crate has 8 entries, and step 3
-  gives it 7 more. The stack walks add 5 or 6. A merge thus gives more than 15 entries, and RFD
+  gives it 6 more. The stack walks add 5 or 6. A merge thus gives more than 15 entries, and RFD
   51, section "The signals for a merge", then asks for a new cut by capability.
 - **Directory (proposed).** `crates/data/stack/`, beside `mcrs_minecraft_item_shape`.
   `crates/data/protocol/` holds 15 entries, and a 16th fails the check `wide-directory`.
@@ -129,9 +130,17 @@ The saved NBT walk pieces of 772 and 773 also come here, when step 3 merges thei
   shapes, so it fits there by concept.
 
 **`mcrs_minecraft_protocol_translation_rules`** (layer 4, `#![no_std]` with `alloc`). It keeps
-the modules of RFD 62, Amendment 3, point 54. Step 3 adds the walks over text and hovers, NBT
-keys, chunk sections, block entity data, entity data and particles, the command tree,
-`award_stats` and the claims of a container click.
+the modules of RFD 62, Amendment 3, point 54, with the walks over text and hovers. Step 3 adds
+the walks over chunk sections, block entity data, entity data and particles, the command tree,
+`award_stats`, a sound holder and the claims of a container click.
+
+- **The NBT key walks stay in the hops.** The walks of 772 to 776 differ in each branch: the
+  count of a degraded sound, the walk of a list, the hint of a preferred form and the retained
+  lock of 773. A hook table for them needs a hook for nearly each branch (section "What would
+  reopen this", point 2).
+- **`award_stats` has two forms.** The form of 773 checks the round trip and remaps the custom
+  stats. The form of 775 merges duplicate entries and keeps the custom stats. The rules crate
+  holds each form as one function. The form of 776 stays in hop 776.
 
 - **Reason.** Row "Several crates share a contract" of RFD 51, as in point 54: the six hop crates
   use the moved items. The witness of row 1 of point 54 also holds. The top crate with no hop
@@ -166,8 +175,11 @@ pub struct StackRules {
   `for<'a> fn(&mut Editor<'a, '_>, &Part<'a, ()>) -> Result<u64, TranslateError>`. Each hop sets
   it to the `text` method of its own `Hovers`. `StackSplice::text` takes the same walk as an
   `impl FnOnce`. The walk and its result do not change.
-- Step 3 gives each hop one `rules.rs` with its tables for the other walks, in the same form.
-  The estimate is about 50 lines for each hop.
+- A hop keeps the hooks of a walk in the module that calls the walk. A hop does not get a
+  separate `rules.rs`, because most walks of step 3 take one hook or one `fn` pointer.
+- **The item packet table.** `StackRules` gets the field `items: ItemPackets`, the packet ids of
+  the item packets in the source and in the target protocol. One walk of the stack crate
+  dispatches these packets for each hop from 772 to 776. The four copies of `items.rs` go away.
 
 ### What stays in each hop
 
@@ -223,10 +235,10 @@ Each step passes these gates before its commit:
   `cargo check --tests --all-features` for the touched crates.
 - The allocation tests stay green. The cases of the top crate (`tests/it/allocation.rs`, a chain
   case for each hop) run after each step.
-- The stack crate keeps the allocation cases of a warm container slot and of a warm trade list
-  with a required component. They run through the entry points of hop 776, so the stack crate
-  takes hop 776 as a dev-dependency (proposed). The cases of a chunk, entity data and a chat
-  stay in hop 776.
+- The allocation cases of a warm container slot and of a warm trade list with a required
+  component run through the entry points of hop 776. So they live in the tests of hop 776
+  (proposed), beside the cases of a chunk, entity data and a chat. The stack crate has no
+  dev-dependency on a hop.
 - Step 4 adds an allocation case for each allocation that it removes.
 - A live smoke test after steps 3 and 4: a client of the oldest compiled protocol joins the
   server, opens a container and reads a chat message.
@@ -270,9 +282,9 @@ The agent wrote these objections. A review pass by a second agent has not run.
   and the flag of more equipment are facts of the wire. Point 5 keeps the layout in the hops. The
   walks keep these constants because each hop from 772 to 776 has the same values. A hop with a
   different value gets a hook. It stands.
-- **The stack crate takes hop 776 as a dev-dependency.** The engine tests then depend on the
-  rules of a hop. The alternative is a test hook table in the stack crate that copies part of hop
-  776. It stands until a test hop exists.
+- **The stack walks have no allocation test in the stack crate.** The cases run through hop 776,
+  so a change to the stack crate needs a run of the tests of hop 776. The alternative is a test
+  hook table in the stack crate that copies part of hop 776. It stands until a test hop exists.
 
 ## References
 
