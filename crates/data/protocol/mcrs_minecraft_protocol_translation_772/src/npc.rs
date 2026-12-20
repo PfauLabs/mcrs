@@ -14,6 +14,7 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 
+use crate::entity::Subject;
 use crate::entity::{self, Spawn, velocity};
 use crate::stack;
 use crate::state::{Npc, NpcHold, NpcPose, NpcSlot, Npcs, State};
@@ -237,7 +238,12 @@ fn entity_data(
 ) -> Result<(), TranslateError> {
     let entity = first_entity(body)?;
     let start = out.buf.len();
-    let data = entity::entity_data(hop, state, npcs.get(entity).is_some(), body, out)?;
+    let subject = if npcs.get(entity).is_some() {
+        Subject::Npc
+    } else {
+        Subject::Entity
+    };
+    let data = entity::entity_data(hop, state, subject, body, out)?;
     let Some(npc) = npcs.get_mut(entity) else {
         return Ok(());
     };
@@ -302,7 +308,7 @@ fn respawn(
     spawn_npc(state, npcs, entity, out)?;
     let counters = state.counters;
     if has_values {
-        entity::entity_data(hop, state, true, &data, out)?;
+        entity::entity_data(hop, state, Subject::Npc, &data, out)?;
     }
     if has_equipment {
         entity_down(

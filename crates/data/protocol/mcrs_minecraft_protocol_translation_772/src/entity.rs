@@ -203,17 +203,23 @@ fn parrot(value: i32) -> Result<NbtCompound, TranslateError> {
     Ok(compound)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Subject {
+    Npc,
+    Entity,
+}
+
 pub(crate) fn entity_data(
     hop: &HopContext,
     session: &mut SessionState,
-    npc: bool,
+    subject: Subject,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<NpcData, TranslateError> {
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     let kind = match entity_type(hop, session, entity, newer::PLAYER)? {
-        Some(newer::MANNEQUIN) if !npc => None,
+        Some(newer::MANNEQUIN) if subject == Subject::Entity => None,
         kind => kind,
     };
     let mut degraded = 0u64;
@@ -290,7 +296,7 @@ pub(crate) fn entity_data(
                 Some(Entry::Removed) => e.remove(&entry)?,
                 Some(Entry::Kept) => {
                     kept = kept.saturating_add(1);
-                    if npc {
+                    if subject == Subject::Npc {
                         keep(&mut data.values, source_index, entry.bytes());
                     }
                 }
