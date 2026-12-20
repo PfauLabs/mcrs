@@ -10,10 +10,10 @@ pub(crate) fn level_chunk(
     session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
+) -> Result<bool, TranslateError> {
     let types = block_entity_types(hop)?;
     let degraded = &mut session.counters.degraded;
-    out.edit(
+    out.edit_changed(
         &mut session.edits,
         target::LEVEL_CHUNK_WITH_LIGHT,
         body,

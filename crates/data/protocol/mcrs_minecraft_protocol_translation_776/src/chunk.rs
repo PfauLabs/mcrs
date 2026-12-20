@@ -68,17 +68,18 @@ pub(crate) fn block_entity_data(
 ) -> Result<Handled, TranslateError> {
     let session = &mut *c.session;
     let degraded = &mut session.counters.degraded;
-    c.out.edit(
-        &mut session.edits,
-        clientbound_v776::play_clientbound::BLOCK_ENTITY_DATA,
-        frame.body,
-        |e| {
-            e.bytes(POSITION_BYTES)?;
-            e.read::<VarInt>()?;
-            nbt(e, degraded)
-        },
-    )?;
-    Ok(Handled::Done)
+    c.out
+        .edit_changed(
+            &mut session.edits,
+            clientbound_v776::play_clientbound::BLOCK_ENTITY_DATA,
+            frame.body,
+            |e| {
+                e.bytes(POSITION_BYTES)?;
+                e.read::<VarInt>()?;
+                nbt(e, degraded)
+            },
+        )
+        .map(Handled::edited)
 }
 
 fn state_width(hop: &HopContext) -> Result<u32, TranslateError> {
@@ -143,7 +144,7 @@ fn nbt(e: &mut Editor<'_, '_>, degraded: &mut u64) -> Result<(), TranslateError>
         without_nbt_budget(|| NbtCompound::decode(&mut rest)).map_err(|_| MALFORMED)?;
     let field = e.read_to(rest)?;
     *degraded = degraded.saturating_add(block_entity::down(&mut compound));
-    e.replace(&field, &compound)
+    e.replace_changed(&field, &compound)
 }
 
 fn light(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {

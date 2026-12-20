@@ -47,7 +47,7 @@ pub(crate) fn block_entity_data(
     let session = &mut *c.session;
     let degraded = &mut session.counters.degraded;
     c.out
-        .edit(
+        .edit_changed(
             &mut session.edits,
             clientbound_target::play_clientbound::BLOCK_ENTITY_DATA,
             frame.body,
@@ -57,7 +57,7 @@ pub(crate) fn block_entity_data(
                 block_entity_counted(e, degraded, body::keys)
             },
         )
-        .map(|()| Handled::Done)
+        .map(Handled::edited)
 }
 
 pub(crate) fn section_blocks_update(

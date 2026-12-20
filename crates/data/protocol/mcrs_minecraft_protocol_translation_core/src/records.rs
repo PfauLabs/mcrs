@@ -31,6 +31,26 @@ impl Records<'_> {
         written
     }
 
+    pub fn edit_changed(
+        &mut self,
+        edits: &mut Edits,
+        id: i32,
+        body: &[u8],
+        rule: impl FnOnce(&mut Editor<'_, '_>) -> Result<(), TranslateError>,
+    ) -> Result<bool, TranslateError> {
+        let start = self.buf.len();
+        let mut changed = false;
+        self.edit(edits, id, body, |e| {
+            rule(e)?;
+            changed = e.changed();
+            Ok(())
+        })?;
+        if !changed {
+            self.buf.truncate(start);
+        }
+        Ok(changed)
+    }
+
     fn edited(
         &mut self,
         start: usize,

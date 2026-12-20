@@ -62,7 +62,6 @@ const DOWN: &[HookRow<()>] = &[
             f.body,
             &mut c.out,
         )
-        .map(|()| Handled::Done)
     }),
     HookRow::play(source::BLOCK_UPDATE, |c, f| {
         chunk::block_update(c.hop, &mut c.session.edits, f.body, &mut c.out).map(|()| Handled::Done)

@@ -46,7 +46,7 @@ const DOWN: &[HookRow<()>] = &[
         configuration::tags_packet(c, target::UPDATE_TAGS, f.body)
     }),
     HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, |c, f| {
-        chunk::level_chunk(c.hop, c.session, f.body, &mut c.out).map(|()| Handled::Done)
+        chunk::level_chunk(c.hop, c.session, f.body, &mut c.out).map(Handled::edited)
     }),
     HookRow::play(source::BLOCK_ENTITY_DATA, |c, f| {
         block_entity_data(
@@ -57,7 +57,6 @@ const DOWN: &[HookRow<()>] = &[
             f.body,
             &mut c.out,
         )
-        .map(|()| Handled::Done)
     }),
     HookRow::play(source::EXPLODE, clientbound::explode),
     HookRow::play(source::AWARD_STATS, clientbound::award_stats),

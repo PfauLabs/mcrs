@@ -1,15 +1,18 @@
 use alloc::vec::Vec;
 
+use mcrs_minecraft_chunk::POSITION_BYTES;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_layout::TableKey;
 use mcrs_minecraft_protocol_translation_core::{
     Edits, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState, TranslateError,
     drop_unmapped,
 };
 
+use crate::chunk::{block_entity_nbt, block_entity_types};
 use crate::item_packets::{item_packet, item_route};
 use crate::stack::{StackRules, Stacks};
 use crate::text::Hovers;
@@ -49,6 +52,39 @@ impl<'c, S> Ctx<'c, S> {
 pub enum Handled {
     Done,
     Pass,
+}
+
+impl Handled {
+    #[must_use]
+    pub fn edited(changed: bool) -> Self {
+        if changed { Self::Done } else { Self::Pass }
+    }
+}
+
+pub fn block_entity_data(
+    hop: &HopContext,
+    session: &mut SessionState,
+    target: i32,
+    keys: fn(&mut NbtTag) -> u64,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<Handled, TranslateError> {
+    let types = block_entity_types(hop)?;
+    let mut input = body.get(POSITION_BYTES..).ok_or(MALFORMED)?;
+    let kind = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    let kind = u32::try_from(kind).map_err(|_| MALFORMED)?;
+    if types.get(kind).is_none() {
+        session.count_drop();
+        return Ok(Handled::Done);
+    }
+    let degraded = &mut session.counters.degraded;
+    out.edit_changed(&mut session.edits, target, body, |e| {
+        e.bytes(POSITION_BYTES)?;
+        e.map_var_int(&types)?;
+        *degraded = degraded.saturating_add(block_entity_nbt(e, keys)?);
+        Ok(())
+    })
+    .map(Handled::edited)
 }
 
 const MAX_KNOWN_PACKS: usize = 64;

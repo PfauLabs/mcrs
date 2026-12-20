@@ -32,7 +32,6 @@ pub(crate) fn block_entity(
         frame.body,
         &mut c.out,
     )
-    .map(|()| Handled::Done)
 }
 
 pub(crate) fn section_blocks_update(

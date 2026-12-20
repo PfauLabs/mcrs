@@ -1,16 +1,13 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
-use mcrs_minecraft_chunk::{
-    BLOCK_ENTITY_HEADER_BYTES, DirectWidth, MapError, POSITION_BYTES, WireContainer,
-};
+use mcrs_minecraft_chunk::{BLOCK_ENTITY_HEADER_BYTES, DirectWidth, MapError, WireContainer};
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, Editor, HopContext, MALFORMED, Part, Records, Registry, Remap, SessionState,
-    TranslateError,
+    Domain, Editor, HopContext, MALFORMED, Part, Registry, Remap, TranslateError,
 };
 use mcrs_voxel::SectionUpdate;
 
@@ -190,31 +187,6 @@ pub fn block_entity_types(hop: &HopContext) -> Result<Remap, TranslateError> {
         .ok_or(TranslateError::Internal)
 }
 
-pub fn block_entity_data(
-    hop: &HopContext,
-    session: &mut SessionState,
-    target: i32,
-    keys: fn(&mut NbtTag) -> u64,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    let types = block_entity_types(hop)?;
-    let mut input = body.get(POSITION_BYTES..).ok_or(MALFORMED)?;
-    let kind = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let kind = u32::try_from(kind).map_err(|_| MALFORMED)?;
-    if types.get(kind).is_none() {
-        session.count_drop();
-        return Ok(());
-    }
-    let degraded = &mut session.counters.degraded;
-    out.edit(&mut session.edits, target, body, |e| {
-        e.bytes(POSITION_BYTES)?;
-        e.map_var_int(&types)?;
-        *degraded = degraded.saturating_add(block_entity_nbt(e, keys)?);
-        Ok(())
-    })
-}
-
 pub fn block_entities<'a>(
     e: &mut Editor<'a, '_>,
     types: &Remap,
@@ -289,7 +261,7 @@ pub(crate) fn block_entity_nbt(
     if let NbtTag::Compound(mapped) = tag {
         compound = mapped;
     }
-    e.replace(&field, &compound)?;
+    e.replace_changed(&field, &compound)?;
     Ok(dropped)
 }
 

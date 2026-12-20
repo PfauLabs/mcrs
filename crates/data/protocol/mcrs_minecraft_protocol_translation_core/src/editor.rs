@@ -227,6 +227,21 @@ impl<'a, 'e> Editor<'a, 'e> {
         Ok(())
     }
 
+    pub fn replace_changed<T>(
+        &mut self,
+        field: &Part<'a, T>,
+        value: &impl Encode,
+    ) -> Result<(), TranslateError> {
+        let end = self.owned(field)?;
+        let from = self.encode(value)?;
+        if self.edits.bytes.get(from..) == Some(field.bytes) {
+            self.edits.bytes.truncate(from);
+            return Ok(());
+        }
+        self.push(field.start, end, from, field.scope);
+        Ok(())
+    }
+
     pub fn remove<T>(&mut self, field: &Part<'a, T>) -> Result<(), TranslateError> {
         let end = self.owned(field)?;
         let from = self.edits.bytes.len();
