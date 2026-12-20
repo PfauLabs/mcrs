@@ -1,14 +1,14 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::de::{self, IgnoredAny, MapAccess, Visitor};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::attribute_table::info;
-use crate::attribute_value::{AttributeValue, PlainValue};
+use crate::attribute_value::{AttributeValue, PlainValue, default_value};
 use crate::kind::AttributeType;
 use crate::operation::{Argument, ArgumentKind};
 use crate::read_error::AttributeReadError;
@@ -108,6 +108,18 @@ fn read_entry(
         modifier,
         argument: read_argument(attribute, modifier, argument)?,
     })
+}
+
+pub fn fold_layers<'a>(
+    attribute: EnvironmentAttribute,
+    layers: impl IntoIterator<Item = &'a NbtCompound>,
+) -> Result<AttributeValue, AttributeReadError> {
+    let key = attribute.as_static_str();
+    let mut value = default_value(attribute);
+    for tag in layers.into_iter().filter_map(|layer| layer.get(key)) {
+        value = read_entry(attribute, tag)?.apply(value);
+    }
+    Ok(value.sanitized(attribute))
 }
 
 fn read_operation(tag: Option<&NbtTag>) -> Result<Operation, AttributeReadError> {

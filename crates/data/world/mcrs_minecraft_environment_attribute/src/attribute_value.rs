@@ -211,6 +211,30 @@ impl AttributeValue {
     }
 
     #[must_use]
+    pub fn as_float(&self) -> Option<f32> {
+        match self {
+            AttributeValue::Plain(PlainValue::Float(value)) => Some(*value),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub fn as_boolean(&self) -> Option<bool> {
+        match self {
+            AttributeValue::Plain(PlainValue::Boolean(value)) => Some(*value),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub fn as_rgb(&self) -> Option<[f32; 3]> {
+        match self {
+            AttributeValue::Plain(PlainValue::Rgb(value)) => Some(*value),
+            _ => None,
+        }
+    }
+
+    #[must_use]
     pub(crate) fn plain(&self) -> Option<PlainValue> {
         match self {
             AttributeValue::Plain(value) => Some(*value),
