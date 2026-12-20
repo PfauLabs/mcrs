@@ -10,9 +10,32 @@ use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 
 pub const SECTION_COUNTS_BYTES: usize = 4;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SectionCounts {
+    pub read: usize,
+    pub kept: usize,
+}
+
 const LOCAL_BITS: u32 = 12;
 
 const LOCAL_MASK: i64 = (1 << LOCAL_BITS) - 1;
+
+pub fn map_sections(
+    data: &[u8],
+    out: &mut Vec<u8>,
+    states: &Remap,
+    counts: SectionCounts,
+) -> Result<(), TranslateError> {
+    let mut input = data;
+    while !input.is_empty() {
+        let (read, rest) = input.split_at_checked(counts.read).ok_or(MALFORMED)?;
+        input = rest;
+        out.extend_from_slice(read.get(..counts.kept).ok_or(MALFORMED)?);
+        map_block_states(&mut input, out, states)?;
+        copy_biomes(&mut input, out)?;
+    }
+    Ok(())
+}
 
 pub fn copy_biomes(input: &mut &[u8], out: &mut Vec<u8>) -> Result<(), TranslateError> {
     let start = *input;

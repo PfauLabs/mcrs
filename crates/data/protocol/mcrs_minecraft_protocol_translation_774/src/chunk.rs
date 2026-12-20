@@ -5,12 +5,11 @@ use mcrs_minecraft_protocol::VarInt;
 
 use mcrs_minecraft_protocol_translation_core::ids::{v774 as target, v775 as source};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, HopContext, MALFORMED, Records, Remap, SessionState, TranslateError,
+    Editor, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::block_entity_nbt;
-use mcrs_minecraft_protocol_translation_rules::{
-    SECTION_COUNTS_BYTES, copy_biomes, map_block_states, map_section_updates,
-};
+use mcrs_minecraft_protocol_translation_rules::{SECTION_COUNTS_BYTES, map_section_updates};
+use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_sections};
 
 use crate::body;
 
@@ -19,6 +18,11 @@ const ENTRY_HEADER_BYTES: usize = 3;
 const BLOCK_EVENT_HEAD: usize = 10;
 const NON_AIR_COUNT_BYTES: usize = 2;
 const BLOCK_STATE_EVENTS: [i32; 2] = [2001, 3008];
+
+const SECTIONS: SectionCounts = SectionCounts {
+    read: SECTION_COUNTS_BYTES,
+    kept: NON_AIR_COUNT_BYTES,
+};
 
 pub(crate) fn down(
     hop: &HopContext,
@@ -91,7 +95,7 @@ fn level_chunk(
                 e.bytes(len).map(|data| *data.value())
             })?;
             scratch.clear();
-            sections(data.value(), scratch, &hop.down.block_state)?;
+            map_sections(data.value(), scratch, &hop.down.block_state, SECTIONS)?;
             let len = i32::try_from(scratch.len()).map_err(|_| MALFORMED)?;
             e.replace(&data, &(VarInt(len), RawBytes(scratch)))?;
             for _ in 0..*e.length()?.value() {
@@ -106,21 +110,6 @@ fn level_chunk(
 
 fn block_entity(e: &mut Editor<'_, '_>, degraded: &mut u64) -> Result<(), TranslateError> {
     *degraded = degraded.saturating_add(block_entity_nbt(e, body::keys)?);
-    Ok(())
-}
-
-fn sections(data: &[u8], out: &mut Vec<u8>, states: &Remap) -> Result<(), TranslateError> {
-    let mut input = data;
-    while !input.is_empty() {
-        let (counts, rest) = input
-            .split_at_checked(SECTION_COUNTS_BYTES)
-            .ok_or(MALFORMED)?;
-        input = rest;
-        let non_air = counts.get(..NON_AIR_COUNT_BYTES).ok_or(MALFORMED)?;
-        out.extend_from_slice(non_air);
-        map_block_states(&mut input, out, states)?;
-        copy_biomes(&mut input, out)?;
-    }
     Ok(())
 }
 

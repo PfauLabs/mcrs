@@ -1,4 +1,3 @@
-use alloc::vec::Vec;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 
@@ -7,12 +6,13 @@ use mcrs_voxel::{LocalPos, SectionPos};
 
 use mcrs_minecraft_protocol_translation_core::ids::{v775 as target, v776 as source};
 use mcrs_minecraft_protocol_translation_core::{
-    Dimensions, Edits, HopContext, MALFORMED, Records, Remap, SessionState, TranslateError,
+    Dimensions, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    SECTION_COUNTS_BYTES, block_entities, block_entity_data, block_entity_types, copy_biomes,
-    map_block_states, map_section_updates,
+    SECTION_COUNTS_BYTES, block_entities, block_entity_data, block_entity_types,
+    map_section_updates,
 };
+use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_sections};
 
 use crate::block_entity;
 use crate::body;
@@ -29,6 +29,11 @@ const BLOCK_STATE_EVENTS: [i32; 2] = [2001, 3008];
 const SULFUR_SPIKE_LANDS: i32 = 1052;
 
 const POINTED_DRIPSTONE_LANDS: i32 = 1045;
+
+const SECTIONS: SectionCounts = SectionCounts {
+    read: SECTION_COUNTS_BYTES,
+    kept: SECTION_COUNTS_BYTES,
+};
 
 pub(crate) fn configure(
     dimensions: &mut Dimensions,
@@ -112,7 +117,7 @@ fn level_chunk(
                 e.bytes(len).map(|data| *data.value())
             })?;
             scratch.clear();
-            sections(data.value(), &mut scratch, &hop.down.block_state)?;
+            map_sections(data.value(), &mut scratch, &hop.down.block_state, SECTIONS)?;
             let len = i32::try_from(scratch.len()).map_err(|_| MALFORMED)?;
             e.replace(&data, &(VarInt(len), RawBytes(&scratch)))?;
             let sections = *data.value();
@@ -127,20 +132,6 @@ fn level_chunk(
     );
     session.scratch = scratch;
     written
-}
-
-fn sections(data: &[u8], out: &mut Vec<u8>, states: &Remap) -> Result<(), TranslateError> {
-    let mut input = data;
-    while !input.is_empty() {
-        let (counts, rest) = input
-            .split_at_checked(SECTION_COUNTS_BYTES)
-            .ok_or(MALFORMED)?;
-        input = rest;
-        out.extend_from_slice(counts);
-        map_block_states(&mut input, out, states)?;
-        copy_biomes(&mut input, out)?;
-    }
-    Ok(())
 }
 
 fn block_update(
