@@ -14,6 +14,7 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use crate::registry_ids::v776::particle_type as older;
 use crate::registry_ids::v777::particle_type as newer;
 use crate::stack;
+use mcrs_minecraft_protocol_translation_rules::{ParticleOptions, particle_options};
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 pub(crate) use older::WAX_ON;
@@ -152,41 +153,6 @@ fn burst_packets(
         packet(out, place, velocity, 1.0, 0)?;
     }
     Ok(())
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ParticleOptions {
-    Fixed(usize),
-    VarInt,
-    Vibration,
-    Trail,
-}
-
-pub fn particle_options(
-    e: &mut Editor<'_, '_>,
-    options: ParticleOptions,
-) -> Result<(), TranslateError> {
-    match options {
-        ParticleOptions::Fixed(len) => e.bytes(len).map(drop),
-        ParticleOptions::VarInt => e.read::<VarInt>().map(drop),
-        ParticleOptions::Vibration => {
-            match e.read::<VarInt>()?.value().0 {
-                0 => {
-                    e.bytes(8)?;
-                }
-                1 => {
-                    e.read::<VarInt>()?;
-                    e.bytes(4)?;
-                }
-                _ => return Err(MALFORMED),
-            }
-            e.read::<VarInt>().map(drop)
-        }
-        ParticleOptions::Trail => {
-            e.bytes(28)?;
-            e.read::<VarInt>().map(drop)
-        }
-    }
 }
 
 pub(crate) fn particle(

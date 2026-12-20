@@ -25,5 +25,3 @@ pub use hop::profile;
 pub use hop::session_down;
 pub use hop::session_scope;
 pub use hop::up;
-pub use particle::ParticleOptions;
-pub use particle::particle_options;

@@ -1,13 +1,12 @@
-use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_translation_776::{ParticleOptions, particle_options};
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::{Editor, Edits, MALFORMED, Records, TranslateError};
+use mcrs_minecraft_protocol_translation_core::{Editor, Edits, Records, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::{
+    ParticleOptions, map_level_particles, map_particle, particle_options,
+};
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::registry_ids::v775::particle_type as newer;
 use crate::stack;
-
-const LEVEL_PARTICLES_HEAD: usize = 46;
 
 pub(crate) fn level_particles(
     stacks: &mut Stacks<'_>,
@@ -15,27 +14,18 @@ pub(crate) fn level_particles(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    out.edit(edits, target::LEVEL_PARTICLES, body, |e| {
-        e.bytes(LEVEL_PARTICLES_HEAD)?;
-        particle(stacks, e)?;
-        if !e.rest().is_empty() {
-            return Err(MALFORMED);
-        }
-        Ok(())
-    })
+    map_level_particles(stacks, edits, target::LEVEL_PARTICLES, body, out, particle)
 }
 
 pub(crate) fn particle(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
+    map_particle(stacks, e, options)
+}
+
+fn options(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>, id: u32) -> Result<(), TranslateError> {
     let down = stacks.remaps();
-    let field = e.read::<VarInt>()?;
-    let id = u32::try_from(field.value().0).map_err(|_| MALFORMED)?;
-    let mapped = down.particle_type.wire(id)?;
-    if mapped != field.value().0 {
-        e.replace(&field, &VarInt(mapped))?;
-    }
     match id {
         newer::BLOCK
         | newer::BLOCK_MARKER
