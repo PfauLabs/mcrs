@@ -547,6 +547,9 @@ Confidence: high.
   packets.
 - **No recipe:** no recipe of 1.21.8 has the new disc as an ingredient or as a result.
 - **Experiment, data packs:** the recipes of the data packs of the two jars are equal.
+- **Experiment, server capture:** the `update_recipes` bodies of the two captures have the same
+  length. They differ in the order of the recipe property sets, for example the first two sets.
+  Each set has a key, so the order carries no meaning.
 
 Provenance: `black_box_confirmed` (data packs) for the recipes, `design` for the map. Kind: wire.
 Confidence: medium. The layouts of the recipe packets are in section 11.
@@ -660,6 +663,8 @@ wire. Confidence: high.
   static registries map by TR771-GEN-002.
 - **Experiment, packet sweeps:** these clientbound PLAY packets have the same set of body lengths
   in both versions: add_entity, animate, award_stats, block_changed_ack, block_entity_data, block_update, boss_event, bundle_delimiter, change_difficulty, chunk_batch_finished, chunk_batch_start, chunks_biomes, clear_dialog, clear_titles, command_suggestions, commands, container_close, container_set_content, container_set_data, container_set_slot, cooldown, damage_event, debug_sample, disguised_chat, entity_event, entity_position_sync, explode, forget_level_chunk, game_event, hurt_animation, initialize_border, keep_alive, level_event, level_particles, login, map_item_data, move_entity_pos, move_entity_pos_rot, move_entity_rot, open_book, open_screen, open_sign_editor, player_abilities, player_chat, player_combat_end, player_combat_enter, player_combat_kill, player_info_update, player_look_at, player_position, player_rotation, pong_response, recipe_book_remove, recipe_book_settings, remove_entities, remove_mob_effect, reset_score, respawn, rotate_head, select_advancements_tab, server_data, set_action_bar_text, set_border_center, set_border_lerp_size, set_border_size, set_border_warning_delay, set_border_warning_distance, set_camera, set_chunk_cache_center, set_cursor_item, set_default_spawn_position, set_display_objective, set_entity_link, set_entity_motion, set_equipment, set_experience, set_health, set_held_slot, set_objective, set_passengers, set_player_team, set_score, set_subtitle_text, set_time, set_title_text, set_titles_animation, show_dialog, sound_entity, stop_sound, tag_query, ticking_state, ticking_step, transfer, update_attributes, update_mob_effect and update_recipes.
+- **Experiment, server capture:** the `login` bodies of the two captures have the same length. They
+  differ only in the order of the names of the dimensions, the end and the nether.
 - **Differences of the lengths:** ten clientbound PLAY packets have sets that differ. For each
   one, the cause is not a change of layout:
   - `update_tags` has one more entry in 1.21.8 (TR771-CFG-004);
