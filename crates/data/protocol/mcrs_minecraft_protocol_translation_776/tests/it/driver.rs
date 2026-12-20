@@ -1,3 +1,5 @@
+use mcrs_minecraft_item_shape::ShapeTable;
+use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_protocol::bytes::BytesMut;
@@ -101,4 +103,20 @@ fn split_records(records: &[u8]) -> Vec<Vec<u8>> {
         rest = tail;
     }
     packets
+}
+
+pub fn lengthed(table: &ShapeTable<'_>, body: &[u8]) -> Vec<u8> {
+    let (slot, stack) = body.split_at(2);
+    let mut out = slot.to_vec();
+    match add_lengths(table, stack, &mut out) {
+        Ok(()) => out,
+        Err(_) => body.to_vec(),
+    }
+}
+
+pub fn unlengthed(body: &[u8]) -> Vec<u8> {
+    let (slot, stack) = body.split_at(2);
+    let mut out = slot.to_vec();
+    strip_lengths(stack, &mut out).unwrap();
+    out
 }

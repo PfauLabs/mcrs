@@ -4,6 +4,7 @@ use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v778 as registry;
 
 use crate::stack;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{
@@ -11,7 +12,7 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_claim_with};
-use mcrs_minecraft_protocol_translation_stack::Stacks;
+use mcrs_minecraft_protocol_translation_stack::{Stacks, creative_slot};
 
 const SWAP_ITEM_WITH_OFFHAND_777: i32 = 7;
 const STAB_777: i32 = 8;
@@ -48,14 +49,15 @@ pub(crate) fn up(
         v777::play_serverbound::SET_CREATIVE_MODE_SLOT => {
             let mut discarded = 0u64;
             let mut stacks = Stacks::new(&hop.up, &[], &mut discarded);
-            out.edit(
+            creative_slot(
+                &mut stacks,
                 &mut session.edits,
+                &mut session.scratch,
+                &SHAPES,
                 v778::play_serverbound::SET_CREATIVE_MODE_SLOT,
                 body,
-                |e| {
-                    e.bytes(2)?;
-                    stack::up(&mut stacks, e)
-                },
+                out,
+                stack::up,
             )
             .map(|()| true)
         }

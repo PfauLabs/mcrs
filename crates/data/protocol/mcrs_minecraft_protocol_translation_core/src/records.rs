@@ -49,6 +49,37 @@ impl Records<'_> {
         self.seal(start)
     }
 
+    pub fn rewrite(
+        &mut self,
+        start: usize,
+        scratch: &mut Vec<u8>,
+        rule: impl FnOnce(&[u8], &mut Vec<u8>) -> Result<(), TranslateError>,
+    ) -> Result<(), TranslateError> {
+        let rewritten = self.rewritten(start, scratch, rule);
+        if rewritten.is_err() {
+            self.buf.truncate(start);
+        }
+        rewritten
+    }
+
+    fn rewritten(
+        &mut self,
+        start: usize,
+        scratch: &mut Vec<u8>,
+        rule: impl FnOnce(&[u8], &mut Vec<u8>) -> Result<(), TranslateError>,
+    ) -> Result<(), TranslateError> {
+        let record = self.buf.get(start..).ok_or(TranslateError::Internal)?;
+        let mut packet = record.get(LENGTH..).ok_or(TranslateError::Internal)?;
+        let before = packet.len();
+        VarInt::decode(&mut packet).map_err(|_| TranslateError::Internal)?;
+        let header = LENGTH + before - packet.len();
+        scratch.clear();
+        scratch.extend_from_slice(packet);
+        self.buf.truncate(start + header);
+        rule(scratch, self.buf)?;
+        self.seal(start)
+    }
+
     pub fn copy(&mut self, id: i32, body: &[u8]) -> Result<(), TranslateError> {
         put_record(&mut *self.buf, id, body)
     }

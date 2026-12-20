@@ -10,7 +10,8 @@ use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, Malformed, Phase, Records, SessionState, Settings, TranslateError,
 };
 
-use crate::driver::{Packet, id};
+use crate::driver::{Packet, id, lengthed, unlengthed};
+use mcrs_minecraft_item_shape::SHAPES_776;
 
 const MAGIC: &[u8] = b"MCRSCAP\x01";
 const SERVERBOUND: u8 = 0;
@@ -44,6 +45,13 @@ impl Inbound {
 
     fn send(&mut self, id: i32, body: &[u8]) -> Result<Vec<Packet>, TranslateError> {
         let hop = self.state.hops[1];
+        let creative = id == v776::play_serverbound::SET_CREATIVE_MODE_SLOT;
+        let sent = if creative {
+            lengthed(&SHAPES_776, body)
+        } else {
+            body.to_vec()
+        };
+        let body = sent.as_slice();
         let mut buf = Vec::new();
         let translated = up(
             &hop,
@@ -54,7 +62,12 @@ impl Inbound {
         )?;
         if translated == Translated::Unchanged {
             let renumbered = hop.plans.up(Phase::Game).unwrap().renumber(id)?;
-            return Ok(vec![(renumbered, body.to_vec())]);
+            let body = if creative {
+                unlengthed(body)
+            } else {
+                body.to_vec()
+            };
+            return Ok(vec![(renumbered, body)]);
         }
         let mut rest = buf.as_slice();
         let mut packets = Vec::new();
@@ -63,7 +76,12 @@ impl Inbound {
                 tail.split_at(usize::try_from(u32::from_be_bytes(*length)).unwrap());
             rest = tail;
             let id = VarInt::decode(&mut packet).unwrap().0;
-            packets.push((id, packet.to_vec()));
+            let body = if creative && id == v777::play_serverbound::SET_CREATIVE_MODE_SLOT {
+                unlengthed(packet)
+            } else {
+                packet.to_vec()
+            };
+            packets.push((id, body));
         }
         Ok(packets)
     }

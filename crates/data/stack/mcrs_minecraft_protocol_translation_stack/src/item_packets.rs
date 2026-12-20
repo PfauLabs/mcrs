@@ -1,4 +1,6 @@
 use alloc::vec::Vec;
+use mcrs_minecraft_item_shape::ShapeTable;
+use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::WireNbt;
@@ -75,12 +77,19 @@ pub fn item_packet(
 pub fn creative_slot(
     stacks: &mut Stacks<'_>,
     edits: &mut Edits,
+    scratch: &mut Vec<u8>,
+    newer: &ShapeTable<'_>,
     target: i32,
     body: &[u8],
     out: &mut Records<'_>,
     up: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
 ) -> Result<(), TranslateError> {
-    out.edit(edits, target, body, |e| {
+    let (slot, stack) = body.split_at_checked(SLOT_LEN).ok_or(MALFORMED)?;
+    scratch.clear();
+    scratch.extend_from_slice(slot);
+    strip_lengths(stack, scratch)?;
+    let start = out.buf.len();
+    out.edit(edits, target, scratch, |e| {
         e.bytes(SLOT_LEN)?;
         up(stacks, e)?;
         if e.rest().is_empty() {
@@ -88,6 +97,11 @@ pub fn creative_slot(
         } else {
             Err(MALFORMED)
         }
+    })?;
+    out.rewrite(start, scratch, |bare, out| {
+        let (slot, stack) = bare.split_at_checked(SLOT_LEN).ok_or(MALFORMED)?;
+        out.extend_from_slice(slot);
+        add_lengths(newer, stack, out).map_err(TranslateError::from)
     })
 }
 

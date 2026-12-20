@@ -481,3 +481,56 @@ fn a_hover_of_an_entity_keeps_only_a_uuid_of_the_1_21_8_form() {
         assert_eq!(session.counters(), counted(0, degraded), "{uuid}");
     }
 }
+
+#[test]
+fn a_creative_stack_keeps_the_length_of_each_value_entry_going_up() {
+    let lengthed = |protocol, components: &[(&str, Vec<u8>)]| {
+        let mut out = [
+            var_int(1),
+            var_int(id(protocol, "minecraft:item", "minecraft:chest")),
+            var_int(i32::try_from(components.len()).unwrap()),
+            var_int(0),
+        ]
+        .concat();
+        for (key, value) in components {
+            out.extend(var_int(id(protocol, COMPONENT, key)));
+            out.extend(var_int(i32::try_from(value.len()).unwrap()));
+            out.extend(value);
+        }
+        [37i16.to_be_bytes().to_vec(), out].concat()
+    };
+    let captured = [
+        0x00, 0x25, 0x01, 0xbf, 0x02, 0x01, 0x00, 0x45, 0x21, 0x0a, 0x08, 0x00, 0x05, 0x69, 0x74,
+        0x65, 0x6d, 0x73, 0x00, 0x15, 0x6d, 0x69, 0x6e, 0x65, 0x63, 0x72, 0x61, 0x66, 0x74, 0x3a,
+        0x69, 0x72, 0x6f, 0x6e, 0x5f, 0x6e, 0x75, 0x67, 0x67, 0x65, 0x74, 0x00,
+    ];
+    let table: [(Vec<u8>, Vec<u8>, u64); 3] = [
+        (
+            captured.to_vec(),
+            lengthed(773, &[lock("{items:\"minecraft:iron_nugget\"}")]),
+            0,
+        ),
+        (
+            lengthed(772, &[lock("{items:\"minecraft:chain\"}"), size(16)]),
+            lengthed(773, &[lock("{items:\"minecraft:iron_chain\"}"), size(16)]),
+            0,
+        ),
+        (
+            lengthed(772, &[lock(BAD_LOCK), size(16)]),
+            lengthed(773, &[size(16)]),
+            1,
+        ),
+    ];
+    for (sent, expected, pruned) in table {
+        let mut session = Session::new();
+        let got = session.up_raw(Phase::Game, older::SET_CREATIVE_MODE_SLOT, &sent);
+        assert_eq!(got, [(newer::SET_CREATIVE_MODE_SLOT, expected)]);
+        assert_eq!(
+            session.counters(),
+            Counters {
+                pruned,
+                ..Counters::default()
+            }
+        );
+    }
+}

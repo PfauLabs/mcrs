@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+use mcrs_minecraft_item_shape::SHAPES_777;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
@@ -75,7 +77,8 @@ pub(crate) fn up(
         }
         v776::play_serverbound::SET_CREATIVE_MODE_SLOT => {
             let mut stacks = Stacks::new(&hop.up, &[], &mut session.counters.pruned);
-            set_creative_mode_slot(&mut stacks, &mut session.edits, body, out)
+            let scratch = &mut session.scratch;
+            set_creative_mode_slot(&mut stacks, &mut session.edits, scratch, body, out)
         }
         _ => Ok(false),
     }
@@ -179,6 +182,7 @@ fn sign_update(
 fn set_creative_mode_slot(
     stacks: &mut Stacks<'_>,
     edits: &mut Edits,
+    scratch: &mut Vec<u8>,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
@@ -196,7 +200,16 @@ fn set_creative_mode_slot(
         };
     }
     let target = v777::play_serverbound::SET_CREATIVE_MODE_SLOT;
-    creative_slot(stacks, edits, target, body, out, stack::up)?;
+    creative_slot(
+        stacks,
+        edits,
+        scratch,
+        &SHAPES_777,
+        target,
+        body,
+        out,
+        stack::up,
+    )?;
     Ok(true)
 }
 

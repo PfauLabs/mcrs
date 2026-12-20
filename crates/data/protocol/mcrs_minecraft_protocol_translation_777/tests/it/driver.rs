@@ -1,3 +1,5 @@
+use mcrs_minecraft_item_shape::{SHAPES_777, ShapeTable};
+use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
 use mcrs_minecraft_protocol::{Decode, VarInt};
@@ -139,17 +141,30 @@ impl Driver {
     }
 
     pub fn up(&mut self, id: i32, body: &[u8]) -> Result<Vec<Packet>, TranslateError> {
+        let creative = id == v777::play_serverbound::SET_CREATIVE_MODE_SLOT;
+        let sent = if creative {
+            lengthed(&SHAPES_777, body)
+        } else {
+            body.to_vec()
+        };
         let frame = PacketFrame {
             id,
-            body: Bytes::from(body.to_vec()),
+            body: Bytes::from(sent.clone()),
         };
         let mut out = Vec::new();
         let translated = up(Hop::V777.route(), &mut self.queue, &frame, &mut out)?;
+        let restored = |id: i32, body: &[u8]| {
+            if creative && id == v778::play_serverbound::SET_CREATIVE_MODE_SLOT {
+                unlengthed(body)
+            } else {
+                body.to_vec()
+            }
+        };
         match translated {
-            Translated::Unchanged => Ok(vec![(id, body.to_vec())]),
+            Translated::Unchanged => Ok(vec![(id, restored(id, &sent))]),
             Translated::Written => Ok(out
                 .iter()
-                .map(|frame| (frame.id, frame.body.to_vec()))
+                .map(|frame| (frame.id, restored(frame.id, &frame.body)))
                 .collect()),
         }
     }
@@ -172,4 +187,20 @@ fn split_records(records: &[u8]) -> Vec<Vec<u8>> {
         rest = tail;
     }
     packets
+}
+
+pub fn lengthed(table: &ShapeTable<'_>, body: &[u8]) -> Vec<u8> {
+    let (slot, stack) = body.split_at(2);
+    let mut out = slot.to_vec();
+    match add_lengths(table, stack, &mut out) {
+        Ok(()) => out,
+        Err(_) => body.to_vec(),
+    }
+}
+
+pub fn unlengthed(body: &[u8]) -> Vec<u8> {
+    let (slot, stack) = body.split_at(2);
+    let mut out = slot.to_vec();
+    strip_lengths(stack, &mut out).unwrap();
+    out
 }

@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_item_shape::{SHAPES_775, SHAPES_776};
+use mcrs_minecraft_item_shape::{SHAPES_775, SHAPES_776, ShapeTable};
+use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
@@ -168,7 +169,13 @@ fn run(
     input: &[u8],
 ) -> (Result<Vec<u8>, TranslateError>, u64) {
     let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    let creative = carrier.id == v775::play_serverbound::SET_CREATIVE_MODE_SLOT;
     let body = [carrier.head, input].concat();
+    let body = if creative {
+        lengthed(&SHAPES_775, &body)
+    } else {
+        body
+    };
     let mut buf = Vec::new();
     let frame = Frame {
         id: carrier.id,
@@ -189,6 +196,7 @@ fn run(
             }
             Translated::Unchanged => body,
         };
+        let body = if creative { unlengthed(&body) } else { body };
         body.strip_prefix(carrier.head).unwrap().to_vec()
     });
     (written, (carrier.counter)(&state.counters))
@@ -907,4 +915,20 @@ fn a_creative_slot_carries_its_stack_up() {
         packets(&buf),
         vec![(v776::play_serverbound::SET_CREATIVE_MODE_SLOT, body(776))]
     );
+}
+
+pub fn lengthed(table: &ShapeTable<'_>, body: &[u8]) -> Vec<u8> {
+    let (slot, stack) = body.split_at(2);
+    let mut out = slot.to_vec();
+    match add_lengths(table, stack, &mut out) {
+        Ok(()) => out,
+        Err(_) => body.to_vec(),
+    }
+}
+
+pub fn unlengthed(body: &[u8]) -> Vec<u8> {
+    let (slot, stack) = body.split_at(2);
+    let mut out = slot.to_vec();
+    strip_lengths(stack, &mut out).unwrap();
+    out
 }

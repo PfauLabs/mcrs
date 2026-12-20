@@ -77,8 +77,18 @@ pub(crate) fn creative_mode_slot(
     }
     let mut stacks = Stacks::new(&hop.up, &[], &mut session.counters.pruned);
     let edits = &mut session.edits;
+    let scratch = &mut session.scratch;
     let target = newer_serverbound::SET_CREATIVE_MODE_SLOT;
-    creative_slot(&mut stacks, edits, target, body, out, up)?;
+    creative_slot(
+        &mut stacks,
+        edits,
+        scratch,
+        &SHAPES_773,
+        target,
+        body,
+        out,
+        up,
+    )?;
     Ok(true)
 }
 

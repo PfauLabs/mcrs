@@ -11,7 +11,8 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 
 use crate::capture::split;
-use crate::stack::{item, stack_of, typed_nbt};
+use crate::stack::{item, lengthed, stack_of, typed_nbt, unlengthed};
+use mcrs_minecraft_item_shape::SHAPES_775;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775 as older;
 
 const ACCEPT_TELEPORTATION: &str = "minecraft:accept_teleportation";
@@ -46,6 +47,13 @@ impl Inbound {
         id: i32,
         body: &[u8],
     ) -> Result<Vec<Packet>, TranslateError> {
+        let creative = phase == Phase::Game && id == v775::play_serverbound::SET_CREATIVE_MODE_SLOT;
+        let sent = if creative {
+            lengthed(&SHAPES_775, body)
+        } else {
+            body.to_vec()
+        };
+        let body = sent.as_slice();
         let mut buf = Vec::new();
         let translated = up(
             &self.hop,
@@ -56,7 +64,14 @@ impl Inbound {
         )?;
         if translated == Translated::Unchanged {
             let renumbered = self.hop.plans.up(phase).unwrap().renumber(id)?;
-            return Ok(vec![(renumbered, body.to_vec())]);
+            return Ok(vec![(
+                renumbered,
+                if creative {
+                    unlengthed(body)
+                } else {
+                    body.to_vec()
+                },
+            )]);
         }
         let mut rest = buf.as_slice();
         let mut packets = Vec::new();
@@ -66,6 +81,11 @@ impl Inbound {
                 .unwrap();
             rest = tail;
             packets.push(split(packet));
+        }
+        if creative {
+            for (_, body) in &mut packets {
+                *body = unlengthed(body);
+            }
         }
         Ok(packets)
     }

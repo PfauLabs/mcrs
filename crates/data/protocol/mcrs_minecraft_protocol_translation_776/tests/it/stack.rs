@@ -77,7 +77,13 @@ fn walked(
     input: &[u8],
 ) -> Result<(Vec<u8>, u64), TranslateError> {
     let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    let creative = carrier.id == v776::play_serverbound::SET_CREATIVE_MODE_SLOT;
     let body = [carrier.head, input, carrier.tail].concat();
+    let body = if creative {
+        crate::driver::lengthed(&SHAPES_776, &body)
+    } else {
+        body
+    };
     let mut buf = Vec::new();
     let frame = Frame {
         id: carrier.id,
@@ -104,6 +110,11 @@ fn walked(
             packet.to_vec()
         }
         Translated::Unchanged => body,
+    };
+    let written = if creative {
+        crate::driver::unlengthed(&written)
+    } else {
+        written
     };
     let inner = written
         .strip_prefix(carrier.head)

@@ -1,5 +1,8 @@
 use std::collections::BTreeMap;
 
+use mcrs_minecraft_item_shape::{SHAPES_772, ShapeTable};
+use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
+
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_translation_772::{level_end, session_down, up};
@@ -41,6 +44,18 @@ impl Session {
     }
 
     pub fn up(&mut self, phase: Phase, id: i32, body: &[u8]) -> Packets {
+        let creative = phase == Phase::Game
+            && id == mcrs_minecraft_protocol_translation_core::ids::v772::play_serverbound::SET_CREATIVE_MODE_SLOT;
+        if !creative {
+            return self.up_raw(phase, id, body);
+        }
+        self.up_raw(phase, id, &lengthed(&SHAPES_772, body))
+            .into_iter()
+            .map(|(id, body)| (id, unlengthed(&body)))
+            .collect()
+    }
+
+    pub fn up_raw(&mut self, phase: Phase, id: i32, body: &[u8]) -> Packets {
         let mut buf = Vec::new();
         let translated = up(
             &self.hop,
@@ -147,4 +162,20 @@ pub fn counted(dropped: u64, degraded: u64) -> Counters {
         degraded,
         ..Counters::default()
     }
+}
+
+fn lengthed(table: &ShapeTable<'_>, body: &[u8]) -> Vec<u8> {
+    let (slot, stack) = body.split_at(2);
+    let mut out = slot.to_vec();
+    match add_lengths(table, stack, &mut out) {
+        Ok(()) => out,
+        Err(_) => body.to_vec(),
+    }
+}
+
+fn unlengthed(body: &[u8]) -> Vec<u8> {
+    let (slot, stack) = body.split_at(2);
+    let mut out = slot.to_vec();
+    strip_lengths(stack, &mut out).unwrap();
+    out
 }

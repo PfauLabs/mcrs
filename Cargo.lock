@@ -10622,6 +10622,7 @@ version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
+ "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_translation_core",
