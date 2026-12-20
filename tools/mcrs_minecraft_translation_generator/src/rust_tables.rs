@@ -74,56 +74,36 @@ enum Emit {
 struct IdRegistry {
     registry: &'static str,
     emit: Emit,
+    protocols: &'static [i32],
 }
 
-const fn id_registry(registry: &'static str, emit: Emit) -> IdRegistry {
-    IdRegistry { registry, emit }
+const fn id_registry(registry: &'static str, emit: Emit, protocols: &'static [i32]) -> IdRegistry {
+    IdRegistry {
+        registry,
+        emit,
+        protocols,
+    }
 }
 
-const ID_REGISTRIES: [IdRegistry; 20] = [
-    id_registry("minecraft:command_argument_type", Emit::Constants),
-    id_registry("minecraft:attribute", Emit::Keys),
-    id_registry("minecraft:block_entity_type", Emit::Constants),
-    id_registry("minecraft:consume_effect_type", Emit::Keys),
-    id_registry("minecraft:data_component_predicate_type", Emit::Constants),
-    id_registry("minecraft:data_component_type", Emit::Constants),
-    id_registry("minecraft:custom_stat", Emit::Constants),
-    id_registry("minecraft:debug_subscription", Emit::Constants),
-    id_registry("minecraft:entity_type", Emit::Constants),
-    id_registry("minecraft:entity_sub_predicate_type", Emit::Constants),
-    id_registry("minecraft:particle_type", Emit::Constants),
-    id_registry("minecraft:decorated_pot_pattern", Emit::Keys),
-    id_registry("minecraft:worldgen/carver", Emit::Keys),
-    id_registry("minecraft:worldgen/carver_type", Emit::Keys),
-    id_registry("minecraft:worldgen/feature", Emit::Keys),
-    id_registry("minecraft:worldgen/feature_type", Emit::Keys),
-    id_registry("minecraft:worldgen/material_condition", Emit::Keys),
-    id_registry("minecraft:worldgen/material_condition_type", Emit::Keys),
-    id_registry("minecraft:worldgen/material_rule", Emit::Keys),
-    id_registry("minecraft:worldgen/material_rule_type", Emit::Keys),
-];
-
-struct NameTableRow {
-    registry: &'static str,
-    variant: &'static str,
-}
-
-const fn name_table(registry: &'static str, variant: &'static str) -> NameTableRow {
-    NameTableRow { registry, variant }
-}
-
-const NAME_TABLES: [NameTableRow; 7] = [
-    name_table("minecraft:attribute", "Attribute"),
-    name_table("minecraft:block_entity_type", "BlockEntityType"),
-    name_table("minecraft:consume_effect_type", "ConsumeEffectType"),
-    name_table(
-        "minecraft:data_component_predicate_type",
-        "DataComponentPredicateType",
+const ID_REGISTRIES: [IdRegistry; 7] = [
+    id_registry(
+        "minecraft:command_argument_type",
+        Emit::Constants,
+        &[776, 777, 778],
     ),
-    name_table("minecraft:data_component_type", "DataComponentType"),
-    name_table("minecraft:decorated_pot_pattern", "DecoratedPotPattern"),
-    name_table("minecraft:entity_type", "EntityType"),
+    id_registry("minecraft:debug_subscription", Emit::Constants, &[773]),
+    id_registry(
+        "minecraft:decorated_pot_pattern",
+        Emit::Keys,
+        &[772, 773, 774, 776],
+    ),
+    id_registry("minecraft:worldgen/carver", Emit::Keys, &[776]),
+    id_registry("minecraft:worldgen/feature", Emit::Keys, &[776]),
+    id_registry("minecraft:worldgen/material_condition", Emit::Keys, &[776]),
+    id_registry("minecraft:worldgen/material_rule", Emit::Keys, &[776]),
 ];
+
+const NAMED_ITEM_PROTOCOLS: [i32; 2] = [775, 776];
 
 fn module_name(registry: &str) -> String {
     registry
@@ -150,59 +130,57 @@ fn constant_name(key: &str) -> String {
 fn registry_ids(schemas: &[Schema]) -> Result<String> {
     let mut out = String::new();
     for schema in schemas {
-        writeln!(out, "pub mod v{} {{", schema.protocol).map_err(invalid)?;
-        for IdRegistry { registry, emit } in &ID_REGISTRIES {
+        let mut body = String::new();
+        for IdRegistry {
+            registry,
+            emit,
+            protocols,
+        } in &ID_REGISTRIES
+        {
             let Some(keys) = schema.domains.get(*registry) else {
                 continue;
             };
+            if !protocols.contains(&schema.protocol) {
+                continue;
+            }
             let module = module_name(registry);
-            let kind = if *registry == DATA_COMPONENT_TYPE {
-                "u16"
-            } else {
-                "u32"
-            };
-            let mut names = BTreeSet::new();
-            writeln!(out, "pub mod {module} {{").map_err(invalid)?;
-            for (id, key) in keys.iter().enumerate() {
-                if matches!(emit, Emit::Keys) {
-                    break;
+            writeln!(body, "pub mod {module} {{").map_err(invalid)?;
+            match emit {
+                Emit::Constants => {
+                    let mut names = BTreeSet::new();
+                    for (id, key) in keys.iter().enumerate() {
+                        let name = constant_name(key);
+                        if name.starts_with(|c: char| c.is_ascii_digit())
+                            || !names.insert(name.clone())
+                        {
+                            return Err(invalid(format!(
+                                "{key}: the constant name {name} is not unique"
+                            )));
+                        }
+                        writeln!(body, "pub const {name}: u32 = {id};").map_err(invalid)?;
+                    }
                 }
-                let name = constant_name(key);
-                if name.starts_with(|c: char| c.is_ascii_digit()) || !names.insert(name.clone()) {
-                    return Err(invalid(format!(
-                        "{key}: the constant name {name} is not unique"
-                    )));
+                Emit::Keys => {
+                    writeln!(body, "pub const KEYS: [&str; {}] = {keys:?};", keys.len())
+                        .map_err(invalid)?;
                 }
-                writeln!(out, "pub const {name}: {kind} = {id};").map_err(invalid)?;
             }
-            writeln!(out, "pub const KEYS: [&str; {}] = {keys:?};", keys.len()).map_err(invalid)?;
-            writeln!(out, "}}").map_err(invalid)?;
+            writeln!(body, "}}").map_err(invalid)?;
         }
-        writeln!(out, "pub mod item {{").map_err(invalid)?;
-        for key in NAMED_ITEMS {
-            let id = registry_id(schema, "minecraft:item", key)?;
-            writeln!(out, "pub const {}: u32 = {id};", constant_name(key)).map_err(invalid)?;
-        }
-        writeln!(out, "}}").map_err(invalid)?;
-        writeln!(
-            out,
-            "pub fn keys(table: {NAME_TABLE}) -> Option<&'static [&'static str]> {{\nmatch table {{"
-        )
-        .map_err(invalid)?;
-        for row in &NAME_TABLES {
-            if schema.domains.contains_key(row.registry) {
-                let module = module_name(row.registry);
-                let variant = row.variant;
-                writeln!(out, "{NAME_TABLE}::{variant} => Some(&{module}::KEYS),")
-                    .map_err(invalid)?;
+        if NAMED_ITEM_PROTOCOLS.contains(&schema.protocol) {
+            writeln!(body, "pub mod item {{").map_err(invalid)?;
+            for key in NAMED_ITEMS {
+                let id = registry_id(schema, "minecraft:item", key)?;
+                writeln!(body, "pub const {}: u32 = {id};", constant_name(key)).map_err(invalid)?;
             }
+            writeln!(body, "}}").map_err(invalid)?;
         }
-        writeln!(out, "_ => None,\n}}\n}}\n}}").map_err(invalid)?;
+        if !body.is_empty() {
+            writeln!(out, "pub mod v{} {{\n{body}}}", schema.protocol).map_err(invalid)?;
+        }
     }
     Ok(out)
 }
-
-const NAME_TABLE: &str = "mcrs_minecraft_item_shape::NameTable";
 
 const LAYOUT_CRATE: &str = "crates/data/protocol/mcrs_minecraft_protocol_layout";
 const COMMAND_TREE_CRATE: &str = "crates/data/protocol/mcrs_minecraft_command_tree";
