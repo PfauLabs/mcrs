@@ -21,14 +21,11 @@ use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_key::TileKey;
-use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::MotionRow;
@@ -38,12 +35,6 @@ const TICKS: u64 = 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SpawnOrder {
-    Forward,
-    Reverse,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum WriteOrder {
     Forward,
     Reverse,
 }
@@ -93,47 +84,8 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
     scene
 }
 
-fn impulse(target: Entity, writer: EntityUuid, impulse: DVec3) -> BodyRequest {
-    BodyRequest {
-        target,
-        order: RequestOrder::Keyed(WriterKey::Entity { key: writer }),
-        write: BodyWrite::Impulse(impulse),
-        attempt: RequestAttempt::First,
-    }
-}
-
-fn write(scene: &mut TestScene, tick: u64, order: WriteOrder) {
-    let mut tiles: BTreeMap<TileKey, Vec<Entity>> = BTreeMap::new();
-    for (entity, _, body) in scene.bodies() {
-        let targets = tiles.entry(TileKey::at(body.position)).or_default();
-        if targets.len() < 3 {
-            targets.push(entity);
-        }
-    }
-    let mut tasks = [Vec::new(), Vec::new()];
-    for targets in tiles.values() {
-        for &target in targets {
-            for (task, writes) in tasks.iter_mut().enumerate() {
-                let writer = EntityUuid::from_u128(u128::from(tick) << 64 | task as u128);
-                let effect = DVec3::new(0.1 / 3.0, 0.0, 0.07 * (task as f64 + 1.0));
-                writes.push(impulse(target, writer, effect));
-            }
-        }
-    }
-    if order == WriteOrder::Reverse {
-        tasks.reverse();
-    }
-    scene
-        .app
-        .world_mut()
-        .write_message_batch(tasks.into_iter().flatten());
-}
-
-fn run(mut scene: TestScene, order: WriteOrder) -> (String, TestScene) {
-    for tick in 0..TICKS {
-        if tick % 10 == 3 {
-            write(&mut scene, tick, order);
-        }
+fn run(mut scene: TestScene) -> (String, TestScene) {
+    for _ in 0..TICKS {
         scene.step();
     }
     let states: Vec<_> = (scene.bodies().into_iter())
@@ -150,20 +102,17 @@ fn run(mut scene: TestScene, order: WriteOrder) -> (String, TestScene) {
 }
 
 #[test]
-fn inv_015_the_pass_gives_the_same_state_for_each_spawn_order_and_write_order() {
-    let (expected, mut scene) = run(dense_scene(SpawnOrder::Forward), WriteOrder::Forward);
+fn inv_015_the_pass_gives_the_same_state_for_each_spawn_order() {
+    let (expected, mut scene) = run(dense_scene(SpawnOrder::Forward));
     let resting = (scene.bodies().iter())
         .filter(|(entity, _, _)| matches!(scene.rest(*entity), Some(RestState::Resting(_))))
         .count();
     assert!(resting > 100, "the items rest after the fall: {resting}");
-    for (spawns, writes) in [
-        (SpawnOrder::Forward, WriteOrder::Reverse),
-        (SpawnOrder::Reverse, WriteOrder::Forward),
-        (SpawnOrder::Reverse, WriteOrder::Reverse),
-    ] {
-        let (actual, _) = run(dense_scene(spawns), writes);
-        assert!(actual == expected, "{spawns:?} spawns, {writes:?} writes");
-    }
+    let (actual, _) = run(dense_scene(SpawnOrder::Reverse));
+    assert!(
+        actual == expected,
+        "the reverse spawn order gives the same state"
+    );
 }
 
 #[test]
@@ -172,7 +121,7 @@ fn the_grid_that_the_pass_keeps_equals_a_rebuild() {
         dense_scene(SpawnOrder::Forward),
         TestScene::new(2, 12, 0, 3),
     ] {
-        let (_, mut scene) = run(start, WriteOrder::Forward);
+        let (_, mut scene) = run(start);
         let world = scene.app.world_mut();
         let mut query = world.query_filtered::<(
             &EntityUuid,
@@ -248,7 +197,7 @@ fn the_grid_that_the_pass_keeps_equals_a_rebuild() {
 
 #[test]
 fn cmp_015_a_write_adds_its_impulse_to_the_velocity_of_its_target_and_wakes_it() {
-    let (_, mut scene) = run(dense_scene(SpawnOrder::Forward), WriteOrder::Forward);
+    let (_, mut scene) = run(dense_scene(SpawnOrder::Forward));
     let resting: Vec<_> = (scene.bodies().into_iter())
         .filter(|(entity, _, _)| matches!(scene.rest(*entity), Some(RestState::Resting(_))))
         .map(|(entity, _, body)| (entity, body))
@@ -263,7 +212,7 @@ fn cmp_015_a_write_adds_its_impulse_to_the_velocity_of_its_target_and_wakes_it()
     scene
         .app
         .world_mut()
-        .write_message(impulse(target, EntityUuid::from_u128(0), effect));
+        .write_message(BodyRequest::new(target, BodyWrite::Impulse(effect)));
     scene.step();
     let after = scene.body(target).expect("the target stays");
     assert_eq!(

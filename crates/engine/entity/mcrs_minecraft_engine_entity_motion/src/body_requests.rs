@@ -45,8 +45,7 @@ pub(crate) fn apply_body_requests(
 ) {
     let RequestBuffer { run, waiting } = &mut *buffer;
     waiting.clear();
-    let key = |request: &BodyRequest| (request.target, request.order);
-    for (target, group) in run.groups(messages.drain(), key) {
+    for (target, group) in run.groups(messages.drain(), |request| request.target) {
         let Ok(state) = states.get_mut(target) else {
             continue;
         };

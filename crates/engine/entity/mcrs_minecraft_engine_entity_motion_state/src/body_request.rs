@@ -2,14 +2,12 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Message;
 use bevy_ecs::schedule::SystemSet;
 use glam::DVec3;
-use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_player_motion_state::Teleport;
 
 #[derive(Message, Clone, Copy, Debug, PartialEq)]
 pub struct BodyRequest {
     pub target: Entity,
-    pub order: RequestOrder,
     pub write: BodyWrite,
     pub attempt: RequestAttempt,
 }
@@ -19,7 +17,6 @@ impl BodyRequest {
     pub const fn new(target: Entity, write: BodyWrite) -> Self {
         Self {
             target,
-            order: RequestOrder::Arrival,
             write,
             attempt: RequestAttempt::First,
         }

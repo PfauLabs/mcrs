@@ -7,7 +7,7 @@ use bevy_ecs::world::Mut;
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_entity_key::{RequestOrder, RequestRun};
+use mcrs_minecraft_entity_key::RequestRun;
 
 use crate::player_sprinting::PlayerSprinting;
 use crate::respawn_packet::level_load_start;
@@ -25,7 +25,6 @@ pub enum PlayerMotionSet {
 #[derive(Message, Clone, Debug, PartialEq)]
 pub struct PlayerRequest {
     pub(crate) player: Entity,
-    pub(crate) order: RequestOrder,
     pub(crate) write: PlayerWrite,
 }
 
@@ -34,7 +33,6 @@ impl PlayerRequest {
     pub const fn place(player: Entity, arrival: Arrival) -> Self {
         Self {
             player,
-            order: RequestOrder::Arrival,
             write: PlayerWrite::Place(arrival),
         }
     }
@@ -43,7 +41,6 @@ impl PlayerRequest {
     pub const fn stop_sprint(player: Entity, read_at: Tick) -> Self {
         Self {
             player,
-            order: RequestOrder::Arrival,
             write: PlayerWrite::StopSprint { read_at },
         }
     }
@@ -72,7 +69,7 @@ pub(crate) fn apply_player_requests(
     time: Res<GameTime>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
 ) {
-    for (target, group) in run.groups(messages.drain(), |request| (request.player, request.order)) {
+    for (target, group) in run.groups(messages.drain(), |request| request.player) {
         let Ok((&Owner(session), placed, mut sprinting)) = targets.get_mut(target) else {
             continue;
         };

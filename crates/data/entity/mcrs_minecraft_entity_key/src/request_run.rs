@@ -1,13 +1,5 @@
 use alloc::vec::Vec;
 
-use crate::WriterKey;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum RequestOrder {
-    Keyed(WriterKey),
-    Arrival,
-}
-
 #[derive(Clone, Debug)]
 pub struct RequestRun<T> {
     queued: Vec<Queued<T>>,
@@ -26,10 +18,10 @@ impl<T> Default for RequestRun<T> {
 }
 
 impl<T> RequestRun<T> {
-    pub fn groups<E: Copy + Ord, O: Ord>(
+    pub fn groups<E: Copy + Ord>(
         &mut self,
         requests: impl IntoIterator<Item = T>,
-        key: impl Fn(&T) -> (E, O) + Copy,
+        target: impl Fn(&T) -> E + Copy,
     ) -> impl Iterator<Item = (E, impl DoubleEndedIterator<Item = &T> + Clone)> {
         self.queued.clear();
         self.queued.extend(
@@ -39,12 +31,12 @@ impl<T> RequestRun<T> {
                 .map(|(arrival, request)| Queued { arrival, request }),
         );
         self.queued
-            .sort_unstable_by_key(|queued| (key(&queued.request), queued.arrival));
+            .sort_unstable_by_key(|queued| (target(&queued.request), queued.arrival));
         self.queued
-            .chunk_by(move |left, right| key(&left.request).0 == key(&right.request).0)
+            .chunk_by(move |left, right| target(&left.request) == target(&right.request))
             .filter_map(move |group| {
-                let target = key(&group.first()?.request).0;
-                Some((target, group.iter().map(|queued| &queued.request)))
+                let first = target(&group.first()?.request);
+                Some((first, group.iter().map(|queued| &queued.request)))
             })
     }
 }

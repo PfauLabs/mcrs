@@ -96,7 +96,7 @@ pub(crate) fn apply_health_requests(
     mut work: Option<ResMut<TimerWork>>,
     mut commands: Commands,
 ) {
-    for (target, group) in run.groups(messages.drain(), |request| (request.target, ())) {
+    for (target, group) in run.groups(messages.drain(), |request| request.target) {
         let Ok((mut health, mut timers, mut record, dying, player)) = targets.get_mut(target)
         else {
             continue;
