@@ -13,7 +13,7 @@ use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{
     Dimensions, Editor, HopContext, Records, SessionState,
 };
-use mcrs_minecraft_protocol_translation_core::{Malformed, TranslateError};
+use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{
     SECTION_COUNTS_BYTES, SectionCounts, map_section_updates, map_sections_with,
 };
@@ -36,10 +36,10 @@ pub(crate) fn configure(
     }
     dimensions.read_dimension_types(body)?;
     let mut name = body;
-    let registry = <&str>::decode(&mut name).map_err(|_| malformed())?;
+    let registry = <&str>::decode(&mut name).map_err(|_| MALFORMED)?;
     if registry == "minecraft:worldgen/biome" {
         let mut input = body;
-        let data = ClientboundRegistryData::decode(&mut input).map_err(|_| malformed())?;
+        let data = ClientboundRegistryData::decode(&mut input).map_err(|_| MALFORMED)?;
         dimensions.biome_count = Some(data.entries.len());
     }
     Ok(())
@@ -206,7 +206,7 @@ fn level_chunk(
     for _ in 0..*e.length()?.value() {
         e.read::<VarInt>()?;
         let longs = *e.length()?.value();
-        e.bytes(longs.checked_mul(8).ok_or_else(malformed)?)?;
+        e.bytes(longs.checked_mul(8).ok_or(MALFORMED)?)?;
     }
     let data = e.read::<&[u8]>()?;
     sections.clear();
@@ -244,7 +244,7 @@ fn chunks_biomes(
             section_y = section_y.wrapping_add(1);
         }
         if !input.is_empty() {
-            return Err(malformed());
+            return Err(MALFORMED);
         }
         e.replace(&data, &containers.as_slice())?;
     }
@@ -259,7 +259,7 @@ fn section_biomes(
     biome_count: Option<usize>,
 ) -> Result<(), TranslateError> {
     let container =
-        WireContainer::read::<Biomes>(input, DirectWidth::Declared).map_err(|_| malformed())?;
+        WireContainer::read::<Biomes>(input, DirectWidth::Declared).map_err(|_| MALFORMED)?;
     if let Some(id) = container.single() {
         out.push(0);
         return VarInt(i32::from(id))
@@ -267,7 +267,7 @@ fn section_biomes(
             .map_err(|_| TranslateError::Internal);
     }
     let mut cells = [0u16; CELLS];
-    container.unpack(&mut cells).map_err(|_| malformed())?;
+    container.unpack(&mut cells).map_err(|_| MALFORMED)?;
     let mut quarts = [0u16; QUARTS];
     for (index, quart) in quarts.iter_mut().enumerate() {
         *quart = quart_biome(&cells, index, witness, cache)?;
@@ -349,15 +349,11 @@ fn level_event(e: &mut Editor<'_, '_>, states: &Remap) -> Result<(), TranslateEr
         e.replace(&event, &target)?;
     }
     if BLOCK_STATE_EVENTS.contains(&source) {
-        let state = u32::try_from(*data.value()).map_err(|_| malformed())?;
+        let state = u32::try_from(*data.value()).map_err(|_| MALFORMED)?;
         let mapped = i32::try_from(states.map(state)?).map_err(|_| TranslateError::Internal)?;
         if mapped != *data.value() {
             e.replace(&data, &mapped)?;
         }
     }
     Ok(())
-}
-
-fn malformed() -> TranslateError {
-    TranslateError::Malformed(Malformed::Body)
 }

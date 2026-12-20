@@ -4,7 +4,7 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, Frame, HopContext, Malformed, Phase, Records, Remaps, SessionState,
+    Editor, Edits, Frame, HopContext, MALFORMED, Phase, Records, Remaps, SessionState,
     TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_claim_with};
@@ -27,10 +27,6 @@ const POSITION_LEN: usize = 8;
 const SLOT_LEN: usize = 2;
 const CLICK_SLOT_LEN: usize = 3;
 
-fn malformed() -> TranslateError {
-    TranslateError::Malformed(Malformed::Body)
-}
-
 pub(crate) fn up(
     hop: &HopContext,
     session: &mut SessionState,
@@ -52,9 +48,9 @@ pub(crate) fn up(
     match frame.id {
         v776::play_serverbound::ACCEPT_TELEPORTATION => {
             let mut input = body;
-            let teleport = VarInt::decode(&mut input).map_err(|_| malformed())?.0;
+            let teleport = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
             if !input.is_empty() {
-                return Err(malformed());
+                return Err(MALFORMED);
             }
             session.inbound.pending_teleport = Some(teleport);
             Ok(true)
@@ -92,9 +88,9 @@ fn accept_teleportation(
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     if body.len() != MOVE_BODY_LEN {
-        return Err(malformed());
+        return Err(MALFORMED);
     }
-    let placement = body.get(..MOVE_BODY_LEN - 1).ok_or_else(malformed)?;
+    let placement = body.get(..MOVE_BODY_LEN - 1).ok_or(MALFORMED)?;
     out.edit(
         edits,
         v777::play_serverbound::ACCEPT_TELEPORTATION,
@@ -112,9 +108,9 @@ fn swing(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let mut input = body;
-    let hand = Hand::decode(&mut input).map_err(|_| malformed())?;
+    let hand = Hand::decode(&mut input).map_err(|_| MALFORMED)?;
     if !input.is_empty() {
-        return Err(malformed());
+        return Err(MALFORMED);
     }
     if hand == Hand::Main && session.inbound.ticks_since_use >= SWING_WINDOW_TICKS {
         out.edit(
@@ -133,9 +129,9 @@ fn player_action(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let mut input = body;
-    let action = VarInt::decode(&mut input).map_err(|_| malformed())?.0;
+    let action = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     if !(0..=LAST_ACTION).contains(&action) {
-        return Err(malformed());
+        return Err(MALFORMED);
     }
     if action == DROP_STACK || action == DROP_ITEM {
         session.inbound.ticks_since_use = 0;
@@ -166,14 +162,14 @@ fn sign_update(
         let front = match *side.value() {
             0 => BACK_SIDE,
             1 => FRONT_SIDE,
-            _ => return Err(malformed()),
+            _ => return Err(MALFORMED),
         };
         e.remove(&side)?;
         for _ in 0..SIGN_LINES {
             e.read::<&[u8]>()?;
         }
         if !e.rest().is_empty() {
-            return Err(malformed());
+            return Err(MALFORMED);
         }
         let end = e.here();
         e.insert(&end, &VarInt(front))
@@ -187,16 +183,16 @@ fn set_creative_mode_slot(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let mut peek = body;
-    peek = peek.get(SLOT_LEN..).ok_or_else(malformed)?;
-    let count = VarInt::decode(&mut peek).map_err(|_| malformed())?.0;
+    peek = peek.get(SLOT_LEN..).ok_or(MALFORMED)?;
+    let count = VarInt::decode(&mut peek).map_err(|_| MALFORMED)?.0;
     if count < 0 {
-        return Err(malformed());
+        return Err(MALFORMED);
     }
     if count == 0 {
         return if peek.is_empty() {
             Ok(false)
         } else {
-            Err(malformed())
+            Err(MALFORMED)
         };
     }
     let target = v777::play_serverbound::SET_CREATIVE_MODE_SLOT;
@@ -227,7 +223,7 @@ fn container_click(
             e.read::<VarInt>()?;
             let changed = e.read::<VarInt>()?.value().0;
             if changed < 0 {
-                return Err(malformed());
+                return Err(MALFORMED);
             }
             for _ in 0..changed {
                 e.bytes(SLOT_LEN)?;
@@ -237,7 +233,7 @@ fn container_click(
             if e.rest().is_empty() {
                 Ok(())
             } else {
-                Err(malformed())
+                Err(MALFORMED)
             }
         },
     )
@@ -249,12 +245,12 @@ fn claim(
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     let mut rest = e.rest();
-    let (present, after) = rest.split_first().ok_or_else(malformed)?;
+    let (present, after) = rest.split_first().ok_or(MALFORMED)?;
     rest = after;
     match *present {
         ABSENT => return e.read::<u8>().map(drop),
         PRESENT => {}
-        _ => return Err(malformed()),
+        _ => return Err(MALFORMED),
     }
     let extent = hashed_extent(&mut rest)?;
     if !never_matches(extent)? {
@@ -262,8 +258,8 @@ fn claim(
     }
     let field = e.read_to(rest)?;
     let mut extent = extent;
-    let item = u32::try_from(VarInt::decode(&mut extent).map_err(|_| malformed())?.0)
-        .map_err(|_| malformed())?;
+    let item = u32::try_from(VarInt::decode(&mut extent).map_err(|_| MALFORMED)?.0)
+        .map_err(|_| MALFORMED)?;
     let present = VarInt(PRESENT.into());
     let item = VarInt(native_item(remaps, item)?);
     let empty = (VarInt(0), VarInt(0), VarInt(0));
@@ -273,12 +269,12 @@ fn claim(
 }
 
 fn never_matches(mut claim: &[u8]) -> Result<bool, TranslateError> {
-    VarInt::decode(&mut claim).map_err(|_| malformed())?;
-    VarInt::decode(&mut claim).map_err(|_| malformed())?;
+    VarInt::decode(&mut claim).map_err(|_| MALFORMED)?;
+    VarInt::decode(&mut claim).map_err(|_| MALFORMED)?;
     let mut never = false;
     for _ in 0..entry_count(&mut claim)? {
-        let component = VarInt::decode(&mut claim).map_err(|_| malformed())?.0;
-        claim = claim.get(4..).ok_or_else(malformed)?;
+        let component = VarInt::decode(&mut claim).map_err(|_| MALFORMED)?.0;
+        claim = claim.get(4..).ok_or(MALFORMED)?;
         never |= is_component(component, older::data_component_type::MAP_COLOR)
             || is_component(component, older::data_component_type::TRIM)
             || is_component(
@@ -291,7 +287,7 @@ fn never_matches(mut claim: &[u8]) -> Result<bool, TranslateError> {
             || is_component(component, older::data_component_type::BUCKET_ENTITY_DATA);
     }
     for _ in 0..entry_count(&mut claim)? {
-        let component = VarInt::decode(&mut claim).map_err(|_| malformed())?.0;
+        let component = VarInt::decode(&mut claim).map_err(|_| MALFORMED)?.0;
         never |= is_component(component, older::data_component_type::MAP_COLOR);
     }
     Ok(never)

@@ -3,16 +3,12 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
 use mcrs_minecraft_protocol_translation_core::{
-    Edits, Frame, HopContext, Malformed, Phase, Records, SessionState, TranslateError,
+    Edits, Frame, HopContext, MALFORMED, Phase, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::container_click;
 
 const SUBSCRIPTIONS: usize = 16;
 const MAX_KNOWN_PACKS: usize = 64;
-
-fn malformed() -> TranslateError {
-    TranslateError::Malformed(Malformed::Body)
-}
 
 pub(crate) fn up(
     hop: &HopContext,
@@ -52,9 +48,9 @@ fn spectate(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let mut input = body;
-    let entity = VarInt::decode(&mut input).map_err(|_| malformed())?.0;
+    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     if !input.is_empty() {
-        return Err(malformed());
+        return Err(MALFORMED);
     }
     match entity.checked_add(1).filter(|_| entity >= 0) {
         Some(action) => out.edit(
@@ -77,9 +73,9 @@ fn no_known_packs(
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let mut input = body;
-    let answer = ServerboundSelectKnownPacks::decode(&mut input).map_err(|_| malformed())?;
+    let answer = ServerboundSelectKnownPacks::decode(&mut input).map_err(|_| MALFORMED)?;
     if !input.is_empty() || answer.known_packs.len() > MAX_KNOWN_PACKS {
-        return Err(malformed());
+        return Err(MALFORMED);
     }
     out.edit(
         &mut session.edits,
@@ -100,19 +96,19 @@ fn debug_subscriptions(
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let mut input = body;
-    let count = VarInt::decode(&mut input).map_err(|_| malformed())?.0;
+    let count = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     if count < 0 {
-        return Err(malformed());
+        return Err(MALFORMED);
     }
     let mut kept = [0_i32; SUBSCRIPTIONS];
     let mut seen = 0_u16;
     let mut len = 0_usize;
     for _ in 0..count {
-        let id = VarInt::decode(&mut input).map_err(|_| malformed())?.0;
+        let id = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
         let bit = u32::try_from(id)
             .ok()
             .and_then(|id| 1_u16.checked_shl(id))
-            .ok_or_else(malformed)?;
+            .ok_or(MALFORMED)?;
         if seen & bit != 0 {
             continue;
         }
@@ -121,7 +117,7 @@ fn debug_subscriptions(
         len = len.checked_add(1).ok_or(TranslateError::Internal)?;
     }
     if !input.is_empty() {
-        return Err(malformed());
+        return Err(MALFORMED);
     }
     let ids = kept.get(..len).ok_or(TranslateError::Internal)?;
     out.edit(

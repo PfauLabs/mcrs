@@ -12,7 +12,7 @@ use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{Domain, HopContext, Registry};
-use mcrs_minecraft_protocol_translation_core::{Malformed, Records, SessionState};
+use mcrs_minecraft_protocol_translation_core::{MALFORMED, Records, SessionState};
 use mcrs_minecraft_protocol_translation_rules::TextPacket;
 use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
 
@@ -68,10 +68,6 @@ static RENAMED_REGISTRIES: [Renamed; 4] = [
         target_keys: &older::worldgen_material_rule::KEYS,
     },
 ];
-
-fn malformed<E>(_: E) -> TranslateError {
-    TranslateError::Malformed(Malformed::Body)
-}
 
 pub(crate) fn down(
     hop: &HopContext,
@@ -160,10 +156,10 @@ fn registry_data(
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let mut input = body;
-    let mut packet =
-        without_nbt_budget(|| ClientboundRegistryData::decode(&mut input)).map_err(malformed)?;
+    let mut packet = without_nbt_budget(|| ClientboundRegistryData::decode(&mut input))
+        .map_err(|_| MALFORMED)?;
     if !input.is_empty() {
-        return Err(TranslateError::Malformed(Malformed::Body));
+        return Err(MALFORMED);
     }
     let registry = packet.registry;
     if SOURCE_ONLY_REGISTRIES.iter().any(|name| registry == *name) {
@@ -239,9 +235,9 @@ fn tags<'a>(
     body: &'a [u8],
 ) -> Result<ClientboundUpdateTags<'a>, TranslateError> {
     let mut input = body;
-    let packet = ClientboundUpdateTags::decode(&mut input).map_err(malformed)?;
+    let packet = ClientboundUpdateTags::decode(&mut input).map_err(|_| MALFORMED)?;
     if !input.is_empty() {
-        return Err(TranslateError::Malformed(Malformed::Body));
+        return Err(MALFORMED);
     }
     let mut registries = Vec::with_capacity(packet.registries.len());
     let mut seen = Vec::new();
@@ -309,7 +305,7 @@ fn join_keys(
 ) -> Result<Vec<VarInt>, TranslateError> {
     let mut joined = Vec::with_capacity(entries.len());
     for entry in entries {
-        let at = usize::try_from(entry.0).map_err(malformed)?;
+        let at = usize::try_from(entry.0).map_err(|_| MALFORMED)?;
         let target = renamed
             .source_keys
             .get(at)
