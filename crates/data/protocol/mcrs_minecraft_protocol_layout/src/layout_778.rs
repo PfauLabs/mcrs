@@ -1,8 +1,5 @@
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 
-use crate::command_argument::ArgumentForm;
-use crate::command_argument::ArgumentRow;
-use crate::command_argument::ArgumentTable;
 use crate::entity_data::EntityDataTable;
 use crate::entity_data::EntityDataValue;
 use crate::entity_data::IdValue;
@@ -29,9 +26,6 @@ use crate::layout::STRING;
 use crate::layout::TEXT;
 use crate::layout::UUID;
 use crate::layout::When;
-use crate::particle::ParticleForm;
-use crate::particle::ParticleOptions;
-use crate::particle::ParticleTable;
 
 const VEC3: Layout = Layout::Repeat(3, &F64);
 const FLOAT3: Layout = Layout::Repeat(3, &F32);
@@ -695,105 +689,6 @@ pub static LAYOUTS_778: Layouts = Layouts {
     ],
 };
 
-pub const PARTICLES_778: ParticleTable = ParticleTable::new(&[
-    ParticleForm {
-        id: 1,
-        options: ParticleOptions::BlockState,
-    },
-    ParticleForm {
-        id: 2,
-        options: ParticleOptions::BlockState,
-    },
-    ParticleForm {
-        id: 7,
-        options: ParticleOptions::Fixed(4),
-    },
-    ParticleForm {
-        id: 8,
-        options: ParticleOptions::Fixed(8),
-    },
-    ParticleForm {
-        id: 9,
-        options: ParticleOptions::Fixed(8),
-    },
-    ParticleForm {
-        id: 10,
-        options: ParticleOptions::Fixed(4),
-    },
-    ParticleForm {
-        id: 15,
-        options: ParticleOptions::Fixed(4),
-    },
-    ParticleForm {
-        id: 21,
-        options: ParticleOptions::Fixed(8),
-    },
-    ParticleForm {
-        id: 22,
-        options: ParticleOptions::Fixed(12),
-    },
-    ParticleForm {
-        id: 23,
-        options: ParticleOptions::Fixed(8),
-    },
-    ParticleForm {
-        id: 28,
-        options: ParticleOptions::Fixed(4),
-    },
-    ParticleForm {
-        id: 37,
-        options: ParticleOptions::BlockState,
-    },
-    ParticleForm {
-        id: 47,
-        options: ParticleOptions::Fixed(4),
-    },
-    ParticleForm {
-        id: 49,
-        options: ParticleOptions::Fixed(4),
-    },
-    ParticleForm {
-        id: 53,
-        options: ParticleOptions::Fixed(4),
-    },
-    ParticleForm {
-        id: 57,
-        options: ParticleOptions::Fixed(8),
-    },
-    ParticleForm {
-        id: 58,
-        options: ParticleOptions::Stack,
-    },
-    ParticleForm {
-        id: 59,
-        options: ParticleOptions::Vibration,
-    },
-    ParticleForm {
-        id: 60,
-        options: ParticleOptions::Trail,
-    },
-    ParticleForm {
-        id: 83,
-        options: ParticleOptions::Fixed(4),
-    },
-    ParticleForm {
-        id: 84,
-        options: ParticleOptions::Fixed(4),
-    },
-    ParticleForm {
-        id: 115,
-        options: ParticleOptions::VarInt,
-    },
-    ParticleForm {
-        id: 121,
-        options: ParticleOptions::BlockState,
-    },
-    ParticleForm {
-        id: 125,
-        options: ParticleOptions::BlockState,
-    },
-]);
-
 pub const ENTITY_DATA_778: EntityDataTable = EntityDataTable::new(&[
     EntityDataValue::Fixed(1),
     EntityDataValue::VarInt,
@@ -840,85 +735,3 @@ pub const ENTITY_DATA_778: EntityDataTable = EntityDataTable::new(&[
     EntityDataValue::VarInt,
     EntityDataValue::VarInt,
 ]);
-
-pub const COMMAND_ARGUMENTS_778: ArgumentTable = ArgumentTable::new(
-    63,
-    &[
-        ArgumentRow {
-            id: 7,
-            form: ArgumentForm::VarInt,
-        },
-        ArgumentRow {
-            id: 8,
-            form: ArgumentForm::VarInt,
-        },
-        ArgumentRow {
-            id: 11,
-            form: ArgumentForm::Range(8),
-        },
-        ArgumentRow {
-            id: 12,
-            form: ArgumentForm::Flags,
-        },
-        ArgumentRow {
-            id: 15,
-            form: ArgumentForm::Range(4),
-        },
-        ArgumentRow {
-            id: 24,
-            form: ArgumentForm::Range(4),
-        },
-        ArgumentRow {
-            id: 29,
-            form: ArgumentForm::Range(8),
-        },
-        ArgumentRow {
-            id: 30,
-            form: ArgumentForm::VarInt,
-        },
-        ArgumentRow {
-            id: 31,
-            form: ArgumentForm::VarInt,
-        },
-        ArgumentRow {
-            id: 32,
-            form: ArgumentForm::VarInt,
-        },
-        ArgumentRow {
-            id: 41,
-            form: ArgumentForm::Pattern,
-        },
-        ArgumentRow {
-            id: 43,
-            form: ArgumentForm::Registry,
-        },
-        ArgumentRow {
-            id: 45,
-            form: ArgumentForm::Registry,
-        },
-        ArgumentRow {
-            id: 46,
-            form: ArgumentForm::Registry,
-        },
-        ArgumentRow {
-            id: 48,
-            form: ArgumentForm::Bool,
-        },
-        ArgumentRow {
-            id: 50,
-            form: ArgumentForm::VarInt,
-        },
-        ArgumentRow {
-            id: 58,
-            form: ArgumentForm::Range(4),
-        },
-        ArgumentRow {
-            id: 60,
-            form: ArgumentForm::Bool,
-        },
-        ArgumentRow {
-            id: 61,
-            form: ArgumentForm::Bool,
-        },
-    ],
-);

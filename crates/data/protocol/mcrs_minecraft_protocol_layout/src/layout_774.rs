@@ -1,9 +1,4 @@
-use crate::layout_773::PARTICLES_773;
-use crate::particle::ParticleTable;
-
 pub const LEVEL_PARTICLES_HEAD_774: usize = 46;
-
-pub const PARTICLES_774: ParticleTable = PARTICLES_773;
 
 #[must_use]
 pub fn serializer_774(id: i32) -> Option<i32> {

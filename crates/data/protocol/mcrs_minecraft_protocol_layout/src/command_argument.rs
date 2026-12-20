@@ -37,3 +37,5 @@ impl ArgumentTable {
         })
     }
 }
+
+include!("../generated/command_arguments.rs");

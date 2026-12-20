@@ -1322,16 +1322,171 @@ fn registry_ids(schemas: &[Schema]) -> Result<String> {
         }
         writeln!(out, "pub mod item {{").map_err(invalid)?;
         for key in NAMED_ITEMS {
-            let id = schema
-                .domains
-                .get("minecraft:item")
-                .and_then(|keys| keys.iter().position(|name| name == key))
-                .ok_or_else(|| invalid(format!("{key}: not an item of {}", schema.protocol)))?;
+            let id = registry_id(schema, "minecraft:item", key)?;
             writeln!(out, "pub const {}: u32 = {id};", constant_name(key)).map_err(invalid)?;
         }
         writeln!(out, "}}").map_err(invalid)?;
         writeln!(out, "}}").map_err(invalid)?;
     }
+    Ok(out)
+}
+
+const LAYOUT_CRATE: &str = "crates/data/protocol/mcrs_minecraft_protocol_layout";
+const PARTICLE_TYPE: &str = "minecraft:particle_type";
+const COMMAND_ARGUMENT_TYPE: &str = "minecraft:command_argument_type";
+const FIRST_PARTICLE_TABLE: i32 = 773;
+const COMMAND_ARGUMENT_TABLE: i32 = 778;
+
+struct ParticleRow {
+    name: &'static str,
+    options: &'static str,
+    since: i32,
+}
+
+const fn particle(name: &'static str, options: &'static str, since: i32) -> ParticleRow {
+    ParticleRow {
+        name,
+        options,
+        since,
+    }
+}
+
+const PARTICLE_OPTIONS: [ParticleRow; 24] = [
+    particle("minecraft:block", "BlockState", 773),
+    particle("minecraft:block_marker", "BlockState", 773),
+    particle("minecraft:dragon_breath", "Fixed(4)", 773),
+    particle("minecraft:dust", "Fixed(8)", 773),
+    particle("minecraft:dust_color_transition", "Fixed(12)", 773),
+    particle("minecraft:effect", "Fixed(8)", 773),
+    particle("minecraft:entity_effect", "Fixed(4)", 773),
+    particle("minecraft:falling_dust", "BlockState", 773),
+    particle("minecraft:tinted_leaves", "Fixed(4)", 773),
+    particle("minecraft:sculk_charge", "Fixed(4)", 773),
+    particle("minecraft:flash", "Fixed(4)", 773),
+    particle("minecraft:instant_effect", "Fixed(8)", 773),
+    particle("minecraft:item", "Stack", 773),
+    particle("minecraft:vibration", "Vibration", 773),
+    particle("minecraft:trail", "Trail", 773),
+    particle("minecraft:shriek", "VarInt", 773),
+    particle("minecraft:dust_pillar", "BlockState", 773),
+    particle("minecraft:block_crumble", "BlockState", 773),
+    particle("minecraft:geyser", "Fixed(4)", 776),
+    particle("minecraft:geyser_base", "Fixed(8)", 776),
+    particle("minecraft:geyser_poof", "Fixed(8)", 776),
+    particle("minecraft:geyser_plume", "Fixed(4)", 776),
+    particle("minecraft:current_down", "Fixed(4)", 778),
+    particle("minecraft:bubble_column_up", "Fixed(4)", 778),
+];
+
+struct ArgumentRow {
+    name: &'static str,
+    form: &'static str,
+}
+
+const fn argument(name: &'static str, form: &'static str) -> ArgumentRow {
+    ArgumentRow { name, form }
+}
+
+const COMMAND_ARGUMENT_FORMS: [ArgumentRow; 19] = [
+    argument("minecraft:context_float_provider", "VarInt"),
+    argument("minecraft:context_int_provider", "VarInt"),
+    argument("minecraft:double", "Range(8)"),
+    argument("minecraft:entity", "Flags"),
+    argument("minecraft:float", "Range(4)"),
+    argument("minecraft:integer", "Range(4)"),
+    argument("minecraft:long", "Range(8)"),
+    argument("minecraft:loot_modifier", "VarInt"),
+    argument("minecraft:loot_predicate", "VarInt"),
+    argument("minecraft:loot_table", "VarInt"),
+    argument("minecraft:pattern", "Pattern"),
+    argument("minecraft:resource", "Registry"),
+    argument("minecraft:resource_or_tag", "Registry"),
+    argument("minecraft:resource_selector", "Registry"),
+    argument("minecraft:score_holder", "Bool"),
+    argument("minecraft:slot_source", "VarInt"),
+    argument("minecraft:time", "Range(4)"),
+    argument("minecraft:vec2", "Bool"),
+    argument("minecraft:vec3", "Bool"),
+];
+
+fn registry_id(schema: &Schema, registry: &str, key: &str) -> Result<usize> {
+    schema
+        .domains
+        .get(registry)
+        .and_then(|keys| keys.iter().position(|name| name == key))
+        .ok_or_else(|| invalid(format!("{key}: not in {registry} of {}", schema.protocol)))
+}
+
+fn particle_tables(schemas: &[Schema]) -> Result<String> {
+    let mut out = String::new();
+    let mut previous: Option<(i32, String)> = None;
+    for schema in schemas
+        .iter()
+        .filter(|schema| schema.protocol >= FIRST_PARTICLE_TABLE)
+    {
+        let mut rows = Vec::new();
+        for row in PARTICLE_OPTIONS
+            .iter()
+            .filter(|row| row.since <= schema.protocol)
+        {
+            rows.push((registry_id(schema, PARTICLE_TYPE, row.name)?, row.options));
+        }
+        rows.sort_unstable();
+        let mut body = String::new();
+        for (id, options) in rows {
+            writeln!(
+                body,
+                "ParticleForm {{ id: {id}, options: ParticleOptions::{options} }},"
+            )
+            .map_err(invalid)?;
+        }
+        let protocol = schema.protocol;
+        match &previous {
+            Some((older, rows)) if *rows == body => {
+                writeln!(
+                    out,
+                    "pub const PARTICLES_{protocol}: ParticleTable = PARTICLES_{older};"
+                )
+                .map_err(invalid)?;
+            }
+            _ => {
+                writeln!(
+                    out,
+                    "pub const PARTICLES_{protocol}: ParticleTable = ParticleTable::new(&[\n{body}]);"
+                )
+                .map_err(invalid)?;
+                previous = Some((protocol, body));
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn command_arguments(schemas: &[Schema]) -> Result<String> {
+    let schema = schemas
+        .iter()
+        .find(|schema| schema.protocol == COMMAND_ARGUMENT_TABLE)
+        .ok_or_else(|| invalid(format!("no schema of {COMMAND_ARGUMENT_TABLE}")))?;
+    let count = registry_keys(schema, COMMAND_ARGUMENT_TYPE)?.len();
+    let mut rows = Vec::new();
+    for row in &COMMAND_ARGUMENT_FORMS {
+        rows.push((
+            registry_id(schema, COMMAND_ARGUMENT_TYPE, row.name)?,
+            row.form,
+        ));
+    }
+    rows.sort_unstable();
+    let mut out = format!(
+        "pub const COMMAND_ARGUMENTS_{COMMAND_ARGUMENT_TABLE}: ArgumentTable = ArgumentTable::new(\n{count},\n&[\n"
+    );
+    for (id, form) in rows {
+        writeln!(
+            out,
+            "ArgumentRow {{ id: {id}, form: ArgumentForm::{form} }},"
+        )
+        .map_err(invalid)?;
+    }
+    out.push_str("],\n);\n");
     Ok(out)
 }
 
@@ -1790,6 +1945,14 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
         Output {
             path: REGISTRY_IDS.to_owned(),
             bytes: rustfmt(&registry_ids(&schemas)?)?,
+        },
+        Output {
+            path: format!("{LAYOUT_CRATE}/generated/particles.rs"),
+            bytes: rustfmt(&particle_tables(&schemas)?)?,
+        },
+        Output {
+            path: format!("{LAYOUT_CRATE}/generated/command_arguments.rs"),
+            bytes: rustfmt(&command_arguments(&schemas)?)?,
         },
         Output {
             path: ENDPOINT_RELEASES.to_owned(),

@@ -33,3 +33,5 @@ impl ParticleTable {
             .map(|form| form.options)
     }
 }
+
+include!("../generated/particles.rs");
