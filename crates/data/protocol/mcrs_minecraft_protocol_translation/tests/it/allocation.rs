@@ -121,9 +121,10 @@ fn plain(targets: Targets) -> Vec<(&'static str, Vec<u8>, i32)> {
     ]
 }
 
-#[test]
-fn a_warm_chain_translates_without_allocating() {
-    let hops = [
+type Case = (&'static str, Vec<u8>, i32);
+
+fn newer_hops() -> [(Hop, Vec<Case>); 2] {
+    [
         (
             Hop::V777,
             vec![
@@ -188,6 +189,11 @@ fn a_warm_chain_translates_without_allocating() {
                 ),
             ],
         ),
+    ]
+}
+
+fn older_hops() -> [(Hop, Vec<Case>); 4] {
+    [
         (
             Hop::V775,
             [
@@ -254,7 +260,12 @@ fn a_warm_chain_translates_without_allocating() {
             ]
             .concat(),
         ),
-    ];
+    ]
+}
+
+#[test]
+fn a_warm_chain_translates_without_allocating() {
+    let hops = newer_hops().into_iter().chain(older_hops());
     for (hop, cases) in hops {
         let session = hop.session(Settings::default()).unwrap();
         let mut pipeline = Pipeline::play(hop.route(), session);

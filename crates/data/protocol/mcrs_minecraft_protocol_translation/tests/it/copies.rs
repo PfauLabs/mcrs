@@ -120,23 +120,21 @@ impl Copies {
     }
 
     fn sent_key(&self, protocol: i32, registry: &str, key: &str) -> i32 {
-        let data = protocol_ids(protocol).registry_data;
+        let data = protocol_ids(protocol).unwrap().registry_data;
         self.received
             .iter()
             .filter(|(id, _)| *id == data)
             .filter_map(|(_, body)| {
                 let packet = registry_data(body);
-                (packet.registry.to_string() == registry).then(|| {
-                    packet
-                        .entries
-                        .iter()
-                        .position(|entry| entry.id.to_string() == key)
-                })
+                (packet.registry == registry)
+                    .then(|| packet.entries.iter().position(|entry| entry.id == key))
             })
-            .last()
+            .next_back()
             .flatten()
-            .map(|at| i32::try_from(at).unwrap())
-            .unwrap_or_else(|| panic!("the client got no {key} in {registry}"))
+            .map_or_else(
+                || panic!("the client got no {key} in {registry}"),
+                |at| i32::try_from(at).unwrap(),
+            )
     }
 }
 
@@ -144,19 +142,14 @@ struct ProtocolIds {
     registry_data: i32,
 }
 
-fn protocol_ids(protocol: i32) -> ProtocolIds {
-    match protocol {
-        PROTOCOL_26_1 => ProtocolIds {
-            registry_data: clientbound_v775::configuration_clientbound::REGISTRY_DATA,
-        },
-        PROTOCOL_1_21_11 => ProtocolIds {
-            registry_data: clientbound_v774::configuration_clientbound::REGISTRY_DATA,
-        },
-        PROTOCOL_1_21_9 => ProtocolIds {
-            registry_data: clientbound_v773::configuration_clientbound::REGISTRY_DATA,
-        },
-        _ => unreachable!("no route under test for {protocol}"),
-    }
+fn protocol_ids(protocol: i32) -> Option<ProtocolIds> {
+    let registry_data = match protocol {
+        PROTOCOL_26_1 => clientbound_v775::configuration_clientbound::REGISTRY_DATA,
+        PROTOCOL_1_21_11 => clientbound_v774::configuration_clientbound::REGISTRY_DATA,
+        PROTOCOL_1_21_9 => clientbound_v773::configuration_clientbound::REGISTRY_DATA,
+        _ => return None,
+    };
+    Some(ProtocolIds { registry_data })
 }
 
 fn owned(packet: &[u8]) -> Packet {
@@ -333,7 +326,7 @@ fn reversed_world_clocks(record: &[u8]) -> Vec<u8> {
         return record.to_vec();
     }
     let mut data = registry_data(body);
-    if data.registry.to_string() != "minecraft:world_clock" {
+    if data.registry != "minecraft:world_clock" {
         return record.to_vec();
     }
     data.entries.reverse();
