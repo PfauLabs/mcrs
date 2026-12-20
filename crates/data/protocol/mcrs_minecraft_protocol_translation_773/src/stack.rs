@@ -23,9 +23,7 @@ use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_serverbound as older_serverbound;
-use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
 use mcrs_minecraft_protocol_translation_stack::slot_display_774;
@@ -33,10 +31,9 @@ use mcrs_minecraft_protocol_translation_stack::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
 };
-use mcrs_minecraft_protocol_translation_stack::{
-    ItemPacketIds, ItemPackets, creative_slot, item_packet,
-};
+use mcrs_minecraft_protocol_translation_stack::{creative_slot, item_packet};
 
+use crate::data::ITEM_PACKETS;
 use crate::data::REMOVED_DEFAULTS;
 use crate::saved::{self, Hop};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as older;
@@ -58,32 +55,7 @@ pub static RULES_773: StackRules = StackRules {
     tags: TagForm::Name,
     advancement: AdvancementPosition::InDisplay,
     text: |e, field| saved::HOVERS.text(e, field),
-    items: ItemPackets {
-        source: ItemPacketIds {
-            set_cursor_item: source::SET_CURSOR_ITEM,
-            set_player_inventory: source::SET_PLAYER_INVENTORY,
-            set_equipment: source::SET_EQUIPMENT,
-            container_set_content: source::CONTAINER_SET_CONTENT,
-            container_set_slot: source::CONTAINER_SET_SLOT,
-            merchant_offers: source::MERCHANT_OFFERS,
-            update_recipes: source::UPDATE_RECIPES,
-            recipe_book_add: source::RECIPE_BOOK_ADD,
-            place_ghost_recipe: source::PLACE_GHOST_RECIPE,
-            update_advancements: source::UPDATE_ADVANCEMENTS,
-        },
-        target: ItemPacketIds {
-            set_cursor_item: target::SET_CURSOR_ITEM,
-            set_player_inventory: target::SET_PLAYER_INVENTORY,
-            set_equipment: target::SET_EQUIPMENT,
-            container_set_content: target::CONTAINER_SET_CONTENT,
-            container_set_slot: target::CONTAINER_SET_SLOT,
-            merchant_offers: target::MERCHANT_OFFERS,
-            update_recipes: target::UPDATE_RECIPES,
-            recipe_book_add: target::RECIPE_BOOK_ADD,
-            place_ghost_recipe: target::PLACE_GHOST_RECIPE,
-            update_advancements: target::UPDATE_ADVANCEMENTS,
-        },
-    },
+    items: ITEM_PACKETS,
 };
 
 pub(crate) fn item_packets(

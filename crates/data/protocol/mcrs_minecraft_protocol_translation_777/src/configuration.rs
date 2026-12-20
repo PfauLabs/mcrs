@@ -11,6 +11,8 @@ use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 use crate::commands;
 
+use crate::data::SOURCE_ONLY_ATTRIBUTES;
+use crate::data::SOURCE_ONLY_COMPONENTS;
 use mcrs_minecraft_protocol_translation_core::HopContext;
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{Domain, Registry};
@@ -25,8 +27,6 @@ use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
 
 const SOURCE_ONLY_SYNCED: [&str; 2] = ["minecraft:block_sound_set", "minecraft:dispense_behavior"];
 
-const SOURCE_ONLY_COMPONENTS: [&str; 1] = ["minecraft:dispense_behavior"];
-
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &crate::data::KEY_SUBSTITUTES,
     item: hover_item,
@@ -38,8 +38,6 @@ pub(crate) static HOVERS: Hovers = Hovers {
 const TYPE: &str = "type";
 
 const PARTICLE_TYPE: &str = "minecraft:particle_type";
-
-const SOURCE_ONLY_ATTRIBUTES: [&str; 1] = ["minecraft:visual/has_sky_occluder"];
 
 const EMPTY_SOUND: &str = "minecraft:intentionally_empty";
 

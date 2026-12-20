@@ -9,6 +9,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     child_mut, direct_sound,
 };
 
+use crate::data::SOURCE_ONLY_ATTRIBUTES;
 use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
@@ -38,11 +39,6 @@ const ID: &str = "id";
 
 const DARKER_MATERIALS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];
 const MIN_USE_DURATION: f32 = 0.05;
-const SOURCE_ONLY_ATTRIBUTES: [&str; 3] = [
-    "minecraft:gameplay/straw_bed_rule",
-    "minecraft:gameplay/natural_mob_spawns",
-    "minecraft:gameplay/creature_world_gen_spawn_probability",
-];
 
 struct PoplarLeaves {
     key: &'static str,

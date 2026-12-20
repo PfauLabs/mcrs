@@ -1,16 +1,11 @@
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 
 use crate::body::same_key;
+use crate::data::SOURCE_ONLY_COMPONENTS;
+use crate::data::SOURCE_ONLY_TYPES;
 
 const EFFECTS: &str = "effects";
 const TYPE: &str = "type";
-const SOURCE_ONLY_COMPONENTS: [&str; 1] = ["minecraft:post_piercing_attack"];
-const SOURCE_ONLY_TYPES: [&str; 4] = [
-    "minecraft:apply_impulse",
-    "minecraft:apply_exhaustion",
-    "minecraft:exponent",
-    "minecraft:exponential",
-];
 
 pub(crate) fn down(body: &mut NbtTag) -> u64 {
     let Some(NbtTag::Compound(effects)) = (match body {

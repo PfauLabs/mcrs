@@ -1510,6 +1510,7 @@ struct DefaultRules {
 
 const DEFAULT_MASK_BITS: usize = 128;
 const STACK_CRATE: &str = "mcrs_minecraft_protocol_translation_stack";
+const IDS_PATH: &str = "mcrs_minecraft_protocol_translation_core::ids";
 
 type ItemDefaults = BTreeMap<String, BTreeMap<String, serde_json::Value>>;
 
@@ -1755,6 +1756,133 @@ fn removed_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Resul
     ))
 }
 
+const ITEM_PACKET_FIELDS: [&str; 10] = [
+    "set_cursor_item",
+    "set_player_inventory",
+    "set_equipment",
+    "container_set_content",
+    "container_set_slot",
+    "merchant_offers",
+    "update_recipes",
+    "recipe_book_add",
+    "place_ghost_recipe",
+    "update_advancements",
+];
+
+fn item_packet_ids(schema: &Schema, alias: &str) -> Result<String> {
+    let table = "packets:play/clientbound";
+    let names = registry_keys(schema, table)?;
+    let mut out = String::from("ItemPacketIds {\n");
+    for field in ITEM_PACKET_FIELDS {
+        let key = format!("minecraft:{field}");
+        if !names.iter().any(|name| *name == key) {
+            return Err(invalid(format!(
+                "{key}: not in {table} of {}",
+                schema.protocol
+            )));
+        }
+        writeln!(out, "{field}: {alias}::{},", field.to_uppercase()).map_err(invalid)?;
+    }
+    out.push('}');
+    Ok(out)
+}
+
+fn item_packets(older: &Schema, newer: &Schema) -> Result<String> {
+    Ok(format!(
+        "use {STACK_CRATE}::{{ItemPacketIds, ItemPackets}};\n\
+         use {IDS_PATH}::v{}::play_clientbound as source_play;\n\
+         use {IDS_PATH}::v{}::play_clientbound as target_play;\n\
+         pub(crate) const ITEM_PACKETS: ItemPackets = ItemPackets {{\n\
+         source: {},\n\
+         target: {},\n\
+         }};\n",
+        newer.protocol,
+        older.protocol,
+        item_packet_ids(newer, "source_play")?,
+        item_packet_ids(older, "target_play")?,
+    ))
+}
+
+struct SourceOnlyList {
+    hop: i32,
+    name: &'static str,
+    registries: &'static [&'static str],
+}
+
+const SOURCE_ONLY_LISTS: [SourceOnlyList; 7] = [
+    SourceOnlyList {
+        hop: 773,
+        name: "SOURCE_ONLY_COMPONENTS",
+        registries: &["minecraft:enchantment_effect_component_type"],
+    },
+    SourceOnlyList {
+        hop: 773,
+        name: "SOURCE_ONLY_TYPES",
+        registries: &[
+            "minecraft:enchantment_entity_effect_type",
+            "minecraft:enchantment_location_based_effect_type",
+            "minecraft:enchantment_level_based_value_type",
+            "minecraft:enchantment_value_effect_type",
+        ],
+    },
+    SourceOnlyList {
+        hop: 774,
+        name: "SOURCE_ONLY_ATTRIBUTES",
+        registries: &["minecraft:environment_attribute"],
+    },
+    SourceOnlyList {
+        hop: 774,
+        name: "SOURCE_ONLY_TEST_ENVIRONMENTS",
+        registries: &["minecraft:test_environment_definition_type"],
+    },
+    SourceOnlyList {
+        hop: 776,
+        name: "SOURCE_ONLY_ATTRIBUTES",
+        registries: &["minecraft:environment_attribute"],
+    },
+    SourceOnlyList {
+        hop: 777,
+        name: "SOURCE_ONLY_COMPONENTS",
+        registries: &[DATA_COMPONENT_TYPE],
+    },
+    SourceOnlyList {
+        hop: 777,
+        name: "SOURCE_ONLY_ATTRIBUTES",
+        registries: &["minecraft:environment_attribute"],
+    },
+];
+
+fn source_only_lists(older: &Schema, newer: &Schema) -> Result<String> {
+    let mut out = String::new();
+    for list in SOURCE_ONLY_LISTS
+        .iter()
+        .filter(|list| list.hop == older.protocol)
+    {
+        let mut keys = BTreeSet::new();
+        for registry in list.registries {
+            let known: BTreeSet<&String> = older
+                .domains
+                .get(*registry)
+                .map(|keys| keys.iter().collect())
+                .unwrap_or_default();
+            keys.extend(
+                registry_keys(newer, registry)?
+                    .iter()
+                    .filter(|key| !known.contains(key)),
+            );
+        }
+        let keys: Vec<&String> = keys.into_iter().collect();
+        writeln!(
+            out,
+            "pub(crate) const {}: [&str; {}] = {keys:?};",
+            list.name,
+            keys.len()
+        )
+        .map_err(invalid)?;
+    }
+    Ok(out)
+}
+
 fn hop_tables(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
     let mut source = format!(
         "pub(crate) const HOP_COMPLETE: bool = {};\n",
@@ -1773,6 +1901,8 @@ fn hop_tables(translation: &Path, older: &Schema, newer: &Schema) -> Result<Stri
     if REMOVED_DEFAULT_HOPS.contains(&older.protocol) {
         source.push_str(&removed_defaults(translation, older, newer)?);
     }
+    source.push_str(&item_packets(older, newer)?);
+    source.push_str(&source_only_lists(older, newer)?);
     Ok(source)
 }
 

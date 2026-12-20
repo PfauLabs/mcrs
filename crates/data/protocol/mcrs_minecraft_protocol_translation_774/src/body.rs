@@ -10,6 +10,8 @@ use mcrs_minecraft_protocol_translation_rules::{
     child_mut, direct_sound,
 };
 
+use crate::data::SOURCE_ONLY_ATTRIBUTES;
+use crate::data::SOURCE_ONLY_TEST_ENVIRONMENTS;
 use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v774 as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775 as newer;
@@ -30,15 +32,8 @@ const STEP_SOUND: &str = "step_sound";
 
 const ASSET_ID: &str = "asset_id";
 const ATTRIBUTES: &str = "attributes";
-const SOURCE_ONLY_ATTRIBUTES: [&str; 3] = [
-    "minecraft:visual/block_light_tint",
-    "minecraft:visual/night_vision_color",
-    "minecraft:visual/ambient_light_color",
-];
 
 const TYPE: &str = "type";
-const SOURCE_ONLY_TEST_ENVIRONMENTS: [&str; 2] =
-    ["minecraft:clock_time", "minecraft:timeline_attributes"];
 const ALL_OF: &str = "minecraft:all_of";
 const DEFINITIONS: &str = "definitions";
 
