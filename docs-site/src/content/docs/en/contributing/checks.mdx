@@ -24,6 +24,7 @@ sources:
   - crates/app/mcrs_minecraft_client/Cargo.toml
   - .cargo/config.toml
   - scripts/rustc-wrapper
+  - kiln.toml
   - docs/ecs-lint.md
   - lints/src/mcrs_lint_driver.rs
   - lints/src/ecs_lint.rs
@@ -80,7 +81,7 @@ Each trigger runs a fixed set of checks. Run `scripts/hooks/run-checks` with no 
 
 ## ECS lint driver
 
-The Cargo workspace wrapper in `.cargo/config.toml` uses the built ECS lint driver for workspace crates during `cargo check`, builds and tests. If the driver is absent, or its toolchain differs, it falls back to rustc. Clippy uses its own wrapper, so `ecs-lint` runs a separate check.
+With kiln as `RUSTC_WRAPPER`, `kiln.toml` makes kiln run the built ECS lint driver for workspace crates during `cargo check`, builds and tests, and cache the result across worktrees. Without kiln, a plain `cargo check` compiles without the lints, and `cargo xtask lint` sets the driver itself. Clippy uses its own wrapper, so `ecs-lint` runs a separate check.
 
 The driver checks system access, run conditions, blocking calls and allocation paths. It follows calls into dependencies with lint facts, but does not yet follow calls into crates without Bevy, where the kernels live.[^1183] An `alloc_in_tick` expectation must state its site count with `mcrs::alloc_sites(N)`; a changed count fails. Tracked local collections that grow and macro allocation sites count too. Project run conditions that fire on events or pending work use `mcrs::event_condition`. Setup, rule definitions and limits are in [the ECS lint guide](https://github.com/PfauLabs/mcrs/blob/main/docs/ecs-lint.md).
 

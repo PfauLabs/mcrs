@@ -384,6 +384,16 @@ pub fn build_lint_driver(root: &Path) -> Outcome {
     Ok(String::new())
 }
 
+fn kiln_runs_driver(root: &Path) -> bool {
+    root.join("kiln.toml").is_file()
+        && ["RUSTC_WRAPPER", "CARGO_BUILD_RUSTC_WRAPPER"]
+            .iter()
+            .any(|name| {
+                std::env::var_os(name)
+                    .is_some_and(|wrapper| Path::new(&wrapper).file_stem() == Some("kiln".as_ref()))
+            })
+}
+
 fn verdict(passed: bool, condition: &str, fix: &str) -> Outcome {
     if passed {
         Ok(String::new())
@@ -929,10 +939,12 @@ impl Context {
                     "build.warnings=\"deny\"",
                 ],
                 |command| {
-                    command.env(
-                        "RUSTC_WORKSPACE_WRAPPER",
-                        lints.join("target/release/mcrs-lint-driver"),
-                    );
+                    if !kiln_runs_driver(&self.root) {
+                        command.env(
+                            "RUSTC_WORKSPACE_WRAPPER",
+                            lints.join("target/release/mcrs-lint-driver"),
+                        );
+                    }
                 },
             )?,
             "the ECS lints or rustc reported diagnostics",
