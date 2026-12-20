@@ -11,8 +11,6 @@ use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
-use mcrs_minecraft_engine_damage::HitTarget;
-use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::type_max_health;
 use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange};
 use mcrs_minecraft_engine_entity_motion::Body;
@@ -36,7 +34,7 @@ use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_key::{EntityId, EntityUuid, WriterKey};
+use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MoveInput;
@@ -349,21 +347,7 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
     );
 
     let tick = scene.tick;
-    let world = scene.app.world_mut();
-    let key = *world.get::<EntityUuid>(first).expect("a key");
-    let body = *world.get::<Body>(first).expect("a body").state();
-    let target = HitTarget {
-        entity: first,
-        key,
-        position: body.position,
-    };
-    world.resource_mut::<PendingHits>().push(
-        target,
-        WriterKey::Command { sequence: 0 },
-        tick,
-        Hit::new(100.0, DamageSource::of(0)),
-        None,
-    );
+    scene.hit(first, tick, Hit::new(100.0, DamageSource::of(0)));
     scene.step();
     let outcome = (scene.app.world().resource::<Messages<Damaged>>())
         .iter_current_update_messages()

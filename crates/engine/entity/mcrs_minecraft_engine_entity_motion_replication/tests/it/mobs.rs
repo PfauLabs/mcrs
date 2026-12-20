@@ -12,10 +12,7 @@ use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::Dying;
-use mcrs_minecraft_engine_damage::HitTarget;
-use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange};
-use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
@@ -41,7 +38,6 @@ use mcrs_minecraft_entity_attribute::InstanceModifier;
 use mcrs_minecraft_entity_attribute::ModifierKind;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
@@ -174,21 +170,7 @@ fn ticks(scene: &mut TestScene, count: usize) -> Vec<Seen> {
 
 fn hurt(scene: &mut TestScene, pig: Entity, amount: f32) {
     let tick = scene.tick;
-    let world = scene.app.world_mut();
-    let key = *world.get::<EntityUuid>(pig).expect("a key");
-    let body = *world.get::<Body>(pig).expect("a body").state();
-    let target = HitTarget {
-        entity: pig,
-        key,
-        position: body.position,
-    };
-    world.resource_mut::<PendingHits>().push(
-        target,
-        WriterKey::Command { sequence: 0 },
-        tick,
-        Hit::new(amount, DamageSource::of(7)),
-        None,
-    );
+    scene.hit(pig, tick, Hit::new(amount, DamageSource::of(7)));
 }
 
 fn outcome(scene: &TestScene, pig: Entity) -> Option<HitOutcome> {
@@ -227,9 +209,7 @@ fn a_pig_that_starts_to_fall_in_the_tick_of_its_spawn_is_announced_with_the_stat
     let pig = (scene.app.world().resource::<MobIndex>())
         .get(EntityUuid::from_u128(PIG))
         .expect("the pig is indexed");
-    let body = *(scene.app.world().get::<Body>(pig))
-        .expect("the pig has a body")
-        .state();
+    let body = scene.body(pig).expect("the pig has a body");
     assert!(
         body.velocity.y < 0.0,
         "the pig starts to fall in its spawn tick"

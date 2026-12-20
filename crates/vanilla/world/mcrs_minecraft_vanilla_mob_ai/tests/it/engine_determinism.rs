@@ -9,9 +9,7 @@ use glam::DVec3;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::InitialHealth;
-use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_damage::type_max_health;
 use mcrs_minecraft_engine_entity::{Player, Transform};
@@ -30,6 +28,7 @@ use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
+use mcrs_minecraft_engine_physics_fixtures::body_of;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity::EntityTypeData;
@@ -37,7 +36,6 @@ use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
@@ -209,22 +207,9 @@ impl Run {
     }
 
     fn strike(&mut self, at: u64) {
-        let world = self.scene.app.world_mut();
         for &entity in &self.struck {
-            let key = *world.get::<EntityUuid>(entity).expect("a key");
-            let body = *world.get::<Body>(entity).expect("a body").state();
-            let target = HitTarget {
-                entity,
-                key,
-                position: body.position,
-            };
-            world.resource_mut::<PendingHits>().push(
-                target,
-                WriterKey::Command { sequence: 0 },
-                at,
-                Hit::new(1.0, DamageSource::of(CACTUS)),
-                None,
-            );
+            self.scene
+                .hit(entity, at, Hit::new(1.0, DamageSource::of(CACTUS)));
         }
     }
 
@@ -533,9 +518,7 @@ impl Run {
                 panicking: world
                     .get::<MobAiState<Watched>>(pig)
                     .is_some_and(|ai| ai.0.goals.selector().is_running(0)),
-                position: world
-                    .get::<Body>(pig)
-                    .map_or(DVec3::ZERO, |body| body.state().position),
+                position: body_of(world, pig).map_or(DVec3::ZERO, |body| body.position),
             })
             .collect()
     }

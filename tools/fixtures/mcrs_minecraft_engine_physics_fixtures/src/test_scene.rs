@@ -15,15 +15,16 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_damage::{Dying, InitialHealth, spawn_health, type_max_health};
+use mcrs_minecraft_engine_damage::{
+    Dying, HitTarget, InitialHealth, PendingHits, spawn_health, type_max_health,
+};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::{
-    Body, BodyStart, Gait, Orientation, Rest, spawn_server_body,
-};
+use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, Gait, Orientation, spawn_server_body};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob_ai::AiDriver;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
@@ -33,7 +34,7 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_random::WorldSeed;
 
-use crate::moving_body::body_of;
+use crate::moving_body::{body_of, rest_of};
 use crate::still_ai::still_ai;
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
@@ -45,7 +46,7 @@ use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_attribute::InstanceModifier;
 use mcrs_minecraft_entity_attribute::ModifierKind;
-use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
+use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey, WriterKey};
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::BodyState;
@@ -299,10 +300,27 @@ impl TestScene {
 
     #[must_use]
     pub fn rest(&self, entity: Entity) -> Option<RestState> {
-        self.app
-            .world()
-            .get::<Rest>(entity)
-            .map(|rest| *rest.state())
+        rest_of(self.app.world(), entity)
+    }
+
+    pub fn hit(&mut self, entity: Entity, tick: u64, hit: Hit) {
+        let world = self.app.world_mut();
+        let (Some(&key), Some(body)) = (world.get::<EntityUuid>(entity), body_of(world, entity))
+        else {
+            return;
+        };
+        let target = HitTarget {
+            entity,
+            key,
+            position: body.position,
+        };
+        world.resource_mut::<PendingHits>().push(
+            target,
+            WriterKey::Command { sequence: 0 },
+            tick,
+            hit,
+            None,
+        );
     }
 
     pub fn bodies(&mut self) -> Vec<(Entity, EntityUuid, BodyState)> {
