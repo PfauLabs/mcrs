@@ -33,10 +33,6 @@ impl Plugin for ClientPlayerPlugin {
             .add_observer(respawn_screen::on_game_event)
             .add_observer(local_motion::on_login)
             .add_observer(local_motion::on_respawn)
-            .add_observer(local_motion::on_set_entity_data)
-            .add_systems(
-                FixedLast,
-                health_packets::count_damage_cooldown.run_if(health_packets::has_damage_cooldown),
-            );
+            .add_observer(local_motion::on_set_entity_data);
     }
 }

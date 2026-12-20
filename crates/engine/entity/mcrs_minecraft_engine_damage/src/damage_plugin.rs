@@ -1,4 +1,5 @@
 use bevy_app::App;
+use bevy_app::FixedLast;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_app::Update;
@@ -21,7 +22,10 @@ use crate::RespawnRequest;
 use crate::apply_hits::ApplyOrder;
 use crate::apply_hits::{apply_command_hits, apply_hits};
 use crate::bake_damage_types::bake_damage_types;
-use crate::count_timers::{count_player_timers, count_timers, has_other_timers, has_player_timers};
+use crate::count_timers::{
+    count_player_timers, count_received_cooldowns, count_timers, has_other_timers,
+    has_player_timers, has_received_cooldowns,
+};
 use crate::health::TimerWork;
 use crate::health_request::{apply_health_requests, has_health_requests};
 use crate::pending_hits::{CommandHits, has_command_hits, has_pending_hits};
@@ -31,12 +35,17 @@ pub struct HealthRequestPlugin;
 
 impl Plugin for HealthRequestPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<TimerWork>();
         app.add_message::<HealthRequest>();
         app.add_systems(
             Update,
             apply_health_requests
                 .run_if(has_health_requests)
                 .in_set(DamageSet::FrameRequests),
+        );
+        app.add_systems(
+            FixedLast,
+            count_received_cooldowns.run_if(has_received_cooldowns),
         );
     }
 }

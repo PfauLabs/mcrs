@@ -168,14 +168,7 @@ pub fn build_gui_atlas(
     for request in requests.iter() {
         match request {
             StitchRequest::Sprite(location) => {
-                let name = location.path();
-                load_image(
-                    pack,
-                    name,
-                    &texture_path(name),
-                    Ok(Scaling::Stretch),
-                    &mut images,
-                );
+                load_requested_sprite(pack, location.path(), &mut images);
             }
             StitchRequest::Background {
                 texture,
@@ -354,16 +347,37 @@ pub(crate) fn load_image(
             return None;
         }
     };
-    match RgbaImage::decode_png(bytes) {
-        Ok(image) => {
-            images.push((Packed::Named(name), image.rgba, image.width, image.height));
-            Some(scaling)
-        }
-        Err(error) => {
-            error!("GUI image minecraft:{name}: cannot decode {path}: {error}");
-            None
-        }
+    let image = decode_image(name, path, bytes)?;
+    images.push((Packed::Named(name), image.rgba, image.width, image.height));
+    Some(scaling)
+}
+
+fn load_requested_sprite(
+    pack: &PackFiles,
+    name: &'static str,
+    images: &mut Vec<(Packed, Vec<u8>, u32, u32)>,
+) {
+    let path = texture_path(name);
+    let Some(image) = pack
+        .get(&path)
+        .and_then(|bytes| decode_image(name, &path, bytes))
+    else {
+        return;
+    };
+    if image.width > ATLAS_WIDTH || image.height > ATLAS_WIDTH {
+        error!(
+            "GUI image minecraft:{name}: {}x{} exceeds the requested sprite limit of {ATLAS_WIDTH}x{ATLAS_WIDTH}",
+            image.width, image.height
+        );
+        return;
     }
+    images.push((Packed::Named(name), image.rgba, image.width, image.height));
+}
+
+fn decode_image(name: &str, path: &str, bytes: &[u8]) -> Option<RgbaImage> {
+    RgbaImage::decode_png(bytes)
+        .inspect_err(|error| error!("GUI image minecraft:{name}: cannot decode {path}: {error}"))
+        .ok()
 }
 
 pub(crate) fn crop(pixels: &[u8], stride: u32, width: u32, height: u32) -> Vec<u8> {
@@ -385,7 +399,69 @@ mod tests {
     use super::*;
     use crate::inflate_zip;
     use mcrs_minecraft_font::FontOptions;
+    use mcrs_minecraft_resource::ResourceLocation;
     use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+    use mcrs_minecraft_resource_set::vanilla_source::resource_files;
+
+    const GUI_FOLDERS: [&str; 4] = [
+        "minecraft/font/",
+        "minecraft/textures/font/",
+        "minecraft/textures/gui/",
+        "minecraft/textures/misc/",
+    ];
+
+    fn gui_files() -> impl Iterator<Item = (String, Vec<u8>)> {
+        resource_files()
+            .iter()
+            .filter(|(path, _)| GUI_FOLDERS.iter().any(|folder| path.starts_with(folder)))
+            .cloned()
+    }
+
+    fn png_width(bytes: &[u8]) -> Option<u32> {
+        Some(u32::from_be_bytes(bytes.get(16..20)?.try_into().ok()?))
+    }
+
+    #[test]
+    fn a_requested_sprite_wider_than_the_atlas_is_dropped_and_the_core_atlas_is_kept() {
+        let font = Font::load(
+            ResourceSet::corpus().unwrap().files(),
+            FontOptions::default(),
+            inflate_zip,
+        )
+        .unwrap()
+        .font;
+        let (_, wide) = gui_files()
+            .find(|(path, bytes)| {
+                path.ends_with(".png") && png_width(bytes).is_some_and(|width| width > ATLAS_WIDTH)
+            })
+            .unwrap();
+        let pack = ResourceSet::from_files(gui_files().chain([(
+            "minecraft/textures/gui/sprites/oversized.png".to_owned(),
+            wide,
+        )]))
+        .unwrap();
+        let requests = |paths: &[&'static str]| {
+            let mut requests = StitchRequests::default();
+            requests.extend(paths.iter().map(|&path| {
+                StitchRequest::Sprite(ResourceLocation::new("minecraft", path).unwrap())
+            }));
+            requests
+        };
+        let GuiAtlasParts { layout: core, .. } =
+            build_gui_atlas(pack.files(), &font, &requests(&["hud/heart/full"])).unwrap();
+        let GuiAtlasParts { layout: atlas, .. } = build_gui_atlas(
+            pack.files(),
+            &font,
+            &requests(&["oversized", "hud/heart/full"]),
+        )
+        .unwrap();
+        assert_eq!(atlas.find_region("oversized"), None);
+        assert!(atlas.find_region("hud/heart/full").is_some());
+        assert_eq!((atlas.width, atlas.height), (core.width, core.height));
+        for id in GuiSpriteId::ALL {
+            assert_ne!(atlas.sprite(id), atlas.missing, "{}", id.name());
+        }
+    }
 
     #[test]
     fn every_sprite_id_is_stitched_and_a_sprite_the_pack_lacks_is_the_missing_sprite() {
@@ -408,18 +484,8 @@ mod tests {
         for id in GuiTextureId::ALL {
             assert!(atlas.regions.contains_key(id.name()), "{}", id.name());
         }
-        let gui = [
-            "minecraft/font/",
-            "minecraft/textures/font/",
-            "minecraft/textures/gui/",
-            "minecraft/textures/misc/",
-        ];
         let without_button = ResourceSet::from_files(
-            mcrs_minecraft_resource_set::vanilla_source::resource_files()
-                .iter()
-                .filter(|(path, _)| gui.iter().any(|folder| path.starts_with(folder)))
-                .filter(|(path, _)| !path.contains("sprites/widget/button.png"))
-                .cloned(),
+            gui_files().filter(|(path, _)| !path.contains("sprites/widget/button.png")),
         )
         .unwrap();
         let GuiAtlasParts { layout: atlas, .. } =

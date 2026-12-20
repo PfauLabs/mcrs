@@ -2,10 +2,12 @@ use bevy::app::FixedLast;
 use bevy::math::DVec3;
 use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_engine_damage::{Dying, Health, HurtTimers};
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundDamageEvent, ClientboundRespawn, ClientboundSetEntityData, ClientboundSetHealth,
+    ClientboundDamageEvent, ClientboundLogin, ClientboundRespawn, ClientboundSetEntityData,
+    ClientboundSetHealth,
 };
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 use mcrs_minecraft_protocol_field::entity_data_index::{HEALTH, PLAYER_ABSORPTION};
@@ -215,6 +217,7 @@ fn chh_src_001_003_and_chh_blk_001_the_packets_write_health_absorption_and_hurt_
 enum Renewal {
     Respawn(u8),
     Login,
+    UndecodableLogin,
 }
 
 #[test]
@@ -229,9 +232,10 @@ fn a_login_or_a_respawn_resets_the_health_and_the_food_unless_it_keeps_the_entit
             Renewal::Respawn(
                 ClientboundRespawn::KEEP_ATTRIBUTE_MODIFIERS | ClientboundRespawn::KEEP_ENTITY_DATA,
             ),
-            (6.0, 4.0, 3, 0),
+            (6.0, 4.0, 20, 0),
         ),
         (Renewal::Login, (20.0, 0.0, 20, 0)),
+        (Renewal::UndecodableLogin, (6.0, 4.0, 3, 20)),
     ] {
         let mut session = session(DVec3::ZERO);
         receive(&mut session, set_health(20.0, 20, 5.0));
@@ -256,6 +260,17 @@ fn a_login_or_a_respawn_resets_the_health_and_the_food_unless_it_keeps_the_entit
                 },
             ),
             Renewal::Login => receive(&mut session, login(GameMode::Survival).unwrap()),
+            Renewal::UndecodableLogin => {
+                let connection = session.connection;
+                session
+                    .app
+                    .world_mut()
+                    .trigger(Received::<ClientboundLogin>::new(
+                        connection,
+                        vec![0xff].into(),
+                    ));
+                session.app.update();
+            }
         }
         let food = session
             .app

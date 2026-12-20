@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use mcrs_minecraft_engine_damage::{HealthRequest, HurtTimers};
+use mcrs_minecraft_engine_damage::HealthRequest;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundLogin, ClientboundRespawn, ClientboundSetEntityData,
@@ -118,7 +118,7 @@ pub(crate) fn on_damage_event(
     }
 }
 
-fn renew_player(
+fn new_local_player(
     entity: Entity,
     mut food_level: Mut<FoodLevel>,
     mut packets: Mut<HealthPackets>,
@@ -130,12 +130,15 @@ fn renew_player(
 }
 
 pub(crate) fn on_login(
-    _event: On<Received<ClientboundLogin>>,
+    event: On<Received<ClientboundLogin>>,
     mut player: Query<(Entity, &mut FoodLevel, &mut HealthPackets), With<Player>>,
     mut requests: MessageWriter<HealthRequest>,
 ) {
+    let Some(_packet) = event.packet() else {
+        return;
+    };
     if let Ok((entity, food_level, packets)) = player.single_mut() {
-        renew_player(entity, food_level, packets, &mut requests);
+        new_local_player(entity, food_level, packets, &mut requests);
     }
 }
 
@@ -147,27 +150,14 @@ pub(crate) fn on_respawn(
     let Some(packet) = event.packet() else {
         return;
     };
-    let Ok((entity, food_level, mut packets)) = player.single_mut() else {
+    let Ok((entity, mut food_level, mut packets)) = player.single_mut() else {
         return;
     };
     if packet.data_to_keep & ClientboundRespawn::KEEP_ENTITY_DATA == 0 {
-        renew_player(entity, food_level, packets, &mut requests);
+        new_local_player(entity, food_level, packets, &mut requests);
     } else {
         packets.set_if_neq(HealthPackets::Awaited);
+        food_level.set_if_neq(NEW_PLAYER_FOOD);
         requests.write(HealthRequest::set_damage_cooldown(entity, 0));
-    }
-}
-
-pub(crate) fn has_damage_cooldown(players: Query<&HurtTimers, With<Player>>) -> bool {
-    players
-        .iter()
-        .any(|timers| timers.state().damage_cooldown > 0)
-}
-
-pub(crate) fn count_damage_cooldown(mut players: Query<&mut HurtTimers, With<Player>>) {
-    for mut timers in &mut players {
-        if timers.state().damage_cooldown > 0 {
-            timers.decrease_damage_cooldown();
-        }
     }
 }
