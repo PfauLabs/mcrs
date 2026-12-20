@@ -443,7 +443,8 @@ does this. Kind: client agreement. Confidence: medium.
 | `minecraft:visual/cloud_height` | 192.33 |
 
 - **Form of the bed rule:** the value of `minecraft:gameplay/bed_rule` is a compound with these
-  fields. The down hop reads only `explodes`.
+  fields. The down hop reads an entry by TR773-CFG-009, and it uses only `explodes`. Thus an entry
+  with no `can_sleep` is an untranslatable value.
 
 | Field | Value | When absent |
 |-------|-------|-------------|
@@ -793,29 +794,33 @@ Confidence: medium.
   TR773-CFG-005, item "Colours", clamps it, as ENVA-TYPE-003 states. This clamp adds to no counter.
 - **Zero:** a Float zero in the 773 body is +0, as ENVA-MAP-002, write item 2, states.
 - **Entry that does not read:** an entry of an attribute of this rule can fail the read of
-  ENVA-MAP-002. Examples are an `alpha` of a float `alpha_blend` outside `[0, 1]`, a `factor` of
-  `blend_to_gray` outside `[0, 1]`, an `override` value of `minecraft:audio/music_volume` outside
-  `[0, 1]`, and a modifier that ENVA-MOD-001 does not allow for the type. Such an entry is an
-  untranslatable value (TR773-GEN-004). The down hop does not clamp it and does not skip it.
+  ENVA-MAP-002. Such an entry is an untranslatable value (TR773-GEN-004). The down hop does not
+  clamp it and does not skip it. Examples:
+  - an `alpha` of a float `alpha_blend`, or a `factor` of `blend_to_gray`, outside `[0, 1]`;
+  - an `override` value of `minecraft:audio/music_volume` outside `[0, 1]`;
+  - a modifier that ENVA-MOD-001 does not allow for the type;
+  - a `default` music of `minecraft:audio/background_music` with no `sound`.
 - **Other attributes:** the down hop does not read an entry of another attribute. It removes it
   and counts it by TR773-CFG-004 and TR773-CFG-005. An attribute id that the hop does not know is
   such an attribute.
-- **Equality:** the value after step 4 is equal to the value of ENVA-LAYER-001 with these inputs:
+- **Equality:** when each entry of the bodies reads by ENVA-MAP-002, the value after step 4 is
+  equal to the value of ENVA-LAYER-001 with these inputs:
   - the attribute maps of the 774 bodies of the session, that is the view of a client of 774;
   - no layer 3, 4 or 5 of ENVA-LAYER-001;
   - for a biome, the biome layer of ENVA-LAYER-003, item 2, in a level of the dimension type of
     the biome;
   - for a dimension type, the dimension value of ENVA-LAYER-002.
-- **Equality with the server:** this value is also the value of the server for the same inputs,
-  when each colour in the files of the server is a hex string or an integer. A colour in the list
+- **Equality with the server:** this value is also the value of the server for the same inputs.
+  A condition applies: each colour in the files of the server is a hex string or an integer. A
+  colour in the list
   form can be off the grid of 1/255. The server writes such a colour in the body as a hex string
   (ENVA-MAP-002, write item 4), so the down hop reads a near colour. In each comparison of this
   item, −0 is equal to +0.
 
 Provenance: `design` for the steps, the policy of an entry that does not read, and the equality.
 Reason: the client of 773 shows the value that a client of 774 computes from the same bodies with no
-timeline and no weather. A client of 774 also stops at an entry that does not read (ENVA-MAP-002),
-so a clamp or a skip gives the client of 773 a value that no client of 774 shows.
+timeline and no weather. A client of 774 stops at an entry that does not read (ENVA-MAP-002). Thus
+a clamp or a skip gives the client of 773 a value that no client of 774 shows.
 `black_box_confirmed` (load experiment of `environment-attributes.md`) for the entries that the
 server of 774 refuses in a file. `source_suggested` for the refusal of the same entries in the
 network form. Reason: a vanilla server never writes them, and no tool of `README.md` changes a body

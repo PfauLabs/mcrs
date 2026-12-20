@@ -54,8 +54,8 @@ document does not restate them.
   attribute entry to the built-in `minecraft:overworld` of that release. The script prints whether
   the server loads or rejects each case. Then start the bot with the cases that load, and decode
   the bodies of the registry data. The `README.md` of that directory gives the commands. The
-  experiment ran for 1.21.11 and for the release of `assets/minecraft/version.json`. Both give the
-  same results.
+  load part ran for 1.21.11 and for the release of `assets/minecraft/version.json`, with the same
+  results. The decode of the bodies ran for 1.21.11.
 
 ### 0.2 Provenance and confidence
 
@@ -78,8 +78,9 @@ section "Semantics, not accidents". A rule that cites the environment artefact a
 
 ### 0.4 Scope
 
-In scope: the value types, the attribute table, the modifiers, the file form and the network
-form of an attribute map, the layers, timeline tracks, and the clock of the client. The server clock and the commands that change a clock are in
+In scope: the value types, the attribute table, the modifiers and the layers. Also in scope: the
+file form and the network form of an attribute map, timeline tracks, and the clock of the client.
+The server clock and the commands that change a clock are in
 `command-time.md`, CMD-TIME-005 to CMD-TIME-019. This document cites them.
 
 Out of scope: what each consumer does with a value, for example how the sky renderer uses
@@ -134,8 +135,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: high.
   `#7f000000`.
 
 Provenance: `source_suggested_black_box_confirmed` (load experiment, the cases `rgb_*`) for items
-3 to 6: the server rejects the 8-digit string and the list of 4 for `visual/fog_color`, and the
-6-digit string and the list of 3 for the argument of `alpha_blend` on `visual/sky_color`. It writes
+3 to 6. The server rejects the 8-digit string and the list of 4 for `visual/fog_color`. It rejects
+the 6-digit string and the list of 3 for the argument of `alpha_blend` on `visual/sky_color`. It writes
 the argument `[0.1, 0.2, 0.3, 0.5]` as `#7f19334c` and the argument `2130706432` as `#7f000000`.
 `source_suggested` for the other items. Kind: semantic. Confidence: high.
 
@@ -313,8 +314,8 @@ client shows the default of this table.
 
 Provenance: `source_suggested_black_box_confirmed` (load experiment, the cases `alpha_*`, `gray_*`,
 `rgb_blend_alpha_over` and `volume_unknown_modifier`) for the file form. `source_suggested` for
-the network form. Reason: a vanilla server never sends a unit argument outside `[0, 1]`, and no
-tool of `README.md` changes a body on the way to a client. Kind: semantic. Confidence: high.
+the network form. Reason: a vanilla server never sends a unit argument outside `[0, 1]`. No tool
+of `README.md` changes a body on the way to a client. Kind: semantic. Confidence: high.
 
 ### ENVA-MOD-002: `override`
 
@@ -493,10 +494,10 @@ empty compound. `source_suggested` for the other items. Kind: semantic. Confiden
   stops the configuration with an error.
 
 Provenance: `source_suggested_black_box_confirmed` (load experiment, the bodies of the cases that
-load) for "Behavior on write": the server writes the file value `-0.0` of `audio/music_volume` as
+load) for "Behavior on write". The server writes the file value `-0.0` of `audio/music_volume` as
 the Float +0, the bare argument `0.5` as a Float, and the alpha 0 as a compound. `source_suggested`
-for "Behavior on read". Reason: a vanilla server writes only the forms of "Behavior on write", and
-no tool of `README.md` changes a body on the way to a client. Kind: wire. Confidence: medium.
+for "Behavior on read". Reason: a vanilla server writes only the forms of "Behavior on write". No tool
+of `README.md` changes a body on the way to a client. Kind: wire. Confidence: medium.
 
 ---
 
