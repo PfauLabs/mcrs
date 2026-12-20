@@ -10,12 +10,14 @@ use crate::splice::Stacks;
 pub enum TagForm {
     Name,
     HolderSet,
+    KeptHolderSet,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum AdvancementPosition {
     InDisplay,
     AfterRequirements,
+    KeptAfterRequirements,
 }
 
 pub type StackWalk = fn(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>;

@@ -15,7 +15,7 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_protocol_translation_core::{Malformed, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{
-    SECTION_COUNTS_BYTES, map_block_states, map_section_updates,
+    SECTION_COUNTS_BYTES, SectionCounts, map_section_updates, map_sections_with,
 };
 
 const CELLS: usize = Blocks::ENTRY_COUNT;
@@ -64,11 +64,12 @@ pub(crate) fn down(
         }
         v778::play_clientbound::LEVEL_CHUNK_WITH_LIGHT => {
             let biomes = BiomeContext::of(session)?;
+            let sections = &mut session.scratch;
             out.edit(
                 &mut session.edits,
                 v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
                 body,
-                |e| level_chunk(e, &states, biomes),
+                |e| level_chunk(e, &states, biomes, sections),
             )?;
             Ok(true)
         }
@@ -79,11 +80,12 @@ pub(crate) fn down(
                 .level_height
                 .ok_or(TranslateError::Internal)?;
             let sections = usize::try_from(height >> 4).map_err(|_| TranslateError::Internal)?;
+            let containers = &mut session.scratch;
             out.edit(
                 &mut session.edits,
                 v777::play_clientbound::CHUNKS_BIOMES,
                 body,
-                |e| chunks_biomes(e, biomes, sections),
+                |e| chunks_biomes(e, biomes, sections, containers),
             )?;
             Ok(true)
         }
@@ -196,6 +198,7 @@ fn level_chunk(
     e: &mut Editor<'_, '_>,
     states: &Remap,
     biomes: BiomeContext,
+    sections: &mut Vec<u8>,
 ) -> Result<(), TranslateError> {
     let x = *e.read::<i32>()?.value();
     let z = *e.read::<i32>()?.value();
@@ -205,27 +208,18 @@ fn level_chunk(
         e.bytes(longs.checked_mul(8).ok_or_else(malformed)?)?;
     }
     let data = e.read::<&[u8]>()?;
-    let mut input = *data.value();
-    let mut sections = Vec::with_capacity(input.len());
+    sections.clear();
     let mut cache = FiddleCache::default();
     let mut section_y = biomes.min_y >> 4;
-    while !input.is_empty() {
-        let (counts, rest) = input
-            .split_at_checked(SECTION_COUNTS_BYTES)
-            .ok_or_else(malformed)?;
-        sections.extend_from_slice(counts);
-        input = rest;
-        map_block_states(&mut input, &mut sections, states)?;
+    let counts = SectionCounts {
+        read: SECTION_COUNTS_BYTES,
+        kept: SECTION_COUNTS_BYTES,
+    };
+    map_sections_with(data.value(), sections, states, counts, |input, out| {
         let witness = biomes.witness(x, section_y, z, &mut cache);
-        section_biomes(
-            &mut input,
-            &mut sections,
-            witness,
-            &mut cache,
-            biomes.biome_count,
-        )?;
         section_y = section_y.wrapping_add(1);
-    }
+        section_biomes(input, out, witness, &mut cache, biomes.biome_count)
+    })?;
     e.replace(&data, &sections.as_slice())
 }
 
@@ -233,9 +227,9 @@ fn chunks_biomes(
     e: &mut Editor<'_, '_>,
     biomes: BiomeContext,
     sections: usize,
+    containers: &mut Vec<u8>,
 ) -> Result<(), TranslateError> {
     let count = *e.length()?.value();
-    let mut containers = Vec::new();
     let mut cache = FiddleCache::default();
     for _ in 0..count {
         let z = *e.read::<i32>()?.value();
@@ -248,7 +242,7 @@ fn chunks_biomes(
             let witness = biomes.witness(x, section_y, z, &mut cache);
             section_biomes(
                 &mut input,
-                &mut containers,
+                containers,
                 witness,
                 &mut cache,
                 biomes.biome_count,

@@ -3,14 +3,15 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 
-use crate::stack::{hashed_stack_up, stack_up};
+use crate::stack;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Editor, Edits, Frame, HopContext, Phase, Records, SessionState,
 };
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent};
+use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_claim_with};
+use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 const SWAP_ITEM_WITH_OFFHAND_777: i32 = 7;
 const STAB_777: i32 = 8;
@@ -22,7 +23,6 @@ const UNSAFE_VALUES: [u16; 2] = [
     registry::data_component_type::EQUIPPABLE,
 ];
 
-const ABSENT: u8 = 0;
 const PRESENT: u8 = 1;
 
 pub(crate) fn up(
@@ -45,17 +45,20 @@ pub(crate) fn up(
     }
     match frame.id {
         v777::play_serverbound::PLAYER_ACTION => player_action(&mut session.edits, body, out),
-        v777::play_serverbound::SET_CREATIVE_MODE_SLOT => out
-            .edit(
+        v777::play_serverbound::SET_CREATIVE_MODE_SLOT => {
+            let mut discarded = 0u64;
+            let mut stacks = Stacks::new(&hop.up, &[], &mut discarded);
+            out.edit(
                 &mut session.edits,
                 v778::play_serverbound::SET_CREATIVE_MODE_SLOT,
                 body,
                 |e| {
                     e.bytes(2)?;
-                    stack_up(&hop.up, e)
+                    stack::up(&mut stacks, e)
                 },
             )
-            .map(|()| true),
+            .map(|()| true)
+        }
         v777::play_serverbound::CONTAINER_CLICK => {
             let counters = &mut session.counters;
             out.edit(
@@ -131,20 +134,15 @@ fn hashed_claim(
     remaps: &Remaps,
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    match *e.read::<u8>()?.value() {
-        ABSENT => return Ok(()),
-        PRESENT => {}
-        _ => return Err(MALFORMED),
-    }
     let mut rest = e.rest();
+    if u8::decode(&mut rest).map_err(|_| MALFORMED)? != PRESENT {
+        return map_claim_with(e, remaps, |id| remaps.data_component_type.wire(id));
+    }
     let claim = hashed_extent(&mut rest)?;
     if !has_unsafe_value(remaps, claim)? {
-        hashed_stack_up(remaps, e)?;
-        if e.rest().len() != rest.len() {
-            return Err(MALFORMED);
-        }
-        return Ok(());
+        return map_claim_with(e, remaps, |id| remaps.data_component_type.wire(id));
     }
+    e.bytes(1)?;
     let field = e.read_to(rest)?;
     let never = VarInt(never_match_item(remaps, claim)?);
     e.replace(&field, &(never, VarInt(0), VarInt(0), VarInt(0)))?;

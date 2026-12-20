@@ -164,10 +164,19 @@ pub fn advancements(
                 e.bytes(ADVANCEMENT_POSITION)?;
             }
         }
-        if rules.advancement == AdvancementPosition::InDisplay {
-            requirements(e)?;
-            e.bytes(1)?;
-            continue;
+        match rules.advancement {
+            AdvancementPosition::InDisplay => {
+                requirements(e)?;
+                e.bytes(1)?;
+                continue;
+            }
+            AdvancementPosition::KeptAfterRequirements => {
+                requirements(e)?;
+                e.bytes(1)?;
+                e.bytes(ADVANCEMENT_POSITION)?;
+                continue;
+            }
+            AdvancementPosition::AfterRequirements => {}
         }
         let before = e.here();
         requirements(e)?;

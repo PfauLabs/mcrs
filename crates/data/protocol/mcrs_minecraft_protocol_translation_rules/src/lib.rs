@@ -65,6 +65,7 @@ pub use section::copy_biomes;
 pub use section::map_block_states;
 pub use section::map_section_updates;
 pub use section::map_sections;
+pub use section::map_sections_with;
 pub use sound::map_sound;
 pub use tag_join::Fluids;
 pub use tag_join::TagJoin;

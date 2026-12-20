@@ -10564,6 +10564,7 @@ dependencies = [
  "mcrs_minecraft_protocol_translation",
  "mcrs_minecraft_protocol_translation_core",
  "mcrs_minecraft_protocol_translation_rules",
+ "mcrs_minecraft_protocol_translation_stack",
  "mcrs_minecraft_random",
  "mcrs_minecraft_recipe",
  "mcrs_minecraft_recipe_key",

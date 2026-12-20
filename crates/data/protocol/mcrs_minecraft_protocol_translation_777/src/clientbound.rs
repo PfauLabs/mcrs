@@ -1,28 +1,27 @@
+use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 
 use crate::data::registry_ids::v778 as registry;
+use crate::stack;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 use mcrs_minecraft_protocol::nbt::WireNbt;
-use mcrs_minecraft_protocol::wire::MAX_NESTING;
-use mcrs_minecraft_protocol::{Decode, VarLong};
-use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
-use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 
-use crate::stack::{cost_down, stack_down, template_down};
-use mcrs_minecraft_protocol_layout::{
-    ENTITY_DATA_778, EntityDataValue, IdValue, PARTICLES_778, ParticleOptions,
-};
+use mcrs_minecraft_protocol_layout::{ENTITY_DATA_778, IdValue, PARTICLES_778};
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v778::play_clientbound as source;
-use mcrs_minecraft_protocol_translation_core::{BudgetKind, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, HopContext, Part, Records, SessionState, mob_effect, sound_holder,
+    Editor, Edits, HopContext, Part, Records, SessionState, mob_effect,
 };
-use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket};
+use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::{
+    FilterMask, TextPacket, add_entity, entity_value, map_particle_with, map_sound,
+    particle_options,
+};
+use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::configuration::{HOVERS, transfer};
 
@@ -38,30 +37,20 @@ const ZOMBIE_FAMILY: [u32; 5] = [
 
 const FROSTBITE_CONVERSION_INDEX: u8 = 19;
 const ENTITY_DATA_END: u8 = 0xFF;
-const MORE_EQUIPMENT: u8 = 0x80;
 const KNOCKBACK_CENTER: [f64; 3] = [0.0, 10_000_000.0, 0.0];
 const AIR_STATE: u32 = 0;
-const MERCHANT_OFFER_TAIL: usize = 25;
-const ADVANCEMENT_BACKGROUND: i32 = 1;
-const ADVANCEMENT_TAIL: usize = 9;
-
-#[derive(Clone, Copy)]
-enum Container {
-    Content,
-    Slot,
-    Data,
-    Close,
-}
+const ADD_ENTITY_UUID: usize = 16;
 
 fn lossy(
+    hop: &HopContext,
     session: &mut SessionState,
     out: &mut Records<'_>,
     target: i32,
     body: &[u8],
-    rule: impl FnOnce(&mut Editor<'_, '_>, &mut u64) -> Result<(), TranslateError>,
+    rule: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
 ) -> Result<bool, TranslateError> {
-    let degraded = &mut session.counters.degraded;
-    out.edit(&mut session.edits, target, body, |e| rule(e, degraded))
+    let mut stacks = Stacks::new(&hop.down, &[], &mut session.counters.degraded);
+    out.edit(&mut session.edits, target, body, |e| rule(&mut stacks, e))
         .map(|()| true)
 }
 
@@ -89,9 +78,7 @@ pub(crate) fn down(
         source::MOVE_ENTITY_POS_ROT => {
             relative_move(&mut session.edits, target::MOVE_ENTITY_POS_ROT, body, out)
         }
-        source::EXPLODE => lossy(session, out, target::EXPLODE, body, |c, lost| {
-            explosion(&down, c, lost)
-        }),
+        source::EXPLODE => lossy(hop, session, out, target::EXPLODE, body, explosion),
         source::TRANSFER => transfer(session, target::TRANSFER, body, out),
         source::UPDATE_MOB_EFFECT => out
             .edit(&mut session.edits, target::UPDATE_MOB_EFFECT, body, |e| {
@@ -104,55 +91,19 @@ pub(crate) fn down(
             })
             .map(|()| true),
         source::SOUND => out
-            .edit(&mut session.edits, target::SOUND, body, |e| sound(&down, e))
+            .edit(&mut session.edits, target::SOUND, body, |e| {
+                map_sound(e, &down.sound_event)
+            })
             .map(|()| true),
         source::SOUND_ENTITY => out
             .edit(&mut session.edits, target::SOUND_ENTITY, body, |e| {
-                sound(&down, e)
+                map_sound(e, &down.sound_event)
             })
             .map(|()| true),
-        source::LEVEL_PARTICLES => lossy(session, out, target::LEVEL_PARTICLES, body, |c, lost| {
-            particle(&down, c, lost)
-        }),
-        source::SET_CURSOR_ITEM => lossy(session, out, target::SET_CURSOR_ITEM, body, |c, lost| {
-            stack_down(&down, c, lost)
-        }),
-        source::SET_PLAYER_INVENTORY => lossy(
-            session,
-            out,
-            target::SET_PLAYER_INVENTORY,
-            body,
-            |e, lost| {
-                e.read::<VarInt>()?;
-                stack_down(&down, e, lost)
-            },
-        ),
-        source::SET_EQUIPMENT => lossy(session, out, target::SET_EQUIPMENT, body, |c, lost| {
-            equipment(&down, c, lost)
-        }),
-        source::MERCHANT_OFFERS => lossy(session, out, target::MERCHANT_OFFERS, body, |c, lost| {
-            merchant_offers(&down, c, lost)
-        }),
-        source::UPDATE_RECIPES => lossy(session, out, target::UPDATE_RECIPES, body, |c, lost| {
-            recipes(&down, c, lost)
-        }),
-        source::RECIPE_BOOK_ADD => lossy(session, out, target::RECIPE_BOOK_ADD, body, |c, lost| {
-            recipe_book_add(&down, c, lost)
-        }),
-        source::UPDATE_ADVANCEMENTS => lossy(
-            session,
-            out,
-            target::UPDATE_ADVANCEMENTS,
-            body,
-            |c, lost| advancements(&down, c, lost),
-        ),
-        source::AWARD_STATS => award_stats(hop, session, body, out),
-        source::PLACE_GHOST_RECIPE => {
-            lossy(session, out, target::PLACE_GHOST_RECIPE, body, |e, lost| {
-                e.read::<VarInt>()?;
-                recipe_display(&down, e, lost)
-            })
+        source::LEVEL_PARTICLES => {
+            lossy(hop, session, out, target::LEVEL_PARTICLES, body, particle)
         }
+        source::AWARD_STATS => award_stats(hop, session, body, out),
         source::DEBUG_BLOCK_VALUE
         | source::DEBUG_CHUNK_VALUE
         | source::DEBUG_ENTITY_VALUE
@@ -161,6 +112,9 @@ pub(crate) fn down(
             Ok(true)
         }
         _ => {
+            if !is_session(id) && stack::item_packets(hop, session, id, body, out)? {
+                return Ok(true);
+            }
             let Some((target, layout)) = text_packet(id) else {
                 return Ok(false);
             };
@@ -233,21 +187,27 @@ pub(crate) fn session(
 ) -> Result<bool, TranslateError> {
     match id {
         source::ADD_ENTITY => {
-            let down = hop.down;
-            let mut spawned = (0, 0);
-            out.edit(&mut session.edits, target::ADD_ENTITY, body, |e| {
-                spawned = add_entity(&down, e)?;
-                Ok(())
-            })?;
-            track_entity(session, spawned)?;
+            let mut input = body;
+            let entity = var_int(&mut input)?;
+            input = input.get(ADD_ENTITY_UUID..).ok_or(MALFORMED)?;
+            let kind = u32::try_from(var_int(&mut input)?).map_err(|_| MALFORMED)?;
+            add_entity(
+                &hop.down,
+                &mut session.edits,
+                target::ADD_ENTITY,
+                registry::entity_type::FALLING_BLOCK,
+                body,
+                out,
+            )?;
+            track_entity(session, (entity, kind))?;
             Ok(true)
         }
         source::ADD_ENTITY_MOTION => knockback(hop, session, body, out),
         source::OPEN_SCREEN => open_screen(hop, session, body, out),
-        source::CONTAINER_SET_CONTENT => container(hop, session, Container::Content, body, out),
-        source::CONTAINER_SET_SLOT => container(hop, session, Container::Slot, body, out),
-        source::CONTAINER_SET_DATA => container(hop, session, Container::Data, body, out),
-        source::CONTAINER_CLOSE => container(hop, session, Container::Close, body, out),
+        source::CONTAINER_SET_CONTENT
+        | source::CONTAINER_SET_SLOT
+        | source::CONTAINER_SET_DATA
+        | source::CONTAINER_CLOSE => container(hop, session, id, body, out),
         source::REMOVE_ENTITIES => {
             let mut input = body;
             let count = var_int(&mut input)?;
@@ -351,17 +311,14 @@ fn relative_move(
     .map(|()| true)
 }
 
-fn explosion(
-    down: &Remaps,
-    e: &mut Editor<'_, '_>,
-    degraded: &mut u64,
-) -> Result<(), TranslateError> {
+fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    let down = stacks.remaps();
     let center = e.bytes(32)?;
     e.insert(&center, &0u8)?;
     let particle_flag = e.read::<u8>()?;
     e.remove(&particle_flag)?;
     if *particle_flag.value() != 0 {
-        particle(down, e, degraded)?;
+        particle(stacks, e)?;
     } else {
         empty_particle(down, e, &particle_flag)?;
     }
@@ -369,13 +326,13 @@ fn explosion(
     e.remove(&sound_flag)?;
     let sound_present = *sound_flag.value() != 0;
     if sound_present {
-        sound(down, e)?;
+        map_sound(e, &down.sound_event)?;
     } else {
         e.insert(&sound_flag, &VarInt(INTENTIONALLY_EMPTY_777 + 1))?;
     }
     let block_particles = e.read::<VarInt>()?.value().0;
     for _ in 0..block_particles {
-        particle(down, e, degraded)?;
+        particle(stacks, e)?;
         e.bytes(8)?;
         e.read::<VarInt>()?;
     }
@@ -439,88 +396,22 @@ fn lp_vec3(input: &mut &[u8]) -> Result<[f64; 3], TranslateError> {
     }))
 }
 
-fn skip_lp_vec3(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let low = *e.read::<u8>()?.value();
-    if low == 0 {
-        return Ok(());
-    }
-    e.bytes(5)?;
-    if low & 4 != 0 {
-        e.read::<VarInt>()?;
-    }
-    Ok(())
-}
-
-fn sound(down: &Remaps, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let holder = e.read::<VarInt>()?;
-    if holder.value().0 == 0 {
-        e.read::<&[u8]>()?;
-        if *e.read::<u8>()?.value() != 0 {
-            e.bytes(4)?;
+fn particle(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    map_particle_with(stacks, e, |stacks, e, id| {
+        let kind = u16::try_from(id)
+            .ok()
+            .and_then(ParticleType::from_protocol_id)
+            .ok_or(MALFORMED)?;
+        if matches!(
+            kind,
+            ParticleType::CurrentDown | ParticleType::BubbleColumnUp
+        ) {
+            let removed =
+                e.span(|e| particle_options(stacks, e, &PARTICLES_778, id, stack::down))?;
+            return e.remove(&removed);
         }
-        return Ok(());
-    }
-    let id = u32::try_from(holder.value().0.wrapping_sub(1)).map_err(|_| MALFORMED)?;
-    e.replace(&holder, &sound_holder(&down.sound_event, id)?)
-}
-
-fn particle(
-    down: &Remaps,
-    e: &mut Editor<'_, '_>,
-    degraded: &mut u64,
-) -> Result<(), TranslateError> {
-    let read = e.read::<VarInt>()?;
-    let id = u32::try_from(read.value().0).map_err(|_| MALFORMED)?;
-    let target = down.particle_type.wire(id)?;
-    if target != read.value().0 {
-        e.replace(&read, &VarInt(target))?;
-    }
-    let kind = u16::try_from(id)
-        .ok()
-        .and_then(ParticleType::from_protocol_id)
-        .ok_or(MALFORMED)?;
-    if matches!(
-        kind,
-        ParticleType::CurrentDown | ParticleType::BubbleColumnUp
-    ) {
-        let removed = e.span(|e| particle_options(down, e, id, degraded))?;
-        return e.remove(&removed);
-    }
-    particle_options(down, e, id, degraded)
-}
-
-fn particle_options(
-    down: &Remaps,
-    e: &mut Editor<'_, '_>,
-    id: u32,
-    degraded: &mut u64,
-) -> Result<(), TranslateError> {
-    let Some(options) = PARTICLES_778.options(id) else {
-        return Ok(());
-    };
-    match options {
-        ParticleOptions::BlockState => e.map_var_int(&down.block_state).map(drop),
-        ParticleOptions::Stack => stack_down(down, e, degraded),
-        ParticleOptions::Fixed(len) => e.bytes(len).map(drop),
-        ParticleOptions::VarInt => e.read::<VarInt>().map(drop),
-        ParticleOptions::Vibration => {
-            match e.read::<VarInt>()?.value().0 {
-                0 => {
-                    e.bytes(8)?;
-                }
-                1 => {
-                    e.read::<VarInt>()?;
-                    e.bytes(4)?;
-                }
-                _ => return Err(MALFORMED),
-            }
-            e.read::<VarInt>().map(drop)
-        }
-        ParticleOptions::Trail => {
-            e.bytes(28)?;
-            e.read::<VarInt>().map(drop)
-        }
-    }
+        particle_options(stacks, e, &PARTICLES_778, id, stack::down)
+    })
 }
 
 fn award_stats(
@@ -621,248 +512,19 @@ fn open_screen(
 fn container(
     hop: &HopContext,
     session: &mut SessionState,
-    kind: Container,
+    id: i32,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let window = var_int(&mut &body[..])?;
     if session.jukebox_windows.contains(&window) {
-        if let Container::Close = kind {
+        if id == source::CONTAINER_CLOSE {
             session.jukebox_windows.retain(|open| *open != window);
         }
         session.count_drop();
         return Ok(true);
     }
-    let down = hop.down;
-    let degraded = &mut session.counters.degraded;
-    let edits = &mut session.edits;
-    match kind {
-        Container::Content => out
-            .edit(edits, target::CONTAINER_SET_CONTENT, body, |e| {
-                e.read::<VarInt>()?;
-                e.read::<VarInt>()?;
-                let slots = e.read::<VarInt>()?.value().0;
-                for _ in 0..slots {
-                    stack_down(&down, e, degraded)?;
-                }
-                stack_down(&down, e, degraded)
-            })
-            .map(|()| true),
-        Container::Slot => out
-            .edit(edits, target::CONTAINER_SET_SLOT, body, |e| {
-                e.read::<VarInt>()?;
-                e.read::<VarInt>()?;
-                e.bytes(2)?;
-                stack_down(&down, e, degraded)
-            })
-            .map(|()| true),
-        Container::Data | Container::Close => Ok(false),
-    }
-}
-
-fn equipment(
-    down: &Remaps,
-    e: &mut Editor<'_, '_>,
-    degraded: &mut u64,
-) -> Result<(), TranslateError> {
-    e.read::<VarInt>()?;
-    loop {
-        let slot = *e.read::<u8>()?.value();
-        stack_down(down, e, degraded)?;
-        if slot & MORE_EQUIPMENT == 0 {
-            return Ok(());
-        }
-    }
-}
-
-fn add_entity(down: &Remaps, e: &mut Editor<'_, '_>) -> Result<(i32, u32), TranslateError> {
-    let entity = e.read::<VarInt>()?.value().0;
-    e.bytes(16)?;
-    let read = e.read::<VarInt>()?;
-    let kind = u32::try_from(read.value().0).map_err(|_| MALFORMED)?;
-    let mapped = down.entity_type.wire(kind)?;
-    if mapped != read.value().0 {
-        e.replace(&read, &VarInt(mapped))?;
-    }
-    e.bytes(24)?;
-    skip_lp_vec3(e)?;
-    e.bytes(3)?;
-    if kind == registry::entity_type::FALLING_BLOCK {
-        e.map_var_int(&down.block_state)?;
-    }
-    Ok((entity, kind))
-}
-
-fn merchant_offers(
-    down: &Remaps,
-    e: &mut Editor<'_, '_>,
-    degraded: &mut u64,
-) -> Result<(), TranslateError> {
-    e.read::<VarInt>()?;
-    let offers = e.read::<VarInt>()?.value().0;
-    for _ in 0..offers {
-        cost_down(down, e, degraded)?;
-        stack_down(down, e, degraded)?;
-        if *e.read::<u8>()?.value() != 0 {
-            cost_down(down, e, degraded)?;
-        }
-        e.bytes(MERCHANT_OFFER_TAIL)?;
-    }
-    Ok(())
-}
-
-fn recipes(
-    down: &Remaps,
-    e: &mut Editor<'_, '_>,
-    degraded: &mut u64,
-) -> Result<(), TranslateError> {
-    let sets = e.read::<VarInt>()?.value().0;
-    for _ in 0..sets {
-        e.read::<&[u8]>()?;
-        let items = e.read::<VarInt>()?.value().0;
-        for _ in 0..items {
-            e.map_var_int(&down.item)?;
-        }
-    }
-    let recipes = e.read::<VarInt>()?.value().0;
-    for _ in 0..recipes {
-        e.holder_set(&down.item)?;
-        slot_display(down, e, degraded, MAX_NESTING)?;
-    }
-    Ok(())
-}
-
-fn recipe_book_add(
-    down: &Remaps,
-    e: &mut Editor<'_, '_>,
-    degraded: &mut u64,
-) -> Result<(), TranslateError> {
-    let entries = e.read::<VarInt>()?.value().0;
-    for _ in 0..entries {
-        e.read::<VarInt>()?;
-        recipe_display(down, e, degraded)?;
-        e.read::<VarInt>()?;
-        e.read::<VarInt>()?;
-        if *e.read::<u8>()?.value() != 0 {
-            let ingredients = e.read::<VarInt>()?.value().0;
-            for _ in 0..ingredients {
-                e.holder_set(&down.item)?;
-            }
-        }
-        e.bytes(1)?;
-    }
-    Ok(())
-}
-
-fn recipe_display(
-    down: &Remaps,
-    e: &mut Editor<'_, '_>,
-    degraded: &mut u64,
-) -> Result<(), TranslateError> {
-    let kind = u16::try_from(e.read::<VarInt>()?.value().0)
-        .ok()
-        .and_then(RecipeDisplayType::from_protocol_id)
-        .ok_or(MALFORMED)?;
-    let slots = match kind {
-        RecipeDisplayType::CraftingShapeless => e.read::<VarInt>()?.value().0.saturating_add(2),
-        RecipeDisplayType::CraftingShaped => {
-            e.read::<VarInt>()?;
-            e.read::<VarInt>()?;
-            e.read::<VarInt>()?.value().0.saturating_add(2)
-        }
-        RecipeDisplayType::Furnace => 4,
-        RecipeDisplayType::Stonecutter => 3,
-        RecipeDisplayType::Smithing => 5,
-    };
-    for _ in 0..slots {
-        slot_display(down, e, degraded, MAX_NESTING)?;
-    }
-    if kind == RecipeDisplayType::Furnace {
-        e.read::<VarInt>()?;
-        e.bytes(4)?;
-    }
-    Ok(())
-}
-
-fn slot_display(
-    down: &Remaps,
-    e: &mut Editor<'_, '_>,
-    degraded: &mut u64,
-    depth: u32,
-) -> Result<(), TranslateError> {
-    let depth = depth
-        .checked_sub(1)
-        .ok_or(TranslateError::Budget(BudgetKind::Nesting))?;
-    let display = e.read::<VarInt>()?;
-    let kind = u16::try_from(display.value().0)
-        .ok()
-        .and_then(SlotDisplayType::from_protocol_id)
-        .ok_or(MALFORMED)?;
-    if kind == SlotDisplayType::OnlyWithComponent {
-        slot_display(down, e, degraded, depth)?;
-        let read = e.read::<VarInt>()?;
-        let component = u32::try_from(read.value().0).map_err(|_| MALFORMED)?;
-        let Some(mapped) = down.data_component_type.get(component) else {
-            *degraded = degraded.saturating_add(1);
-            e.remove(&display)?;
-            return e.remove(&read);
-        };
-        let mapped = i32::try_from(mapped).map_err(|_| TranslateError::Internal)?;
-        if mapped != read.value().0 {
-            e.replace(&read, &VarInt(mapped))?;
-        }
-        return Ok(());
-    }
-    let nested = match kind {
-        SlotDisplayType::Empty | SlotDisplayType::AnyFuel => 0,
-        SlotDisplayType::WithAnyPotion | SlotDisplayType::OnlyWithComponent => 1,
-        SlotDisplayType::Item => return e.map_var_int(&down.item).map(drop),
-        SlotDisplayType::ItemStack => return template_down(down, e, degraded),
-        SlotDisplayType::Tag => return e.holder_set(&down.item),
-        SlotDisplayType::Dyed | SlotDisplayType::SmithingTrim | SlotDisplayType::WithRemainder => 2,
-        SlotDisplayType::Composite => e.read::<VarInt>()?.value().0,
-    };
-    for _ in 0..nested {
-        slot_display(down, e, degraded, depth)?;
-    }
-    match kind {
-        SlotDisplayType::SmithingTrim => e.trim_pattern_holder(),
-        _ => Ok(()),
-    }
-}
-
-fn advancements(
-    down: &Remaps,
-    e: &mut Editor<'_, '_>,
-    degraded: &mut u64,
-) -> Result<(), TranslateError> {
-    e.bytes(1)?;
-    let added = e.read::<VarInt>()?.value().0;
-    for _ in 0..added {
-        e.read::<&[u8]>()?;
-        if *e.read::<u8>()?.value() != 0 {
-            e.read::<&[u8]>()?;
-        }
-        if *e.read::<u8>()?.value() != 0 {
-            *degraded = degraded.saturating_add(text(e)?);
-            *degraded = degraded.saturating_add(text(e)?);
-            template_down(down, e, degraded)?;
-            e.read::<VarInt>()?;
-            let flags = *e.read::<i32>()?.value();
-            if flags & ADVANCEMENT_BACKGROUND != 0 {
-                e.read::<&[u8]>()?;
-            }
-        }
-        let requirements = e.read::<VarInt>()?.value().0;
-        for _ in 0..requirements {
-            let alternatives = e.read::<VarInt>()?.value().0;
-            for _ in 0..alternatives {
-                e.read::<&[u8]>()?;
-            }
-        }
-        e.bytes(ADVANCEMENT_TAIL)?;
-    }
-    Ok(())
+    stack::item_packets(hop, session, id, body, out)
 }
 
 fn track_entity(
@@ -894,6 +556,7 @@ fn entity_data(
     let start = out.buf.len();
     let mut dropped = false;
     let mut degraded = 0u64;
+    let mut stacks = Stacks::new(&hop.down, &[], &mut degraded);
     out.edit(&mut session.edits, target::SET_ENTITY_DATA, body, |e| {
         e.read::<VarInt>()?;
         let mut untyped_index = false;
@@ -911,11 +574,13 @@ fn entity_data(
                 let mut probe = e.rest().get(1..).unwrap_or_default();
                 var_int(&mut probe)?;
                 if probe.first().is_some_and(|value| *value != 0) {
-                    degraded = degraded.saturating_add(1);
+                    stacks.count(1);
                 }
+                let mut discarded = 0u64;
+                let mut removed = Stacks::new(stacks.remaps(), &[], &mut discarded);
                 let entry = e.span(|e| {
                     e.bytes(1)?;
-                    entity_value(hop, e, &mut 0)
+                    data_value(&mut removed, e).map(drop)
                 })?;
                 e.remove(&entry)?;
                 continue;
@@ -925,7 +590,8 @@ fn entity_data(
             if zombie && index > FROSTBITE_CONVERSION_INDEX {
                 e.replace(&read, &(index - 1))?;
             }
-            entity_value(hop, e, &mut degraded)?;
+            let lost = data_value(&mut stacks, e)?;
+            stacks.count(lost);
         }
         dropped = untyped_index || (seen > 0 && kept == 0);
         Ok(())
@@ -939,78 +605,27 @@ fn entity_data(
     Ok(true)
 }
 
-fn entity_value(
-    hop: &HopContext,
-    e: &mut Editor<'_, '_>,
-    degraded: &mut u64,
-) -> Result<(), TranslateError> {
-    let down = &hop.down;
+fn data_value(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
+    let down = stacks.remaps();
     let serializer = e.read::<VarInt>()?.value().0;
-    let value = ENTITY_DATA_778.value(serializer).ok_or(MALFORMED)?;
-    match value {
-        EntityDataValue::Fixed(len) => {
-            e.bytes(len)?;
-        }
-        EntityDataValue::OptionalFixed(len) => {
-            if *e.read::<u8>()?.value() != 0 {
-                e.bytes(len)?;
+    entity_value(
+        e,
+        &ENTITY_DATA_778,
+        serializer,
+        &HOVERS,
+        |e, value| match value {
+            IdValue::Stack => stack::down(stacks, e),
+            IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
+            IdValue::OptionalBlockState => e.map_optional_block_state(&down.block_state),
+            IdValue::Particle => particle(stacks, e),
+            IdValue::Profile => {
+                let profile = ComponentType(registry::data_component_type::PROFILE);
+                let mut rest = e.rest();
+                SHAPES.check(profile, &mut rest, 0).map_err(|_| MALFORMED)?;
+                e.read_to(rest).map(drop)
             }
-        }
-        EntityDataValue::VarInt => {
-            e.read::<VarInt>()?;
-        }
-        EntityDataValue::VarInts(count) => {
-            for _ in 0..count {
-                e.read::<VarInt>()?;
-            }
-        }
-        EntityDataValue::VarLong => {
-            e.read::<VarLong>()?;
-        }
-        EntityDataValue::String => {
-            e.read::<&[u8]>()?;
-        }
-        EntityDataValue::Text => *degraded = degraded.saturating_add(text(e)?),
-        EntityDataValue::OptionalText => {
-            *degraded = degraded.saturating_add(HOVERS.optional_text(e)?);
-        }
-        EntityDataValue::Id(IdValue::Stack) => stack_down(down, e, degraded)?,
-        EntityDataValue::Id(IdValue::BlockState) => {
-            e.map_var_int(&down.block_state)?;
-        }
-        EntityDataValue::Id(IdValue::OptionalBlockState) => {
-            let read = e.read::<VarInt>()?;
-            let state = u32::try_from(read.value().0).map_err(|_| MALFORMED)?;
-            let mapped = if state == 0 {
-                0
-            } else {
-                down.block_state.wire(state)?
-            };
-            if mapped != read.value().0 {
-                e.replace(&read, &VarInt(mapped))?;
-            }
-        }
-        EntityDataValue::Id(IdValue::Particle) => particle(down, e, degraded)?,
-        EntityDataValue::Particles => {
-            let count = e.read::<VarInt>()?.value().0;
-            for _ in 0..count {
-                particle(down, e, degraded)?;
-            }
-        }
-        EntityDataValue::OptionalGlobalPos => {
-            if *e.read::<u8>()?.value() != 0 {
-                e.read::<&[u8]>()?;
-                e.bytes(8)?;
-            }
-        }
-        EntityDataValue::Id(IdValue::Profile) => {
-            let profile = ComponentType(registry::data_component_type::PROFILE);
-            let mut rest = e.rest();
-            SHAPES.check(profile, &mut rest, 0).map_err(|_| MALFORMED)?;
-            e.read_to(rest)?;
-        }
-    }
-    Ok(())
+        },
+    )
 }
 
 fn text(e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {

@@ -54,6 +54,7 @@ pub fn slot_display(
         return match rules.tags {
             TagForm::Name => e.read::<&[u8]>().map(drop),
             TagForm::HolderSet => tag_display(stacks.remaps(), e, &kind_field),
+            TagForm::KeptHolderSet => e.holder_set(&stacks.remaps().item),
         };
     }
     let nested = match kind {

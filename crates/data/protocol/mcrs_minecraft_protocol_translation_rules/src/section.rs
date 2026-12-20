@@ -26,13 +26,23 @@ pub fn map_sections(
     states: &Remap,
     counts: SectionCounts,
 ) -> Result<(), TranslateError> {
+    map_sections_with(data, out, states, counts, copy_biomes)
+}
+
+pub fn map_sections_with(
+    data: &[u8],
+    out: &mut Vec<u8>,
+    states: &Remap,
+    counts: SectionCounts,
+    mut biomes: impl FnMut(&mut &[u8], &mut Vec<u8>) -> Result<(), TranslateError>,
+) -> Result<(), TranslateError> {
     let mut input = data;
     while !input.is_empty() {
         let (read, rest) = input.split_at_checked(counts.read).ok_or(MALFORMED)?;
         input = rest;
         out.extend_from_slice(read.get(..counts.kept).ok_or(MALFORMED)?);
         map_block_states(&mut input, out, states)?;
-        copy_biomes(&mut input, out)?;
+        biomes(&mut input, out)?;
     }
     Ok(())
 }
