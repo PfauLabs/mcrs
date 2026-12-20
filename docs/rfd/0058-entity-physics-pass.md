@@ -131,9 +131,9 @@ temporal fact. A command is truth with one source.
 | Component or resource | Crate | Owner: the systems that write it | Kind |
 |---|---|---|---|
 | `Body` | `mcrs_minecraft_engine_entity_motion` | the pass; the local step for the local player; `apply_body_requests` | truth |
-| `Orientation` | same | the pass and the local step, from the wanted rotation; `apply_body_requests` | truth |
+| `Orientation` | same | the pass and the local step, from the wanted rotation; `apply_body_requests`. Only a living body has it | truth |
 | `NoGravity`, `Travel` | same | the pass (the flying move control); `apply_body_requests` | truth |
-| `Gait` | same | the pass, with the body turn | truth |
+| `Gait` | same | the pass, with the body turn. Only a living body has it | truth |
 | `PlayerGait` | same | the local step; `apply_local_requests` | truth, client only |
 | `Rest` | same | the pass; `apply_body_requests` sets it to awake | materialized derived |
 | `Age` | `mcrs_minecraft_motion_state` | the pass on the server; `tick_entities` of the visual tick on the client | truth |
@@ -156,11 +156,16 @@ temporal fact. A command is truth with one source.
 | `AiMemory` | `mcrs_minecraft_engine_mob_ai`, private | `think_mobs` | truth of the AI |
 | `PreviousPosition` | `mcrs_minecraft_client_local_player` | the capture system, after the apply systems | materialized, until one position |
 
+The spawn functions of the motion crate take the entity type. They add `Orientation` and `Gait`
+when the motion row of the type is living, so a caller does not select them. A reader of a
+rotation takes `Option<&Orientation>`, and `None` tells a body that is not living.
+
 These values are derived at each read, and no component holds them:
 
 - `MotionAttributes` and `MotionEffects`, which the kernel takes. The pass builds them for each
   step from `Attributes` and the active effects.
-- The motion row of a body: one function of the motion crate from the entity type.
+- The motion row of a body: `motion_row` of `mcrs_minecraft_engine_entity_motion`, from the entity
+  type.
 - `HitGate` and `Defence`, which the builder `Defences` makes at each hit.
 - The max health: one function `max_health` over the attribute instances.
 - The step test `ticked` over `Ref<Age>`.
@@ -379,9 +384,21 @@ the instance at the read, with no cache (PHY-ATT-001).
 - `AttributeChanged` is a fact for each edit. Two edits of one instance in a tick send two
   messages. A reader that needs a set of instances sorts and removes the duplicates once.
 
-**The motion row.** A pure function of the entity type gives the row, at each step. No component
-holds it. It gives no row for a player. On the client, a separate gate selects the types that the
-client steps.
+**The motion row.** `motion_row` of `mcrs_minecraft_engine_entity_motion` is the one table of the
+motion facts of an entity type. It gives the row at each step, and no component holds it.
+
+- The dimensions of a row come from the type data table of `mcrs_minecraft_entity`. A row does
+  not restate them.
+- A living row exists only for a living type. It holds the head yaw limit of the body turn.
+- The table gives no row for a player. On the client, a separate gate selects the types that the
+  client steps.
+- The table is not in `mcrs_minecraft_motion_state`. That crate builds without std, and the type
+  data crate needs std.
+- The zombie and the armor stand have no row in the type data table. Their motion rows hold
+  their dimensions until the type data table has rows for them.
+- Each kind has one owner of its lifetime. `age_items` of `mcrs_minecraft_vanilla_item_entity`
+  ends an item. The row of an experience orb holds its lifetime: the pass reports the expiry, and
+  `despawn_expired` of `mcrs_minecraft_engine_physics` despawns the orb.
 
 **Bodies at rest.** The pass visits each body in each tick. `Rest` lets a body at rest skip the
 kernel.
@@ -453,10 +470,11 @@ collision world and the physics tables, or `None` when the side has no blocks ye
   The motion plugin takes the source as its type parameter.
 - The server implements the source in `mcrs_minecraft_engine_physics`, over `WorldView`. The client
   implements it in `mcrs_minecraft_client_entity`, over its column store.
-- `Crowding` is a resource. On the server, `mcrs_minecraft_engine_physics` computes it from the
-  game rules. On the client it keeps its default.
-- The tick has one truth on each side: `BirthClock` on the server, and the motion tick on the
-  client.
+- `Crowding` is a resource of the server. `mcrs_minecraft_engine_physics` computes it from the game
+  rules.
+- The client steps only bodies that are not living. So its pass has no push, no crowd and no tick
+  input. The client has no `Crowding` and no motion tick.
+- The tick has one truth: `BirthClock` on the server.
 
 ### Crates
 

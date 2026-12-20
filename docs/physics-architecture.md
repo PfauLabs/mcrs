@@ -402,7 +402,8 @@ A mob is a Bevy entity (planned). It has these components:
 |-----------|---------|
 | `Mob` | identity; the index `EntityUuid -> Entity` has one owner |
 | `EntityUuid` | the order key (§4) |
-| `Body`, `Orientation`, `NoGravity`, `Travel`, `Gait`, `Rest`, `Age` | the owned components of the motion plugin, as for the items |
+| `Body`, `NoGravity`, `Travel`, `Rest`, `Age` | the owned components of the motion plugin, as for the items |
+| `Orientation`, `Gait` | the owned components of a living body; the spawn adds them when the motion row of the type is living |
 | `EntityType` | the type of the mob; `motion_row` gives the `MotionRow` of the type |
 | `Steering` | the input and the wanted rotation of the AI; the AI writes it, the pass reads it |
 | `MobAiState` | the AI state (`mcrs_minecraft_engine_mob_ai`) |
@@ -532,7 +533,8 @@ A plugin adds a kind in these steps:
 
 1. Spawn the entity with an entity type for which `motion_row` gives a `MotionRow`. On a server,
    spawn it with `spawn_server_body`, which also inserts the `EntityUuid` and the `EntityType`. On a
-   client, spawn it with `spawn_body`; the pass of the client reads the type from `ClientEntity`.
+   client, spawn it with `spawn_body` and the type; the pass of the client reads the type from
+   `ClientEntity`. Both add `Orientation` and `Gait` only when the row of the type is living.
    An entity that gets them through commands before `MotionPass` moves in the same tick.
 2. Add an `Appearance` when viewers see the kind. The replication plugin holds each new
    body without a `MotionId` with `MotionHold`. In `MotionRelease`, it gives a `MotionId` to each held entity
@@ -544,8 +546,8 @@ A plugin adds a kind in these steps:
    changed in a way that a viewer sees.
 5. Give an impulse as a `BodyRequest`. `apply_body_requests` applies it and wakes a resting entity.
    Only the motion plugin writes `Body`.
-6. End the entity: despawn it, or remove its `Body`. The pass does not end an entity at the
-   lifetime of its `MotionRow`. The replication plugin then publishes the removal and removes the
+6. End the entity: despawn it, or remove its `Body`. Only the row of an experience orb has a
+   lifetime; the pass ends no other kind. The replication plugin then publishes the removal and removes the
    `MotionId`. A later `Body` gets a new id and a new spawn.
 7. Show the entity with `Appearance { kind, look }`. `kind` is the type data of the entity, with its
    `ClientMotion` and its `PreciseSync`. For a kind that `mcrs_minecraft_replication` does not know,
