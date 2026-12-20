@@ -9,6 +9,7 @@ use glam::DVec3;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_bus::GameTime;
+use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_damage::type_max_health;
@@ -496,6 +497,23 @@ fn the_ai_reads_the_tick_of_the_hit_record() {
                 .all(|&(tick, hit)| hit == (tick >= 10).then_some(9)),
         "the damage record of the view has the tick that the hit record holds: {damage:?}"
     );
+    let world = run.scene.app.world();
+    for &pig in &run.struck {
+        let recorded = world
+            .get::<HitRecord>(pig)
+            .and_then(|record| record.state().last())
+            .map(|hit| hit.tick);
+        let viewed: Vec<Option<u64>> = seen(&run.scene, pig)
+            .iter()
+            .filter(|seen| seen.tick >= 10)
+            .map(|seen| seen.damage_tick)
+            .collect();
+        assert!(
+            recorded.is_some() && !viewed.is_empty() && viewed.iter().all(|&tick| tick == recorded),
+            "after the hit, the view has the last hit tick of the stored hit record: \
+             {recorded:?} against {viewed:?}"
+        );
+    }
 }
 
 #[derive(Clone, Copy, Default)]
