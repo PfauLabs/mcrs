@@ -4,6 +4,7 @@ use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::CheckOnly;
 use mcrs_minecraft_item_shape::Cut;
 use mcrs_minecraft_item_shape::Field;
@@ -22,7 +23,6 @@ use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v778 as registry;
 
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::Malformed;
@@ -41,9 +41,9 @@ use mcrs_minecraft_protocol_translation_rules::splice_stack;
 use crate::configuration::HOVERS;
 
 const TOOLTIP_DISPLAY: ComponentType =
-    ComponentType(registry::data_component_type::TOOLTIP_DISPLAY);
-const CONSUMABLE: ComponentType = ComponentType(registry::data_component_type::CONSUMABLE);
-const EQUIPPABLE: ComponentType = ComponentType(registry::data_component_type::EQUIPPABLE);
+    ComponentType(DataComponentType::TooltipDisplay.id().number());
+const CONSUMABLE: ComponentType = ComponentType(DataComponentType::Consumable.id().number());
+const EQUIPPABLE: ComponentType = ComponentType(DataComponentType::Equippable.id().number());
 
 pub(crate) static RULES: StackRules = StackRules {
     stack: down,

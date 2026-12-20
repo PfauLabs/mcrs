@@ -8,6 +8,7 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
     PLAYER_LEFT_SHOULDER_773, PLAYER_MOVES_772, PLAYER_RIGHT_SHOULDER_773,
 };
 
+use mcrs_minecraft_entity_type_key::entity_type_keys::{ENTITY_TYPE_773, EntityType};
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_773;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
@@ -28,7 +29,6 @@ use crate::saved::HOVERS;
 use crate::stack;
 use crate::state::NpcValue;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773::data_component_type::PROFILE;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v773::entity_type as newer;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773::particle_type as newer_particle;
 
 const ANGLES: usize = 3;
@@ -115,7 +115,7 @@ pub(crate) fn add_entity(
         let motion = e.read::<LpVec3>()?;
         e.remove(&motion)?;
         e.bytes(ANGLES)?;
-        if kind == newer::FALLING_BLOCK {
+        if ENTITY_TYPE_773.key(kind) == Some(EntityType::FallingBlock) {
             e.map_var_int(&down.block_state)?;
         } else {
             e.read::<VarInt>()?;
@@ -139,10 +139,10 @@ fn written_serializer(kind: EntityDataKind) -> Option<i32> {
     }
 }
 
-fn removed(kind: Option<u32>, index: u8) -> bool {
+fn removed(kind: Option<EntityType>, index: u8) -> bool {
     match kind {
-        Some(newer::MANNEQUIN) => index >= MANNEQUIN_PROFILE_773,
-        Some(newer::COPPER_GOLEM) => index >= COPPER_GOLEM_WEATHERING_773,
+        Some(EntityType::Mannequin) => index >= MANNEQUIN_PROFILE_773,
+        Some(EntityType::CopperGolem) => index >= COPPER_GOLEM_WEATHERING_773,
         _ => false,
     }
 }
@@ -171,8 +171,8 @@ pub(crate) fn entity_data(
 ) -> Result<NpcData, TranslateError> {
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let kind = match entity_type(hop, session, entity, newer::PLAYER)? {
-        Some(newer::MANNEQUIN) if subject == Subject::Entity => None,
+    let kind = match entity_type(session, entity)? {
+        Some(EntityType::Mannequin) if subject == Subject::Entity => None,
         kind => kind,
     };
     let mut degraded = 0u64;
@@ -215,14 +215,14 @@ pub(crate) fn entity_data(
                     return Ok(Some(Entry::Removed));
                 };
                 let written_index = match kind {
-                    Some(newer::PLAYER) => IndexMove::apply(&PLAYER_MOVES_772, index),
-                    Some(newer::MANNEQUIN) => IndexMove::apply(&MANNEQUIN_MOVES_772, index),
+                    Some(EntityType::Player) => IndexMove::apply(&PLAYER_MOVES_772, index),
+                    Some(EntityType::Mannequin) => IndexMove::apply(&MANNEQUIN_MOVES_772, index),
                     _ => index,
                 };
                 if written_index != index {
                     e.replace(&index_field, &written_index)?;
                 }
-                if kind == Some(newer::PLAYER)
+                if kind == Some(EntityType::Player)
                     && matches!(index, PLAYER_LEFT_SHOULDER_773 | PLAYER_RIGHT_SHOULDER_773)
                     && source_kind == EntityDataKind::OptionalUnsignedInt
                 {
@@ -238,7 +238,7 @@ pub(crate) fn entity_data(
                 if written != source {
                     e.replace(&serializer_field, &VarInt(written))?;
                 }
-                if kind == Some(newer::ITEM_DISPLAY)
+                if kind == Some(EntityType::ItemDisplay)
                     && index == ITEM_DISPLAY_CONTEXT_773
                     && source_kind == EntityDataKind::Byte
                 {
@@ -275,14 +275,14 @@ pub(crate) fn entity_data(
 }
 
 fn removed_loss(
-    kind: Option<u32>,
+    kind: Option<EntityType>,
     index: u8,
     source: EntityDataKind,
     e: &Editor<'_, '_>,
     data: &mut NpcData,
 ) -> Result<u64, TranslateError> {
     let profile = source == EntityDataKind::ResolvableProfile;
-    if kind != Some(newer::MANNEQUIN) {
+    if kind != Some(EntityType::Mannequin) {
         return Ok(u64::from(profile));
     }
     let first = e.rest().first().copied();

@@ -20,9 +20,10 @@ use mcrs_minecraft_protocol_translation_rules::entity_value;
 use crate::body::HOVERS;
 use crate::particle::particle;
 use crate::stack;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v776::entity_type as older;
+use mcrs_minecraft_entity_type_key::entity_type_keys::{
+    ENTITY_TYPE_776, ENTITY_TYPE_777, EntityType,
+};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777::data_component_type::PROFILE;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v777::entity_type as newer;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 
 const CUSHION_WIDTH: f32 = 1.0;
@@ -177,8 +178,12 @@ pub(crate) fn add_entity(
         e.bytes(16)?;
         let source = e.read::<VarInt>()?;
         let kind = u32::try_from(source.value().0).map_err(|_| MALFORMED)?;
-        let mapped = if kind == newer::CUSHION {
-            i32::try_from(older::INTERACTION).map_err(|_| TranslateError::Internal)?
+        let key = ENTITY_TYPE_777.key(kind);
+        let mapped = if key == Some(EntityType::Cushion) {
+            ENTITY_TYPE_776
+                .id(EntityType::Interaction)
+                .and_then(|id| i32::try_from(id).ok())
+                .ok_or(TranslateError::Internal)?
         } else {
             down.entity_type.wire(kind)?
         };
@@ -194,7 +199,7 @@ pub(crate) fn add_entity(
             }
         }
         e.bytes(3)?;
-        if kind == newer::FALLING_BLOCK {
+        if key == Some(EntityType::FallingBlock) {
             e.map_var_int(&down.block_state)?;
         }
         Ok(())
@@ -217,8 +222,8 @@ fn is_cushion(body: &[u8]) -> Result<bool, TranslateError> {
     let mut input = body;
     VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
     input = input.get(16..).ok_or(MALFORMED)?;
-    Ok(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0
-        == i32::try_from(newer::CUSHION).map_err(|_| MALFORMED)?)
+    let kind = u32::try_from(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0);
+    Ok(kind.ok().and_then(|kind| ENTITY_TYPE_777.key(kind)) == Some(EntityType::Cushion))
 }
 
 fn cushion_value(index: u8, kind: EntityDataKind) -> Result<(u8, VarInt), TranslateError> {

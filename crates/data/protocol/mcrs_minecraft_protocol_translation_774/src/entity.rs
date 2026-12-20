@@ -1,3 +1,4 @@
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_775;
 use mcrs_minecraft_protocol::Decode;
@@ -14,82 +15,81 @@ use crate::body::HOVERS;
 use crate::stack;
 use crate::state::State;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775::data_component_type::PROFILE;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v775::entity_type as newer;
 
-const AGEABLE: [u32; 39] = [
-    newer::ARMADILLO,
-    newer::AXOLOTL,
-    newer::BEE,
-    newer::CAMEL,
-    newer::CAMEL_HUSK,
-    newer::CAT,
-    newer::CHICKEN,
-    newer::COW,
-    newer::DOLPHIN,
-    newer::DONKEY,
-    newer::FOX,
-    newer::FROG,
-    newer::GLOW_SQUID,
-    newer::GOAT,
-    newer::HAPPY_GHAST,
-    newer::HOGLIN,
-    newer::HORSE,
-    newer::LLAMA,
-    newer::MOOSHROOM,
-    newer::MULE,
-    newer::NAUTILUS,
-    newer::OCELOT,
-    newer::PANDA,
-    newer::PARROT,
-    newer::PIG,
-    newer::POLAR_BEAR,
-    newer::RABBIT,
-    newer::SHEEP,
-    newer::SKELETON_HORSE,
-    newer::SNIFFER,
-    newer::SQUID,
-    newer::STRIDER,
-    newer::TRADER_LLAMA,
-    newer::TURTLE,
-    newer::VILLAGER,
-    newer::WANDERING_TRADER,
-    newer::WOLF,
-    newer::ZOMBIE_HORSE,
-    newer::ZOMBIE_NAUTILUS,
+const AGEABLE: [EntityType; 39] = [
+    EntityType::Armadillo,
+    EntityType::Axolotl,
+    EntityType::Bee,
+    EntityType::Camel,
+    EntityType::CamelHusk,
+    EntityType::Cat,
+    EntityType::Chicken,
+    EntityType::Cow,
+    EntityType::Dolphin,
+    EntityType::Donkey,
+    EntityType::Fox,
+    EntityType::Frog,
+    EntityType::GlowSquid,
+    EntityType::Goat,
+    EntityType::HappyGhast,
+    EntityType::Hoglin,
+    EntityType::Horse,
+    EntityType::Llama,
+    EntityType::Mooshroom,
+    EntityType::Mule,
+    EntityType::Nautilus,
+    EntityType::Ocelot,
+    EntityType::Panda,
+    EntityType::Parrot,
+    EntityType::Pig,
+    EntityType::PolarBear,
+    EntityType::Rabbit,
+    EntityType::Sheep,
+    EntityType::SkeletonHorse,
+    EntityType::Sniffer,
+    EntityType::Squid,
+    EntityType::Strider,
+    EntityType::TraderLlama,
+    EntityType::Turtle,
+    EntityType::Villager,
+    EntityType::WanderingTrader,
+    EntityType::Wolf,
+    EntityType::ZombieHorse,
+    EntityType::ZombieNautilus,
 ];
 
 struct RemovedIndex {
-    kind: u32,
+    kind: EntityType,
     index: u8,
 }
 
 const REMOVED_INDICES: [RemovedIndex; 7] = [
     RemovedIndex {
-        kind: newer::TADPOLE,
+        kind: EntityType::Tadpole,
         index: 17,
     },
     RemovedIndex {
-        kind: newer::CAT,
+        kind: EntityType::Cat,
         index: 24,
     },
     RemovedIndex {
-        kind: newer::CHICKEN,
+        kind: EntityType::Chicken,
         index: 19,
     },
     RemovedIndex {
-        kind: newer::COW,
+        kind: EntityType::Cow,
         index: 19,
     },
     RemovedIndex {
-        kind: newer::PIG,
+        kind: EntityType::Pig,
         index: 20,
     },
     RemovedIndex {
-        kind: newer::VILLAGER,
+        kind: EntityType::Villager,
         index: 20,
     },
     RemovedIndex {
-        kind: newer::ZOMBIE_VILLAGER,
+        kind: EntityType::ZombieVillager,
         index: 21,
     },
 ];
@@ -100,7 +100,7 @@ enum Index {
     Removed,
 }
 
-fn index(kind: u32, index: u8) -> Index {
+fn index(kind: EntityType, index: u8) -> Index {
     let removed = (AGEABLE.contains(&kind) && index == AGE_LOCKED)
         || REMOVED_INDICES
             .iter()
@@ -121,7 +121,7 @@ pub(crate) fn entity_data(
     let (hop, session, out, body) = (c.hop, &mut *c.session, &mut c.out, frame.body);
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let kind = entity_type(hop, session, entity, newer::PLAYER)?;
+    let kind = entity_type(session, entity)?;
     let mut degraded = 0u64;
     let mut untyped_high = false;
     let mut stacks = Stacks::new(

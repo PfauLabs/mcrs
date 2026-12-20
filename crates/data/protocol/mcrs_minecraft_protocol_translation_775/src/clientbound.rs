@@ -13,7 +13,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 
 use crate::body::HOVERS;
 use crate::particle;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v776::entity_type as newer_entity;
+use mcrs_minecraft_entity_type_key::entity_type_keys::{ENTITY_TYPE_776, EntityType};
 
 const ATTRIBUTE: &str = "minecraft:attribute";
 const TEAM_ADD: u8 = 0;
@@ -98,7 +98,9 @@ pub(crate) fn add_entity_packet(
         &c.hop.down,
         &mut c.session.edits,
         target::ADD_ENTITY,
-        newer_entity::FALLING_BLOCK,
+        ENTITY_TYPE_776
+            .id(EntityType::FallingBlock)
+            .ok_or(TranslateError::Internal)?,
         frame.body,
         &mut c.out,
     )

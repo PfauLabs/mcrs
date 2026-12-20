@@ -1,3 +1,6 @@
+use mcrs_minecraft_entity_type_key::entity_type_keys::{
+    ENTITY_TYPE_773, ENTITY_TYPE_774, EntityType,
+};
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_774;
 use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
@@ -17,29 +20,27 @@ use mcrs_minecraft_protocol_translation_rules::{
 use crate::saved::HOVERS;
 use crate::stack;
 use crate::state::{Anger, State};
-use mcrs_minecraft_protocol_translation_core::registry_ids::v773::entity_type as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v774::data_component_type::PROFILE;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v774::entity_type as newer;
 
 const KINETIC_HIT: u8 = 2;
 
 struct AngerIndex {
-    kind: u32,
+    kind: EntityType,
     index: u8,
 }
 
 const ANGER: [AngerIndex; 2] = [
     AngerIndex {
-        kind: newer::BEE,
+        kind: EntityType::Bee,
         index: BEE_ANGER_END_774,
     },
     AngerIndex {
-        kind: newer::WOLF,
+        kind: EntityType::Wolf,
         index: WOLF_ANGER_END_774,
     },
 ];
 
-const SQUID_SUBSTITUTES: [u32; 2] = [newer::NAUTILUS, newer::ZOMBIE_NAUTILUS];
+const SQUID_SUBSTITUTES: [EntityType; 2] = [EntityType::Nautilus, EntityType::ZombieNautilus];
 
 pub(crate) fn add_entity_packet(
     c: &mut Ctx<'_, State>,
@@ -49,7 +50,9 @@ pub(crate) fn add_entity_packet(
         &c.hop.down,
         &mut c.session.edits,
         target::ADD_ENTITY,
-        newer::FALLING_BLOCK,
+        ENTITY_TYPE_774
+            .id(EntityType::FallingBlock)
+            .ok_or(TranslateError::Internal)?,
         frame.body,
         &mut c.out,
     )
@@ -124,14 +127,14 @@ enum Entry {
     Removed,
 }
 
-fn kept_index(kind: Option<u32>, index: u8) -> bool {
+fn kept_index(kind: Option<EntityType>, index: u8) -> bool {
     match kind {
         Some(kind) if SQUID_SUBSTITUTES.contains(&kind) => index <= BABY,
         _ => true,
     }
 }
 
-fn anger_index(kind: Option<u32>, index: u8) -> bool {
+fn anger_index(kind: Option<EntityType>, index: u8) -> bool {
     kind.is_some_and(|kind| {
         ANGER
             .iter()
@@ -167,7 +170,7 @@ pub(crate) fn entity_data(
     );
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let kind = entity_type(hop, session, entity, newer::PLAYER)?;
+    let kind = entity_type(session, entity)?;
     let game_time = state.game_time;
     let mut degraded = 0u64;
     let mut untyped_high = false;
@@ -296,15 +299,15 @@ fn record(angers: &mut [Option<Anger>], anger: Anger) {
     }
 }
 
-const HORSE_FAMILY: [u32; 8] = [
-    older::HORSE,
-    older::DONKEY,
-    older::MULE,
-    older::LLAMA,
-    older::TRADER_LLAMA,
-    older::SKELETON_HORSE,
-    older::ZOMBIE_HORSE,
-    older::CAMEL,
+const HORSE_FAMILY: [EntityType; 8] = [
+    EntityType::Horse,
+    EntityType::Donkey,
+    EntityType::Mule,
+    EntityType::Llama,
+    EntityType::TraderLlama,
+    EntityType::SkeletonHorse,
+    EntityType::ZombieHorse,
+    EntityType::Camel,
 ];
 
 pub(crate) fn open_screen(c: &mut Ctx<'_, State>, _: Frame<'_>) -> Result<Handled, TranslateError> {
@@ -321,8 +324,10 @@ pub(crate) fn mount_screen_open(
     let container = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
     let entity = i32::decode(&mut input).map_err(|_| MALFORMED)?;
-    let mount = entity_type(c.hop, c.session, entity, newer::PLAYER)?
-        .and_then(|kind| c.hop.down.entity_type.get(kind));
+    let mount = entity_type(c.session, entity)?
+        .and_then(|key| ENTITY_TYPE_774.id(key))
+        .and_then(|kind| c.hop.down.entity_type.get(kind))
+        .and_then(|kind| ENTITY_TYPE_773.key(kind));
     if mount.is_none_or(|mount| HORSE_FAMILY.contains(&mount)) {
         c.out.copy(target::HORSE_SCREEN_OPEN, frame.body)?;
         return Ok(Handled::Done);

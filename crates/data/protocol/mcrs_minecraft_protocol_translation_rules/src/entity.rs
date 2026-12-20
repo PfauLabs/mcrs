@@ -1,3 +1,4 @@
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt::WireNbt;
@@ -5,13 +6,10 @@ use mcrs_minecraft_protocol_clientbound::head;
 use mcrs_minecraft_protocol_field::{EntityDataTable, EntityDataValue, IdValue};
 
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, Editor, Edits, HopContext, MALFORMED, Records, Registry, Remap, Remaps, Schema,
-    SessionState, TranslateError,
+    Editor, Edits, MALFORMED, Records, Remaps, SessionState, TranslateError,
 };
 
 use crate::text::Hovers;
-
-const ENTITY_TYPE: &str = "minecraft:entity_type";
 
 pub fn add_entity(
     down: &Remaps,
@@ -47,21 +45,19 @@ pub fn add_entity(
 }
 
 pub fn entity_type(
-    hop: &HopContext,
     session: &SessionState,
     entity: i32,
-    player: u32,
-) -> Result<Option<u32>, TranslateError> {
+) -> Result<Option<EntityType>, TranslateError> {
     if session.player == Some(entity) {
-        return Ok(Some(player));
+        return Ok(Some(EntityType::Player));
     }
     let Some(kind) = session.entities.get(&entity) else {
         return Ok(None);
     };
-    let registry = Registry::named(ENTITY_TYPE).ok_or(TranslateError::Internal)?;
-    let native = Remap::new(Schema::native(), hop.newer, Domain::Registry(registry))
-        .map_err(|_| TranslateError::Internal)?;
-    Ok(native.get(*kind))
+    let native = u16::try_from(*kind).map_err(|_| TranslateError::Internal)?;
+    EntityType::from_protocol_id(native)
+        .map(Some)
+        .ok_or(TranslateError::Internal)
 }
 
 pub fn entity_value<'a>(

@@ -5,28 +5,15 @@ use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
+use mcrs_minecraft_recipe_key::slot_display_keys::{SLOT_DISPLAY_774, SlotDisplayType};
 
 use crate::stack::StackRules;
 use crate::stack::Stacks;
 use crate::stack::TagForm;
 
-const SLOT_DISPLAY_TYPES_774: [SlotDisplayType; 8] = [
-    SlotDisplayType::Empty,
-    SlotDisplayType::AnyFuel,
-    SlotDisplayType::Item,
-    SlotDisplayType::ItemStack,
-    SlotDisplayType::Tag,
-    SlotDisplayType::SmithingTrim,
-    SlotDisplayType::WithRemainder,
-    SlotDisplayType::Composite,
-];
-
 pub fn slot_display_id_774(kind: SlotDisplayType) -> Option<VarInt> {
-    let at = SLOT_DISPLAY_TYPES_774
-        .iter()
-        .position(|older| *older == kind)?;
-    i32::try_from(at).ok().map(VarInt)
+    let id = SLOT_DISPLAY_774.id(kind)?;
+    i32::try_from(id).ok().map(VarInt)
 }
 
 pub fn slot_display(
@@ -119,9 +106,9 @@ pub fn slot_display_774(
     let depth = depth
         .checked_sub(1)
         .ok_or(TranslateError::Budget(BudgetKind::Nesting))?;
-    let kind = usize::try_from(e.read::<VarInt>()?.value().0)
+    let kind = u32::try_from(e.read::<VarInt>()?.value().0)
         .ok()
-        .and_then(|id| SLOT_DISPLAY_TYPES_774.get(id))
+        .and_then(|id| SLOT_DISPLAY_774.key(id))
         .ok_or(MALFORMED)?;
     match kind {
         SlotDisplayType::Empty | SlotDisplayType::AnyFuel => Ok(()),

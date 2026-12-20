@@ -3,6 +3,9 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 
+use mcrs_minecraft_entity_type_key::entity_type_keys::{
+    ENTITY_TYPE_772, ENTITY_TYPE_773, EntityType,
+};
 use mcrs_minecraft_item_shape::SHAPES_773;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::frame::Translated;
@@ -23,8 +26,6 @@ use crate::entity::Subject;
 use crate::entity::{self, Spawn, velocity};
 use crate::stack;
 use crate::state::{Npc, NpcHold, NpcPose, NpcSlot, Npcs, State};
-use mcrs_minecraft_protocol_translation_core::registry_ids::v772::entity_type::PLAYER;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v773::entity_type::MANNEQUIN;
 
 pub(crate) const TEAM: &str = "mcrs.npc";
 
@@ -106,7 +107,10 @@ fn releases_before(npcs: &Npcs, frame: Frame<'_>) -> Result<bool, TranslateError
     match frame.id {
         source::ADD_ENTITY => {
             let spawn = entity::spawn(frame.body)?;
-            Ok(spawn.kind == MANNEQUIN || spawn.entity == hold.entity)
+            Ok(
+                ENTITY_TYPE_773.key(spawn.kind) == Some(EntityType::Mannequin)
+                    || spawn.entity == hold.entity,
+            )
         }
         source::REMOVE_ENTITIES => {
             Ok(removed_entities(frame.body)?.any(|entity| entity == hold.entity))
@@ -163,7 +167,7 @@ fn add_entity(
     if let Some(old) = npcs.forget(spawn.entity) {
         remove(state, &[old], out)?;
     }
-    if spawn.kind != MANNEQUIN {
+    if ENTITY_TYPE_773.key(spawn.kind) != Some(EntityType::Mannequin) {
         return entity::add_entity(hop, state, body, out);
     }
     if !state.entities.contains_key(&spawn.entity) {
@@ -388,12 +392,15 @@ fn spawn_npc(
         })?;
     }
     let pose = npc.pose;
+    let player = ENTITY_TYPE_772
+        .id(EntityType::Player)
+        .ok_or(TranslateError::Internal)?;
     out.edit(&mut state.edits, target::ADD_ENTITY, &[], |e| {
         let here = e.here();
         e.insert(
             &here,
             &(
-                (VarInt(entity), npc.uuid, VarInt(PLAYER.cast_signed())),
+                (VarInt(entity), npc.uuid, VarInt(player.cast_signed())),
                 pose.position,
                 (pose.pitch, pose.yaw, pose.head_yaw),
                 (VarInt(npc.data), npc.velocity),

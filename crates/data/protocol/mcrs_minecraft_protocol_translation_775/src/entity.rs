@@ -15,10 +15,14 @@ use mcrs_minecraft_protocol_translation_rules::{entity_type, entity_value};
 use crate::body::HOVERS;
 use crate::particle::particle;
 use crate::stack;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776::data_component_type::PROFILE;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v776::entity_type as newer;
 
-const CUBE_MOBS: [u32; 3] = [newer::SLIME, newer::MAGMA_CUBE, newer::SULFUR_CUBE];
+const CUBE_MOBS: [EntityType; 3] = [
+    EntityType::Slime,
+    EntityType::MagmaCube,
+    EntityType::SulfurCube,
+];
 const TNT_MINECART_FUSE: u8 = 70;
 const MINECART_FUSE: u8 = 10;
 
@@ -29,7 +33,7 @@ pub(crate) fn entity_data(
     let (hop, session, out, body) = (c.hop, &mut *c.session, &mut c.out, frame.body);
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let kind = entity_type(hop, session, entity, newer::PLAYER)?;
+    let kind = entity_type(session, entity)?;
     let cube = kind.is_some_and(|kind| CUBE_MOBS.contains(&kind));
     let mut degraded = 0u64;
     let mut untyped_high = false;
@@ -105,21 +109,16 @@ pub(crate) fn entity_event(
     ctx: &mut Ctx<'_, ()>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let (hop, session, out, body) = (ctx.hop, &mut *ctx.session, &mut ctx.out, frame.body);
+    let (session, out, body) = (&mut *ctx.session, &mut ctx.out, frame.body);
     let [a, b, c, d, event] = body else {
         return Err(MALFORMED);
     };
     if *event != TNT_MINECART_FUSE {
         return Ok(Handled::Pass);
     }
-    match entity_type(
-        hop,
-        session,
-        i32::from_be_bytes([*a, *b, *c, *d]),
-        newer::PLAYER,
-    )? {
+    match entity_type(session, i32::from_be_bytes([*a, *b, *c, *d]))? {
         None => session.count_drop(),
-        Some(newer::TNT_MINECART) => {
+        Some(EntityType::TntMinecart) => {
             out.edit(&mut session.edits, target::ENTITY_EVENT, body, |e| {
                 e.bytes(4)?;
                 let event = e.read::<u8>()?;

@@ -22,7 +22,7 @@ use mcrs_minecraft_protocol_clientbound::GameEventKind;
 
 use crate::stack;
 use crate::state::{ClockState, State};
-use mcrs_minecraft_protocol_translation_core::registry_ids::v775::entity_type::FALLING_BLOCK;
+use mcrs_minecraft_entity_type_key::entity_type_keys::{ENTITY_TYPE_775, EntityType};
 
 const LOGIN_FLAGS: usize = 3;
 const BLOCK_PARTICLE_FACTORS: usize = 8;
@@ -102,7 +102,9 @@ pub(crate) fn add_entity_packet(
         &c.hop.down,
         &mut c.session.edits,
         target::ADD_ENTITY,
-        FALLING_BLOCK,
+        ENTITY_TYPE_775
+            .id(EntityType::FallingBlock)
+            .ok_or(TranslateError::Internal)?,
         frame.body,
         &mut c.out,
     )

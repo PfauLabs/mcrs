@@ -1,10 +1,10 @@
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol_serverbound::action_id::{
     STAB_777, STAB_778, SWAP_ITEM_WITH_OFFHAND_777, SWAP_ITEM_WITH_OFFHAND_778,
 };
-use mcrs_minecraft_protocol_translation_core::registry_ids::v778 as registry;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use crate::stack;
@@ -19,8 +19,8 @@ use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Stacks, creative
 use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_claim_with};
 
 const UNSAFE_VALUES: [u16; 2] = [
-    registry::data_component_type::CONSUMABLE,
-    registry::data_component_type::EQUIPPABLE,
+    DataComponentType::Consumable.id().number(),
+    DataComponentType::Equippable.id().number(),
 ];
 
 const PRESENT: u8 = 1;

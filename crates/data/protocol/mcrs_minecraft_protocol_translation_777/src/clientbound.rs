@@ -6,11 +6,12 @@ use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use crate::stack;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v778 as registry;
 
 use mcrs_minecraft_protocol_field::entity_data_index::ZOMBIE_FROSTBITE_CONVERSION_777;
 use mcrs_minecraft_protocol_field::{ENTITY_DATA_778, IdValue};
@@ -23,7 +24,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, add_entity, entity_value, map_particle_with, map_sound, particle_options,
+    Ctx, add_entity, entity_type, entity_value, map_particle_with, map_sound, particle_options,
 };
 
 use crate::configuration::HOVERS;
@@ -31,12 +32,12 @@ use crate::state::State;
 
 const INTENTIONALLY_EMPTY_777: i32 = 1119;
 
-const ZOMBIE_FAMILY: [u32; 5] = [
-    registry::entity_type::ZOMBIE,
-    registry::entity_type::HUSK,
-    registry::entity_type::DROWNED,
-    registry::entity_type::ZOMBIFIED_PIGLIN,
-    registry::entity_type::ZOMBIE_VILLAGER,
+const ZOMBIE_FAMILY: [EntityType; 5] = [
+    EntityType::Zombie,
+    EntityType::Husk,
+    EntityType::Drowned,
+    EntityType::ZombifiedPiglin,
+    EntityType::ZombieVillager,
 ];
 
 const KNOCKBACK_CENTER: [f64; 3] = [0.0, 10_000_000.0, 0.0];
@@ -80,7 +81,7 @@ pub(crate) fn add_entity_packet(
         &c.hop.down,
         &mut c.session.edits,
         target::ADD_ENTITY,
-        registry::entity_type::FALLING_BLOCK,
+        u32::from(EntityType::FallingBlock.id().number()),
         body,
         &mut c.out,
     )?;
@@ -253,7 +254,10 @@ fn empty_particle<'a, T>(
     e: &mut Editor<'a, '_>,
     after: &Part<'a, T>,
 ) -> Result<(), TranslateError> {
-    let particle = VarInt(down.particle_type.wire(registry::particle_type::BLOCK)?);
+    let particle = VarInt(
+        down.particle_type
+            .wire(u32::from(ParticleType::Block.id().number()))?,
+    );
     let air = VarInt(down.block_state.wire(AIR_STATE)?);
     e.insert(after, &(particle, air))
 }
@@ -416,12 +420,8 @@ pub(crate) fn entity_data(
 ) -> Result<Handled, TranslateError> {
     let mut input = body;
     let entity = VarInt::decode(&mut input)?.0;
-    let kind = if session.player == Some(entity) {
-        Some(registry::entity_type::PLAYER)
-    } else {
-        session.entities.get(&entity).copied()
-    };
-    let zombie = ZOMBIE_FAMILY.iter().any(|family| kind == Some(*family));
+    let kind = entity_type(session, entity)?;
+    let zombie = kind.is_some_and(|kind| ZOMBIE_FAMILY.contains(&kind));
     let start = out.buf.len();
     let mut dropped = false;
     let mut degraded = 0u64;
@@ -488,7 +488,7 @@ fn data_value(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<u64, Tr
             IdValue::OptionalBlockState => e.map_optional_block_state(&down.block_state),
             IdValue::Particle => particle(stacks, e),
             IdValue::Profile => {
-                let profile = ComponentType(registry::data_component_type::PROFILE);
+                let profile = ComponentType(DataComponentType::Profile.id().number());
                 let mut rest = e.rest();
                 SHAPES.check(profile, &mut rest, 0).map_err(|_| MALFORMED)?;
                 e.read_to(rest).map(drop)
