@@ -35,7 +35,9 @@ use mcrs_minecraft_protocol_translation_stack::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
 };
-use mcrs_minecraft_protocol_translation_stack::{creative_slot, item_packet, item_route};
+use mcrs_minecraft_protocol_translation_stack::{
+    CreativeTarget, creative_slot, item_packet, item_route,
+};
 
 use crate::body;
 use crate::data::REMOVED_DEFAULTS;
@@ -124,8 +126,10 @@ pub(crate) fn creative_mode_slot(
         &mut stacks,
         edits,
         scratch,
-        &SHAPES_775,
-        target,
+        CreativeTarget {
+            packet: target,
+            shapes: &SHAPES_775,
+        },
         body,
         out,
         |stacks, e| up(stacks, e, keys),

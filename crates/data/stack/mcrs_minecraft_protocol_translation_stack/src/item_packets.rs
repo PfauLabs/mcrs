@@ -74,12 +74,17 @@ pub fn item_packet(
     })
 }
 
+#[derive(Clone, Copy)]
+pub struct CreativeTarget<'a> {
+    pub packet: i32,
+    pub shapes: &'a ShapeTable<'a>,
+}
+
 pub fn creative_slot(
     stacks: &mut Stacks<'_>,
     edits: &mut Edits,
     scratch: &mut Vec<u8>,
-    newer: &ShapeTable<'_>,
-    target: i32,
+    target: CreativeTarget<'_>,
     body: &[u8],
     out: &mut Records<'_>,
     up: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
@@ -89,7 +94,7 @@ pub fn creative_slot(
     scratch.extend_from_slice(slot);
     strip_lengths(stack, scratch)?;
     let start = out.buf.len();
-    out.edit(edits, target, scratch, |e| {
+    out.edit(edits, target.packet, scratch, |e| {
         e.bytes(SLOT_LEN)?;
         up(stacks, e)?;
         if e.rest().is_empty() {
@@ -101,7 +106,7 @@ pub fn creative_slot(
     out.rewrite(start, scratch, |bare, out| {
         let (slot, stack) = bare.split_at_checked(SLOT_LEN).ok_or(MALFORMED)?;
         out.extend_from_slice(slot);
-        add_lengths(newer, stack, out).map_err(TranslateError::from)
+        add_lengths(target.shapes, stack, out).map_err(TranslateError::from)
     })
 }
 

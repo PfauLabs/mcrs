@@ -13,7 +13,7 @@ use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_
 
 use crate::stack;
 use mcrs_minecraft_protocol_translation_core::registry_ids::{v776 as older, v777 as newer};
-use mcrs_minecraft_protocol_translation_stack::{Stacks, creative_slot};
+use mcrs_minecraft_protocol_translation_stack::{CreativeTarget, Stacks, creative_slot};
 
 const ABSENT: u8 = 0;
 const PRESENT: u8 = 1;
@@ -204,8 +204,10 @@ fn set_creative_mode_slot(
         stacks,
         edits,
         scratch,
-        &SHAPES_777,
-        target,
+        CreativeTarget {
+            packet: target,
+            shapes: &SHAPES_777,
+        },
         body,
         out,
         stack::up,

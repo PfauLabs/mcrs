@@ -28,7 +28,9 @@ use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_serverbound as older_serverbound;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
-use mcrs_minecraft_protocol_translation_stack::{creative_slot, item_packet, item_route};
+use mcrs_minecraft_protocol_translation_stack::{
+    CreativeTarget, creative_slot, item_packet, item_route,
+};
 
 use crate::body;
 use crate::data::DEFAULT_PATCHES;
@@ -94,8 +96,10 @@ pub(crate) fn creative_mode_slot(
         &mut stacks,
         edits,
         scratch,
-        &SHAPES_776,
-        target,
+        CreativeTarget {
+            packet: target,
+            shapes: &SHAPES_776,
+        },
         body,
         out,
         up,

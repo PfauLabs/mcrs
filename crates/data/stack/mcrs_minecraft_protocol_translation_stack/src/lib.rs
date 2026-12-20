@@ -12,6 +12,7 @@ pub use default_patch::DefaultPatch;
 pub use default_patch::DefaultValue;
 pub use default_patch::RemovedDefault;
 pub use default_patch::RemovedItems;
+pub use item_packets::CreativeTarget;
 pub use item_packets::ItemRoute;
 pub use item_packets::creative_slot;
 pub use item_packets::item_packet;
