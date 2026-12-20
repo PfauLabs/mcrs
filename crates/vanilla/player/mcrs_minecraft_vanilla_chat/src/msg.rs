@@ -1,6 +1,6 @@
 use crate::broadcast::player_body;
-use crate::command_chat::{CommandChatEvent, Delivery, Recipient};
-use crate::sender::{chat_type, sender};
+use crate::command_chat::{CommandChatEvent, Delivery};
+use crate::sender::{chat_type, source};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command_argument_vanilla::{EntityArgument, MessageArgument};
@@ -47,12 +47,7 @@ pub(crate) fn run(
     let outgoing = chat_type(&context, rl!("minecraft:msg_command_outgoing"))?;
     let incoming = chat_type(&context, rl!("minecraft:msg_command_incoming"))?;
     let content = message_content(&context, invocation, message, &mut content_found)?;
-    let source = &invocation.source;
-    let to_source = match (source.player, source.mob) {
-        (Some(session), _) => Some(Recipient::Players(PacketTarget::SinglePlayer(session))),
-        (None, None) => Some(Recipient::Console),
-        (None, Some(_)) => None,
-    };
+    let source = source(&context, &invocation.source)?;
     found.with(|targets| {
         select(
             &context,
@@ -70,7 +65,7 @@ pub(crate) fn run(
         let count = i32::try_from(targets.len()).map_err(|_| CommandFailure::failed())?;
         let mut deliveries = Vec::with_capacity(targets.len().saturating_mul(2));
         for target in targets.players() {
-            if let Some(recipient) = &to_source {
+            if let Some(recipient) = &source.recipient {
                 deliveries.push(Delivery {
                     recipient: recipient.clone(),
                     chat_type: outgoing,
@@ -78,7 +73,7 @@ pub(crate) fn run(
                 });
             }
             deliveries.push(Delivery {
-                recipient: Recipient::Players(PacketTarget::SinglePlayer(target.session)),
+                recipient: PacketTarget::SinglePlayer(target.session),
                 chat_type: incoming,
                 target_name: None,
             });
@@ -86,7 +81,7 @@ pub(crate) fn run(
         output.effect(
             &mut chat,
             CommandChatEvent {
-                sender: sender(&context, source)?,
+                sender: source.sender,
                 content,
                 body: player_body(invocation, message),
                 deliveries,

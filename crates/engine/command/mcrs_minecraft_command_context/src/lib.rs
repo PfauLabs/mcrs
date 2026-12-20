@@ -12,7 +12,7 @@ mod running_command;
 
 pub use command_failure::{CommandFailure, CommandResult};
 pub use command_set::{CommandSet, SetLookup};
-pub use command_targets::CommandTargets;
+pub use command_targets::{CommandTargets, SERVER_NAME};
 pub use command_tree::{CommandTree, SetGraph};
 pub use context::CommandContext;
 pub use dimension_targets::{DimensionEntry, DimensionTargets};

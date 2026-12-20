@@ -1,30 +1,9 @@
-use crate::embedded_server::EmbeddedServer;
+use crate::embedded_server::{EmbeddedHost, EmbeddedServer};
 use mcrs_minecraft_engine_access::BanList;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_probe_trace::{Host, Observed, PlayerBan, Scenario};
+use mcrs_minecraft_probe_trace::{Observed, Scenario};
 use std::time::Duration;
 
 const QUIET: Duration = Duration::from_millis(250);
-
-struct ConsoleHost<'a>(&'a EmbeddedServer);
-
-impl Host for ConsoleHost<'_> {
-    fn read_player_bans(&mut self) -> anyhow::Result<Vec<PlayerBan>> {
-        anyhow::bail!("the stop test reads no bans")
-    }
-
-    fn read_player_file(&mut self, _player: &str) -> anyhow::Result<NbtCompound> {
-        anyhow::bail!("the stop test reads no player files")
-    }
-
-    fn console(&mut self, lines: &[String]) -> anyhow::Result<Vec<String>> {
-        self.0.console(lines)
-    }
-
-    fn restart_server(&mut self) -> anyhow::Result<()> {
-        anyhow::bail!("the stop test does not restart the server")
-    }
-}
 
 const STOP_FROM_THE_OWNER: &str = r#"{
     "target": { "operators": ["stopowner"], "operator_levels": { "stopowner": 4 } },
@@ -79,7 +58,10 @@ fn stop_gives_its_feedback_and_then_shuts_the_server_down() {
                 &scenario,
                 server.address,
                 QUIET,
-                &mut ConsoleHost(&server),
+                &mut EmbeddedHost {
+                    server: &server,
+                    ban_file: None,
+                },
             ))
             .unwrap();
         server.wait_for_exit();

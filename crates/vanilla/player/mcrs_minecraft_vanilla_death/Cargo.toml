@@ -33,7 +33,6 @@ mcrs_minecraft_inventory_player.workspace = true
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_entity.workspace = true
-mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_text.workspace = true

@@ -1,5 +1,5 @@
-use crate::command_chat::{CommandChatEvent, Delivery, PlayerBody, Recipient};
-use crate::sender::{chat_type, sender};
+use crate::command_chat::{CommandChatEvent, Delivery, PlayerBody};
+use crate::sender::{chat_type, source};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
@@ -74,24 +74,17 @@ pub(crate) fn run(
     let message = context.arg(invocation, argument)?;
     let chat_type = chat_type(&context, call.branch.chat_type())?;
     let content = message_content(&context, invocation, message, &mut found)?;
-    let deliveries = [
-        Recipient::Players(PacketTarget::AllPlayers),
-        Recipient::ConsoleBroadcast,
-    ]
-    .into_iter()
-    .map(|recipient| Delivery {
-        recipient,
-        chat_type,
-        target_name: None,
-    })
-    .collect();
     output.effect(
         &mut chat,
         CommandChatEvent {
-            sender: sender(&context, &invocation.source)?,
+            sender: source(&context, &invocation.source)?.sender,
             content,
             body: player_body(invocation, message),
-            deliveries,
+            deliveries: vec![Delivery {
+                recipient: PacketTarget::AllPlayers,
+                chat_type,
+                target_name: None,
+            }],
             cancelled: false,
         },
     );

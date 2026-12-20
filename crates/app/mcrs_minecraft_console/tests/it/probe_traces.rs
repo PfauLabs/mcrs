@@ -1,48 +1,13 @@
-use crate::embedded_server::EmbeddedServer;
+use crate::embedded_server::{EmbeddedHost, EmbeddedServer};
 use mcrs_minecraft_engine_access::BanList;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_probe_trace::{Host, KnownDifferences, PlayerBan, Scenario, Trace, differences};
+use mcrs_minecraft_probe_trace::{KnownDifferences, Scenario, Trace, differences};
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::path::Path;
+use std::time::Duration;
 
 const PROBE: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/tools/mcrs_minecraft_probe");
 
 const QUIET: Duration = Duration::from_millis(250);
-
-struct EmbeddedHost<'a> {
-    server: &'a EmbeddedServer,
-    ban_file: PathBuf,
-}
-
-impl Host for EmbeddedHost<'_> {
-    fn read_player_bans(&mut self) -> anyhow::Result<Vec<PlayerBan>> {
-        Ok(serde_json::from_slice(&fs::read(&self.ban_file)?)?)
-    }
-
-    fn read_player_file(&mut self, _player: &str) -> anyhow::Result<NbtCompound> {
-        anyhow::bail!("the embedded server host does not read player files")
-    }
-
-    fn console(&mut self, lines: &[String]) -> anyhow::Result<Vec<String>> {
-        self.server.console(lines)
-    }
-
-    fn restart_server(&mut self) -> anyhow::Result<()> {
-        anyhow::bail!("the embedded server host does not restart the server")
-    }
-
-    fn await_command_completion(
-        &mut self,
-        player: &str,
-        since: Instant,
-        deadline: Instant,
-    ) -> anyhow::Result<bool> {
-        Ok(self
-            .server
-            .await_command_completion(player, since, deadline))
-    }
-}
 
 #[test]
 fn the_scenarios_on_the_embedded_server_match_the_vanilla_traces() {
@@ -75,7 +40,7 @@ fn the_scenarios_on_the_embedded_server_match_the_vanilla_traces() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let mut host = EmbeddedHost {
             server: &server,
-            ban_file: ban_file.clone(),
+            ban_file: Some(ban_file.clone()),
         };
         let mcrs = runtime.block_on(mcrs_minecraft_probe::run(
             &run,

@@ -1,17 +1,10 @@
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_command_effects::Worlds;
-use mcrs_minecraft_engine_bus::{
-    PacketPayload, PacketTarget, UnsignedPlayerChat, system_chat, to_target,
-};
-use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_game_registries::chat_type::{ChatParameter, ChatType};
+use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget, UnsignedPlayerChat, to_target};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::chat::ChatTypeId;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundDisguisedChat;
-use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::{RawText, Text};
-
-const NOT_SECURE_MARK: &str = "[Not Secure] ";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChatSender {
@@ -26,15 +19,8 @@ pub struct PlayerBody {
 }
 
 #[derive(Clone, Debug)]
-pub enum Recipient {
-    Players(PacketTarget),
-    Console,
-    ConsoleBroadcast,
-}
-
-#[derive(Clone, Debug)]
 pub struct Delivery {
-    pub recipient: Recipient,
+    pub recipient: PacketTarget,
     pub chat_type: ChatTypeId,
     pub target_name: Option<Text>,
 }
@@ -78,18 +64,6 @@ pub(crate) fn apply(worlds: &mut Worlds, mut message: CommandChatEvent) {
             }
             None => None,
         };
-        let target = match &delivery.recipient {
-            Recipient::Players(target) => target.clone(),
-            Recipient::Console => {
-                to_console(world, console_line(world, &message, delivery));
-                continue;
-            }
-            Recipient::ConsoleBroadcast => {
-                let line = console_line(world, &message, delivery);
-                to_console_broadcast(world, line);
-                continue;
-            }
-        };
         let payload = match &player_body {
             Some((body, uuid, unsigned_content)) => PacketPayload::PlayerChat(UnsignedPlayerChat {
                 sender: *uuid,
@@ -107,44 +81,6 @@ pub(crate) fn apply(worlds: &mut Worlds, mut message: CommandChatEvent) {
                 target_name,
             }),
         };
-        world.write_message(to_target(target, payload));
+        world.write_message(to_target(delivery.recipient.clone(), payload));
     }
-}
-
-pub(crate) fn to_console_broadcast(world: &mut World, line: Text) {
-    to_console(world, Text::text(NOT_SECURE_MARK) + line);
-}
-
-fn to_console(world: &mut World, line: Text) {
-    if let Ok(line) = RawText::from_text(&line) {
-        world.write_message(to_target(
-            PacketTarget::SinglePlayer(PlayerSession::SERVER),
-            system_chat(line),
-        ));
-    }
-}
-
-fn console_line(world: &World, message: &CommandChatEvent, delivery: &Delivery) -> Text {
-    let Some(decoration) = world
-        .get_resource::<CurrentRegistries>()
-        .and_then(|registries| registries.registry::<ChatType>())
-        .and_then(|registry| {
-            registry
-                .values()
-                .get(usize::try_from(delivery.chat_type.0).ok()?)
-        })
-        .map(|chat_type| &chat_type.chat)
-    else {
-        return message.content.clone();
-    };
-    let arguments: Vec<Text> = decoration
-        .parameters
-        .iter()
-        .map(|parameter| match parameter {
-            ChatParameter::Sender => message.sender.name.clone(),
-            ChatParameter::Target => delivery.target_name.clone().unwrap_or_default(),
-            ChatParameter::Content => message.content.clone(),
-        })
-        .collect();
-    Text::translate(decoration.translation_key.clone(), arguments)
 }
