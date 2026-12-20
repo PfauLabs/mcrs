@@ -46,7 +46,7 @@ pub fn split_wire_strings<'a>(
 }
 
 pub fn split_wire_payload<'a>(r: &mut &'a [u8], tag_id: u8, level: u32) -> Result<&'a [u8]> {
-    split_payload(r, tag_id, level, false, &mut skip_run)
+    split_payload(r, tag_id, level, Root::Payload, &mut skip_run)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,6 +109,12 @@ impl<'a> Iterator for WireEntries<'a> {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Root {
+    Tag,
+    Payload,
+}
+
 fn split<'a, F>(r: &mut &'a [u8], level: u32, step: &mut F) -> Result<&'a [u8]>
 where
     F: FnMut(&mut NbtReadHelper<Cursor<&'a [u8]>>, Step) -> std::result::Result<(), crate::Error>,
@@ -119,14 +125,14 @@ where
     if tag_id == crate::END_ID {
         return Err(Error::invalid("a network NBT tag must not be TAG_End"));
     }
-    split_payload(r, tag_id, level, true, step)
+    split_payload(r, tag_id, level, Root::Tag, step)
 }
 
 fn split_payload<'a, F>(
     r: &mut &'a [u8],
     tag_id: u8,
     level: u32,
-    with_root_kind: bool,
+    root: Root,
     step: &mut F,
 ) -> Result<&'a [u8]>
 where
@@ -134,7 +140,7 @@ where
 {
     let input = *r;
     let mut reader = NbtReadHelper::new(Cursor::new(input)).below_level(level);
-    if with_root_kind {
+    if root == Root::Tag {
         reader.read_root_kind().map_err(Error::other)?;
     }
     NbtTag::walk_data(&mut reader, tag_id, step).map_err(Error::other)?;

@@ -7,6 +7,9 @@ use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
 use mcrs_minecraft_nbt::NBT_BYTE_ARRAY_TAG;
 use mcrs_minecraft_nbt::NBT_INT_ARRAY_TAG;
 use mcrs_minecraft_nbt::NBT_LONG_ARRAY_TAG;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::ErrorKind;
+use mcrs_minecraft_wire::VarInt;
 use serde::Deserializer;
 use serde::Serialize;
 use serde::Serializer;
@@ -1032,4 +1035,30 @@ impl<'de, F: FnOnce(TextTape<'_>) -> Result<(), de::value::Error>> Visitor<'de> 
         open.close().map_err(de::Error::custom)?;
         self.finish()
     }
+}
+
+pub(crate) fn read_var_int(
+    input: &mut &[u8],
+    bad: impl FnOnce() -> ShapeError,
+) -> Result<i32, ShapeError> {
+    VarInt::decode(input)
+        .map(|VarInt(value)| value)
+        .map_err(|error| match error.kind() {
+            ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
+            _ => bad(),
+        })
+}
+
+pub(crate) fn read_byte(input: &mut &[u8]) -> Result<u8, ShapeError> {
+    let (byte, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
+    *input = rest;
+    Ok(*byte)
+}
+
+pub(crate) fn read_bytes<'a>(input: &mut &'a [u8], count: usize) -> Result<&'a [u8], ShapeError> {
+    let (bytes, rest) = input
+        .split_at_checked(count)
+        .ok_or(ShapeError::UnexpectedEnd)?;
+    *input = rest;
+    Ok(bytes)
 }

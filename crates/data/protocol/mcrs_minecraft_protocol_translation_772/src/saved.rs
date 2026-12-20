@@ -7,13 +7,13 @@ use mcrs_minecraft_item_shape::{
 };
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
-    EntryChange, HoverItem, Hovers, ObjectContent, full_key, substitute_entry,
+    EntryChange, HoverItem, Hovers, ObjectContent, full_key, parse_hyphenated_uuid,
+    substitute_entry,
 };
 
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::registry_ids::{v772 as older, v773 as newer};
-use mcrs_minecraft_text::parse_hyphenated_uuid;
 
 const BLOCK: &str = "minecraft:block";
 const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];

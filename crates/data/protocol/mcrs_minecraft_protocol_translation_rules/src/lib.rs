@@ -60,6 +60,7 @@ pub use key_substitute::KeySubstitute;
 pub use key_substitute::TextPacket;
 pub use key_substitute::any_uuid;
 pub use key_substitute::direct_sound;
+pub use mcrs_minecraft_text::parse_hyphenated_uuid;
 pub use object_content::ObjectContent;
 pub use object_content::literal_object;
 pub use particle::map_level_particles;

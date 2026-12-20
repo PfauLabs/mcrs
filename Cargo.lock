@@ -10467,7 +10467,6 @@ dependencies = [
  "mcrs_minecraft_protocol_translation_rules",
  "mcrs_minecraft_protocol_translation_stack",
  "mcrs_minecraft_snbt",
- "mcrs_minecraft_text",
  "mcrs_test_alloc",
  "serde_json",
 ]

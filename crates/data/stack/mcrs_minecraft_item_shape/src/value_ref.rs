@@ -6,9 +6,7 @@ use mcrs_minecraft_nbt::{
     split_wire_payload,
 };
 use mcrs_minecraft_text::Text;
-use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::ErrorKind;
-use mcrs_minecraft_wire::VarInt;
 use serde::Deserialize;
 
 use crate::shape::Equality;
@@ -24,6 +22,9 @@ use crate::shape::Word;
 use crate::shape_error::ShapeError;
 use crate::shape_table::ShapeTable;
 use crate::tape::TextTape;
+use crate::tape::read_byte;
+use crate::tape::read_bytes;
+use crate::tape::read_var_int;
 
 static STACK: Shape = Shape::Stack;
 
@@ -1506,29 +1507,3 @@ impl<'t> ValueSplit<'t> {
 }
 
 const COMPOUND_TAG: u8 = 10;
-
-pub(crate) fn read_var_int(
-    input: &mut &[u8],
-    bad: impl FnOnce() -> ShapeError,
-) -> Result<i32, ShapeError> {
-    VarInt::decode(input)
-        .map(|VarInt(value)| value)
-        .map_err(|error| match error.kind() {
-            ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
-            _ => bad(),
-        })
-}
-
-pub(crate) fn read_byte(input: &mut &[u8]) -> Result<u8, ShapeError> {
-    let (byte, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
-    *input = rest;
-    Ok(*byte)
-}
-
-pub(crate) fn read_bytes<'a>(input: &mut &'a [u8], count: usize) -> Result<&'a [u8], ShapeError> {
-    let (bytes, rest) = input
-        .split_at_checked(count)
-        .ok_or(ShapeError::UnexpectedEnd)?;
-    *input = rest;
-    Ok(bytes)
-}
