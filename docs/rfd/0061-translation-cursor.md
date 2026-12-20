@@ -3,6 +3,7 @@
 - Authors: andreypfau
 - State: published
 - Labels: protocol, translation, refactor
+- Superseded in part by: RFD 65 (the rule that a hop crate depends only on a newer hop crate)
 
 This RFD gives one type, `Cursor`, in `mcrs_minecraft_protocol_translation_core`. A hop rule of
 RFD 59 reads, copies, rewrites and drops the fields of a packet body through it. Read it before you
@@ -143,3 +144,10 @@ The agent changed the interface before the build. The maintainer merged the resu
 - RFD 51: Crate boundaries by capability.
 - RFD 59: Versions and protocol compatibility.
 - RFD 62: Field edits for the translation rules.
+
+## Status
+
+2026-12-20: RFD 65 supersedes the rule of section "Options not chosen" that a hop crate depends
+only on a newer hop crate. No hop crate depends on another hop crate. The walks that two or more
+hops share live in `mcrs_minecraft_protocol_translation_stack` and
+`mcrs_minecraft_protocol_translation_rules`. Hop 777 then uses the same walks as the other hops.

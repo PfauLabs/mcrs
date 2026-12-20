@@ -4,6 +4,8 @@
 - State: published
 - Labels: protocol, translation, refactor
 - Amends: RFD 61. This RFD replaces the positional part of the cursor of RFD 61.
+- Amended by: RFD 65 (Amendment 3, point 54: the rules crate takes the other shared walks, and the
+  stack walks go to `mcrs_minecraft_protocol_translation_stack`)
 
 This RFD changes the public interface of `Cursor` in `mcrs_minecraft_protocol_translation_core`. A
 hop rule reads a field, gets a `Part`, and decides what happens to it: keep, replace or remove. The
@@ -628,3 +630,11 @@ proposes the split before the code. The agent proposes points 50 to 57. Each poi
 - RFD 51: Crate boundaries by capability.
 - RFD 59: Versions and protocol compatibility.
 - RFD 61: One pass-through cursor for the translation rules.
+
+## Status
+
+2026-12-20: RFD 65 amends Amendment 3, point 54. `mcrs_minecraft_protocol_translation_rules` also
+takes the walks over text, NBT keys, chunk sections, block entity data, entity data, particles and
+the command tree, `award_stats` and the claims of a container click. The stack walks, the slot
+display walks, the item packet walks and the default patch go to a new crate,
+`mcrs_minecraft_protocol_translation_stack`. The rules crate depends on the stack crate.

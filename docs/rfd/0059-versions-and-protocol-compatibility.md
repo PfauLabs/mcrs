@@ -3,6 +3,8 @@
 - Authors: andreypfau
 - State: published
 - Labels: architecture, protocol, network, crate
+- Superseded in part by: RFD 65 (determination "One crate for each hop": the engine is the core and two
+  engine crates, and no hop depends on another hop)
 
 This RFD says how mcrs relates to versions of the game. It says which version the core follows,
 which clients can join, how the network edge translates a frame of an older client, and how
@@ -541,3 +543,9 @@ core in the table "Crates" loses the shared rules of the hops. The new row is:
 | `mcrs_minecraft_protocol_translation_rules` | 4 | the rules that two or more hops share: text and hover walks, key substitutes, block state rules, saved entry names, chunk sections, hashed claims and tag joins |
 
 The top crate with no hop feature takes the core without this crate.
+
+2026-12-20: RFD 65 supersedes the engine part of the determination "One crate for each hop". Each
+hop is still one crate. The engine is now the core and two crates,
+`mcrs_minecraft_protocol_translation_stack` and `mcrs_minecraft_protocol_translation_rules`. No
+hop depends on another hop. The paragraph after the table "Crates", which lets a hop use the rules
+of a newer hop, ends when step 3 of RFD 65 is built.

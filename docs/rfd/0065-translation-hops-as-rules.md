@@ -1,0 +1,282 @@
+# RFD 65: Hops as rules over a shared engine
+
+- Authors: andreypfau
+- State: published
+- Labels: protocol, translation, crates, refactor
+- Supersedes: RFD 59, determination "One crate for each hop", for the engine part. RFD 61,
+  section "Options not chosen", the rule that a hop crate depends only on a newer hop crate.
+- Amends: RFD 62, Amendment 3, point 54: the content of `mcrs_minecraft_protocol_translation_rules`.
+
+This RFD moves the mechanisms that the translation hops share out of the hop crates into two
+engine crates. After the work, a hop crate holds only its rules, a thin dispatch and a table of
+hooks. No hop crate depends on another hop crate. Read this RFD before you add a hop, or before
+you move code between a hop crate and an engine crate.
+
+Terms:
+
+- **A hop** is the translation between two adjacent protocols, for example 777 to 776. Each hop
+  is one crate `mcrs_minecraft_protocol_translation_77N`.
+- **The engine** is the code that two or more hops run: the walks over item stacks, texts, NBT,
+  chunks, entity data, particles and commands.
+- **A walk** reads a body or a value through the field editor of RFD 62 and calls the rules of a
+  hop at fixed points.
+- **A hook** is a `fn` pointer that a hop gives to a walk.
+- **A hook table** is a `static` of hooks of one hop, in the form of `StackRules`.
+
+The maintainer decided these points on 2026-12-20:
+
+1. The work happens as a series of `refactor` changes that change no behaviour. The goal is
+   `cargo run -p xtask -- lint` with no finding outside the baseline.
+2. No hop depends on another hop. Each hop depends only on the engine.
+3. The engine is two crates, by the direction of their dependencies:
+   `mcrs_minecraft_protocol_translation_rules` depends on
+   `mcrs_minecraft_protocol_translation_stack`, and the stack crate depends on the core and on
+   `mcrs_minecraft_item_shape`.
+4. A hop is its rules, a thin dispatch and a `static` hook table of `fn` pointers. It has no
+   `dyn` and no trait.
+5. The packet layout constants stay in the hop code. The generator emits only what existing data
+   gives.
+6. The generator emits `registry_ids` once for each version, in the core beside `core::ids`. It
+   names the engine types, not the types of hop 776.
+7. The arithmetic of the environment attribute modifiers moves to a new `no_std` crate below
+   `mcrs_minecraft_environment_attribute`, after a ruling of the specification author.
+8. Hop 777 also moves onto the engine. The same step removes the allocations on the warm paths
+   that no test covers, and extends the allocation tests.
+9. The order of the steps is the order of section "Migration".
+
+The text marks each other choice as "proposed". The agent made these choices:
+
+- the number of this RFD (63 was taken when the work started);
+- the directory of the stack crate;
+- the text hook of `StackRules`;
+- the module map of the stack crate and the names of its items;
+- the home of the allocation tests of the stack crate.
+
+## Problem
+
+Six hop crates exist, 772 to 777. Each one re-states the same mechanisms with its own rules
+mixed in. Hop 776 is the engine of 772 to 775 in fact, and 775, 774 and 773 also serve as
+libraries. Hop 777 cannot use 776, because RFD 61 lets a hop use only a newer hop. So 777 holds a
+second copy of each mechanism.
+
+The cost shows in three places:
+
+- **Coupling.** A hop crate makes items public only for another hop. RFD 51 names this a signal
+  for a merge, so the engine is in the wrong crate.
+- **Copies.** A fix to a mechanism must go into each copy. The hover callback of RFD 62,
+  Amendment 3, went into six crates.
+- **Wire facts by coincidence.** Some walks of 776 carry facts of the 776 or 777 wire. An older hop
+  uses them, and they are correct only while the older versions keep the same values. Examples:
+  the serializer table of the entity data walk, the fixed sizes of two particle options, the
+  argument ids of the command walk and the fixed tail of a merchant offer.
+
+## What is known
+
+Measurements on branch `version_1.21.8` at commit `96f2810f09`. The commands run in
+`crates/data/protocol/`.
+
+| Fact | Value | Command |
+|---|---|---|
+| hand-written lines in `src/` of 772, 773, 774, 775, 776, 777 | 2895, 2799, 2503, 2404, 4785, 3199 (sum 18 585) | `cat mcrs_minecraft_protocol_translation_77N/src/*.rs \| wc -l` |
+| entries in `src/` of the same hops | 16, 18, 12, 15, 14, 8 | `ls mcrs_minecraft_protocol_translation_77N/src \| wc -l` |
+| `use` lines of another hop in `src/` of 772 to 777 | 16, 15, 13, 13, 0, 0 | `grep -h mcrs_minecraft_protocol_translation_77 …/src/*.rs \| wc -l` |
+| `pub use` lines in `lib.rs` of 776 | 26 | `grep -c '^pub use' …_776/src/lib.rs` |
+| generated lines in `generated/tables.rs` of all hops | 23 497 | `cat …_77*/generated/tables.rs \| wc -l` |
+| of them, the lines of `registry_ids` | 18 883 | `awk '/pub mod registry_ids/,0'` over each file |
+| copies of the item packet dispatch `items.rs` | 4 (772 to 775), 108 or 109 lines each | `grep -c "" …_77[2-5]/src/items.rs` |
+| entries in `crates/data/protocol/` | 15 | `ls crates/data/protocol \| wc -l` |
+
+A read of the hops at function level gives these estimates. The error is about 10 %.
+
+- About 12 % of the hand-written lines are layout: head sizes, option sizes, serializer tables
+  and dispatch arms that only rename a packet id.
+- About 39 % are mechanism: a walk that is the same in each hop, modulo data. About 5800 of these
+  lines can move to an engine of about 2500 lines.
+- About 42 % are rules of a specification. The hop keeps them.
+- `registry_ids` of each hop holds the ids of two versions. So each of the versions 773 to 777
+  is emitted twice, about 9400 lines.
+- 776 exports 21 items to 772 to 775. 775 exports 6, 774 exports 1 and 773 exports 2.
+- No data source holds the packet field layout of a version. The reports of the game hold names
+  and registries only. The two layout tables of `mcrs_minecraft_protocol_layout` are
+  hand-written and cover about 72 of about 250 packets.
+
+## Determination
+
+### The engine crates
+
+**`mcrs_minecraft_protocol_translation_stack`** (layer 4, `#![no_std]` with `alloc`). It holds
+the walks over item stacks:
+
+| Module (proposed) | What it holds |
+|---|---|
+| `splice` | `Stacks`, `StackForm`, `StackSplice`, `splice_stack`, `splice_required` |
+| `stack_rules` | the hook table `StackRules` and its hook types, `TagForm`, `AdvancementPosition` |
+| `slot_display` | the slot display walk of the protocols from 775, and the walk of the protocols up to 774 |
+| `item_packets` | the walks of the item packets: advancements, equipment, container content, merchant offers, recipes, the recipe book and a recipe display |
+| `default_patch` | the default patch of a target: `DefaultPatch`, `DefaultValue`, `Defaults`, `RemovedDefault`, `RemovedItems` |
+
+The saved NBT walk pieces of 772 and 773 also come here, when step 3 merges their copies.
+
+- **Reason.** Row "Several crates share a contract" of RFD 51. Five hop crates that exist use
+  the walk. The walk keeps its invariants without the code of a hop: the lazy splice, the counts
+  of the default patch and no allocation on a warm path.
+- **Reason against a merge into the rules crate.** The rules crate has 8 entries, and step 3
+  gives it 7 more. The stack walks add 5 or 6. A merge thus gives more than 15 entries, and RFD
+  51, section "The signals for a merge", then asks for a new cut by capability.
+- **Directory (proposed).** `crates/data/stack/`, beside `mcrs_minecraft_item_shape`.
+  `crates/data/protocol/` holds 15 entries, and a 16th fails the check `wide-directory`.
+  `crates/data/stack/` holds 8 crates of the item stack. The crate walks item stacks over their
+  shapes, so it fits there by concept.
+
+**`mcrs_minecraft_protocol_translation_rules`** (layer 4, `#![no_std]` with `alloc`). It keeps
+the modules of RFD 62, Amendment 3, point 54. Step 3 adds the walks over text and hovers, NBT
+keys, chunk sections, block entity data, entity data and particles, the command tree,
+`award_stats` and the claims of a container click.
+
+- **Reason.** Row "Several crates share a contract" of RFD 51, as in point 54: the six hop crates
+  use the moved items. The witness of row 1 of point 54 also holds. The top crate with no hop
+  feature compiles neither engine crate.
+- **Direction.** The walks over entity data and particles call a stack walk. So the rules crate
+  depends on the stack crate, and never the reverse.
+
+**The core** stays as RFD 62, Amendment 3, leaves it. It gets `registry_ids` (point 6).
+
+### The hook table
+
+A hop gives its rules to a walk in a `static` of `fn` pointers. `StackRules` is the model:
+
+```rust
+pub struct StackRules {
+    pub stack: StackWalk,
+    pub template: StackWalk,
+    pub required: RequiredWalk,
+    pub slot_display: SlotDisplayWalk,
+    pub component: fn(&Remaps, u32) -> Option<u32>,
+    pub tags: TagForm,
+    pub advancement: AdvancementPosition,
+    pub text: TextWalk,
+}
+```
+
+- A field is a `fn` pointer, an enum that names a form, or a `&'static` table. A walk that takes
+  a closure for one call takes `impl FnOnce`.
+- **The text hook (proposed).** Before this RFD, the field `hovers` held a `&'static Hovers` of
+  the rules crate. The stack crate cannot name `Hovers`, because the rules crate depends on the
+  stack crate. The field `text: TextWalk` replaces it. `TextWalk` is
+  `for<'a> fn(&mut Editor<'a, '_>, &Part<'a, ()>) -> Result<u64, TranslateError>`. Each hop sets
+  it to the `text` method of its own `Hovers`. `StackSplice::text` takes the same walk as an
+  `impl FnOnce`. The walk and its result do not change.
+- Step 3 gives each hop one `rules.rs` with its tables for the other walks, in the same form.
+  The estimate is about 50 lines for each hop.
+
+### What stays in each hop
+
+- the rules of the specification of the hop (`docs/spec/translation-77N.md`);
+- the dispatch of `hop.rs`, `clientbound.rs`, `configuration.rs`, `chunk.rs` and
+  `serverbound.rs`, which calls the rules of the hop;
+- the hook tables, for example `RULES_776`;
+- the adapter `Splice` of the item shape walker, with the special components of the hop;
+- the entry points of each stack walk of the hop (`down`, `template_down`, `up`, `required`),
+  because each one names the shape tables and the default patch of the hop;
+- the packet layout constants (point 5);
+- `data.rs` with the generated tables of the hop.
+
+The items of a hop are `pub(crate)`, except the entry points of the top crate and the items that
+the integration tests of the same crate use. No item of a hop is `pub` for another hop.
+
+### The other points
+
+- **The generator (point 6).** `tools/mcrs_minecraft_update/src/translation_remap.rs` writes the
+  default patch rows and the removed defaults with `use mcrs_minecraft_protocol_translation_stack`.
+  Later it writes `registry_ids` once per version into the core, and the hops import it from
+  there.
+- **The modifier arithmetic (point 7).** The new crate holds the operation enum and the
+  arithmetic on plain `f32`, `bool`, `[f32; 3]`, `[f32; 4]` and slices. Hop 773 and
+  `mcrs_minecraft_environment_attribute` use it. The fold over NBT layers stays in hop 773. The
+  two copies of today differ in five points, for example the sign of a zero in `minimum` and
+  `maximum`. The specification author rules on these points first.
+- **Hop 777 (point 8).** Hop 777 drops its second stack walk, its third particle walk, its second
+  entity data walk and its third command walk. It uses the engine.
+
+## Migration
+
+1. This RFD.
+2. The stack walks move to the stack crate. Hops 772 to 776 import them from there. The old paths
+   are deleted, with no re-export.
+3. The other walks move to the rules crate, and hops 772 to 776 run on the engine. The cross-hop
+   dependencies end here.
+4. Hop 777 moves onto the engine, and the uncovered allocations go away: a `Vec` for each required
+   stack in the stack walk of 777, two `Vec` values for each chunk in the biome resample of 777,
+   and the `Vec` of `award_stats` of 775.
+5. The generator emits `registry_ids` once per version in the core.
+6. The modifier arithmetic moves, after the ruling of the specification.
+
+After step 2, hops 772 to 775 still depend on newer hops for the walks of step 3. The rule "no
+hop depends on another hop" holds after step 3. Each step is one or more `refactor` commits.
+
+## Gates
+
+Each step passes these gates before its commit:
+
+- `cargo run -p xtask -- commit`.
+- `cargo nextest run -p <crate>` for each crate whose logic changed. A pure move needs only
+  `cargo check --tests --all-features` for the touched crates.
+- The allocation tests stay green. The cases of the top crate (`tests/it/allocation.rs`, a chain
+  case for each hop) run after each step.
+- The stack crate keeps the allocation cases of a warm container slot and of a warm trade list
+  with a required component. They run through the entry points of hop 776, so the stack crate
+  takes hop 776 as a dev-dependency (proposed). The cases of a chunk, entity data and a chat
+  stay in hop 776.
+- Step 4 adds an allocation case for each allocation that it removes.
+- A live smoke test after steps 3 and 4: a client of the oldest compiled protocol joins the
+  server, opens a container and reads a chat message.
+
+## Options not chosen
+
+- **One engine crate.** The stack walks and the other walks in one crate give more than 15
+  entries. RFD 51 then asks for a cut by capability, and the direction of the calls (a walk of
+  entity data calls a stack walk) gives the cut.
+- **A trait for the rules of a hop.** The rules of CLAUDE.md forbid `dyn`. A trait for a generic
+  bound has one implementation for each hop and adds no value beside the cut. The `static` table
+  of `fn` pointers exists already in `StackRules` and keeps the code monomorphic.
+- **A layout JSON for each hop.** No data source gives the field layout of a packet, so a
+  specification author must write about 600 lines of JSON for about 900 lines of constants. The
+  constants do not change after a hop ships. That is the step with the lowest return.
+- **Hop 776 as a library.** This is the state before this RFD. 777 cannot use it, the hops make
+  items public for each other, and the walks carry wire facts of 776 and 777.
+- **The stack crate in `crates/data/protocol/`.** The directory then has 16 entries.
+
+## What would reopen this
+
+- A hop below 772. If 772 stays the last hop, the copies stop growing, and the return of this
+  work is the removal of the copies that exist.
+- A walk whose hook table needs a hook for nearly each field. Then the hop and the walk are one
+  concept, and the walk belongs in the hop.
+- A measurement that shows that a call through a hook costs more on a warm path than the inline
+  code.
+
+## Objections
+
+The agent wrote these objections. A review pass by a second agent has not run.
+
+- **Each user takes the two engine crates together.** RFD 51 names this a signal for a merge.
+  The split stands on the row "Several crates share a contract", on the direction of the calls
+  and on the limit of 15 entries. It stands.
+- **The text hook exists only for the cut.** RFD 51 names an abstraction that has no value beside
+  the cut a signal for a merge. The hook replaces one field of a table that exists, with the same
+  call. The alternative is a stack crate that depends on the rules crate, against point 3. It
+  stands.
+- **The item packet walks carry layout constants.** The advancement position, the merchant tail
+  and the flag of more equipment are facts of the wire. Point 5 keeps the layout in the hops. The
+  walks keep these constants because each hop from 772 to 776 has the same values. A hop with a
+  different value gets a hook. It stands.
+- **The stack crate takes hop 776 as a dev-dependency.** The engine tests then depend on the
+  rules of a hop. The alternative is a test hook table in the stack crate that copies part of hop
+  776. It stands until a test hop exists.
+
+## References
+
+- RFD 51: Crate boundaries by capability.
+- RFD 59: Versions and protocol compatibility.
+- RFD 61: One pass-through cursor for the translation rules.
+- RFD 62: Field edits for the translation rules.
