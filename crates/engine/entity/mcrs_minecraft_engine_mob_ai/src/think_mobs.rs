@@ -185,11 +185,10 @@ where
             AiStep::Skip
         };
         let memory = body.into_inner();
-        let mob_ai = &mut mob_ai.into_inner().0;
         let observed = memory.observe(
             self.panic_causes,
             &self.players,
-            mob_ai.rules(),
+            mob_ai.0.rules(),
             step,
             sensed,
         );
@@ -205,7 +204,7 @@ where
                 world: &self.world,
             };
             let mut intents = Intents::default();
-            mob_ai.evaluate(&turn, &mut intents);
+            mob_ai.into_inner().0.evaluate(&turn, &mut intents);
             memory.apply(&intents, sensed.body);
         }
         if matches!(observed.step, AiStep::Run { .. }) {
