@@ -61,35 +61,6 @@ pub fn block_state(block: &str, properties: &[(&str, &str)]) -> BlockStateId {
         })
 }
 
-pub fn block_and_props(text: &str) -> Option<(&str, Vec<(&str, &str)>)> {
-    let Some((block, props)) = text.trim().split_once('[') else {
-        return Some((text.trim(), Vec::new()));
-    };
-    let props = props
-        .strip_suffix(']')?
-        .split(',')
-        .map(|pair| {
-            let (name, value) = pair.split_once('=')?;
-            Some((name.trim(), value.trim()))
-        })
-        .collect::<Option<Vec<_>>>()?;
-    Some((block, props))
-}
-
-pub fn block_state_in(blocks: &BlockDefinitions, text: &str) -> Option<BlockStateId> {
-    let (name, props) = block_and_props(text)?;
-    let entry = if name.contains(':') {
-        blocks.block(name)?
-    } else {
-        blocks.block(&format!("minecraft:{name}"))?
-    };
-    props
-        .into_iter()
-        .try_fold(entry.default_state_id, |state, (key, value)| {
-            entry.with_text(state, key, value)
-        })
-}
-
 pub fn test_item_table() -> ItemTable {
     loaded_corpus().1
 }

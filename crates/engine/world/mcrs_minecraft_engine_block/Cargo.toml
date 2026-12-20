@@ -50,7 +50,6 @@ mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_volume_paletted.workspace = true
-mcrs_minecraft_scheduled_tick.workspace = true
 mcrs_voxel.workspace = true
 rustc-hash.workspace = true
 smallvec.workspace = true

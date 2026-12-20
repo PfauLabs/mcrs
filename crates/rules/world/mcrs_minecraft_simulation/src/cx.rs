@@ -515,10 +515,7 @@ where
                 if changed && matches!(kind, WriteKind::Adapt { .. }) {
                     self.shard.follow_ups.push((id, pos));
                 }
-                WriteResult::Written {
-                    state: self.state(pos).unwrap_or(state),
-                    changed,
-                }
+                self.written(pos, changed)
             }
             Err(refusal) => WriteResult::Refused(refusal),
         }
@@ -586,17 +583,20 @@ where
             Access::Read | Access::Foreign => Some(WriteRefusal::NotWritable),
             Access::Unloaded => Some(WriteRefusal::Unloaded),
         };
-        let result = match refusal {
-            Some(refusal) => WriteResult::Refused(refusal),
-            None => {
-                let changed = self.set(target, placement.state, BlockUpdateFlags::ALL, limit);
-                WriteResult::Written {
-                    state: self.state(target).unwrap_or(placement.state),
-                    changed,
-                }
-            }
-        };
-        (target, result)
+        if let Some(refusal) = refusal {
+            return (target, WriteResult::Refused(refusal));
+        }
+        let changed = self.set(target, placement.state, BlockUpdateFlags::ALL, limit);
+        (target, self.written(target, changed))
+    }
+
+    fn written(&mut self, pos: BlockPos, changed: bool) -> WriteResult {
+        match self.state(pos) {
+            Ok(state) => WriteResult::Written { state, changed },
+            Err(Unavailable::Unloaded) => WriteResult::Refused(WriteRefusal::Unloaded),
+            Err(Unavailable::Outside) => WriteResult::Refused(WriteRefusal::OutsideWorld),
+            Err(Unavailable::Foreign) => WriteResult::Refused(WriteRefusal::NotWritable),
+        }
     }
 
     fn obstructed(&mut self, pos: BlockPos, state: BlockStateId, write: &PlaceWrite) -> bool {

@@ -1,3 +1,4 @@
+use core::convert::Infallible;
 use core::fmt;
 
 use fixedbitset::FixedBitSet;
@@ -265,17 +266,18 @@ impl BlockSupport {
         at: BlockPos,
         read: &mut impl FnMut(BlockPos) -> BlockStateId,
     ) -> bool {
-        self.eval(subject, at, Reads::UntilDecided, &mut |pos| Ok(read(pos)))
-            .unwrap_or(false)
+        let Ok(stays) =
+            self.eval::<Infallible>(subject, at, Reads::UntilDecided, &mut |pos| Ok(read(pos)));
+        stays
     }
 
-    fn eval(
+    fn eval<E>(
         &self,
         subject: Subject,
         at: BlockPos,
         reads: Reads,
-        read: &mut impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
-    ) -> Result<bool, Unavailable> {
+        read: &mut impl FnMut(BlockPos) -> Result<BlockStateId, E>,
+    ) -> Result<bool, E> {
         let Some(program) = self.programs.get(usize::from(subject.program)) else {
             return Ok(false);
         };
@@ -291,11 +293,11 @@ impl BlockSupport {
         }
     }
 
-    fn node<R: FnMut(BlockPos) -> Result<BlockStateId, Unavailable>>(
+    fn node<E, R: FnMut(BlockPos) -> Result<BlockStateId, E>>(
         &self,
         node: &Node,
         at: BlockPos,
-        walk: &mut Walk<'_, R>,
+        walk: &mut Walk<'_, R, E>,
     ) -> bool {
         match node {
             Node::True => true,
@@ -343,10 +345,10 @@ enum Reads {
     UntilDecided,
 }
 
-struct Walk<'a, R> {
+struct Walk<'a, R, E> {
     read: &'a mut R,
     reads: Reads,
-    failed: Option<Unavailable>,
+    failed: Option<E>,
 }
 
 fn part_of(entry: &BlockEntry, state: BlockStateId) -> Part {
