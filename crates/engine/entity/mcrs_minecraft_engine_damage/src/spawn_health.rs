@@ -27,21 +27,6 @@ impl InitialHealth {
             dying: DyingCause::NoHealth,
         }
     }
-
-    #[must_use]
-    pub fn full_player(attributes: Option<&Attributes>) -> Self {
-        Self::new(player_max_health(attributes))
-    }
-
-    #[must_use]
-    pub fn saved_player(attributes: Option<&Attributes>, saved: f32) -> Self {
-        let max = player_max_health(attributes);
-        if saved.is_finite() {
-            Self::new(saved.max(0.0).min(max))
-        } else {
-            Self::new(max)
-        }
-    }
 }
 
 #[must_use]

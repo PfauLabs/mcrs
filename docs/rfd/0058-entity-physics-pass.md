@@ -1301,7 +1301,7 @@ the same layer.
 - A player gets the value from `player_max_health` of `mcrs_minecraft_engine_damage`. It calls
   `max_health` when the player has `Attributes`. Only `MobAttributesPlugin` inserts `Attributes`,
   so for a player without them the function uses the base of the player type.
-  `InitialHealth::full_player`, `InitialHealth::saved_player` and the respawn call it.
+  The spawn of a player, the load of its saved health and the respawn call it.
 - Each hit, heal and health request passes the value to the kernel, which clamps the health to it.
 - `clamp_health` is a system of the damage plugin. It reads the `AttributeChanged` messages. For
   each entity whose `max_health` changed, it lowers the health to the new value (DMG-ATT-001). It

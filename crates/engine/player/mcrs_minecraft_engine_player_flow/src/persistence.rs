@@ -5,7 +5,7 @@ use bevy_ecs::prelude::{Component, Res, ResMut, Resource, With};
 use bevy_ecs::world::World;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_damage::{
-    Dying, DyingCause, Health, HurtTimers, InitialHealth, spawn_health,
+    Dying, DyingCause, Health, HurtTimers, InitialHealth, player_max_health, spawn_health,
 };
 use mcrs_minecraft_engine_dimension::{InDimension, WorldSave};
 use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
@@ -271,11 +271,11 @@ fn apply_health(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), P
     if world.get_entity(player).is_err() {
         return Err(PersistedError::NoEntity(player));
     }
-    let attributes = world.get::<Attributes>(player);
+    let max = player_max_health(world.get::<Attributes>(player));
     let start = match (saved.health, world.get::<Health>(player)) {
-        (Some(health), _) => InitialHealth::saved_player(attributes, health),
+        (Some(health), _) if health.is_finite() => InitialHealth::new(health.max(0.0).min(max)),
+        (Some(_), _) | (None, None) => InitialHealth::new(max),
         (None, Some(current)) => InitialHealth::new(current.state().health),
-        (None, None) => InitialHealth::full_player(attributes),
     };
     spawn_health(
         world.commands().entity(player),

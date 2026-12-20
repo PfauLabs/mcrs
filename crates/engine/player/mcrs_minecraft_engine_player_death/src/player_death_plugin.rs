@@ -13,7 +13,8 @@ use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use bevy_ecs::system::{Commands, Query};
 use mcrs_minecraft_engine_damage::{
-    DamagePlugin, DamageSet, Damaged, Died, Health, InitialHealth, RespawnRequest, spawn_health,
+    DamagePlugin, DamageSet, Damaged, Died, Health, InitialHealth, RespawnRequest,
+    player_max_health, spawn_health,
 };
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -110,6 +111,6 @@ fn give_spawned_player_health(
     }
     spawn_health(
         commands.entity(player),
-        InitialHealth::full_player(attributes.get(player).ok()),
+        InitialHealth::new(player_max_health(attributes.get(player).ok())),
     );
 }
