@@ -8,7 +8,7 @@ use bevy_tasks::TaskPool;
 use glam::DVec3;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::BodyRequestPlugin;
-use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion::LifelessStart;
 use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
 use mcrs_minecraft_engine_entity_motion::spawn_body;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
@@ -59,8 +59,9 @@ fn a_request_waits_one_run_for_its_body_and_then_drops() {
             spawn_body(
                 world.commands().entity(target),
                 EntityType::Item,
-                BodyStart::new(BodyState::default()),
-            );
+                LifelessStart::new(BodyState::default()),
+            )
+            .expect("an item takes a lifeless start");
             world.flush();
             (points.run)(&mut app);
             let world = app.world();

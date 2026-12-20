@@ -34,8 +34,10 @@ mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_player_motion_state.workspace = true
 mcrs_minecraft_pose.workspace = true
 mcrs_voxel.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_tasks = { workspace = true, features = ["multi_threaded"] }

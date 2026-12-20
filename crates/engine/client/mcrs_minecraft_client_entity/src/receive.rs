@@ -34,7 +34,7 @@ use crate::item_entity_stack::{ITEM_STACK_INDEX, ItemEntityStack};
 use crate::network_entities::NetworkEntities;
 use crate::receive_movement;
 use crate::tracked_velocity::TrackedVelocity;
-use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, OrbTarget, spawn_body};
+use mcrs_minecraft_engine_entity_motion::{Body, LifelessStart, OrbTarget, spawn_body};
 
 pub const WORLD_LIMIT: f64 = 3.0e7;
 pub const DEATH_EVENT: i8 = ClientboundEntityEvent::DIED;
@@ -95,24 +95,27 @@ fn on_add_entity(
         InSession(event.entity),
     ));
     let velocity = packet.movement.0;
-    match simulated_motion(&client, position, velocity) {
-        Some(start) => {
-            spawn_body(spawned.reborrow(), client.kind, start);
-            match client.kind {
-                EntityType::ExperienceOrb => {
-                    spawned.insert((OrbTarget::default(), OrbTurn::default()));
-                }
-                EntityType::Tnt => {
-                    spawned.insert(Fuse::default());
-                }
-                EntityType::Item => {
-                    spawned.insert(ItemEntityStack::default());
-                }
-                EntityType::FallingBlock => {
-                    spawned.insert(AddEntityData(packet.data.0));
-                }
-                _ => {}
+    let simulated = simulated_motion(&client, position, velocity)
+        .map(|start| spawn_body(spawned.reborrow(), client.kind, start));
+    match simulated {
+        Some(Ok(())) => match client.kind {
+            EntityType::ExperienceOrb => {
+                spawned.insert((OrbTarget::default(), OrbTurn::default()));
             }
+            EntityType::Tnt => {
+                spawned.insert(Fuse::default());
+            }
+            EntityType::Item => {
+                spawned.insert(ItemEntityStack::default());
+            }
+            EntityType::FallingBlock => {
+                spawned.insert(AddEntityData(packet.data.0));
+            }
+            _ => {}
+        },
+        Some(Err(error)) => {
+            tracing::warn!(%error, "the entity follows the server motion");
+            spawned.insert(TrackedVelocity::new(velocity));
         }
         None => {
             spawned.insert(TrackedVelocity::new(velocity));
@@ -403,9 +406,13 @@ fn on_ticking_step(event: On<Received<ClientboundTickingStep>>, ticking: ResMut<
     }
 }
 
-fn simulated_motion(client: &ClientEntity, position: DVec3, velocity: DVec3) -> Option<BodyStart> {
+fn simulated_motion(
+    client: &ClientEntity,
+    position: DVec3,
+    velocity: DVec3,
+) -> Option<LifelessStart> {
     client.is_simulated().then(|| {
-        BodyStart::new(BodyState {
+        LifelessStart::new(BodyState {
             position,
             velocity,
             ..BodyState::default()

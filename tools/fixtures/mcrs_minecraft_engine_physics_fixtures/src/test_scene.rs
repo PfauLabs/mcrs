@@ -25,7 +25,7 @@ use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::{
-    Body, BodyStart, Gait, Orientation, motion_row, spawn_server_body,
+    Body, BodyStart, Gait, LifelessStart, LivingStart, Orientation, motion_row, spawn_server_body,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob_ai::AiDriver;
@@ -121,18 +121,27 @@ impl TestScene {
                 };
                 (EntityType::Item, body, None, None)
             };
-            let mut start = BodyStart::new(body);
-            if let Some(yaw) = yaw {
-                start.orientation.yaw = yaw;
-            }
-            spawns.push((EntityId(u64::from(index)), key, start, motion, steering));
+            let orientation = OrientationState {
+                yaw: yaw.unwrap_or_default(),
+                ..OrientationState::default()
+            };
+            let start: BodyStart = match yaw {
+                Some(_) => LivingStart {
+                    orientation,
+                    ..LivingStart::new(body)
+                }
+                .into(),
+                None => LifelessStart::new(body).into(),
+            };
+            let id = EntityId(u64::from(index));
+            spawns.push((id, key, body.position, start, orientation, motion, steering));
         }
-        spawns.sort_by_key(|(_, key, start, _, _)| (TileKey::at(start.body.position), *key));
-        for (id, key, start, motion, steering) in spawns {
+        spawns.sort_by_key(|(_, key, position, ..)| (TileKey::at(*position), *key));
+        for (id, key, _, start, orientation, motion, steering) in spawns {
             let entity = scene.spawn(id, key, start, motion);
             if let Some(steering) = steering {
                 let steering = Steering {
-                    wanted: WantedRotation::from(start.orientation),
+                    wanted: WantedRotation::from(orientation),
                     ..steering
                 };
                 scene.app.world_mut().entity_mut(entity).insert(steering);
@@ -237,7 +246,7 @@ impl TestScene {
         &mut self,
         id: EntityId,
         key: EntityUuid,
-        start: BodyStart,
+        start: impl Into<BodyStart>,
         entity_type: EntityType,
     ) -> Entity {
         self.spawn_with_health(
@@ -253,7 +262,7 @@ impl TestScene {
         &mut self,
         id: EntityId,
         key: EntityUuid,
-        start: BodyStart,
+        start: impl Into<BodyStart>,
         entity_type: EntityType,
         health: f32,
     ) -> Entity {
@@ -275,7 +284,8 @@ impl TestScene {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
         spawned.insert(MotionId(id));
-        spawn_server_body(spawned.reborrow(), key, entity_type, start);
+        spawn_server_body(spawned.reborrow(), key, entity_type, start)
+            .expect("the scene gives each type the start of its motion row");
         spawned.insert(mob);
         let entity = spawned.id();
         world.flush();

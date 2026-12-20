@@ -14,6 +14,8 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Gait;
+use mcrs_minecraft_engine_entity_motion::LifelessStart;
+use mcrs_minecraft_engine_entity_motion::LivingStart;
 use mcrs_minecraft_engine_entity_motion::NoGravity;
 use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_entity_motion::Travel;
@@ -59,13 +61,21 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
             .iter(world)
             .map(
                 |(entity, key, body, orientation, no_gravity, travel, gait, kind, id, steering)| {
-                    let start = BodyStart {
-                        body: *body.state(),
-                        orientation: (orientation.map(|orientation| *orientation.state()))
-                            .unwrap_or_default(),
-                        travel: travel.state(),
-                        gait: gait.map(|gait| *gait.state()).unwrap_or_default(),
-                        no_gravity: no_gravity.get(),
+                    let start: BodyStart = match (orientation, gait) {
+                        (Some(orientation), Some(gait)) => LivingStart {
+                            body: *body.state(),
+                            orientation: *orientation.state(),
+                            travel: travel.state(),
+                            gait: *gait.state(),
+                            no_gravity: no_gravity.get(),
+                        }
+                        .into(),
+                        _ => LifelessStart {
+                            body: *body.state(),
+                            travel: travel.state(),
+                            no_gravity: no_gravity.get(),
+                        }
+                        .into(),
                     };
                     (entity, *key, start, *kind, id.0, steering.copied())
                 },

@@ -23,7 +23,7 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity_motion::Body;
-use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion::LifelessStart;
 use mcrs_minecraft_engine_entity_motion::Rest;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
@@ -112,7 +112,8 @@ fn spawn_items(world: &mut World, items: &[Item]) {
     let mut commands = world.commands();
     for &(key, body) in items {
         let spawned = commands.spawn(Age::new(0));
-        spawn_server_body(spawned, key, EntityType::Item, BodyStart::new(body));
+        spawn_server_body(spawned, key, EntityType::Item, LifelessStart::new(body))
+            .expect("an item takes a lifeless start");
     }
     world.flush();
 }

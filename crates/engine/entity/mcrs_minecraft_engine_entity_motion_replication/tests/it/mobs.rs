@@ -13,8 +13,8 @@ use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange};
-use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Gait;
+use mcrs_minecraft_engine_entity_motion::LifelessStart;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
@@ -405,8 +405,9 @@ fn drop_item(scene: &mut TestScene) -> Entity {
         world.commands().entity(item),
         EntityUuid::from_u128(7),
         EntityType::Item,
-        BodyStart::new(body),
-    );
+        LifelessStart::new(body),
+    )
+    .expect("an item takes a lifeless start");
     world.flush();
     tick(scene);
     item

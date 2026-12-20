@@ -107,7 +107,25 @@ impl Rest {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct BodyStart {
+pub struct LifelessStart {
+    pub body: BodyState,
+    pub travel: TravelState,
+    pub no_gravity: bool,
+}
+
+impl LifelessStart {
+    #[must_use]
+    pub fn new(body: BodyState) -> Self {
+        Self {
+            body,
+            travel: TravelState::default(),
+            no_gravity: false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LivingStart {
     pub body: BodyState,
     pub orientation: OrientationState,
     pub travel: TravelState,
@@ -115,7 +133,7 @@ pub struct BodyStart {
     pub no_gravity: bool,
 }
 
-impl BodyStart {
+impl LivingStart {
     #[must_use]
     pub fn new(body: BodyState) -> Self {
         Self {
@@ -128,40 +146,90 @@ impl BodyStart {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum BodyStart {
+    Living(LivingStart),
+    Lifeless(LifelessStart),
+}
+
+impl From<LivingStart> for BodyStart {
+    fn from(start: LivingStart) -> Self {
+        Self::Living(start)
+    }
+}
+
+impl From<LifelessStart> for BodyStart {
+    fn from(start: LifelessStart) -> Self {
+        Self::Lifeless(start)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum BodyStartError {
+    #[error("the type {0:?} is living and takes a living start")]
+    NeedsLiving(EntityType),
+    #[error("the type {0:?} is not living and takes a lifeless start")]
+    NeedsLifeless(EntityType),
+}
+
 pub fn spawn_server_body(
     mut entity: EntityCommands,
     key: EntityUuid,
     entity_type: EntityType,
-    start: BodyStart,
-) {
+    start: impl Into<BodyStart>,
+) -> Result<(), BodyStartError> {
+    let start = start.into();
+    check_start(entity_type, &start)?;
     entity.insert((key, entity_type));
-    spawn_body(entity, entity_type, start);
+    spawn_body(entity, entity_type, start)
 }
 
-pub fn spawn_body(mut entity: EntityCommands, entity_type: EntityType, start: BodyStart) {
-    let parts = (
-        Body { state: start.body },
-        NoGravity {
-            state: start.no_gravity,
-        },
-        Travel {
-            state: start.travel,
-        },
+pub fn spawn_body(
+    mut entity: EntityCommands,
+    entity_type: EntityType,
+    start: impl Into<BodyStart>,
+) -> Result<(), BodyStartError> {
+    let start = start.into();
+    check_start(entity_type, &start)?;
+    match start {
+        BodyStart::Living(start) => {
+            let parts = body_parts(start.body, start.travel, start.no_gravity);
+            let orientation = Orientation {
+                state: start.orientation,
+            };
+            entity.insert_if_new((parts, orientation, Gait { state: start.gait }));
+        }
+        BodyStart::Lifeless(start) => {
+            entity.insert_if_new(body_parts(start.body, start.travel, start.no_gravity));
+        }
+    }
+    Ok(())
+}
+
+fn check_start(entity_type: EntityType, start: &BodyStart) -> Result<(), BodyStartError> {
+    let living = motion_row(entity_type).is_some_and(|row| row.category.is_living());
+    match (start, living) {
+        (BodyStart::Living(_), true) | (BodyStart::Lifeless(_), false) => Ok(()),
+        (BodyStart::Living(_), false) => Err(BodyStartError::NeedsLifeless(entity_type)),
+        (BodyStart::Lifeless(_), true) => Err(BodyStartError::NeedsLiving(entity_type)),
+    }
+}
+
+fn body_parts(
+    body: BodyState,
+    travel: TravelState,
+    no_gravity: bool,
+) -> (Body, NoGravity, Travel, Rest, StepOutcome) {
+    (
+        Body { state: body },
+        NoGravity { state: no_gravity },
+        Travel { state: travel },
         Rest {
             state: RestState::Awake,
         },
         StepOutcome {
-            path: MovePath::at(start.body.position),
+            path: MovePath::at(body.position),
             ..StepOutcome::default()
         },
-    );
-    let living = motion_row(entity_type).is_some_and(|row| row.category.is_living());
-    if living {
-        let orientation = Orientation {
-            state: start.orientation,
-        };
-        entity.insert_if_new((parts, orientation, Gait { state: start.gait }));
-    } else {
-        entity.insert_if_new(parts);
-    }
+    )
 }

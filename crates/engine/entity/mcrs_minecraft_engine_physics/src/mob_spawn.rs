@@ -8,7 +8,7 @@ use bevy_ecs::system::ResMut;
 use core::mem;
 use glam::DVec3;
 use mcrs_minecraft_engine_dimension::CellEntityIds;
-use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion::LivingStart;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
@@ -111,7 +111,13 @@ pub(crate) fn spawn_mob_entities(
             spawn_attributes(spawned.reborrow(), instances);
         }
         spawned.insert(MotionId(id));
-        spawn_server_body(spawned.reborrow(), key, request.kind.entity_type, start);
+        if let Err(error) =
+            spawn_server_body(spawned.reborrow(), key, request.kind.entity_type, start)
+        {
+            tracing::warn!(%error, "the mob spawn is refused");
+            spawned.despawn();
+            continue;
+        }
         spawned.insert(mob);
         spawned_mobs.write(MobSpawned {
             entity: spawned.id(),
@@ -145,8 +151,8 @@ fn drop_repeated_uuids(queued: &mut [MobSpawnRequest], start: usize) -> usize {
 }
 
 #[must_use]
-pub fn mob_body(position: DVec3) -> BodyStart {
-    BodyStart::new(BodyState {
+pub fn mob_body(position: DVec3) -> LivingStart {
+    LivingStart::new(BodyState {
         position,
         ..BodyState::default()
     })

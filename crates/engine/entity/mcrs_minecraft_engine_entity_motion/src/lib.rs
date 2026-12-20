@@ -14,7 +14,10 @@ mod stirred_tiles;
 
 pub use body::Body;
 pub use body::BodyStart;
+pub use body::BodyStartError;
 pub use body::Gait;
+pub use body::LifelessStart;
+pub use body::LivingStart;
 pub use body::NoGravity;
 pub use body::Orientation;
 pub use body::Rest;
