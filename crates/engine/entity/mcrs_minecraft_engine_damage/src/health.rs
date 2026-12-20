@@ -8,6 +8,11 @@ use mcrs_minecraft_damage::{DyingState, HealthState, HitRecordState, HurtTimersS
 use mcrs_minecraft_engine_entity::Player;
 
 #[derive(Component, Debug, PartialEq)]
+#[require(
+    HurtTimers = HurtTimers::new(HurtTimersState::default()),
+    HitRecord = HitRecord::new(HitRecordState::default()),
+)]
+#[component(on_insert = follow_inserted_health)]
 pub struct Health {
     state: HealthState,
 }
@@ -119,6 +124,30 @@ pub(crate) fn follow_health(
     }
     if needs_timer_work(health, timers) {
         work.add(target, list);
+    }
+}
+
+fn follow_inserted_health(mut world: DeferredWorld, context: HookContext) {
+    let Ok(entity) = world.get_entity(context.entity) else {
+        return;
+    };
+    let Some(health) = entity.get::<Health>() else {
+        return;
+    };
+    match (health.has_health(), entity.contains::<Dying>()) {
+        (true, true) => {
+            world
+                .commands()
+                .entity(context.entity)
+                .try_remove::<Dying>();
+        }
+        (false, false) => {
+            world
+                .commands()
+                .entity(context.entity)
+                .try_insert(Dying::new(DyingState::default(), DyingCause::NoHealth));
+        }
+        (true, false) | (false, true) => {}
     }
 }
 

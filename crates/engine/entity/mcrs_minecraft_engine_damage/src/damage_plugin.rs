@@ -27,6 +27,7 @@ use crate::count_timers::{count_player_timers, count_timers, has_other_timers, h
 use crate::health::TimerWork;
 use crate::health_request::{ClampCursor, apply_health_requests, clamp_health};
 use crate::pending_hits::{CommandHits, has_command_hits, has_pending_hits};
+use crate::spawn_health::give_start_health;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct HealthRequestPlugin;
@@ -76,6 +77,7 @@ pub struct DamagePlugin;
 
 impl Plugin for DamagePlugin {
     fn build(&self, app: &mut App) {
+        app.add_observer(give_start_health);
         app.init_resource::<GameTime>();
         app.init_resource::<PendingHits>();
         app.init_resource::<CommandHits>();

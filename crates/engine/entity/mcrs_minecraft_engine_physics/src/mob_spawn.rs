@@ -7,9 +7,6 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use core::mem;
 use glam::DVec3;
-use mcrs_minecraft_engine_damage::InitialHealth;
-use mcrs_minecraft_engine_damage::spawn_health;
-use mcrs_minecraft_engine_damage::type_max_health;
 use mcrs_minecraft_engine_dimension::CellEntityIds;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
@@ -97,7 +94,6 @@ pub(crate) fn spawn_mob_entities(
             start.travel = TravelState::Closed;
         }
         let instances = request.kind.attribute_bases().map(AttributeInstances::new);
-        let health = type_max_health(request.kind.entity_type);
         let mut looks = match request.setup {
             SpawnSetup::First => {
                 first_looks(request.kind, &KeyedStream::new(&key, clock.0), registries)
@@ -117,9 +113,9 @@ pub(crate) fn spawn_mob_entities(
         spawned.insert(MotionId(id));
         spawn_server_body(spawned.reborrow(), key, request.kind.entity_type, start);
         spawned.insert(mob);
-        let entity = spawned.id();
-        spawn_health(spawned.reborrow(), InitialHealth::new(health));
-        spawned_mobs.write(MobSpawned { entity });
+        spawned_mobs.write(MobSpawned {
+            entity: spawned.id(),
+        });
     }
 }
 

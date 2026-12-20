@@ -1,4 +1,6 @@
-use bevy_ecs::system::EntityCommands;
+use bevy_ecs::lifecycle::Add;
+use bevy_ecs::observer::On;
+use bevy_ecs::system::{Commands, EntityCommands, Query};
 use mcrs_minecraft_damage::{DyingState, HealthState, HitRecordState, HurtTimersState, max_health};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
@@ -78,9 +80,21 @@ impl HealthParts {
 
 pub fn spawn_health(mut entity: EntityCommands, initial: InitialHealth) {
     let parts = HealthParts::new(initial);
-    entity.insert(parts.components);
     match parts.dying {
-        Some(dying) => entity.insert(dying),
-        None => entity.remove::<Dying>(),
+        Some(dying) => entity.insert((parts.components, dying)),
+        None => entity.insert(parts.components),
     };
+}
+
+pub(crate) fn give_start_health(
+    add: On<Add<Attributes>>,
+    attributes: Query<&Attributes>,
+    mut commands: Commands,
+) {
+    let entity = add.event().entity;
+    let Ok(attributes) = attributes.get(entity) else {
+        return;
+    };
+    let health = HealthState::new(max_health(attributes.instances()));
+    commands.entity(entity).insert_if_new(Health::new(health));
 }

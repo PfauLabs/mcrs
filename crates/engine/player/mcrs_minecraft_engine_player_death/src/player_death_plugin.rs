@@ -6,18 +6,10 @@ use crate::signal_hits::signal_player_hits;
 use crate::unload_dead_players::unload_dead_players;
 use crate::{DeathMessage, PlayerDeathSet};
 use bevy_app::{App, FixedUpdate, Plugin};
-use bevy_ecs::lifecycle::Add;
-use bevy_ecs::observer::On;
-use bevy_ecs::query::With;
 use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
-use bevy_ecs::system::{Commands, Query};
-use mcrs_minecraft_engine_damage::{
-    DamagePlugin, DamageSet, Damaged, Died, Health, InitialHealth, RespawnRequest,
-    player_max_health, spawn_health,
-};
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player};
-use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_damage::{DamagePlugin, DamageSet, Damaged, Died, RespawnRequest};
+use mcrs_minecraft_engine_entity::ChangeDimensionRequest;
 use mcrs_minecraft_engine_player::PoseSystems;
 use mcrs_minecraft_engine_player_state::OwnAttributesSet;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -30,7 +22,6 @@ impl Plugin for PlayerDeathPlugin {
         if !app.is_plugin_added::<DamagePlugin>() {
             app.add_plugins(DamagePlugin);
         }
-        app.add_observer(give_spawned_player_health);
         app.add_systems(
             FixedUpdate,
             send_health
@@ -97,20 +88,4 @@ impl Plugin for PlayerDeathPlugin {
                 .before(DamageSet::Requests),
         );
     }
-}
-
-fn give_spawned_player_health(
-    add: On<Add<Player>>,
-    attributes: Query<&Attributes>,
-    healthy: Query<(), With<Health>>,
-    mut commands: Commands,
-) {
-    let player = add.event().entity;
-    if healthy.contains(player) {
-        return;
-    }
-    spawn_health(
-        commands.entity(player),
-        InitialHealth::new(player_max_health(attributes.get(player).ok())),
-    );
 }
