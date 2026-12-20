@@ -1,5 +1,6 @@
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_777;
@@ -42,7 +43,7 @@ pub(crate) fn position_sync(
     session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     let position = match VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0 {
@@ -60,7 +61,7 @@ pub(crate) fn position_sync(
     };
     let Some(position) = position else {
         session.count_drop();
-        return Ok(true);
+        return Ok(Handled::Done);
     };
     let (tail, rest) = input.split_at_checked(9).ok_or(MALFORMED)?;
     input = rest;
@@ -72,7 +73,7 @@ pub(crate) fn position_sync(
         let moved = [0u8; POSITION];
         e.insert(&here, &(VarInt(entity), position, moved, RawBytes(tail)))
     })?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 pub(crate) fn relative_move(
@@ -80,7 +81,7 @@ pub(crate) fn relative_move(
     kind: Move,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     match kind {
@@ -126,7 +127,7 @@ pub(crate) fn relative_move(
             shift(out, edits, entity, sum, angles, on_ground)?;
         }
     }
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 fn step(input: &mut &[u8], steps: u32) -> Result<[i16; 3], TranslateError> {
@@ -171,7 +172,7 @@ pub(crate) fn add_entity(
     edits: &mut Edits,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let mut entity = 0;
     out.edit(edits, target::ADD_ENTITY, body, |e| {
         entity = e.read::<VarInt>()?.value().0;
@@ -211,7 +212,7 @@ pub(crate) fn add_entity(
             e.insert(&here, &(response, 1u8, ENTITY_DATA_END))
         })?;
     }
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 fn is_cushion(body: &[u8]) -> Result<bool, TranslateError> {
@@ -231,7 +232,7 @@ pub(crate) fn entity_data(
     session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let start = out.buf.len();
     let mut dropped = false;
     let mut degraded = 0u64;
@@ -266,7 +267,7 @@ pub(crate) fn entity_data(
     } else {
         session.count_degraded(degraded);
     }
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 fn entity_data_value(

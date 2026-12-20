@@ -6,6 +6,7 @@ use mcrs_minecraft_protocol_translation_core::ids::v777::play_serverbound as upw
 use mcrs_minecraft_protocol_translation_core::ids::v778::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_translation_core::ids::v778::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
+use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{
     FilterMask, HookRow, Hooks, Hop, PhaseHook, TextPacket, TextRow, dropped,
 };
@@ -167,14 +168,15 @@ const DOWN: &[HookRow<State>] = &[
         configuration_source::REGISTRY_DATA,
         |c, f| {
             chunk::configure(&mut c.session.dimensions, f.body)?;
-            configuration::registry_data(c, f.body).map(|()| true)
+            configuration::registry_data(c, f.body).map(|()| Handled::Done)
         },
     ),
     HookRow::new(
         Phase::Configuration,
         configuration_source::UPDATE_TAGS,
         |c, f| {
-            configuration::tags_packet(c, configuration_target::UPDATE_TAGS, f.body).map(|()| true)
+            configuration::tags_packet(c, configuration_target::UPDATE_TAGS, f.body)
+                .map(|()| Handled::Done)
         },
     ),
     HookRow::new(
@@ -214,10 +216,10 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::BLOCK_EVENT, chunk::block_event),
     HookRow::play(source::LEVEL_EVENT, chunk::level_event_packet),
     HookRow::play(source::UPDATE_TAGS, |c, f| {
-        configuration::tags_packet(c, target::UPDATE_TAGS, f.body).map(|()| true)
+        configuration::tags_packet(c, target::UPDATE_TAGS, f.body).map(|()| Handled::Done)
     }),
     HookRow::play(source::COMMANDS, |c, f| {
-        commands::down(c.hop, c.session, f.body, &mut c.out).map(|()| true)
+        commands::down(c.hop, c.session, f.body, &mut c.out).map(|()| Handled::Done)
     }),
     HookRow::play(source::ENTITY_POSITION_SYNC, |c, f| {
         clientbound::position_sync(&mut c.session.edits, f.body, &mut c.out)

@@ -45,6 +45,7 @@ pub use command_tree::command_nodes;
 pub use command_tree::command_tree;
 pub use command_tree::suggestion_name;
 pub use dispatch::Ctx;
+pub use dispatch::Handled;
 pub use dispatch::Hook;
 pub use dispatch::HookRow;
 pub use dispatch::Hooks;

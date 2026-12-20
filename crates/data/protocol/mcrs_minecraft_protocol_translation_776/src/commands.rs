@@ -3,6 +3,7 @@ use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as tar
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, Part, Records, RegistryHold, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{
     NodeChecks, argument_properties, command_nodes, suggestion_name,
 };
@@ -57,7 +58,7 @@ pub(crate) fn down(
     session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let mut edits = core::mem::take(&mut session.edits);
     let state = &*session;
     let written = out.edit(&mut edits, target::COMMANDS, body, |e| {
@@ -69,7 +70,7 @@ pub(crate) fn down(
         )
     });
     session.edits = edits;
-    written.map(|()| true)
+    written.map(|()| Handled::Done)
 }
 
 fn parser(

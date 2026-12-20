@@ -1,5 +1,6 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, Entry,
@@ -74,22 +75,22 @@ static RENAMED_REGISTRIES: [Renamed; 4] = [
 pub(crate) fn registry_data_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
-    registry_data(c, frame.body).map(|()| true)
+) -> Result<Handled, TranslateError> {
+    registry_data(c, frame.body).map(|()| Handled::Done)
 }
 
 pub(crate) fn tags_packet(
     c: &mut Ctx<'_, State>,
     target: i32,
     body: &[u8],
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let packet = tags(c, body)?;
     c.out
         .edit(&mut c.session.edits, target, &[], |e| {
             let here = e.here();
             e.insert(&here, &packet)
         })
-        .map(|()| true)
+        .map(|()| Handled::Done)
 }
 
 fn record_pot_patterns(patterns: &mut Vec<Option<u16>>, entries: &[Entry<'_>]) {

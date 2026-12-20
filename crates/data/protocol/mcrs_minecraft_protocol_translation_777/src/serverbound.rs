@@ -2,6 +2,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v778 as registry;
+use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use crate::stack;
 use crate::state::State;
@@ -29,21 +30,21 @@ const PRESENT: u8 = 1;
 pub(crate) fn no_known_packs(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
-    known_packs(&mut c.session.edits, frame.body, &mut c.out).map(|()| true)
+) -> Result<Handled, TranslateError> {
+    known_packs(&mut c.session.edits, frame.body, &mut c.out).map(|()| Handled::Done)
 }
 
 pub(crate) fn player_action(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     swap_action(&mut c.session.edits, frame.body, &mut c.out)
 }
 
 pub(crate) fn creative_slot_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let mut discarded = 0u64;
     let mut stacks = Stacks::new(&c.hop.up, &[], &mut discarded);
     creative_slot(
@@ -58,13 +59,13 @@ pub(crate) fn creative_slot_packet(
         &mut c.out,
         stack::up,
     )
-    .map(|()| true)
+    .map(|()| Handled::Done)
 }
 
 pub(crate) fn container_click_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let remaps = &c.hop.up;
     let counters = &mut c.session.counters;
     c.out
@@ -74,7 +75,7 @@ pub(crate) fn container_click_packet(
             frame.body,
             |e| container_click(remaps, counters, e),
         )
-        .map(|()| true)
+        .map(|()| Handled::Done)
 }
 
 fn known_packs(
@@ -99,9 +100,9 @@ fn swap_action(
     edits: &mut Edits,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let action = match VarInt::decode(&mut &*body).map_err(|_| MALFORMED)?.0 {
-        0..SWAP_ITEM_WITH_OFFHAND_777 => return Ok(false),
+        0..SWAP_ITEM_WITH_OFFHAND_777 => return Ok(Handled::Pass),
         SWAP_ITEM_WITH_OFFHAND_777 => SWAP_ITEM_WITH_OFFHAND_778,
         STAB_777 => STAB_778,
         _ => return Err(MALFORMED),
@@ -110,7 +111,7 @@ fn swap_action(
         let read = e.read::<VarInt>()?;
         e.replace(&read, &VarInt(action))
     })?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 fn container_click(

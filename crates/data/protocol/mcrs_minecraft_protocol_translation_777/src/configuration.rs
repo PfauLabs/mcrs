@@ -1,6 +1,7 @@
 use alloc::string::String;
 use alloc::string::ToString;
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::configuration::{RegistryTags, TagGroup};
@@ -165,11 +166,11 @@ const ENTITY_TYPE_TAGS: [DerivedTag; 2] = [
 pub(crate) fn release_held(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     if frame.id != v778::configuration_clientbound::REGISTRY_DATA {
         release(&mut c.state.held, None, &mut c.out)?;
     }
-    Ok(false)
+    Ok(Handled::Pass)
 }
 
 pub(crate) fn tags_packet(
@@ -343,7 +344,7 @@ pub(crate) fn transfer(
     id: i32,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let mut entries = 0;
     out.edit(&mut session.edits, id, body, |e| {
         e.read::<&[u8]>()?;
@@ -355,7 +356,7 @@ pub(crate) fn transfer(
     if entries != 0 {
         session.count_degraded(1);
     }
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 fn hover_item(_: &Hovers, item: &mut NbtCompound) -> HoverItem {

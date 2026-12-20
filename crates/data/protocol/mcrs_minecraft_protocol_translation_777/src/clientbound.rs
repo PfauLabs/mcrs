@@ -1,5 +1,6 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use crate::stack;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -46,52 +47,52 @@ pub(crate) fn lossy(
     target: i32,
     body: &[u8],
     rule: fn(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let session = &mut *c.session;
     let mut stacks = Stacks::new(&c.hop.down, &[], &mut session.counters.degraded);
     c.out
         .edit(&mut session.edits, target, body, |e| rule(&mut stacks, e))
-        .map(|()| true)
+        .map(|()| Handled::Done)
 }
 
 pub(crate) fn respawn(
     session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let seed = session.hashed_seed.unwrap_or(0);
     out.edit(&mut session.edits, target::RESPAWN, body, |e| {
         spawn_info(seed, e)
     })
-    .map(|()| true)
+    .map(|()| Handled::Done)
 }
 
 pub(crate) fn mob_effect_packet(
     c: &mut Ctx<'_, State>,
     target: i32,
     body: &[u8],
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let down = &c.hop.down;
     c.out
         .edit(&mut c.session.edits, target, body, |e| mob_effect(e, down))
-        .map(|()| true)
+        .map(|()| Handled::Done)
 }
 
 pub(crate) fn sound(
     c: &mut Ctx<'_, State>,
     target: i32,
     body: &[u8],
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let sounds = &c.hop.down.sound_event;
     c.out
         .edit(&mut c.session.edits, target, body, |e| map_sound(e, sounds))
-        .map(|()| true)
+        .map(|()| Handled::Done)
 }
 
 pub(crate) fn add_entity_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let body = frame.body;
     let mut input = body;
     let entity = VarInt::decode(&mut input)?.0;
@@ -106,27 +107,27 @@ pub(crate) fn add_entity_packet(
         &mut c.out,
     )?;
     track_entity(c.session, (entity, kind))?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 pub(crate) fn remove_entities(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let mut input = frame.body;
     let count = VarInt::decode(&mut input)?.0;
     for _ in 0..count {
         let entity = VarInt::decode(&mut input)?.0;
         c.session.entities.remove(&entity);
     }
-    Ok(false)
+    Ok(Handled::Pass)
 }
 
 pub(crate) fn login(
     session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let seed = session.hashed_seed.unwrap_or(0);
     out.edit(&mut session.edits, target::LOGIN, body, |e| {
         e.bytes(5)?;
@@ -140,7 +141,7 @@ pub(crate) fn login(
         e.bytes(3)?;
         spawn_info(seed, e)
     })
-    .map(|()| true)
+    .map(|()| Handled::Done)
 }
 
 fn spawn_info(seed: i64, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
@@ -155,7 +156,7 @@ pub(crate) fn position_sync(
     edits: &mut Edits,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let mut entity = 0;
     let mut head_yaw = 0.0;
     out.edit(edits, target::ENTITY_POSITION_SYNC, body, |e| {
@@ -183,7 +184,7 @@ pub(crate) fn position_sync(
     out.edit(edits, target::ROTATE_HEAD, &[], |e| {
         e.insert(&e.here(), &(VarInt(entity), packed_angle(head_yaw)))
     })?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 fn packed_angle(degrees: f32) -> u8 {
@@ -195,12 +196,12 @@ pub(crate) fn relative_move(
     id: i32,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let mut input = body;
     VarInt::decode(&mut input)?.0;
     let properties = VarInt::decode(&mut input)?.0;
     if (properties as u32 >> 1) as i32 <= 0 {
-        return Ok(false);
+        return Ok(Handled::Pass);
     }
     out.edit(edits, id, body, |e| {
         e.read::<VarInt>()?;
@@ -208,7 +209,7 @@ pub(crate) fn relative_move(
         let flags = e.bytes(1)?;
         e.remove(&flags)
     })
-    .map(|()| true)
+    .map(|()| Handled::Done)
 }
 
 pub(crate) fn explosion(
@@ -250,12 +251,12 @@ pub(crate) fn knockback(
     session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let mut input = body;
     let entity = VarInt::decode(&mut input)?.0;
     if session.player != Some(entity) {
         session.count_drop();
-        return Ok(true);
+        return Ok(Handled::Done);
     }
     let knockback = lp_vec3(&mut input)?;
     let down = hop.down;
@@ -267,7 +268,7 @@ pub(crate) fn knockback(
         e.insert(&at, &(VarInt(INTENTIONALLY_EMPTY_777 + 1), VarInt(0), 0u8))
     })?;
     session.count_emulation();
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 fn empty_particle<'a, T>(
@@ -325,7 +326,7 @@ pub(crate) fn award_stats(
     session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let (down, up) = (hop.down, hop.up);
     let mut removed = 0u64;
     out.edit(&mut session.edits, target::AWARD_STATS, body, |e| {
@@ -380,13 +381,13 @@ pub(crate) fn award_stats(
         e.recount(&entries, count)
     })?;
     session.count_degraded(removed);
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 pub(crate) fn open_screen(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let body = frame.body;
     let mut input = body;
     let window = VarInt::decode(&mut input)?.0;
@@ -397,7 +398,7 @@ pub(crate) fn open_screen(
             windows.push(window);
         }
         c.session.count_drop();
-        return Ok(true);
+        return Ok(Handled::Done);
     };
     windows.retain(|open| *open != window);
     let mut degraded = 0u64;
@@ -413,20 +414,23 @@ pub(crate) fn open_screen(
             Ok(())
         })?;
     c.session.count_degraded(degraded);
-    Ok(true)
+    Ok(Handled::Done)
 }
 
-pub(crate) fn container(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<bool, TranslateError> {
+pub(crate) fn container(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
     let window = VarInt::decode(&mut &frame.body[..])?.0;
     let windows = &mut c.state.jukebox_windows;
     if !windows.contains(&window) {
-        return Ok(false);
+        return Ok(Handled::Pass);
     }
     if frame.id == source::CONTAINER_CLOSE {
         windows.retain(|open| *open != window);
     }
     c.session.count_drop();
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 fn track_entity(
@@ -446,7 +450,7 @@ pub(crate) fn entity_data(
     session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let mut input = body;
     let entity = VarInt::decode(&mut input)?.0;
     let kind = if session.player == Some(entity) {
@@ -504,7 +508,7 @@ pub(crate) fn entity_data(
     } else {
         session.count_degraded(degraded);
     }
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 fn data_value(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {

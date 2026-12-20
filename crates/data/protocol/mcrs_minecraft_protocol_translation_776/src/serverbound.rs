@@ -9,6 +9,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, Frame, HopContext, MALFORMED, Records, Remaps, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::Ctx;
+use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_claim_with};
 
 use crate::stack;
@@ -33,61 +34,61 @@ const CLICK_SLOT_LEN: usize = 3;
 pub(crate) fn pending_teleport(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let Some(teleport) = c.state.inbound.pending_teleport.take() else {
-        return Ok(false);
+        return Ok(Handled::Pass);
     };
     if frame.id != v776::play_serverbound::MOVE_PLAYER_POS_ROT {
         return Err(TranslateError::Internal);
     }
     accept_teleportation(&mut c.session.edits, teleport, frame.body, &mut c.out)?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 pub(crate) fn accept_teleportation_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let mut input = frame.body;
     let teleport = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     if !input.is_empty() {
         return Err(MALFORMED);
     }
     c.state.inbound.pending_teleport = Some(teleport);
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 pub(crate) fn client_tick_end(
     c: &mut Ctx<'_, State>,
     _: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     c.state.inbound.ticks_since_use = c.state.inbound.ticks_since_use.saturating_add(1);
-    Ok(false)
+    Ok(Handled::Pass)
 }
 
-pub(crate) fn used(c: &mut Ctx<'_, State>, _: Frame<'_>) -> Result<bool, TranslateError> {
+pub(crate) fn used(c: &mut Ctx<'_, State>, _: Frame<'_>) -> Result<Handled, TranslateError> {
     c.state.inbound.ticks_since_use = 0;
-    Ok(false)
+    Ok(Handled::Pass)
 }
 
 pub(crate) fn sign_update_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
-    sign_update(&mut c.session.edits, frame.body, &mut c.out).map(|()| true)
+) -> Result<Handled, TranslateError> {
+    sign_update(&mut c.session.edits, frame.body, &mut c.out).map(|()| Handled::Done)
 }
 
 pub(crate) fn container_click_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
-    container_click(c.hop, c.session, frame.body, &mut c.out).map(|()| true)
+) -> Result<Handled, TranslateError> {
+    container_click(c.hop, c.session, frame.body, &mut c.out).map(|()| Handled::Done)
 }
 
 pub(crate) fn creative_slot_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let session = &mut *c.session;
     let mut stacks = Stacks::new(&c.hop.up, &[], &mut session.counters.pruned);
     let scratch = &mut session.scratch;
@@ -121,7 +122,7 @@ fn accept_teleportation(
     )
 }
 
-pub(crate) fn swing(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<bool, TranslateError> {
+pub(crate) fn swing(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
     let (session, out) = (&mut *c.session, &mut c.out);
     let mut input = frame.body;
     let hand = Hand::decode(&mut input).map_err(|_| MALFORMED)?;
@@ -136,13 +137,13 @@ pub(crate) fn swing(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<bool, Tr
             |_| Ok(()),
         )?;
     }
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 pub(crate) fn player_action(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let (session, out, body) = (&mut *c.session, &mut c.out, frame.body);
     let mut input = body;
     let action = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
@@ -153,7 +154,7 @@ pub(crate) fn player_action(
         c.state.inbound.ticks_since_use = 0;
     }
     if action == 0 {
-        return Ok(false);
+        return Ok(Handled::Pass);
     }
     out.edit(
         &mut session.edits,
@@ -164,7 +165,7 @@ pub(crate) fn player_action(
             e.replace(&field, &VarInt(action.saturating_add(1)))
         },
     )?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 fn sign_update(
@@ -198,7 +199,7 @@ fn set_creative_mode_slot(
     scratch: &mut Vec<u8>,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let mut peek = body;
     peek = peek.get(SLOT_LEN..).ok_or(MALFORMED)?;
     let count = VarInt::decode(&mut peek).map_err(|_| MALFORMED)?.0;
@@ -207,7 +208,7 @@ fn set_creative_mode_slot(
     }
     if count == 0 {
         return if peek.is_empty() {
-            Ok(false)
+            Ok(Handled::Pass)
         } else {
             Err(MALFORMED)
         };
@@ -225,7 +226,7 @@ fn set_creative_mode_slot(
         out,
         stack::up,
     )?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 fn native_item(remaps: &Remaps, item: u32) -> Result<i32, TranslateError> {

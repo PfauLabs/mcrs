@@ -2,6 +2,7 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_layout::POSITION_BYTES;
+use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_chunk::direct_bits;
 use mcrs_minecraft_protocol::Decode;
@@ -31,7 +32,7 @@ const BIT_SETS: usize = 4;
 pub(crate) fn level_chunk_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let hop = c.hop;
     let session = &mut *c.session;
     let width = state_width(hop)?;
@@ -45,13 +46,13 @@ pub(crate) fn level_chunk_packet(
     );
     session.scratch = sections;
     written?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 pub(crate) fn light_update(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     c.out.edit(
         &mut c.session.edits,
         v776::play_clientbound::LIGHT_UPDATE,
@@ -62,13 +63,13 @@ pub(crate) fn light_update(
             light(e)
         },
     )?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 pub(crate) fn block_entity_data(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let session = &mut *c.session;
     let degraded = &mut session.counters.degraded;
     c.out.edit(
@@ -81,7 +82,7 @@ pub(crate) fn block_entity_data(
             nbt(e, degraded)
         },
     )?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 fn state_width(hop: &HopContext) -> Result<u32, TranslateError> {

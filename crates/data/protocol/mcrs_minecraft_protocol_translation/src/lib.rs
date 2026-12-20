@@ -14,6 +14,7 @@ pub use chain::session_down;
 pub use chain::up;
 pub use hop::Hop;
 pub use selector::Selector;
+pub use session::HopStates;
 pub use session::Session;
 pub use transform::Role;
 pub use transform::Transform;

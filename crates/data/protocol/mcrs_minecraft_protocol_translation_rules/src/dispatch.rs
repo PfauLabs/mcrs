@@ -14,7 +14,13 @@ pub struct Ctx<'c, S> {
     pub out: Records<'c>,
 }
 
-pub type Hook<S> = fn(&mut Ctx<'_, S>, Frame<'_>) -> Result<bool, TranslateError>;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Handled {
+    Done,
+    Pass,
+}
+
+pub type Hook<S> = fn(&mut Ctx<'_, S>, Frame<'_>) -> Result<Handled, TranslateError>;
 
 pub struct HookRow<S: 'static> {
     pub phase: Phase,
@@ -113,11 +119,11 @@ impl<S> Hooks<S> {
         ctx: &mut Ctx<'_, S>,
         phase: Phase,
         frame: Frame<'_>,
-    ) -> Result<bool, TranslateError> {
+    ) -> Result<Handled, TranslateError> {
         if let Some(row) = self.phases.iter().find(|row| row.phase == phase)
-            && (row.hook)(ctx, frame)?
+            && (row.hook)(ctx, frame)? == Handled::Done
         {
-            return Ok(true);
+            return Ok(Handled::Done);
         }
         match self
             .packets
@@ -125,7 +131,7 @@ impl<S> Hooks<S> {
             .find(|row| row.phase == phase && row.id == frame.id)
         {
             Some(row) => (row.hook)(ctx, frame),
-            None => Ok(false),
+            None => Ok(Handled::Pass),
         }
     }
 }
@@ -181,9 +187,9 @@ pub fn down<S>(
     frame: Frame<'_>,
 ) -> Result<Translated, TranslateError> {
     let start = ctx.out.buf.len();
-    if hop.down.run(ctx, phase, frame)?
-        || items(hop, ctx, phase, frame)?
-        || text(hop, ctx, phase, frame)?
+    if hop.down.run(ctx, phase, frame)? == Handled::Done
+        || items(hop, ctx, phase, frame)? == Handled::Done
+        || text(hop, ctx, phase, frame)? == Handled::Done
     {
         return Ok(Translated::Written);
     }
@@ -198,16 +204,16 @@ pub fn up<S>(
     frame: Frame<'_>,
 ) -> Result<Translated, TranslateError> {
     let start = ctx.out.buf.len();
-    if hop.up.run(ctx, phase, frame)? {
+    if hop.up.run(ctx, phase, frame)? == Handled::Done {
         return Ok(Translated::Written);
     }
     let plan = ctx.hop.plans.up(phase);
     finish(ctx, plan, start, frame)
 }
 
-pub fn dropped<S>(ctx: &mut Ctx<'_, S>, _: Frame<'_>) -> Result<bool, TranslateError> {
+pub fn dropped<S>(ctx: &mut Ctx<'_, S>, _: Frame<'_>) -> Result<Handled, TranslateError> {
     ctx.session.count_drop();
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 fn items<S>(
@@ -215,12 +221,12 @@ fn items<S>(
     ctx: &mut Ctx<'_, S>,
     phase: Phase,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     if phase != Phase::Game {
-        return Ok(false);
+        return Ok(Handled::Pass);
     }
     let Some(route) = item_route(&ctx.hop.plans, frame.id)? else {
-        return Ok(false);
+        return Ok(Handled::Pass);
     };
     let session = &mut *ctx.session;
     let mut stacks = Stacks::new(&ctx.hop.down, &[], &mut session.counters.degraded);
@@ -234,7 +240,7 @@ fn items<S>(
         frame.body,
         &mut ctx.out,
     )?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 fn text<S>(
@@ -242,23 +248,23 @@ fn text<S>(
     ctx: &mut Ctx<'_, S>,
     phase: Phase,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let Some(row) = hop
         .texts
         .iter()
         .find(|row| row.phase == phase && row.source == frame.id)
     else {
-        return Ok(false);
+        return Ok(Handled::Pass);
     };
     let edits = &mut ctx.session.edits;
     let Some(degraded) =
         hop.hovers
             .rewrite(&mut ctx.out, edits, row.target, row.packet, frame.body)?
     else {
-        return Ok(false);
+        return Ok(Handled::Pass);
     };
     ctx.session.count_degraded(degraded);
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 fn finish<S>(

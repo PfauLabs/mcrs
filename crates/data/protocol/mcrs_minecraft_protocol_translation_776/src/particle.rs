@@ -3,6 +3,7 @@ use core::mem;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
@@ -54,7 +55,7 @@ pub(crate) fn level_particles(
     session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let mut scratch = mem::take(&mut session.scratch);
     scratch.clear();
     let start = out.buf.len();
@@ -69,7 +70,7 @@ pub(crate) fn level_particles(
         return Err(error);
     }
     session.count_degraded(degraded.saturating_add(u64::from(excess > 0)));
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 fn burst_packets(

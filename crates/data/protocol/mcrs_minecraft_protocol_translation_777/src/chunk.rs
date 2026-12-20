@@ -1,4 +1,5 @@
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_chunk::section::{Biomes, Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{DirectWidth, SectionKind, WireContainer, direct_bits, encode_cells};
@@ -41,7 +42,7 @@ pub(crate) fn configure(dimensions: &mut Dimensions, body: &[u8]) -> Result<(), 
 pub(crate) fn level_chunk_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let states = c.hop.down.block_state;
     let biomes = BiomeContext::of(c.session)?;
     let (sections, cache) = (&mut c.session.scratch, &mut c.state.fiddles);
@@ -51,13 +52,13 @@ pub(crate) fn level_chunk_packet(
         frame.body,
         |e| level_chunk(e, &states, biomes, sections, cache),
     )?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 pub(crate) fn chunks_biomes_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let biomes = BiomeContext::of(c.session)?;
     let height = c
         .session
@@ -72,26 +73,26 @@ pub(crate) fn chunks_biomes_packet(
         frame.body,
         |e| chunks_biomes(e, biomes, sections, containers, cache),
     )?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 pub(crate) fn block_update(
     c: &mut Ctx<'_, State>,
     target: i32,
     body: &[u8],
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let states = &c.hop.down.block_state;
     c.out.edit(&mut c.session.edits, target, body, |e| {
         e.bytes(8)?;
         e.map_var_int(states).map(drop)
     })?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 pub(crate) fn section_blocks_update(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let states = &c.hop.down.block_state;
     c.out.edit(
         &mut c.session.edits,
@@ -99,13 +100,13 @@ pub(crate) fn section_blocks_update(
         frame.body,
         |e| map_section_updates(e, states),
     )?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 pub(crate) fn block_event(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let blocks = &c.hop.down.block;
     c.out.edit(
         &mut c.session.edits,
@@ -116,13 +117,13 @@ pub(crate) fn block_event(
             e.map_var_int(blocks).map(drop)
         },
     )?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 pub(crate) fn level_event_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
-) -> Result<bool, TranslateError> {
+) -> Result<Handled, TranslateError> {
     let states = &c.hop.down.block_state;
     c.out.edit(
         &mut c.session.edits,
@@ -130,7 +131,7 @@ pub(crate) fn level_event_packet(
         frame.body,
         |e| level_event(e, states),
     )?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 #[derive(Clone, Copy)]
