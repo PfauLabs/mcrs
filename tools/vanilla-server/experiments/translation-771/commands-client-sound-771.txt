@@ -1,0 +1,19 @@
+forceload add 0 0
+fill -4 -61 -4 8 -61 8 minecraft:stone
+setworldspawn 0 -60 0
+JOIN
+WAIT 30
+playsound minecraft:music_disc.lava_chicken record Recorder
+WAIT 4
+playsound minecraft:music_disc.no_such_sound record Recorder
+WAIT 4
+playsound minecraft:music_disc.lava_chicken record Recorder
+WAIT 4
+playsound minecraft:music_disc.no_such_sound record Recorder
+WAIT 4
+playsound minecraft:music_disc.lava_chicken record Recorder
+WAIT 4
+playsound minecraft:music_disc.13 record Recorder
+WAIT 4
+tp Recorder 0 -60 0
+WAIT 3

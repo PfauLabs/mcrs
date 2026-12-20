@@ -1,0 +1,10 @@
+JOIN
+WAIT 2
+give Bot minecraft:music_disc_13[minecraft:rarity="common"]
+give Bot minecraft:music_disc_13[minecraft:rarity="uncommon"]
+give Bot minecraft:music_disc_13[minecraft:rarity="rare"]
+give Bot minecraft:music_disc_13[minecraft:rarity="epic"]
+give Bot minecraft:music_disc_13[minecraft:jukebox_playable="minecraft:lava_chicken"]
+give Bot minecraft:music_disc_13[minecraft:jukebox_playable="minecraft:13"]
+give Bot minecraft:music_disc_lava_chicken
+WAIT 2

@@ -1,0 +1,5 @@
+forceload add 0 0
+fill -4 -61 -4 8 -61 8 minecraft:stone
+setworldspawn 0 -60 0
+setblock 2 -60 2 minecraft:decorated_pot
+JOIN

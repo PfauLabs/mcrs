@@ -1,0 +1,21 @@
+forceload add 0 0
+setworldspawn 0 100 0
+fill -4 99 -4 6 99 6 minecraft:stone
+fill -4 100 -4 6 110 6 minecraft:air
+setblock 2 100 2 minecraft:jukebox
+item replace block 2 100 2 container.0 with minecraft:music_disc_lava_chicken
+setblock 3 100 2 minecraft:chest
+item replace block 3 100 2 container.0 with minecraft:music_disc_lava_chicken
+setblock 4 100 2 minecraft:chiseled_bookshelf
+item replace block 4 100 2 container.0 with minecraft:music_disc_lava_chicken
+setblock 6 100 2 minecraft:decorated_pot{item:{id:"minecraft:music_disc_lava_chicken",count:1}}
+setblock 6 100 3 minecraft:campfire{Items:[{Slot:0,id:"minecraft:music_disc_lava_chicken",count:1}]}
+setblock 6 100 5 minecraft:barrel
+item replace block 6 100 5 container.0 with minecraft:music_disc_lava_chicken
+summon minecraft:item_frame 5 101 2 {Item:{id:"minecraft:music_disc_lava_chicken",count:1},Facing:2b}
+summon minecraft:item 0 101 3 {Item:{id:"minecraft:music_disc_lava_chicken",count:1}}
+summon minecraft:painting 4 101 5 {variant:"minecraft:dennis",facing:2b}
+JOIN
+WAIT 4
+data get block 2 100 2
+data get block 3 100 2

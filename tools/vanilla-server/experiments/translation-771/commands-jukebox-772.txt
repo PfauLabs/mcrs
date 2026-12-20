@@ -1,0 +1,16 @@
+JOIN
+op Bot
+WAIT 2
+execute at Bot run setblock ~2 ~ ~ minecraft:jukebox
+WAIT 1
+execute at Bot run item replace block ~2 ~ ~ container.0 with minecraft:music_disc_lava_chicken
+WAIT 3
+execute at Bot run data get block ~2 ~ ~
+give Bot minecraft:music_disc_lava_chicken
+WAIT 1
+playsound minecraft:music_disc.lava_chicken record Bot
+WAIT 2
+stopsound Bot
+WAIT 2
+execute at Bot run item replace block ~2 ~ ~ container.0 with minecraft:air
+WAIT 3

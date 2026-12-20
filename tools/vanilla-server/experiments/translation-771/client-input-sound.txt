@@ -1,0 +1,3 @@
+auto 100
+0 none 0 24
+1400 leave

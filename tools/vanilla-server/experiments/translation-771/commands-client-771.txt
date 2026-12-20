@@ -1,0 +1,17 @@
+forceload add 0 0
+fill -4 -61 -4 8 -61 8 minecraft:stone
+fill 3 -60 7 8 -54 7 minecraft:stone
+setworldspawn 0 -60 0
+setblock 2 -60 2 minecraft:jukebox
+item replace block 2 -60 2 container.0 with minecraft:music_disc_13[minecraft:jukebox_playable="minecraft:lava_chicken"]
+summon minecraft:painting 5 -58 6 {variant:"minecraft:dennis",facing:2b,block_pos:[I;5,-58,6]}
+JOIN
+WAIT 12
+give Recorder minecraft:music_disc_13[minecraft:jukebox_playable="minecraft:lava_chicken"]
+WAIT 8
+give Recorder minecraft:music_disc_13[minecraft:jukebox_playable="minecraft:lava_chicken"]
+WAIT 8
+give Recorder minecraft:music_disc_13[minecraft:jukebox_playable="minecraft:lava_chicken"]
+WAIT 8
+data get entity Recorder Inventory
+WAIT 3
