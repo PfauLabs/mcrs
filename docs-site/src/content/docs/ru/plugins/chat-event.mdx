@@ -36,7 +36,7 @@ import { Aside } from '@astrojs/starlight/components';
 | Пришла от игрока, который скрыл чат | Событие не вызывает и отправляет игроку сообщение "чат отключен" |
 | Любая другая | Вызывает событие в мире измерения отправителя. Когда наблюдатели (observer) отработают, читает `cancelled` и `text` и рассылает строку |
 
-<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="let text = msg.to_string().into_text();" to="    })" title="Вызвать событие, затем разослать" />
+<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="let body = msg.to_string();" to="    });" title="Вызвать событие, затем разослать" />
 
 Триггер выполняется в отложенной команде. Из-за этого рассылка идет сразу после выхода из `handle_chat`, а не внутри нее.
 

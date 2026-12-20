@@ -49,7 +49,7 @@ The server checks a line first and raises the event only when the line passes, s
 | Comes from a player who hides chat | Raises no event and sends the player the "chat disabled" message |
 | Any other line | Raises the event in the dimension world of the sender. After the observers ran, it reads `cancelled` and `text` and broadcasts |
 
-<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="let text = msg.to_string().into_text();" to="    })" title="Raise the event, then broadcast" />
+<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="let body = msg.to_string();" to="    });" title="Raise the event, then broadcast" />
 
 The trigger runs in a queued command. Because of that, the broadcast happens right after `handle_chat` ends and not inside it.
 
