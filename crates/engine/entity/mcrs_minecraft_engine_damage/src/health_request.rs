@@ -8,6 +8,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::{HealthState, HitRecordState, HurtTimersState, max_health};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, Attributes};
+use mcrs_minecraft_entity_key::RequestRun;
 
 use crate::health::TimerWork;
 use crate::health::{Dying, Health, HitRecord, HurtTimers, follow_health};
@@ -60,18 +61,12 @@ pub(crate) fn has_health_requests(messages: Option<Res<Messages<HealthRequest>>>
 
 pub(crate) fn apply_health_requests(
     mut messages: ResMut<Messages<HealthRequest>>,
-    mut run: Local<Vec<HealthRequest>>,
+    mut run: Local<RequestRun<HealthRequest>>,
     mut targets: Targets,
     mut work: Option<ResMut<TimerWork>>,
     mut commands: Commands,
 ) {
-    run.clear();
-    run.extend(messages.drain());
-    run.sort_by_key(|request| request.target);
-    for group in run.chunk_by(|left, right| left.target == right.target) {
-        let Some(target) = group.first().map(|request| request.target) else {
-            continue;
-        };
+    for (target, group) in run.groups(messages.drain(), |request| (request.target, ())) {
         let Ok((mut health, mut timers, mut record, dying, player)) = targets.get_mut(target)
         else {
             continue;
