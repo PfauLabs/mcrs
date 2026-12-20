@@ -493,8 +493,11 @@ decided them.
       the client by the shapes of 774, with the 774 `KEYS`. `component` writes the 774 name
       `trident` for the animation `spear`. A failure gives `Untranslatable` (TR773-GEN-004, item
       "Untranslatable value").
-    - **Not walked in 773.** The components of a hover and the NBT of a block entity keep the value
-      walk `body::keys`. A lock with no 773 form in these places stays.
+    - **Lock in NBT of 773.** The components of a hover and the NBT of a block entity keep the
+      value walk `body::keys`, except for a lock. The value walk gives each key `minecraft:lock`
+      to the down walk of a lock, with the 774 and 773 roots of an item predicate, and does not
+      walk its value again. A lock with no 773 form leaves the compound that holds it, and it
+      adds 1 to `degraded` (TR773-ITEM-004, item "Other places").
 
 ### Counters of a removal
 
