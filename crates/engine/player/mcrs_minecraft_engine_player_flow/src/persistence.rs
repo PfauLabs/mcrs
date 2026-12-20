@@ -9,10 +9,10 @@ use mcrs_minecraft_engine_damage::{
 };
 use mcrs_minecraft_engine_dimension::{InDimension, WorldSave};
 use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
-use mcrs_minecraft_engine_mob_attributes::{Attributes, spawn_attributes};
+use mcrs_minecraft_engine_mob_attributes::{
+    Attributes, CarriedPlayerAttributes, SavedPlayerAttributes,
+};
 use mcrs_minecraft_engine_session::{PlayerSession, PlayerViewDistance};
-use mcrs_minecraft_entity_attribute::{AttributeInstances, SavedAttributes};
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -26,7 +26,6 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tracing::error;
 
-use crate::carried_attributes::CarriedAttributes;
 use crate::op_level::AnnouncedOpLevel;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bus::GameTime;
@@ -99,17 +98,13 @@ impl Plugin for PlayerPersistencePlugin {
                 PersistScope::TravelOnly,
             )
             .register_persisted::<TeleportSync>(TELEPORT_KEYS, PersistScope::TravelOnly)
-            .register_persisted_codec(
+            .register_persisted_as::<Attributes, SavedPlayerAttributes>(
                 SAVED_ATTRIBUTES_KEYS,
                 PersistScope::Persisted,
-                capture_attributes::<SavedPlayerAttributes>,
-                apply_attributes::<SavedPlayerAttributes>,
             )
-            .register_persisted_codec(
+            .register_persisted_as::<Attributes, CarriedPlayerAttributes>(
                 CARRIED_ATTRIBUTES_KEYS,
                 PersistScope::TravelOnly,
-                capture_attributes::<CarriedAttributes>,
-                apply_attributes::<CarriedAttributes>,
             )
             .register_persisted_codec(
                 HEALTH_KEYS,
@@ -229,43 +224,6 @@ fn capture_health(
     })
 }
 
-fn capture_attributes<F: PersistedForm<AttributeInstances>>(
-    world: &World,
-    player: Entity,
-    _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
-    let Some(attributes) = world.get::<Attributes>(player) else {
-        return Ok(None);
-    };
-    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(&F::from_value(attributes.instances()))
-        .map(Some)
-        .map_err(|source| PersistedError::Encode {
-            key: core::any::type_name::<F>(),
-            source,
-        })
-}
-
-fn apply_attributes<F: PersistedForm<AttributeInstances>>(
-    world: &mut World,
-    player: Entity,
-    tag: &NbtTag,
-) -> Result<(), PersistedError> {
-    let key = core::any::type_name::<F>();
-    let form: F = decode(key, tag)?;
-    let instances = form
-        .into_value()
-        .map_err(|message| PersistedError::Decode {
-            key,
-            source: mcrs_minecraft_nbt::Error::SerdeError(message),
-        })?;
-    if world.get_entity(player).is_err() {
-        return Err(PersistedError::NoEntity(player));
-    }
-    spawn_attributes(world.commands().entity(player), instances);
-    world.flush();
-    Ok(())
-}
-
 fn apply_health(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
     let saved: SavedHealth = decode(HEALTH_KEY, tag)?;
     if world.get_entity(player).is_err() {
@@ -328,22 +286,6 @@ impl PersistedForm<PlayerViewDistance> for ViewDistance {
             distance: self.distance,
             vert_distance: self.vert_distance,
         })
-    }
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(transparent)]
-struct SavedPlayerAttributes(SavedAttributes);
-
-impl PersistedForm<AttributeInstances> for SavedPlayerAttributes {
-    fn from_value(instances: &AttributeInstances) -> Self {
-        Self(SavedAttributes::from_instances(instances))
-    }
-
-    fn into_value(self) -> Result<AttributeInstances, String> {
-        let bases = mcrs_minecraft_entity::attribute_bases(EntityType::Player)
-            .ok_or("the type `player` has no attribute bases")?;
-        Ok(self.0.into_instances(bases))
     }
 }
 
@@ -948,6 +890,9 @@ pub(crate) fn flush_player_saves(world: &mut World) {
 mod tests {
     use super::*;
     use bevy_ecs::schedule::IntoScheduleConfigs;
+    use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
+    use mcrs_minecraft_entity_attribute::AttributeInstances;
+    use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
     use mcrs_minecraft_protocol::client_information::ChatMode;
 

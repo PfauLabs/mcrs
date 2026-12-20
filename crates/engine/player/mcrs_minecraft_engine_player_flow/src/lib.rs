@@ -1,4 +1,3 @@
-mod carried_attributes;
 mod client_view_distance;
 mod consume_inbound_player_spawn;
 mod departure;

@@ -1,16 +1,36 @@
-use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_attribute_key::{AttributeBases, ModifierOperation};
+use mcrs_minecraft_engine_shared::PersistedForm;
 use mcrs_minecraft_entity_attribute::{
-    AttributeInstances, AttributeSet, InstanceModifier, ModifierKind,
+    AttributeInstances, AttributeSet, InstanceModifier, ModifierKind, SavedAttributes,
 };
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};
 
-use mcrs_minecraft_engine_shared::PersistedForm;
+use crate::attributes::Attributes;
 
 #[derive(Serialize, Deserialize)]
-pub(crate) struct CarriedAttributes {
+#[serde(transparent)]
+pub struct SavedPlayerAttributes(SavedAttributes);
+
+impl PersistedForm<Attributes> for SavedPlayerAttributes {
+    fn from_value(attributes: &Attributes) -> Self {
+        Self(SavedAttributes::from_instances(attributes.instances()))
+    }
+
+    fn into_value(self) -> Result<Attributes, String> {
+        Ok(Attributes::new(self.0.into_instances(player_bases()?)))
+    }
+}
+
+fn player_bases() -> Result<AttributeBases, String> {
+    mcrs_minecraft_entity::attribute_bases(EntityType::Player)
+        .ok_or_else(|| "the type `player` has no attribute bases".to_owned())
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct CarriedPlayerAttributes {
     instances: Vec<CarriedInstance>,
 }
 
@@ -35,9 +55,10 @@ enum CarriedKind {
     Transient,
 }
 
-impl PersistedForm<AttributeInstances> for CarriedAttributes {
-    fn from_value(attributes: &AttributeInstances) -> Self {
+impl PersistedForm<Attributes> for CarriedPlayerAttributes {
+    fn from_value(attributes: &Attributes) -> Self {
         let instances = attributes
+            .instances()
             .set()
             .instances()
             .map(|instance| CarriedInstance {
@@ -49,9 +70,8 @@ impl PersistedForm<AttributeInstances> for CarriedAttributes {
         Self { instances }
     }
 
-    fn into_value(self) -> Result<AttributeInstances, String> {
-        let bases = mcrs_minecraft_entity::attribute_bases(EntityType::Player)
-            .ok_or("the type `player` has no attribute bases")?;
+    fn into_value(self) -> Result<Attributes, String> {
+        let bases = player_bases()?;
         let mut set = AttributeSet::new();
         for instance in self.instances {
             let _ = set
@@ -76,7 +96,7 @@ impl PersistedForm<AttributeInstances> for CarriedAttributes {
                     .map_err(|error| format!("{:?}: {error}", instance.attribute))?;
             }
         }
-        Ok(AttributeInstances::with_set(bases, set))
+        Ok(Attributes::new(AttributeInstances::with_set(bases, set)))
     }
 }
 
