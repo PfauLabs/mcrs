@@ -1,25 +1,20 @@
 use alloc::vec::Vec;
 
-use mcrs_minecraft_protocol::nbt::split_wire;
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
-use mcrs_minecraft_protocol_translation_775::block_entity_nbt;
 use mcrs_minecraft_protocol_translation_core::ids::{v772 as target, v773 as source};
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, Editor, Edits, HopContext, MALFORMED, Records, Registry, Remap, SessionState,
-    TranslateError,
+    Edits, HopContext, MALFORMED, Records, Remap, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    copy_biomes, map_block_states, map_section_updates,
+    block_entities, block_entity_data, block_entity_types, copy_biomes, map_block_states,
+    map_section_updates,
 };
 
 use crate::body;
 
-const BLOCK_ENTITY_TYPE: &str = "minecraft:block_entity_type";
 const POSITION_BYTES: usize = 8;
-const ENTRY_HEADER_BYTES: usize = 3;
 const BLOCK_EVENT_HEAD: usize = 10;
 const BLOCK_STATE_EVENTS: [i32; 2] = [2001, 3008];
-const END_TAG: u8 = 0;
 const NON_AIR_COUNT_BYTES: usize = 2;
 
 pub(crate) fn down(
@@ -33,9 +28,15 @@ pub(crate) fn down(
         source::play_clientbound::LEVEL_CHUNK_WITH_LIGHT => {
             level_chunk(hop, session, body, out).map(|()| true)
         }
-        source::play_clientbound::BLOCK_ENTITY_DATA => {
-            block_entity_data(hop, session, body, out).map(|()| true)
-        }
+        source::play_clientbound::BLOCK_ENTITY_DATA => block_entity_data(
+            hop,
+            session,
+            target::play_clientbound::BLOCK_ENTITY_DATA,
+            body::keys,
+            body,
+            out,
+        )
+        .map(|()| true),
         source::play_clientbound::BLOCK_UPDATE => out
             .edit(
                 &mut session.edits,
@@ -73,19 +74,13 @@ pub(crate) fn down(
     }
 }
 
-fn types(hop: &HopContext) -> Result<Remap, TranslateError> {
-    Registry::named(BLOCK_ENTITY_TYPE)
-        .and_then(|registry| Remap::new(hop.newer, hop.older, Domain::Registry(registry)).ok())
-        .ok_or(TranslateError::Internal)
-}
-
 fn level_chunk(
     hop: &HopContext,
     session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    let types = types(hop)?;
+    let types = block_entity_types(hop)?;
     let mut scratch = core::mem::take(&mut session.scratch);
     let degraded = &mut session.counters.degraded;
     let written = out.edit(
@@ -107,7 +102,7 @@ fn level_chunk(
             sections(data.value(), &mut scratch, &hop.down.block_state)?;
             let len = i32::try_from(scratch.len()).map_err(|_| MALFORMED)?;
             e.replace(&data, &(VarInt(len), RawBytes(&scratch)))?;
-            block_entities(e, &types, degraded)
+            block_entities(e, &types, body::keys, |_, _| Ok(0), degraded)
         },
     );
     session.scratch = scratch;
@@ -126,76 +121,6 @@ fn sections(data: &[u8], out: &mut Vec<u8>, states: &Remap) -> Result<(), Transl
         copy_biomes(&mut input, out)?;
     }
     Ok(())
-}
-
-fn block_entities(
-    e: &mut Editor<'_, '_>,
-    types: &Remap,
-    degraded: &mut u64,
-) -> Result<(), TranslateError> {
-    let count = e.length()?;
-    let mut kept = 0u32;
-    for _ in 0..*count.value() {
-        let entry = e.span(|e| {
-            e.bytes(ENTRY_HEADER_BYTES)?;
-            let kind = e.read::<VarInt>()?;
-            let source = u32::try_from(kind.value().0).map_err(|_| MALFORMED)?;
-            let Some(mapped) = types.get(source) else {
-                skip_nbt(e)?;
-                return Ok(false);
-            };
-            if mapped != source {
-                let mapped = i32::try_from(mapped).map_err(|_| TranslateError::Internal)?;
-                e.replace(&kind, &VarInt(mapped))?;
-            }
-            *degraded = degraded.saturating_add(block_entity_nbt(e, body::keys)?);
-            Ok(true)
-        })?;
-        if *entry.value() {
-            kept = kept.saturating_add(1);
-        } else {
-            e.remove(&entry)?;
-            *degraded = degraded.saturating_add(1);
-        }
-    }
-    e.recount(&count, kept)
-}
-
-fn skip_nbt(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let mut rest = e.rest();
-    if rest.first() == Some(&END_TAG) {
-        return e.bytes(1).map(drop);
-    }
-    split_wire(&mut rest).map_err(|_| MALFORMED)?;
-    e.read_to(rest).map(drop)
-}
-
-fn block_entity_data(
-    hop: &HopContext,
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    let types = types(hop)?;
-    let mut input = body.get(POSITION_BYTES..).ok_or(MALFORMED)?;
-    let kind = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let kind = u32::try_from(kind).map_err(|_| MALFORMED)?;
-    if types.get(kind).is_none() {
-        session.count_drop();
-        return Ok(());
-    }
-    let degraded = &mut session.counters.degraded;
-    out.edit(
-        &mut session.edits,
-        target::play_clientbound::BLOCK_ENTITY_DATA,
-        body,
-        |e| {
-            e.bytes(POSITION_BYTES)?;
-            e.map_var_int(&types)?;
-            *degraded = degraded.saturating_add(block_entity_nbt(e, body::keys)?);
-            Ok(())
-        },
-    )
 }
 
 fn level_event(

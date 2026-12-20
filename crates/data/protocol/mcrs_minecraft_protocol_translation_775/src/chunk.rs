@@ -10,10 +10,12 @@ use mcrs_minecraft_protocol_translation_core::{
     Dimensions, Edits, HopContext, MALFORMED, Records, Remap, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    SECTION_COUNTS_BYTES, copy_biomes, map_block_states, map_section_updates,
+    SECTION_COUNTS_BYTES, block_entities, block_entity_data, block_entity_types, copy_biomes,
+    map_block_states, map_section_updates,
 };
 
 use crate::block_entity;
+use crate::body;
 use crate::data::SOURCE_ONLY_ENTITY_BLOCKS;
 
 const POSITION_BYTES: usize = 8;
@@ -58,9 +60,15 @@ pub(crate) fn down(
         source::play_clientbound::LEVEL_CHUNK_WITH_LIGHT => {
             level_chunk(hop, session, body, out).map(|()| true)
         }
-        source::play_clientbound::BLOCK_ENTITY_DATA => {
-            block_entity::data(hop, session, body, out).map(|()| true)
-        }
+        source::play_clientbound::BLOCK_ENTITY_DATA => block_entity_data(
+            hop,
+            session,
+            target::play_clientbound::BLOCK_ENTITY_DATA,
+            body::keys,
+            body,
+            out,
+        )
+        .map(|()| true),
         source::play_clientbound::BLOCK_UPDATE => {
             block_update(hop, &mut session.edits, body, out).map(|()| true)
         }
@@ -85,7 +93,7 @@ fn level_chunk(
         .dimensions
         .level_min_y
         .ok_or(TranslateError::Internal)?;
-    let types = block_entity::types(hop)?;
+    let types = block_entity_types(hop)?;
     let mut scratch = core::mem::take(&mut session.scratch);
     let degraded = &mut session.counters.degraded;
     let written = out.edit(
@@ -107,7 +115,14 @@ fn level_chunk(
             sections(data.value(), &mut scratch, &hop.down.block_state)?;
             let len = i32::try_from(scratch.len()).map_err(|_| MALFORMED)?;
             e.replace(&data, &(VarInt(len), RawBytes(&scratch)))?;
-            block_entity::entries(e, &types, data.value(), min_y, degraded)
+            let sections = *data.value();
+            block_entities(
+                e,
+                &types,
+                body::keys,
+                |e, count| block_entity::bed_entries(sections, min_y, e, count),
+                degraded,
+            )
         },
     );
     session.scratch = scratch;

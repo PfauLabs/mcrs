@@ -1,9 +1,9 @@
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_translation_775::block_entity_nbt;
 use mcrs_minecraft_protocol_translation_core::ids::{v773 as target, v774 as source};
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::block_entity_nbt;
 
 use crate::saved;
 

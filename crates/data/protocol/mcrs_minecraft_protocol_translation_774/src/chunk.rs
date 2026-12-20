@@ -3,11 +3,11 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 
-use mcrs_minecraft_protocol_translation_775::block_entity_nbt;
 use mcrs_minecraft_protocol_translation_core::ids::{v774 as target, v775 as source};
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, HopContext, MALFORMED, Records, Remap, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::block_entity_nbt;
 use mcrs_minecraft_protocol_translation_rules::{
     SECTION_COUNTS_BYTES, copy_biomes, map_block_states, map_section_updates,
 };

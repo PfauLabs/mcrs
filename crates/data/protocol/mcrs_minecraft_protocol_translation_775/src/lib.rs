@@ -17,7 +17,6 @@ mod particle;
 mod serverbound;
 pub mod stack;
 
-pub use block_entity::block_entity_nbt;
 pub use clientbound::award_stats;
 pub use commands::command_tree;
 pub use data::registry_ids;

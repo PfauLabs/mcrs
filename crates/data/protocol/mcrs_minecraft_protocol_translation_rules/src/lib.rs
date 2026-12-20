@@ -2,6 +2,7 @@
 
 extern crate alloc;
 
+mod block_entity;
 mod block_rule;
 mod entity;
 mod hashed;
@@ -11,6 +12,10 @@ mod saved_entry;
 mod section;
 mod tag_join;
 
+pub use block_entity::block_entities;
+pub use block_entity::block_entity_data;
+pub use block_entity::block_entity_nbt;
+pub use block_entity::block_entity_types;
 pub use block_rule::BlockRule;
 pub use block_rule::FixedProperty;
 pub use block_rule::MappedProperty;
