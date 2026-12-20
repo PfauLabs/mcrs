@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Counters, Schema, SessionState, Settings, TranslateError,
 };
 
-use crate::registry_keys;
+use crate::wire_names;
 
 pub type Packet = (i32, Vec<u8>);
 
@@ -34,7 +34,7 @@ pub fn id(protocol: i32, registry: &str, key: &str) -> i32 {
         }
     };
     let schema = Schema::of(protocol).unwrap();
-    let keys = &registry_keys::of(schema)[&qualified(registry)];
+    let keys = &wire_names::of(schema, "registries.json")[&qualified(registry)];
     let key = qualified(key);
     let at = keys.iter().position(|other| *other == key).unwrap();
     i32::try_from(at).unwrap()

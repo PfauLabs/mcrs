@@ -5,7 +5,7 @@ use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol_translation_core::Schema;
 use serde::Deserialize;
 
-use crate::packet_names;
+use crate::wire_names;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -179,7 +179,7 @@ fn table(state: State, direction: Direction) -> String {
 }
 
 fn names(protocol: i32, table: &str) -> &'static [String] {
-    packet_names::of(Schema::of(protocol).unwrap())
+    wire_names::of(Schema::of(protocol).unwrap(), "packets.json")
         .get(table)
         .map(Vec::as_slice)
         .unwrap_or_default()

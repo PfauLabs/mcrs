@@ -7,8 +7,8 @@ use mcrs_minecraft_protocol_translation_core::Registry;
 use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::Schema;
 
-use crate::registry_keys;
 use crate::reports;
+use crate::wire_names;
 
 fn domains() -> Vec<Domain> {
     Registry::all()
@@ -79,8 +79,8 @@ fn registry_entries_and_block_states_keep_their_names() {
     let oldest = reports::oldest();
     for registry in Registry::all() {
         let (Some(old), Some(new)) = (
-            registry_keys::of(oldest).get(registry.name()),
-            registry_keys::of(native).get(registry.name()),
+            wire_names::of(oldest, "registries.json").get(registry.name()),
+            wire_names::of(native, "registries.json").get(registry.name()),
         ) else {
             continue;
         };
@@ -88,7 +88,7 @@ fn registry_entries_and_block_states_keep_their_names() {
         for (id, name) in new.iter().enumerate() {
             let substituted = path(native, oldest).into_iter().any(|schema| {
                 schema != oldest
-                    && registry_keys::of(schema)
+                    && wire_names::of(schema, "registries.json")
                         .get(registry.name())
                         .is_some_and(|keys| !keys.contains(name))
             });
@@ -207,7 +207,7 @@ fn registry(name: &str) -> Domain {
 }
 
 fn key_id(schema: Schema, registry: &str, key: &str) -> u32 {
-    let keys = &registry_keys::of(schema)[registry];
+    let keys = &wire_names::of(schema, "registries.json")[registry];
     let id = keys.iter().position(|other| other == key);
     u32::try_from(id.unwrap_or_else(|| panic!("{key} is not in {registry}"))).unwrap()
 }
@@ -264,7 +264,10 @@ fn every_native_id_reaches_the_777_client_except_the_keys_the_spec_leaves_withou
     let native = Schema::native();
     for (name, exceptions) in unmapped {
         let remap = Remap::new(native, target_777(), registry(name)).unwrap();
-        for (id, key) in registry_keys::of(native)[name].iter().enumerate() {
+        for (id, key) in wire_names::of(native, "registries.json")[name]
+            .iter()
+            .enumerate()
+        {
             let got = remap.get(u32::try_from(id).unwrap());
             assert_eq!(
                 got.is_none(),

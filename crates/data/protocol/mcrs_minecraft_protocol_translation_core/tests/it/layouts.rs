@@ -8,8 +8,8 @@ use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_layout::Walker;
 use mcrs_minecraft_protocol_translation_core::Schema;
 
-use crate::packet_names;
 use crate::reports;
+use crate::wire_names;
 
 const MAGIC: &[u8] = b"MCRSCAP\x01";
 
@@ -49,7 +49,7 @@ fn var_int(input: &mut &[u8]) -> u32 {
 
 fn decode(bytes: &[u8], protocol: i32, layouts: &Layouts) -> Decoded {
     let schema = Schema::of(protocol).unwrap();
-    let names = packet_names::of(schema);
+    let names = wire_names::of(schema, "packets.json");
     let mut decoded = Decoded::default();
     let mut walker = Walker::new(layouts.stacks, |_| {});
     let mut rest = bytes.strip_prefix(MAGIC).unwrap();

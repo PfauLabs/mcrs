@@ -4,8 +4,8 @@ use mcrs_minecraft_protocol_translation_core::Plan;
 use mcrs_minecraft_protocol_translation_core::Schema;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 
-use crate::packet_names;
 use crate::reports;
+use crate::wire_names;
 
 fn expected(
     names: &[impl AsRef<str>],
@@ -31,7 +31,7 @@ fn packet_ids_of_every_schema_renumber_by_name_onto_the_native_tables() {
         let domain = Domain::Packets(table.state, table.side);
         for schema in Schema::all() {
             let key = reports::packet_table(table.state, table.side);
-            let names = &packet_names::of(schema)[&key];
+            let names = &wire_names::of(schema, "packets.json")[&key];
             let up = Plan::new(schema, native, table.state, table.side).unwrap();
             for (row, name) in names.iter().enumerate() {
                 let id = u32::try_from(row).unwrap();

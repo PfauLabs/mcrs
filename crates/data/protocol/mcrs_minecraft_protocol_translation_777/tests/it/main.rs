@@ -7,7 +7,7 @@ mod clientbound;
 mod configuration;
 mod counters;
 mod driver;
-#[path = "../../../mcrs_minecraft_protocol_translation_core/tests/it/registry_keys.rs"]
-mod registry_keys;
 mod serverbound;
 mod stack;
+#[path = "../../../mcrs_minecraft_protocol_translation_core/tests/it/wire_names.rs"]
+mod wire_names;
