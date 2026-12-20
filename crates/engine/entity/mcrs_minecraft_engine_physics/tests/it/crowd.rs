@@ -12,9 +12,11 @@ use bevy_ecs::system::ResMut;
 use glam::DVec3;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
+use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::Dying;
+use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion::Body;
@@ -289,6 +291,25 @@ fn crw_002_a_crowd_of_30_loses_exactly_6() {
     assert_eq!(alive(&mut scene), 24);
     let living = scene.bodies().len();
     assert_eq!(living, 24, "the dead mobs left");
+}
+
+#[test]
+fn goal_pnc_001_a_crowd_hit_records_the_game_time_of_the_current_tick() {
+    let mut scene = crowd_in_hole(0, 0, 30, 20.0, SpawnOrder::Forward);
+    scene.app.insert_resource(GameTime(5_000_000_000));
+    scene.tick = 1;
+    scene.step();
+    let world = scene.app.world_mut();
+    let recorded: Vec<u64> = (world.query::<&HitRecord>().iter(world))
+        .filter_map(|record| record.state().last())
+        .map(|hit| hit.tick)
+        .collect();
+    assert!(!recorded.is_empty(), "the crowd of 30 takes hits");
+    assert!(
+        recorded.iter().all(|&tick| tick == 5_000_000_000),
+        "a hit in the tick of an entity gets the game time of the current tick, also above u32: \
+         {recorded:?}"
+    );
 }
 
 fn strike_the_first_pig_outside_the_crowd(mut pending: ResMut<PendingHits>) {

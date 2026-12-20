@@ -5,8 +5,8 @@ use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_damage::{DamageSet, PendingHits};
+use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_damage::{DamageSet, HitRecord, PendingHits};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
@@ -455,6 +455,58 @@ fn atk_str_002_a_new_player_starts_with_an_attack_counter_of_0() {
 
 fn birth_tick(server: &mut PlayServer) -> u64 {
     server.world().resource::<BirthClock>().0
+}
+
+#[derive(Clone, Copy, Debug)]
+enum HitWriter {
+    Attack,
+    Command,
+}
+
+#[test]
+fn goal_pnc_001_a_hit_before_the_tick_records_the_game_time_of_the_last_tick() {
+    const GAME_TIME: i64 = 5_000_000_000;
+    for (writer, frozen, recorded) in [
+        (HitWriter::Attack, false, 4_999_999_999),
+        (HitWriter::Command, false, 4_999_999_999),
+        (HitWriter::Attack, true, 5_000_000_000),
+    ] {
+        let mut arena = Arena::start();
+        arena.set_mode(arena.alice_player, GameMode::Survival);
+        let (pig, id) = arena.summon_pig(DVec3::new(6.5, 64.0, 10.5), Summoned::NoAi);
+        arena.server.app.insert_resource(GameTime(GAME_TIME));
+        if frozen {
+            let mut pace = TickPace::new(20);
+            pace.edit(PaceEdit::Freeze);
+            pace.begin_tick();
+            arena.server.app.insert_resource(pace);
+        }
+        let _ = arena.server.ticks_all(2);
+        match writer {
+            HitWriter::Attack => arena.server.queue(
+                arena.alice,
+                &ServerboundAttack {
+                    entity_id: VarInt(id),
+                },
+            ),
+            HitWriter::Command => arena.server.queue(
+                arena.alice,
+                &ServerboundChatCommand {
+                    command: Bounded("damage @e[type=minecraft:pig,limit=1] 1 minecraft:cactus"),
+                },
+            ),
+        }
+        let _ = arena.server.ticks_all(3);
+        let last = (arena.server.world().get::<HitRecord>(pig))
+            .and_then(|record| record.state().last())
+            .map(|hit| hit.tick);
+        assert_eq!(
+            last,
+            Some(recorded),
+            "{writer:?}, frozen {frozen}: a hit before the tick of the dimension gets the game time \
+             of the last tick"
+        );
+    }
 }
 
 #[test]

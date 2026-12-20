@@ -9,8 +9,8 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_damage::{DamageSource, Hit, Knockback};
 use mcrs_minecraft_engine_block::eye_position;
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
-use mcrs_minecraft_engine_damage::{Dying, HitTarget, PendingHits};
+use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, to};
+use mcrs_minecraft_engine_damage::{Dying, HitTarget, PendingHits, time_before_tick};
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
@@ -20,7 +20,7 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::{PlayerBody, PlayerSprinting, UnloadedClient};
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_engine_tick::BirthClock;
+use mcrs_minecraft_engine_tick::{BirthClock, TickPace};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_data_key::{damage_type_keys::PLAYER_ATTACK, registry_keys::DAMAGE_TYPE};
 use mcrs_minecraft_entity_key::{Cause, EntityUuid, WriterKey};
@@ -178,6 +178,8 @@ pub(crate) fn on_attack(
     rules: Option<Res<GameRules>>,
     registries: Option<Res<CurrentRegistries>>,
     clock: Option<Res<BirthClock>>,
+    time: Option<Res<GameTime>>,
+    pace: Option<Res<TickPace>>,
     mut pending: ResMut<PendingHits>,
     mut knockbacks: ResMut<AttackKnockbacks>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
@@ -260,7 +262,7 @@ pub(crate) fn on_attack(
     pending.push(
         hit_target,
         WriterKey::Entity { key: *uuid },
-        now,
+        time_before_tick(time.as_deref(), pace.as_deref()),
         Hit::new(amount, source),
         None,
     );

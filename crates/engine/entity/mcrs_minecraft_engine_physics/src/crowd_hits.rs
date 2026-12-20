@@ -3,13 +3,14 @@ use bevy_ecs::system::ResMut;
 use mcrs_minecraft_body_grid::CROWD_DAMAGE;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
+use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::Crowd;
 use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::PendingHits;
+use mcrs_minecraft_engine_damage::time_in_tick;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion::CrowdCandidates;
 use mcrs_minecraft_engine_entity_motion::Expired;
-use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::WriterKey;
 
 use crate::crowd_damage_type::CrowdDamageType;
@@ -23,7 +24,7 @@ pub(crate) fn hit_crowds(
     crowds: Res<CrowdCandidates>,
     expired: Res<Expired>,
     damage_type: Res<CrowdDamageType>,
-    clock: Res<BirthClock>,
+    time: Option<Res<GameTime>>,
     rules: Option<Res<GameRules>>,
     mut pending: ResMut<PendingHits>,
 ) {
@@ -32,6 +33,7 @@ pub(crate) fn hit_crowds(
     };
     let hit = Hit::new(CROWD_DAMAGE, DamageSource::of(damage_type));
     let limit = i64::from(push_rules(rules.as_deref()).max_entity_cramming) - 1;
+    let now = time_in_tick(time.as_deref());
     let gone = expired.entries();
     for candidate in crowds.entries() {
         if gone
@@ -53,7 +55,7 @@ pub(crate) fn hit_crowds(
         pending.push(
             target,
             WriterKey::Entity { key: candidate.key },
-            clock.0,
+            now,
             hit,
             Some(crowd),
         );

@@ -2,16 +2,16 @@ const NO_HIT: u16 = u16::MAX;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HitRecordState {
-    last_tick: u32,
+    last_tick: u64,
     last_damage_type: u16,
     strikes: u16,
 }
 
-const _: () = assert!(size_of::<HitRecordState>() <= 8);
+const _: () = assert!(size_of::<HitRecordState>() <= 16);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LastHit {
-    pub tick: u32,
+    pub tick: u64,
     pub damage_type: u16,
 }
 
@@ -44,7 +44,7 @@ impl HitRecordState {
     }
 
     pub(crate) fn accept(&mut self, tick: u64, damage_type: u32) {
-        self.last_tick = tick as u32;
+        self.last_tick = tick;
         self.last_damage_type = u16::try_from(damage_type)
             .unwrap_or(NO_HIT - 1)
             .min(NO_HIT - 1);
