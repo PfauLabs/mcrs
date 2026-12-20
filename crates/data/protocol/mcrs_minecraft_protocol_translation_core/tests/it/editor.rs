@@ -51,8 +51,8 @@ fn take<'a>(e: &mut Editor<'a, '_>, len: usize) -> Result<Part<'a, ()>, Translat
 }
 
 #[test]
-fn finish_applies_absorption_boundaries_and_conflicts() {
-    let cases: [(&str, Rule, Result<Vec<u8>, TranslateError>); 9] = [
+fn finish_applies_absorption_and_boundaries() {
+    let cases: [(&str, Rule, Result<Vec<u8>, TranslateError>); 4] = [
         (
             "a span absorbs the edits of its sub-rule",
             |e| {
@@ -103,6 +103,13 @@ fn finish_applies_absorption_boundaries_and_conflicts() {
             },
             Ok(vec![0, 1, 0xB1, 0xAA, 0xB2, 4, 5, 6, 7, 8, 9]),
         ),
+    ];
+    check(cases);
+}
+
+#[test]
+fn finish_orders_inserts_and_rejects_conflicts() {
+    let cases: [(&str, Rule, Result<Vec<u8>, TranslateError>); 5] = [
         (
             "an insert at the end of a removed field comes after it",
             |e| {
@@ -154,6 +161,10 @@ fn finish_applies_absorption_boundaries_and_conflicts() {
             Ok(vec![0, 0xAC, 0x02, 2, 3, 4, 5, 6, 7, 8, 9]),
         ),
     ];
+    check(cases);
+}
+
+fn check(cases: impl IntoIterator<Item = (&'static str, Rule, Result<Vec<u8>, TranslateError>)>) {
     for (name, rule, expected) in cases {
         assert_eq!(edited(&BODY, rule), expected, "{name}");
     }

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_protocol::table::TABLES;
@@ -156,7 +157,14 @@ fn registry_entries_and_block_states_keep_their_names() {
     }
 }
 
-type Manifest = serde_json::Map<String, serde_json::Value>;
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum Substitution {
+    Key(String),
+    Row { to: String },
+}
+
+type Manifest = BTreeMap<String, BTreeMap<String, Substitution>>;
 
 static OLDEST_MANIFESTS: LazyLock<[Manifest; 2]> = LazyLock::new(|| {
     let oldest = reports::oldest();
@@ -176,16 +184,14 @@ static OLDEST_MANIFESTS: LazyLock<[Manifest; 2]> = LazyLock::new(|| {
 
 fn substitute(registry: &str, key: &str) -> Option<String> {
     let [renames, substitutes] = &*OLDEST_MANIFESTS;
-    let row = |file: &Manifest, registry: &str| file.get(registry)?.get(key).cloned();
+    let row = |file: &Manifest, registry: &str| file.get(registry)?.get(key);
     let found = row(renames, registry)
         .or_else(|| row(substitutes, registry))
         .or_else(|| {
             (registry == "minecraft:item").then(|| row(substitutes, "minecraft:block"))?
         })?;
     let text = match found {
-        serde_json::Value::String(text) => text,
-        serde_json::Value::Object(row) => row.get("to")?.as_str()?.to_owned(),
-        _ => return None,
+        Substitution::Key(text) | Substitution::Row { to: text } => text,
     };
     Some(text.split('[').next()?.to_owned())
 }
