@@ -312,13 +312,13 @@ fn goal_pnc_001_a_crowd_hit_records_the_game_time_of_the_current_tick() {
 fn strike_the_first_pig_outside_the_crowd(mut pending: ResMut<PendingHits>) {
     let first = (pending.requests().iter())
         .min_by_key(|request| request.target.key)
-        .map(|request| (request.target, request.tick));
-    let Some((victim, tick)) = first else {
+        .map(|request| request.target);
+    let Some(victim) = first else {
         return;
     };
     pending.retain(|request| request.target.entity != victim.entity);
     let hit = Hit::new(100.0, DamageSource::of(*CRAMMING));
-    pending.push(victim, WriterKey::Command { sequence: 0 }, tick, hit, None);
+    pending.push(victim, WriterKey::Command { sequence: 0 }, hit, None);
 }
 
 const VICTIM: EntityUuid = EntityUuid::from_u128(2);

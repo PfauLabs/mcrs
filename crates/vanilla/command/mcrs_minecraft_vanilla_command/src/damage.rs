@@ -11,11 +11,7 @@ use mcrs_minecraft_command_effects::{
     Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
 };
 use mcrs_minecraft_damage::{DamageSource, DamageTypeRules, Hit, HitOutcome, preview};
-use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_damage::{
-    CommandHits, Defences, Health, HitTarget, HurtTimers, time_before_tick,
-};
-use mcrs_minecraft_engine_tick::TickState;
+use mcrs_minecraft_engine_damage::{CommandHits, Defences, Health, HitTarget, HurtTimers};
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
@@ -31,16 +27,12 @@ pub struct HitMob {
 
 pub(crate) fn apply(worlds: &mut Worlds, HitMob { target, hit }: HitMob) {
     let world: &mut World = worlds.world_mut();
-    let tick = time_before_tick(
-        world.get_resource::<GameTime>(),
-        world.get_resource::<TickState>(),
-    );
     let Some(mut hits) = world.get_resource_mut::<CommandHits>() else {
         tracing::debug!(?target, "a command hit finds no hit queue; it does nothing");
         return;
     };
     hits.0
-        .push(target, WriterKey::Command { sequence: 0 }, tick, hit, None);
+        .push(target, WriterKey::Command { sequence: 0 }, hit, None);
 }
 
 #[derive(Clone, Copy)]

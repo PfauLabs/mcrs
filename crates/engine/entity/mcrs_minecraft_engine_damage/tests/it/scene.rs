@@ -154,7 +154,7 @@ fn push_to(pending: &mut PendingHits, places: &Places, request: &Request) {
         counts: crowd.counts,
         limit: crowd.limit,
     });
-    pending.push(target, request.writer, 0, request.hit, crowd);
+    pending.push(target, request.writer, request.hit, crowd);
 }
 
 pub(crate) fn push(app: &mut App, request: Request) {

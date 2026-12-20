@@ -206,17 +206,17 @@ impl Run {
         Self { scene, struck }
     }
 
-    fn strike(&mut self, at: u64) {
+    fn strike(&mut self) {
         for &entity in &self.struck {
             self.scene
-                .hit(entity, at, Hit::new(1.0, DamageSource::of(CACTUS)))
+                .hit(entity, Hit::new(1.0, DamageSource::of(CACTUS)))
                 .expect("a struck pig has a key and a body");
         }
     }
 
     fn tick(&mut self, tick: u64) -> u64 {
         if tick + 1 == HIT_TICK {
-            self.strike(tick - 1);
+            self.strike();
         }
         self.scene
             .app
@@ -479,7 +479,7 @@ fn the_ai_reads_the_tick_of_the_hit_record() {
     for tick in 1..=9 {
         run.tick(tick);
     }
-    run.strike(3);
+    run.strike();
     for tick in 10..=13 {
         run.tick(tick);
     }
@@ -491,7 +491,7 @@ fn the_ai_reads_the_tick_of_the_hit_record() {
         damage.iter().any(|&(tick, _)| tick >= 10)
             && damage
                 .iter()
-                .all(|&(tick, hit)| hit == (tick >= 10).then_some(3)),
+                .all(|&(tick, hit)| hit == (tick >= 10).then_some(9)),
         "the damage record of the view has the tick that the hit record holds: {damage:?}"
     );
 }

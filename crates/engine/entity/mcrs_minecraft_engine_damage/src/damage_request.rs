@@ -12,7 +12,6 @@ pub struct DamageRequest {
     pub target: HitTarget,
     pub hit: Hit,
     pub writer: WriterKey,
-    pub tick: u64,
     pub sequence: u32,
     pub(crate) crowd: Option<CrowdCount>,
 }

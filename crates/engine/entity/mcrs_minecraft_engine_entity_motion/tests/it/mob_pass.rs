@@ -315,7 +315,6 @@ fn kill(app: &mut App, entity: Entity) {
     app.world_mut().resource_mut::<PendingHits>().push(
         target,
         WriterKey::Command { sequence: 0 },
-        0,
         Hit::new(f32::MAX, DamageSource::of(0)),
         None,
     );

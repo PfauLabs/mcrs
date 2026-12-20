@@ -346,9 +346,8 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
         "the second request for UUID 9 is refused"
     );
 
-    let tick = scene.tick;
     scene
-        .hit(first, tick, Hit::new(100.0, DamageSource::of(0)))
+        .hit(first, Hit::new(100.0, DamageSource::of(0)))
         .expect("the mob has a key and a body");
     scene.step();
     let outcome = (scene.app.world().resource::<Messages<Damaged>>())

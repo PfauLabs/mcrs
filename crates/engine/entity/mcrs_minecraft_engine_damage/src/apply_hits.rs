@@ -16,9 +16,11 @@ use mcrs_minecraft_damage::Defence;
 use mcrs_minecraft_damage::HitGate;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_damage::HitResult;
+use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_tick::TickState;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -36,7 +38,6 @@ use crate::pending_hits::CommandHits;
 pub(crate) struct HitOrder {
     target: EntityUuid,
     writer: WriterKey,
-    tick: u64,
     sequence: u32,
     index: usize,
 }
@@ -116,6 +117,15 @@ pub(crate) enum ApplyOrder {
 }
 
 impl ApplyOrder {
+    fn hit_tick(self, time: GameTime, state: Option<&TickState>) -> u64 {
+        let now = u64::try_from(time.0).unwrap_or_default();
+        match self {
+            Self::Target => now,
+            Self::Queue if state.is_none_or(|state| state.runs_normally()) => now.saturating_sub(1),
+            Self::Queue => now,
+        }
+    }
+
     fn fill(
         self,
         pending: &PendingHits,
@@ -135,7 +145,6 @@ impl ApplyOrder {
                     order.push(HitOrder {
                         target: request.target.key,
                         writer: request.writer,
-                        tick: request.tick,
                         sequence: request.sequence,
                         index,
                     });
@@ -157,6 +166,8 @@ pub(crate) struct ApplyScratch {
 #[derive(SystemParam)]
 pub(crate) struct HitApply<'w, 's> {
     types: Res<'w, DamageTypeRules>,
+    time: Res<'w, GameTime>,
+    tick_state: Option<Res<'w, TickState>>,
     defences: Defences<'w, 's>,
     targets: Targets<'w, 's>,
     damaged: MessageWriter<'w, Damaged>,
@@ -182,6 +193,8 @@ impl HitApply<'_, '_> {
     fn apply(self, pending: &mut PendingHits, apply_order: ApplyOrder) {
         let HitApply {
             types,
+            time,
+            tick_state,
             defences,
             mut targets,
             mut damaged,
@@ -197,6 +210,7 @@ impl HitApply<'_, '_> {
         } = &mut *scratch;
         dead.clear();
         let mut dead_sorted = true;
+        let tick = apply_order.hit_tick(*time, tick_state.as_deref());
         apply_order.fill(pending, &targets, order, indices);
         for &index in indices.iter() {
             let Some(request) = pending.requests().get(index) else {
@@ -230,7 +244,7 @@ impl HitApply<'_, '_> {
             if let HitResult::Struck(_) = result {
                 next_record.strike();
                 if report.outcome != HitOutcome::Rejected {
-                    next_record.accept(request.tick, request.hit.source.damage_type);
+                    next_record.accept(tick, request.hit.source.damage_type);
                 }
             }
             health.set_if_neq(Health::new(next_health));

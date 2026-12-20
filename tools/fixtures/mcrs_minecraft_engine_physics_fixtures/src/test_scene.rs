@@ -302,7 +302,7 @@ impl TestScene {
     }
 
     #[must_use]
-    pub fn hit(&mut self, entity: Entity, tick: u64, hit: Hit) -> Option<HitTarget> {
+    pub fn hit(&mut self, entity: Entity, hit: Hit) -> Option<HitTarget> {
         let world = self.app.world_mut();
         let key = *world.get::<EntityUuid>(entity)?;
         let body = body_of(world, entity)?;
@@ -314,7 +314,6 @@ impl TestScene {
         world.resource_mut::<PendingHits>().push(
             target,
             WriterKey::Command { sequence: 0 },
-            tick,
             hit,
             None,
         );

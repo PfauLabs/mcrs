@@ -23,6 +23,6 @@ pub use damaged::Damaged;
 pub use died::Died;
 pub use health::{Dying, DyingCause, Health, HitRecord, HurtTimers};
 pub use health_request::{HealthRequest, HealthWrite};
-pub use pending_hits::{CommandHits, PendingHits, time_before_tick, time_in_tick};
+pub use pending_hits::{CommandHits, PendingHits};
 pub use respawn_request::RespawnRequest;
 pub use spawn_health::{InitialHealth, player_max_health, spawn_health, type_max_health};

@@ -6,6 +6,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::{on_message, resource_exists_and_changed};
 use bevy_ecs::system::IntoSystem;
 use mcrs_minecraft_damage::DamageTypeRules;
+use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, AttributeEdits};
 use mcrs_minecraft_engine_tick::{
@@ -75,6 +76,7 @@ pub struct DamagePlugin;
 
 impl Plugin for DamagePlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<GameTime>();
         app.init_resource::<PendingHits>();
         app.init_resource::<CommandHits>();
         app.init_resource::<DamageTypeRules>();
