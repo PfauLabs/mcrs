@@ -137,9 +137,8 @@ impl DrifterItem<'_, '_> {
 #[query_data(mutable)]
 pub(crate) struct Stepped {
     drifter: Drifter,
-    orientation: &'static mut Orientation,
+    living: Option<(&'static mut Gait, &'static mut Orientation)>,
     travel: &'static Travel,
-    gait: Option<&'static mut Gait>,
     steering: Option<&'static Steering>,
     attributes: Option<Ref<'static, Attributes>>,
     id: Option<&'static MotionId>,
@@ -411,16 +410,15 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
 ) {
     let SteppedItem {
         drifter,
-        orientation,
+        living,
         travel,
-        gait,
         steering,
         attributes,
         id,
         timers,
         dying,
     } = stepped;
-    let Some(gait) = gait else {
+    let Some((gait, orientation)) = living else {
         return drift(drifter, &step_body, age, &pass.drift, scratch, actions);
     };
     let StepBody { key, row } = step_body;

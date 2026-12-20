@@ -113,9 +113,9 @@ impl AiMemory {
         sensed: Sensed<'_>,
         steering: &mut Steering,
     ) {
-        if !sensed.living || !sensed.is_alive() {
+        let Some(&current) = sensed.orientation.filter(|_| sensed.is_alive()) else {
             return;
-        }
+        };
         let Some(mob) = sensed.kind.mob() else {
             return;
         };
@@ -124,7 +124,7 @@ impl AiMemory {
         let input = ControlInput {
             tick,
             position,
-            rotations: *sensed.orientation,
+            rotations: current,
             body: BodyData {
                 width: sensed.kind.width,
                 eye_height: sensed.kind.eye_height,
@@ -158,7 +158,6 @@ impl AiMemory {
                 ..*steering
             };
         }
-        let current = *sensed.orientation;
         steering.wanted = WantedRotation {
             yaw: out.yaw.unwrap_or(current.yaw),
             pitch: out.pitch.unwrap_or(current.pitch),

@@ -47,7 +47,7 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
             Entity,
             &EntityUuid,
             &Body,
-            &Orientation,
+            Option<&Orientation>,
             &NoGravity,
             &Travel,
             Option<&Gait>,
@@ -61,9 +61,10 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
                 |(entity, key, body, orientation, no_gravity, travel, gait, kind, id, steering)| {
                     let start = BodyStart {
                         body: *body.state(),
-                        orientation: *orientation.state(),
+                        orientation: (orientation.map(|orientation| *orientation.state()))
+                            .unwrap_or_default(),
                         travel: travel.state(),
-                        gait: gait.map(|gait| *gait.state()),
+                        gait: gait.map(|gait| *gait.state()).unwrap_or_default(),
                         no_gravity: no_gravity.get(),
                     };
                     (entity, *key, start, *kind, id.0, steering.copied())

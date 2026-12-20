@@ -97,7 +97,7 @@ fn on_add_entity(
     let velocity = packet.movement.0;
     match simulated_motion(&client, position, velocity) {
         Some(start) => {
-            spawn_body(spawned.reborrow(), start);
+            spawn_body(spawned.reborrow(), client.kind, start);
             match client.kind {
                 EntityType::ExperienceOrb => {
                     spawned.insert((OrbTarget::default(), OrbTurn::default()));
@@ -405,7 +405,7 @@ fn on_ticking_step(event: On<Received<ClientboundTickingStep>>, ticking: ResMut<
 
 fn simulated_motion(client: &ClientEntity, position: DVec3, velocity: DVec3) -> Option<BodyStart> {
     client.is_simulated().then(|| {
-        BodyStart::other(BodyState {
+        BodyStart::new(BodyState {
             position,
             velocity,
             ..BodyState::default()

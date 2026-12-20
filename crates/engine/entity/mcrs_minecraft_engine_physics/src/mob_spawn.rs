@@ -150,7 +150,7 @@ fn drop_repeated_uuids(queued: &mut [MobSpawnRequest], start: usize) -> usize {
 
 #[must_use]
 pub fn mob_body(position: DVec3) -> BodyStart {
-    BodyStart::living(BodyState {
+    BodyStart::new(BodyState {
         position,
         ..BodyState::default()
     })

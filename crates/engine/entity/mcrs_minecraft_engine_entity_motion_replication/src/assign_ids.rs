@@ -1,5 +1,4 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::query::Has;
 use bevy_ecs::query::With;
 use bevy_ecs::query::Without;
 use bevy_ecs::resource::Resource;
@@ -8,7 +7,7 @@ use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_dimension::CellEntityIds;
-use mcrs_minecraft_engine_entity_motion::{Body, Gait, Orientation};
+use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
 use mcrs_minecraft_motion_state::{BodyState, OrientationState};
 
 use crate::Appearance;
@@ -38,7 +37,7 @@ pub(crate) struct Newcomer {
 pub(crate) fn assign_ids(
     mut commands: Commands,
     pending: Query<
-        (Entity, &Body, &Orientation, Has<Gait>, Option<&SpawnOrder>),
+        (Entity, &Body, Option<&Orientation>, Option<&SpawnOrder>),
         (With<Appearance>, Without<MotionId>),
     >,
     mut ids: ResMut<CellEntityIds>,
@@ -46,13 +45,13 @@ pub(crate) fn assign_ids(
     mut batch: Local<Vec<Newcomer>>,
 ) {
     batch.clear();
-    for (index, (entity, body, orientation, living, order)) in pending.iter().enumerate() {
+    for (index, (entity, body, orientation, order)) in pending.iter().enumerate() {
         batch.push(Newcomer {
             order: order.copied(),
             index,
             entity,
             body: *body.state(),
-            orientation: living.then(|| *orientation.state()),
+            orientation: orientation.map(|orientation| *orientation.state()),
         });
     }
     batch.sort_unstable_by_key(|newcomer| (newcomer.order, newcomer.index));

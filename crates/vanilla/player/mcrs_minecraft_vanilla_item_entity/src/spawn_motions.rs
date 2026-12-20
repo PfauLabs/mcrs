@@ -117,7 +117,7 @@ pub(crate) fn spawn_motions(
             entity.reborrow(),
             key,
             EntityType::Item,
-            BodyStart::other(body),
+            BodyStart::new(body),
         );
         entity.insert_if_new(ItemEntity::default());
     }

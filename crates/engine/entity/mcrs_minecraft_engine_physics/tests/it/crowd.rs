@@ -130,7 +130,7 @@ fn pen() -> TestScene {
         scene.spawn(
             EntityId(u64::from(index)),
             key,
-            BodyStart::living(body),
+            BodyStart::new(body),
             motion,
         );
     }
@@ -175,7 +175,7 @@ fn add_pig(scene: &mut TestScene, index: u32, position: DVec3, health: f32) -> E
     scene.spawn_with_health(
         EntityId(u64::from(index)),
         EntityUuid::from_u128(u128::from(index)),
-        BodyStart::living(body),
+        BodyStart::new(body),
         motion,
         health,
     )

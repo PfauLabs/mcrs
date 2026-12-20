@@ -429,7 +429,7 @@ fn a_body_without_an_age_steps_whichever_order_its_id_and_body_come_in() {
         let world = app.world_mut();
         let entity = world.spawn_empty().id();
         let numbered = MotionId(EntityId(900));
-        let body = BodyStart::other(BodyState {
+        let body = BodyStart::new(BodyState {
             position: start,
             ..BodyState::default()
         });

@@ -70,11 +70,7 @@ fn replay(fixture: &Fixture, phase: u8) -> Vec<Failure> {
         let first = entity.ticks.first().copied().flatten().unwrap();
         let key = EntityUuid::from_u128((index as u128) << 2 | u128::from(phase));
         let start = start_state(entity, row, &first);
-        let mut body = if row.category.is_living() {
-            BodyStart::living(start.body)
-        } else {
-            BodyStart::other(start.body)
-        };
+        let mut body = BodyStart::new(start.body);
         body.travel = start.travel;
         body.no_gravity = start.no_gravity;
         let entity_type = entity_type_of(&entity.kind);

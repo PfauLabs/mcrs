@@ -52,6 +52,6 @@ pub(crate) fn begin_falls(
                 },
             },
         ));
-        spawn_server_body(fall, key, EntityType::FallingBlock, BodyStart::other(body));
+        spawn_server_body(fall, key, EntityType::FallingBlock, BodyStart::new(body));
     }
 }

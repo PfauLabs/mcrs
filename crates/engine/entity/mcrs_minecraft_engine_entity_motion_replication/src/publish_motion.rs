@@ -1,5 +1,4 @@
 use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::query::Has;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
@@ -8,7 +7,7 @@ use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::Health;
-use mcrs_minecraft_engine_entity_motion::{Body, Gait, Orientation};
+use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::Mob;
@@ -41,8 +40,7 @@ type Entities<'world, 'state> = Query<
         (
             &'static EntityUuid,
             &'static Body,
-            &'static Orientation,
-            Has<Gait>,
+            Option<&'static Orientation>,
         ),
         &'static StepOutcome,
         Option<&'static Appearance>,
@@ -88,7 +86,7 @@ pub(crate) fn publish_motion(
     moved.sort_unstable();
     moved.dedup();
     for &subject in &moved {
-        let Ok(((_, body, orientation, living), outcome, _, health, dying, mut published)) =
+        let Ok(((_, body, orientation), outcome, _, health, dying, mut published)) =
             entities.get_mut(subject.entity)
         else {
             continue;
@@ -109,7 +107,7 @@ pub(crate) fn publish_motion(
             subject.id,
             viewed(
                 body.state(),
-                looked(orientation, living),
+                orientation.map(Orientation::state),
                 health.map(Health::state),
                 dying,
                 &outcome.kernel,
@@ -127,13 +125,13 @@ pub(crate) fn publish_motion(
             continue;
         }
         push_strikes(strikes, &mut events);
-        if let Ok(((_, body, orientation, living), _, _, health, dying, published)) =
+        if let Ok(((_, body, orientation), _, _, health, dying, published)) =
             entities.get(first.subject.entity)
             && let Some(tile) = published.tile()
         {
             let view = viewed(
                 body.state(),
-                looked(orientation, living),
+                orientation.map(Orientation::state),
                 health.map(Health::state),
                 dying,
                 &TickOutcome::default(),
@@ -217,7 +215,7 @@ fn publish_mob_spawns(
         let Some(kind) = EntityTypeData::of(entity_type) else {
             continue;
         };
-        let Ok(((key, body, orientation, living), _, _, health, dying, mut published)) =
+        let Ok(((key, body, orientation), _, _, health, dying, mut published)) =
             entities.get_mut(entity)
         else {
             continue;
@@ -229,7 +227,7 @@ fn publish_mob_spawns(
             uuid: key.0,
             state: viewed(
                 body.state(),
-                looked(orientation, living),
+                orientation.map(Orientation::state),
                 health.map(Health::state),
                 dying,
                 &TickOutcome::default(),
@@ -262,10 +260,6 @@ fn push_signal(events: &mut TileEvents, tile: TileKey, id: EntityId, signal: Mob
 
 fn push_move(events: &mut TileEvents, tile: TileKey, id: EntityId, state: MobState) {
     events.push(tile, id, EntityEvent::Move(MobReport::Move(state).into()));
-}
-
-fn looked(orientation: &Orientation, living: bool) -> Option<&OrientationState> {
-    living.then(|| orientation.state())
 }
 
 fn viewed(

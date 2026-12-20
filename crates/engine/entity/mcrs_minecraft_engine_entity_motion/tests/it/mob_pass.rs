@@ -104,7 +104,7 @@ fn app(crowding: Crowding) -> App {
 fn start(position: DVec3) -> BodyStart {
     BodyStart {
         no_gravity: true,
-        ..BodyStart::living(BodyState {
+        ..BodyStart::new(BodyState {
             position,
             ..BodyState::default()
         })
@@ -506,7 +506,7 @@ fn a_body_at_rest_for_a_step_shows_no_change() {
         EntityType::Item,
         BodyStart {
             no_gravity: true,
-            ..BodyStart::other(BodyState {
+            ..BodyStart::new(BodyState {
                 position: resting,
                 ..BodyState::default()
             })

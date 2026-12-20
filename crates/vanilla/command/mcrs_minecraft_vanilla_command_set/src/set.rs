@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::DimensionTypeId;
-use mcrs_minecraft_engine_entity_motion::{Body, Gait, Orientation};
+use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::{Mob, MobIndex};
 use mcrs_minecraft_engine_player_state::ClientOnGround;
@@ -87,8 +87,7 @@ type BodyItem = (
     (
         &'static EntityUuid,
         &'static Body,
-        &'static Orientation,
-        Has<Gait>,
+        Option<&'static Orientation>,
     ),
     Option<&'static Health>,
     Has<Dying>,
@@ -97,10 +96,10 @@ type BodyItem = (
 );
 
 fn body_view<'a>(
-    (entity, id, (key, body, orientation, living), health, dying, mob, &entity_type): (
+    (entity, id, (key, body, orientation), health, dying, mob, &entity_type): (
         Entity,
         &MotionId,
-        (&'a EntityUuid, &'a Body, &'a Orientation, bool),
+        (&'a EntityUuid, &'a Body, Option<&'a Orientation>),
         Option<&'a Health>,
         bool,
         Option<&'a Mob>,
@@ -113,7 +112,7 @@ fn body_view<'a>(
         id: id.0,
         key: *key,
         body: body.state(),
-        orientation: living.then(|| orientation.state()),
+        orientation: orientation.map(Orientation::state),
         health: health.map(Health::state),
         dying,
         kind,

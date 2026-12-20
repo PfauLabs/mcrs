@@ -406,7 +406,7 @@ fn drop_item(scene: &mut TestScene) -> Entity {
         world.commands().entity(item),
         EntityUuid::from_u128(7),
         EntityType::Item,
-        BodyStart::other(body),
+        BodyStart::new(body),
     );
     world.flush();
     tick(scene);

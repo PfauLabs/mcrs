@@ -11,6 +11,8 @@ use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::TravelState;
 
+use crate::motion_row::motion_row;
+
 #[derive(Component, Debug, PartialEq)]
 #[require(Age = Age::new(0))]
 pub struct Body {
@@ -109,26 +111,18 @@ pub struct BodyStart {
     pub body: BodyState,
     pub orientation: OrientationState,
     pub travel: TravelState,
-    pub gait: Option<GaitState>,
+    pub gait: GaitState,
     pub no_gravity: bool,
 }
 
 impl BodyStart {
     #[must_use]
-    pub fn living(body: BodyState) -> Self {
-        Self {
-            gait: Some(GaitState::default()),
-            ..Self::other(body)
-        }
-    }
-
-    #[must_use]
-    pub fn other(body: BodyState) -> Self {
+    pub fn new(body: BodyState) -> Self {
         Self {
             body,
             orientation: OrientationState::default(),
             travel: TravelState::default(),
-            gait: None,
+            gait: GaitState::default(),
             no_gravity: false,
         }
     }
@@ -141,15 +135,12 @@ pub fn spawn_server_body(
     start: BodyStart,
 ) {
     entity.insert((key, entity_type));
-    spawn_body(entity, start);
+    spawn_body(entity, entity_type, start);
 }
 
-pub fn spawn_body(mut entity: EntityCommands, start: BodyStart) {
+pub fn spawn_body(mut entity: EntityCommands, entity_type: EntityType, start: BodyStart) {
     let parts = (
         Body { state: start.body },
-        Orientation {
-            state: start.orientation,
-        },
         NoGravity {
             state: start.no_gravity,
         },
@@ -164,8 +155,13 @@ pub fn spawn_body(mut entity: EntityCommands, start: BodyStart) {
             ..StepOutcome::default()
         },
     );
-    match start.gait {
-        Some(gait) => entity.insert_if_new((parts, Gait { state: gait })),
-        None => entity.insert_if_new(parts),
-    };
+    let living = motion_row(entity_type).is_some_and(|row| row.category.is_living());
+    if living {
+        let orientation = Orientation {
+            state: start.orientation,
+        };
+        entity.insert_if_new((parts, orientation, Gait { state: start.gait }));
+    } else {
+        entity.insert_if_new(parts);
+    }
 }

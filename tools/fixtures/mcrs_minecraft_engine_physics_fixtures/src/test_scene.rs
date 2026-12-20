@@ -24,7 +24,9 @@ use mcrs_minecraft_engine_damage::{
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, Gait, Orientation, spawn_server_body};
+use mcrs_minecraft_engine_entity_motion::{
+    Body, BodyStart, Gait, Orientation, motion_row, spawn_server_body,
+};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob_ai::AiDriver;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
@@ -119,14 +121,10 @@ impl TestScene {
                 };
                 (EntityType::Item, body, None, None)
             };
-            let start = match yaw {
-                Some(yaw) => {
-                    let mut start = BodyStart::living(body);
-                    start.orientation.yaw = yaw;
-                    start
-                }
-                None => BodyStart::other(body),
-            };
+            let mut start = BodyStart::new(body);
+            if let Some(yaw) = yaw {
+                start.orientation.yaw = yaw;
+            }
             spawns.push((EntityId(u64::from(index)), key, start, motion, steering));
         }
         spawns.sort_by_key(|(_, key, start, _, _)| (TileKey::at(start.body.position), *key));
@@ -260,7 +258,7 @@ impl TestScene {
         health: f32,
     ) -> Entity {
         let world = self.app.world_mut();
-        let living = start.gait.is_some();
+        let living = motion_row(entity_type).is_some_and(|row| row.category.is_living());
         let mob = Mob {
             looks: MobLooks::default(),
             custom_name: None,

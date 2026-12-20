@@ -89,7 +89,7 @@ fn states(scene: &mut TestScene) -> Vec<Hashed> {
         (
             &EntityUuid,
             &Body,
-            &Orientation,
+            Option<&Orientation>,
             Option<&Gait>,
             &Travel,
             &NoGravity,
@@ -107,7 +107,8 @@ fn states(scene: &mut TestScene) -> Vec<Hashed> {
             Hashed {
                 key: *key,
                 body: *body.state(),
-                orientation: *orientation.state(),
+                orientation: (orientation.map(|orientation| *orientation.state()))
+                    .unwrap_or_default(),
                 gait: gait.map(|gait| *gait.state()),
                 travel: travel.state(),
                 no_gravity: no_gravity.get(),

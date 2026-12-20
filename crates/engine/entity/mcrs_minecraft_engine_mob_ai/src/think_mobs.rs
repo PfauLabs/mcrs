@@ -13,7 +13,7 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity_motion::takes_step;
-use mcrs_minecraft_engine_entity_motion::{Body, Gait, Orientation};
+use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
@@ -50,9 +50,8 @@ type Thinkers<'w, 's, A> = Query<
         (
             &'static EntityUuid,
             &'static Body,
-            &'static Orientation,
+            Option<&'static Orientation>,
             &'static Age,
-            Has<Gait>,
         ),
         Option<&'static Attributes>,
         Has<Dying>,
@@ -66,7 +65,7 @@ type Thinkers<'w, 's, A> = Query<
 
 type Thinker<'a, A> = (
     (&'a MotionId, &'a EntityType),
-    (&'a EntityUuid, &'a Body, &'a Orientation, &'a Age, bool),
+    (&'a EntityUuid, &'a Body, Option<&'a Orientation>, &'a Age),
     Option<&'a Attributes>,
     bool,
     Option<&'a HitRecord>,
@@ -154,7 +153,7 @@ where
     fn think(&self, thinker: Thinker<'_, A>) {
         let (
             (id, &entity_type),
-            (key, moved, orientation, age, living),
+            (key, moved, orientation, age),
             attributes,
             dying,
             hits,
@@ -171,8 +170,7 @@ where
             key: *key,
             kind,
             body: moved.state(),
-            orientation: orientation.state(),
-            living,
+            orientation: orientation.map(Orientation::state),
             attributes: attributes.map(Attributes::instances),
             dying,
             hits: hits.map(HitRecord::state),

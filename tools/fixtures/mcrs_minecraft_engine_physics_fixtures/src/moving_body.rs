@@ -17,7 +17,7 @@ pub fn spawn_moving(world: &mut World, entity_type: EntityType, position: DVec3)
         world.commands().entity(entity),
         EntityUuid::from_u128(7),
         entity_type,
-        BodyStart::other(body),
+        BodyStart::new(body),
     );
     world.flush();
     entity

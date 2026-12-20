@@ -112,7 +112,7 @@ fn spawn_items(world: &mut World, items: &[Item]) {
     let mut commands = world.commands();
     for &(key, body) in items {
         let spawned = commands.spawn(Age::new(0));
-        spawn_server_body(spawned, key, EntityType::Item, BodyStart::other(body));
+        spawn_server_body(spawned, key, EntityType::Item, BodyStart::new(body));
     }
     world.flush();
 }
