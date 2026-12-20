@@ -9,6 +9,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
+use bevy_ecs::system::If;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::Single;
@@ -76,14 +77,12 @@ fn tiles_stirred(stirred: Res<StirredTiles>) -> bool {
 pub(crate) struct ServerBlocks<'w, 's> {
     dimension: Single<'w, 's, Entity, With<Dimension>>,
     world: WorldView<'w, 's>,
-    tables: Option<Res<'w, PhysicsTables>>,
+    tables: If<Res<'w, PhysicsTables>>,
 }
 
 impl BlockSource for ServerBlocks<'static, 'static> {
     fn lend(source: &SystemParamItem<'_, '_, Self>, pass: impl BlockPass) {
-        let Some(tables) = source.tables.as_deref() else {
-            return;
-        };
+        let tables = &**source.tables;
         let Some(blocks) = source.world.get(*source.dimension) else {
             return;
         };

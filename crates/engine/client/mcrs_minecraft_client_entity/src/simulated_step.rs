@@ -33,19 +33,16 @@ pub(crate) fn stir_changed_blocks(
 
 #[derive(SystemParam)]
 pub(crate) struct ViewerBlocks<'w> {
-    columns: Option<Res<'w, ColumnStore>>,
-    tables: Option<Res<'w, ClientPhysicsTables>>,
+    columns: If<Res<'w, ColumnStore>>,
+    tables: If<Res<'w, ClientPhysicsTables>>,
 }
 
 impl BlockSource for ViewerBlocks<'static> {
     fn lend(source: &SystemParamItem<'_, '_, Self>, pass: impl BlockPass) {
-        let (Some(columns), Some(tables)) = (&source.columns, &source.tables) else {
-            return;
-        };
-        let tables = tables.tables();
+        let tables = source.tables.tables();
         pass.run(
             &BlockWorld {
-                blocks: &**columns,
+                blocks: &**source.columns,
                 table: &tables.collision,
             },
             tables,

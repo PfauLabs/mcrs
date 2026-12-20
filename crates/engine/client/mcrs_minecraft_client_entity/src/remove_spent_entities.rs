@@ -20,8 +20,8 @@ const BELOW_WORLD: f64 = 64.0;
 pub(crate) fn remove_spent_entities(
     mut commands: Commands,
     mut network: ResMut<NetworkEntities>,
-    tables: Option<Res<ClientPhysicsTables>>,
-    columns: Option<Res<ColumnStore>>,
+    If(tables): If<Res<ClientPhysicsTables>>,
+    If(columns): If<Res<ColumnStore>>,
     entities: Query<(
         Entity,
         &ClientEntity,
@@ -32,9 +32,6 @@ pub(crate) fn remove_spent_entities(
         Option<&ItemEntityStack>,
     )>,
 ) {
-    let (Some(tables), Some(columns)) = (tables, columns) else {
-        return;
-    };
     let lowest = columns
         .extent()
         .map(|extent| f64::from(extent.min_section_y()) * SectionPos::SIZE as f64 - BELOW_WORLD);
