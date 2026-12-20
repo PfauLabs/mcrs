@@ -2,12 +2,15 @@ use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::head;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
+use mcrs_minecraft_protocol_field::entity_data_index::{
+    CUSHION_HEIGHT_INDEX, CUSHION_RESPONSE_INDEX, CUSHION_WIDTH_INDEX,
+};
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_777;
 use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol_layout::{ENTITY_DATA_777, IdValue};
+use mcrs_minecraft_protocol_field::{ENTITY_DATA_776, ENTITY_DATA_777, EntityDataKind, IdValue};
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, HopContext, MALFORMED, Records, Remaps, SessionState, TranslateError,
@@ -22,12 +25,6 @@ use mcrs_minecraft_protocol_translation_core::registry_ids::v777::data_component
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777::entity_type as newer;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 
-const DYE_COLOUR_SERIALIZER: i32 = 43;
-const FLOAT_SERIALIZER: i32 = 3;
-const BOOL_SERIALIZER: i32 = 8;
-const CUSHION_WIDTH_INDEX: u8 = 8;
-const CUSHION_HEIGHT_INDEX: u8 = 9;
-const CUSHION_RESPONSE_INDEX: u8 = 10;
 const CUSHION_WIDTH: f32 = 1.0;
 const CUSHION_HEIGHT: f32 = 0.25;
 const STEP_ON_GROUND: i32 = 1;
@@ -205,9 +202,9 @@ pub(crate) fn add_entity(
     if is_cushion(body)? {
         out.edit(edits, target::SET_ENTITY_DATA, &[], |e| {
             let here = e.here();
-            let width = cushion_value(CUSHION_WIDTH_INDEX, FLOAT_SERIALIZER);
-            let height = cushion_value(CUSHION_HEIGHT_INDEX, FLOAT_SERIALIZER);
-            let response = cushion_value(CUSHION_RESPONSE_INDEX, BOOL_SERIALIZER);
+            let width = cushion_value(CUSHION_WIDTH_INDEX, EntityDataKind::Float)?;
+            let height = cushion_value(CUSHION_HEIGHT_INDEX, EntityDataKind::Float)?;
+            let response = cushion_value(CUSHION_RESPONSE_INDEX, EntityDataKind::Boolean)?;
             e.insert(&here, &(VarInt(entity), width, CUSHION_WIDTH))?;
             e.insert(&here, &(height, CUSHION_HEIGHT))?;
             e.insert(&here, &(response, 1u8, METADATA_END))
@@ -224,8 +221,9 @@ fn is_cushion(body: &[u8]) -> Result<bool, TranslateError> {
         == i32::try_from(newer::CUSHION).map_err(|_| MALFORMED)?)
 }
 
-fn cushion_value(index: u8, serializer: i32) -> (u8, VarInt) {
-    (index, VarInt(serializer))
+fn cushion_value(index: u8, kind: EntityDataKind) -> Result<(u8, VarInt), TranslateError> {
+    let serializer = ENTITY_DATA_776.id(kind).ok_or(TranslateError::Internal)?;
+    Ok((index, VarInt(serializer)))
 }
 
 pub(crate) fn entity_data(
@@ -277,7 +275,7 @@ fn entity_data_value(
 ) -> Result<Option<u64>, TranslateError> {
     let down = stacks.remaps();
     let serializer = e.read::<VarInt>()?.value().0;
-    if serializer == DYE_COLOUR_SERIALIZER {
+    if ENTITY_DATA_777.kind(serializer) == Some(EntityDataKind::DyeColor) {
         e.read::<VarInt>()?;
         return Ok(None);
     }

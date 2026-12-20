@@ -23,58 +23,14 @@ use crate::layout::UUID;
 use crate::layout::When;
 use crate::packet_names::PACKET_NAMES_772;
 use mcrs_minecraft_item_shape::SHAPES_772;
+use mcrs_minecraft_protocol_field::ENTITY_DATA_772;
 
 const VEC3: Layout = Layout::Repeat(3, &F64);
-const FLOAT3: Layout = Layout::Repeat(3, &F32);
 const GLOBAL_POS: Layout = Layout::Record(&[IDENTIFIER, POSITION]);
-
-const ENTITY_DATA_VALUES: [Layout; 35] = [
-    BYTE,
-    Layout::VarInt,
-    Layout::VarLong,
-    F32,
-    STRING,
-    TEXT,
-    Layout::Optional(&TEXT),
-    Layout::Stack,
-    Layout::Bool,
-    FLOAT3,
-    POSITION,
-    Layout::Optional(&POSITION),
-    Layout::VarInt,
-    Layout::Optional(&UUID),
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::Nbt,
-    Layout::Undescribed("the options of a particle"),
-    Layout::Undescribed("a list of particles"),
-    Layout::Repeat(3, &Layout::VarInt),
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::Optional(&GLOBAL_POS),
-    Layout::Holder(&Layout::Record(&[
-        Layout::VarInt,
-        Layout::VarInt,
-        IDENTIFIER,
-        Layout::Optional(&TEXT),
-        Layout::Optional(&TEXT),
-    ])),
-    Layout::VarInt,
-    Layout::VarInt,
-    FLOAT3,
-    Layout::Repeat(4, &F32),
-];
 
 const ENTITY_DATA: Layout = Layout::Terminated {
     end: 0xFF,
-    item: &Layout::Switch(&ENTITY_DATA_VALUES),
+    item: &Layout::EntityData(ENTITY_DATA_772),
 };
 
 const SLOT_DISPLAY: Layout = Layout::Switch(&SLOT_DISPLAYS);

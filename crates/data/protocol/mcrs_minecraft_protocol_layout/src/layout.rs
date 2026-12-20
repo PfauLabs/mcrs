@@ -8,9 +8,9 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt;
 
-use crate::entity_data::EntityDataTable;
-use crate::entity_data::EntityDataValue;
-use crate::entity_data::IdValue;
+use mcrs_minecraft_protocol_field::EntityDataTable;
+use mcrs_minecraft_protocol_field::EntityDataValue;
+use mcrs_minecraft_protocol_field::IdValue;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Layout {
@@ -74,6 +74,13 @@ pub const POSITION: Layout = I64;
 pub const IDENTIFIER: Layout = Layout::String(32767);
 pub const STRING: Layout = Layout::String(32767);
 pub const TEXT: Layout = Layout::Text(TextForm::Component);
+const INLINE_PAINTING_VARIANT: Layout = Layout::Holder(&Layout::Record(&[
+    Layout::VarInt,
+    Layout::VarInt,
+    IDENTIFIER,
+    Layout::Optional(&TEXT),
+    Layout::Optional(&TEXT),
+]));
 pub const JSON_TEXT_LENGTH: u32 = 262_144;
 pub const EMPTY: Layout = Layout::Record(&[]);
 pub const ANGLE: Layout = I8;
@@ -542,7 +549,8 @@ impl<'t, V> Walker<'t, V> {
             EntityDataValue::VarInts(count) => self.repeat(&Layout::VarInt, count, input),
             EntityDataValue::VarLong => self.walk(&Layout::VarLong, input),
             EntityDataValue::String => self.walk(&STRING, input),
-            EntityDataValue::Text => self.walk(&Layout::Nbt, input),
+            EntityDataValue::Text | EntityDataValue::Compound => self.walk(&Layout::Nbt, input),
+            EntityDataValue::InlinePaintingVariant => self.walk(&INLINE_PAINTING_VARIANT, input),
             EntityDataValue::OptionalText => self.walk(&Layout::Optional(&Layout::Nbt), input),
             EntityDataValue::OptionalGlobalPos => self.walk(
                 &Layout::Optional(&Layout::Record(&[IDENTIFIER, POSITION])),

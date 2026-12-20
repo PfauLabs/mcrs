@@ -1,6 +1,5 @@
 #![no_std]
 
-mod entity_data;
 mod layout;
 mod layout_772;
 mod layout_773;
@@ -12,9 +11,6 @@ mod layout_778;
 mod packet_names;
 mod particle;
 
-pub use entity_data::EntityDataTable;
-pub use entity_data::EntityDataValue;
-pub use entity_data::IdValue;
 pub use layout::DirectBits;
 pub use layout::FlagWidth;
 pub use layout::IdKind;
@@ -37,16 +33,11 @@ pub use layout_773::LAYOUTS_773;
 pub use layout_773::LEVEL_PARTICLES_HEAD_773;
 pub use layout_774::LAYOUTS_774;
 pub use layout_774::LEVEL_PARTICLES_HEAD_774;
-pub use layout_774::serializer_774;
-pub use layout_775::ENTITY_DATA_775;
-pub use layout_775::ENTITY_DATA_776;
 pub use layout_775::LAYOUTS_775;
 pub use layout_775::LEVEL_PARTICLES_HEAD_775;
 pub use layout_776::LAYOUTS_776;
 pub use layout_776::LEVEL_PARTICLES_HEAD_776;
-pub use layout_777::ENTITY_DATA_777;
 pub use layout_777::LAYOUTS_777;
-pub use layout_778::ENTITY_DATA_778;
 pub use layout_778::LAYOUTS_778;
 pub use packet_names::PACKET_NAMES_772;
 pub use packet_names::PACKET_NAMES_773;

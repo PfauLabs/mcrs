@@ -6,9 +6,8 @@ use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol_layout::{
-    EntityDataValue, FlagWidth, IdValue, LAYOUTS_778, Layout, Walker,
-};
+use mcrs_minecraft_protocol_field::{EntityDataValue, IdValue};
+use mcrs_minecraft_protocol_layout::{FlagWidth, LAYOUTS_778, Layout, Walker};
 use mcrs_minecraft_protocol_translation_776::State;
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::registry_ids::{v776 as older, v777 as newer};

@@ -1,18 +1,20 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
-use core::ops::RangeInclusive;
 use mcrs_minecraft_protocol_clientbound::head;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
+use mcrs_minecraft_protocol_field::entity_data_index::{
+    COPPER_GOLEM_WEATHERING_773, ITEM_DISPLAY_CONTEXT_773, IndexMove, MANNEQUIN_DESCRIPTION_773,
+    MANNEQUIN_IMMOVABLE_773, MANNEQUIN_MOVES_772, MANNEQUIN_PROFILE_773, MOB_FLAGS,
+    PLAYER_LEFT_SHOULDER_773, PLAYER_MOVES_772, PLAYER_RIGHT_SHOULDER_773,
+};
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_773;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_field::LpVec3;
-use mcrs_minecraft_protocol_layout::{
-    ENTITY_DATA_775, IdValue, LEVEL_PARTICLES_HEAD_773, PARTICLES_773,
-    serializer_774 as newer_serializer,
-};
+use mcrs_minecraft_protocol_field::{ENTITY_DATA_772, ENTITY_DATA_773, EntityDataKind, IdValue};
+use mcrs_minecraft_protocol_layout::{LEVEL_PARTICLES_HEAD_773, PARTICLES_773};
 use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
@@ -31,26 +33,8 @@ use mcrs_minecraft_protocol_translation_core::registry_ids::v773::entity_type as
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773::particle_type as newer_particle;
 
 const ANGLES: usize = 3;
-const FIRST_CHANGED_INDEX: u8 = 15;
-const GOLEM_FIRST_REMOVED: u8 = 16;
-const DISPLAY_CONTEXT: u8 = 24;
 const ON_SHELF: u8 = 9;
 const FIXED: u8 = 8;
-const PROFILE_INDEX: u8 = 17;
-const IMMOVABLE: u8 = 18;
-const DESCRIPTION: u8 = 19;
-const LEFT_SHOULDER: u8 = 19;
-const RIGHT_SHOULDER: u8 = 20;
-const BYTE: i32 = 0;
-const COMPOUND: i32 = 16;
-const OPTIONAL_UNSIGNED_INT: i32 = 19;
-const RESOLVABLE_PROFILE: i32 = 36;
-const KEPT_SERIALIZERS: RangeInclusive<i32> = 0..=15;
-const SHIFTED_SERIALIZERS: RangeInclusive<i32> = 16..=31;
-const VECTOR: i32 = 34;
-const QUATERNION: i32 = 35;
-const FIRST_SHIFTED_BY_773: i32 = 28;
-const NEWER_SERIALIZERS: RangeInclusive<i32> = 0..=42;
 const PARROT: &str = "minecraft:parrot";
 const ID: &str = "id";
 const VARIANT: &str = "Variant";
@@ -147,48 +131,19 @@ pub(crate) fn add_entity(
     })
 }
 
-fn player_index(index: u8) -> u8 {
-    match index {
-        15 => 18,
-        16 => 17,
-        17 => 15,
-        18 => 16,
-        index => index,
+fn written_serializer(kind: EntityDataKind) -> Option<i32> {
+    match kind {
+        EntityDataKind::PaintingVariant => {
+            ENTITY_DATA_772.id(EntityDataKind::InlinePaintingVariant)
+        }
+        kind => ENTITY_DATA_772.id(kind),
     }
-}
-
-fn npc_index(index: u8) -> u8 {
-    match index {
-        15 => 18,
-        16 => 17,
-        index => index,
-    }
-}
-
-fn written_serializer(serializer: i32) -> Option<i32> {
-    match serializer {
-        serializer if KEPT_SERIALIZERS.contains(&serializer) => Some(serializer),
-        serializer if SHIFTED_SERIALIZERS.contains(&serializer) => serializer.checked_add(1),
-        VECTOR | QUATERNION => serializer.checked_sub(1),
-        _ => None,
-    }
-}
-
-fn source_serializer(serializer: i32) -> Option<i32> {
-    let newer = if serializer < FIRST_SHIFTED_BY_773 {
-        serializer
-    } else {
-        serializer.checked_add(1)?
-    };
-    NEWER_SERIALIZERS
-        .clone()
-        .find(|id| newer_serializer(*id) == Some(newer))
 }
 
 fn removed(kind: Option<u32>, index: u8) -> bool {
     match kind {
-        Some(newer::MANNEQUIN) => index >= PROFILE_INDEX,
-        Some(newer::COPPER_GOLEM) => index >= GOLEM_FIRST_REMOVED,
+        Some(newer::MANNEQUIN) => index >= MANNEQUIN_PROFILE_773,
+        Some(newer::COPPER_GOLEM) => index >= COPPER_GOLEM_WEATHERING_773,
         _ => false,
     }
 }
@@ -243,7 +198,7 @@ pub(crate) fn entity_data(
                 if index == METADATA_END {
                     return Ok(None);
                 }
-                if kind.is_none() && index >= FIRST_CHANGED_INDEX {
+                if kind.is_none() && index >= MOB_FLAGS {
                     untyped_high = true;
                     return Ok(None);
                 }
@@ -251,26 +206,31 @@ pub(crate) fn entity_data(
                 seen = seen.saturating_add(1);
                 let serializer_field = e.read::<VarInt>()?;
                 let source = serializer_field.value().0;
-                let newer_id = source_serializer(source).ok_or(MALFORMED)?;
-                let Some(written) = written_serializer(source).filter(|_| !removed(kind, index))
+                let source_kind = ENTITY_DATA_773.kind(source).ok_or(MALFORMED)?;
+                let Some(written) =
+                    written_serializer(source_kind).filter(|_| !removed(kind, index))
                 else {
-                    lost = lost.saturating_add(removed_loss(kind, index, source, e, &mut data)?);
-                    mapped_value(&mut stacks, e, newer_id)?;
+                    lost =
+                        lost.saturating_add(removed_loss(kind, index, source_kind, e, &mut data)?);
+                    mapped_value(&mut stacks, e, source)?;
                     return Ok(Some(Entry::Removed));
                 };
                 let written_index = match kind {
-                    Some(newer::PLAYER) => player_index(index),
-                    Some(newer::MANNEQUIN) => npc_index(index),
+                    Some(newer::PLAYER) => IndexMove::apply(&PLAYER_MOVES_772, index),
+                    Some(newer::MANNEQUIN) => IndexMove::apply(&MANNEQUIN_MOVES_772, index),
                     _ => index,
                 };
                 if written_index != index {
                     e.replace(&index_field, &written_index)?;
                 }
                 if kind == Some(newer::PLAYER)
-                    && matches!(index, LEFT_SHOULDER | RIGHT_SHOULDER)
-                    && source == OPTIONAL_UNSIGNED_INT
+                    && matches!(index, PLAYER_LEFT_SHOULDER_773 | PLAYER_RIGHT_SHOULDER_773)
+                    && source_kind == EntityDataKind::OptionalUnsignedInt
                 {
-                    e.replace(&serializer_field, &VarInt(COMPOUND))?;
+                    let compound = ENTITY_DATA_772
+                        .id(EntityDataKind::Compound)
+                        .ok_or(TranslateError::Internal)?;
+                    e.replace(&serializer_field, &VarInt(compound))?;
                     let value = e.read::<VarInt>()?;
                     let compound = parrot(value.value().0)?;
                     e.replace(&value, &compound)?;
@@ -279,7 +239,10 @@ pub(crate) fn entity_data(
                 if written != source {
                     e.replace(&serializer_field, &VarInt(written))?;
                 }
-                if kind == Some(newer::ITEM_DISPLAY) && index == DISPLAY_CONTEXT && source == BYTE {
+                if kind == Some(newer::ITEM_DISPLAY)
+                    && index == ITEM_DISPLAY_CONTEXT_773
+                    && source_kind == EntityDataKind::Byte
+                {
                     let context = e.read::<u8>()?;
                     if *context.value() == ON_SHELF {
                         e.replace(&context, &FIXED)?;
@@ -287,7 +250,7 @@ pub(crate) fn entity_data(
                     }
                     return Ok(Some(Entry::Kept));
                 }
-                lost = lost.saturating_add(mapped_value(&mut stacks, e, newer_id)?);
+                lost = lost.saturating_add(mapped_value(&mut stacks, e, source)?);
                 Ok(Some(Entry::Kept))
             })?;
             match *entry.value() {
@@ -315,23 +278,24 @@ pub(crate) fn entity_data(
 fn removed_loss(
     kind: Option<u32>,
     index: u8,
-    source: i32,
+    source: EntityDataKind,
     e: &Editor<'_, '_>,
     data: &mut NpcData,
 ) -> Result<u64, TranslateError> {
+    let profile = source == EntityDataKind::ResolvableProfile;
     if kind != Some(newer::MANNEQUIN) {
-        return Ok(u64::from(source == RESOLVABLE_PROFILE));
+        return Ok(u64::from(profile));
     }
     let first = e.rest().first().copied();
     match index {
-        PROFILE_INDEX if source == RESOLVABLE_PROFILE => {
+        MANNEQUIN_PROFILE_773 if profile => {
             let mut probe = e.rest();
             let read = profile::read_773(&mut probe)?;
             data.properties = Some(read.properties.to_vec());
             Ok(0)
         }
-        IMMOVABLE => Ok(u64::from(first == Some(TRUE))),
-        DESCRIPTION => Ok(u64::from(first.is_some_and(|byte| byte != ABSENT))),
+        MANNEQUIN_IMMOVABLE_773 => Ok(u64::from(first == Some(TRUE))),
+        MANNEQUIN_DESCRIPTION_773 => Ok(u64::from(first.is_some_and(|byte| byte != ABSENT))),
         _ => Ok(0),
     }
 }
@@ -357,7 +321,7 @@ fn mapped_value(
     let down = stacks.remaps();
     entity_value(
         e,
-        &ENTITY_DATA_775,
+        &ENTITY_DATA_773,
         serializer,
         &HOVERS,
         |e, value| match value {

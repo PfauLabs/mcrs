@@ -2,7 +2,7 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol_clientbound::head;
-use mcrs_minecraft_protocol_layout::{EntityDataTable, EntityDataValue, IdValue};
+use mcrs_minecraft_protocol_field::{EntityDataTable, EntityDataValue, IdValue};
 
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, Edits, HopContext, MALFORMED, Records, Registry, Remap, Remaps, Schema,
@@ -91,6 +91,8 @@ pub fn entity_value<'a>(
             return hovers.text(e, &text);
         }
         EntityDataValue::OptionalText => return hovers.optional_text(e),
+        EntityDataValue::Compound => e.read::<WireNbt>().map(drop),
+        EntityDataValue::InlinePaintingVariant => Err(TranslateError::Unsupported),
         EntityDataValue::Particles => {
             let count = e.read::<VarInt>()?.value().0;
             (0..count).try_for_each(|_| ids(e, IdValue::Particle))

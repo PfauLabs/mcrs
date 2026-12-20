@@ -12,7 +12,9 @@ use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v778 as registry;
 
-use mcrs_minecraft_protocol_layout::{ENTITY_DATA_778, IdValue, PARTICLES_778};
+use mcrs_minecraft_protocol_field::entity_data_index::ZOMBIE_FROSTBITE_CONVERSION_777;
+use mcrs_minecraft_protocol_field::{ENTITY_DATA_778, IdValue};
+use mcrs_minecraft_protocol_layout::PARTICLES_778;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v778::play_clientbound as source;
@@ -38,7 +40,6 @@ const ZOMBIE_FAMILY: [u32; 5] = [
     registry::entity_type::ZOMBIE_VILLAGER,
 ];
 
-const FROSTBITE_CONVERSION_INDEX: u8 = 19;
 const KNOCKBACK_CENTER: [f64; 3] = [0.0, 10_000_000.0, 0.0];
 const AIR_STATE: u32 = 0;
 
@@ -439,8 +440,8 @@ pub(crate) fn entity_data(
                 break;
             }
             seen = seen.saturating_add(1);
-            untyped_index |= kind.is_none() && index >= FROSTBITE_CONVERSION_INDEX;
-            if zombie && index == FROSTBITE_CONVERSION_INDEX {
+            untyped_index |= kind.is_none() && index >= ZOMBIE_FROSTBITE_CONVERSION_777;
+            if zombie && index == ZOMBIE_FROSTBITE_CONVERSION_777 {
                 let mut probe = e.rest().get(1..).unwrap_or_default();
                 VarInt::decode(&mut probe)?.0;
                 if probe.first().is_some_and(|value| *value != 0) {
@@ -457,7 +458,7 @@ pub(crate) fn entity_data(
             }
             kept = kept.saturating_add(1);
             let read = e.bytes(1)?;
-            if zombie && index > FROSTBITE_CONVERSION_INDEX {
+            if zombie && index > ZOMBIE_FROSTBITE_CONVERSION_777 {
                 e.replace(&read, &(index - 1))?;
             }
             let lost = data_value(&mut stacks, e)?;

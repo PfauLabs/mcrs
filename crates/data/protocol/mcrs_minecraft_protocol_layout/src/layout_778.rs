@@ -1,8 +1,6 @@
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_protocol_field::ENTITY_DATA_778;
 
-use crate::entity_data::EntityDataTable;
-use crate::entity_data::EntityDataValue;
-use crate::entity_data::IdValue;
 use crate::layout::ANGLE;
 use crate::layout::BYTE;
 use crate::layout::DirectBits;
@@ -808,50 +806,3 @@ pub static LAYOUTS_778: Layouts = Layouts {
         },
     ],
 };
-
-pub const ENTITY_DATA_778: EntityDataTable = EntityDataTable::new(&[
-    EntityDataValue::Fixed(1),
-    EntityDataValue::VarInt,
-    EntityDataValue::VarLong,
-    EntityDataValue::Fixed(4),
-    EntityDataValue::String,
-    EntityDataValue::Text,
-    EntityDataValue::OptionalText,
-    EntityDataValue::Id(IdValue::Stack),
-    EntityDataValue::Bool,
-    EntityDataValue::Fixed(12),
-    EntityDataValue::Fixed(8),
-    EntityDataValue::OptionalFixed(8),
-    EntityDataValue::VarInt,
-    EntityDataValue::OptionalFixed(16),
-    EntityDataValue::Id(IdValue::BlockState),
-    EntityDataValue::Id(IdValue::OptionalBlockState),
-    EntityDataValue::Id(IdValue::Particle),
-    EntityDataValue::Particles,
-    EntityDataValue::VarInts(3),
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::OptionalGlobalPos,
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-    EntityDataValue::Fixed(12),
-    EntityDataValue::Fixed(16),
-    EntityDataValue::Id(IdValue::Profile),
-    EntityDataValue::VarInt,
-    EntityDataValue::VarInt,
-]);

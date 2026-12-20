@@ -3,7 +3,10 @@ use mcrs_minecraft_item_shape::SHAPES_776;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
-use mcrs_minecraft_protocol_layout::{ENTITY_DATA_776, IdValue};
+use mcrs_minecraft_protocol_field::entity_data_index::{
+    CUBE_REMOVED_776, CUBE_SIZE_775, CUBE_SIZE_776,
+};
+use mcrs_minecraft_protocol_field::{ENTITY_DATA_776, IdValue};
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
@@ -16,9 +19,6 @@ use mcrs_minecraft_protocol_translation_core::registry_ids::v776::data_component
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776::entity_type as newer;
 
 const CUBE_MOBS: [u32; 3] = [newer::SLIME, newer::MAGMA_CUBE, newer::SULFUR_CUBE];
-const CUBE_REMOVED: [u8; 4] = [16, 17, 19, 20];
-const CUBE_SIZE: u8 = 18;
-const SIZE: u8 = 16;
 const TNT_MINECART_FUSE: u8 = 70;
 const MINECART_FUSE: u8 = 10;
 
@@ -52,13 +52,13 @@ pub(crate) fn entity_data(
                     if index == METADATA_END {
                         return Ok(None);
                     }
-                    if kind.is_none() && index >= SIZE {
+                    if kind.is_none() && index >= CUBE_SIZE_775 {
                         untyped_high = true;
                         return Ok(None);
                     }
                     seen = seen.saturating_add(1);
-                    if cube && index == CUBE_SIZE {
-                        e.replace(&index_field, &SIZE)?;
+                    if cube && index == CUBE_SIZE_776 {
+                        e.replace(&index_field, &CUBE_SIZE_775)?;
                     }
                     let serializer = e.read::<VarInt>()?.value().0;
                     let lost =
@@ -85,7 +85,7 @@ pub(crate) fn entity_data(
             let Some(index) = *entry.value() else {
                 return Ok(());
             };
-            if cube && CUBE_REMOVED.contains(&index) {
+            if cube && CUBE_REMOVED_776.contains(&index) {
                 e.remove(&entry)?;
             } else {
                 kept = kept.saturating_add(1);

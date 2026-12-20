@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_protocol_layout"
-description = "The byte layout of each packet of a protocol schema of Minecraft: Java Edition as constant tables, a walker that checks a packet body against its layout, and the wire facts of each protocol version that a translation walk reads: particle options, entity data serializers, command argument properties and head sizes"
+description = "The byte layout of each packet of a protocol schema of Minecraft: Java Edition as constant tables, a walker that checks a packet body against its layout, and the wire facts of each protocol version that a translation walk reads: particle options, command argument properties and head sizes"
 version.workspace = true
 edition.workspace = true
 
@@ -14,6 +14,7 @@ workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_protocol_translation_776.workspace = true

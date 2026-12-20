@@ -2,9 +2,11 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_774;
 use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
-use mcrs_minecraft_protocol_layout::{
-    ENTITY_DATA_775, IdValue, PARTICLES_774, serializer_774 as newer_serializer,
+use mcrs_minecraft_protocol_field::entity_data_index::{
+    BABY, BEE_ANGER_END_774, WOLF_ANGER_END_774,
 };
+use mcrs_minecraft_protocol_field::{ENTITY_DATA_773, ENTITY_DATA_774, EntityDataKind, IdValue};
+use mcrs_minecraft_protocol_layout::PARTICLES_774;
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
@@ -20,15 +22,7 @@ use mcrs_minecraft_protocol_translation_core::registry_ids::v773::entity_type as
 use mcrs_minecraft_protocol_translation_core::registry_ids::v774::data_component_type::PROFILE;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v774::entity_type as newer;
 
-const MOB_INDICES: u8 = 16;
 const KINETIC_HIT: u8 = 2;
-const INT: i32 = 1;
-const LONG: i32 = 2;
-const NO_FORM: i32 = 28;
-const SHIFTED: core::ops::RangeInclusive<i32> = 29..=37;
-const HUMANOID_ARM: i32 = 38;
-const BYTE: i32 = 0;
-const NEWER_SERIALIZERS: core::ops::RangeInclusive<i32> = 0..=42;
 
 struct AngerIndex {
     kind: u32,
@@ -38,11 +32,11 @@ struct AngerIndex {
 const ANGER: [AngerIndex; 2] = [
     AngerIndex {
         kind: newer::BEE,
-        index: 18,
+        index: BEE_ANGER_END_774,
     },
     AngerIndex {
         kind: newer::WOLF,
-        index: 21,
+        index: WOLF_ANGER_END_774,
     },
 ];
 
@@ -107,11 +101,14 @@ pub(crate) fn set_time(
         }
         written = out.edit(&mut session.edits, target::SET_ENTITY_DATA, &[], |e| {
             let here = e.here();
+            let int = ENTITY_DATA_773
+                .id(EntityDataKind::VarInt)
+                .ok_or(TranslateError::Internal)?;
             e.insert(
                 &here,
                 &(
                     (VarInt(anger.entity), anger.index),
-                    (VarInt(INT), VarInt(0), METADATA_END),
+                    (VarInt(int), VarInt(0), METADATA_END),
                 ),
             )
         });
@@ -130,7 +127,7 @@ enum Entry {
 
 fn kept_index(kind: Option<u32>, index: u8) -> bool {
     match kind {
-        Some(kind) if SQUID_SUBSTITUTES.contains(&kind) => index <= MOB_INDICES,
+        Some(kind) if SQUID_SUBSTITUTES.contains(&kind) => index <= BABY,
         _ => true,
     }
 }
@@ -143,18 +140,10 @@ fn anger_index(kind: Option<u32>, index: u8) -> bool {
     })
 }
 
-fn source_serializer(serializer: i32) -> Option<i32> {
-    NEWER_SERIALIZERS
-        .clone()
-        .find(|newer| newer_serializer(*newer) == Some(serializer))
-}
-
 fn written_serializer(serializer: i32) -> Option<i32> {
-    match serializer {
-        NO_FORM => None,
-        HUMANOID_ARM => Some(BYTE),
-        serializer if SHIFTED.contains(&serializer) => Some(serializer.saturating_sub(1)),
-        serializer => Some(serializer),
+    match ENTITY_DATA_774.kind(serializer)? {
+        EntityDataKind::HumanoidArm => ENTITY_DATA_773.id(EntityDataKind::Byte),
+        kind => ENTITY_DATA_773.id(kind),
     }
 }
 
@@ -201,21 +190,25 @@ pub(crate) fn entity_data(
                 if index == METADATA_END {
                     return Ok(None);
                 }
-                if kind.is_none() && index >= MOB_INDICES {
+                if kind.is_none() && index >= BABY {
                     untyped_high = true;
                     return Ok(None);
                 }
                 seen = seen.saturating_add(1);
                 let serializer_field = e.read::<VarInt>()?;
                 let source = serializer_field.value().0;
+                let source_kind = ENTITY_DATA_774.kind(source).ok_or(MALFORMED)?;
                 let written = written_serializer(source);
                 if let Some(written) = written
                     && written != source
                 {
                     e.replace(&serializer_field, &VarInt(written))?;
                 }
-                if anger_index(kind, index) && source == LONG {
-                    e.replace(&serializer_field, &VarInt(INT))?;
+                if anger_index(kind, index) && source_kind == EntityDataKind::VarLong {
+                    let int = ENTITY_DATA_773
+                        .id(EntityDataKind::VarInt)
+                        .ok_or(TranslateError::Internal)?;
+                    e.replace(&serializer_field, &VarInt(int))?;
                     let end = e.read::<VarLong>()?;
                     let left = remaining(end.value().0, game_time);
                     e.replace(&end, &VarInt(left))?;
@@ -229,14 +222,13 @@ pub(crate) fn entity_data(
                     );
                     return Ok(Some(Entry::Kept));
                 }
-                if source == HUMANOID_ARM {
+                if source_kind == EntityDataKind::HumanoidArm {
                     let arm = e.read::<VarInt>()?;
                     let arm_id = u8::try_from(arm.value().0).map_err(|_| MALFORMED)?;
                     e.replace(&arm, &arm_id)?;
                     return Ok(Some(Entry::Kept));
                 }
-                let newer_id = source_serializer(source).ok_or(MALFORMED)?;
-                let value_lost = mapped_value(&mut stacks, e, newer_id)?;
+                let value_lost = mapped_value(&mut stacks, e, source)?;
                 lost = lost.saturating_add(value_lost);
                 if !kept_index(kind, index) {
                     return Ok(Some(Entry::Removed));
@@ -280,7 +272,7 @@ fn mapped_value(
     let down = stacks.remaps();
     entity_value(
         e,
-        &ENTITY_DATA_775,
+        &ENTITY_DATA_774,
         serializer,
         &HOVERS,
         |e, value| match value {

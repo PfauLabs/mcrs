@@ -3,7 +3,9 @@ use mcrs_minecraft_item_shape::SHAPES_775;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
-use mcrs_minecraft_protocol_layout::{ENTITY_DATA_775, IdValue, PARTICLES_775, serializer_774};
+use mcrs_minecraft_protocol_field::entity_data_index::AGE_LOCKED;
+use mcrs_minecraft_protocol_field::{ENTITY_DATA_774, ENTITY_DATA_775, IdValue};
+use mcrs_minecraft_protocol_layout::PARTICLES_775;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
@@ -14,8 +16,6 @@ use crate::stack;
 use crate::state::State;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775::data_component_type::PROFILE;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775::entity_type as newer;
-
-const AGE_LOCKED: u8 = 17;
 
 const AGEABLE: [u32; 39] = [
     newer::ARMADILLO,
@@ -95,8 +95,6 @@ const REMOVED_INDICES: [RemovedIndex; 7] = [
     },
 ];
 
-const SOURCE_ONLY_SERIALIZERS: [i32; 4] = [22, 24, 29, 31];
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Index {
     Kept(u8),
@@ -162,7 +160,7 @@ pub(crate) fn entity_data(
                 }
                 let serializer_field = e.read::<VarInt>()?;
                 let source = serializer_field.value().0;
-                let written = serializer_774(source);
+                let written = ENTITY_DATA_775.convert(source, &ENTITY_DATA_774);
                 if let Some(written) = written
                     && written != source
                 {
@@ -193,8 +191,7 @@ pub(crate) fn entity_data(
                         },
                     )?;
                 lost = lost.saturating_add(value_lost);
-                let unknown = written.is_none() || SOURCE_ONLY_SERIALIZERS.contains(&source);
-                if unknown && mapped != Index::Removed {
+                if written.is_none() && mapped != Index::Removed {
                     lost = lost.saturating_add(1);
                     return Ok(Some(Index::Removed));
                 }
