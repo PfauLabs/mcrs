@@ -174,7 +174,6 @@ fn registry_ids(schemas: &[Schema]) -> Result<String> {
 const COMMAND_TREE_CRATE: &str = "crates/data/protocol/mcrs_minecraft_command_tree";
 const PARTICLE_TYPE: &str = "minecraft:particle_type";
 const COMMAND_ARGUMENT_TYPE: &str = "minecraft:command_argument_type";
-const FIRST_PARTICLE_TABLE: i32 = 772;
 const COMMAND_ARGUMENT_TABLE: i32 = 777;
 const PARTICLE_CRATE: &str = "crates/data/variant/mcrs_minecraft_particle";
 
@@ -182,7 +181,8 @@ const PARTICLE_CRATE: &str = "crates/data/variant/mcrs_minecraft_particle";
 struct ParticleRow {
     name: String,
     form: String,
-    since: i32,
+    #[serde(default)]
+    since: Option<i32>,
 }
 
 struct ArgumentRow {
@@ -218,10 +218,13 @@ fn particle_tables(schemas: &[Schema], forms: &[ParticleRow]) -> Result<String> 
     let mut previous: Option<(i32, String)> = None;
     for schema in schemas
         .iter()
-        .filter(|schema| schema.protocol >= FIRST_PARTICLE_TABLE)
+        .filter(|schema| schema.domains.contains_key(PARTICLE_TYPE))
     {
         let mut rows = Vec::new();
-        for row in forms.iter().filter(|row| row.since <= schema.protocol) {
+        for row in forms
+            .iter()
+            .filter(|row| row.since.is_none_or(|since| since <= schema.protocol))
+        {
             rows.push((
                 registry_id(schema, PARTICLE_TYPE, &row.name)?,
                 row.form.as_str(),
