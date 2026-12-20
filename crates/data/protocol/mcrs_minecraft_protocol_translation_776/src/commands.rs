@@ -1,26 +1,17 @@
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v777::command_argument_type::{
+    CONTEXT_FLOAT_PROVIDER, CONTEXT_INT_PROVIDER, FEATURE, ITEM_SLOTS, RESOURCE, RESOURCE_KEY,
+    RESOURCE_LOCATION, RESOURCE_OR_TAG, RESOURCE_OR_TAG_KEY, RESOURCE_SELECTOR, SLOT_SOURCE,
+    STRING, SWING_ANIMATION,
+};
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, Part, Records, RegistryHold, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{
-    NodeChecks, argument_properties, command_nodes, suggestion_name,
+    NodeChecks, argument_id, argument_properties, command_nodes, suggestion_name,
 };
-
-const STRING: i32 = 5;
-const ITEM_SLOTS: i32 = 35;
-const RESOURCE_LOCATION: i32 = 36;
-const RESOURCE_OR_TAG: i32 = 44;
-const RESOURCE_OR_TAG_KEY: i32 = 45;
-const RESOURCE: i32 = 46;
-const RESOURCE_KEY: i32 = 47;
-const RESOURCE_SELECTOR: i32 = 48;
-const CONTEXT_FLOAT_PROVIDER: i32 = 55;
-const CONTEXT_INT_PROVIDER: i32 = 56;
-const SLOT_SOURCE: i32 = 57;
-const FEATURE: i32 = 59;
-const SWING_ANIMATION: i32 = 60;
 
 const CONFIGURED_FEATURE: &str = "minecraft:worldgen/configured_feature";
 
@@ -79,22 +70,19 @@ fn parser(
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     let field = e.read::<VarInt>()?;
-    let id = field.value().0;
+    let id = u32::try_from(field.value().0).map_err(|_| MALFORMED)?;
     match id {
         CONTEXT_FLOAT_PROVIDER | CONTEXT_INT_PROVIDER => {
-            e.replace(&field, &VarInt(RESOURCE_LOCATION))
+            e.replace(&field, &argument_id(RESOURCE_LOCATION)?)
         }
-        SLOT_SOURCE => e.replace(&field, &VarInt(ITEM_SLOTS)),
+        SLOT_SOURCE => e.replace(&field, &argument_id(ITEM_SLOTS)?),
         FEATURE => e.replace(
             &field,
-            &(VarInt(RESOURCE_KEY), CONFIGURED_FEATURE.as_bytes()),
+            &(argument_id(RESOURCE_KEY)?, CONFIGURED_FEATURE.as_bytes()),
         ),
-        SWING_ANIMATION => e.replace(&field, &(VarInt(STRING), VarInt(0))),
+        SWING_ANIMATION => e.replace(&field, &(argument_id(STRING)?, VarInt(0))),
         _ => {
-            let mapped = hop
-                .down
-                .command_argument_type
-                .wire(u32::try_from(id).map_err(|_| MALFORMED)?)?;
+            let mapped = hop.down.command_argument_type.wire(id)?;
             properties(hop, session, &field, mapped, e)
         }
     }
@@ -107,14 +95,14 @@ fn properties<'a>(
     mapped: i32,
     e: &mut Editor<'a, '_>,
 ) -> Result<(), TranslateError> {
-    let id = field.value().0;
+    let id = u32::try_from(field.value().0).map_err(|_| MALFORMED)?;
     match id {
         RESOURCE_OR_TAG | RESOURCE_OR_TAG_KEY | RESOURCE | RESOURCE_KEY | RESOURCE_SELECTOR => {
             let registry = e.read::<&[u8]>()?;
             let name = core::str::from_utf8(registry.value()).map_err(|_| MALFORMED)?;
             if WITHOUT_COUNTERPART.contains(&name) {
                 e.remove(&registry)?;
-                return e.replace(field, &VarInt(RESOURCE_LOCATION));
+                return e.replace(field, &argument_id(RESOURCE_LOCATION)?);
             }
             let renamed = RENAMED
                 .iter()
@@ -124,7 +112,7 @@ fn properties<'a>(
             let key_form = match (hold, id) {
                 (RegistryHold::Absent, _) | (RegistryHold::InVersion, RESOURCE_SELECTOR) => {
                     e.remove(&registry)?;
-                    return e.replace(field, &VarInt(RESOURCE_LOCATION));
+                    return e.replace(field, &argument_id(RESOURCE_LOCATION)?);
                 }
                 (RegistryHold::InVersion, RESOURCE) => RESOURCE_KEY,
                 (RegistryHold::InVersion, RESOURCE_OR_TAG) => RESOURCE_OR_TAG_KEY,
@@ -133,11 +121,9 @@ fn properties<'a>(
             let target = if key_form == id {
                 mapped
             } else {
-                hop.down
-                    .command_argument_type
-                    .wire(u32::try_from(key_form).map_err(|_| MALFORMED)?)?
+                hop.down.command_argument_type.wire(key_form)?
             };
-            if target != id {
+            if target != field.value().0 {
                 e.replace(field, &VarInt(target))?;
             }
             if renamed != name {
@@ -146,7 +132,7 @@ fn properties<'a>(
             Ok(())
         }
         _ => {
-            if mapped != id {
+            if mapped != field.value().0 {
                 e.replace(field, &VarInt(mapped))?;
             }
             argument_properties(e, id)

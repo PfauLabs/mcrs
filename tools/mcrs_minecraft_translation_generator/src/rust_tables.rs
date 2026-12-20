@@ -205,10 +205,11 @@ fn registry_ids(schemas: &[Schema]) -> Result<String> {
 const NAME_TABLE: &str = "mcrs_minecraft_item_shape::NameTable";
 
 const LAYOUT_CRATE: &str = "crates/data/protocol/mcrs_minecraft_protocol_layout";
+const COMMAND_TREE_CRATE: &str = "crates/data/protocol/mcrs_minecraft_command_tree";
 const PARTICLE_TYPE: &str = "minecraft:particle_type";
 const COMMAND_ARGUMENT_TYPE: &str = "minecraft:command_argument_type";
 const FIRST_PARTICLE_TABLE: i32 = 773;
-const COMMAND_ARGUMENT_TABLE: i32 = 778;
+const COMMAND_ARGUMENT_TABLE: i32 = 777;
 
 struct ParticleRow {
     name: &'static str,
@@ -260,26 +261,15 @@ const fn argument(name: &'static str, form: &'static str) -> ArgumentRow {
     ArgumentRow { name, form }
 }
 
-const COMMAND_ARGUMENT_FORMS: [ArgumentRow; 19] = [
-    argument("minecraft:context_float_provider", "VarInt"),
-    argument("minecraft:context_int_provider", "VarInt"),
-    argument("minecraft:double", "Range(8)"),
+const COMMAND_ARGUMENT_FORMS: [ArgumentRow; 8] = [
+    argument("brigadier:double", "Range(8)"),
     argument("minecraft:entity", "Flags"),
-    argument("minecraft:float", "Range(4)"),
-    argument("minecraft:integer", "Range(4)"),
-    argument("minecraft:long", "Range(8)"),
-    argument("minecraft:loot_modifier", "VarInt"),
-    argument("minecraft:loot_predicate", "VarInt"),
-    argument("minecraft:loot_table", "VarInt"),
-    argument("minecraft:pattern", "Pattern"),
-    argument("minecraft:resource", "Registry"),
-    argument("minecraft:resource_or_tag", "Registry"),
-    argument("minecraft:resource_selector", "Registry"),
+    argument("brigadier:float", "Range(4)"),
+    argument("brigadier:integer", "Range(4)"),
+    argument("brigadier:long", "Range(8)"),
     argument("minecraft:score_holder", "Bool"),
-    argument("minecraft:slot_source", "VarInt"),
-    argument("minecraft:time", "Range(4)"),
-    argument("minecraft:vec2", "Bool"),
-    argument("minecraft:vec3", "Bool"),
+    argument("brigadier:string", "VarInt"),
+    argument("minecraft:time", "Fixed(4)"),
 ];
 
 fn registry_id(schema: &Schema, registry: &str, key: &str) -> Result<usize> {
@@ -925,7 +915,7 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
             bytes: rustfmt(&packet_names(&schemas)?)?,
         },
         Output {
-            path: format!("{LAYOUT_CRATE}/generated/command_arguments.rs"),
+            path: format!("{COMMAND_TREE_CRATE}/generated/command_arguments.rs"),
             bytes: rustfmt(&command_arguments(&schemas)?)?,
         },
         Output {

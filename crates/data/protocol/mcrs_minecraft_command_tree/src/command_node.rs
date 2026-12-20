@@ -21,11 +21,14 @@ pub struct ArgumentParser<'a> {
     pub properties: ParserProperties<'a>,
 }
 
-const KIND_MASK: u8 = 0x03;
-const EXECUTABLE: u8 = 0x04;
-const REDIRECT: u8 = 0x08;
-const SUGGESTIONS: u8 = 0x10;
-const RESTRICTED: u8 = 0x20;
+pub const KIND_MASK: u8 = 0x03;
+pub const EXECUTABLE: u8 = 0x04;
+pub const REDIRECT: u8 = 0x08;
+pub const SUGGESTIONS: u8 = 0x10;
+pub const RESTRICTED: u8 = 0x20;
+pub const DEFINED_FLAGS: u8 = KIND_MASK | EXECUTABLE | REDIRECT | SUGGESTIONS | RESTRICTED;
+pub const KIND_LITERAL: u8 = 1;
+pub const KIND_ARGUMENT: u8 = 2;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CommandNode<'a> {
@@ -40,8 +43,8 @@ impl Encode for CommandNode<'_> {
     fn encode(&self, mut w: impl Write) -> Result<()> {
         let (kind, suggestions) = match &self.kind {
             CommandNodeKind::Root => (0, false),
-            CommandNodeKind::Literal(_) => (1, false),
-            CommandNodeKind::Argument { suggestions, .. } => (2, suggestions.is_some()),
+            CommandNodeKind::Literal(_) => (KIND_LITERAL, false),
+            CommandNodeKind::Argument { suggestions, .. } => (KIND_ARGUMENT, suggestions.is_some()),
         };
         let flags = kind
             | if self.executable { EXECUTABLE } else { 0 }
@@ -82,8 +85,8 @@ impl<'a> Decode<'a> for CommandNode<'a> {
             .transpose()?;
         let kind = match flags & KIND_MASK {
             0 => CommandNodeKind::Root,
-            1 => CommandNodeKind::Literal(Cow::decode(r)?),
-            2 => {
+            KIND_LITERAL => CommandNodeKind::Literal(Cow::decode(r)?),
+            KIND_ARGUMENT => {
                 let name = Cow::decode(r)?;
                 let id = VarInt::decode(r)?;
                 let properties = decode_properties(id, r)?;

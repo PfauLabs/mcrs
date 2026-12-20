@@ -1,8 +1,8 @@
 use alloc::string::ToString;
 
+use mcrs_minecraft_command_tree::ArgumentForm;
 use mcrs_minecraft_keys::command_suggestion_type as suggestion;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_layout::COMMAND_ARGUMENTS_778;
 use mcrs_minecraft_protocol_translation_core::ids::v777;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, Records, RegistryHold, SessionState, TranslateError,
@@ -59,7 +59,11 @@ fn parser(
 ) -> Result<(), TranslateError> {
     let whole = e.span(|e| {
         let field = e.read::<VarInt>()?;
-        let value = argument_value(e, &COMMAND_ARGUMENTS_778, field.value().0)?;
+        let form = u32::try_from(field.value().0)
+            .ok()
+            .and_then(ArgumentForm::native)
+            .ok_or(MALFORMED)?;
+        let value = argument_value(e, form)?;
         Ok((field, value))
     })?;
     let (field, value) = *whole.value();

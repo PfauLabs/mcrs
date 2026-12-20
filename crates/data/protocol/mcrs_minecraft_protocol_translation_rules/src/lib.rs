@@ -39,6 +39,7 @@ pub use chunk::map_sections_with;
 pub use chunk::{map_block_states, map_block_states_direct};
 pub use command_tree::ArgumentValue;
 pub use command_tree::NodeChecks;
+pub use command_tree::argument_id;
 pub use command_tree::argument_properties;
 pub use command_tree::argument_value;
 pub use command_tree::command_nodes;

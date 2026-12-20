@@ -1,3 +1,4 @@
+use crate::argument_form::ArgumentForm;
 use crate::number_range::NumberRange;
 use mcrs_minecraft_keys::command_argument_type as parser;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -64,6 +65,7 @@ pub(crate) fn decode_properties<'a>(id: VarInt, r: &mut &'a [u8]) -> Result<Pars
         .ok()
         .and_then(|index| parser::ENTRIES.get(index))
         .ok_or_else(|| Error::invalid(format!("parser id {} is not in the registry", id.0)))?;
+    let form = ArgumentForm::of_key(key);
     let is = |entry| *key == entry;
     let properties = if is(parser::FLOAT) {
         ParserProperties::Float(Decode::decode(r)?)
@@ -91,26 +93,9 @@ pub(crate) fn decode_properties<'a>(id: VarInt, r: &mut &'a [u8]) -> Result<Pars
         let regex = Cow::decode(r)?;
         let message = bool::decode(r)?.then(|| RawText::decode(r)).transpose()?;
         ParserProperties::Pattern { regex, message }
-    } else if [
-        parser::LOOT_TABLE,
-        parser::LOOT_PREDICATE,
-        parser::LOOT_MODIFIER,
-        parser::CONTEXT_FLOAT_PROVIDER,
-        parser::CONTEXT_INT_PROVIDER,
-        parser::SLOT_SOURCE,
-    ]
-    .into_iter()
-    .any(is)
-    {
+    } else if form == ArgumentForm::VarInt {
         ParserProperties::ContextKeySet(VarInt::decode(r)?)
-    } else if [
-        parser::RESOURCE_OR_TAG,
-        parser::RESOURCE,
-        parser::RESOURCE_SELECTOR,
-    ]
-    .into_iter()
-    .any(is)
-    {
+    } else if form == ArgumentForm::Registry {
         ParserProperties::Registry(Decode::decode(r)?)
     } else {
         ParserProperties::None
