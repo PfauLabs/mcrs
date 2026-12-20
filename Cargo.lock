@@ -10463,7 +10463,6 @@ name = "mcrs_minecraft_protocol_translation_772"
 version = "0.5.8"
 dependencies = [
  "glam",
- "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_entity_type_key",
@@ -10487,8 +10486,6 @@ dependencies = [
 name = "mcrs_minecraft_protocol_translation_773"
 version = "0.5.8"
 dependencies = [
- "mcrs_minecraft_attribute_key",
- "mcrs_minecraft_block_key",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_environment_modifier",
@@ -10631,7 +10628,11 @@ dependencies = [
 name = "mcrs_minecraft_protocol_translation_core"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_attribute_key",
+ "mcrs_minecraft_block_key",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_entity_type_key",
+ "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_protocol",
