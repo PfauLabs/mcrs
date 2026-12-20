@@ -68,9 +68,9 @@ pub struct Walks {
     pub particle: StackWalk,
 }
 
-pub fn map_entity_value<'a>(
+pub fn map_entity_value(
     stacks: &mut Stacks<'_>,
-    e: &mut Editor<'a, '_>,
+    e: &mut Editor<'_, '_>,
     serializer: i32,
     table: &EntityDataTable,
     profile: Option<u16>,
