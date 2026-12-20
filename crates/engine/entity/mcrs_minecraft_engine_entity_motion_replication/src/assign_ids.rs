@@ -13,7 +13,7 @@ use mcrs_minecraft_motion_state::{BodyState, OrientationState};
 use crate::Appearance;
 use crate::SpawnOrder;
 use crate::subject::Subject;
-use mcrs_minecraft_engine_entity_motion_state::{MotionHold, MotionId};
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 
 #[derive(Resource, Debug, Default)]
 pub(crate) struct Assigned(pub(crate) Vec<Release>);
@@ -64,7 +64,7 @@ pub(crate) fn assign_ids(
         commands
             .entity(entity)
             .try_insert(MotionId(id))
-            .try_remove::<(MotionHold, SpawnOrder)>();
+            .try_remove::<SpawnOrder>();
         assigned.0.push(Release {
             subject: Subject { id, entity },
             body: newcomer.body,
