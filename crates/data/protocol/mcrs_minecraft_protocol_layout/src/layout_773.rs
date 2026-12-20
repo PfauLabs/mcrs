@@ -1,4 +1,6 @@
+use mcrs_minecraft_item_component_key::data_component_type_keys::DATA_COMPONENT_TYPE_773;
 use mcrs_minecraft_item_shape::SHAPES_773;
+use mcrs_minecraft_protocol_field::ENTITY_DATA_773;
 
 use crate::layout::Layouts;
 use crate::layout::PacketIndex;
@@ -22,6 +24,8 @@ pub(crate) static LAYOUTS_773: Layouts = Layouts {
     particles: Some(&mcrs_minecraft_particle::PARTICLES_773),
     base: Some(&LAYOUTS_774),
     stacks: SHAPES_773,
+    entity_data: ENTITY_DATA_773,
+    data_component_types: Some(&DATA_COMPONENT_TYPE_773),
     tables: TABLES,
     index: PacketIndex::new(&NAMES, &INDEX),
 };

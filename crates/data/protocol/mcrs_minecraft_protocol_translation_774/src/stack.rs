@@ -36,7 +36,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
 };
-use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Ctx, Handled, creative_slot};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, creative_slot};
 use mcrs_minecraft_recipe_key::slot_display_keys::{SLOT_DISPLAY_774, SlotDisplayType};
 
 use crate::body;
@@ -82,11 +82,7 @@ pub(crate) fn creative_slot_packet(
         &mut stacks,
         &mut session.edits,
         &mut session.scratch,
-        CreativeTarget {
-            packet: target,
-            source: &SHAPES_774,
-            shapes: &SHAPES_775,
-        },
+        target,
         frame.body,
         &mut c.out,
         |stacks, e| up(stacks, e, keys),

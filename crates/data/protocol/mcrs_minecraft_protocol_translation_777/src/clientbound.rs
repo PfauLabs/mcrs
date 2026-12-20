@@ -7,13 +7,11 @@ use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use crate::stack;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound as source;
-use mcrs_minecraft_protocol_field::ENTITY_DATA_778;
 use mcrs_minecraft_protocol_field::entity_data_index::ZOMBIE_FROSTBITE_CONVERSION_777;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::{
@@ -479,8 +477,6 @@ fn data_value(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<u64, Tr
         stacks,
         e,
         serializer,
-        &ENTITY_DATA_778,
-        Some(DataComponentType::Profile.id().number()),
         &HOVERS,
         Walks {
             stack: stack::down,

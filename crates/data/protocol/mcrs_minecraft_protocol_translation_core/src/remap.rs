@@ -138,6 +138,7 @@ impl Remap {
 #[derive(Clone, Copy, Debug)]
 pub struct Remaps {
     pub from: &'static Layouts,
+    pub to: &'static Layouts,
     pub block: Remap,
     pub block_state: Remap,
     pub item: Remap,
@@ -160,6 +161,7 @@ impl Remaps {
         };
         Some(Self {
             from: layouts(from.protocol())?,
+            to: layouts(to.protocol())?,
             block: registry("minecraft:block")?,
             block_state: Remap::new(from, to, Domain::BlockState).ok()?,
             item: registry("minecraft:item")?,

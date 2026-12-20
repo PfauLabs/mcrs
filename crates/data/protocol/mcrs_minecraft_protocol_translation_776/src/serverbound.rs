@@ -1,6 +1,4 @@
 use alloc::vec::Vec;
-use mcrs_minecraft_item_shape::SHAPES_776;
-use mcrs_minecraft_item_shape::SHAPES_777;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
@@ -23,7 +21,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_776, DATA_COMPONENT_TYPE_777, DataComponentType, MAP_COLOR_776,
     SWING_ANIMATION_776,
 };
-use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Stacks, creative_slot};
+use mcrs_minecraft_protocol_translation_rules::{Stacks, creative_slot};
 
 const ABSENT: u8 = 0;
 const PRESENT: u8 = 1;
@@ -222,19 +220,7 @@ fn set_creative_mode_slot(
         };
     }
     let target = serverbound_v777::play_serverbound::SET_CREATIVE_MODE_SLOT;
-    creative_slot(
-        stacks,
-        edits,
-        scratch,
-        CreativeTarget {
-            packet: target,
-            source: &SHAPES_776,
-            shapes: &SHAPES_777,
-        },
-        body,
-        out,
-        stack::up,
-    )?;
+    creative_slot(stacks, edits, scratch, target, body, out, stack::up)?;
     Ok(Handled::Done)
 }
 

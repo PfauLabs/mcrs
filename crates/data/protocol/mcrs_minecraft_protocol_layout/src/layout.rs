@@ -1,5 +1,6 @@
 use core::fmt;
 
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_stack_wire::scan_wire;
@@ -9,6 +10,7 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt;
 use mcrs_minecraft_protocol::table::PacketNames;
+use mcrs_minecraft_static_registry::KeyOrder;
 
 use mcrs_minecraft_protocol_field::EntityDataTable;
 use mcrs_minecraft_protocol_field::EntityDataValue;
@@ -249,6 +251,8 @@ pub struct Layouts {
     pub protocol: i32,
     pub base: Option<&'static Layouts>,
     pub stacks: ShapeTable<'static>,
+    pub entity_data: EntityDataTable,
+    pub data_component_types: Option<&'static KeyOrder<DataComponentType>>,
     pub tables: &'static [PacketTable],
     pub index: PacketIndex,
     pub particles: Option<&'static OptionsTable>,
@@ -433,6 +437,14 @@ impl Layouts {
             .get(index)
             .copied()
             .flatten()
+    }
+
+    #[must_use]
+    pub fn profile(&self) -> Option<u16> {
+        match self.data_component_types {
+            Some(order) => order.id_u16(DataComponentType::Profile),
+            None => Some(DataComponentType::Profile.id().number()),
+        }
     }
 }
 

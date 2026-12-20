@@ -14,8 +14,8 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v772::play_serverbound as n
 use mcrs_minecraft_protocol_translation_core::{Direction, Editor, Frame, Part, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, CreativeTarget, Ctx, Handled, StackForm, StackRules, StackSplice, Stacks,
-    TagForm, creative_slot, splice_required, splice_stack,
+    AdvancementPosition, Ctx, Handled, StackForm, StackRules, StackSplice, Stacks, TagForm,
+    creative_slot, splice_required, splice_stack,
 };
 
 use crate::body;
@@ -41,11 +41,7 @@ pub(crate) fn creative_slot_packet(
         &mut stacks,
         &mut session.edits,
         &mut session.scratch,
-        CreativeTarget {
-            packet: newer_serverbound::SET_CREATIVE_MODE_SLOT,
-            source: &SHAPES_772,
-            shapes: &SHAPES_772,
-        },
+        newer_serverbound::SET_CREATIVE_MODE_SLOT,
         frame.body,
         &mut c.out,
         up,

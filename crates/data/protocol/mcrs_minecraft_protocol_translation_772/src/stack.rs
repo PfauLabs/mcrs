@@ -22,10 +22,8 @@ use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
 };
-use mcrs_minecraft_protocol_translation_rules::{
-    CreativeTarget, creative_slot, item_packet, item_route,
-};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
+use mcrs_minecraft_protocol_translation_rules::{creative_slot, item_packet, item_route};
 
 use crate::profile;
 use crate::saved::{self, HOVERS};
@@ -84,11 +82,7 @@ pub(crate) fn creative_slot_packet(
         &mut stacks,
         &mut session.edits,
         &mut session.scratch,
-        CreativeTarget {
-            packet: target,
-            source: &SHAPES_772,
-            shapes: &SHAPES_773,
-        },
+        target,
         frame.body,
         &mut c.out,
         up,

@@ -21,9 +21,6 @@ use crate::stack;
 use mcrs_minecraft_entity_type_key::entity_type_keys::{
     ENTITY_TYPE_776, ENTITY_TYPE_777, EntityType,
 };
-use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DATA_COMPONENT_TYPE_777, DataComponentType,
-};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 
 const CUSHION_WIDTH: f32 = 1.0;
@@ -287,8 +284,6 @@ fn entity_data_value(
         stacks,
         e,
         serializer,
-        &ENTITY_DATA_777,
-        DATA_COMPONENT_TYPE_777.id_u16(DataComponentType::Profile),
         &HOVERS,
         Walks {
             stack: stack::down,

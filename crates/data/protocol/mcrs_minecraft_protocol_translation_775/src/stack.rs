@@ -28,7 +28,7 @@ use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Registry;
 use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Ctx, Handled, creative_slot};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, creative_slot};
 
 use crate::body;
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
@@ -66,11 +66,7 @@ pub(crate) fn creative_slot_packet(
         &mut stacks,
         &mut session.edits,
         &mut session.scratch,
-        CreativeTarget {
-            packet: target,
-            source: &SHAPES_775,
-            shapes: &SHAPES_776,
-        },
+        target,
         frame.body,
         &mut c.out,
         up,

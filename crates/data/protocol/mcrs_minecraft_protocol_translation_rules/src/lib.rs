@@ -61,7 +61,6 @@ pub use hashed::container_click;
 pub use hashed::entry_count;
 pub use hashed::hashed_extent;
 pub use hashed::map_claim_with;
-pub use item_packets::CreativeTarget;
 pub use item_packets::ItemRoute;
 pub use item_packets::creative_slot;
 pub use item_packets::item_packet;

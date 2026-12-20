@@ -1,7 +1,6 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as target;
-use mcrs_minecraft_protocol_field::ENTITY_DATA_776;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::entity_data_index::{
     CUBE_REMOVED_776, CUBE_SIZE_775, CUBE_SIZE_776,
@@ -14,9 +13,6 @@ use crate::body::HOVERS;
 use crate::particle::particle;
 use crate::stack;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DATA_COMPONENT_TYPE_776, DataComponentType,
-};
 
 const CUBE_MOBS: [EntityType; 3] = [
     EntityType::Slime,
@@ -67,8 +63,6 @@ pub(crate) fn entity_data(
                     &mut stacks,
                     e,
                     serializer,
-                    &ENTITY_DATA_776,
-                    DATA_COMPONENT_TYPE_776.id_u16(DataComponentType::Profile),
                     &HOVERS,
                     Walks {
                         stack: stack::down,

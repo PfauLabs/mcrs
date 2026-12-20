@@ -14,9 +14,6 @@ use mcrs_minecraft_protocol_translation_rules::{
 use crate::body::HOVERS;
 use crate::stack;
 use crate::state::State;
-use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DATA_COMPONENT_TYPE_775, DataComponentType,
-};
 
 const AGEABLE: [EntityType; 39] = [
     EntityType::Armadillo,
@@ -170,8 +167,6 @@ pub(crate) fn entity_data(
                     &mut stacks,
                     e,
                     source,
-                    &ENTITY_DATA_775,
-                    DATA_COMPONENT_TYPE_775.id_u16(DataComponentType::Profile),
                     &HOVERS,
                     Walks {
                         stack: stack::down,

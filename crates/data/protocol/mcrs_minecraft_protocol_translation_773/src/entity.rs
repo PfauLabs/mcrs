@@ -18,9 +18,6 @@ use mcrs_minecraft_protocol_translation_rules::{
 use crate::saved::HOVERS;
 use crate::stack;
 use crate::state::{Anger, State};
-use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DATA_COMPONENT_TYPE_774, DataComponentType,
-};
 
 const KINETIC_HIT: u8 = 2;
 
@@ -279,8 +276,6 @@ fn mapped_value(
         stacks,
         e,
         serializer,
-        &ENTITY_DATA_774,
-        DATA_COMPONENT_TYPE_774.id_u16(DataComponentType::Profile),
         &HOVERS,
         Walks {
             stack: stack::down,

@@ -9,13 +9,11 @@ use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use crate::stack;
 use crate::state::State;
-use mcrs_minecraft_item_shape::SHAPES_777;
-use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::{Counters, Editor, Edits, Frame, Records};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
-use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Stacks, creative_slot};
+use mcrs_minecraft_protocol_translation_rules::{Stacks, creative_slot};
 use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_claim_with};
 
 const UNSAFE_VALUES: [u16; 2] = [
@@ -42,11 +40,7 @@ pub(crate) fn creative_slot_packet(
         &mut stacks,
         &mut c.session.edits,
         &mut c.session.scratch,
-        CreativeTarget {
-            packet: serverbound_v778::play_serverbound::SET_CREATIVE_MODE_SLOT,
-            source: &SHAPES_777,
-            shapes: &SHAPES,
-        },
+        serverbound_v778::play_serverbound::SET_CREATIVE_MODE_SLOT,
         frame.body,
         &mut c.out,
         stack::up,

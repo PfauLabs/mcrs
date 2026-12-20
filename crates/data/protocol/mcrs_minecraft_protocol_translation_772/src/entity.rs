@@ -26,9 +26,6 @@ use crate::profile;
 use crate::saved::HOVERS;
 use crate::stack;
 use crate::state::NpcValue;
-use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DATA_COMPONENT_TYPE_773, DataComponentType,
-};
 use mcrs_minecraft_particle_key::particle_type_keys::{PARTICLE_TYPE_773, ParticleType};
 
 const ANGLES: usize = 3;
@@ -330,8 +327,6 @@ fn mapped_value(
         stacks,
         e,
         serializer,
-        &ENTITY_DATA_773,
-        DATA_COMPONENT_TYPE_773.id_u16(DataComponentType::Profile),
         &HOVERS,
         Walks {
             stack: stack::down,

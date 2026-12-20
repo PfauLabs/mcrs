@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_particle.workspace = true
@@ -18,6 +19,7 @@ mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_static_registry.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_protocol_translation_776.workspace = true

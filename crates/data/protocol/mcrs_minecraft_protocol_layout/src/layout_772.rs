@@ -23,6 +23,7 @@ use crate::layout::TEXT;
 use crate::layout::UUID;
 use crate::layout::When;
 use crate::layout_773::LAYOUTS_773;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DATA_COMPONENT_TYPE_772;
 use mcrs_minecraft_item_shape::SHAPES_772;
 use mcrs_minecraft_protocol::table::PacketNames;
 use mcrs_minecraft_protocol_clientbound::packet_ids::PACKET_NAMES_772 as CLIENTBOUND_NAMES;
@@ -599,6 +600,8 @@ pub(crate) static LAYOUTS_772: Layouts = Layouts {
     particles: Some(&mcrs_minecraft_particle::PARTICLES_772),
     base: Some(&LAYOUTS_773),
     stacks: SHAPES_772,
+    entity_data: ENTITY_DATA_772,
+    data_component_types: Some(&DATA_COMPONENT_TYPE_772),
     tables: TABLES,
     index: PacketIndex::new(&NAMES, &INDEX),
 };
