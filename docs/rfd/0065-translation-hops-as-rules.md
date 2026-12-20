@@ -430,6 +430,48 @@ The biome resample of 777 reads `fiddles`, a `FiddleCache` in `SessionState` of 
 Thus a warm chunk with a hashed seed allocates nothing, and a warm packet of chunk biomes also
 allocates nothing.
 
+## Amendment 3
+
+Step 6 moves the modifier arithmetic (point 7). The specification author ruled on the five points
+in `environment-attributes.md` and in `translation-773.md`, TR773-CFG-009. This amendment names the
+crate and its content.
+
+### Determination
+
+**`mcrs_minecraft_environment_modifier`** (layer 4, `#![no_std]`, no `alloc`). The directory is
+`crates/data/world/`, beside `mcrs_minecraft_environment_attribute`. The directory then holds 13
+entries. No crate in `docs/crates.md` holds this contract with no registry and no NBT.
+
+| Module | What it holds |
+|---|---|
+| `operation` | the enum `Operation` of the 16 modifier ids, its name, its read from a name, and the arithmetic of each modifier on `f32`, `i32`, `bool`, `[f32; 3]` and `[f32; 4]` (ENVA-MOD-002 to ENVA-MOD-007) |
+| `blend` | the modifiers that take no `Operation` value: the float `alpha_blend`, the colour `alpha_blend`, the `argb_color` `multiply` and `blend_to_gray` |
+| `bounds` | `Bounds`, the range of an attribute: the range check on read, the unit check of an argument and sanitize (ENVA-TYPE-004, ENVA-MOD-001) |
+| `number` | `Number`, a numeric tag as a plain value, and its read as a float, an integer and a boolean (ENVA-MAP-002, items 1, 3 and 6) |
+| `color` | a channel from a byte and a byte from a channel, the channels of a packed colour, and the hex forms of ENVA-TYPE-002 and ENVA-TYPE-003 |
+
+- **Dependencies.** `mcrs_minecraft_numeric` for `lerp`, `min_f32` and `max_f32`, and
+  `mcrs_minecraft_wire` for `Hex`. No registry, no NBT and no `std` item.
+- **Direction.** `mcrs_minecraft_environment_attribute` and hop 773 depend on the new crate. The
+  new crate depends on no environment crate and on no translation crate.
+- **What stays on each side.** Each side matches its own tags to the plain values of the new
+  crate. The server crate keeps `AttributeValue`, `Argument`, the read of a value and the
+  structured values. Hop 773 keeps the read of an entry of a body and the fold over the layers of
+  TR773-CFG-009. `append` and `overlay` stay on each side, because each side owns the list type.
+- **`Operation` moves.** The enum leaves `mcrs_minecraft_environment_attribute`, with no re-export.
+  The orphan rule then forbids `FromStr` and the inherent methods that name `AttributeValue`. The
+  server crate gives these as `ArgumentKind::of`, `Argument::apply` and `Argument::interpolate`.
+  Each user of `Operation` imports it from the new crate.
+- **RFD 51.** Row "Several crates share a contract": the server crate and hop 773 apply the same
+  arithmetic. The cut also keeps `mcrs_minecraft_registries` and the `std` items of the server
+  crate out of hop 773.
+
+### Objections
+
+- **The crate is small.** RFD 51 names a crate with one user a signal for a merge. The crate has
+  two users, and a merge into either one gives the other a dependency that it must not have. It
+  stands.
+
 ## References
 
 - RFD 51: Crate boundaries by capability.
