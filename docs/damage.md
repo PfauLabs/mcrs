@@ -17,7 +17,7 @@ migration.
 | `HitRecord` on a living entity | authoritative truth: the last accepted hit and the strike count | the damage plugin: `apply_hits`, `apply_health_requests`, `spawn_health` |
 | maximum health | derived from the attribute `max_health` on each read | none |
 | "has health", "is dying", "died" | derived: `Health::has_health`, `Has<Dying>`, `Dying::died` | none |
-| `Defence` on a living entity | materialized derived state: armor, toughness, resistance, protection | one replaceable system; it runs before the motion pass and in `DamageSet::Collect`; cost: one write for each change of an attribute or an effect |
+| `Defence` of a hit | derived at each hit: armor and toughness from the attributes of the target; no stored component | none: the `SystemParam` `Defences` builds it when `hurt` asks for it; cost: one read of the attributes for each hit that passes the gate |
 | `DamageTypeRules` | materialized derived state: one bit row for each damage type id, baked from the tags of the `damage_type` registry | one bake system, gated on a registry change |
 | `PendingHits` | work queue of the tick; empty after `DamageSet::Apply` | each hit source except a command appends; `apply_hits` drains |
 | `CommandHits` | work queue of one command; empty after each run of `CommandSettle` | a command appends; `apply_command_hits` drains |
@@ -54,9 +54,9 @@ health fields. The motion step reads the dying state from `Has<Dying>`.
 | Crate | Layer | Content |
 |-------|-------|---------|
 | `mcrs_minecraft_entity_key` (`no_std`) | 3, data | `EntityUuid`, `WriterKey`, `Cause { causing, direct }` |
-| `mcrs_minecraft_damage` (`no_std`, feature `bevy` for derives only) | 3, rules | `HealthState`, `HurtTimersState`, `DyingState`, `HitRecordState`, `Hit`, `DamageSource`, `Defence`, `DamageTypeRules`, `HurtRules`, `HitReport`, `HitOutcome`, `hurt`, `preview`, `knockback`, `Footing`, `fall_damage` |
+| `mcrs_minecraft_damage` (`no_std`, feature `bevy` for derives only) | 3, rules | `HealthState`, `HurtTimersState`, `DyingState`, `HitRecordState`, `HurtState`, `HitGate`, `Hit`, `DamageSource`, `Defence`, `DamageTypeRules`, `HurtRules`, `HitReport`, `HitOutcome`, `hurt`, `preview`, `knockback`, `Footing`, `fall_damage` |
 | `mcrs_minecraft_engine_damage` (new) | 4 | `DamagePlugin`, `HealthRequestPlugin`, `DamageSet`, `PendingHits`, `CommandHits`, `DamageRequest`, `Damaged`, `Died`, `RespawnRequest`; the components `Health`, `HurtTimers`, `Dying` (with `DyingCause`) and `HitRecord`; `spawn_health`, `InitialHealth`, `HealthRequest`, `HealthWrite`; no vanilla behaviour |
-| `mcrs_minecraft_engine_player_death` (new) | 4 | `PlayerDeathPlugin`, `DeathMessage`, `PlayerDeathSet`; gives a player `Defence` and calls `spawn_health` for it; sends the health packet, the hit and death packets and the kill packet; removes a dead player from its viewers at death time 20; restores the player from a `RespawnRequest` |
+| `mcrs_minecraft_engine_player_death` (new) | 4 | `PlayerDeathPlugin`, `DeathMessage`, `PlayerDeathSet`; calls `spawn_health` for a player; sends the health packet, the hit and death packets and the kill packet; removes a dead player from its viewers at death time 20; restores the player from a `RespawnRequest` |
 | `mcrs_minecraft_vanilla_player_attack` (new) | 5 | the attack packet becomes a `DamageRequest` and a knockback |
 | `mcrs_minecraft_vanilla_death` (new) | 5 | death drops and death messages, two plugins |
 | `mcrs_minecraft_vanilla_respawn` (new) | 5 | the respawn packet becomes a `RespawnRequest`; the respawn position rules |
@@ -71,16 +71,18 @@ health fields. The motion step reads the dying state from `Has<Dying>`.
 
 ```rust
 pub fn hurt(
-    health: &mut HealthState,
-    timers: &mut HurtTimersState,
-    record: &mut HitRecordState,
-    defence: &Defence,
+    state: &mut HurtState,
+    gate: HitGate,
+    defence: impl FnOnce() -> Defence,
     types: &DamageTypeRules,
     hit: Hit,
     tick: u64,
 ) -> HitReport
 ```
 
+- `HurtState` holds the health, the hurt timers and the hit record of one target.
+- `defence` runs only for a hit that the gate and the timers accept. `Defences::defence` gives it
+  in the engine.
 - `Hit { amount: f32, source: DamageSource }`.
 - `DamageSource { damage_type: u32, cause: Cause, position: Option<DVec3> }`.
 - `HitReport { outcome: HitOutcome, armor: f32, absorption: f32, health: f32, died: bool }`. The
@@ -135,8 +137,7 @@ from the reference and its reason. Cost: one run of the chain for each tick with
 The pass chain:
 
 1. `Collect`. Each source of the pass appends its requests. The motion step appends the own hits of an entity (step action,
-   inside actions, freezing, fall, crowd; DMG-ORD-002) through a per-thread queue. The system that
-   fills `Defence` runs here again, after the changes of the pass.
+   inside actions, freezing, fall, crowd; DMG-ORD-002) through a per-thread queue.
 2. `Filter`. A user system takes `ResMut<PendingHits>`. It changes an amount or removes a request.
    It sees the hits of the pass as one batch. The engine adds no system to this set.
 3. `Apply`. `apply_hits` sorts the queue by (`EntityUuid` of the target, `WriterKey`, write tick,
@@ -201,9 +202,9 @@ Rules:
   step (DMG-ORD-002): that step takes its own requests from the queue and applies them in the order
   of `Apply`. Later issues of `docs/spec/environment-damage.md` decide the systems of that step and
   how `Filter` sees its requests.
-- A hit of the base entity tick reads `Defence` from the run before the motion pass. That value has
-  each change before the pass. The hit comes before the effect tick of its step (ENV-ORD-001,
-  EFX-TCK-001), so no later change of the same tick reaches it in the reference either.
+- A hit builds its `Defence` from the attributes at the time of the hit. The hit comes before
+  the effect tick of its step (ENV-ORD-001, EFX-TCK-001), so no later change of the same tick
+  reaches it in the reference either.
 - The order of the queue does not depend on the thread order or on the spawn order.
 - A death removes nothing by itself. The motion pass appends the removal of a body that is not a
   player when its death time is 20 or more, before its step. The drain of the pass despawns the
@@ -224,7 +225,7 @@ Rules:
 |------|--------------------------|
 | PvP minigame | A system in `DamageSet::PacketFilter` removes lobby hits and friendly fire. The kill feed reads `Died` with `Cause`. It omits the death screen plugin and the respawn plugin, and writes `RespawnRequest` or sets spectator mode itself. |
 | Creative or build server | It adds no environment damage plugin. `/kill` still writes a `DamageRequest`. |
-| RPG server | A data pack adds damage types. It replaces the system that fills `Defence`. Damage indicators and lifesteal read `HitReport` in `Damaged`. |
+| RPG server | A data pack adds damage types. Damage indicators and lifesteal read `HitReport` in `Damaged`. |
 | Headless bot | It reads `Health` and `Dying` on its own player. The damage event packet gives the `Cause`. |
 | Anticheat or proxy | It reads `DamageRequest` in `PacketFilter`: the reach (#95), the attack rate, the `Cause`. |
 | Online map or statistics | It reads `Died` in `DamageSet::Report`: the `DamageSource` and the position. |

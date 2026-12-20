@@ -566,7 +566,7 @@ with a `Landed`. A system in these sets changes or cancels a start or a landing.
 |----------|---------------|
 | a bot | the kernel alone: `tick_entity` with its own block source |
 | a headless client, a replay viewer, an online map | the motion pass without the replication crate |
-| a minigame server | its own kinds and `MotionRow` values; a cancel of a fall or a landing in the review sets of the falling block |
+| a minigame server | its own entity types, if `motion_row` covers them; the closed function `motion_row` of the entity type gives the row, and a user cannot add a row; a cancel of a fall or a landing in the review sets of the falling block |
 | a proxy, another server | the tracker; it is not public yet (#784) |
 
 Open points:
