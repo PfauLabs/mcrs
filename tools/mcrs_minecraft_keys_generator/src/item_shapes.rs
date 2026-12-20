@@ -739,10 +739,21 @@ mod delta_tests {
 
 const PACKED_WIDTH: usize = 92;
 
-const HISTORY_REGISTRIES: [&str; 3] = [
+const HISTORY_REGISTRIES: [&str; 14] = [
     "minecraft:entity_type",
     "minecraft:data_component_type",
     "minecraft:slot_display",
+    "minecraft:particle_type",
+    "minecraft:block_entity_type",
+    "minecraft:attribute",
+    "minecraft:custom_stat",
+    "minecraft:data_component_predicate_type",
+    "minecraft:entity_sub_predicate_type",
+    "minecraft:consume_effect_type",
+    "minecraft:worldgen/carver_type",
+    "minecraft:worldgen/feature_type",
+    "minecraft:worldgen/material_condition_type",
+    "minecraft:worldgen/material_rule_type",
 ];
 
 pub struct ProtocolRegistries {

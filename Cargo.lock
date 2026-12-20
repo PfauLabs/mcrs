@@ -10463,12 +10463,15 @@ name = "mcrs_minecraft_protocol_translation_772"
 version = "0.5.8"
 dependencies = [
  "glam",
+ "mcrs_minecraft_attribute_key",
+ "mcrs_minecraft_block_key",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
+ "mcrs_minecraft_particle_key",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
@@ -10484,6 +10487,8 @@ dependencies = [
 name = "mcrs_minecraft_protocol_translation_773"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_attribute_key",
+ "mcrs_minecraft_block_key",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_environment_modifier",
@@ -10533,11 +10538,15 @@ dependencies = [
 name = "mcrs_minecraft_protocol_translation_775"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_attribute_key",
+ "mcrs_minecraft_block_key",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
+ "mcrs_minecraft_particle_key",
+ "mcrs_minecraft_predicate_key",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
@@ -10564,6 +10573,8 @@ dependencies = [
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_nbt",
+ "mcrs_minecraft_particle_key",
+ "mcrs_minecraft_predicate_key",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
@@ -10575,6 +10586,9 @@ dependencies = [
  "mcrs_minecraft_random",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_text",
+ "mcrs_minecraft_worldgen_carver",
+ "mcrs_minecraft_worldgen_feature",
+ "mcrs_minecraft_worldgen_surface",
  "mcrs_test_alloc",
  "serde",
  "serde_json",

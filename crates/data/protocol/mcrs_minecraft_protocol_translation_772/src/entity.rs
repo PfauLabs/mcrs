@@ -31,7 +31,7 @@ use crate::state::NpcValue;
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_773, DataComponentType,
 };
-use mcrs_minecraft_protocol_translation_core::registry_ids::v773::particle_type as newer_particle;
+use mcrs_minecraft_particle_key::particle_type_keys::{PARTICLE_TYPE_773, ParticleType};
 
 const ANGLES: usize = 3;
 const ON_SHELF: u8 = 9;
@@ -361,11 +361,13 @@ pub(crate) fn particle(
 }
 
 fn options(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>, id: u32) -> Result<(), TranslateError> {
-    match id {
-        newer_particle::DRAGON_BREATH
-        | newer_particle::FLASH
-        | newer_particle::EFFECT
-        | newer_particle::INSTANT_EFFECT => {
+    match PARTICLE_TYPE_773.key(id) {
+        Some(
+            ParticleType::DragonBreath
+            | ParticleType::Flash
+            | ParticleType::Effect
+            | ParticleType::InstantEffect,
+        ) => {
             let options = e.span(|e| particle_options(stacks, e, id, stack::down))?;
             e.remove(&options)?;
             stacks.count(1);

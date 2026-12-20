@@ -29,11 +29,11 @@ use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 use crate::profile;
 use crate::saved::{self, HOVERS};
 use crate::state::State;
+use mcrs_minecraft_block_key::block_entity_type_keys::BLOCK_ENTITY_TYPE_773;
 use mcrs_minecraft_entity_type_key::entity_type_keys::ENTITY_TYPE_773;
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_773, DataComponentType,
 };
-use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as newer;
 
 const NBT_COMPOUND: u8 = 10;
 const ID: &str = "id";
@@ -172,7 +172,7 @@ fn special(component: ComponentType) -> Option<Special> {
     match DATA_COMPONENT_TYPE_773.key(u32::from(component.0))? {
         DataComponentType::EntityData => Some(Special::TypedData(ENTITY_TYPE_773.names())),
         DataComponentType::BlockEntityData => {
-            Some(Special::TypedData(&newer::block_entity_type::KEYS))
+            Some(Special::TypedData(BLOCK_ENTITY_TYPE_773.names()))
         }
         DataComponentType::Bees => Some(Special::Bees),
         DataComponentType::Profile => Some(Special::Profile),

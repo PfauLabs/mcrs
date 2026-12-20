@@ -7,10 +7,10 @@ use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, ComponentDefaul
 use mcrs_minecraft_protocol_translation_rules::{Nested, same_key, substitute_key};
 
 use crate::data::{HOVER_DEFAULTS, KEY_SUBSTITUTES};
+use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DATA_COMPONENT_PREDICATE_TYPE_773;
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_773, DATA_COMPONENT_TYPE_774,
 };
-use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as older;
 
 pub(crate) static ATLASES: [AtlasSubstitute; 1] = [AtlasSubstitute {
     atlas: "minecraft:items",
@@ -85,7 +85,8 @@ fn rename_animation(consumable: &mut NbtTag, names: &[&str], renamed: &str) -> b
 pub(crate) fn predicates_down(predicates: &mut NbtCompound) -> u64 {
     let listed = predicates.child_tags.len();
     predicates.child_tags.retain(|(key, _)| {
-        let predicate = older::data_component_predicate_type::KEYS
+        let predicate = DATA_COMPONENT_PREDICATE_TYPE_773
+            .names()
             .iter()
             .any(|known| same_key(known, key));
         let component = DATA_COMPONENT_TYPE_774

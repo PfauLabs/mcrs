@@ -42,10 +42,12 @@ use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 use crate::body;
 use crate::data::REMOVED_DEFAULTS;
 use crate::state::State;
+use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::{
+    DATA_COMPONENT_PREDICATE_TYPE_775, DataComponentPredicateType,
+};
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_774, DATA_COMPONENT_TYPE_775, DataComponentType,
 };
-use mcrs_minecraft_protocol_translation_core::registry_ids::v775 as newer;
 
 const PRESENT: u8 = 1;
 const TAG_SET: VarInt = VarInt(0);
@@ -551,8 +553,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_, '_> {
         form: IdForm,
         token: Token<'a>,
     ) -> Result<i32, ShapeError> {
-        let villager =
-            u32::try_from(id).ok() == Some(newer::data_component_predicate_type::VILLAGER_VARIANT);
+        let villager = u32::try_from(id)
+            .ok()
+            .and_then(|id| DATA_COMPONENT_PREDICATE_TYPE_775.key(id))
+            == Some(DataComponentPredicateType::VillagerVariant);
         if self.hop == Direction::Down && table == NameTable::DataComponentPredicateType && villager
         {
             return self.predicate(id, token);

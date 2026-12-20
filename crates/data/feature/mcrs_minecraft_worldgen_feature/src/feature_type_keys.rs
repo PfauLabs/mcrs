@@ -67,3 +67,68 @@ mcrs_minecraft_registries::static_registry! {
 impl Registered for FeatureType {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:worldgen/feature_type"));
 }
+
+use mcrs_minecraft_registries::static_key::KeyOrder;
+
+#[rustfmt::skip]
+pub static FEATURE_TYPE_777: KeyOrder<FeatureType> = KeyOrder::new(
+    &[
+        "minecraft:bamboo", "minecraft:block_blob", "minecraft:block_column",
+        "minecraft:block_pile", "minecraft:blue_ice", "minecraft:bonus_chest",
+        "minecraft:chorus_plant", "minecraft:coral_claw", "minecraft:coral_tree",
+        "minecraft:delta_feature", "minecraft:disk", "minecraft:end_gateway",
+        "minecraft:end_island", "minecraft:end_platform", "minecraft:end_podium",
+        "minecraft:end_spike", "minecraft:fallen_tree", "minecraft:fill_layer", "minecraft:fossil",
+        "minecraft:freeze_top_layer", "minecraft:geode", "minecraft:huge_brown_mushroom",
+        "minecraft:huge_fungus", "minecraft:huge_red_mushroom", "minecraft:iceberg",
+        "minecraft:lake", "minecraft:large_dripstone", "minecraft:monster_room",
+        "minecraft:multiface_growth", "minecraft:netherrack_replace_blobs", "minecraft:no_op",
+        "minecraft:ore", "minecraft:overlay", "minecraft:projected_random_patchy_square",
+        "minecraft:random_boolean_selector", "minecraft:random_neighbor_spread",
+        "minecraft:random_selector", "minecraft:replace_single_block", "minecraft:root_system",
+        "minecraft:scattered_ore", "minecraft:sculk_patch", "minecraft:sequence",
+        "minecraft:simple_block", "minecraft:simple_random_selector",
+        "minecraft:single_block_pillar", "minecraft:speleothem", "minecraft:speleothem_cluster",
+        "minecraft:spike", "minecraft:spring_feature", "minecraft:stepped_column_cluster",
+        "minecraft:template", "minecraft:tree", "minecraft:underwater_magma",
+        "minecraft:vegetation_patch", "minecraft:vines", "minecraft:void_start_platform",
+        "minecraft:waterlogged_vegetation_patch", "minecraft:weighted_random_selector",
+    ],
+    &[
+        Some(FeatureType::Bamboo), Some(FeatureType::BlockBlob), Some(FeatureType::BlockColumn),
+        Some(FeatureType::BlockPile), Some(FeatureType::BlueIce), Some(FeatureType::BonusChest),
+        Some(FeatureType::ChorusPlant), Some(FeatureType::CoralClaw), Some(FeatureType::CoralTree),
+        Some(FeatureType::DeltaFeature), Some(FeatureType::Disk), Some(FeatureType::EndGateway),
+        Some(FeatureType::EndIsland), Some(FeatureType::EndPlatform), Some(FeatureType::EndPodium),
+        Some(FeatureType::EndSpike), Some(FeatureType::FallenTree), Some(FeatureType::FillLayer),
+        Some(FeatureType::Fossil), Some(FeatureType::FreezeTopLayer), Some(FeatureType::Geode),
+        Some(FeatureType::HugeBrownMushroom), Some(FeatureType::HugeFungus),
+        Some(FeatureType::HugeRedMushroom), Some(FeatureType::Iceberg), Some(FeatureType::Lake),
+        None, Some(FeatureType::MonsterRoom), Some(FeatureType::MultifaceGrowth),
+        Some(FeatureType::NetherrackReplaceBlobs), Some(FeatureType::NoOp), Some(FeatureType::Ore),
+        Some(FeatureType::Overlay), Some(FeatureType::ProjectedRandomPatchySquare),
+        Some(FeatureType::RandomBooleanSelector), Some(FeatureType::RandomNeighborSpread),
+        Some(FeatureType::RandomSelector), Some(FeatureType::ReplaceSingleBlock),
+        Some(FeatureType::RootSystem), Some(FeatureType::ScatteredOre),
+        Some(FeatureType::SculkPatch), Some(FeatureType::Sequence), Some(FeatureType::SimpleBlock),
+        Some(FeatureType::SimpleRandomSelector), Some(FeatureType::SingleBlockPillar),
+        Some(FeatureType::Speleothem), Some(FeatureType::SpeleothemCluster),
+        Some(FeatureType::Spike), Some(FeatureType::SpringFeature),
+        Some(FeatureType::SteppedColumnCluster), Some(FeatureType::Template),
+        Some(FeatureType::Tree), Some(FeatureType::UnderwaterMagma),
+        Some(FeatureType::VegetationPatch), Some(FeatureType::Vines),
+        Some(FeatureType::VoidStartPlatform), Some(FeatureType::WaterloggedVegetationPatch),
+        Some(FeatureType::WeightedRandomSelector),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), Some(6), Some(7), Some(8), None,
+        Some(9), Some(10), Some(11), Some(12), Some(13), Some(14), Some(15), Some(16), Some(17),
+        Some(18), Some(19), Some(20), Some(21), Some(22), Some(23), Some(24), Some(25), None,
+        Some(27), Some(28), Some(29), Some(30), Some(31), Some(32), Some(33), Some(34), Some(35),
+        Some(36), Some(37), Some(38), Some(39), Some(40), Some(41), Some(42), Some(43), Some(44),
+        Some(45), Some(46), Some(47), Some(48), Some(49), Some(50), Some(51), Some(52), Some(53),
+        Some(54), Some(55), Some(56), Some(57),
+    ],
+);
+
+pub const LARGE_DRIPSTONE_777: u32 = 26;

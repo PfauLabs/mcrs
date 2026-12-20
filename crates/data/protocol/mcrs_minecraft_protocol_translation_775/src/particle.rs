@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::stack;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v776::particle_type as newer;
+use mcrs_minecraft_particle_key::particle_type_keys::{PARTICLE_TYPE_776, ParticleType};
 
 pub(crate) fn level_particles(
     stacks: &mut Stacks<'_>,
@@ -25,8 +25,13 @@ pub(crate) fn particle(
 }
 
 fn options(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>, id: u32) -> Result<(), TranslateError> {
-    match id {
-        newer::GEYSER | newer::GEYSER_PLUME | newer::GEYSER_BASE | newer::GEYSER_POOF => {
+    match PARTICLE_TYPE_776.key(id) {
+        Some(
+            ParticleType::Geyser
+            | ParticleType::GeyserPlume
+            | ParticleType::GeyserBase
+            | ParticleType::GeyserPoof,
+        ) => {
             let options = e.span(|e| particle_options(stacks, e, id, stack::down))?;
             e.remove(&options)
         }

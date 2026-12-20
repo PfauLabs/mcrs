@@ -11,11 +11,15 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_chunk.workspace = true
 mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
+mcrs_minecraft_particle_key.workspace = true
+mcrs_minecraft_predicate_key.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_field.workspace = true

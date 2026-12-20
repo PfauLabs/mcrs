@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 
 use crate::data::BED_STATES;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v775::block_entity_type;
+use mcrs_minecraft_block_key::block_entity_type_keys::BED_775;
 
 const END_TAG: u8 = 0;
 
@@ -33,7 +33,7 @@ pub(crate) fn bed_entries<'a>(
     let mut cells = [0u16; Blocks::ENTRY_COUNT];
     let mut count = 0usize;
     let mut base = min_y;
-    let bed = VarInt(i32::try_from(block_entity_type::BED).map_err(|_| TranslateError::Internal)?);
+    let bed = VarInt(i32::try_from(BED_775).map_err(|_| TranslateError::Internal)?);
     while !input.is_empty() {
         input = input.get(SECTION_COUNTS_BYTES..).ok_or(MALFORMED)?;
         let container = WireContainer::read::<Blocks>(&mut input, DirectWidth::Declared)
@@ -69,7 +69,7 @@ pub(crate) fn bed_data(
     out: &mut Records<'_>,
     position: BlockPos,
 ) -> Result<(), TranslateError> {
-    let bed = VarInt(i32::try_from(block_entity_type::BED).map_err(|_| TranslateError::Internal)?);
+    let bed = VarInt(i32::try_from(BED_775).map_err(|_| TranslateError::Internal)?);
     out.edit(edits, v775::play_clientbound::BLOCK_ENTITY_DATA, &[], |e| {
         let here = e.here();
         e.insert(&here, &(position, bed, NbtCompound::new()))

@@ -4,6 +4,10 @@ use crate::data::DEFAULT_PATCHES;
 use crate::data::REMOVED_DEFAULTS;
 use alloc::vec::Vec;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::{
+    DATA_COMPONENT_PREDICATE_TYPE_776, DATA_COMPONENT_PREDICATE_TYPE_777,
+    DataComponentPredicateType,
+};
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_776, DATA_COMPONENT_TYPE_777, DataComponentType, MAP_COLOR_776,
     SWING_ANIMATION_776,
@@ -42,7 +46,6 @@ use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as older;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
 use mcrs_minecraft_protocol_translation_rules::AdvancementPosition;
 use mcrs_minecraft_protocol_translation_rules::DefaultPatch;
 use mcrs_minecraft_protocol_translation_rules::StackForm;
@@ -684,11 +687,12 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         token: Token<'a>,
     ) -> Result<i32, ShapeError> {
         let potions = match self.hop {
-            Direction::Down => newer::data_component_predicate_type::POTION_CONTENTS,
-            Direction::Up => older::data_component_predicate_type::POTION_CONTENTS,
+            Direction::Down => &DATA_COMPONENT_PREDICATE_TYPE_777,
+            Direction::Up => &DATA_COMPONENT_PREDICATE_TYPE_776,
         };
-        if table == NameTable::DataComponentPredicateType && u32::try_from(id).ok() == Some(potions)
-        {
+        let potion_contents = u32::try_from(id).ok().and_then(|id| potions.key(id))
+            == Some(DataComponentPredicateType::PotionContents);
+        if table == NameTable::DataComponentPredicateType && potion_contents {
             return self.potion_predicate(id, token);
         }
         self.core.entry(table, id, form, token)

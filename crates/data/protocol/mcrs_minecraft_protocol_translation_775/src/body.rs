@@ -12,12 +12,14 @@ use mcrs_minecraft_protocol_translation_rules::{
 use mcrs_minecraft_protocol_translation_rules::{source_only_sound, substitute_key};
 
 use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use mcrs_minecraft_attribute_key::attribute_keys::{ATTRIBUTE_775, ATTRIBUTE_776};
+use mcrs_minecraft_block_key::block_entity_type_keys::{
+    BLOCK_ENTITY_TYPE_775, BLOCK_ENTITY_TYPE_776,
+};
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_775, DATA_COMPONENT_TYPE_776,
 };
-use mcrs_minecraft_protocol_translation_core::registry_ids::v775 as older;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as newer;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v776::entity_sub_predicate_type;
+use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::ENTITY_SUB_PREDICATE_TYPE_776;
 
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &KEY_SUBSTITUTES,
@@ -214,13 +216,13 @@ fn predicates_down(predicates: &mut NbtCompound) -> u64 {
 
 fn source_only_block_entity(data: &NbtTag) -> bool {
     matches!(data, NbtTag::Compound(data) if data.get_string(ID).is_some_and(|id| {
-        source_only(&newer::block_entity_type::KEYS, &older::block_entity_type::KEYS, id)
+        source_only(BLOCK_ENTITY_TYPE_776.names(), BLOCK_ENTITY_TYPE_775.names(), id)
     }))
 }
 
 fn source_only_attribute(modifier: &NbtTag) -> bool {
     matches!(modifier, NbtTag::Compound(modifier) if modifier.get_string(TYPE).is_some_and(|kind| {
-        source_only(&newer::attribute::KEYS, &older::attribute::KEYS, kind)
+        source_only(ATTRIBUTE_776.names(), ATTRIBUTE_775.names(), kind)
     }))
 }
 
@@ -235,7 +237,8 @@ fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {
 }
 
 fn part_index(key: &str) -> Option<usize> {
-    entity_sub_predicate_type::KEYS
+    ENTITY_SUB_PREDICATE_TYPE_776
+        .names()
         .iter()
         .position(|part| *part == key)
 }

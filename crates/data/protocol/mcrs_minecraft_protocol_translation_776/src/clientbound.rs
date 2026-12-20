@@ -19,7 +19,8 @@ use crate::body::HOVERS;
 use crate::chunk::bit_set;
 use crate::particle;
 use crate::state::State;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
+use mcrs_minecraft_particle_key::particle_type_keys::{PARTICLE_TYPE_776, ParticleType};
+use mcrs_minecraft_predicate_key::custom_stat_keys::{CUSTOM_STAT_777, CustomStat};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 
 const CUSTOM_STAT: &str = "minecraft:custom_stat";
@@ -194,7 +195,9 @@ pub(crate) fn level_event(
             out,
             &mut session.edits,
             particle::Burst {
-                particle: particle::WAX_ON,
+                particle: PARTICLE_TYPE_776
+                    .id(ParticleType::WaxOn)
+                    .ok_or(TranslateError::Internal)?,
                 at: [x, y, z],
                 spread: [WAX_SPREAD; 3],
                 speed: 0.0,
@@ -289,11 +292,12 @@ pub(crate) fn award_stats(
         body,
         out,
         |value| {
-            custom.get(if value == newer::custom_stat::SLEEP_IN_STRAW_BED {
-                newer::custom_stat::SLEEP_IN_BED
+            let value = if CUSTOM_STAT_777.key(value) == Some(CustomStat::SleepInStrawBed) {
+                CUSTOM_STAT_777.id(CustomStat::SleepInBed).unwrap_or(value)
             } else {
                 value
-            })
+            };
+            custom.get(value)
         },
     )?;
     Ok(Handled::Done)

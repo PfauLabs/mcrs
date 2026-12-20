@@ -14,3 +14,21 @@ impl Registered for MaterialRuleType {
     const REGISTRY: RegistryKey<Self> =
         RegistryKey::new(rl!("minecraft:worldgen/material_rule_type"));
 }
+
+use mcrs_minecraft_registries::static_key::KeyOrder;
+
+#[rustfmt::skip]
+pub static MATERIAL_RULE_TYPE_777: KeyOrder<MaterialRuleType> = KeyOrder::new(
+    &[
+        "minecraft:block", "minecraft:bandlands", "minecraft:sequence", "minecraft:condition",
+        "minecraft:ore_vein",
+    ],
+    &[
+        Some(MaterialRuleType::Block), Some(MaterialRuleType::Bandlands),
+        Some(MaterialRuleType::Sequence), Some(MaterialRuleType::Condition),
+        Some(MaterialRuleType::OreVein),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4),
+    ],
+);

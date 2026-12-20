@@ -34,3 +34,189 @@ impl Registered for EntitySubPredicateType {
     const REGISTRY: RegistryKey<Self> =
         RegistryKey::new(rl!("minecraft:entity_sub_predicate_type"));
 }
+
+use mcrs_minecraft_static_registry::KeyOrder;
+
+#[rustfmt::skip]
+pub static ENTITY_SUB_PREDICATE_TYPE_772: KeyOrder<EntitySubPredicateType> = KeyOrder::new(
+    &[
+        "minecraft:lightning", "minecraft:fishing_hook", "minecraft:player", "minecraft:slime",
+        "minecraft:raider", "minecraft:sheep",
+    ],
+    &[
+        None, None, None, None, None, None,
+    ],
+    &[
+        None, None, None, None, None, None, None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None, None,
+    ],
+);
+
+pub const LIGHTNING_772: u32 = 0;
+
+pub const FISHING_HOOK_772: u32 = 1;
+
+pub const PLAYER_772: u32 = 2;
+
+pub const SLIME_772: u32 = 3;
+
+pub const RAIDER_772: u32 = 4;
+
+pub const SHEEP_772: u32 = 5;
+
+#[rustfmt::skip]
+pub static ENTITY_SUB_PREDICATE_TYPE_773: KeyOrder<EntitySubPredicateType> = KeyOrder::new(
+    &[
+        "minecraft:lightning", "minecraft:fishing_hook", "minecraft:player", "minecraft:slime",
+        "minecraft:raider", "minecraft:sheep",
+    ],
+    &[
+        None, None, None, None, None, None,
+    ],
+    &[
+        None, None, None, None, None, None, None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None, None,
+    ],
+);
+
+pub const LIGHTNING_773: u32 = 0;
+
+pub const FISHING_HOOK_773: u32 = 1;
+
+pub const PLAYER_773: u32 = 2;
+
+pub const SLIME_773: u32 = 3;
+
+pub const RAIDER_773: u32 = 4;
+
+pub const SHEEP_773: u32 = 5;
+
+#[rustfmt::skip]
+pub static ENTITY_SUB_PREDICATE_TYPE_774: KeyOrder<EntitySubPredicateType> = KeyOrder::new(
+    &[
+        "minecraft:lightning", "minecraft:fishing_hook", "minecraft:player", "minecraft:slime",
+        "minecraft:raider", "minecraft:sheep",
+    ],
+    &[
+        None, None, None, None, None, None,
+    ],
+    &[
+        None, None, None, None, None, None, None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None, None,
+    ],
+);
+
+pub const LIGHTNING_774: u32 = 0;
+
+pub const FISHING_HOOK_774: u32 = 1;
+
+pub const PLAYER_774: u32 = 2;
+
+pub const SLIME_774: u32 = 3;
+
+pub const RAIDER_774: u32 = 4;
+
+pub const SHEEP_774: u32 = 5;
+
+#[rustfmt::skip]
+pub static ENTITY_SUB_PREDICATE_TYPE_775: KeyOrder<EntitySubPredicateType> = KeyOrder::new(
+    &[
+        "minecraft:lightning", "minecraft:fishing_hook", "minecraft:player", "minecraft:slime",
+        "minecraft:raider", "minecraft:sheep",
+    ],
+    &[
+        None, None, None, None, None, None,
+    ],
+    &[
+        None, None, None, None, None, None, None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None, None,
+    ],
+);
+
+pub const LIGHTNING_775: u32 = 0;
+
+pub const FISHING_HOOK_775: u32 = 1;
+
+pub const PLAYER_775: u32 = 2;
+
+pub const SLIME_775: u32 = 3;
+
+pub const RAIDER_775: u32 = 4;
+
+pub const SHEEP_775: u32 = 5;
+
+#[rustfmt::skip]
+pub static ENTITY_SUB_PREDICATE_TYPE_776: KeyOrder<EntitySubPredicateType> = KeyOrder::new(
+    &[
+        "minecraft:entity_type", "minecraft:location", "minecraft:stepping_on",
+        "minecraft:movement_affected_by", "minecraft:distance", "minecraft:movement",
+        "minecraft:effects", "minecraft:nbt", "minecraft:flags", "minecraft:equipment",
+        "minecraft:periodic_tick", "minecraft:vehicle", "minecraft:passenger",
+        "minecraft:targeted_entity", "minecraft:team", "minecraft:slots", "minecraft:components",
+        "minecraft:predicates", "minecraft:entity_tags", "minecraft:type_specific/lightning",
+        "minecraft:type_specific/fishing_hook", "minecraft:type_specific/player",
+        "minecraft:type_specific/cube_mob", "minecraft:type_specific/raider",
+        "minecraft:type_specific/sheep",
+    ],
+    &[
+        Some(EntitySubPredicateType::EntityType), Some(EntitySubPredicateType::Location),
+        Some(EntitySubPredicateType::SteppingOn), Some(EntitySubPredicateType::MovementAffectedBy),
+        Some(EntitySubPredicateType::Distance), Some(EntitySubPredicateType::Movement),
+        Some(EntitySubPredicateType::Effects), Some(EntitySubPredicateType::Nbt),
+        Some(EntitySubPredicateType::Flags), Some(EntitySubPredicateType::Equipment),
+        Some(EntitySubPredicateType::PeriodicTick), Some(EntitySubPredicateType::Vehicle),
+        Some(EntitySubPredicateType::Passenger), Some(EntitySubPredicateType::TargetedEntity),
+        Some(EntitySubPredicateType::Team), Some(EntitySubPredicateType::Slots),
+        Some(EntitySubPredicateType::Components), Some(EntitySubPredicateType::Predicates),
+        Some(EntitySubPredicateType::EntityTags),
+        Some(EntitySubPredicateType::TypeSpecificLightning),
+        Some(EntitySubPredicateType::TypeSpecificFishingHook),
+        Some(EntitySubPredicateType::TypeSpecificPlayer),
+        Some(EntitySubPredicateType::TypeSpecificCubeMob),
+        Some(EntitySubPredicateType::TypeSpecificRaider),
+        Some(EntitySubPredicateType::TypeSpecificSheep),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), Some(6), Some(7), Some(8), Some(9),
+        Some(10), Some(11), Some(12), Some(13), Some(14), Some(15), Some(16), Some(17), Some(18),
+        Some(19), Some(20), Some(21), Some(22), Some(23), Some(24),
+    ],
+);
+
+#[rustfmt::skip]
+pub static ENTITY_SUB_PREDICATE_TYPE_777: KeyOrder<EntitySubPredicateType> = KeyOrder::new(
+    &[
+        "minecraft:entity_type", "minecraft:location", "minecraft:stepping_on",
+        "minecraft:movement_affected_by", "minecraft:distance", "minecraft:movement",
+        "minecraft:effects", "minecraft:nbt", "minecraft:flags", "minecraft:equipment",
+        "minecraft:periodic_tick", "minecraft:vehicle", "minecraft:passenger",
+        "minecraft:targeted_entity", "minecraft:team", "minecraft:slots", "minecraft:components",
+        "minecraft:predicates", "minecraft:entity_tags", "minecraft:type_specific/lightning",
+        "minecraft:type_specific/fishing_hook", "minecraft:type_specific/player",
+        "minecraft:type_specific/cube_mob", "minecraft:type_specific/raider",
+        "minecraft:type_specific/sheep",
+    ],
+    &[
+        Some(EntitySubPredicateType::EntityType), Some(EntitySubPredicateType::Location),
+        Some(EntitySubPredicateType::SteppingOn), Some(EntitySubPredicateType::MovementAffectedBy),
+        Some(EntitySubPredicateType::Distance), Some(EntitySubPredicateType::Movement),
+        Some(EntitySubPredicateType::Effects), Some(EntitySubPredicateType::Nbt),
+        Some(EntitySubPredicateType::Flags), Some(EntitySubPredicateType::Equipment),
+        Some(EntitySubPredicateType::PeriodicTick), Some(EntitySubPredicateType::Vehicle),
+        Some(EntitySubPredicateType::Passenger), Some(EntitySubPredicateType::TargetedEntity),
+        Some(EntitySubPredicateType::Team), Some(EntitySubPredicateType::Slots),
+        Some(EntitySubPredicateType::Components), Some(EntitySubPredicateType::Predicates),
+        Some(EntitySubPredicateType::EntityTags),
+        Some(EntitySubPredicateType::TypeSpecificLightning),
+        Some(EntitySubPredicateType::TypeSpecificFishingHook),
+        Some(EntitySubPredicateType::TypeSpecificPlayer),
+        Some(EntitySubPredicateType::TypeSpecificCubeMob),
+        Some(EntitySubPredicateType::TypeSpecificRaider),
+        Some(EntitySubPredicateType::TypeSpecificSheep),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), Some(6), Some(7), Some(8), Some(9),
+        Some(10), Some(11), Some(12), Some(13), Some(14), Some(15), Some(16), Some(17), Some(18),
+        Some(19), Some(20), Some(21), Some(22), Some(23), Some(24),
+    ],
+);

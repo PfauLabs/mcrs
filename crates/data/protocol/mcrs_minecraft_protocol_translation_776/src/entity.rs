@@ -23,7 +23,9 @@ use crate::stack;
 use mcrs_minecraft_entity_type_key::entity_type_keys::{
     ENTITY_TYPE_776, ENTITY_TYPE_777, EntityType,
 };
-use mcrs_minecraft_protocol_translation_core::registry_ids::v777::data_component_type::PROFILE;
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_777, DataComponentType,
+};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 
 const CUSHION_WIDTH: f32 = 1.0;
@@ -293,8 +295,11 @@ fn entity_data_value(
             IdValue::Stack => stack::down(stacks, e),
             IdValue::Profile => {
                 let mut rest = e.rest();
+                let profile = DATA_COMPONENT_TYPE_777
+                    .id_u16(DataComponentType::Profile)
+                    .ok_or(MALFORMED)?;
                 SHAPES_777
-                    .check(ComponentType(PROFILE), &mut rest, 0)
+                    .check(ComponentType(profile), &mut rest, 0)
                     .map_err(|_| MALFORMED)?;
                 e.read_to(rest).map(drop)
             }

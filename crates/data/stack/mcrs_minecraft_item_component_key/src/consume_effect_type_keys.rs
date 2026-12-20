@@ -13,3 +13,101 @@ mcrs_minecraft_static_registry::static_registry! {
 impl Registered for ConsumeEffectType {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:consume_effect_type"));
 }
+
+use mcrs_minecraft_static_registry::KeyOrder;
+
+#[rustfmt::skip]
+pub static CONSUME_EFFECT_TYPE_772: KeyOrder<ConsumeEffectType> = KeyOrder::new(
+    &[
+        "minecraft:apply_effects", "minecraft:remove_effects", "minecraft:clear_all_effects",
+        "minecraft:teleport_randomly", "minecraft:play_sound",
+    ],
+    &[
+        Some(ConsumeEffectType::ApplyEffects), Some(ConsumeEffectType::RemoveEffects),
+        Some(ConsumeEffectType::ClearAllEffects), Some(ConsumeEffectType::TeleportRandomly),
+        Some(ConsumeEffectType::PlaySound),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4),
+    ],
+);
+
+#[rustfmt::skip]
+pub static CONSUME_EFFECT_TYPE_773: KeyOrder<ConsumeEffectType> = KeyOrder::new(
+    &[
+        "minecraft:apply_effects", "minecraft:remove_effects", "minecraft:clear_all_effects",
+        "minecraft:teleport_randomly", "minecraft:play_sound",
+    ],
+    &[
+        Some(ConsumeEffectType::ApplyEffects), Some(ConsumeEffectType::RemoveEffects),
+        Some(ConsumeEffectType::ClearAllEffects), Some(ConsumeEffectType::TeleportRandomly),
+        Some(ConsumeEffectType::PlaySound),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4),
+    ],
+);
+
+#[rustfmt::skip]
+pub static CONSUME_EFFECT_TYPE_774: KeyOrder<ConsumeEffectType> = KeyOrder::new(
+    &[
+        "minecraft:apply_effects", "minecraft:remove_effects", "minecraft:clear_all_effects",
+        "minecraft:teleport_randomly", "minecraft:play_sound",
+    ],
+    &[
+        Some(ConsumeEffectType::ApplyEffects), Some(ConsumeEffectType::RemoveEffects),
+        Some(ConsumeEffectType::ClearAllEffects), Some(ConsumeEffectType::TeleportRandomly),
+        Some(ConsumeEffectType::PlaySound),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4),
+    ],
+);
+
+#[rustfmt::skip]
+pub static CONSUME_EFFECT_TYPE_775: KeyOrder<ConsumeEffectType> = KeyOrder::new(
+    &[
+        "minecraft:apply_effects", "minecraft:remove_effects", "minecraft:clear_all_effects",
+        "minecraft:teleport_randomly", "minecraft:play_sound",
+    ],
+    &[
+        Some(ConsumeEffectType::ApplyEffects), Some(ConsumeEffectType::RemoveEffects),
+        Some(ConsumeEffectType::ClearAllEffects), Some(ConsumeEffectType::TeleportRandomly),
+        Some(ConsumeEffectType::PlaySound),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4),
+    ],
+);
+
+#[rustfmt::skip]
+pub static CONSUME_EFFECT_TYPE_776: KeyOrder<ConsumeEffectType> = KeyOrder::new(
+    &[
+        "minecraft:apply_effects", "minecraft:remove_effects", "minecraft:clear_all_effects",
+        "minecraft:teleport_randomly", "minecraft:play_sound",
+    ],
+    &[
+        Some(ConsumeEffectType::ApplyEffects), Some(ConsumeEffectType::RemoveEffects),
+        Some(ConsumeEffectType::ClearAllEffects), Some(ConsumeEffectType::TeleportRandomly),
+        Some(ConsumeEffectType::PlaySound),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4),
+    ],
+);
+
+#[rustfmt::skip]
+pub static CONSUME_EFFECT_TYPE_777: KeyOrder<ConsumeEffectType> = KeyOrder::new(
+    &[
+        "minecraft:apply_effects", "minecraft:remove_effects", "minecraft:clear_all_effects",
+        "minecraft:teleport_randomly", "minecraft:play_sound",
+    ],
+    &[
+        Some(ConsumeEffectType::ApplyEffects), Some(ConsumeEffectType::RemoveEffects),
+        Some(ConsumeEffectType::ClearAllEffects), Some(ConsumeEffectType::TeleportRandomly),
+        Some(ConsumeEffectType::PlaySound),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4),
+    ],
+);

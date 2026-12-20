@@ -16,7 +16,7 @@ use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUN
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_776, DATA_COMPONENT_TYPE_777,
 };
-use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
+use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 
 pub(crate) const DARKER_TRIM_ASSETS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];
 
@@ -45,24 +45,24 @@ const MIN_USE_DURATION: f32 = 0.05;
 
 pub(crate) struct PoplarLeaves {
     pub key: &'static str,
-    pub id: u32,
+    pub particle: ParticleType,
     pub color: u32,
 }
 
 pub(crate) const POPLAR_LEAVES: [PoplarLeaves; 3] = [
     PoplarLeaves {
         key: "minecraft:red_poplar_leaves",
-        id: newer::particle_type::RED_POPLAR_LEAVES,
+        particle: ParticleType::RedPoplarLeaves,
         color: 0xFFFF_483A,
     },
     PoplarLeaves {
         key: "minecraft:orange_poplar_leaves",
-        id: newer::particle_type::ORANGE_POPLAR_LEAVES,
+        particle: ParticleType::OrangePoplarLeaves,
         color: 0xFFFF_761B,
     },
     PoplarLeaves {
         key: "minecraft:yellow_poplar_leaves",
-        id: newer::particle_type::YELLOW_POPLAR_LEAVES,
+        particle: ParticleType::YellowPoplarLeaves,
         color: 0xFFFF_A62E,
     },
 ];

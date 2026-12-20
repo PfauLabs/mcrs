@@ -20,7 +20,11 @@ use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
 
 use crate::body;
 use crate::state::State;
-use mcrs_minecraft_protocol_translation_core::registry_ids::{v776 as older, v777 as newer};
+use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as older;
+use mcrs_minecraft_worldgen_carver::carver_type_keys::CARVER_TYPE_777;
+use mcrs_minecraft_worldgen_feature::feature_type_keys::FEATURE_TYPE_777;
+use mcrs_minecraft_worldgen_surface::material_condition_type_keys::MATERIAL_CONDITION_TYPE_777;
+use mcrs_minecraft_worldgen_surface::material_rule_type_keys::MATERIAL_RULE_TYPE_777;
 
 const DECORATED_POT_PATTERN: &str = "minecraft:decorated_pot_pattern";
 
@@ -49,25 +53,25 @@ static RENAMED_REGISTRIES: [Renamed; 4] = [
     Renamed {
         source: "minecraft:worldgen/carver_type",
         target: rl!("minecraft:worldgen/carver"),
-        source_keys: &newer::worldgen_carver_type::KEYS,
+        source_keys: CARVER_TYPE_777.names(),
         target_keys: &older::worldgen_carver::KEYS,
     },
     Renamed {
         source: "minecraft:worldgen/feature_type",
         target: rl!("minecraft:worldgen/feature"),
-        source_keys: &newer::worldgen_feature_type::KEYS,
+        source_keys: FEATURE_TYPE_777.names(),
         target_keys: &older::worldgen_feature::KEYS,
     },
     Renamed {
         source: "minecraft:worldgen/material_condition_type",
         target: rl!("minecraft:worldgen/material_condition"),
-        source_keys: &newer::worldgen_material_condition_type::KEYS,
+        source_keys: MATERIAL_CONDITION_TYPE_777.names(),
         target_keys: &older::worldgen_material_condition::KEYS,
     },
     Renamed {
         source: "minecraft:worldgen/material_rule_type",
         target: rl!("minecraft:worldgen/material_rule"),
-        source_keys: &newer::worldgen_material_rule_type::KEYS,
+        source_keys: MATERIAL_RULE_TYPE_777.names(),
         target_keys: &older::worldgen_material_rule::KEYS,
     },
 ];

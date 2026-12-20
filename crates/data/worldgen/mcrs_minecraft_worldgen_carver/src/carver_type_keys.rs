@@ -10,3 +10,18 @@ mcrs_minecraft_registries::static_registry! {
 impl Registered for CarverType {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:worldgen/carver_type"));
 }
+
+use mcrs_minecraft_registries::static_key::KeyOrder;
+
+#[rustfmt::skip]
+pub static CARVER_TYPE_777: KeyOrder<CarverType> = KeyOrder::new(
+    &[
+        "minecraft:cave", "minecraft:canyon",
+    ],
+    &[
+        Some(CarverType::Cave), Some(CarverType::Canyon),
+    ],
+    &[
+        Some(0), Some(1),
+    ],
+);
