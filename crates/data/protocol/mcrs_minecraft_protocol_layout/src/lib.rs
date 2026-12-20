@@ -23,7 +23,6 @@ pub use layout::PacketIndex;
 pub use layout::PacketLayout;
 pub use layout::PacketTable;
 pub use layout::Palette;
-pub use layout::TableKey;
 pub use layout::TextForm;
 pub use layout::Visit;
 pub use layout::Visited;

@@ -13,6 +13,8 @@ use crate::layout::PacketTable;
 use crate::layout::STRING;
 use crate::layout::TEXT;
 use crate::layout_776::LAYOUTS_776;
+use mcrs_minecraft_protocol::ConnectionState;
+use mcrs_minecraft_protocol::PacketSide;
 use mcrs_minecraft_protocol::table::PacketNames;
 use mcrs_minecraft_protocol_clientbound::packet_ids::PACKET_NAMES_775 as CLIENTBOUND_NAMES;
 use mcrs_minecraft_protocol_serverbound::packet_ids::PACKET_NAMES_775 as SERVERBOUND_NAMES;
@@ -31,7 +33,8 @@ const TEAM: Layout = Layout::Record(&[
 const NAMES: [&[PacketNames]; 2] = [CLIENTBOUND_NAMES, SERVERBOUND_NAMES];
 
 const TABLES: &[PacketTable] = &[PacketTable {
-    key: "play/clientbound",
+    state: ConnectionState::Game,
+    side: PacketSide::Clientbound,
     packets: &[PacketLayout::new(
         "set_player_team",
         Layout::Record(&[

@@ -24,7 +24,7 @@ pub const fn absent_is_valid(base_names: &[&str], typed: &[&str], absent: &[&str
     true
 }
 
-const fn same_bytes(mut a: &[u8], mut b: &[u8]) -> bool {
+pub const fn same_bytes(mut a: &[u8], mut b: &[u8]) -> bool {
     loop {
         match (a, b) {
             ([], []) => return true,
@@ -45,7 +45,8 @@ pub struct Table {
 
 #[derive(Debug, Clone, Copy)]
 pub struct PacketNames {
-    pub key: &'static str,
+    pub state: ConnectionState,
+    pub side: PacketSide,
     pub names: &'static [&'static str],
 }
 

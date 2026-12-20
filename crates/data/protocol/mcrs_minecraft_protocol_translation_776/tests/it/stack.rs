@@ -2,6 +2,7 @@ use crate::components::{newer_id, older_id, retired};
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DataComponentType, MAP_COLOR_776, SWING_ANIMATION_776,
 };
+use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
@@ -1296,15 +1297,21 @@ fn collect(protocol: i32) -> Found {
         let (head, tail) = rest.split_at(HEADER);
         let (mut packet, tail) = tail.split_at(be(&head[14..18]));
         rest = tail;
-        let side = if head[8] == 0 {
-            "serverbound"
+        let (side, side_kind) = if head[8] == 0 {
+            ("serverbound", PacketSide::Serverbound)
         } else {
-            "clientbound"
+            ("clientbound", PacketSide::Clientbound)
         };
-        let state = ["handshake", "status", "login", "configuration", "play"][usize::from(head[9])];
+        let (state, state_kind) = [
+            ("handshake", ConnectionState::Handshaking),
+            ("status", ConnectionState::Status),
+            ("login", ConnectionState::Login),
+            ("configuration", ConnectionState::Configuration),
+            ("play", ConnectionState::Game),
+        ][usize::from(head[9])];
         let table = format!("{state}/{side}");
         let name = names[&table][length(&mut packet)].trim_start_matches("minecraft:");
-        if let Some(layout) = layouts_778().find(&table, name) {
+        if let Some(layout) = layouts_778().find(state_kind, side_kind, name) {
             locate(&mut walker, layout, &mut packet, &mut found);
             assert!(packet.is_empty(), "{table} {name}");
         }

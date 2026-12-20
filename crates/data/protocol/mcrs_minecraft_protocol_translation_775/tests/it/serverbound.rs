@@ -1,6 +1,7 @@
 use crate::components::{newer_id, older_id};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::{ITEM_775, ITEM_776, Item};
+use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
@@ -150,8 +151,11 @@ fn every_serverbound_record_of_the_capture_goes_up_and_decodes_by_the_26_2_table
             } else {
                 assert_eq!(target, name);
             }
-            let layout =
-                layouts_778().find("play/serverbound", target.trim_start_matches("minecraft:"));
+            let layout = layouts_778().find(
+                ConnectionState::Game,
+                PacketSide::Serverbound,
+                target.trim_start_matches("minecraft:"),
+            );
             match layout.filter(|_| target != ACCEPT_TELEPORTATION) {
                 Some(layout) => walker.body(layout, translated).unwrap(),
                 None if target == name => assert_eq!(translated, &body, "{name}"),

@@ -1,12 +1,13 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_chunk::POSITION_BYTES;
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Decode;
+use mcrs_minecraft_protocol::PacketSide;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol_layout::TableKey;
 use mcrs_minecraft_protocol_translation_core::{
     Edits, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState, TranslateError,
     drop_unmapped,
@@ -289,13 +290,13 @@ fn leaves<S>(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let layouts = ctx.hop.down.from;
-    let table = match phase {
-        Phase::Login => TableKey::LoginClientbound,
-        Phase::Configuration => TableKey::ConfigurationClientbound,
-        Phase::Game => TableKey::PlayClientbound,
+    let state = match phase {
+        Phase::Login => ConnectionState::Login,
+        Phase::Configuration => ConnectionState::Configuration,
+        Phase::Game => ConnectionState::Game,
     };
     let Some(packet) = layouts
-        .packet(table, frame.id)
+        .packet(state, PacketSide::Clientbound, frame.id)
         .filter(|packet| packet.edited)
     else {
         return Ok(Handled::Pass);

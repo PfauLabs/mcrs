@@ -16,6 +16,8 @@ use crate::layout::TEXT;
 use crate::layout::UUID;
 use crate::layout_778::CHAT_TYPE;
 use crate::layout_778::LAYOUTS_778;
+use mcrs_minecraft_protocol::ConnectionState;
+use mcrs_minecraft_protocol::PacketSide;
 use mcrs_minecraft_protocol::table::PacketNames;
 use mcrs_minecraft_protocol_clientbound::packet_ids::PACKET_NAMES_776 as CLIENTBOUND_NAMES;
 use mcrs_minecraft_protocol_serverbound::packet_ids::PACKET_NAMES_776 as SERVERBOUND_NAMES;
@@ -38,7 +40,8 @@ const PLAYER_CHAT: Layout = Layout::Record(&[
 const NAMES: [&[PacketNames]; 2] = [CLIENTBOUND_NAMES, SERVERBOUND_NAMES];
 
 const TABLES: &[PacketTable] = &[PacketTable {
-    key: "play/clientbound",
+    state: ConnectionState::Game,
+    side: PacketSide::Clientbound,
     packets: &[PacketLayout::new("player_chat", PLAYER_CHAT)],
 }];
 

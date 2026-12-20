@@ -1,4 +1,5 @@
 use crate::layouts_778;
+use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_shape::SHAPES_776;
@@ -137,7 +138,7 @@ fn layout_776(name: &str) -> Option<&'static Layout> {
             stacks: SHAPES_776,
             ..*layouts_778()
         }
-        .find("play/clientbound", name)
+        .find(ConnectionState::Game, PacketSide::Clientbound, name)
     })
 }
 

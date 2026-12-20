@@ -1,6 +1,7 @@
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::frame::PacketFrame;
 use mcrs_minecraft_protocol::table::row_of;
+use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound_ids;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
@@ -109,7 +110,7 @@ fn target(hop: Hop, name: &str) -> i32 {
     };
     let play = names
         .iter()
-        .find(|table| table.key == "play/clientbound")
+        .find(|table| table.state == ConnectionState::Game && table.side == PacketSide::Clientbound)
         .unwrap();
     row_of(play.names, name).unwrap()
 }

@@ -639,7 +639,9 @@ impl Generated {
 }
 
 pub(crate) fn packet_ids(schemas: &[Schema], side: &str) -> Result<String> {
-    let mut out = String::from("use mcrs_minecraft_protocol::table::PacketNames;\n");
+    let mut out = String::from(
+        "use mcrs_minecraft_protocol::table::PacketNames;\nuse mcrs_minecraft_protocol::{ConnectionState, PacketSide};\n",
+    );
     for schema in schemas {
         writeln!(out, "pub mod v{} {{", schema.protocol).map_err(invalid)?;
         for table in PACKET_TABLES.iter().filter(|table| table.ends_with(side)) {
@@ -676,12 +678,36 @@ pub(crate) fn packet_ids(schemas: &[Schema], side: &str) -> Result<String> {
                 .map(|name| format!("{:?}", name.strip_prefix("minecraft:").unwrap_or(name)))
                 .collect::<Vec<_>>()
                 .join(", ");
-            writeln!(out, "PacketNames {{ key: {table:?}, names: &[{names}] }},")
-                .map_err(invalid)?;
+            let (state, table_side) = table_variants(table)?;
+            writeln!(
+                out,
+                "PacketNames {{ state: ConnectionState::{state}, side: PacketSide::{table_side}, names: &[{names}] }},"
+            )
+            .map_err(invalid)?;
         }
         writeln!(out, "];").map_err(invalid)?;
     }
     Ok(out)
+}
+
+fn table_variants(table: &str) -> Result<(&'static str, &'static str)> {
+    let (state, side) = table
+        .split_once('/')
+        .ok_or_else(|| invalid(format!("{table}: a packet table is state/side")))?;
+    let state = match state {
+        "handshake" => "Handshaking",
+        "status" => "Status",
+        "login" => "Login",
+        "configuration" => "Configuration",
+        "play" => "Game",
+        _ => return Err(invalid(format!("{table}: unknown connection state"))),
+    };
+    let side = match side {
+        "clientbound" => "Clientbound",
+        "serverbound" => "Serverbound",
+        _ => return Err(invalid(format!("{table}: unknown packet side"))),
+    };
+    Ok((state, side))
 }
 
 const GATED_TABLES: [(&str, &str, &str); 4] = [

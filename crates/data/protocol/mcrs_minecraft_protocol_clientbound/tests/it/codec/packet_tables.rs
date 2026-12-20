@@ -47,7 +47,10 @@ fn the_generated_native_names_are_the_names_of_the_native_tables() {
             PacketSide::Clientbound => clientbound_ids::PACKET_NAMES_778,
             PacketSide::Serverbound => serverbound_ids::PACKET_NAMES_778,
         };
-        let names = generated.iter().find(|names| names.key == key).unwrap();
+        let names = generated
+            .iter()
+            .find(|names| names.state == table.state && names.side == table.side)
+            .unwrap();
         assert_eq!(names.names, table.names, "{key}");
     }
 }

@@ -1,5 +1,6 @@
 use crate::components::{newer_id, older_id};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
@@ -584,7 +585,7 @@ fn locate_packet(protocol: i32, id: i32, mut body: &[u8], found: &mut Found) {
     let name = names[table][usize::try_from(id).unwrap()].trim_start_matches("minecraft:");
     let layout = match name {
         "update_advancements" => Some(&UPDATE_ADVANCEMENTS),
-        _ => layouts_778().find(table, name),
+        _ => layouts_778().find(ConnectionState::Game, PacketSide::Clientbound, name),
     };
     let Some(layout) = layout else {
         found.undescribed += 1;

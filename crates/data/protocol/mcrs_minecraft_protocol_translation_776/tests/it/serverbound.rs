@@ -1,3 +1,4 @@
+use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
@@ -157,7 +158,11 @@ fn every_serverbound_record_of_the_capture_translates_and_decodes() {
                 name = target;
             }
             assert_eq!(target, name);
-            match layouts_778().find("play/serverbound", name.trim_start_matches("minecraft:")) {
+            match layouts_778().find(
+                ConnectionState::Game,
+                PacketSide::Serverbound,
+                name.trim_start_matches("minecraft:"),
+            ) {
                 Some(layout) => walker.body(layout, translated).unwrap(),
                 None => assert_eq!(translated, body, "{name}"),
             }

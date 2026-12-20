@@ -6,11 +6,14 @@ use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_item_table::DefaultPatches;
 use mcrs_minecraft_particle::OptionsTable;
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Decode;
+use mcrs_minecraft_protocol::PacketSide;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt;
 use mcrs_minecraft_protocol::table::PacketNames;
+use mcrs_minecraft_protocol::table::same_bytes;
 use mcrs_minecraft_static_registry::KeyOrder;
 
 use mcrs_minecraft_protocol_field::EntityDataTable;
@@ -243,7 +246,8 @@ const fn edited(layout: &Layout, depth: u8) -> bool {
 
 #[derive(Clone, Copy, Debug)]
 pub struct PacketTable {
-    pub key: &'static str,
+    pub state: ConnectionState,
+    pub side: PacketSide,
     pub packets: &'static [PacketLayout],
 }
 
@@ -261,59 +265,42 @@ pub struct Layouts {
     pub level_particles_head: Option<usize>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TableKey {
-    HandshakeServerbound,
-    StatusClientbound,
-    StatusServerbound,
-    LoginClientbound,
-    LoginServerbound,
-    ConfigurationClientbound,
-    ConfigurationServerbound,
-    PlayClientbound,
-    PlayServerbound,
+const SLOTS: usize = 10;
+
+const fn slot(state: ConnectionState, side: PacketSide) -> usize {
+    state as usize * 2 + side as usize
 }
 
-impl TableKey {
-    pub(crate) const ALL: [TableKey; 9] = [
-        TableKey::HandshakeServerbound,
-        TableKey::StatusClientbound,
-        TableKey::StatusServerbound,
-        TableKey::LoginClientbound,
-        TableKey::LoginServerbound,
-        TableKey::ConfigurationClientbound,
-        TableKey::ConfigurationServerbound,
-        TableKey::PlayClientbound,
-        TableKey::PlayServerbound,
-    ];
+const fn slot_state(slot: usize) -> ConnectionState {
+    match slot / 2 {
+        0 => ConnectionState::Handshaking,
+        1 => ConnectionState::Status,
+        2 => ConnectionState::Login,
+        3 => ConnectionState::Configuration,
+        _ => ConnectionState::Game,
+    }
+}
 
-    pub(crate) const fn name(self) -> &'static str {
-        match self {
-            TableKey::HandshakeServerbound => "handshake/serverbound",
-            TableKey::StatusClientbound => "status/clientbound",
-            TableKey::StatusServerbound => "status/serverbound",
-            TableKey::LoginClientbound => "login/clientbound",
-            TableKey::LoginServerbound => "login/serverbound",
-            TableKey::ConfigurationClientbound => "configuration/clientbound",
-            TableKey::ConfigurationServerbound => "configuration/serverbound",
-            TableKey::PlayClientbound => "play/clientbound",
-            TableKey::PlayServerbound => "play/serverbound",
-        }
+const fn slot_side(slot: usize) -> PacketSide {
+    if slot & 1 == 0 {
+        PacketSide::Clientbound
+    } else {
+        PacketSide::Serverbound
     }
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct PacketIndex {
-    tables: [&'static [Option<&'static PacketLayout>]; 9],
+    tables: [&'static [Option<&'static PacketLayout>]; SLOTS],
 }
 
 impl PacketIndex {
     pub(crate) const fn size(names: &[&'static [PacketNames]; 2]) -> usize {
         let mut size = 0;
-        let mut keys = TableKey::ALL.as_slice();
-        while let [key, tail @ ..] = keys {
-            size += table_names(names, key.name()).len();
-            keys = tail;
+        let mut slot = 0;
+        while slot < SLOTS {
+            size += table_names(names, slot_state(slot), slot_side(slot)).len();
+            slot += 1;
         }
         size
     }
@@ -325,18 +312,19 @@ impl PacketIndex {
     ) -> [Option<&'static PacketLayout>; N] {
         let mut out = [None; N];
         let mut slots = out.as_mut_slice();
-        let mut keys = TableKey::ALL.as_slice();
-        while let [key, key_tail @ ..] = keys {
-            let mut packet_names = table_names(names, key.name());
+        let mut at = 0;
+        while at < SLOTS {
+            let (state, side) = (slot_state(at), slot_side(at));
+            let mut packet_names = table_names(names, state, side);
             while let [name, name_tail @ ..] = packet_names {
-                let [slot, slot_tail @ ..] = slots else {
+                let [out_slot, slot_tail @ ..] = slots else {
                     return out;
                 };
-                *slot = lookup(tables, base, key.name(), name);
+                *out_slot = lookup(tables, base, state, side, name);
                 slots = slot_tail;
                 packet_names = name_tail;
             }
-            keys = key_tail;
+            at += 1;
         }
         out
     }
@@ -345,45 +333,36 @@ impl PacketIndex {
         names: &[&'static [PacketNames]; 2],
         packets: &'static [Option<&'static PacketLayout>],
     ) -> Self {
-        let mut tables: [&'static [Option<&'static PacketLayout>]; 9] = [&[]; 9];
-        let mut slots = tables.as_mut_slice();
-        let mut keys = TableKey::ALL.as_slice();
+        let mut tables: [&'static [Option<&'static PacketLayout>]; SLOTS] = [&[]; SLOTS];
         let mut rest = packets;
-        while let ([key, key_tail @ ..], [slot, slot_tail @ ..]) = (keys, slots) {
-            let Some((head, tail)) = rest.split_at_checked(table_names(names, key.name()).len())
+        let mut at = 0;
+        let mut slots = tables.as_mut_slice();
+        while let [out, slot_tail @ ..] = slots {
+            let Some((head, tail)) =
+                rest.split_at_checked(table_names(names, slot_state(at), slot_side(at)).len())
             else {
                 break;
             };
-            *slot = head;
+            *out = head;
             rest = tail;
-            keys = key_tail;
             slots = slot_tail;
+            at += 1;
         }
         Self { tables }
     }
 }
 
-const fn same(left: &str, right: &str) -> bool {
-    let mut left = left.as_bytes();
-    let mut right = right.as_bytes();
-    loop {
-        match (left, right) {
-            ([], []) => return true,
-            ([x, left_tail @ ..], [y, right_tail @ ..]) if *x == *y => {
-                left = left_tail;
-                right = right_tail;
-            }
-            _ => return false,
-        }
-    }
-}
-
-const fn table_names(names: &[&'static [PacketNames]; 2], key: &str) -> &'static [&'static str] {
+const fn table_names(
+    names: &[&'static [PacketNames]; 2],
+    state: ConnectionState,
+    side: PacketSide,
+) -> &'static [&'static str] {
+    let wanted = slot(state, side);
     let mut sides = names.as_slice();
-    while let [side, side_tail @ ..] = sides {
-        let mut entries: &'static [PacketNames] = side;
+    while let [side_names, side_tail @ ..] = sides {
+        let mut entries: &'static [PacketNames] = side_names;
         while let [entry, tail @ ..] = entries {
-            if same(entry.key, key) {
+            if slot(entry.state, entry.side) == wanted {
                 return entry.names;
             }
             entries = tail;
@@ -396,18 +375,20 @@ const fn table_names(names: &[&'static [PacketNames]; 2], key: &str) -> &'static
 const fn lookup(
     tables: &'static [PacketTable],
     base: Option<&'static Layouts>,
-    table: &str,
+    state: ConnectionState,
+    side: PacketSide,
     name: &str,
 ) -> Option<&'static PacketLayout> {
+    let wanted = slot(state, side);
     let mut tables = tables;
     let mut base = base;
     loop {
         let mut rest = tables;
         while let [candidate, tail @ ..] = rest {
-            if same(candidate.key, table) {
+            if slot(candidate.state, candidate.side) == wanted {
                 let mut packets = candidate.packets;
                 while let [packet, packet_tail @ ..] = packets {
-                    if same(packet.name, name) {
+                    if same_bytes(packet.name.as_bytes(), name.as_bytes()) {
                         return Some(packet);
                     }
                     packets = packet_tail;
@@ -426,16 +407,26 @@ const fn lookup(
 
 impl Layouts {
     #[must_use]
-    pub fn find(&self, table: &str, name: &str) -> Option<&'static Layout> {
-        lookup(self.tables, self.base, table, name).map(|packet| &packet.layout)
+    pub fn find(
+        &self,
+        state: ConnectionState,
+        side: PacketSide,
+        name: &str,
+    ) -> Option<&'static Layout> {
+        lookup(self.tables, self.base, state, side, name).map(|packet| &packet.layout)
     }
 
     #[must_use]
-    pub fn packet(&self, table: TableKey, id: i32) -> Option<&'static PacketLayout> {
+    pub fn packet(
+        &self,
+        state: ConnectionState,
+        side: PacketSide,
+        id: i32,
+    ) -> Option<&'static PacketLayout> {
         let index = usize::try_from(id).ok()?;
         self.index
             .tables
-            .get(table as usize)?
+            .get(slot(state, side))?
             .get(index)
             .copied()
             .flatten()

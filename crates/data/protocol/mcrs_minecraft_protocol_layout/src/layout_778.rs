@@ -27,6 +27,8 @@ use crate::layout::TEXT;
 use crate::layout::TextForm;
 use crate::layout::UUID;
 use crate::layout::When;
+use mcrs_minecraft_protocol::ConnectionState;
+use mcrs_minecraft_protocol::PacketSide;
 use mcrs_minecraft_protocol::table::PacketNames;
 use mcrs_minecraft_protocol_clientbound::packet_ids::PACKET_NAMES_778 as CLIENTBOUND_NAMES;
 use mcrs_minecraft_protocol_serverbound::packet_ids::PACKET_NAMES_778 as SERVERBOUND_NAMES;
@@ -778,31 +780,38 @@ const NAMES: [&[PacketNames]; 2] = [CLIENTBOUND_NAMES, SERVERBOUND_NAMES];
 
 const TABLES: &[PacketTable] = &[
     PacketTable {
-        key: "handshake/serverbound",
+        state: ConnectionState::Handshaking,
+        side: PacketSide::Serverbound,
         packets: HANDSHAKE,
     },
     PacketTable {
-        key: "login/clientbound",
+        state: ConnectionState::Login,
+        side: PacketSide::Clientbound,
         packets: LOGIN_CLIENTBOUND,
     },
     PacketTable {
-        key: "login/serverbound",
+        state: ConnectionState::Login,
+        side: PacketSide::Serverbound,
         packets: LOGIN_SERVERBOUND,
     },
     PacketTable {
-        key: "configuration/clientbound",
+        state: ConnectionState::Configuration,
+        side: PacketSide::Clientbound,
         packets: CONFIGURATION_CLIENTBOUND,
     },
     PacketTable {
-        key: "configuration/serverbound",
+        state: ConnectionState::Configuration,
+        side: PacketSide::Serverbound,
         packets: CONFIGURATION_SERVERBOUND,
     },
     PacketTable {
-        key: "play/clientbound",
+        state: ConnectionState::Game,
+        side: PacketSide::Clientbound,
         packets: PLAY_CLIENTBOUND,
     },
     PacketTable {
-        key: "play/serverbound",
+        state: ConnectionState::Game,
+        side: PacketSide::Serverbound,
         packets: PLAY_SERVERBOUND,
     },
 ];
