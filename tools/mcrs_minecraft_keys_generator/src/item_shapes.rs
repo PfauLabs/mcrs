@@ -756,6 +756,36 @@ const HISTORY_REGISTRIES: [&str; 14] = [
     "minecraft:worldgen/material_rule_type",
 ];
 
+const RENAMED_HISTORY: [(&str, &str, u32); 4] = [
+    (
+        "minecraft:worldgen/carver_type",
+        "minecraft:worldgen/carver",
+        776,
+    ),
+    (
+        "minecraft:worldgen/feature_type",
+        "minecraft:worldgen/feature",
+        776,
+    ),
+    (
+        "minecraft:worldgen/material_condition_type",
+        "minecraft:worldgen/material_condition",
+        776,
+    ),
+    (
+        "minecraft:worldgen/material_rule_type",
+        "minecraft:worldgen/material_rule",
+        776,
+    ),
+];
+
+fn older_name(registry: &str, protocol: u32) -> Option<&'static str> {
+    RENAMED_HISTORY
+        .iter()
+        .find(|&&(name, _, since)| name == registry && since == protocol)
+        .map(|&(_, older, _)| older)
+}
+
 pub struct ProtocolRegistries {
     pub protocol: u32,
     pub lists: BTreeMap<String, Vec<String>>,
@@ -851,7 +881,10 @@ fn history_text(
     let stem = constant_name::identity(registry)?.to_ascii_uppercase();
     let mut out = format!("\nuse {key_order};\n");
     for ProtocolRegistries { protocol, lists } in protocols {
-        let Some(keys) = lists.get(registry) else {
+        let Some(keys) = lists
+            .get(registry)
+            .or_else(|| lists.get(older_name(registry, *protocol)?))
+        else {
             continue;
         };
         let mut ids: Vec<Option<usize>> = vec![None; native.len()];

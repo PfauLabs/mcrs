@@ -71,6 +71,91 @@ impl Registered for FeatureType {
 use mcrs_minecraft_registries::static_key::KeyOrder;
 
 #[rustfmt::skip]
+pub static FEATURE_TYPE_776: KeyOrder<FeatureType> = KeyOrder::new(
+    &[
+        "minecraft:no_op", "minecraft:tree", "minecraft:fallen_tree", "minecraft:block_pile",
+        "minecraft:spring_feature", "minecraft:chorus_plant", "minecraft:replace_single_block",
+        "minecraft:void_start_platform", "minecraft:desert_well", "minecraft:fossil",
+        "minecraft:huge_red_mushroom", "minecraft:huge_brown_mushroom", "minecraft:spike",
+        "minecraft:glowstone_blob", "minecraft:freeze_top_layer", "minecraft:vines",
+        "minecraft:block_column", "minecraft:vegetation_patch",
+        "minecraft:waterlogged_vegetation_patch", "minecraft:root_system",
+        "minecraft:multiface_growth", "minecraft:underwater_magma", "minecraft:monster_room",
+        "minecraft:blue_ice", "minecraft:iceberg", "minecraft:block_blob", "minecraft:disk",
+        "minecraft:lake", "minecraft:ore", "minecraft:end_platform", "minecraft:end_spike",
+        "minecraft:end_island", "minecraft:end_gateway", "minecraft:seagrass", "minecraft:kelp",
+        "minecraft:coral_tree", "minecraft:coral_mushroom", "minecraft:coral_claw",
+        "minecraft:sea_pickle", "minecraft:simple_block", "minecraft:bamboo",
+        "minecraft:huge_fungus", "minecraft:nether_forest_vegetation", "minecraft:weeping_vines",
+        "minecraft:twisting_vines", "minecraft:basalt_columns", "minecraft:delta_feature",
+        "minecraft:netherrack_replace_blobs", "minecraft:fill_layer", "minecraft:bonus_chest",
+        "minecraft:basalt_pillar", "minecraft:scattered_ore", "minecraft:random_selector",
+        "minecraft:weighted_random_selector", "minecraft:simple_random_selector",
+        "minecraft:random_boolean_selector", "minecraft:sequence", "minecraft:template",
+        "minecraft:geode", "minecraft:speleothem_cluster", "minecraft:large_dripstone",
+        "minecraft:speleothem", "minecraft:sculk_patch",
+    ],
+    &[
+        Some(FeatureType::NoOp), Some(FeatureType::Tree), Some(FeatureType::FallenTree),
+        Some(FeatureType::BlockPile), Some(FeatureType::SpringFeature),
+        Some(FeatureType::ChorusPlant), Some(FeatureType::ReplaceSingleBlock),
+        Some(FeatureType::VoidStartPlatform), None, Some(FeatureType::Fossil),
+        Some(FeatureType::HugeRedMushroom), Some(FeatureType::HugeBrownMushroom),
+        Some(FeatureType::Spike), None, Some(FeatureType::FreezeTopLayer), Some(FeatureType::Vines),
+        Some(FeatureType::BlockColumn), Some(FeatureType::VegetationPatch),
+        Some(FeatureType::WaterloggedVegetationPatch), Some(FeatureType::RootSystem),
+        Some(FeatureType::MultifaceGrowth), Some(FeatureType::UnderwaterMagma),
+        Some(FeatureType::MonsterRoom), Some(FeatureType::BlueIce), Some(FeatureType::Iceberg),
+        Some(FeatureType::BlockBlob), Some(FeatureType::Disk), Some(FeatureType::Lake),
+        Some(FeatureType::Ore), Some(FeatureType::EndPlatform), Some(FeatureType::EndSpike),
+        Some(FeatureType::EndIsland), Some(FeatureType::EndGateway), None, None,
+        Some(FeatureType::CoralTree), None, Some(FeatureType::CoralClaw), None,
+        Some(FeatureType::SimpleBlock), Some(FeatureType::Bamboo), Some(FeatureType::HugeFungus),
+        None, None, None, None, Some(FeatureType::DeltaFeature),
+        Some(FeatureType::NetherrackReplaceBlobs), Some(FeatureType::FillLayer),
+        Some(FeatureType::BonusChest), None, Some(FeatureType::ScatteredOre),
+        Some(FeatureType::RandomSelector), Some(FeatureType::WeightedRandomSelector),
+        Some(FeatureType::SimpleRandomSelector), Some(FeatureType::RandomBooleanSelector),
+        Some(FeatureType::Sequence), Some(FeatureType::Template), Some(FeatureType::Geode),
+        Some(FeatureType::SpeleothemCluster), None, Some(FeatureType::Speleothem),
+        Some(FeatureType::SculkPatch),
+    ],
+    &[
+        Some(40), Some(25), Some(16), Some(3), Some(23), Some(49), Some(5), Some(37), Some(35),
+        None, Some(46), Some(26), Some(32), Some(31), Some(29), None, Some(30), Some(2), Some(48),
+        Some(9), Some(14), Some(58), Some(11), Some(41), Some(10), Some(24), Some(27), None,
+        Some(22), Some(20), Some(47), Some(0), Some(28), None, None, Some(55), None, Some(52),
+        Some(6), Some(19), Some(51), Some(62), Some(56), Some(39), Some(54), None, Some(61),
+        Some(59), Some(12), Some(4), None, Some(57), Some(1), Some(21), Some(17), Some(15), Some(7),
+        Some(18), Some(53),
+    ],
+);
+
+pub const DESERT_WELL_776: u32 = 8;
+
+pub const GLOWSTONE_BLOB_776: u32 = 13;
+
+pub const SEAGRASS_776: u32 = 33;
+
+pub const KELP_776: u32 = 34;
+
+pub const CORAL_MUSHROOM_776: u32 = 36;
+
+pub const SEA_PICKLE_776: u32 = 38;
+
+pub const NETHER_FOREST_VEGETATION_776: u32 = 42;
+
+pub const WEEPING_VINES_776: u32 = 43;
+
+pub const TWISTING_VINES_776: u32 = 44;
+
+pub const BASALT_COLUMNS_776: u32 = 45;
+
+pub const BASALT_PILLAR_776: u32 = 50;
+
+pub const LARGE_DRIPSTONE_776: u32 = 60;
+
+#[rustfmt::skip]
 pub static FEATURE_TYPE_777: KeyOrder<FeatureType> = KeyOrder::new(
     &[
         "minecraft:bamboo", "minecraft:block_blob", "minecraft:block_column",

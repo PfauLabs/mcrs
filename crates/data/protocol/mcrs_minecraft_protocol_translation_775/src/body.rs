@@ -19,7 +19,9 @@ use mcrs_minecraft_block_key::block_entity_type_keys::{
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_775, DATA_COMPONENT_TYPE_776,
 };
-use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::ENTITY_SUB_PREDICATE_TYPE_776;
+use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::{
+    ENTITY_SUB_PREDICATE_TYPE_776, EntitySubPredicateType,
+};
 
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &KEY_SUBSTITUTES,
@@ -237,10 +239,11 @@ fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {
 }
 
 fn part_index(key: &str) -> Option<usize> {
-    ENTITY_SUB_PREDICATE_TYPE_776
-        .names()
-        .iter()
-        .position(|part| *part == key)
+    if !key.starts_with(NAMESPACE) {
+        return None;
+    }
+    let part = EntitySubPredicateType::read(key)?;
+    ENTITY_SUB_PREDICATE_TYPE_776.id_u16(part).map(usize::from)
 }
 
 fn is_entity_predicate(compound: &NbtCompound) -> bool {

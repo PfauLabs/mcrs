@@ -8,7 +8,7 @@ use serde::de::DeserializeOwned;
 use serde::{Serialize, Serializer};
 
 use crate::attribute_table::{HeapAttribute, PlainAttribute, info};
-use crate::color;
+use crate::color::{self, Form};
 use crate::kind::AttributeType;
 use crate::mob_spawns::MobSpawnSettings;
 use crate::read_error::AttributeReadError;
@@ -190,6 +190,21 @@ fn tri_state(tag: &NbtTag) -> Result<TriState, AttributeReadError> {
 
 impl AttributeValue {
     pub fn read(kind: AttributeType, tag: &NbtTag) -> Result<AttributeValue, AttributeReadError> {
+        Self::read_in(kind, tag, Form::File)
+    }
+
+    pub fn read_network(
+        kind: AttributeType,
+        tag: &NbtTag,
+    ) -> Result<AttributeValue, AttributeReadError> {
+        Self::read_in(kind, tag, Form::Network)
+    }
+
+    pub(crate) fn read_in(
+        kind: AttributeType,
+        tag: &NbtTag,
+        form: Form,
+    ) -> Result<AttributeValue, AttributeReadError> {
         use AttributeType as T;
         use PlainValue as P;
         Ok(match kind {
@@ -197,8 +212,8 @@ impl AttributeValue {
             T::TriState => AttributeValue::Plain(P::TriState(tri_state(tag)?)),
             T::Float | T::AngleDegrees => AttributeValue::Plain(P::Float(read_float(tag)?)),
             T::Integer => AttributeValue::Plain(P::Integer(read_integer(tag)?)),
-            T::RgbColor => AttributeValue::Plain(P::Rgb(color::read_rgb(tag)?)),
-            T::ArgbColor => AttributeValue::Plain(P::Argb(color::read_argb(tag)?)),
+            T::RgbColor => AttributeValue::Plain(P::Rgb(color::read_rgb(tag, form)?)),
+            T::ArgbColor => AttributeValue::Plain(P::Argb(color::read_argb(tag, form)?)),
             T::MoonPhase => AttributeValue::Plain(P::MoonPhase(decode(tag)?)),
             T::Activity => AttributeValue::Plain(P::Activity(decode(tag)?)),
             T::BedRule => AttributeValue::BedRule(decode(tag)?),

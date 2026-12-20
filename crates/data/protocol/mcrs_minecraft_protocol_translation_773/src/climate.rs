@@ -73,7 +73,7 @@ impl<'a> Layers<'a> {
 }
 
 pub(crate) fn rgb_value(tag: &NbtTag) -> Option<[f32; 3]> {
-    AttributeValue::read(AttributeType::RgbColor, tag)
+    AttributeValue::read_network(AttributeType::RgbColor, tag)
         .ok()?
         .as_rgb()
 }

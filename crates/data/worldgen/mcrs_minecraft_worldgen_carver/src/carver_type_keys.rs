@@ -14,6 +14,21 @@ impl Registered for CarverType {
 use mcrs_minecraft_registries::static_key::KeyOrder;
 
 #[rustfmt::skip]
+pub static CARVER_TYPE_776: KeyOrder<CarverType> = KeyOrder::new(
+    &[
+        "minecraft:cave", "minecraft:nether_cave", "minecraft:canyon",
+    ],
+    &[
+        Some(CarverType::Cave), None, Some(CarverType::Canyon),
+    ],
+    &[
+        Some(0), Some(2),
+    ],
+);
+
+pub const NETHER_CAVE_776: u32 = 1;
+
+#[rustfmt::skip]
 pub static CARVER_TYPE_777: KeyOrder<CarverType> = KeyOrder::new(
     &[
         "minecraft:cave", "minecraft:canyon",

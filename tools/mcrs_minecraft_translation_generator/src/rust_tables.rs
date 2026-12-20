@@ -85,7 +85,7 @@ const fn id_registry(registry: &'static str, emit: Emit, protocols: &'static [i3
     }
 }
 
-const ID_REGISTRIES: [IdRegistry; 7] = [
+const ID_REGISTRIES: [IdRegistry; 3] = [
     id_registry(
         "minecraft:command_argument_type",
         Emit::Constants,
@@ -97,10 +97,6 @@ const ID_REGISTRIES: [IdRegistry; 7] = [
         Emit::Keys,
         &[772, 773, 774, 776],
     ),
-    id_registry("minecraft:worldgen/carver", Emit::Keys, &[776]),
-    id_registry("minecraft:worldgen/feature", Emit::Keys, &[776]),
-    id_registry("minecraft:worldgen/material_condition", Emit::Keys, &[776]),
-    id_registry("minecraft:worldgen/material_rule", Emit::Keys, &[776]),
 ];
 
 const NAMED_ITEM_PROTOCOLS: [i32; 2] = [775, 776];

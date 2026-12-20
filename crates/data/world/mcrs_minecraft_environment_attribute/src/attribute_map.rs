@@ -9,6 +9,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::attribute_table::info;
 use crate::attribute_value::{AttributeValue, PlainValue, default_value};
+use crate::color::Form;
 use crate::kind::AttributeType;
 use crate::operation::{Argument, ArgumentKind};
 use crate::read_error::AttributeReadError;
@@ -73,10 +74,19 @@ pub fn read_argument(
     modifier: Operation,
     tag: &NbtTag,
 ) -> Result<Argument, AttributeReadError> {
+    read_argument_in(attribute, modifier, tag, Form::File)
+}
+
+fn read_argument_in(
+    attribute: EnvironmentAttribute,
+    modifier: Operation,
+    tag: &NbtTag,
+    form: Form,
+) -> Result<Argument, AttributeReadError> {
     let kind: AttributeType = info(attribute).kind;
     let argument_kind = ArgumentKind::of(modifier, kind)
         .ok_or(AttributeReadError::ModifierMismatch(modifier.name()))?;
-    let argument = Argument::read(argument_kind, tag)?;
+    let argument = Argument::read_in(argument_kind, tag, form)?;
     if let (Operation::Override, Argument::Value(value)) = (modifier, &argument) {
         check_range(attribute, value)?;
     }
@@ -86,9 +96,10 @@ pub fn read_argument(
 fn read_entry(
     attribute: EnvironmentAttribute,
     tag: &NbtTag,
+    form: Form,
 ) -> Result<ModifierEntry, AttributeReadError> {
     let kind = info(attribute).kind;
-    if let Ok(value) = AttributeValue::read(kind, tag) {
+    if let Ok(value) = AttributeValue::read_in(kind, tag, form) {
         check_range(attribute, &value)?;
         return Ok(ModifierEntry {
             modifier: Operation::Override,
@@ -106,7 +117,7 @@ fn read_entry(
         .ok_or(AttributeReadError::Missing("argument"))?;
     Ok(ModifierEntry {
         modifier,
-        argument: read_argument(attribute, modifier, argument)?,
+        argument: read_argument_in(attribute, modifier, argument, form)?,
     })
 }
 
@@ -117,7 +128,7 @@ pub fn fold_layers<'a>(
     let key = attribute.as_static_str();
     let mut value = default_value(attribute);
     for tag in layers.into_iter().filter_map(|layer| layer.get(key)) {
-        value = read_entry(attribute, tag)?.apply(value);
+        value = read_entry(attribute, tag, Form::Network)?.apply(value);
     }
     Ok(value.sanitized(attribute))
 }
@@ -129,12 +140,6 @@ fn read_operation(tag: Option<&NbtTag>) -> Result<Operation, AttributeReadError>
         Some(_) => Err(AttributeReadError::ModifierNotString),
         None => Err(AttributeReadError::Missing("modifier")),
     }
-}
-
-#[derive(Clone, Copy)]
-enum Form {
-    File,
-    Network,
 }
 
 #[derive(Deserialize)]
@@ -151,7 +156,7 @@ enum FileBoolean {
 impl FileBoolean {
     fn read(self, attribute: EnvironmentAttribute) -> Result<ModifierEntry, AttributeReadError> {
         match self {
-            Self::Value(value) => read_entry(attribute, &NbtTag::Byte(i8::from(value))),
+            Self::Value(value) => read_entry(attribute, &NbtTag::Byte(i8::from(value)), Form::File),
             Self::Modifier { modifier, argument } => {
                 let modifier = read_operation(modifier.as_ref())?;
                 Ok(ModifierEntry {
@@ -263,7 +268,7 @@ impl<'de> Deserialize<'de> for ModifierMap {
                         (Form::File, AttributeType::Boolean) => {
                             map.next_value::<FileBoolean>()?.read(attribute)
                         }
-                        _ => read_entry(attribute, &map.next_value::<NbtTag>()?),
+                        _ => read_entry(attribute, &map.next_value::<NbtTag>()?, self.0),
                     };
                     let entry = entry.map_err(|message| {
                         de::Error::custom(format!("{}: {message}", attribute.as_static_str()))

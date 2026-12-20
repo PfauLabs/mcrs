@@ -10,6 +10,7 @@ use serde::{Serialize, Serializer};
 use crate::attribute_value::{
     AttributeValue, Interpolation, PlainValue, channels, lerp_i32, read_float,
 };
+use crate::color::Form;
 use crate::kind::AttributeType;
 use crate::mob_spawns::MobSpawnSettings;
 use crate::read_error::AttributeReadError;
@@ -226,9 +227,17 @@ impl Argument {
     }
 
     pub fn read(kind: ArgumentKind, tag: &NbtTag) -> Result<Argument, AttributeReadError> {
+        Self::read_in(kind, tag, Form::File)
+    }
+
+    pub(crate) fn read_in(
+        kind: ArgumentKind,
+        tag: &NbtTag,
+        form: Form,
+    ) -> Result<Argument, AttributeReadError> {
         match (kind, tag) {
             (ArgumentKind::Value(kind), tag) => {
-                AttributeValue::read(kind, tag).map(Argument::Value)
+                AttributeValue::read_in(kind, tag, form).map(Argument::Value)
             }
             (ArgumentKind::FloatBlend, NbtTag::Compound(fields)) => {
                 let value = read_float(

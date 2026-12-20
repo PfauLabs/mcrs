@@ -24,6 +24,28 @@ impl Registered for MaterialConditionType {
 use mcrs_minecraft_registries::static_key::KeyOrder;
 
 #[rustfmt::skip]
+pub static MATERIAL_CONDITION_TYPE_776: KeyOrder<MaterialConditionType> = KeyOrder::new(
+    &[
+        "minecraft:biome", "minecraft:noise_threshold", "minecraft:vertical_gradient",
+        "minecraft:y_above", "minecraft:water", "minecraft:temperature", "minecraft:steep",
+        "minecraft:not", "minecraft:hole", "minecraft:above_preliminary_surface",
+        "minecraft:stone_depth",
+    ],
+    &[
+        Some(MaterialConditionType::Biome), Some(MaterialConditionType::NoiseThreshold),
+        Some(MaterialConditionType::VerticalGradient), Some(MaterialConditionType::YAbove),
+        Some(MaterialConditionType::Water), Some(MaterialConditionType::Temperature),
+        Some(MaterialConditionType::Steep), Some(MaterialConditionType::Not),
+        Some(MaterialConditionType::Hole), Some(MaterialConditionType::AbovePreliminarySurface),
+        Some(MaterialConditionType::StoneDepth),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), Some(6), Some(7), Some(8), Some(9),
+        Some(10),
+    ],
+);
+
+#[rustfmt::skip]
 pub static MATERIAL_CONDITION_TYPE_777: KeyOrder<MaterialConditionType> = KeyOrder::new(
     &[
         "minecraft:biome", "minecraft:noise_threshold", "minecraft:vertical_gradient",
