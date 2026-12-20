@@ -1,4 +1,6 @@
 use bevy_ecs::entity::Entity;
+use mcrs_minecraft_engine_bridge::SessionConnection;
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_item::Text;
@@ -16,6 +18,7 @@ use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
+use crate::mock_connection;
 use crate::support::{chats, player_display_name};
 
 const DEAD: Uuid = Uuid::from_u128(1);
@@ -292,17 +295,40 @@ fn a_blocked_command_selects_no_dead_player_and_the_others_still_do() {
             Runner::Dead => world.dead,
             Runner::Live => world.live,
         };
+        let connection = world
+            .server
+            .app
+            .world()
+            .get::<SessionConnection>(world.dead)
+            .unwrap()
+            .entity();
+        let (raw, _outgoing) = mock_connection::make_mock_raw_connection();
+        world
+            .server
+            .app
+            .world_mut()
+            .entity_mut(connection)
+            .insert(ServerSideConnection { raw: Box::new(raw) });
         let replies = world.run(runner, case.line);
         assert_eq!(replies.first(), Some(&(case.reply)()), "{}", case.line);
-        let live_moved = world.position(world.live) != live_before;
+        let dead_disconnected = world
+            .server
+            .app
+            .world()
+            .get::<ServerSideConnection>(connection)
+            .is_none();
         let After::Stays {
             dead_moves,
             live_moves,
         } = case.after
         else {
+            assert!(dead_disconnected, "{}", case.line);
+            let live_moved = world.position(world.live) != live_before;
             assert!(!live_moved, "{}", case.line);
             continue;
         };
+        assert!(!dead_disconnected, "{}", case.line);
+        let live_moved = world.position(world.live) != live_before;
         let dead_moved = world.position(world.dead) != dead_before;
         assert_eq!(
             (dead_moved, live_moved),
