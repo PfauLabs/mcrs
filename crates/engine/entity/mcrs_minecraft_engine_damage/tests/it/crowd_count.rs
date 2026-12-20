@@ -114,7 +114,7 @@ fn the_crowd_count_leaves_out_only_the_listed_lower_keys_that_died_in_the_apply(
 }
 
 #[test]
-fn a_packet_crowd_hit_leaves_out_a_listed_key_that_died_before_a_lower_key() {
+fn a_packet_crowd_hit_keeps_a_higher_key_that_died_earlier_in_the_queue() {
     let mut app = scene::app(Executor::Single);
     let lower = scene::living(&mut app, 1, 1.0);
     let crowded = scene::living(&mut app, CROWDED, 20.0);
@@ -145,9 +145,9 @@ fn a_packet_crowd_hit_leaves_out_a_listed_key_that_died_before_a_lower_key() {
     );
     scene::tick(&mut app);
     assert!(
-        !scene::damaged(&app)
+        scene::damaged(&app)
             .iter()
             .any(|damaged| damaged.target == crowded),
-        "the listed key died earlier in the queue, so the crowd is not over the limit"
+        "the listed key is higher than the target, so its death earlier in the queue stays in the count"
     );
 }

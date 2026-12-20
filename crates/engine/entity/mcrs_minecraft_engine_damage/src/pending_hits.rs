@@ -67,7 +67,7 @@ impl PendingHits {
         request
             .crowd
             .as_ref()
-            .is_some_and(|crowd| !crowd.overcrowded(&self.members, dead))
+            .is_some_and(|crowd| !crowd.overcrowded(request.target.key, &self.members, dead))
     }
 
     pub(crate) fn clear(&mut self) {
