@@ -601,6 +601,37 @@ that a hop holds "a thin dispatch".
    the table is built.
 5. **Hooks are `fn` pointers.** The skeleton uses no trait and no `dyn`.
 
+### Corrections after the move of hops 777 and 776
+
+The move of the first two hops showed four facts that points 1 to 3 do not state. These
+points complete them.
+
+6. **Two directions.** A clientbound id and a serverbound id can be equal. The table holds
+   one set of hooks for the down direction and one set for the up direction.
+7. **The hook signature.** A hook is `fn(&mut Ctx<S>, Frame) -> Result<bool, TranslateError>`.
+   The result `true` tells that the hook wrote the packet or dropped it. The result `false`
+   tells that the engine continues with the next step. A hook that only reads the packet
+   returns `false`. Examples are the dimension facts of the login and the entity removals.
+8. **A phase hook.** Some rules apply to each packet of a phase. Hop 777 releases its held
+   registry data before each configuration packet. Hop 776 holds a teleport answer until the
+   next play packet. Each set of hooks holds at most one phase hook for each phase. The engine
+   runs it before the packet hook. When the phase hook wrote records and no later step writes
+   the packet, the engine copies the renumbered packet after the records.
+9. **The order for each packet.** The engine runs these steps in this order, and stops at the
+   first step that writes:
+   1. the phase hook of the direction, if one exists;
+   2. the packet hook for `(phase, id)`, if one exists;
+   3. in the down direction, the item packet walk of the play phase;
+   4. in the down direction, the text row for `(phase, id)`;
+   5. the renumber by name through the `Plan`. A packet with no target id is a counted drop.
+   A text row, an item packet and a hook of one hop do not share a key, so the order of steps
+   3 and 4 does not change a result.
+10. **The login phase.** The login phase has no `Plan`. The rewrite of the login disconnect is
+    a text row with the phase `Login`. The engine has no separate login step.
+11. **One down function.** The chain sends a session packet to the writer copy. The writer copy
+    runs the same steps as the queue copy. So `session_down` and `down` are one function of
+    the engine.
+
 ## Amendment 8
 
 The maintainer decided on 2026-12-20 that the state of a hop belongs to the hop. This amendment
@@ -611,8 +642,8 @@ replaces the rule that the hops share one `SessionState` for the facts that only
 1. **State leaves the core.** State that only one hop reads leaves `SessionState` of the core.
    Examples are the NPCs, the player rotation, the anger, the world clock and the interact-at
    fact, and the fields of hops 773, 776 and 777.
-2. **The hop declares `S`.** A hook is `fn(&mut Ctx<S>)`. `Ctx` lends the shared session and the
-   state of the hop.
+2. **The hop declares `S`.** A hook takes `&mut Ctx<S>` (Amendment 7, point 7). `Ctx` lends the
+   context of the hop, the shared session, the state of the hop and the records.
 3. **The chain holds one field for each compiled hop.** `mcrs_minecraft_protocol_translation`
    holds one state field for each hop that the build compiles. It dispatches on its enum `Hop`
    with a `match`.
