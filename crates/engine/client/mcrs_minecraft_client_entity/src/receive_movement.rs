@@ -15,7 +15,7 @@ use mcrs_minecraft_entity_visual::{
 };
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_player_motion_state::{Relative, Teleport, apply_body_teleport};
+use mcrs_minecraft_player_motion_state::{Relative, Teleport, apply_teleport};
 use mcrs_minecraft_protocol_clientbound::PositionFlag;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntityMotion, ClientboundEntityPositionSync, ClientboundMoveEntityPos,
@@ -211,7 +211,7 @@ fn on_teleport_entity(
         pitch: packet.look.pitch,
         relative: Relative::from_bits_truncate(packet.relatives.bits()),
     };
-    apply_body_teleport(&mut body, &mut orientation, &teleport);
+    apply_teleport(&mut body, &mut orientation, &teleport);
     let request = BodyTeleport { teleport, rotation };
     let position = body.position;
     let placement = Placement::new(position, orientation.yaw, orientation.pitch);

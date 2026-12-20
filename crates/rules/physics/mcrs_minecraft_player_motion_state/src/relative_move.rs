@@ -92,7 +92,7 @@ mod tests {
     fn final_look(step: &Teleport) -> (f32, f32) {
         let mut state = PlayerState::new(AT);
         let mut rotation = LOOK;
-        apply_teleport(&mut state, &mut rotation, step);
+        apply_teleport(&mut state.body, &mut rotation, step);
         (rotation.yaw, rotation.pitch)
     }
 

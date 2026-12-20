@@ -125,7 +125,7 @@ impl Prediction {
         let destination = |candidate: &Candidate| {
             let mut moved = *candidate;
             let mut rotation = self.rotation;
-            apply_teleport(&mut moved.state, &mut rotation, &teleport);
+            apply_teleport(&mut moved.state.body, &mut rotation, &teleport);
             (moved, rotation)
         };
         let threshold = self.limits.offset_threshold;

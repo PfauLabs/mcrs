@@ -1,7 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_trig::Sine;
 
-use crate::player_state::PlayerState;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::OrientationState;
 
@@ -31,15 +30,7 @@ bitflags::bitflags! {
     }
 }
 
-pub fn apply_teleport(state: &mut PlayerState, rotation: &mut OrientationState, packet: &Teleport) {
-    apply_body_teleport(&mut state.body, rotation, packet);
-}
-
-pub fn apply_body_teleport(
-    body: &mut BodyState,
-    rotation: &mut OrientationState,
-    packet: &Teleport,
-) {
+pub fn apply_teleport(body: &mut BodyState, rotation: &mut OrientationState, packet: &Teleport) {
     let relative = packet.relative;
     let pick = |flag: Relative, current: f64, change: f64| {
         if relative.contains(flag) {

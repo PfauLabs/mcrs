@@ -366,7 +366,7 @@ fn lat_008_an_accept_matches_the_destination_of_a_candidate() {
     };
     let mut destination = session.client;
     let mut rotation = session.input.rotation;
-    apply_teleport(&mut destination, &mut rotation, &teleport);
+    apply_teleport(&mut destination.body, &mut rotation, &teleport);
 
     session.prediction.teleport(teleport);
     let far = destination.body.position + DVec3::new(0.0, 0.0, 5.0);

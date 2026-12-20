@@ -83,7 +83,7 @@ fn replay(name: &str, recording: &Recording) -> Result<(), String> {
         for event in events {
             match event {
                 Event::Teleport(teleport) => apply_teleport(
-                    &mut state,
+                    &mut state.body,
                     &mut input.rotation,
                     &Teleport {
                         position: DVec3::from_array(teleport.position),

@@ -171,7 +171,7 @@ pub fn teleport_to(known: Transform, destination: Transform) -> Teleport {
 pub fn landing(known: Transform, teleport: &Teleport) -> Transform {
     let mut state = PlayerState::new(known.translation);
     let mut rotation = OrientationState::facing(known.rotation.yaw(), known.rotation.pitch());
-    mcrs_minecraft_player_motion_state::apply_teleport(&mut state, &mut rotation, teleport);
+    mcrs_minecraft_player_motion_state::apply_teleport(&mut state.body, &mut rotation, teleport);
     Transform {
         translation: state.body.position,
         rotation: Rotation::new(rotation.yaw, rotation.pitch),

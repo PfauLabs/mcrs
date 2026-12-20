@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_entity_key::RequestRun;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_player_motion_state::apply_body_teleport;
+use mcrs_minecraft_player_motion_state::apply_teleport;
 
 use crate::Body;
 use crate::NoGravity;
@@ -142,7 +142,7 @@ pub(crate) fn clear_pending_bodies(mut pending: ResMut<PendingBodies>) {
 
 fn teleported(body: &mut BodyState, teleport: &BodyTeleport) {
     let mut rotation = teleport.rotation;
-    apply_body_teleport(body, &mut rotation, &teleport.teleport);
+    apply_teleport(body, &mut rotation, &teleport.teleport);
 }
 
 pub(crate) fn movers_listed(movers: Res<Movers>) -> bool {

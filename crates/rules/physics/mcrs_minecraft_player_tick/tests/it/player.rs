@@ -318,7 +318,7 @@ fn srv_010_a_teleport_rotates_the_velocity_by_the_table() {
         pitch: 100.0,
         relative: Relative::X | Relative::ROTATE_VELOCITY | Relative::VELOCITY_Y,
     };
-    apply_teleport(&mut state, &mut rotation, &packet);
+    apply_teleport(&mut state.body, &mut rotation, &packet);
     assert_eq!(state.body.position, DVec3::new(11.0, 2.0, 3.0));
     assert_eq!((rotation.yaw, rotation.pitch), (90.0, 90.0));
     assert_eq!(state.body.velocity, DVec3::new(0.0, 0.25, 0.0));

@@ -319,7 +319,7 @@ impl Server {
             Event::Teleport(teleport) => {
                 let mut destination = *self.prediction.accepted();
                 apply_teleport(
-                    &mut destination,
+                    &mut destination.body,
                     &mut self.rotation,
                     &teleport_of(teleport)?,
                 );

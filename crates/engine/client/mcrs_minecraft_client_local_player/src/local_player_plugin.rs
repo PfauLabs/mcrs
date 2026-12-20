@@ -100,7 +100,7 @@ fn apply_server_teleport(
         pitch: teleport.look.pitch,
         relative: Relative::from_bits_truncate(teleport.flags.bits()),
     };
-    apply_teleport(state, &mut rotation, &packet);
+    apply_teleport(&mut state.body, &mut rotation, &packet);
     transform.translation = state.body.position;
     transform.rotation = Rotation::new(rotation.yaw, rotation.pitch);
     velocity.0 = state.body.velocity;
