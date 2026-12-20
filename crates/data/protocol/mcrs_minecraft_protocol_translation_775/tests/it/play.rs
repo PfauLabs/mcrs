@@ -167,41 +167,43 @@ fn check(cases: Vec<Case>) {
     }
 }
 
+fn team_776(colour: Vec<u8>) -> Vec<u8> {
+    [
+        string("t"),
+        vec![0],
+        text("d"),
+        text("p"),
+        text("s"),
+        var_int(2),
+        var_int(3),
+        colour,
+        vec![1],
+        var_int(0),
+    ]
+    .concat()
+}
+
+fn team_body_775(colour: i32) -> Vec<u8> {
+    [
+        string("t"),
+        vec![0],
+        text("d"),
+        vec![1],
+        var_int(2),
+        var_int(3),
+        var_int(colour),
+        text("p"),
+        text("s"),
+        var_int(0),
+    ]
+    .concat()
+}
+
 #[test]
 fn fields_of_changed_layouts_take_the_26_1_form() {
     let particle = |key: &str| id(776, "minecraft:particle_type", key);
     let particle_775 = |key: &str| id(775, "minecraft:particle_type", key);
     let head = vec![0; 46];
-    let team = |colour: Vec<u8>| {
-        [
-            string("t"),
-            vec![0],
-            text("d"),
-            text("p"),
-            text("s"),
-            var_int(2),
-            var_int(3),
-            colour,
-            vec![1],
-            var_int(0),
-        ]
-        .concat()
-    };
-    let team_775 = |colour: i32| {
-        [
-            string("t"),
-            vec![0],
-            text("d"),
-            vec![1],
-            var_int(2),
-            var_int(3),
-            var_int(colour),
-            text("p"),
-            text("s"),
-            var_int(0),
-        ]
-        .concat()
-    };
     let level_event = |event: i32| {
         [
             event.to_be_bytes().to_vec(),
@@ -215,20 +217,20 @@ fn fields_of_changed_layouts_take_the_26_1_form() {
         (
             "a team colour loses its presence flag",
             clientbound_v776::play_clientbound::SET_PLAYER_TEAM,
-            team(vec![1, 5]),
+            team_776(vec![1, 5]),
             vec![(
                 clientbound_v775::play_clientbound::SET_PLAYER_TEAM,
-                team_775(5),
+                team_body_775(5),
             )],
             lost(0, 0),
         ),
         (
             "an absent team colour becomes reset",
             clientbound_v776::play_clientbound::SET_PLAYER_TEAM,
-            team(vec![0]),
+            team_776(vec![0]),
             vec![(
                 clientbound_v775::play_clientbound::SET_PLAYER_TEAM,
-                team_775(21),
+                team_body_775(21),
             )],
             lost(0, 0),
         ),
