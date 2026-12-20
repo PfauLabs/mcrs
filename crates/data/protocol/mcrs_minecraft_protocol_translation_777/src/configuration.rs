@@ -2,10 +2,6 @@ use alloc::string::String;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_command_tree::{ArgumentParser, CommandNode, CommandNodeKind};
-use mcrs_minecraft_command_tree::{ParserProperties, SuggestionType};
-use mcrs_minecraft_keys::command_argument_type as argument;
-use mcrs_minecraft_keys::command_suggestion_type as suggestion;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::configuration::{RegistryTags, TagGroup};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -13,12 +9,12 @@ use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
-use crate::data::registry_ids::v777::command_argument_type as older_argument;
+use crate::commands;
 
+use mcrs_minecraft_protocol_translation_core::HopContext;
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
-use mcrs_minecraft_protocol_translation_core::{Domain, Registry, RegistryHold};
+use mcrs_minecraft_protocol_translation_core::{Domain, Registry};
 use mcrs_minecraft_protocol_translation_core::{Editor, Records, SessionState};
-use mcrs_minecraft_protocol_translation_core::{HopContext, Remap};
 use mcrs_minecraft_protocol_translation_core::{Malformed, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -167,17 +163,6 @@ const ENTITY_TYPE_TAGS: [DerivedTag; 2] = [
     },
 ];
 
-const NODE_KIND_LITERAL: u8 = 0x01;
-const NODE_KIND_ARGUMENT: u8 = 0x02;
-const NODE_EXECUTABLE: u8 = 0x04;
-const NODE_REDIRECT: u8 = 0x08;
-const NODE_SUGGESTIONS: u8 = 0x10;
-const NODE_RESTRICTED: u8 = 0x20;
-
-const STRING_WORD: i32 = 0;
-const STRING_QUOTED: i32 = 1;
-const STRING_GREEDY: i32 = 2;
-
 pub(crate) fn down(
     hop: &HopContext,
     session: &mut SessionState,
@@ -266,12 +251,7 @@ pub(crate) fn play_down(
         return Ok(true);
     }
     if id == v778::play_clientbound::COMMANDS {
-        let mut edits = core::mem::take(&mut session.edits);
-        let written = out.edit(&mut edits, v777::play_clientbound::COMMANDS, &[], |e| {
-            commands(hop, session, body, e)
-        });
-        session.edits = edits;
-        written?;
+        commands::down(hop, session, body, out)?;
         return Ok(true);
     }
     Ok(false)
@@ -668,161 +648,6 @@ fn derive_tags(tags: &mut Vec<TagGroup<'_>>) {
             entries,
         });
     }
-}
-
-fn commands(
-    hop: &HopContext,
-    session: &SessionState,
-    body: &[u8],
-    out: &mut Editor<'_, '_>,
-) -> Result<(), TranslateError> {
-    let mut input = body;
-    let count = VarInt::decode(&mut input).map_err(malformed)?.0;
-    put(out, &VarInt(count))?;
-    for _ in 0..usize::try_from(count).map_err(malformed)? {
-        let node = CommandNode::decode(&mut input).map_err(malformed)?;
-        node_down(hop, session, &node, out)?;
-    }
-    let root = VarInt::decode(&mut input).map_err(malformed)?;
-    put(out, &root)?;
-    if !input.is_empty() {
-        return Err(TranslateError::Malformed(Malformed::Body));
-    }
-    Ok(())
-}
-
-fn node_down(
-    hop: &HopContext,
-    session: &SessionState,
-    node: &CommandNode<'_>,
-    out: &mut Editor<'_, '_>,
-) -> Result<(), TranslateError> {
-    let kind = match &node.kind {
-        CommandNodeKind::Root => 0,
-        CommandNodeKind::Literal(_) => NODE_KIND_LITERAL,
-        CommandNodeKind::Argument { suggestions, .. } => {
-            NODE_KIND_ARGUMENT
-                | if suggestions.is_some() {
-                    NODE_SUGGESTIONS
-                } else {
-                    0
-                }
-        }
-    };
-    let flags = kind
-        | if node.executable { NODE_EXECUTABLE } else { 0 }
-        | if node.redirect.is_some() {
-            NODE_REDIRECT
-        } else {
-            0
-        }
-        | if node.restricted { NODE_RESTRICTED } else { 0 };
-    put(out, &flags)?;
-    put(out, &node.children)?;
-    if let Some(redirect) = node.redirect {
-        put(out, &redirect)?;
-    }
-    match &node.kind {
-        CommandNodeKind::Root => Ok(()),
-        CommandNodeKind::Literal(name) => put(out, &name.as_ref()),
-        CommandNodeKind::Argument {
-            name,
-            parser,
-            suggestions,
-        } => {
-            put(out, &name.as_ref())?;
-            parser_down(hop, session, parser, out)?;
-            match suggestions {
-                Some(SuggestionType::Key(key)) => put(out, &key),
-                Some(SuggestionType::Literal(_)) => put(out, &suggestion::ASK_SERVER),
-                None => Ok(()),
-            }
-        }
-    }
-}
-
-fn parser_down(
-    hop: &HopContext,
-    session: &SessionState,
-    parser: &ArgumentParser<'_>,
-    out: &mut Editor<'_, '_>,
-) -> Result<(), TranslateError> {
-    let remap = &hop.down.command_argument_type;
-    let source = u32::try_from(parser.id.0).map_err(malformed)?;
-    let key = usize::try_from(source)
-        .ok()
-        .and_then(|at| argument::ENTRIES.get(at))
-        .copied()
-        .ok_or(TranslateError::MissingMapping {
-            domain: remap.domain(),
-            id: source,
-        })?;
-    let is = |keys: &[ResourceLocation<'_>]| keys.contains(&key);
-    let string_kind = if key == argument::QUOTED_STRING {
-        Some(STRING_QUOTED)
-    } else if key == argument::GREEDY_STRING {
-        Some(STRING_GREEDY)
-    } else if is(&[argument::WORD, argument::PATTERN]) {
-        Some(STRING_WORD)
-    } else {
-        None
-    };
-    if let Some(kind) = string_kind {
-        write_target(out, remap, source)?;
-        return put(out, &VarInt(kind));
-    }
-    if key == argument::TIME {
-        write_target(out, remap, source)?;
-        let minimum = match &parser.properties {
-            ParserProperties::Time(range) => range.min.unwrap_or(0),
-            _ => 0,
-        };
-        return put(out, &minimum);
-    }
-    if is(&[
-        argument::VEC2,
-        argument::VEC3,
-        argument::LOOT_TABLE,
-        argument::LOOT_PREDICATE,
-        argument::LOOT_MODIFIER,
-        argument::CONTEXT_FLOAT_PROVIDER,
-        argument::CONTEXT_INT_PROVIDER,
-        argument::SLOT_SOURCE,
-    ]) {
-        return write_target(out, remap, source);
-    }
-    if let ParserProperties::Registry(registry) = &parser.properties {
-        let hold = session.registry_hold(hop.older, &registry.to_string());
-        let key_form = if key == argument::RESOURCE {
-            Some(older_argument::RESOURCE_KEY)
-        } else if key == argument::RESOURCE_OR_TAG {
-            Some(older_argument::RESOURCE_OR_TAG_KEY)
-        } else {
-            None
-        };
-        match (hold, key_form) {
-            (RegistryHold::Held, _) => {}
-            (RegistryHold::InVersion, Some(target)) => {
-                put(out, &VarInt(i32::try_from(target).map_err(malformed)?))?;
-                return put(out, &parser.properties);
-            }
-            _ => {
-                let location = argument::ENTRIES
-                    .iter()
-                    .position(|entry| *entry == argument::RESOURCE_LOCATION)
-                    .and_then(|at| u32::try_from(at).ok())
-                    .ok_or(TranslateError::Internal)?;
-                return write_target(out, remap, location);
-            }
-        }
-    }
-    write_target(out, remap, source)?;
-    put(out, &parser.properties)
-}
-
-fn write_target(out: &mut Editor<'_, '_>, remap: &Remap, id: u32) -> Result<(), TranslateError> {
-    let target = i32::try_from(remap.map(id)?).map_err(|_| TranslateError::Internal)?;
-    put(out, &VarInt(target))
 }
 
 fn put(e: &mut Editor<'_, '_>, value: &impl Encode) -> Result<(), TranslateError> {

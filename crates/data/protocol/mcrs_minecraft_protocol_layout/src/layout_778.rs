@@ -1,5 +1,8 @@
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 
+use crate::command_argument::ArgumentForm;
+use crate::command_argument::ArgumentRow;
+use crate::command_argument::ArgumentTable;
 use crate::entity_data::EntityDataTable;
 use crate::entity_data::EntityDataValue;
 use crate::entity_data::IdValue;
@@ -837,3 +840,85 @@ pub const ENTITY_DATA_778: EntityDataTable = EntityDataTable::new(&[
     EntityDataValue::VarInt,
     EntityDataValue::VarInt,
 ]);
+
+pub const COMMAND_ARGUMENTS_778: ArgumentTable = ArgumentTable::new(
+    63,
+    &[
+        ArgumentRow {
+            id: 7,
+            form: ArgumentForm::VarInt,
+        },
+        ArgumentRow {
+            id: 8,
+            form: ArgumentForm::VarInt,
+        },
+        ArgumentRow {
+            id: 11,
+            form: ArgumentForm::Range(8),
+        },
+        ArgumentRow {
+            id: 12,
+            form: ArgumentForm::Flags,
+        },
+        ArgumentRow {
+            id: 15,
+            form: ArgumentForm::Range(4),
+        },
+        ArgumentRow {
+            id: 24,
+            form: ArgumentForm::Range(4),
+        },
+        ArgumentRow {
+            id: 29,
+            form: ArgumentForm::Range(8),
+        },
+        ArgumentRow {
+            id: 30,
+            form: ArgumentForm::VarInt,
+        },
+        ArgumentRow {
+            id: 31,
+            form: ArgumentForm::VarInt,
+        },
+        ArgumentRow {
+            id: 32,
+            form: ArgumentForm::VarInt,
+        },
+        ArgumentRow {
+            id: 41,
+            form: ArgumentForm::Pattern,
+        },
+        ArgumentRow {
+            id: 43,
+            form: ArgumentForm::Registry,
+        },
+        ArgumentRow {
+            id: 45,
+            form: ArgumentForm::Registry,
+        },
+        ArgumentRow {
+            id: 46,
+            form: ArgumentForm::Registry,
+        },
+        ArgumentRow {
+            id: 48,
+            form: ArgumentForm::Bool,
+        },
+        ArgumentRow {
+            id: 50,
+            form: ArgumentForm::VarInt,
+        },
+        ArgumentRow {
+            id: 58,
+            form: ArgumentForm::Range(4),
+        },
+        ArgumentRow {
+            id: 60,
+            form: ArgumentForm::Bool,
+        },
+        ArgumentRow {
+            id: 61,
+            form: ArgumentForm::Bool,
+        },
+    ],
+);

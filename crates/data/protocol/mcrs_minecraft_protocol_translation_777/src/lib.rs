@@ -2,6 +2,7 @@ extern crate alloc;
 
 mod chunk;
 mod clientbound;
+mod commands;
 mod configuration;
 mod data;
 mod hop;
