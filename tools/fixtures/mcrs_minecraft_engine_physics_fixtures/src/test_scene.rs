@@ -539,6 +539,7 @@ impl TestScene {
                 FixedUpdate,
                 advance_game_time
                     .after(TickSet::DomainInput)
+                    .before(TickSet::ClientInput)
                     .before(MobAiSet)
                     .run_if(tick_runs_normally),
             );
