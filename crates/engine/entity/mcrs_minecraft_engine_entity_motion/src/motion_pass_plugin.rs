@@ -25,7 +25,6 @@ use crate::BlockSource;
 use crate::CrowdCandidates;
 use crate::Crowding;
 use crate::Expired;
-use crate::MotionTick;
 use crate::PendingBodies;
 use crate::StirredTiles;
 use crate::body_grid_rebuild::rebuild_body_grid;
@@ -43,7 +42,6 @@ use crate::motion_collection::movers_queued;
 use crate::motion_collection::step_effects_pending;
 use crate::motion_step::step_server_bodies;
 use crate::motion_step::step_viewer_bodies;
-use crate::motion_tick::advance_motion_tick;
 use crate::orb_target::step_orb_targets;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -180,14 +178,6 @@ impl<S: BlockSource + 'static> Plugin for ViewerMotionPlugin<S> {
         if !app.is_plugin_added::<MotionPassPlugin>() {
             app.add_plugins(MotionPassPlugin);
         }
-        app.init_resource::<Crowding>();
-        app.init_resource::<MotionTick>();
-        app.add_systems(
-            FixedUpdate,
-            (
-                advance_motion_tick.before(MotionPass),
-                step_viewer_bodies::<S>.in_set(MotionSteps),
-            ),
-        );
+        app.add_systems(FixedUpdate, step_viewer_bodies::<S>.in_set(MotionSteps));
     }
 }
