@@ -28,7 +28,9 @@ fn selected_names(
 ) -> Result<Text, CommandFailure> {
     found.with(|selection| {
         select_parsed(context, state, selector, DeadPlayers::Select, selection)?;
-        Ok(join_names(selection.iter().map(|entity| entity.display_name())))
+        Ok(join_names(
+            selection.iter().map(|entity| entity.display_name()),
+        ))
     })
 }
 

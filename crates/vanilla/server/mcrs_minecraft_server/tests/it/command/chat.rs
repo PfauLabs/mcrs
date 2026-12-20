@@ -41,7 +41,9 @@ fn chat_app() -> bevy_app::App {
     app
 }
 
-fn broadcasts(sent: &[mcrs_minecraft_engine_bus::OutboundPlayerPacket]) -> Vec<&UnsignedPlayerChat> {
+fn broadcasts(
+    sent: &[mcrs_minecraft_engine_bus::OutboundPlayerPacket],
+) -> Vec<&UnsignedPlayerChat> {
     sent.iter()
         .filter(|packet| matches!(packet.target, PacketTarget::AllPlayers))
         .filter_map(|packet| match &packet.data {
@@ -206,8 +208,7 @@ fn a_chat_line_without_a_chat_session_is_an_unsigned_player_chat_as_in_the_vanil
     }
     for field in ["action", "id"] {
         assert_eq!(
-            sender_name["hover_event"][field],
-            record["sender_name"]["hover_event"][field],
+            sender_name["hover_event"][field], record["sender_name"]["hover_event"][field],
             "{field}"
         );
     }

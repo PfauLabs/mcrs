@@ -17,9 +17,9 @@ use mcrs_minecraft_engine_shared::{GameProfile, OpList, OpListEntry};
 use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_probe_trace::{Host, PlayerBan, Target};
-use mcrs_minecraft_text_flatten::plain_text;
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_server::MinecraftServerPlugins;
+use mcrs_minecraft_text_flatten::plain_text;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
@@ -202,7 +202,12 @@ impl EmbeddedServer {
             let Ok(tick) = self.ticks.recv_deadline(deadline) else {
                 return false;
             };
-            if tick.at >= since && tick.completions.iter().any(|completion| completion == player) {
+            if tick.at >= since
+                && tick
+                    .completions
+                    .iter()
+                    .any(|completion| completion == player)
+            {
                 break;
             }
         }

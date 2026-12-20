@@ -107,12 +107,17 @@ pub(crate) fn reject_illegal_command_line(
     if allowed(packet.command.0) {
         return;
     }
-    kick(&mut connections, &mut commands, event.entity, SignedRefusal::Characters);
+    kick(
+        connections.reborrow(),
+        commands.reborrow(),
+        event.entity,
+        SignedRefusal::Characters,
+    );
 }
 
 fn kick(
-    connections: &mut Query<&mut ServerSideConnection>,
-    commands: &mut Commands,
+    mut connections: Query<&mut ServerSideConnection>,
+    mut commands: Commands,
     entity: Entity,
     refusal: SignedRefusal,
 ) {
@@ -134,7 +139,12 @@ pub(crate) fn reject_invalid_signed_command(
     let Err(refusal) = check_signed(&packet) else {
         return;
     };
-    kick(&mut connections, &mut commands, event.entity, refusal);
+    kick(
+        connections.reborrow(),
+        commands.reborrow(),
+        event.entity,
+        refusal,
+    );
 }
 
 pub(crate) fn queue_command_line(

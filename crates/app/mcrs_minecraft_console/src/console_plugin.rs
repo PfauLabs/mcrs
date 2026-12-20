@@ -133,12 +133,24 @@ fn log_answers(
             .and_then(|content| {
                 let decoration = chat_types
                     .and_then(|types| types.values().get(usize::try_from(chat.chat_type.0).ok()?));
-                chat_line(decoration, mark, &chat.sender_name, chat.target_name.as_ref(), content)
+                chat_line(
+                    decoration,
+                    mark,
+                    &chat.sender_name,
+                    chat.target_name.as_ref(),
+                    content,
+                )
             }),
             PacketPayload::DisguisedChat(chat) => chat.message.to_text().ok().and_then(|content| {
                 let decoration = chat_types
                     .and_then(|types| types.values().get(usize::try_from(chat.chat_type.0).ok()?));
-                chat_line(decoration, mark, &chat.sender_name, chat.target_name.as_ref(), content)
+                chat_line(
+                    decoration,
+                    mark,
+                    &chat.sender_name,
+                    chat.target_name.as_ref(),
+                    content,
+                )
             }),
             _ => continue,
         };

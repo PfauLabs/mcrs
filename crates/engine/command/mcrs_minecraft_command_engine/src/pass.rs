@@ -13,8 +13,7 @@ use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
 use mcrs_command::{End, Limits, Resume, SourceLists, Stage};
 use mcrs_minecraft_command_context::{
-    CommandSet, CommandTargets, DimensionEntry, Handler, PlayerEntry,
-    RunningCommand,
+    CommandSet, CommandTargets, DimensionEntry, Handler, PlayerEntry, RunningCommand,
 };
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_channel::{

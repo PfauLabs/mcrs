@@ -132,12 +132,13 @@ impl<L> Argument<Source<'_, L>> for MessageArgument {
         if length > MAX_MESSAGE_LENGTH {
             return Err(SyntaxError::unplaced(MessageError::TooLong { length }));
         }
-        visit_parts(input, start, source, |_| Ok::<(), core::convert::Infallible>(())).map_err(
-            |error| match error {
-                PartError::Syntax(error) => error.map_into::<MessageError>(),
-                PartError::Part(never) => match never {},
-            },
-        )?;
+        visit_parts(input, start, source, |_| {
+            Ok::<(), core::convert::Infallible>(())
+        })
+        .map_err(|error| match error {
+            PartError::Syntax(error) => error.map_into::<MessageError>(),
+            PartError::Part(never) => match never {},
+        })?;
         reader.set_cursor(input.len());
         Ok(MessageText { input, start })
     }

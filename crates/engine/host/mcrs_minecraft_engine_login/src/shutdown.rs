@@ -14,7 +14,6 @@ use mcrs_minecraft_engine_host::{WorldStateSources, WorldStateWriter};
 use mcrs_minecraft_text::Text;
 use tokio::sync::oneshot;
 
-
 pub struct ShutdownPlugin;
 
 impl Plugin for ShutdownPlugin {

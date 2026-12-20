@@ -151,13 +151,9 @@ pub fn bridge_outbound(
             continue;
         };
         let packet = match msg.data {
-            PacketPayload::PlayerChat(chat) => encode_body(&chat, &mut buffer.0)
-                .map(|body| {
-                    telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
-                    QueuedPacket::PlayerChat(body)
-                })
-                .map_err(anyhow::Error::from),
-            payload if rest.is_empty() => Ok(QueuedPacket::from(payload)),
+            payload if rest.is_empty() && !matches!(payload, PacketPayload::PlayerChat(_)) => {
+                Ok(QueuedPacket::from(payload))
+            }
             payload => encode_once(buffer, payload, &mut telemetry),
         };
         let packet = match packet {
@@ -257,6 +253,11 @@ fn encode_once(
     let QueuedPacket::Payload(payload) = queued else {
         return Ok(queued);
     };
+    if let PacketPayload::PlayerChat(chat) = &payload {
+        let body = encode_body(chat, &mut buffer.0)?;
+        telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
+        return Ok(QueuedPacket::PlayerChat(body));
+    }
     let kind = payload_kind(&payload);
     let changes_prediction = payload_changes_prediction(&payload);
     if let Err(error) = write_payload(buffer, payload) {

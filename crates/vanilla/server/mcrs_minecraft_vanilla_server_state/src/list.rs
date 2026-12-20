@@ -41,10 +41,7 @@ fn name_and_uuid(player: &PlayerEntry) -> Text {
     )
 }
 
-fn name_list<'a>(
-    players: impl ExactSizeIterator<Item = &'a PlayerEntry>,
-    branch: Branch,
-) -> Text {
+fn name_list<'a>(players: impl ExactSizeIterator<Item = &'a PlayerEntry>, branch: Branch) -> Text {
     let entry = match branch {
         Branch::Names => PlayerEntry::display_name,
         Branch::Uuids => name_and_uuid,

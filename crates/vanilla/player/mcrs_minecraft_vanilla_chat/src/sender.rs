@@ -1,11 +1,11 @@
 use crate::command_chat::ChatSender;
 use mcrs_minecraft_command_context::CommandFailure;
+use mcrs_minecraft_engine_bus::PacketTarget;
 use mcrs_minecraft_engine_channel::SourceState;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_registries::chat_type::ChatType;
 use mcrs_minecraft_protocol_clientbound::chat::ChatTypeId;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_engine_bus::PacketTarget;
-use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_vanilla_command_set::VanillaContext;
 
 pub(crate) fn chat_type(
@@ -59,7 +59,10 @@ pub(crate) fn source(
             Some(PacketTarget::SinglePlayer(session)),
         ),
         (None, Some(_)) => (None, None),
-        (None, None) => (None, Some(PacketTarget::SinglePlayer(PlayerSession::SERVER))),
+        (None, None) => (
+            None,
+            Some(PacketTarget::SinglePlayer(PlayerSession::SERVER)),
+        ),
     };
     Ok(ChatSource {
         sender: ChatSender { uuid, name },
