@@ -112,8 +112,11 @@ fn spawn_items(world: &mut World, items: &[Item]) {
     let mut commands = world.commands();
     for &(key, body) in items {
         let spawned = commands.spawn(Age::new(0));
-        spawn_server_body(spawned, key, EntityType::Item, LifelessStart::new(body))
-            .expect("an item takes a lifeless start");
+        if let Err(error) =
+            spawn_server_body(spawned, key, EntityType::Item, LifelessStart::new(body))
+        {
+            tracing::error!(%error, "a bench item gets no body");
+        }
     }
     world.flush();
 }

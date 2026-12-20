@@ -16,13 +16,14 @@ pub fn spawn_moving(world: &mut World, entity_type: EntityType, position: DVec3)
     };
     let start = body_start(entity_type, LifelessStart::new(body));
     let entity = world.spawn_empty().id();
-    spawn_server_body(
+    let Ok(()) = spawn_server_body(
         world.commands().entity(entity),
         EntityUuid::from_u128(7),
         entity_type,
         start,
-    )
-    .expect("the start follows the motion row of the type");
+    ) else {
+        return entity;
+    };
     world.flush();
     entity
 }

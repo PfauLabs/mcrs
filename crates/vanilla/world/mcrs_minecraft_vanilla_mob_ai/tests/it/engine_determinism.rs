@@ -191,7 +191,8 @@ impl Run {
                 key,
                 EntityType::Pig,
                 mob_body(position),
-            );
+            )
+            .expect("a pig takes a living start");
             world.commands().entity(entity).insert(pig_mob());
             spawn_pig_attributes(world.commands().entity(entity));
             spawn_health(
@@ -365,7 +366,8 @@ fn one_pig(scene: &mut TestScene, held: bool) -> Entity {
         EntityUuid::from_u128(1),
         EntityType::Pig,
         start,
-    );
+    )
+    .expect("a pig takes a living start");
     world.commands().entity(pig).insert(pig_mob());
     spawn_pig_attributes(world.commands().entity(pig));
     spawn_health(

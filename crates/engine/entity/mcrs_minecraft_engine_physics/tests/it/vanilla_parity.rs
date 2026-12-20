@@ -80,7 +80,9 @@ fn replay(fixture: &Fixture, phase: u8) -> Vec<Failure> {
                 no_gravity: start.no_gravity,
             },
         );
-        let spawned = scene.spawn(EntityId(index as u64 + 1), key, body, entity_type);
+        let spawned = scene
+            .spawn(EntityId(index as u64 + 1), key, body, entity_type)
+            .expect("the start follows the motion row of the type");
         if let Some(instances) = start.instances {
             let world = scene.app.world_mut();
             spawn_attributes(world.commands().entity(spawned), instances);

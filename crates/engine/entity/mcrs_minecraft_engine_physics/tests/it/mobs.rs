@@ -44,13 +44,15 @@ use mcrs_minecraft_motion_state::WantedRotation;
 fn pig(scene: &mut TestScene, id: u64, position: DVec3) -> Entity {
     let key = EntityUuid::from_u128(u128::from(id));
     let health = type_max_health(EntityType::Pig);
-    scene.spawn_with_health(
-        EntityId(id),
-        key,
-        mob_body(position),
-        EntityType::Pig,
-        health,
-    )
+    scene
+        .spawn_with_health(
+            EntityId(id),
+            key,
+            mob_body(position),
+            EntityType::Pig,
+            health,
+        )
+        .expect("a pig takes a living start")
 }
 
 fn position(scene: &TestScene, entity: Entity) -> DVec3 {

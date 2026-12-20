@@ -86,7 +86,9 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
             scene.app.world_mut().despawn(entity);
         }
         for (_, key, start, kind, id, steering) in bodies {
-            let entity = scene.spawn(id, key, start, kind);
+            let entity = scene
+                .spawn(id, key, start, kind)
+                .expect("the start was read from the body of the same type");
             if let Some(steering) = steering {
                 scene.app.world_mut().entity_mut(entity).insert(steering);
             }

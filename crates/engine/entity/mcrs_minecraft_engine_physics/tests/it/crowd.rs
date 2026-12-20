@@ -127,12 +127,14 @@ fn pen() -> TestScene {
             ..BodyState::default()
         };
         let key = EntityUuid::from_u128(u128::from(index));
-        scene.spawn(
-            EntityId(u64::from(index)),
-            key,
-            LivingStart::new(body),
-            motion,
-        );
+        scene
+            .spawn(
+                EntityId(u64::from(index)),
+                key,
+                LivingStart::new(body),
+                motion,
+            )
+            .expect("a pig takes a living start");
     }
     scene
 }
@@ -172,13 +174,15 @@ fn add_pig(scene: &mut TestScene, index: u32, position: DVec3, health: f32) -> E
         position,
         ..BodyState::default()
     };
-    scene.spawn_with_health(
-        EntityId(u64::from(index)),
-        EntityUuid::from_u128(u128::from(index)),
-        LivingStart::new(body),
-        motion,
-        health,
-    )
+    scene
+        .spawn_with_health(
+            EntityId(u64::from(index)),
+            EntityUuid::from_u128(u128::from(index)),
+            LivingStart::new(body),
+            motion,
+            health,
+        )
+        .expect("a pig takes a living start")
 }
 
 fn alive(scene: &mut TestScene) -> usize {

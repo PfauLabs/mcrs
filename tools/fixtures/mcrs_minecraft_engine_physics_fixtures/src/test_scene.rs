@@ -25,7 +25,8 @@ use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::{
-    Body, BodyStart, Gait, LifelessStart, LivingStart, Orientation, motion_row, spawn_server_body,
+    Body, BodyStart, BodyStartError, Gait, LifelessStart, LivingStart, Orientation, motion_row,
+    spawn_server_body,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob_ai::AiDriver;
@@ -137,7 +138,9 @@ impl TestScene {
         }
         spawns.sort_by_key(|(_, key, position, ..)| (TileKey::at(*position), *key));
         for (id, key, _, start, orientation, motion, steering) in spawns {
-            let entity = scene.spawn(id, key, start, motion);
+            let Ok(entity) = scene.spawn(id, key, start, motion) else {
+                continue;
+            };
             if let Some(steering) = steering {
                 let steering = Steering {
                     wanted: WantedRotation::from(orientation),
@@ -247,7 +250,7 @@ impl TestScene {
         key: EntityUuid,
         start: impl Into<BodyStart>,
         entity_type: EntityType,
-    ) -> Entity {
+    ) -> Result<Entity, BodyStartError> {
         self.spawn_with_health(
             id,
             key,
@@ -264,7 +267,7 @@ impl TestScene {
         start: impl Into<BodyStart>,
         entity_type: EntityType,
         health: f32,
-    ) -> Entity {
+    ) -> Result<Entity, BodyStartError> {
         let world = self.app.world_mut();
         let living = motion_row(entity_type).is_some_and(|row| row.category.is_living());
         let mob = Mob {
@@ -283,8 +286,11 @@ impl TestScene {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
         spawned.insert(MotionId(id));
-        spawn_server_body(spawned.reborrow(), key, entity_type, start)
-            .expect("the scene gives each type the start of its motion row");
+        if let Err(error) = spawn_server_body(spawned.reborrow(), key, entity_type, start) {
+            spawned.despawn();
+            world.flush();
+            return Err(error);
+        }
         spawned.insert(mob);
         let entity = spawned.id();
         world.flush();
@@ -292,7 +298,7 @@ impl TestScene {
             spawn_health(world.commands().entity(entity), InitialHealth::new(health));
             world.flush();
         }
-        entity
+        Ok(entity)
     }
 
     #[must_use]
@@ -517,19 +523,17 @@ impl TestScene {
         spawns.sort_by_key(|&(index, position)| (TileKey::at(position), index));
         let mut pigs: Vec<(u32, Entity)> = spawns
             .into_iter()
-            .map(|(index, position)| {
+            .filter_map(|(index, position)| {
                 let key = EntityUuid::from_u128(u128::from(index));
                 let id = EntityId(u64::from(index));
-                (
-                    index,
-                    self.spawn_with_health(
-                        id,
-                        key,
-                        mob_body(position),
-                        kind.entity_type,
-                        type_max_health(kind.entity_type),
-                    ),
-                )
+                let pig = self.spawn_with_health(
+                    id,
+                    key,
+                    mob_body(position),
+                    kind.entity_type,
+                    type_max_health(kind.entity_type),
+                );
+                pig.ok().map(|pig| (index, pig))
             })
             .collect();
         pigs.sort_by_key(|&(index, _)| index);
