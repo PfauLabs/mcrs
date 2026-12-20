@@ -6,6 +6,7 @@ use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_app::Update;
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::system::IntoSystem;
 use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
@@ -29,8 +30,8 @@ use crate::PendingBodies;
 use crate::StirredTiles;
 use crate::body_grid_rebuild::rebuild_body_grid;
 use crate::body_grid_rebuild::rebuild_pending;
+use crate::body_requests::CallPoint;
 use crate::body_requests::apply_body_requests;
-use crate::body_requests::apply_early_body_requests;
 use crate::body_requests::bodies_pending;
 use crate::body_requests::clear_movers;
 use crate::body_requests::clear_pending_bodies;
@@ -103,10 +104,12 @@ fn add_body_requests(app: &mut App) {
     app.add_systems(
         FixedUpdate,
         (
-            apply_early_body_requests
+            apply_body_requests
+                .with_input(CallPoint::Earlier)
                 .run_if(messages_pending::<BodyRequest>)
                 .in_set(BodySet::PacketRequests),
             apply_body_requests
+                .with_input(CallPoint::Last)
                 .run_if(messages_pending::<BodyRequest>)
                 .in_set(BodySet::Requests),
             sort_movers
@@ -123,7 +126,8 @@ fn add_body_requests(app: &mut App) {
     );
     app.add_systems(
         CommandSettle,
-        apply_early_body_requests
+        apply_body_requests
+            .with_input(CallPoint::Earlier)
             .run_if(messages_pending::<BodyRequest>)
             .in_set(BodySet::PacketRequests),
     );
@@ -140,7 +144,9 @@ impl Plugin for BodyRequestPlugin {
         app.add_systems(
             Update,
             (
-                apply_body_requests.run_if(messages_pending::<BodyRequest>),
+                apply_body_requests
+                    .with_input(CallPoint::Last)
+                    .run_if(messages_pending::<BodyRequest>),
                 clear_pending_bodies.run_if(bodies_pending),
             )
                 .chain()

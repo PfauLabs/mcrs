@@ -2,6 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::entity::EntityHashMap;
 use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
+use bevy_ecs::system::InMut;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
@@ -30,31 +31,13 @@ type Targets<'w, 's> =
     Query<'w, 's, Option<(&'static mut Body, &'static mut NoGravity, &'static mut Rest)>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum CallPoint {
+pub(crate) enum CallPoint {
     Earlier,
     Last,
 }
 
-pub(crate) fn apply_early_body_requests(
-    messages: ResMut<Messages<BodyRequest>>,
-    buffer: Local<RequestBuffer>,
-    states: Targets,
-    movers: ResMut<Movers>,
-) {
-    apply_requests(CallPoint::Earlier, messages, buffer, states, movers);
-}
-
 pub(crate) fn apply_body_requests(
-    messages: ResMut<Messages<BodyRequest>>,
-    buffer: Local<RequestBuffer>,
-    states: Targets,
-    movers: ResMut<Movers>,
-) {
-    apply_requests(CallPoint::Last, messages, buffer, states, movers);
-}
-
-fn apply_requests(
-    call_point: CallPoint,
+    InMut(call_point): InMut<CallPoint>,
     mut messages: ResMut<Messages<BodyRequest>>,
     mut buffer: Local<RequestBuffer>,
     mut states: Targets,
