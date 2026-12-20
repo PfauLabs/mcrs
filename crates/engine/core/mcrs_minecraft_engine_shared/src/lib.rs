@@ -12,7 +12,7 @@ mod replicated;
 mod server_edit;
 mod spawn_position;
 mod tile_events;
-mod wall_clock_plugin;
+mod wall_clock_start;
 
 pub use ability::{AnnounceOpLevel, PlayerFlying, PlayerOpLevel};
 pub use background_writer::{BackgroundWriter, WriteJob};
@@ -36,4 +36,4 @@ pub use server_edit::{
 };
 pub use spawn_position::{SavedSpawn, SpawnOverride};
 pub use tile_events::TileEvents;
-pub use wall_clock_plugin::{WallClockPlugin, WallClockStart};
+pub use wall_clock_start::WallClockStart;

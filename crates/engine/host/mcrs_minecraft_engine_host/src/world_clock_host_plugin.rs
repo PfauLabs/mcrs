@@ -1,7 +1,7 @@
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_registries::WorldClockSystems;
-use mcrs_minecraft_engine_shared::WallClockPlugin;
+use mcrs_minecraft_engine_shared::WallClockStart;
 use mcrs_minecraft_engine_tick::{GameTickSystems, pause_ends, tick_runs_normally};
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetTime;
@@ -16,10 +16,8 @@ pub struct WorldClockHostPlugin;
 impl Plugin for WorldClockHostPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<GameTime>()
-            .init_resource::<AdvanceTime>();
-        if !app.is_plugin_added::<WallClockPlugin>() {
-            app.add_plugins(WallClockPlugin);
-        }
+            .init_resource::<AdvanceTime>()
+            .init_resource::<WallClockStart>();
         app.add_systems(
             FixedUpdate,
             count_game_tick

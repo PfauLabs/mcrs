@@ -1,18 +1,17 @@
-use crate::parse_line::PlayerRun;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{In, With};
 use bevy_ecs::system::{Query, ResMut, SystemId};
 use bevy_ecs::world::World;
 use mcrs_command::{Executor, Failure};
 use mcrs_minecraft_command_context::{
-    CommandFailure, CommandResult, CommandTargets, Handler, HandlerWorld, Invocation, Modified,
-    ModifyResult,
+    CommandFailure, CommandTargets, Handler, HandlerWorld, Invocation, Modified,
+    ModifyResult, PlayerMessage,
 };
 use mcrs_minecraft_command_effects::{
     CommandHandlers, CommandOutbox, ModifierHandlers, Worlds, deliver_outbox,
 };
 use mcrs_minecraft_engine_bus::system_message;
-use mcrs_minecraft_engine_channel::SourceState;
+use mcrs_minecraft_engine_channel::{PlayerRun, SourceState};
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
@@ -32,7 +31,6 @@ pub(crate) struct DimExecutor<'a> {
     pub(crate) output: PlayerSession,
     pub(crate) player_run: Option<PlayerRun>,
     pub(crate) deferred: &'a mut Vec<Deferred>,
-    pub(crate) successes: u32,
 }
 
 enum Place {
@@ -78,7 +76,9 @@ impl DimExecutor<'_> {
         let message = self
             .player_run
             .filter(|run| stage < run.stages)
-            .map(|run| run.message);
+            .map(|run| PlayerMessage {
+                timestamp: run.timestamp,
+            });
         Invocation::new(self.output, source.clone(), stage, message)
     }
 
@@ -190,18 +190,10 @@ impl Executor<SourceState, Handler> for DimExecutor<'_> {
         }
         let invocation = self.invocation(stage, source);
         let command = *command;
-        let result: CommandResult = self
-            .call(invocation, |world| {
-                world.get_resource::<CommandHandlers>()?.system(command)
-            })
-            .ok_or_else(CommandFailure::failed)?;
-        if result.is_ok() {
-            self.successes = self
-                .successes
-                .checked_add(1)
-                .ok_or_else(CommandFailure::failed)?;
-        }
-        result
+        self.call(invocation, |world| {
+            world.get_resource::<CommandHandlers>()?.system(command)
+        })
+        .ok_or_else(CommandFailure::failed)?
     }
 
     fn report(&mut self, failure: Failure<CommandFailure>) {

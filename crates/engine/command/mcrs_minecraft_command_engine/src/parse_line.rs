@@ -4,12 +4,10 @@ use bevy_ecs::prelude::{InMut, Local, Res, ResMut};
 use mcrs_command::{Chain, ParseResult, ParseScratch};
 use mcrs_command_graph::{NodeId, NodeKind};
 use mcrs_minecraft_command::WireArgument;
-use mcrs_minecraft_command_context::{
-    CommandContext, CommandSet, CommandTree, Handler, PlayerMessage, SetGraph,
-};
+use mcrs_minecraft_command_context::{CommandContext, CommandSet, CommandTree, Handler, SetGraph};
 use mcrs_minecraft_command_effects::CommandOutbox;
 use mcrs_minecraft_engine_bus::{WallClock, system_message};
-use mcrs_minecraft_engine_channel::SourceState;
+use mcrs_minecraft_engine_channel::{PlayerRun, SourceState};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_text::{Color, IntoText, Text};
 
@@ -26,26 +24,9 @@ pub(crate) struct LineToParse {
     pub(crate) chain: Chain<Handler>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct PlayerRun {
-    pub(crate) message: PlayerMessage,
-    pub(crate) stages: usize,
-}
-
 pub(crate) struct ParsedLine {
     pub(crate) source: SourceState,
     pub(crate) player_run: Option<PlayerRun>,
-}
-
-pub(crate) struct CheckedLine {
-    pub(crate) source: SourceState,
-    pub(crate) signed_stages: Option<usize>,
-}
-
-pub(crate) fn wall_clock_message(clock: Res<WallClock>) -> PlayerMessage {
-    PlayerMessage {
-        timestamp: clock.unix_millis,
-    }
 }
 
 pub(crate) fn parse_line<S: CommandSet>(
@@ -53,9 +34,10 @@ pub(crate) fn parse_line<S: CommandSet>(
     context: CommandContext<S>,
     tree: Res<CommandTree<S>>,
     levels: PlayerLevels,
+    clock: Option<Res<WallClock>>,
     mut outbox: ResMut<CommandOutbox>,
     mut scratch: Local<ParseScratch<S::Error>>,
-) -> Option<CheckedLine> {
+) -> Option<ParsedLine> {
     let LineToParse {
         player,
         line,
@@ -70,7 +52,7 @@ pub(crate) fn parse_line<S: CommandSet>(
     let graph = tree.graph();
     let source = context.source(&state).ok()?;
     let parse = scratch.parse(graph, line, 0, &source);
-    let signed_stages = match packet {
+    let player_run = match packet {
         LinePacket::Command => None,
         LinePacket::Signed(signed) => {
             let stages = stages_before_root_redirect(&parse);
@@ -87,7 +69,14 @@ pub(crate) fn parse_line<S: CommandSet>(
                 outbox.packets.extend(system_message(*player, &refusal));
                 return None;
             }
-            Some(stages)
+            let Some(clock) = clock else {
+                tracing::error!("a signed command line arrived in a dimension with no wall clock");
+                return None;
+            };
+            Some(PlayerRun {
+                timestamp: clock.unix_millis,
+                stages,
+            })
         }
     };
     if let Err(error) = parse.command(graph) {
@@ -98,9 +87,9 @@ pub(crate) fn parse_line<S: CommandSet>(
         return None;
     }
     chain.copy_from(graph, &parse);
-    Some(CheckedLine {
+    Some(ParsedLine {
         source: state,
-        signed_stages,
+        player_run,
     })
 }
 

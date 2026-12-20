@@ -15,7 +15,9 @@ use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop_with};
 use mcrs_minecraft_engine_session::{PlayerSession, Session};
 use mcrs_minecraft_engine_shared::{GameProfile, OpList, OpListEntry};
 use mcrs_minecraft_lang::Language;
-use mcrs_minecraft_probe_trace::Target;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_probe_trace::{Host, PlayerBan, Target};
+use mcrs_minecraft_text_flatten::plain_text;
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
@@ -23,6 +25,7 @@ use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, mpsc};
 use std::thread::JoinHandle;
@@ -39,13 +42,8 @@ const QUIET_TICKS: usize = 2;
 
 struct ServerTick {
     at: Instant,
-    completions: Vec<PlayerCompletion>,
+    completions: Vec<String>,
     busy: bool,
-}
-
-struct PlayerCompletion {
-    player: String,
-    handoffs: usize,
 }
 
 pub(crate) struct EmbeddedServer {
@@ -97,12 +95,7 @@ fn report_tick(
     disconnected.retain(|session| sessions.iter().any(|(present, _)| present.0 == *session));
     let completions = completed
         .read()
-        .filter_map(|completed| {
-            names.get(&completed.output).map(|player| PlayerCompletion {
-                player: player.clone(),
-                handoffs: completed.handoffs,
-            })
-        })
+        .filter_map(|completed| names.get(&completed.output).cloned())
         .collect();
     report
         .0
@@ -188,10 +181,8 @@ impl EmbeddedServer {
         let mut output = Vec::new();
         while pending > 0 {
             match self.answers.recv_timeout(ANSWER_TIMEOUT)? {
-                ConsoleAnswer::Line(line) => output.push(line),
-                ConsoleAnswer::Completed(completed) => {
-                    pending = pending - 1 + completed.handoffs;
-                }
+                ConsoleAnswer::Line(line) => output.push(plain_text(&*ENGLISH, &line.to_text()?)),
+                ConsoleAnswer::Completed(_) => pending -= 1,
             }
         }
         anyhow::ensure!(
@@ -207,20 +198,12 @@ impl EmbeddedServer {
         since: Instant,
         deadline: Instant,
     ) -> bool {
-        let mut pending = 1usize;
-        while pending > 0 {
+        loop {
             let Ok(tick) = self.ticks.recv_deadline(deadline) else {
                 return false;
             };
-            if tick.at < since {
-                continue;
-            }
-            for completion in tick.completions {
-                if completion.player == player {
-                    pending = pending
-                        .saturating_sub(1)
-                        .saturating_add(completion.handoffs);
-                }
+            if tick.at >= since && tick.completions.iter().any(|completion| completion == player) {
+                break;
             }
         }
         self.quiet_ticks(since, deadline)
@@ -242,23 +225,68 @@ impl EmbeddedServer {
         true
     }
 
-    pub(crate) fn stop(self) {
+    pub(crate) fn stop(mut self) {
         self.stop.store(true, Ordering::Relaxed);
-        self.wait_for_exit();
+        self.exit().unwrap();
     }
 
     pub(crate) fn wait_for_exit(mut self) {
+        self.exit().unwrap();
+    }
+
+    fn exit(&mut self) -> anyhow::Result<()> {
+        let Some(thread) = self.thread.take() else {
+            return Ok(());
+        };
         self.finished
             .recv_timeout(ANSWER_TIMEOUT)
-            .expect("the embedded server did not stop after AppExit");
-        if let Some(thread) = self.thread.take() {
-            thread.join().unwrap();
-        }
+            .map_err(|_| anyhow::anyhow!("the embedded server did not stop after AppExit"))?;
+        thread
+            .join()
+            .map_err(|_| anyhow::anyhow!("the embedded server thread panicked"))
     }
 }
 
 impl Drop for EmbeddedServer {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
+        self.exit().ok();
+    }
+}
+
+pub(crate) struct EmbeddedHost<'a> {
+    pub(crate) server: &'a EmbeddedServer,
+    pub(crate) ban_file: Option<PathBuf>,
+}
+
+impl Host for EmbeddedHost<'_> {
+    fn read_player_bans(&mut self) -> anyhow::Result<Vec<PlayerBan>> {
+        let Some(ban_file) = &self.ban_file else {
+            anyhow::bail!("the embedded server host has no ban file");
+        };
+        Ok(serde_json::from_slice(&std::fs::read(ban_file)?)?)
+    }
+
+    fn read_player_file(&mut self, _player: &str) -> anyhow::Result<NbtCompound> {
+        anyhow::bail!("the embedded server host does not read player files")
+    }
+
+    fn console(&mut self, lines: &[String]) -> anyhow::Result<Vec<String>> {
+        self.server.console(lines)
+    }
+
+    fn restart_server(&mut self) -> anyhow::Result<()> {
+        anyhow::bail!("the embedded server host does not restart the server")
+    }
+
+    fn await_command_completion(
+        &mut self,
+        player: &str,
+        since: Instant,
+        deadline: Instant,
+    ) -> anyhow::Result<bool> {
+        Ok(self
+            .server
+            .await_command_completion(player, since, deadline))
     }
 }

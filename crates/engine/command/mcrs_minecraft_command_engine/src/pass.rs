@@ -3,9 +3,7 @@ use crate::command_event::CommandEvent;
 use crate::command_limits::CommandLimits;
 use crate::command_queue::{CommandQueue, LinePacket, QueuedLine};
 use crate::executor::{Deferred, DimExecutor, has_health, settle};
-use crate::parse_line::{
-    CheckedLine, LineToParse, ParseSource, ParsedLine, PlayerRun, parse_line, wall_clock_message,
-};
+use crate::parse_line::{LineToParse, ParseSource, ParsedLine, parse_line};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::With;
@@ -15,13 +13,12 @@ use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
 use mcrs_command::{End, Limits, Resume, SourceLists, Stage};
 use mcrs_minecraft_command_context::{
-    CommandFailure, CommandSet, CommandTargets, DimensionEntry, Handler, PlayerEntry,
+    CommandSet, CommandTargets, DimensionEntry, Handler, PlayerEntry,
     RunningCommand,
 };
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_channel::{
-    CommandCompleted, CommandEnd, CommandHandoff, DimMail, ForeignPlayers, SourceState,
+    CommandHandoff, DimMail, ForeignPlayers, LineEnded, LineId, PlayerRun, SourceState,
 };
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_dimension::DimensionLabel;
@@ -44,6 +41,7 @@ pub(crate) struct PassBuffers {
     players: Option<QueryState<PlayerRow, With<Player>>>,
     dimension_entries: Vec<DimensionEntry>,
     player_entries: Vec<PlayerEntry>,
+    next_line: u64,
 }
 
 type PlayerRow = (
@@ -97,6 +95,7 @@ pub(crate) fn run_commands<S: CommandSet>(world: &mut World) {
             stages: &mut buffers.stages,
             lists: &mut buffers.lists,
             deferred: &mut buffers.deferred,
+            next_line: &mut buffers.next_line,
         };
         for handoff in handoffs {
             run.handoff::<S>(handoff);
@@ -129,9 +128,26 @@ struct Run<'a> {
     stages: &'a mut Vec<Stage<Handler>>,
     lists: &'a mut SourceLists<SourceState>,
     deferred: &'a mut Vec<Deferred>,
+    next_line: &'a mut u64,
+}
+
+#[derive(Clone, Copy)]
+struct LineRun {
+    id: LineId,
+    output: PlayerSession,
+    player_run: Option<PlayerRun>,
 }
 
 impl Run<'_> {
+    fn open_line(&mut self) -> LineId {
+        let serial = *self.next_line;
+        *self.next_line = serial.wrapping_add(1);
+        LineId {
+            dim: self.here,
+            serial,
+        }
+    }
+
     fn parse<S: CommandSet>(
         &mut self,
         player: PlayerSession,
@@ -159,38 +175,13 @@ impl Run<'_> {
             running.chain = chain;
         }
         settle(self.world);
-        let checked = match parsed {
-            Ok(checked) => checked,
+        match parsed {
+            Ok(parsed) => (line, parsed),
             Err(error) => {
                 tracing::error!("a command line did not parse: {error}");
-                None
+                (line, None)
             }
-        };
-        let Some(CheckedLine {
-            source,
-            signed_stages,
-        }) = checked
-        else {
-            return (line, None);
-        };
-        let player_run = match signed_stages {
-            None => None,
-            Some(stages) => match self.world.run_system_cached(wall_clock_message) {
-                Ok(message) => Some(PlayerRun { message, stages }),
-                Err(error) => {
-                    tracing::error!("a signed command line has no wall clock: {error}");
-                    let failure = system_message(player, &CommandFailure::failed().text());
-                    if let Some(mut messages) = self
-                        .world
-                        .get_resource_mut::<Messages<OutboundPlayerPacket>>()
-                    {
-                        messages.write_batch(failure);
-                    }
-                    return (line, None);
-                }
-            },
-        };
-        (line, Some(ParsedLine { source, player_run }))
+        }
     }
 
     fn line<S: CommandSet>(&mut self, queued: QueuedLine) -> String {
@@ -207,9 +198,10 @@ impl Run<'_> {
         let Some(entity) = entity else {
             return line;
         };
+        let id = self.open_line();
         let (line, parsed) = self.parse::<S>(player, line, ParseSource::Player, packet);
         let Some(ParsedLine { source, player_run }) = parsed else {
-            self.complete(player, CommandEnd::Unparsed, 0, 0);
+            self.end_line(id, player, 0);
             return line;
         };
         let mut event = CommandEvent {
@@ -221,7 +213,7 @@ impl Run<'_> {
         self.world.trigger_ref(&mut event);
         settle(self.world);
         if event.cancelled {
-            self.complete(player, CommandEnd::Cancelled, 0, 0);
+            self.end_line(id, player, 0);
             return event.line;
         }
         let CommandEvent { source, line, .. } = event;
@@ -230,7 +222,12 @@ impl Run<'_> {
             sources: vec![source.clone()],
             cost: 0,
         };
-        self.chain(player, line, source, start, player_run)
+        let run = LineRun {
+            id,
+            output: player,
+            player_run,
+        };
+        self.chain(run, line, source, start)
     }
 
     fn handoff<S: CommandSet>(&mut self, handoff: CommandHandoff) {
@@ -241,8 +238,11 @@ impl Run<'_> {
             stage,
             sources,
             cost,
+            player_run,
+            line_id,
             ..
         } = handoff;
+        let id = line_id.unwrap_or_else(|| self.open_line());
         let (line, parsed) = self.parse::<S>(
             output,
             line,
@@ -250,7 +250,7 @@ impl Run<'_> {
             LinePacket::Command,
         );
         let Some(ParsedLine { source: origin, .. }) = parsed else {
-            self.complete(output, CommandEnd::Unparsed, 0, 0);
+            self.end_line(id, output, 0);
             return;
         };
         let start = Resume {
@@ -258,19 +258,23 @@ impl Run<'_> {
             sources,
             cost,
         };
-        self.chain(output, line, origin, start, None);
+        let run = LineRun {
+            id,
+            output,
+            player_run,
+        };
+        self.chain(run, line, origin, start);
     }
 
     fn chain(
         &mut self,
-        output: PlayerSession,
+        run: LineRun,
         line: String,
         origin: SourceState,
         start: Resume<SourceState>,
-        player_run: Option<PlayerRun>,
     ) -> String {
         let Some(mut running) = self.world.get_resource_mut::<RunningCommand>() else {
-            self.complete(output, CommandEnd::Ran(End::Failed), 0, 0);
+            self.end_line(run.id, run.output, 0);
             return line;
         };
         if running.line != line {
@@ -284,13 +288,11 @@ impl Run<'_> {
         let mut executor = DimExecutor {
             world: self.world,
             here: self.here,
-            output,
-            player_run,
+            output: run.output,
+            player_run: run.player_run,
             deferred: self.deferred,
-            successes: 0,
         };
         let end = mcrs_command::resume(self.stages, start, self.limits, &mut executor, self.lists);
-        let successes = executor.successes;
         if end == End::SequenceLimit {
             tracing::info!(
                 "a command stopped at the limit of {} stages and runs",
@@ -303,31 +305,24 @@ impl Run<'_> {
             .map(|mut running| std::mem::take(&mut running.line))
             .unwrap_or_default();
         let handoffs = self.deferred.len();
-        self.hand_off(output, &line, &origin, first, spent);
-        self.complete(output, CommandEnd::Ran(end), successes, handoffs);
+        self.hand_off(run, &line, &origin, first, spent);
+        self.end_line(run.id, run.output, handoffs);
         line
     }
 
-    fn complete(
-        &mut self,
-        output: PlayerSession,
-        end: CommandEnd,
-        successes: u32,
-        handoffs: usize,
-    ) {
+    fn end_line(&mut self, line: LineId, output: PlayerSession, handoffs: usize) {
         self.world
             .get_resource_or_init::<DimMail>()
-            .complete(CommandCompleted {
+            .end_line(LineEnded {
+                line,
                 output,
-                end,
-                successes,
                 handoffs,
             });
     }
 
     fn hand_off(
         &mut self,
-        output: PlayerSession,
+        run: LineRun,
         line: &str,
         origin: &SourceState,
         first: usize,
@@ -351,12 +346,14 @@ impl Run<'_> {
                 .get_resource_or_init::<DimMail>()
                 .hand_off(CommandHandoff {
                     to,
-                    output,
+                    output: run.output,
                     line: line.to_owned(),
                     origin: origin.clone(),
                     stage,
                     sources,
                     cost,
+                    player_run: run.player_run,
+                    line_id: Some(run.id),
                 });
         }
     }

@@ -10,6 +10,7 @@ mod entity_replication;
 mod muxer_link;
 mod muxer_plugin;
 mod muxer_stage;
+mod open_lines;
 mod packet_delivery;
 mod tick_wake;
 
