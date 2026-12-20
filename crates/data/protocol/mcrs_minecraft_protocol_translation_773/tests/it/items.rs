@@ -236,3 +236,260 @@ fn a_block_predicate_loses_its_booleans() {
     );
     assert_eq!(session.counters(), counted(0, 0));
 }
+
+const BAD_LOCK: &str = "{items:5}";
+
+type Components = Vec<(&'static str, Vec<u8>)>;
+
+fn lock(snbt: &str) -> (&'static str, Vec<u8>) {
+    ("minecraft:lock", nbt(snbt))
+}
+
+fn size(value: i32) -> (&'static str, Vec<u8>) {
+    ("minecraft:max_stack_size", var_int(value))
+}
+
+fn nested(protocol: i32, components: &[(&str, Vec<u8>)]) -> (&'static str, Vec<u8>) {
+    let inner = stack(protocol, "minecraft:stone", components);
+    ("minecraft:container", [var_int(1), inner].concat())
+}
+
+fn exact(protocol: i32, components: &[(&str, Vec<u8>)]) -> (&'static str, Vec<u8>) {
+    let mut predicate = [
+        var_int(1),
+        vec![ABSENT, ABSENT, ABSENT],
+        var_int(i32::try_from(components.len()).unwrap()),
+    ]
+    .concat();
+    for (key, value) in components {
+        predicate.extend(var_int(component(protocol, key)));
+        predicate.extend_from_slice(value);
+    }
+    predicate.extend(var_int(0));
+    ("minecraft:can_break", predicate)
+}
+
+type LockCase = (&'static str, fn() -> Components, fn() -> Components, u64);
+
+const LOCK_CASES: [LockCase; 11] = [
+    (
+        "an item takes its substitute",
+        || vec![lock("{items:\"minecraft:nautilus_spawn_egg\"}")],
+        || vec![lock("{items:\"minecraft:squid_spawn_egg\"}")],
+        0,
+    ),
+    (
+        "two items with one substitute stay two entries",
+        || {
+            vec![lock(
+                "{items:[\"minecraft:nautilus_spawn_egg\",\"minecraft:zombie_nautilus_spawn_egg\"]}",
+            )]
+        },
+        || {
+            vec![lock(
+                "{items:[\"minecraft:squid_spawn_egg\",\"minecraft:squid_spawn_egg\"]}",
+            )]
+        },
+        0,
+    ),
+    (
+        "a tag name stays",
+        || vec![lock("{items:\"#minecraft:planks\"}")],
+        || vec![lock("{items:\"#minecraft:planks\"}")],
+        0,
+    ),
+    (
+        "a source-only component type leaves the components",
+        || {
+            vec![lock(
+                "{components:{\"minecraft:minimum_attack_charge\":0.5f,\"minecraft:max_stack_size\":16}}",
+            )]
+        },
+        || vec![lock("{components:{\"minecraft:max_stack_size\":16}}")],
+        1,
+    ),
+    (
+        "a check of any value leaves the predicates",
+        || {
+            vec![lock(
+                "{predicates:{\"minecraft:custom_name\":{},\"minecraft:damage\":{durability:1}}}",
+            )]
+        },
+        || vec![lock("{predicates:{\"minecraft:damage\":{durability:1}}}")],
+        1,
+    ),
+    (
+        "the animation of a consumable takes the 1.21.10 name",
+        || {
+            vec![lock(
+                "{components:{\"minecraft:consumable\":{animation:\"trident\",sound:\"minecraft:entity.generic.eat\"}}}",
+            )]
+        },
+        || {
+            vec![lock(
+                "{components:{\"minecraft:consumable\":{animation:\"spear\",sound:\"minecraft:entity.generic.eat\"}}}",
+            )]
+        },
+        0,
+    ),
+    (
+        "a lock that is no item predicate leaves the stack",
+        || vec![lock(BAD_LOCK), size(16)],
+        || vec![size(16)],
+        1,
+    ),
+    (
+        "an inner lock goes before the lock that holds it",
+        || vec![lock("{count:2,components:{\"minecraft:lock\":{items:5}}}")],
+        || vec![lock("{count:2,components:{}}")],
+        1,
+    ),
+    (
+        "a lock of a nested stack leaves the nested stack",
+        || vec![nested(774, &[lock(BAD_LOCK), size(8)])],
+        || vec![nested(773, &[size(8)])],
+        1,
+    ),
+    (
+        "a lock in an exact component list leaves the list",
+        || vec![exact(774, &[lock(BAD_LOCK), size(8)])],
+        || vec![exact(773, &[size(8)])],
+        1,
+    ),
+    (
+        "a source-only type leaves an exact component list",
+        || {
+            vec![exact(
+                774,
+                &[
+                    (
+                        "minecraft:minimum_attack_charge",
+                        0.5f32.to_be_bytes().to_vec(),
+                    ),
+                    size(8),
+                ],
+            )]
+        },
+        || vec![exact(773, &[size(8)])],
+        1,
+    ),
+];
+
+#[test]
+fn a_lock_takes_the_1_21_10_keys_or_leaves_its_holder() {
+    for (name, input, expected, degraded) in LOCK_CASES {
+        let mut session = Session::new();
+        let got = session.down(
+            Phase::Game,
+            source::CONTAINER_SET_SLOT,
+            &slot(stack(774, "minecraft:chest", &input())),
+        );
+        assert_eq!(
+            got,
+            [(
+                target::CONTAINER_SET_SLOT,
+                slot(stack(773, "minecraft:chest", &expected()))
+            )],
+            "{name}"
+        );
+        assert_eq!(session.counters(), counted(0, degraded), "{name}");
+    }
+}
+
+#[test]
+fn a_lock_from_the_client_takes_the_1_21_11_animation_name() {
+    let creative = |protocol, snbt: &str| {
+        [
+            7i16.to_be_bytes().to_vec(),
+            stack(protocol, "minecraft:chest", &[lock(snbt)]),
+        ]
+        .concat()
+    };
+    let cases = [
+        (
+            "{components:{\"minecraft:consumable\":{animation:\"spear\",sound:\"minecraft:entity.generic.eat\"}}}",
+            "{components:{\"minecraft:consumable\":{animation:\"trident\",sound:\"minecraft:entity.generic.eat\"}}}",
+        ),
+        (
+            "{items:\"minecraft:squid_spawn_egg\"}",
+            "{items:\"minecraft:squid_spawn_egg\"}",
+        ),
+    ];
+    for (older_lock, newer_lock) in cases {
+        let mut session = Session::new();
+        let got = session.up(
+            Phase::Game,
+            older::SET_CREATIVE_MODE_SLOT,
+            &creative(773, older_lock),
+        );
+        assert_eq!(
+            got,
+            [(newer::SET_CREATIVE_MODE_SLOT, creative(774, newer_lock))],
+            "{older_lock}"
+        );
+        assert_eq!(session.counters(), counted(0, 0), "{older_lock}");
+    }
+}
+
+#[test]
+fn a_lock_takes_the_1_21_10_keys_in_each_packet_of_a_stack() {
+    let locked = |protocol, item: &str| {
+        stack(
+            protocol,
+            "minecraft:chest",
+            &[lock(&format!("{{items:\"minecraft:{item}\"}}"))],
+        )
+    };
+    let newer = || locked(774, "nautilus_spawn_egg");
+    let older = || locked(773, "squid_spawn_egg");
+    let content = |stack: Vec<u8>| {
+        [
+            var_int(CONTAINER),
+            var_int(3),
+            var_int(1),
+            stack.clone(),
+            stack,
+        ]
+        .concat()
+    };
+    let equipment = |stack: Vec<u8>| [var_int(9), vec![0], stack].concat();
+    let inventory = |stack: Vec<u8>| [var_int(4), stack].concat();
+    let cases: [(i32, Vec<u8>, i32, Vec<u8>); 5] = [
+        (
+            source::CONTAINER_SET_SLOT,
+            slot(newer()),
+            target::CONTAINER_SET_SLOT,
+            slot(older()),
+        ),
+        (
+            source::CONTAINER_SET_CONTENT,
+            content(newer()),
+            target::CONTAINER_SET_CONTENT,
+            content(older()),
+        ),
+        (
+            source::SET_CURSOR_ITEM,
+            newer(),
+            target::SET_CURSOR_ITEM,
+            older(),
+        ),
+        (
+            source::SET_PLAYER_INVENTORY,
+            inventory(newer()),
+            target::SET_PLAYER_INVENTORY,
+            inventory(older()),
+        ),
+        (
+            source::SET_EQUIPMENT,
+            equipment(newer()),
+            target::SET_EQUIPMENT,
+            equipment(older()),
+        ),
+    ];
+    for (source_id, body, target_id, expected) in cases {
+        let mut session = Session::new();
+        let got = session.down(Phase::Game, source_id, &body);
+        assert_eq!(got, [(target_id, expected)], "{source_id}");
+        assert_eq!(session.counters(), counted(0, 0), "{source_id}");
+    }
+}

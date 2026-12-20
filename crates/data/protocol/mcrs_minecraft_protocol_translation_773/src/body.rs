@@ -33,6 +33,7 @@ const CONSUMABLE: &str = "minecraft:consumable";
 const ANIMATION: &str = "animation";
 const SPEAR_ANIMATIONS: [&str; 2] = ["trident", "spear"];
 const SPEAR: &str = "spear";
+const TRIDENT: &str = "trident";
 const REMOVED: char = '!';
 const NAMESPACE: &str = "minecraft:";
 const ID: &str = "id";
@@ -155,15 +156,26 @@ fn components_down(item: &str, components: &mut NbtCompound) -> u64 {
     degraded
 }
 
-fn animation(consumable: &mut NbtTag) {
+pub(crate) fn animation(consumable: &mut NbtTag) -> bool {
+    rename_animation(consumable, &SPEAR_ANIMATIONS, SPEAR)
+}
+
+pub(crate) fn animation_up(consumable: &mut NbtTag) -> bool {
+    rename_animation(consumable, &[SPEAR], TRIDENT)
+}
+
+fn rename_animation(consumable: &mut NbtTag, names: &[&str], renamed: &str) -> bool {
     let NbtTag::Compound(consumable) = consumable else {
-        return;
+        return false;
     };
-    if let Some(NbtTag::String(name)) = child_mut(consumable, ANIMATION)
-        && SPEAR_ANIMATIONS.contains(&name.as_str())
-    {
-        *name = SPEAR.to_string();
+    let Some(NbtTag::String(name)) = child_mut(consumable, ANIMATION) else {
+        return false;
+    };
+    let changed = names.contains(&name.as_str()) && name != renamed;
+    if changed {
+        *name = renamed.to_string();
     }
+    changed
 }
 
 fn predicates_down(predicates: &mut NbtCompound) -> u64 {

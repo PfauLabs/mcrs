@@ -7,11 +7,12 @@ use mcrs_minecraft_item_shape::IdForm;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NodeId;
 use mcrs_minecraft_item_shape::Patch;
+use mcrs_minecraft_item_shape::PatchEntry;
 use mcrs_minecraft_item_shape::SHAPES_773;
 use mcrs_minecraft_item_shape::SHAPES_774;
+use mcrs_minecraft_item_shape::SavedPlace;
 use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
-use mcrs_minecraft_item_shape::Single;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
@@ -22,16 +23,17 @@ use mcrs_minecraft_protocol_translation_776::stack::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
 };
+use mcrs_minecraft_protocol_translation_core::BudgetKind;
 use mcrs_minecraft_protocol_translation_core::Editor;
+use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 
-use crate::body;
 use crate::data::REMOVED_DEFAULTS;
 use crate::data::registry_ids::v773 as older;
 use crate::data::registry_ids::v774 as newer;
-use crate::items;
+use crate::saved::{self, Hop};
 
 const STACK_COMPONENTS_LEVEL: u32 = 2;
 const TYPED: u8 = 1;
@@ -39,16 +41,24 @@ const PREDICATES: &str = "predicates";
 const ANIMATION: &str = "animation";
 const SPEAR: i32 = 11;
 const OLDER_SPEAR: i32 = 5;
+const EMPTY: i32 = 0;
+const ANY_FUEL: i32 = 1;
+const ITEM: i32 = 2;
+const ITEM_STACK: i32 = 3;
+const TAG: i32 = 4;
+const SMITHING_TRIM: i32 = 5;
+const WITH_REMAINDER: i32 = 6;
+const COMPOSITE: i32 = 7;
 
 pub static RULES_773: StackRules = StackRules {
     stack: down,
     template: template_down,
     required: required_down,
-    slot_display: items::slot_display,
+    slot_display,
     component: |remaps, source| remaps.data_component_type.get(source),
     tags: TagForm::Name,
     advancement: AdvancementPosition::InDisplay,
-    hovers: &body::HOVERS,
+    hovers: &saved::HOVERS,
 };
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
@@ -90,14 +100,9 @@ fn required_down(
             input,
             STACK_COMPONENTS_LEVEL,
             &mut Splice::new(Hop::Down, core),
-        )
+        )?;
+        core.settled()
     })
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Hop {
-    Down,
-    Up,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -119,7 +124,8 @@ fn translate(
     let mut rest = editor.rest();
     let mut core = StackSplice::new(stacks, &[], editor, rest);
     splice_stack(&mut core, form, &mut rest, |core, input| {
-        shapes.patch(input, STACK_COMPONENTS_LEVEL, &mut Splice::new(hop, core))
+        shapes.patch(input, STACK_COMPONENTS_LEVEL, &mut Splice::new(hop, core))?;
+        core.settled()
     })?;
     editor.read_to(rest).map(drop)
 }
@@ -144,13 +150,6 @@ fn special(hop: Hop, component: ComponentType) -> Option<Special> {
         Some(Special::Consumable)
     } else {
         None
-    }
-}
-
-const fn nested_level(single: Single, count: u32, level: u32) -> u32 {
-    match single {
-        Single::Bare if count == 1 => level,
-        Single::Bare | Single::List => level.saturating_add(1),
     }
 }
 
@@ -204,7 +203,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         let (head, predicates, tail) = split(self.record(walk, item)?, PREDICATES)?;
         let count = VarInt::decode(input).map_err(|_| ShapeError::Malformed)?.0;
         let count = u32::try_from(count).map_err(|_| ShapeError::Malformed)?;
-        let items = nested_level(single, count, level);
+        let items = single.nested_level(count, level);
         for _ in 0..count {
             walk.fields(head, input, items, self)?;
             self.block_predicate = true;
@@ -321,6 +320,29 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         }
     }
 
+    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
+        self.core.walked(entry)
+    }
+
+    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
+        let (input, walk) = saved::tables(self.hop);
+        let Some((place, root)) = SavedPlace::of(input, walk, node) else {
+            return Ok(());
+        };
+        let mut tag = self.core.saved_tag(nbt)?;
+        match (saved::walk(self.hop, node, root, &mut tag), place, self.hop) {
+            (Ok(walked), ..) => {
+                self.core.count(walked.lost);
+                if walked.changed {
+                    self.core.replace(nbt.at, nbt.rest, &tag)?;
+                }
+                Ok(())
+            }
+            (Err(_), SavedPlace::Lock, Hop::Down) => self.core.remove_later(nbt.at),
+            (Err(error), ..) => Err(self.core.fail(TranslateError::from(error))),
+        }
+    }
+
     fn hold(&mut self, count: Token<'a>) -> Result<Part<'a, ()>, ShapeError> {
         self.core.hold(count)
     }
@@ -348,8 +370,40 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         match self.hop {
-            Hop::Down => self.core.text(token, &body::HOVERS),
+            Hop::Down => self.core.text(token, &saved::HOVERS),
             Hop::Up => Ok(()),
         }
+    }
+}
+
+pub fn slot_display(
+    rules: &StackRules,
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+    depth: u32,
+) -> Result<(), TranslateError> {
+    let depth = depth
+        .checked_sub(1)
+        .ok_or(TranslateError::Budget(BudgetKind::Nesting))?;
+    let kind = e.read::<VarInt>()?.value().0;
+    match kind {
+        EMPTY | ANY_FUEL => Ok(()),
+        ITEM => e.map_var_int(&stacks.remaps().item).map(drop),
+        ITEM_STACK => (rules.template)(stacks, e),
+        TAG => e.read::<&[u8]>().map(drop),
+        SMITHING_TRIM => {
+            slot_display(rules, stacks, e, depth)?;
+            slot_display(rules, stacks, e, depth)?;
+            e.trim_pattern_holder()
+        }
+        WITH_REMAINDER => {
+            slot_display(rules, stacks, e, depth)?;
+            slot_display(rules, stacks, e, depth)
+        }
+        COMPOSITE => {
+            let listed = e.read::<VarInt>()?.value().0;
+            (0..listed).try_for_each(|_| slot_display(rules, stacks, e, depth))
+        }
+        _ => Err(MALFORMED),
     }
 }

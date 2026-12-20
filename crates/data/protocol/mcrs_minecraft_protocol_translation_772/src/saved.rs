@@ -1,5 +1,4 @@
-use alloc::format;
-use alloc::string::{String, ToString};
+use alloc::string::ToString;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::{
@@ -7,16 +6,32 @@ use mcrs_minecraft_item_shape::{
     ShapeTable, walk_saved, walk_stack,
 };
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol_translation_core::{HoverItem, direct_sound};
+use mcrs_minecraft_protocol_translation_core::{
+    EntryChange, HoverItem, Hovers, ObjectContent, full_key, substitute_entry,
+};
 
-use crate::body;
 use crate::data::registry_ids::{v772 as older, v773 as newer};
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
-use crate::stack::Hop;
 
-const NAMESPACE: &str = "minecraft:";
 const BLOCK: &str = "minecraft:block";
 const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];
+const UUID_INTS: usize = 4;
+const UUID_GROUPS: [usize; 5] = [8, 4, 4, 4, 12];
+const UUID_SEPARATOR: char = '-';
+
+pub(crate) static HOVERS: Hovers = Hovers {
+    keys: &KEY_SUBSTITUTES,
+    item: hover_item,
+    uuid,
+    atlases: &[],
+    objects: ObjectContent::Literal,
+};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Hop {
+    Down,
+    Up,
+}
 
 fn names(hop: Hop) -> KeyNames {
     match hop {
@@ -51,10 +66,21 @@ fn newer_keys(table: NameTable) -> Option<&'static [&'static str]> {
     }
 }
 
-pub(crate) fn tables(hop: Hop) -> (ShapeTable<'static>, ShapeTable<'static>) {
+pub(crate) struct Tables {
+    pub(crate) input: ShapeTable<'static>,
+    pub(crate) output: ShapeTable<'static>,
+}
+
+pub(crate) fn tables(hop: Hop) -> Tables {
     match hop {
-        Hop::Down => (SHAPES_773, SHAPES_772),
-        Hop::Up => (SHAPES_772, SHAPES_773),
+        Hop::Down => Tables {
+            input: SHAPES_773,
+            output: SHAPES_772,
+        },
+        Hop::Up => Tables {
+            input: SHAPES_772,
+            output: SHAPES_773,
+        },
     }
 }
 
@@ -70,7 +96,7 @@ pub(crate) struct Walked {
 }
 
 pub(crate) fn debug_stick_node(hop: Hop, node: NodeId) -> bool {
-    let (input, _) = tables(hop);
+    let input = tables(hop).input;
     let component = match hop {
         Hop::Down => newer::data_component_type::DEBUG_STICK_STATE,
         Hop::Up => older::data_component_type::DEBUG_STICK_STATE,
@@ -114,17 +140,9 @@ pub(crate) fn debug_stick(hop: Hop, state: &mut NbtTag) -> Walked {
     }
 }
 
-fn full_key(key: &str) -> String {
-    if key.contains(':') {
-        key.to_string()
-    } else {
-        format!("{NAMESPACE}{key}")
-    }
-}
-
 pub(crate) fn walk(hop: Hop, node: NodeId, tag: &mut NbtTag) -> Result<Walked, ShapeError> {
     let mut sink = Saved::new(hop, Recovery::Lock);
-    walk_saved(tables(hop).1, node, tag, &names(hop), &mut sink)?;
+    walk_saved(tables(hop).output, node, tag, &names(hop), &mut sink)?;
     Ok(Walked {
         changed: sink.changed,
         lost: sink.lost,
@@ -168,29 +186,17 @@ impl Saved {
 
 impl SavedSink for Saved {
     fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
+        if self.hop == Hop::Down {
+            let change = substitute_entry(table, name, &KEY_SUBSTITUTES, &SOURCE_ONLY_SOUNDS);
+            self.changed |= change != EntryChange::Kept;
+            return Ok(());
+        }
         let NbtTag::String(key) = name else {
             return Ok(());
         };
         let full = full_key(key);
         let registry = table.registry();
-        if self.hop == Hop::Up {
-            if let Some(row) = KEY_RENAMES
-                .iter()
-                .find(|row| row.key == full && registry == row.registry)
-            {
-                *key = row.substitute.to_string();
-                self.changed = true;
-            }
-            return Ok(());
-        }
-        if table == NameTable::SoundEvent
-            && SOURCE_ONLY_SOUNDS.binary_search(&full.as_str()).is_ok()
-        {
-            *name = direct_sound(full);
-            self.changed = true;
-            return Ok(());
-        }
-        if let Some(row) = KEY_SUBSTITUTES
+        if let Some(row) = KEY_RENAMES
             .iter()
             .find(|row| row.key == full && registry == row.registry)
         {
@@ -205,7 +211,7 @@ impl SavedSink for Saved {
             return Ok(());
         }
         let before = text.clone();
-        let degraded = body::HOVERS.tree(text);
+        let degraded = HOVERS.tree(text);
         self.lose(degraded);
         self.changed |= *text != before;
         Ok(())
@@ -238,7 +244,7 @@ impl SavedSink for Saved {
             (_, Rejected::Value(ComponentType(older::data_component_type::LOCK))) => true,
             (Recovery::Hover, Rejected::Value(_) | Rejected::Unknown) => true,
             (Recovery::Hover, Rejected::Removal) => false,
-            (Recovery::Lock, _) => return Err(error),
+            (Recovery::Lock, _) | (Recovery::Hover, Rejected::Check(_)) => return Err(error),
         };
         self.lose(u64::from(counted));
         self.changed = true;
@@ -255,4 +261,25 @@ fn skin_patch(profile: &mut NbtTag) -> bool {
         .child_tags
         .retain(|(key, _)| !SKIN_PATCH.contains(&key.as_str()));
     profile.child_tags.len() != listed
+}
+
+fn uuid(value: Option<&NbtTag>) -> bool {
+    match value {
+        Some(NbtTag::IntArray(ints)) => ints.len() == UUID_INTS,
+        Some(NbtTag::List(ints)) => {
+            ints.len() == UUID_INTS && ints.iter().all(|int| matches!(int, NbtTag::Int(_)))
+        }
+        Some(NbtTag::String(text)) => hyphenated(text),
+        _ => false,
+    }
+}
+
+fn hyphenated(text: &str) -> bool {
+    let mut groups = text.split(UUID_SEPARATOR);
+    let sized = UUID_GROUPS.iter().all(|size| {
+        groups.next().is_some_and(|group| {
+            group.len() == *size && group.bytes().all(|digit| digit.is_ascii_hexdigit())
+        })
+    });
+    sized && groups.next().is_none()
 }

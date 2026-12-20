@@ -38,6 +38,7 @@ pub enum Rejected {
     Value(ComponentType),
     Removal,
     Unknown,
+    Check(ComponentType),
 }
 
 pub trait SavedSink {
@@ -126,9 +127,9 @@ impl Number {
     }
 }
 
-struct Failure {
-    key: Rejected,
-    error: ShapeError,
+enum Checked {
+    Kept,
+    Failed { key: Rejected, error: ShapeError },
 }
 
 struct Walk<'t, 'n, L> {
@@ -334,13 +335,29 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         check(u32::try_from(map.child_tags.len()).is_ok_and(|count| count <= max))?;
         match roots {
             Roots::Component => self.components(map, Removals::Refused, sink),
-            Roots::Predicate | Roots::PredicateOnly => {
-                for (name, child) in &mut map.child_tags {
-                    self.predicate(roots, name, child, sink)?;
-                }
-                Ok(())
-            }
+            Roots::Predicate | Roots::PredicateOnly => self.predicates(roots, map, sink),
         }
+    }
+
+    fn predicates<S: SavedSink>(
+        self,
+        roots: Roots,
+        map: &mut NbtCompound,
+        sink: &mut S,
+    ) -> Result<(), ShapeError> {
+        let mut failed = None;
+        map.child_tags.retain_mut(|(name, child)| {
+            if failed.is_some() {
+                return true;
+            }
+            let rejected = match self.predicate(roots, name, child, sink) {
+                Ok(Checked::Kept) => return true,
+                Ok(Checked::Failed { key, error }) => sink.rejected(key, error),
+                Err(error) => Err(error),
+            };
+            rejected.map_err(|error| failed = Some(error)).is_err()
+        });
+        failed.map_or(Ok(()), Err)
     }
 
     fn predicate<S: SavedSink>(
@@ -349,19 +366,22 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         name: &str,
         child: &mut NbtTag,
         sink: &mut S,
-    ) -> Result<(), ShapeError> {
+    ) -> Result<Checked, ShapeError> {
         let name = location(name)?;
         if let Some(id) = self.names.id(NameTable::DataComponentPredicateType, name) {
             let root = self.table.predicate_root(id).ok_or(ShapeError::Malformed)?;
-            return self.value(root, child, sink);
+            return self.value(root, child, sink).map(|()| Checked::Kept);
         }
-        match roots {
-            Roots::Predicate => self
-                .names
-                .id(NameTable::DataComponentType, name)
-                .map(drop)
-                .ok_or(ShapeError::Malformed),
-            Roots::Component | Roots::PredicateOnly => Err(ShapeError::Malformed),
+        let component = self.names.id(NameTable::DataComponentType, name);
+        match (roots, component) {
+            (Roots::Predicate, Some(_)) => Ok(Checked::Kept),
+            (Roots::PredicateOnly, Some(component)) => Ok(Checked::Failed {
+                key: Rejected::Check(ComponentType(component)),
+                error: ShapeError::Malformed,
+            }),
+            (Roots::Component | Roots::Predicate | Roots::PredicateOnly, _) => {
+                Err(ShapeError::Malformed)
+            }
         }
     }
 
@@ -377,8 +397,8 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
                 return true;
             }
             let rejected = match self.component(name, child, removals, sink) {
-                Ok(Ok(())) => return true,
-                Ok(Err(Failure { key, error })) => sink.rejected(key, error),
+                Ok(Checked::Kept) => return true,
+                Ok(Checked::Failed { key, error }) => sink.rejected(key, error),
                 Err(error) => Err(error),
             };
             rejected.map_err(|error| failed = Some(error)).is_err()
@@ -392,7 +412,7 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         child: &mut NbtTag,
         removals: Removals,
         sink: &mut S,
-    ) -> Result<Result<(), Failure>, ShapeError> {
+    ) -> Result<Checked, ShapeError> {
         let (removal, name) = match (removals, name.strip_prefix(REMOVAL_MARKER)) {
             (Removals::Allowed, Some(name)) => (true, name),
             _ => (false, name),
@@ -408,23 +428,26 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
             Rejected::Unknown
         };
         let Some(component) = component else {
-            return Ok(Err(Failure {
+            return Ok(Checked::Failed {
                 key: unknown,
                 error: ShapeError::Malformed,
-            }));
+            });
         };
         if removal {
-            return Ok(Ok(()));
+            return Ok(Checked::Kept);
         }
         let root = self
             .table
             .component_root(component)
             .ok_or(ShapeError::Malformed)?;
         sink.component(component, child)?;
-        Ok(self.value(root, child, sink).map_err(|error| Failure {
-            key: Rejected::Value(component),
-            error,
-        }))
+        Ok(match self.value(root, child, sink) {
+            Ok(()) => Checked::Kept,
+            Err(error) => Checked::Failed {
+                key: Rejected::Value(component),
+                error,
+            },
+        })
     }
 
     fn choice<S: SavedSink>(
