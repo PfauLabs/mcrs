@@ -3,12 +3,12 @@ use mcrs_minecraft_item_shape::SHAPES_775;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_775::entity_type;
-use mcrs_minecraft_protocol_translation_776::stack::Stacks;
 use mcrs_minecraft_protocol_translation_776::{IdValue, entity_value};
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::body::HOVERS;
 use crate::particle::particle;

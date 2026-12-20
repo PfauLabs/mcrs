@@ -12,12 +12,12 @@ use mcrs_minecraft_protocol_layout::{FlagWidth, LAYOUTS_778, Layout, Walker, Whe
 use mcrs_minecraft_protocol_translation_775::registry_ids::{v775 as older, v776 as newer};
 use mcrs_minecraft_protocol_translation_775::stack;
 use mcrs_minecraft_protocol_translation_775::{down, up};
-use mcrs_minecraft_protocol_translation_776::stack::Stacks;
 use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, Frame, HolderId, HopContext, Phase, Records, Schema, SessionState, Settings,
     TranslateError,
 };
+use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::capture::{Record, capture, split};
 

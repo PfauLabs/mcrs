@@ -375,7 +375,7 @@ pub(crate) static HOVER_DEFAULTS: [ComponentDefaults; 8] = [
         items: DefaultItems::Listed(&[]),
     },
 ];
-use mcrs_minecraft_protocol_translation_776::{RemovedDefault, RemovedItems};
+use mcrs_minecraft_protocol_translation_stack::{RemovedDefault, RemovedItems};
 pub(crate) static REMOVED_DEFAULTS: [RemovedDefault; 7] = [
     RemovedDefault {
         component: 5,

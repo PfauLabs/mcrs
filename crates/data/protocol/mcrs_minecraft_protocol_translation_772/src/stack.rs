@@ -10,12 +10,12 @@ use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire_below, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
-use mcrs_minecraft_protocol_translation_773::stack::slot_display;
-use mcrs_minecraft_protocol_translation_776::stack::{
+use mcrs_minecraft_protocol_translation_core::{Editor, Malformed, Part, TranslateError};
+use mcrs_minecraft_protocol_translation_stack::slot_display_774;
+use mcrs_minecraft_protocol_translation_stack::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
 };
-use mcrs_minecraft_protocol_translation_core::{Editor, Malformed, Part, TranslateError};
 
 use crate::body;
 use crate::data::registry_ids::v773 as newer;
@@ -34,11 +34,11 @@ pub static RULES_772: StackRules = StackRules {
     stack: down,
     template: template_down,
     required: required_down,
-    slot_display,
+    slot_display: slot_display_774,
     component: |remaps, source| remaps.data_component_type.get(source),
     tags: TagForm::Name,
     advancement: AdvancementPosition::InDisplay,
-    hovers: &HOVERS,
+    text: |e, field| HOVERS.text(e, field),
 };
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
@@ -412,7 +412,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         match self.hop {
-            Hop::Down => self.core.text(token, &HOVERS),
+            Hop::Down => self.core.text(token, |e, field| HOVERS.text(e, field)),
             Hop::Up => Ok(()),
         }
     }

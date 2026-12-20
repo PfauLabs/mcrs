@@ -7,10 +7,10 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{FlagWidth, LAYOUTS_778, Layout, Walker};
 use mcrs_minecraft_protocol_translation_776::registry_ids::{v776 as older, v777 as newer};
 use mcrs_minecraft_protocol_translation_776::stack;
-use mcrs_minecraft_protocol_translation_776::stack::Stacks;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, HopContext, Records, Remaps, Schema, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::driver::id;
 

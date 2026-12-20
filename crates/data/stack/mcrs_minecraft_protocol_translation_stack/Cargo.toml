@@ -1,0 +1,24 @@
+[package]
+name = "mcrs_minecraft_protocol_translation_stack"
+description = "The item stack walks that the Minecraft: Java Edition translation hops share: the lazy stack splice, the hook table of a hop, the slot display walks, the item packet walks and the default patch of a target"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_translation_core.workspace = true
+mcrs_minecraft_recipe_key.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_protocol_translation_776.workspace = true
+mcrs_test_alloc.workspace = true
+serde_json.workspace = true

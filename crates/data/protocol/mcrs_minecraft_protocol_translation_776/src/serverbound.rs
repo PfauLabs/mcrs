@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_
 
 use crate::data::registry_ids::{v776 as older, v777 as newer};
 use crate::stack;
-use crate::stack::Stacks;
+use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 const ABSENT: u8 = 0;
 const PRESENT: u8 = 1;

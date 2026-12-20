@@ -3,13 +3,13 @@ use mcrs_minecraft_item_shape::SHAPES_774;
 use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
 use mcrs_minecraft_protocol_translation_774::serializer as newer_serializer;
 use mcrs_minecraft_protocol_translation_775::{add_entity, entity_type};
-use mcrs_minecraft_protocol_translation_776::stack::Stacks;
 use mcrs_minecraft_protocol_translation_776::{IdValue, entity_value};
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
     Anger, Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::particle::particle;
 use crate::registry_ids::v774::data_component_type::PROFILE;

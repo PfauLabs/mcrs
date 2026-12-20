@@ -30,9 +30,9 @@ use crate::data::DEFAULT_PATCHES;
 use crate::data::registry_ids::v775 as older;
 use crate::data::registry_ids::v776 as newer;
 use mcrs_minecraft_item_shape::{SHAPES_775, SHAPES_776};
-use mcrs_minecraft_protocol_translation_776::DefaultPatch;
-use mcrs_minecraft_protocol_translation_776::stack::slot_display;
-use mcrs_minecraft_protocol_translation_776::stack::{
+use mcrs_minecraft_protocol_translation_stack::DefaultPatch;
+use mcrs_minecraft_protocol_translation_stack::slot_display;
+use mcrs_minecraft_protocol_translation_stack::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
 };
@@ -49,7 +49,7 @@ pub static RULES_775: StackRules = StackRules {
     component: |remaps, source| remaps.data_component_type.get(source),
     tags: TagForm::Name,
     advancement: AdvancementPosition::InDisplay,
-    hovers: &body::HOVERS,
+    text: |e, field| body::HOVERS.text(e, field),
 };
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
@@ -418,7 +418,9 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         match self.hop {
-            Hop::Down => self.core.text(token, &body::HOVERS),
+            Hop::Down => self
+                .core
+                .text(token, |e, field| body::HOVERS.text(e, field)),
             Hop::Up => Ok(()),
         }
     }

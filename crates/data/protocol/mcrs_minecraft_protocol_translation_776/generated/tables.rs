@@ -833,7 +833,7 @@ pub(crate) static BLOCK_RULES: [BlockRule; 2] = [
         mapped: &[],
     },
 ];
-use crate::{DefaultPatch, DefaultValue};
+use mcrs_minecraft_protocol_translation_stack::{DefaultPatch, DefaultValue};
 pub(crate) static DEFAULT_PATCHES: [DefaultPatch; 33] = [
     DefaultPatch {
         item: 1170,
@@ -1654,7 +1654,7 @@ pub(crate) static HOVER_DEFAULTS: [ComponentDefaults; 13] = [
         ]),
     },
 ];
-use crate::{RemovedDefault, RemovedItems};
+use mcrs_minecraft_protocol_translation_stack::{RemovedDefault, RemovedItems};
 pub(crate) static REMOVED_DEFAULTS: [RemovedDefault; 12] = [
     RemovedDefault {
         component: 40,

@@ -1,15 +1,15 @@
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_translation_776::stack::{StackWalk, Stacks};
-use mcrs_minecraft_protocol_translation_776::{
-    advancements, container_content, equipment, merchant_offers, recipe_book_add, recipe_display,
-    recipes,
-};
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_serverbound as newer;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
+};
+use mcrs_minecraft_protocol_translation_stack::{StackWalk, Stacks};
+use mcrs_minecraft_protocol_translation_stack::{
+    advancements, container_content, equipment, merchant_offers, recipe_book_add, recipe_display,
+    recipes,
 };
 
 use crate::stack::{self, RULES_774};

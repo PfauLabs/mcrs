@@ -1,8 +1,8 @@
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_translation_776::stack::Stacks;
 use mcrs_minecraft_protocol_translation_776::{ParticleOptions, particle_options};
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Editor, Edits, MALFORMED, Records, TranslateError};
+use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::registry_ids::v776::particle_type as newer;
 use crate::stack;

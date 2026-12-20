@@ -18,7 +18,7 @@ mod particle;
 mod saved;
 mod screen;
 mod serverbound;
-pub mod stack;
+mod stack;
 
 pub use clientbound::award_stats;
 pub use data::registry_ids;

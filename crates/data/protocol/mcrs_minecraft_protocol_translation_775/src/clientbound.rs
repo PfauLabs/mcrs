@@ -6,7 +6,6 @@ use mcrs_minecraft_protocol::nbt::WireNbt;
 
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 use mcrs_minecraft_protocol_translation_776::map_sound;
-use mcrs_minecraft_protocol_translation_776::stack::Stacks;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
@@ -14,6 +13,7 @@ use mcrs_minecraft_protocol_translation_core::{
     TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket};
+use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::body::HOVERS;
 use crate::registry_ids::v776::entity_type as newer_entity;

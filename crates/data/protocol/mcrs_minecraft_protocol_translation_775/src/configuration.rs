@@ -7,7 +7,6 @@ use mcrs_minecraft_protocol::configuration::{Entry, RegistryTags, TagGroup};
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_resource::rl;
 
-use mcrs_minecraft_protocol_translation_776::DefaultValue;
 use mcrs_minecraft_protocol_translation_core::HolderId;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
@@ -15,6 +14,7 @@ use mcrs_minecraft_protocol_translation_core::{Domain, HopContext, Registry};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, Records, SessionState};
 use mcrs_minecraft_protocol_translation_rules::TextPacket;
 use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
+use mcrs_minecraft_protocol_translation_stack::DefaultValue;
 
 use crate::body;
 use crate::data::DEFAULT_PATCHES;

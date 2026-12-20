@@ -19,10 +19,6 @@ use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_translation_776::stack::{
-    AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
-    splice_stack,
-};
 use mcrs_minecraft_protocol_translation_core::BudgetKind;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
@@ -30,6 +26,10 @@ use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::RegistryKeys;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
+use mcrs_minecraft_protocol_translation_stack::{
+    AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
+    splice_stack,
+};
 
 use crate::body;
 use crate::data::REMOVED_DEFAULTS;
@@ -77,7 +77,7 @@ pub static RULES_774: StackRules = StackRules {
     component: |remaps, source| remaps.data_component_type.get(source),
     tags: TagForm::Name,
     advancement: AdvancementPosition::InDisplay,
-    hovers: &body::HOVERS,
+    text: |e, field| body::HOVERS.text(e, field),
 };
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
@@ -691,7 +691,9 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_, '_> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         match self.hop {
-            Hop::Down => self.core.text(token, &body::HOVERS),
+            Hop::Down => self
+                .core
+                .text(token, |e, field| body::HOVERS.text(e, field)),
             Hop::Up => Ok(()),
         }
     }

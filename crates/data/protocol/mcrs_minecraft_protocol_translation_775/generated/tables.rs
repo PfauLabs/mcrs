@@ -447,7 +447,7 @@ pub(crate) static BED_STATES: [StateRange; 1] = [StateRange {
     len: 256,
 }];
 pub(crate) static SOURCE_ONLY_ENTITY_BLOCKS: [u32; 1] = [999];
-use mcrs_minecraft_protocol_translation_776::{DefaultPatch, DefaultValue};
+use mcrs_minecraft_protocol_translation_stack::{DefaultPatch, DefaultValue};
 pub(crate) static DEFAULT_PATCHES: [DefaultPatch; 1] = [DefaultPatch {
     item: 1342,
     component: 64,

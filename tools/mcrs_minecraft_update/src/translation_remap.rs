@@ -1353,7 +1353,7 @@ struct DefaultRules {
 }
 
 const DEFAULT_MASK_BITS: usize = 128;
-const DEFAULT_PATCH_CRATE: &str = "mcrs_minecraft_protocol_translation_776";
+const STACK_CRATE: &str = "mcrs_minecraft_protocol_translation_stack";
 
 type ItemDefaults = BTreeMap<String, BTreeMap<String, serde_json::Value>>;
 
@@ -1503,14 +1503,8 @@ fn default_patches(translation: &Path, older: &Schema, newer: &Schema) -> Result
             len = len.saturating_add(1);
         }
     }
-    let own = format!("mcrs_minecraft_protocol_translation_{}", older.protocol);
-    let home = if own == DEFAULT_PATCH_CRATE {
-        "crate"
-    } else {
-        DEFAULT_PATCH_CRATE
-    };
     Ok(format!(
-        "use {home}::{{DefaultPatch, DefaultValue}};\n\
+        "use {STACK_CRATE}::{{DefaultPatch, DefaultValue}};\n\
          pub(crate) static DEFAULT_PATCHES: [DefaultPatch; {len}] = [\n{rows}];\n"
     ))
 }
@@ -1560,7 +1554,6 @@ fn hover_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Result<
 const SOURCE_ONLY_ENTITY_BLOCK_HOPS: [i32; 1] = [775];
 
 const REMOVED_DEFAULT_HOPS: [i32; 3] = [773, 774, 776];
-const REMOVED_DEFAULT_HOME: i32 = 776;
 
 fn removed_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
     let defaults: ItemDefaults =
@@ -1600,13 +1593,8 @@ fn removed_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Resul
         .map_err(invalid)?;
         len = len.saturating_add(1);
     }
-    let home = if older.protocol == REMOVED_DEFAULT_HOME {
-        "crate".to_owned()
-    } else {
-        format!("mcrs_minecraft_protocol_translation_{REMOVED_DEFAULT_HOME}")
-    };
     Ok(format!(
-        "use {home}::{{RemovedDefault, RemovedItems}};\n\
+        "use {STACK_CRATE}::{{RemovedDefault, RemovedItems}};\n\
          pub(crate) static REMOVED_DEFAULTS: [RemovedDefault; {len}] = [\n{rows}];\n"
     ))
 }

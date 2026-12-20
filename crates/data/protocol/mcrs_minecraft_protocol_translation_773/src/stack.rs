@@ -19,16 +19,15 @@ use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_translation_776::stack::{
-    AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
-    splice_stack,
-};
-use mcrs_minecraft_protocol_translation_core::BudgetKind;
 use mcrs_minecraft_protocol_translation_core::Editor;
-use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
+use mcrs_minecraft_protocol_translation_stack::slot_display_774;
+use mcrs_minecraft_protocol_translation_stack::{
+    AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
+    splice_stack,
+};
 
 use crate::data::REMOVED_DEFAULTS;
 use crate::data::registry_ids::v773 as older;
@@ -41,24 +40,16 @@ const PREDICATES: &str = "predicates";
 const ANIMATION: &str = "animation";
 const SPEAR: i32 = 11;
 const OLDER_SPEAR: i32 = 5;
-const EMPTY: i32 = 0;
-const ANY_FUEL: i32 = 1;
-const ITEM: i32 = 2;
-const ITEM_STACK: i32 = 3;
-const TAG: i32 = 4;
-const SMITHING_TRIM: i32 = 5;
-const WITH_REMAINDER: i32 = 6;
-const COMPOSITE: i32 = 7;
 
 pub static RULES_773: StackRules = StackRules {
     stack: down,
     template: template_down,
     required: required_down,
-    slot_display,
+    slot_display: slot_display_774,
     component: |remaps, source| remaps.data_component_type.get(source),
     tags: TagForm::Name,
     advancement: AdvancementPosition::InDisplay,
-    hovers: &saved::HOVERS,
+    text: |e, field| saved::HOVERS.text(e, field),
 };
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
@@ -374,40 +365,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         match self.hop {
-            Hop::Down => self.core.text(token, &saved::HOVERS),
+            Hop::Down => self
+                .core
+                .text(token, |e, field| saved::HOVERS.text(e, field)),
             Hop::Up => Ok(()),
         }
-    }
-}
-
-pub fn slot_display(
-    rules: &StackRules,
-    stacks: &mut Stacks<'_>,
-    e: &mut Editor<'_, '_>,
-    depth: u32,
-) -> Result<(), TranslateError> {
-    let depth = depth
-        .checked_sub(1)
-        .ok_or(TranslateError::Budget(BudgetKind::Nesting))?;
-    let kind = e.read::<VarInt>()?.value().0;
-    match kind {
-        EMPTY | ANY_FUEL => Ok(()),
-        ITEM => e.map_var_int(&stacks.remaps().item).map(drop),
-        ITEM_STACK => (rules.template)(stacks, e),
-        TAG => e.read::<&[u8]>().map(drop),
-        SMITHING_TRIM => {
-            slot_display(rules, stacks, e, depth)?;
-            slot_display(rules, stacks, e, depth)?;
-            e.trim_pattern_holder()
-        }
-        WITH_REMAINDER => {
-            slot_display(rules, stacks, e, depth)?;
-            slot_display(rules, stacks, e, depth)
-        }
-        COMPOSITE => {
-            let listed = e.read::<VarInt>()?.value().0;
-            (0..listed).try_for_each(|_| slot_display(rules, stacks, e, depth))
-        }
-        _ => Err(MALFORMED),
     }
 }
