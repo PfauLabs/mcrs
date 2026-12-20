@@ -93,7 +93,7 @@ pub(crate) fn apply_health_requests(
     mut messages: ResMut<Messages<HealthRequest>>,
     mut run: Local<RequestRun<HealthRequest>>,
     mut targets: Targets,
-    mut work: Option<ResMut<TimerWork>>,
+    mut work: ResMut<TimerWork>,
     mut commands: Commands,
 ) {
     for (target, group) in run.groups(messages.drain(), |request| request.target) {
@@ -127,7 +127,7 @@ pub(crate) fn apply_health_requests(
         record.set_if_neq(HitRecord::new(next_record));
         follow_health(
             commands.reborrow(),
-            work.as_deref_mut(),
+            &mut work,
             target,
             player,
             &next_health,

@@ -33,6 +33,7 @@ pub struct HealthRequestPlugin;
 impl Plugin for HealthRequestPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<HealthRequest>();
+        app.init_resource::<TimerWork>();
         app.add_systems(
             Update,
             apply_health_requests

@@ -234,7 +234,7 @@ impl HitApply<'_, '_> {
             }
             follow_health(
                 commands.reborrow(),
-                Some(&mut work),
+                &mut work,
                 request.target.entity,
                 player,
                 &next_health,

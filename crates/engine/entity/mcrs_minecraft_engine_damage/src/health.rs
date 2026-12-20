@@ -99,7 +99,7 @@ impl HitRecord {
 
 pub(crate) fn follow_health(
     mut commands: Commands,
-    work: Option<&mut TimerWork>,
+    work: &mut TimerWork,
     target: Entity,
     player: bool,
     health: &HealthState,
@@ -117,10 +117,8 @@ pub(crate) fn follow_health(
         }
         (true, None) | (false, Some(_)) => {}
     }
-    if let Some(work) = work
-        && needs_timer_work(health, timers)
-    {
-        work.add(target, player);
+    if needs_timer_work(health, timers) {
+        work.add(target, TimerList::of(player));
     }
 }
 
@@ -138,9 +136,21 @@ fn track_inserted_timers(mut world: DeferredWorld, context: HookContext) {
     if !needs_timer_work(health.state(), timers.state()) {
         return;
     }
-    let player = entity.contains::<Player>();
+    let list = TimerList::of(entity.contains::<Player>());
     if let Some(mut work) = world.get_resource_mut::<TimerWork>() {
-        work.add(context.entity, player);
+        work.add(context.entity, list);
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TimerList {
+    Players,
+    Others,
+}
+
+impl TimerList {
+    const fn of(player: bool) -> Self {
+        if player { Self::Players } else { Self::Others }
     }
 }
 
@@ -158,11 +168,10 @@ pub(crate) struct WorkList {
 }
 
 impl TimerWork {
-    pub(crate) fn add(&mut self, entity: Entity, player: bool) {
-        if player {
-            self.players.entities.push(entity);
-        } else {
-            self.others.entities.push(entity);
+    pub(crate) fn add(&mut self, entity: Entity, list: TimerList) {
+        match list {
+            TimerList::Players => self.players.entities.push(entity),
+            TimerList::Others => self.others.entities.push(entity),
         }
     }
 
