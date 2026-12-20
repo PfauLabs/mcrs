@@ -154,9 +154,10 @@ fn log_answers(
             }),
             _ => continue,
         };
-        match line {
-            Some(line) => console.log.push(ConsoleAnswer::Line(line)),
-            None => tracing::error!("a chat message for the console does not decode"),
+        if let Some(line) = line {
+            console.log.push(ConsoleAnswer::Line(line));
+        } else {
+            tracing::error!("a chat message for the console does not decode");
         }
     }
     for completed in completions.read() {
