@@ -9,6 +9,7 @@ pub enum IdValue {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EntityDataValue {
+    Bool,
     Fixed(usize),
     OptionalFixed(usize),
     VarInt,

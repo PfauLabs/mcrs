@@ -28,59 +28,11 @@ use crate::layout::UUID;
 use crate::layout::When;
 
 const VEC3: Layout = Layout::Repeat(3, &F64);
-const FLOAT3: Layout = Layout::Repeat(3, &F32);
 const GLOBAL_POS: Layout = Layout::Record(&[IDENTIFIER, POSITION]);
-
-const ENTITY_DATA_VALUES: [Layout; 44] = [
-    BYTE,
-    Layout::VarInt,
-    Layout::VarLong,
-    F32,
-    STRING,
-    TEXT,
-    Layout::Optional(&TEXT),
-    Layout::Stack,
-    Layout::Bool,
-    FLOAT3,
-    POSITION,
-    Layout::Optional(&POSITION),
-    Layout::VarInt,
-    Layout::Optional(&UUID),
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::Undescribed("the options of a particle"),
-    Layout::Undescribed("a list of particles"),
-    Layout::Repeat(3, &Layout::VarInt),
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::Optional(&GLOBAL_POS),
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    Layout::VarInt,
-    FLOAT3,
-    Layout::Repeat(4, &F32),
-    Layout::Undescribed("a resolvable profile"),
-    Layout::VarInt,
-    Layout::VarInt,
-];
 
 const ENTITY_DATA: Layout = Layout::Terminated {
     end: 0xFF,
-    item: &Layout::Switch(&ENTITY_DATA_VALUES),
+    item: &Layout::EntityData(ENTITY_DATA_778),
 };
 
 const SLOT_DISPLAY: Layout = Layout::Switch(&SLOT_DISPLAYS);
@@ -698,7 +650,7 @@ pub const ENTITY_DATA_778: EntityDataTable = EntityDataTable::new(&[
     EntityDataValue::Text,
     EntityDataValue::OptionalText,
     EntityDataValue::Id(IdValue::Stack),
-    EntityDataValue::Fixed(1),
+    EntityDataValue::Bool,
     EntityDataValue::Fixed(12),
     EntityDataValue::Fixed(8),
     EntityDataValue::OptionalFixed(8),

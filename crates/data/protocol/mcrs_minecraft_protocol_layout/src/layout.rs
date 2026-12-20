@@ -8,6 +8,10 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt;
 
+use crate::entity_data::EntityDataTable;
+use crate::entity_data::EntityDataValue;
+use crate::entity_data::IdValue;
+
 #[derive(Clone, Copy, Debug)]
 pub enum Layout {
     Bool,
@@ -27,6 +31,7 @@ pub enum Layout {
     Holder(&'static Layout),
     HolderSet,
     Switch(&'static [Layout]),
+    EntityData(EntityDataTable),
     Flags {
         width: FlagWidth,
         fields: &'static [When],
@@ -284,6 +289,11 @@ impl<'t, F: FnMut(u16)> Walker<'t, F> {
                     .ok_or(LayoutError::BadTag(tag))?;
                 self.walk(case, input)
             }
+            Layout::EntityData(table) => {
+                let tag = var_int(input)?;
+                let value = table.value(tag).ok_or(LayoutError::BadTag(tag))?;
+                self.entity_data(value, input)
+            }
             Layout::Flags { width, fields } => self.flags(*width, fields, input),
             Layout::Masked { bits, head, fields } => self.masked(*bits, head, fields, input),
             Layout::Terminated { end, item } => loop {
@@ -319,6 +329,44 @@ impl<'t, F: FnMut(u16)> Walker<'t, F> {
                 Ok(())
             }
             Layout::Undescribed(what) => Err(LayoutError::Undescribed(what)),
+        }
+    }
+
+    fn entity_data(
+        &mut self,
+        value: EntityDataValue,
+        input: &mut &[u8],
+    ) -> Result<(), LayoutError> {
+        match value {
+            EntityDataValue::Bool => self.walk(&Layout::Bool, input),
+            EntityDataValue::Fixed(count) => take(input, count).map(drop),
+            EntityDataValue::OptionalFixed(count) => {
+                if boolean(input)? {
+                    take(input, count)?;
+                }
+                Ok(())
+            }
+            EntityDataValue::VarInt
+            | EntityDataValue::Id(IdValue::BlockState | IdValue::OptionalBlockState) => {
+                var_int(input).map(drop)
+            }
+            EntityDataValue::VarInts(count) => self.repeat(&Layout::VarInt, count, input),
+            EntityDataValue::VarLong => self.walk(&Layout::VarLong, input),
+            EntityDataValue::String => self.walk(&STRING, input),
+            EntityDataValue::Text => self.walk(&TEXT, input),
+            EntityDataValue::OptionalText => self.walk(&Layout::Optional(&TEXT), input),
+            EntityDataValue::OptionalGlobalPos => self.walk(
+                &Layout::Optional(&Layout::Record(&[IDENTIFIER, POSITION])),
+                input,
+            ),
+            EntityDataValue::Id(IdValue::Stack) => self.stack(input),
+            EntityDataValue::Id(IdValue::Particle) => {
+                Err(LayoutError::Undescribed("the options of a particle"))
+            }
+            EntityDataValue::Particles => Err(LayoutError::Undescribed("a list of particles")),
+            EntityDataValue::Id(IdValue::Profile) => {
+                Err(LayoutError::Undescribed("a resolvable profile"))
+            }
         }
     }
 

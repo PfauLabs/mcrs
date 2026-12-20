@@ -13,7 +13,7 @@ pub const ENTITY_DATA_775: EntityDataTable = EntityDataTable::new(&[
     EntityDataValue::Text,
     EntityDataValue::OptionalText,
     EntityDataValue::Id(IdValue::Stack),
-    EntityDataValue::Fixed(1),
+    EntityDataValue::Bool,
     EntityDataValue::Fixed(12),
     EntityDataValue::Fixed(8),
     EntityDataValue::OptionalFixed(8),

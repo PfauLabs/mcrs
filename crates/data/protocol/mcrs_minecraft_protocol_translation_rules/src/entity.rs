@@ -72,6 +72,7 @@ pub fn entity_value<'a>(
     mut ids: impl FnMut(&mut Editor<'a, '_>, IdValue) -> Result<(), TranslateError>,
 ) -> Result<u64, TranslateError> {
     match table.value(serializer).ok_or(MALFORMED)? {
+        EntityDataValue::Bool => e.bytes(1).map(drop),
         EntityDataValue::Fixed(len) => e.bytes(len).map(drop),
         EntityDataValue::OptionalFixed(len) => {
             if *e.read::<u8>()?.value() != 0 {
