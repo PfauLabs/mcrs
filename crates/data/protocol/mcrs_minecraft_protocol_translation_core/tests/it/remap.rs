@@ -184,11 +184,13 @@ static OLDEST_MANIFESTS: LazyLock<[Manifest; 2]> = LazyLock::new(|| {
 
 fn substitute(registry: &str, key: &str) -> Option<String> {
     let [renames, substitutes] = &*OLDEST_MANIFESTS;
-    let row = |file: &Manifest, registry: &str| file.get(registry)?.get(key);
-    let found = row(renames, registry)
-        .or_else(|| row(substitutes, registry))
+    fn row<'a>(file: &'a Manifest, registry: &str, key: &str) -> Option<&'a Substitution> {
+        file.get(registry)?.get(key)
+    }
+    let found = row(renames, registry, key)
+        .or_else(|| row(substitutes, registry, key))
         .or_else(|| {
-            (registry == "minecraft:item").then(|| row(substitutes, "minecraft:block"))?
+            (registry == "minecraft:item").then(|| row(substitutes, "minecraft:block", key))?
         })?;
     let text = match found {
         Substitution::Key(text) | Substitution::Row { to: text } => text,
