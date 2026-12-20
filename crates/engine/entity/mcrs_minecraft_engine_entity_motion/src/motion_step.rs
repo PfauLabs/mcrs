@@ -400,10 +400,10 @@ struct Lent<'a, 'w> {
     path: &'a mut MovePath,
 }
 
-fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
+fn step<W: CollisionWorld>(
     stepped: SteppedItem<'_, '_>,
     step_body: StepBody,
-    mut age: A,
+    age: Mut<'_, Age>,
     pass: &PassInput<'_, W>,
     scratch: &mut Scratch,
     actions: &mut Vec<BlockAction>,
@@ -482,7 +482,7 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
         rest,
         outcome,
     };
-    advance(&at, &cache, living, &mut age, pass, scratch, actions);
+    advance(&at, &cache, living, age, pass, scratch, actions);
 }
 
 struct Living<'a> {
@@ -493,11 +493,11 @@ struct Living<'a> {
     outcome: Mut<'a, StepOutcome>,
 }
 
-fn advance<W: CollisionWorld, A: DerefMut<Target = Age>>(
+fn advance<W: CollisionWorld>(
     at: &Stepping<'_>,
     cache: &SectionCache<'_, W>,
     living: Living<'_>,
-    age: &mut A,
+    mut age: Mut<'_, Age>,
     pass: &PassInput<'_, W>,
     scratch: &mut Scratch,
     actions: &mut Vec<BlockAction>,
@@ -531,7 +531,7 @@ fn advance<W: CollisionWorld, A: DerefMut<Target = Age>>(
         rest: rest.bypass_change_detection().step(),
         path: &mut path,
     };
-    let kernel = simulate(at, cache, &mut lent, age, pass, scratch, actions);
+    let kernel = simulate(at, cache, &mut lent, age.reborrow(), pass, scratch, actions);
     if !same_bits(&at.start, body.state()) {
         body.set_changed();
     }
@@ -666,11 +666,11 @@ fn set_orientation(mut orientation: Mut<'_, Orientation>, next: OrientationState
     }
 }
 
-fn simulate<W: CollisionWorld, A: DerefMut<Target = Age>>(
+fn simulate<W: CollisionWorld>(
     at: &Stepping<'_>,
     cache: &SectionCache<'_, W>,
     lent: &mut Lent<'_, '_>,
-    age: &mut A,
+    mut age: Mut<'_, Age>,
     pass: &PassInput<'_, W>,
     scratch: &mut Scratch,
     actions: &mut Vec<BlockAction>,
