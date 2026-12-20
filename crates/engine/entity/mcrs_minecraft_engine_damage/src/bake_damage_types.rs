@@ -1,3 +1,4 @@
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
@@ -9,7 +10,6 @@ use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::entity_type_tag_keys;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource::TagKey;
 
 struct TagBit {
@@ -100,6 +100,12 @@ impl ImmunityTable {
 
     fn baked(registries: Option<&CurrentRegistries>) -> Self {
         let mut rows = vec![DamageTags::empty(); EntityType::ALL.len()];
+        let fall_immune = registries.and_then(|registries| {
+            let tags = registries.tags::<EntityType>()?;
+            let tag = tags.id(entity_type_tag_keys::FALL_DAMAGE_IMMUNE)?;
+            let entries = registries.entries::<EntityType>()?;
+            Some((tags, tag, entries))
+        });
         for &entity_type in EntityType::ALL {
             let Some(row) = rows.get_mut(entity_type.id().number() as usize) else {
                 continue;
@@ -107,7 +113,12 @@ impl ImmunityTable {
             if EntityTypeData::of(entity_type).is_some_and(|kind| kind.fire_immune) {
                 *row = row.union(DamageTags::IS_FIRE);
             }
-            if registries.is_some_and(|registries| fall_immune(registries, entity_type)) {
+            let fall = fall_immune.as_ref().is_some_and(|(tags, tag, entries)| {
+                entries
+                    .by_name(entity_type.location())
+                    .is_some_and(|id| tags.contains(*tag, id))
+            });
+            if fall {
                 *row = row.union(DamageTags::IS_FALL);
             }
         }
@@ -115,22 +126,6 @@ impl ImmunityTable {
     }
 }
 
-fn fall_immune(registries: &CurrentRegistries, entity_type: EntityType) -> bool {
-    let Some(tags) = registries.tags::<EntityType>() else {
-        return false;
-    };
-    let Some(tag) = tags.id(entity_type_tag_keys::FALL_DAMAGE_IMMUNE) else {
-        return false;
-    };
-    let Some(id) = registries.id_of(EntityType::REGISTRY.location(), entity_type.location()) else {
-        return false;
-    };
-    tags.members(tag).any(|member| member.number() == id)
-}
-
 pub(crate) fn bake_immunity(registries: Res<CurrentRegistries>, mut table: ResMut<ImmunityTable>) {
-    let baked = ImmunityTable::baked(Some(&registries));
-    if *table != baked {
-        *table = baked;
-    }
+    table.set_if_neq(ImmunityTable::baked(Some(&registries)));
 }
