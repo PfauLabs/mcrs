@@ -1,5 +1,6 @@
 use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
+use mcrs_minecraft_text::{Text, TextTypes};
 use serde::{Deserialize, Serialize};
 
 pub type Style<M = Resolved> = mcrs_minecraft_text::Style<ItemValue<M>>;
@@ -32,4 +33,26 @@ pub enum ChatParameter {
     Sender,
     Target,
     Content,
+}
+
+impl<M: Refs> ChatDecoration<M> {
+    pub fn decorate<I: TextTypes>(
+        &self,
+        sender: &Text<I>,
+        target: Option<&Text<I>>,
+        content: Text<I>,
+    ) -> Text<I> {
+        let arguments = self
+            .parameters
+            .iter()
+            .map(|parameter| match parameter {
+                ChatParameter::Sender => sender.clone(),
+                ChatParameter::Target => target.cloned().unwrap_or_default(),
+                ChatParameter::Content => content.clone(),
+            })
+            .collect::<Vec<_>>();
+        let mut text = Text::translate(self.translation_key.clone(), arguments);
+        text.style = self.style.formatting();
+        text
+    }
 }

@@ -5,7 +5,7 @@ use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_game_registries::chat_type::{ChatParameter, ChatType};
+use mcrs_minecraft_game_registries::chat_type::ChatType;
 use mcrs_minecraft_item::{Text, server_text};
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::chat::{CompletionAction, FilterMask};
@@ -131,18 +131,7 @@ fn decorate(
     else {
         return content;
     };
-    let arguments = decoration
-        .parameters
-        .iter()
-        .map(|parameter| match parameter {
-            ChatParameter::Sender => sender.clone(),
-            ChatParameter::Target => target.cloned().unwrap_or_default(),
-            ChatParameter::Content => content.clone(),
-        })
-        .collect::<Vec<_>>();
-    let mut text = Text::translate(decoration.translation_key.clone(), arguments);
-    text.style = decoration.style.formatting();
-    text
+    decoration.decorate(sender, target, content)
 }
 
 pub(crate) fn on_player_chat(
