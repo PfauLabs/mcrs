@@ -101,7 +101,7 @@ pub(crate) fn follow_health(
     mut commands: Commands,
     work: &mut TimerWork,
     target: Entity,
-    player: bool,
+    list: TimerList,
     health: &HealthState,
     timers: &HurtTimersState,
     dying: Option<&Dying>,
@@ -118,7 +118,7 @@ pub(crate) fn follow_health(
         (true, None) | (false, Some(_)) => {}
     }
     if needs_timer_work(health, timers) {
-        work.add(target, TimerList::of(player));
+        work.add(target, list);
     }
 }
 
@@ -136,7 +136,7 @@ fn track_inserted_timers(mut world: DeferredWorld, context: HookContext) {
     if !needs_timer_work(health.state(), timers.state()) {
         return;
     }
-    let list = TimerList::of(entity.contains::<Player>());
+    let list = TimerList::of(entity.get::<Player>());
     if let Some(mut work) = world.get_resource_mut::<TimerWork>() {
         work.add(context.entity, list);
     }
@@ -149,8 +149,11 @@ pub(crate) enum TimerList {
 }
 
 impl TimerList {
-    const fn of(player: bool) -> Self {
-        if player { Self::Players } else { Self::Others }
+    pub(crate) const fn of(player: Option<&Player>) -> Self {
+        match player {
+            Some(_) => Self::Players,
+            None => Self::Others,
+        }
     }
 }
 

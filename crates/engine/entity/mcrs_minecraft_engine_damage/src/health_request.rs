@@ -1,7 +1,6 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageCursor, Messages};
-use bevy_ecs::query::Has;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
@@ -12,8 +11,8 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, Attributes};
 use mcrs_minecraft_entity_key::RequestRun;
 
-use crate::health::TimerWork;
 use crate::health::{Dying, Health, HitRecord, HurtTimers, follow_health};
+use crate::health::{TimerList, TimerWork};
 
 #[derive(Message, Clone, Copy, Debug, PartialEq)]
 pub struct HealthRequest {
@@ -85,7 +84,7 @@ type Targets<'w, 's> = Query<
         &'static mut HurtTimers,
         &'static mut HitRecord,
         Option<&'static Dying>,
-        Has<Player>,
+        Option<&'static Player>,
     ),
 >;
 
@@ -129,7 +128,7 @@ pub(crate) fn apply_health_requests(
             commands.reborrow(),
             &mut work,
             target,
-            player,
+            TimerList::of(player),
             &next_health,
             &next_timers,
             dying.filter(|_| !reset || next_health.has_health()),

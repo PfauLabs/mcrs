@@ -1,7 +1,7 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
-use bevy_ecs::query::{Has, Or, With};
+use bevy_ecs::query::{Or, With};
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::InMut;
 use bevy_ecs::system::Local;
@@ -28,8 +28,8 @@ use crate::Damaged;
 use crate::Died;
 use crate::PendingHits;
 use crate::bake_damage_types::ImmunityTable;
-use crate::health::TimerWork;
 use crate::health::{Dying, Health, HitRecord, HurtTimers, follow_health};
+use crate::health::{TimerList, TimerWork};
 use crate::pending_hits::CommandHits;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -49,7 +49,7 @@ type Targets<'w, 's> = Query<
         &'static mut HurtTimers,
         &'static mut HitRecord,
         Option<&'static Dying>,
-        Has<Player>,
+        Option<&'static Player>,
     ),
     Or<(With<StepOutcome>, With<Transform>)>,
 >;
@@ -243,7 +243,7 @@ impl HitApply<'_, '_> {
                 commands.reborrow(),
                 &mut work,
                 request.target.entity,
-                player,
+                TimerList::of(player),
                 &next_health,
                 &next_timers,
                 dying,
