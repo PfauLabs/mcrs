@@ -9,8 +9,6 @@ use crate::instance_modifier::InstanceModifier;
 #[cfg(feature = "wire")]
 use crate::received_instance::ReceivedInstance;
 use mcrs_minecraft_attribute_key::AttributeBases;
-#[cfg(feature = "wire")]
-use mcrs_minecraft_attribute_key::UnknownAttribute;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 
 #[derive(Clone, Debug)]
@@ -46,6 +44,12 @@ impl AttributeInstances {
     }
 
     #[must_use]
+    pub fn value_or_default(&self, attribute: Attribute) -> f64 {
+        self.value(attribute)
+            .unwrap_or(attribute.definition().default)
+    }
+
+    #[must_use]
     pub fn base(&self, attribute: Attribute) -> Option<f64> {
         self.set.base(self.bases, attribute)
     }
@@ -71,13 +75,6 @@ impl AttributeInstances {
     #[must_use]
     pub fn snapshot(&self, attribute: Attribute) -> Option<AttributeSnapshot<'_>> {
         AttributeSnapshot::from_instance(self.bases, attribute, self.set.instance(attribute))
-    }
-
-    pub fn receive(
-        &mut self,
-        snapshot: &AttributeSnapshot<'_>,
-    ) -> Result<InstanceChange, UnknownAttribute> {
-        Ok(self.replace(&ReceivedInstance::of(snapshot)?))
     }
 
     pub fn replace(&mut self, received: &ReceivedInstance) -> InstanceChange {

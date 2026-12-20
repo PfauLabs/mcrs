@@ -18,11 +18,7 @@ pub struct MotionAttributes {
 impl MotionAttributes {
     #[must_use]
     pub fn of(instances: &AttributeInstances) -> Self {
-        let value = |attribute: Attribute| {
-            instances
-                .value(attribute)
-                .unwrap_or(attribute.definition().default)
-        };
+        let value = |attribute| instances.value_or_default(attribute);
         Self {
             gravity: value(Attribute::Gravity),
             step_height: value(Attribute::StepHeight),

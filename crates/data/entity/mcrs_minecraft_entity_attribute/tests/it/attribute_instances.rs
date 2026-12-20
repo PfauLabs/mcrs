@@ -4,9 +4,16 @@ use mcrs_minecraft_attribute_key::{
 };
 use mcrs_minecraft_entity_attribute::{
     AttributeInstances, AttributeSnapshot, InstanceChange, InstanceEdit, InstanceModifier,
-    ModifierKind,
+    ModifierKind, ReceivedInstance,
 };
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
+
+fn receive(
+    instances: &mut AttributeInstances,
+    snapshot: &AttributeSnapshot<'_>,
+) -> Result<InstanceChange, UnknownAttribute> {
+    Ok(instances.replace(&ReceivedInstance::of(snapshot)?))
+}
 
 const BASES: AttributeBases = AttributeBases::new(&[], &[]);
 
@@ -153,7 +160,11 @@ fn an_entry_replaces_the_base_and_the_modifiers_in_its_order() {
             let _ = instances.apply(*attribute, edit);
         }
         let attribute = case.entry.attribute.resolve().unwrap();
-        assert_eq!(instances.receive(&case.entry), Ok(case.change), "{name}");
+        assert_eq!(
+            receive(&mut instances, &case.entry),
+            Ok(case.change),
+            "{name}"
+        );
         assert_eq!(instances.value(attribute), case.value, "{name}");
         assert_eq!(
             modifier_ids(&instances, attribute),
@@ -161,7 +172,7 @@ fn an_entry_replaces_the_base_and_the_modifiers_in_its_order() {
             "{name}"
         );
         assert_eq!(
-            instances.receive(&case.entry),
+            receive(&mut instances, &case.entry),
             Ok(InstanceChange::Unchanged),
             "{name} again"
         );
@@ -177,7 +188,7 @@ fn an_unknown_attribute_id_is_an_error_and_changes_nothing() {
         base: 5.0,
         modifiers: vec![modifier(rl!("test:a"), 1.0, ModifierOperation::AddValue)],
     };
-    assert_eq!(instances.receive(&unknown), Err(UnknownAttribute(id)));
+    assert_eq!(receive(&mut instances, &unknown), Err(UnknownAttribute(id)));
     assert_eq!(instances, AttributeInstances::new(BASES));
 }
 
@@ -214,7 +225,7 @@ fn the_snapshot_of_each_instance_rebuilds_an_equal_value() {
     let mut rebuilt = AttributeInstances::new(BASES);
     for attribute in BASES.attributes() {
         let snapshot = instances.snapshot(attribute).unwrap();
-        let _ = rebuilt.receive(&snapshot).unwrap();
+        let _ = receive(&mut rebuilt, &snapshot).unwrap();
     }
     assert_eq!(rebuilt, instances);
     assert_eq!(instances.snapshot(Attribute::BlockInteractionRange), None);
@@ -223,12 +234,18 @@ fn the_snapshot_of_each_instance_rebuilds_an_equal_value() {
 #[test]
 fn clearing_the_modifiers_keeps_the_bases_and_changes_what_lost_one() {
     let mut instances = AttributeInstances::new(BASES);
-    let _ = instances.receive(&entry(Attribute::MaxHealth, 30.0, Vec::new()));
-    let _ = instances.receive(&entry(
-        Attribute::Armor,
-        2.0,
-        vec![modifier(rl!("test:a"), 1.0, ModifierOperation::AddValue)],
-    ));
+    let _ = receive(
+        &mut instances,
+        &entry(Attribute::MaxHealth, 30.0, Vec::new()),
+    );
+    let _ = receive(
+        &mut instances,
+        &entry(
+            Attribute::Armor,
+            2.0,
+            vec![modifier(rl!("test:a"), 1.0, ModifierOperation::AddValue)],
+        ),
+    );
     assert_eq!(
         instances.clear_modifiers(Attribute::MaxHealth),
         Ok(InstanceChange::Unchanged)
