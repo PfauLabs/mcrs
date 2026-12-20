@@ -17,9 +17,8 @@ use mcrs_minecraft_text::field_name::{
     OBJECT, PLAYER, SCORE, SELECTOR, SEPARATOR, SHOW_DIALOG, SHOW_ENTITY, SHOW_ITEM, SHOW_TEXT,
     SPRITE, TEXT, TRANSLATE, TYPE, UUID, VALUE, WITH,
 };
-use mcrs_minecraft_text::{ItemHover, Text, parse_hyphenated_uuid};
+use mcrs_minecraft_text::{ItemHover, Text};
 
-const UUID_INTS: usize = 4;
 const SOUND_ID: &str = "sound_id";
 
 const ITEM: &str = "minecraft:item";
@@ -47,18 +46,6 @@ impl KeySubstitute {
 #[must_use]
 pub fn any_uuid(_uuid: Option<&NbtTag>) -> bool {
     true
-}
-
-#[must_use]
-pub fn int_or_hyphenated_uuid(value: Option<&NbtTag>) -> bool {
-    match value {
-        Some(NbtTag::IntArray(ints)) => ints.len() == UUID_INTS,
-        Some(NbtTag::List(ints)) => {
-            ints.len() == UUID_INTS && ints.iter().all(|int| matches!(int, NbtTag::Int(_)))
-        }
-        Some(NbtTag::String(text)) => parse_hyphenated_uuid(text).is_some(),
-        _ => false,
-    }
 }
 
 #[must_use]

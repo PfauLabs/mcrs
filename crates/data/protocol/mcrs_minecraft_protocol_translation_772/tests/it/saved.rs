@@ -260,6 +260,12 @@ fn a_hover_loses_each_value_and_entity_uuid_with_no_1_21_8_form() {
         let older = if lost { removed.clone() } else { newer.clone() };
         cases.push((format!("entity uuid {uuid}"), newer, older, u64::from(lost)));
     }
+    cases.push((
+        "entity with no uuid".to_string(),
+        "{text:\"a\",hover_event:{action:\"show_entity\",id:\"minecraft:pig\"}}".to_string(),
+        removed.clone(),
+        1,
+    ));
     for (name, newer, older, degraded) in cases {
         let mut session = Session::new();
         let got = session.down(Phase::Game, source::SYSTEM_CHAT, &chat(&newer));

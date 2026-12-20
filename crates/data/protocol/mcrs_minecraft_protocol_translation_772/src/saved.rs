@@ -7,9 +7,9 @@ use mcrs_minecraft_item_shape::{
 };
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
-    EntryChange, HoverItem, Hovers, ObjectContent, full_key, int_or_hyphenated_uuid,
-    substitute_entry,
+    EntryChange, HoverItem, Hovers, ObjectContent, full_key, substitute_entry,
 };
+use mcrs_minecraft_text::parse_hyphenated_uuid;
 
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
@@ -19,6 +19,7 @@ use mcrs_minecraft_protocol_translation_core::{Direction, names_772, names_773};
 
 const BLOCK: &str = "minecraft:block";
 const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];
+const UUID_INTS: usize = 4;
 
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &KEY_SUBSTITUTES,
@@ -27,6 +28,17 @@ pub(crate) static HOVERS: Hovers = Hovers {
     atlases: &[],
     objects: ObjectContent::Literal,
 };
+
+fn int_or_hyphenated_uuid(value: Option<&NbtTag>) -> bool {
+    match value {
+        Some(NbtTag::IntArray(ints)) => ints.len() == UUID_INTS,
+        Some(NbtTag::List(ints)) => {
+            ints.len() == UUID_INTS && ints.iter().all(|int| matches!(int, NbtTag::Int(_)))
+        }
+        Some(NbtTag::String(text)) => parse_hyphenated_uuid(text).is_some(),
+        _ => false,
+    }
+}
 
 fn names(hop: Direction) -> KeyNames {
     match hop {

@@ -1,7 +1,6 @@
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
     AtlasSubstitute, HoverItem, Hovers, KeySubstitute, ObjectContent, any_uuid,
-    int_or_hyphenated_uuid,
 };
 
 static KEYS: [KeySubstitute; 2] = [
@@ -182,47 +181,6 @@ fn a_text_with_nothing_to_map_stays_as_it_is() {
         let mut mapped = text.clone();
         assert_eq!(hovers(keep).tree(&mut mapped), 0, "{name}");
         assert_eq!(mapped, text, "{name}");
-    }
-}
-
-#[test]
-fn an_entity_hover_that_fails_the_uuid_check_loses_its_hover() {
-    let hovers = Hovers {
-        uuid: int_or_hyphenated_uuid,
-        ..hovers(keep)
-    };
-    let uuid = |value: NbtTag| {
-        hover(
-            "show_entity",
-            vec![("id", string("minecraft:new_mob")), ("uuid", value)],
-        )
-    };
-    let table = [
-        (
-            "an int array",
-            uuid(NbtTag::IntArray(vec![1, 2, 3, 4])),
-            false,
-        ),
-        (
-            "a short int array",
-            uuid(NbtTag::IntArray(vec![1, 2])),
-            true,
-        ),
-        (
-            "a hyphenated string",
-            uuid(string("00000000-0000-0000-0000-000000000001")),
-            false,
-        ),
-        ("a bad string", uuid(string("not a uuid")), true),
-        ("no uuid", show_entity("minecraft:new_mob"), true),
-    ];
-    for (name, mut text, removed) in table {
-        let dropped = hovers.tree(&mut text);
-        let NbtTag::Compound(text) = text else {
-            panic!("{name}: a compound");
-        };
-        assert_eq!(text.get("hover_event").is_none(), removed, "{name}");
-        assert_eq!(dropped, u64::from(removed), "{name}");
     }
 }
 
