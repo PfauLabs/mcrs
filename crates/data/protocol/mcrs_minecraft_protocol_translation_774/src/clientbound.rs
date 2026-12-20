@@ -7,14 +7,15 @@ use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
-use mcrs_minecraft_protocol_translation_775::award_stats;
 use mcrs_minecraft_protocol_translation_776::map_sound;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
     ClockState, Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket, add_entity, command_tree};
+use mcrs_minecraft_protocol_translation_rules::{
+    FilterMask, TextPacket, add_entity, award_stats_merged, command_tree,
+};
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::body::HOVERS;
@@ -84,7 +85,7 @@ pub(crate) fn down(
             })
         }
         source::AWARD_STATS => {
-            award_stats(down, &mut session.edits, target::AWARD_STATS, body, out)
+            award_stats_merged(down, &mut session.edits, target::AWARD_STATS, body, out)
         }
         source::COMMANDS => command_tree(hop, session, target::COMMANDS, body, out),
         source::ADD_ENTITY => add_entity(

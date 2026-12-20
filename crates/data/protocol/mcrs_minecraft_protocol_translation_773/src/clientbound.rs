@@ -1,6 +1,3 @@
-use alloc::vec::Vec;
-
-use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
 
@@ -8,11 +5,10 @@ use mcrs_minecraft_protocol_translation_776::map_sound;
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, Editor, HopContext, MALFORMED, Records, Registry, Remap, SessionState, TranslateError,
-    mob_effect,
+    Editor, HopContext, MALFORMED, Records, Remap, SessionState, TranslateError, mob_effect,
 };
 use mcrs_minecraft_protocol_translation_rules::command_tree;
-use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket};
+use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket, award_stats_round_trip};
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::particle;
@@ -30,7 +26,6 @@ const BORDER_HEAD: usize = 32;
 const BORDER_SIZES: usize = 16;
 const MILLISECONDS_PER_TICK: i64 = 50;
 const TICKS_PER_SECOND: i32 = 20;
-const CUSTOM_STAT: &str = "minecraft:custom_stat";
 
 pub(crate) fn down(
     hop: &HopContext,
@@ -68,7 +63,7 @@ pub(crate) fn down(
             session.count_degraded(degraded);
             Ok(())
         }
-        source::AWARD_STATS => award_stats(hop, session, target::AWARD_STATS, body, out),
+        source::AWARD_STATS => award_stats_round_trip(hop, session, target::AWARD_STATS, body, out),
         source::COMMANDS => command_tree(hop, session, target::COMMANDS, body, out),
         source::SET_PLAYER_TEAM => {
             let mut degraded = 0u64;
@@ -247,69 +242,4 @@ fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<u64, Tra
         return Err(MALFORMED);
     }
     Ok(degraded)
-}
-
-struct Stat {
-    kind: i32,
-    id: u32,
-    amount: i32,
-}
-
-pub fn award_stats(
-    hop: &HopContext,
-    session: &mut SessionState,
-    target: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    let registry = Registry::named(CUSTOM_STAT).ok_or(TranslateError::Internal)?;
-    let custom = Remap::new(hop.newer, hop.older, Domain::Registry(registry))
-        .map_err(|_| TranslateError::Internal)?;
-    let custom_up = Remap::new(hop.older, hop.newer, Domain::Registry(registry))
-        .map_err(|_| TranslateError::Internal)?;
-    let (down, up) = (&hop.down, &hop.up);
-    let mut input = body;
-    let entries = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let mut kept: Vec<Stat> = Vec::new();
-    let mut removed = 0u64;
-    for _ in 0..entries {
-        let kind = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-        let value = u32::try_from(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0)
-            .map_err(|_| MALFORMED)?;
-        let amount = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-        let stat_type = u16::try_from(kind)
-            .ok()
-            .and_then(StatType::from_protocol_id)
-            .ok_or(MALFORMED)?;
-        let (to, back) = match stat_type {
-            StatType::Mined => (&down.block, &up.block),
-            StatType::Crafted
-            | StatType::Used
-            | StatType::Broken
-            | StatType::PickedUp
-            | StatType::Dropped => (&down.item, &up.item),
-            StatType::Killed | StatType::KilledBy => (&down.entity_type, &up.entity_type),
-            StatType::Custom => (&custom, &custom_up),
-        };
-        let Some(id) = to.get(value).filter(|id| back.get(*id) == Some(value)) else {
-            removed = removed.saturating_add(1);
-            continue;
-        };
-        kept.push(Stat { kind, id, amount });
-    }
-    if !input.is_empty() {
-        return Err(MALFORMED);
-    }
-    out.edit(&mut session.edits, target, &[], |e| {
-        let here = e.here();
-        let entries = i32::try_from(kept.len()).map_err(|_| TranslateError::Internal)?;
-        e.insert(&here, &VarInt(entries))?;
-        for stat in &kept {
-            let id = i32::try_from(stat.id).map_err(|_| TranslateError::Internal)?;
-            e.insert(&here, &(VarInt(stat.kind), VarInt(id), VarInt(stat.amount)))?;
-        }
-        Ok(())
-    })?;
-    session.count_degraded(removed);
-    Ok(())
 }

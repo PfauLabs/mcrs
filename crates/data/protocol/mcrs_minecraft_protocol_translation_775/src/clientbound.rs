@@ -1,18 +1,17 @@
-use alloc::vec::Vec;
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::WireNbt;
 
-use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 use mcrs_minecraft_protocol_translation_776::map_sound;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, Editor, Edits, HopContext, MALFORMED, Records, Registry, Remap, Remaps, SessionState,
+    Domain, Editor, Edits, HopContext, MALFORMED, Records, Registry, Remap, SessionState,
     TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket, add_entity, command_tree};
+use mcrs_minecraft_protocol_translation_rules::{
+    FilterMask, TextPacket, add_entity, award_stats_merged, command_tree,
+};
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::body::HOVERS;
@@ -23,12 +22,6 @@ const ATTRIBUTE: &str = "minecraft:attribute";
 const TEAM_ADD: u8 = 0;
 const TEAM_CHANGE: u8 = 2;
 const NO_COLOUR: i32 = 21;
-
-struct Stat {
-    kind: i32,
-    id: u32,
-    amount: i32,
-}
 
 pub(crate) fn down(
     hop: &HopContext,
@@ -67,7 +60,7 @@ pub(crate) fn down(
         }
         source::UPDATE_ATTRIBUTES => attributes(hop, session, body, out),
         source::AWARD_STATS => {
-            award_stats(down, &mut session.edits, target::AWARD_STATS, body, out)
+            award_stats_merged(down, &mut session.edits, target::AWARD_STATS, body, out)
         }
         source::COMMANDS => command_tree(hop, session, target::COMMANDS, body, out),
         source::ADD_ENTITY => add_entity(
@@ -260,57 +253,4 @@ fn attributes(
         session.count_degraded(removed);
     }
     Ok(())
-}
-
-pub fn award_stats(
-    down: &Remaps,
-    edits: &mut Edits,
-    target: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    let mut input = body;
-    let entries = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let mut kept: Vec<Stat> = Vec::new();
-    for _ in 0..entries {
-        let kind = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-        let value = u32::try_from(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0)
-            .map_err(|_| MALFORMED)?;
-        let amount = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-        let stat_type = u16::try_from(kind)
-            .ok()
-            .and_then(StatType::from_protocol_id)
-            .ok_or(MALFORMED)?;
-        let mapped = match stat_type {
-            StatType::Mined => down.block.get(value),
-            StatType::Crafted
-            | StatType::Used
-            | StatType::Broken
-            | StatType::PickedUp
-            | StatType::Dropped => down.item.get(value),
-            StatType::Killed | StatType::KilledBy => down.entity_type.get(value),
-            StatType::Custom => Some(value),
-        };
-        let Some(id) = mapped else { continue };
-        match kept
-            .iter_mut()
-            .find(|stat| stat.kind == kind && stat.id == id)
-        {
-            Some(stat) => stat.amount = stat.amount.saturating_add(amount),
-            None => kept.push(Stat { kind, id, amount }),
-        }
-    }
-    if !input.is_empty() {
-        return Err(MALFORMED);
-    }
-    out.edit(edits, target, &[], |e| {
-        let here = e.here();
-        let entries = i32::try_from(kept.len()).map_err(|_| TranslateError::Internal)?;
-        e.insert(&here, &VarInt(entries))?;
-        for stat in &kept {
-            let id = i32::try_from(stat.id).map_err(|_| TranslateError::Internal)?;
-            e.insert(&here, &(VarInt(stat.kind), VarInt(id), VarInt(stat.amount)))?;
-        }
-        Ok(())
-    })
 }

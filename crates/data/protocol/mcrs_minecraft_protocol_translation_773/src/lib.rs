@@ -20,7 +20,6 @@ mod screen;
 mod serverbound;
 mod stack;
 
-pub use clientbound::award_stats;
 pub use data::registry_ids;
 pub use hop::complete;
 pub use hop::down;

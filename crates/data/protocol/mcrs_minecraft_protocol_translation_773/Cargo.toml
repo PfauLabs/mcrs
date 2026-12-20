@@ -15,7 +15,6 @@ mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_numeric.workspace = true
-mcrs_minecraft_predicate_key.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_translation_774.workspace = true
 mcrs_minecraft_protocol_translation_775.workspace = true

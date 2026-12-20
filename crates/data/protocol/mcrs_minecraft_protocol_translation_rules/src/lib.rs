@@ -2,6 +2,7 @@
 
 extern crate alloc;
 
+mod award_stats;
 mod block_entity;
 mod block_rule;
 mod command_tree;
@@ -14,6 +15,8 @@ mod saved_entry;
 mod section;
 mod tag_join;
 
+pub use award_stats::award_stats_merged;
+pub use award_stats::award_stats_round_trip;
 pub use block_entity::block_entities;
 pub use block_entity::block_entity_data;
 pub use block_entity::block_entity_nbt;
