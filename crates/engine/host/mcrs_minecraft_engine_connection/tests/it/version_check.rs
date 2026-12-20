@@ -47,7 +47,7 @@ fn a_login_under_another_protocol_version_is_refused_with_the_reason_of_its_age(
     for intent in [Intent::Login, Intent::Transfer] {
         let mut cases = vec![
             (753, "multiplayer.disconnect.outdated_client"),
-            (771, "multiplayer.disconnect.incompatible"),
+            (770, "multiplayer.disconnect.incompatible"),
             (
                 VERSION.protocol_version + 1,
                 "multiplayer.disconnect.incompatible",
