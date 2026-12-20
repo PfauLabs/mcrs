@@ -13,7 +13,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 
 use crate::stack;
-use mcrs_minecraft_protocol_layout::PARTICLES_777;
+use mcrs_minecraft_particle::PARTICLES_777;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776::particle_type as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777::particle_type as newer;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
@@ -22,11 +22,32 @@ use mcrs_minecraft_protocol_translation_rules::particle_options;
 pub(crate) use older::WAX_ON;
 
 const BURST_LIMIT: usize = 64;
-const RED_POPLAR: u32 = 0xFFFF_483A;
-const ORANGE_POPLAR: u32 = 0xFFFF_761B;
-const YELLOW_POPLAR: u32 = 0xFFFF_A62E;
 const MODE_RANDOM_SPEED: i32 = 2;
 const MODE_UNIFORM_SPEED: i32 = 1;
+
+pub(crate) struct PoplarLeaves {
+    pub key: &'static str,
+    pub id: u32,
+    pub color: u32,
+}
+
+pub(crate) const POPLAR_LEAVES: [PoplarLeaves; 3] = [
+    PoplarLeaves {
+        key: "minecraft:red_poplar_leaves",
+        id: newer::RED_POPLAR_LEAVES,
+        color: 0xFFFF_483A,
+    },
+    PoplarLeaves {
+        key: "minecraft:orange_poplar_leaves",
+        id: newer::ORANGE_POPLAR_LEAVES,
+        color: 0xFFFF_761B,
+    },
+    PoplarLeaves {
+        key: "minecraft:yellow_poplar_leaves",
+        id: newer::YELLOW_POPLAR_LEAVES,
+        color: 0xFFFF_A62E,
+    },
+];
 
 pub(crate) struct Burst {
     pub particle: u32,
@@ -164,16 +185,11 @@ pub(crate) fn particle(
     let down = stacks.remaps();
     let read = e.read::<VarInt>()?;
     let id = u32::try_from(read.value().0).map_err(|_| MALFORMED)?;
-    let colour = match id {
-        newer::RED_POPLAR_LEAVES => RED_POPLAR,
-        newer::ORANGE_POPLAR_LEAVES => ORANGE_POPLAR,
-        newer::YELLOW_POPLAR_LEAVES => YELLOW_POPLAR,
-        _ => {
-            e.replace(&read, &VarInt(down.particle_type.wire(id)?))?;
-            return particle_options(stacks, e, &PARTICLES_777, id, stack::down);
-        }
+    let Some(leaves) = POPLAR_LEAVES.iter().find(|leaves| leaves.id == id) else {
+        e.replace(&read, &VarInt(down.particle_type.wire(id)?))?;
+        return particle_options(stacks, e, &PARTICLES_777, id, stack::down);
     };
     let tinted = i32::try_from(older::TINTED_LEAVES).map_err(|_| TranslateError::Internal)?;
     e.replace(&read, &VarInt(tinted))?;
-    e.insert(&read, &RawBytes(&colour.to_be_bytes()))
+    e.insert(&read, &RawBytes(&leaves.color.to_be_bytes()))
 }

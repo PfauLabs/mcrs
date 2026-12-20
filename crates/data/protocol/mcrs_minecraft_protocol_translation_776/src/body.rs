@@ -13,6 +13,7 @@ use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_sound};
 
 use crate::data::SOURCE_ONLY_ATTRIBUTES;
 use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use crate::particle::POPLAR_LEAVES;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
 
@@ -40,26 +41,6 @@ const SWING_ANIMATION: &str = "minecraft:swing_animation";
 const ID: &str = "id";
 
 const MIN_USE_DURATION: f32 = 0.05;
-
-struct PoplarLeaves {
-    key: &'static str,
-    color: i32,
-}
-
-const POPLAR_LEAVES: [PoplarLeaves; 3] = [
-    PoplarLeaves {
-        key: "minecraft:red_poplar_leaves",
-        color: 0xFFFF_483Au32.cast_signed(),
-    },
-    PoplarLeaves {
-        key: "minecraft:orange_poplar_leaves",
-        color: 0xFFFF_761Bu32.cast_signed(),
-    },
-    PoplarLeaves {
-        key: "minecraft:yellow_poplar_leaves",
-        color: 0xFFFF_A62Eu32.cast_signed(),
-    },
-];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Preferred {
@@ -306,7 +287,7 @@ fn poplar_leaves(compound: &mut NbtCompound) {
         return;
     };
     *key = TINTED_LEAVES.to_string();
-    compound.put_int("color", leaves.color);
+    compound.put_int("color", leaves.color.cast_signed());
 }
 
 pub(crate) fn map_decorations(root: &mut NbtCompound) {
