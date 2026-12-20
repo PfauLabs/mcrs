@@ -5,10 +5,8 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
-use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
-use mcrs_minecraft_protocol::configuration::{RegistryTags, TagGroup};
+use mcrs_minecraft_protocol::configuration::TagGroup;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
@@ -21,19 +19,16 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_777, DataComponentType,
 };
 use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_777;
-use mcrs_minecraft_protocol_translation_core::HopContext;
-use mcrs_minecraft_protocol_translation_core::{Domain, Registry};
-use mcrs_minecraft_protocol_translation_core::{Editor, Frame, Records, SessionState};
-use mcrs_minecraft_protocol_translation_core::{MALFORMED, Malformed, TranslateError};
+use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState};
+use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::source_only_sound;
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, HoverItem, Hovers, KeySubstitute, ObjectContent, apply_block_rules, child_mut,
-    direct_sound,
+    Ctx, HoverItem, Hovers, KeySubstitute, ObjectContent, Outcome, RegistryEntry,
+    apply_block_rules, child_mut, direct_sound,
 };
-use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
-
-const SOURCE_ONLY_SYNCED: [&str; 2] = ["minecraft:block_sound_set", "minecraft:dispense_behavior"];
+use mcrs_minecraft_protocol_translation_rules::{decode_registry_data, held_packets, hold};
+use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
 
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &crate::data::KEY_SUBSTITUTES,
@@ -51,7 +46,7 @@ const EMPTY_SOUND: &str = "minecraft:intentionally_empty";
 
 const SOUND_ID: &str = "sound_id";
 
-const FLUID: &str = "minecraft:fluid";
+const ENTITY_TYPE: &str = "minecraft:entity_type";
 
 struct SoundFirst {
     variant: &'static str,
@@ -179,52 +174,21 @@ pub(crate) fn release_held(
     Ok(Handled::Pass)
 }
 
-pub(crate) fn tags_packet(
-    c: &mut Ctx<'_, State>,
-    target: i32,
-    body: &[u8],
-) -> Result<(), TranslateError> {
-    let packet = tags(c.hop, c.session, body)?;
-    c.out
-        .edit(&mut c.session.edits, target, &[], |e| put(e, &packet))
-}
-
 pub(crate) fn registry_data(c: &mut Ctx<'_, State>, body: &[u8]) -> Result<(), TranslateError> {
-    let (hop, session, pending, out) = (c.hop, &mut *c.session, &mut c.state.held, &mut c.out);
-    let mut input = body;
-    let mut packet = without_nbt_budget(|| ClientboundRegistryData::decode(&mut input))
-        .map_err(|_| MALFORMED)?;
-    if !input.is_empty() {
-        return Err(TranslateError::Malformed(Malformed::Body));
-    }
-    let registry = packet.registry;
-    if SOURCE_ONLY_SYNCED.iter().any(|name| registry == *name) {
-        session.count_pruned(1);
+    let mut packet = decode_registry_data(body)?;
+    if translate_registry(c, &mut packet, no_before, entry)? == Outcome::SourceOnly {
         return Ok(());
     }
-    session.note_synced_registry(hop.older, &registry.to_string());
-    let form = SOUND_FORMS.iter().find(|form| registry == form.registry);
-    for entry in &mut packet.entries {
-        let data = entry.data.as_mut().ok_or(TranslateError::Unsupported)?;
-        let tag = data.to_mut();
-        let mut removed = Removed::default();
-        rewrite(tag, &mut removed);
-        session.count_pruned(removed.attributes);
-        session.count_degraded(removed.components);
-        if let Some(form) = form {
-            fill_sounds(tag, form);
-        }
-    }
+    let registry = packet.registry;
     let first = SOUND_FIRST
         .iter()
         .find(|pair| registry == pair.sound_variant);
     let held = SOUND_FIRST.iter().any(|pair| registry == pair.variant);
     if first.is_none() && !held {
-        return out.edit(
-            &mut session.edits,
+        return insert_packet(
+            c,
             clientbound_v777::configuration_clientbound::REGISTRY_DATA,
-            &[],
-            |e| put(e, &packet),
+            &packet,
         );
     }
     let mut bytes = Vec::new();
@@ -235,16 +199,23 @@ pub(crate) fn registry_data(c: &mut Ctx<'_, State>, body: &[u8]) -> Result<(), T
         .encode(&mut bytes)
         .map_err(|_| TranslateError::Internal)?;
     if let Some(pair) = first {
-        out.raw(&bytes)?;
-        return release(pending, Some(pair.variant), out);
+        c.out.raw(&bytes)?;
+        return release(&mut c.state.held, Some(pair.variant), &mut c.out);
     }
-    hold(pending, &bytes)
+    hold(&mut c.state.held, &bytes)
 }
 
-fn hold(held: &mut Vec<u8>, packet: &[u8]) -> Result<(), TranslateError> {
-    let length = u32::try_from(packet.len()).map_err(|_| TranslateError::Internal)?;
-    held.extend_from_slice(&length.to_be_bytes());
-    held.extend_from_slice(packet);
+fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), TranslateError> {
+    let mut removed = Removed::default();
+    rewrite(entry.tag, &mut removed);
+    c.session.count_pruned(removed.attributes);
+    c.session.count_degraded(removed.components);
+    if let Some(form) = SOUND_FORMS
+        .iter()
+        .find(|form| entry.registry == form.registry)
+    {
+        fill_sounds(entry.tag, form);
+    }
     Ok(())
 }
 
@@ -254,22 +225,13 @@ fn release(
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let held = core::mem::take(pending);
-    let mut rest = held.as_slice();
-    while let Some((length, tail)) = rest.split_first_chunk::<4>() {
-        let length =
-            usize::try_from(u32::from_be_bytes(*length)).map_err(|_| TranslateError::Internal)?;
-        let (packet, tail) = tail
-            .split_at_checked(length)
-            .ok_or(TranslateError::Internal)?;
-        rest = tail;
+    for packet in held_packets(&held) {
+        let packet = packet?;
         if only.is_none_or(|name| held_registry(packet) == Some(name)) {
             out.raw(packet)?;
         } else {
             hold(pending, packet)?;
         }
-    }
-    if !rest.is_empty() {
-        return Err(TranslateError::Internal);
     }
     Ok(())
 }
@@ -478,70 +440,15 @@ fn fill_fields(compound: &mut NbtCompound, fields: &[&str]) {
     }
 }
 
-enum TagRemap {
-    Keep,
-    Drop,
-    Join(TagJoin),
-}
-
-impl TagRemap {
-    fn of(hop: &HopContext, name: &str) -> Result<Self, TranslateError> {
-        if SOURCE_ONLY_SYNCED.contains(&name) {
-            return Ok(Self::Drop);
-        }
-        let Some(registry) = Registry::named(name) else {
-            return Ok(Self::Keep);
-        };
-        let (newer, target) = (hop.newer, hop.older);
-        let domain = Domain::Registry(registry);
-        let fluids = if name == FLUID {
-            Fluids::StillAndFlowing
-        } else {
-            Fluids::Still
-        };
-        Ok(match TagJoin::new(newer, target, domain, fluids)? {
-            Some(join) => Self::Join(join),
-            None if newer.domain_len(domain).is_none() => Self::Keep,
-            None => Self::Drop,
-        })
+pub(crate) fn derive(
+    _: &mut Ctx<'_, State>,
+    name: &str,
+    tags: &mut Vec<TagGroup<'_>>,
+) -> Result<(), TranslateError> {
+    if name == ENTITY_TYPE {
+        derive_tags(tags);
     }
-}
-
-fn tags<'b>(
-    hop: &HopContext,
-    session: &mut SessionState,
-    body: &'b [u8],
-) -> Result<ClientboundUpdateTags<'b>, TranslateError> {
-    let mut input = body;
-    let packet = ClientboundUpdateTags::decode(&mut input).map_err(|_| MALFORMED)?;
-    if !input.is_empty() {
-        return Err(TranslateError::Malformed(Malformed::Body));
-    }
-    let mut registries = Vec::with_capacity(packet.registries.len());
-    let mut seen = Vec::new();
-    for RegistryTags { registry, tags } in packet.registries {
-        let name = registry.to_string();
-        let mut tags = match TagRemap::of(hop, &name)? {
-            TagRemap::Keep => tags,
-            TagRemap::Drop => {
-                session.count_pruned(1);
-                continue;
-            }
-            TagRemap::Join(join) => {
-                let mut joined = Vec::with_capacity(tags.len());
-                for TagGroup { name, entries } in tags {
-                    let entries = join.entries(session, &entries, &mut seen)?;
-                    joined.push(TagGroup { name, entries });
-                }
-                joined
-            }
-        };
-        if registry == "minecraft:entity_type" {
-            derive_tags(&mut tags);
-        }
-        registries.push(RegistryTags { registry, tags });
-    }
-    Ok(ClientboundUpdateTags { registries })
+    Ok(())
 }
 
 fn derive_tags(tags: &mut Vec<TagGroup<'_>>) {
@@ -571,11 +478,6 @@ fn derive_tags(tags: &mut Vec<TagGroup<'_>>) {
             entries,
         });
     }
-}
-
-fn put(e: &mut Editor<'_, '_>, value: &impl Encode) -> Result<(), TranslateError> {
-    let here = e.here();
-    e.insert(&here, value)
 }
 
 fn source_only_attribute(name: &str) -> bool {

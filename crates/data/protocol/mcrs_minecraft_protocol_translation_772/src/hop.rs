@@ -1,11 +1,15 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_7;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v772::configuration_clientbound as configuration_target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v772::{
     configuration_serverbound as older_configuration, play_serverbound as older,
 };
 use mcrs_minecraft_protocol_translation_core::Phase;
-use mcrs_minecraft_protocol_translation_rules::{HookRow, Hooks, Hop};
+use mcrs_minecraft_protocol_translation_rules::{
+    HookRow, Hooks, Hop, decode_tags, no_after, no_before, no_claim, registry_data, tags,
+};
 
 use crate::saved::HOVERS;
 use crate::state::State;
@@ -44,19 +48,40 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::new(
         Phase::Configuration,
         configuration_source::REGISTRY_DATA,
-        configuration::registry,
+        |c, f| {
+            registry_data(
+                c,
+                f,
+                configuration_target::REGISTRY_DATA,
+                no_before,
+                configuration::entry,
+            )
+        },
     ),
     HookRow::new(
         Phase::Configuration,
         configuration_source::UPDATE_TAGS,
-        configuration::update_tags,
+        |c, f| {
+            let packet = decode_tags(f.body)?;
+            tags(
+                c,
+                configuration_target::UPDATE_TAGS,
+                packet,
+                &[],
+                no_claim,
+                no_after,
+            )
+        },
     ),
     HookRow::new(
         Phase::Configuration,
         configuration_source::CODE_OF_CONDUCT,
         configuration::conduct,
     ),
-    HookRow::play(source::UPDATE_TAGS, configuration::play_update_tags),
+    HookRow::play(source::UPDATE_TAGS, |c, f| {
+        let packet = decode_tags(f.body)?;
+        tags(c, target::UPDATE_TAGS, packet, &[], no_claim, no_after)
+    }),
     HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk_packet),
     HookRow::play(source::BLOCK_ENTITY_DATA, chunk::block_entity),
     HookRow::play(source::SECTION_BLOCKS_UPDATE, chunk::section_blocks_update),

@@ -4,6 +4,8 @@ use mcrs_minecraft_protocol_field::ENTITY_DATA_775;
 
 use crate::layout::BYTE;
 use crate::layout::Layout;
+use mcrs_minecraft_item_table::DEFAULT_PATCHES_775;
+
 use crate::layout::Layouts;
 use crate::layout::PacketIndex;
 use crate::layout::PacketLayout;
@@ -50,6 +52,7 @@ pub(crate) static LAYOUTS_775: Layouts = Layouts {
     stacks: SHAPES_775,
     entity_data: ENTITY_DATA_775,
     data_component_types: Some(&DATA_COMPONENT_TYPE_775),
+    default_patches: Some(&DEFAULT_PATCHES_775),
     tables: TABLES,
     index: PacketIndex::new(&NAMES, &INDEX),
 };

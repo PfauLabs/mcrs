@@ -8,7 +8,8 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v775 as serverbound_v775;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v775::play_serverbound as upward;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
-    Handled, HookRow, Hooks, Hop, block_entity_data, dropped, no_known_packs,
+    Handled, HookRow, Hooks, Hop, block_entity_data, decode_tags, dropped, no_after, no_before,
+    no_claim, no_known_packs, registry_data, tags,
 };
 
 use crate::body;
@@ -41,12 +42,31 @@ const DOWN: &[HookRow<()>] = &[
     HookRow::new(
         Phase::Configuration,
         configuration_source::REGISTRY_DATA,
-        configuration::registry_data_packet,
+        |c, f| {
+            c.session.dimensions.read_dimension_types(f.body)?;
+            registry_data(
+                c,
+                f,
+                configuration_target::REGISTRY_DATA,
+                no_before,
+                configuration::entry,
+            )
+        },
     ),
     HookRow::new(
         Phase::Configuration,
         configuration_source::UPDATE_TAGS,
-        |c, f| configuration::tags_packet(c, configuration_target::UPDATE_TAGS, f.body),
+        |c, f| {
+            let packet = decode_tags(f.body)?;
+            tags(
+                c,
+                configuration_target::UPDATE_TAGS,
+                packet,
+                &configuration::ADDED_TAGS,
+                no_claim,
+                no_after,
+            )
+        },
     ),
     HookRow::play(source::LOGIN, clientbound::login),
     HookRow::play(source::RESPAWN, clientbound::respawn),
@@ -88,7 +108,15 @@ const DOWN: &[HookRow<()>] = &[
     HookRow::play(source::DEBUG_ENTITY_VALUE, dropped),
     HookRow::play(source::DEBUG_EVENT, dropped),
     HookRow::play(source::UPDATE_TAGS, |c, f| {
-        configuration::tags_packet(c, target::UPDATE_TAGS, f.body)
+        let packet = decode_tags(f.body)?;
+        tags(
+            c,
+            target::UPDATE_TAGS,
+            packet,
+            &configuration::ADDED_TAGS,
+            no_claim,
+            no_after,
+        )
     }),
 ];
 

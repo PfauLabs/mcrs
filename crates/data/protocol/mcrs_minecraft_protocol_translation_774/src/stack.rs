@@ -141,7 +141,7 @@ fn required_down(
     editor: &mut Editor<'_, '_>,
     scratch: &mut Vec<u8>,
 ) -> Result<(), TranslateError> {
-    splice_required(stacks, None, &SHAPES_775, editor, scratch, |core, input| {
+    splice_required(stacks, &SHAPES_775, editor, scratch, |core, input| {
         let mut splice = Splice::new(Direction::Down, core, &[]);
         SHAPES_775.patch(input, STACK_COMPONENTS_LEVEL, &mut splice)
     })
@@ -193,7 +193,7 @@ fn translate(
         Direction::Up => &SHAPES_774,
     };
     let mut rest = editor.rest();
-    let mut core = StackSplice::new(stacks, None, editor, rest);
+    let mut core = StackSplice::new(stacks, editor, rest);
     splice_stack(&mut core, form, &mut rest, |core, input| {
         let mut splice = Splice::new(hop, core, keys);
         shapes.patch(input, STACK_COMPONENTS_LEVEL, &mut splice)

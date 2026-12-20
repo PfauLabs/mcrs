@@ -9,7 +9,6 @@ use mcrs_minecraft_item_shape::{
     Cut, IdForm, NameTable, NodeId, Patch, ShapeError, Token, WireCheck, WireSink,
 };
 use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
-use mcrs_minecraft_item_table::DEFAULT_PATCHES_771;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v772::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::{Direction, Editor, Frame, Part, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::check_source;
@@ -78,17 +77,10 @@ fn required_down(
     editor: &mut Editor<'_, '_>,
     scratch: &mut Vec<u8>,
 ) -> Result<(), TranslateError> {
-    splice_required(
-        stacks,
-        Some(&DEFAULT_PATCHES_771),
-        &SHAPES_772,
-        editor,
-        scratch,
-        |core, input| {
-            let mut splice = Splice::new(Direction::Down, core);
-            SHAPES_772.patch(input, STACK_COMPONENTS_LEVEL, &mut splice)
-        },
-    )
+    splice_required(stacks, &SHAPES_772, editor, scratch, |core, input| {
+        let mut splice = Splice::new(Direction::Down, core);
+        SHAPES_772.patch(input, STACK_COMPONENTS_LEVEL, &mut splice)
+    })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -103,12 +95,8 @@ fn translate(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    let table = match hop {
-        Direction::Down => Some(&DEFAULT_PATCHES_771),
-        Direction::Up => None,
-    };
     let mut rest = editor.rest();
-    let mut core = StackSplice::new(stacks, table, editor, rest);
+    let mut core = StackSplice::new(stacks, editor, rest);
     splice_stack(&mut core, form, &mut rest, |core, input| {
         let mut splice = Splice::new(hop, core);
         SHAPES_772.patch(input, STACK_COMPONENTS_LEVEL, &mut splice)

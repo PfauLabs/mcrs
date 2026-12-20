@@ -26,6 +26,7 @@ pub(crate) static LAYOUTS_773: Layouts = Layouts {
     stacks: SHAPES_773,
     entity_data: ENTITY_DATA_773,
     data_component_types: Some(&DATA_COMPONENT_TYPE_773),
+    default_patches: None,
     tables: TABLES,
     index: PacketIndex::new(&NAMES, &INDEX),
 };

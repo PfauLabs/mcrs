@@ -4,6 +4,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_stack_wire::scan_wire;
+use mcrs_minecraft_item_table::DefaultPatches;
 use mcrs_minecraft_particle::OptionsTable;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
@@ -253,6 +254,7 @@ pub struct Layouts {
     pub stacks: ShapeTable<'static>,
     pub entity_data: EntityDataTable,
     pub data_component_types: Option<&'static KeyOrder<DataComponentType>>,
+    pub default_patches: Option<&'static DefaultPatches>,
     pub tables: &'static [PacketTable],
     pub index: PacketIndex,
     pub particles: Option<&'static OptionsTable>,

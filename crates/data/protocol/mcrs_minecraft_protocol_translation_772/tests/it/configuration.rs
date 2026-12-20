@@ -2,13 +2,15 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v772 as clientbound_v772;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::configuration_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_v773;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::configuration_clientbound as source;
-use mcrs_minecraft_protocol_translation_core::{Counters, Phase};
+use mcrs_minecraft_protocol_translation_core::{Counters, Frame, Phase, TranslateError};
 use mcrs_minecraft_snbt::parse_tag;
 
 use crate::harness::{Session, counted, encoded, id, var_int};
 
 const RULES: &str = "Be kind.";
 const ABSENT: u8 = 0;
+const PRESENT: u8 = 1;
+const EMPTY_COMPOUND: [u8; 2] = [10, 0];
 const DIALOG: &str = r#"{
     type: "minecraft:confirmation",
     title: "Rules of this server",
@@ -44,6 +46,17 @@ fn registry(name: &str) -> Vec<u8> {
         encoded(&name),
         var_int(1),
         encoded(&"minecraft:overworld"),
+        vec![PRESENT],
+        EMPTY_COMPOUND.to_vec(),
+    ]
+    .concat()
+}
+
+fn dataless_registry(name: &str) -> Vec<u8> {
+    [
+        encoded(&name),
+        var_int(1),
+        encoded(&"minecraft:overworld"),
         vec![ABSENT],
     ]
     .concat()
@@ -62,25 +75,30 @@ fn tags(protocol: i32) -> Vec<u8> {
 }
 
 #[test]
-fn registry_data_passes_a_known_registry_and_prunes_an_unknown_one() {
+fn registry_data_passes_a_registry_that_both_versions_know_or_neither_names() {
     let mut session = Session::new();
-    let known = registry("minecraft:dimension_type");
-    let got = session.down(Phase::Configuration, source::REGISTRY_DATA, &known);
-    assert_eq!(got, [(target::REGISTRY_DATA, known)]);
+    for name in ["minecraft:dimension_type", "mcrs:unknown"] {
+        let body = registry(name);
+        let got = session.down(Phase::Configuration, source::REGISTRY_DATA, &body);
+        assert_eq!(got, [(target::REGISTRY_DATA, body)], "{name}");
+    }
     assert_eq!(session.counters(), counted(0, 0));
-    let got = session.down(
+}
+
+#[test]
+fn an_entry_without_data_is_unsupported() {
+    let mut session = Session::new();
+    let body = dataless_registry("minecraft:dimension_type");
+    let mut buf = Vec::new();
+    let got = session.translate_down(
         Phase::Configuration,
-        source::REGISTRY_DATA,
-        &registry("mcrs:unknown"),
+        Frame {
+            id: source::REGISTRY_DATA,
+            body: &body,
+        },
+        &mut buf,
     );
-    assert_eq!(got, []);
-    assert_eq!(
-        session.counters(),
-        Counters {
-            pruned: 1,
-            ..Counters::default()
-        }
-    );
+    assert!(matches!(got, Err(TranslateError::Unsupported)));
 }
 
 #[test]

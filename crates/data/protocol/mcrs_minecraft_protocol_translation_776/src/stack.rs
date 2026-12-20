@@ -29,7 +29,6 @@ use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_776;
-use mcrs_minecraft_item_table::DEFAULT_PATCHES_776;
 use mcrs_minecraft_nbt::COMPOUND_ID;
 use mcrs_minecraft_nbt::END_ID;
 use mcrs_minecraft_nbt::LIST_ID;
@@ -223,20 +222,13 @@ fn required(
     editor: &mut Editor<'_, '_>,
     scratch: &mut Vec<u8>,
 ) -> Result<(), TranslateError> {
-    splice_required(
-        stacks,
-        Some(&DEFAULT_PATCHES_776),
-        &SHAPES_777,
-        editor,
-        scratch,
-        |core, input| {
-            SHAPES_777.patch(
-                input,
-                STACK_COMPONENTS_LEVEL,
-                &mut Splice::new(Direction::Down, core),
-            )
-        },
-    )
+    splice_required(stacks, &SHAPES_777, editor, scratch, |core, input| {
+        SHAPES_777.patch(
+            input,
+            STACK_COMPONENTS_LEVEL,
+            &mut Splice::new(Direction::Down, core),
+        )
+    })
 }
 
 fn walk(
@@ -245,12 +237,8 @@ fn walk(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    let table = match hop {
-        Direction::Down => Some(&DEFAULT_PATCHES_776),
-        Direction::Up => None,
-    };
     let mut rest = editor.rest();
-    let mut core = StackSplice::new(stacks, table, editor, rest);
+    let mut core = StackSplice::new(stacks, editor, rest);
     splice_stack(&mut core, form, &mut rest, |core, input| {
         shapes(hop).patch(input, STACK_COMPONENTS_LEVEL, &mut Splice::new(hop, core))
     })?;

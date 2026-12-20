@@ -63,6 +63,13 @@ impl Schema {
     }
 
     #[must_use]
+    pub fn has_flowing_fluids(self) -> bool {
+        FLOWING_FLUIDS
+            .iter()
+            .any(|fluid| fluid.schema == self.index())
+    }
+
+    #[must_use]
     pub fn flowing_fluid(self, still: u32) -> Option<u32> {
         FLOWING_FLUIDS
             .iter()

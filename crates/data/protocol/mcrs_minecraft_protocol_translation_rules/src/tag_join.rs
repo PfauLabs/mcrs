@@ -15,10 +15,10 @@ pub struct TagJoin {
     flows: Option<Schema>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fluids {
-    Still,
-    StillAndFlowing,
+const FLUID: &str = "minecraft:fluid";
+
+fn is_fluid(domain: Domain) -> bool {
+    matches!(domain, Domain::Registry(registry) if registry.name() == FLUID)
 }
 
 impl TagJoin {
@@ -26,7 +26,6 @@ impl TagJoin {
         newer: Schema,
         older: Schema,
         domain: Domain,
-        fluids: Fluids,
     ) -> Result<Option<Self>, TranslateError> {
         let Some(len) = older.domain_len(domain) else {
             return Ok(None);
@@ -37,7 +36,8 @@ impl TagJoin {
             down,
             up,
             len: usize::try_from(len).map_err(|_| TranslateError::Internal)?,
-            flows: (fluids == Fluids::StillAndFlowing).then_some(older),
+            flows: (is_fluid(domain) && older.has_flowing_fluids() && !newer.has_flowing_fluids())
+                .then_some(older),
         }))
     }
 

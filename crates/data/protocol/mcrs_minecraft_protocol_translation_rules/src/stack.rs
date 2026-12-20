@@ -27,6 +27,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::HolderId;
+use mcrs_minecraft_protocol_translation_core::HopContext;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
@@ -209,8 +210,17 @@ const NBT_COMPOUND: u8 = 10;
 
 pub struct Stacks<'s> {
     remaps: &'s Remaps,
+    defaults: Option<&'static DefaultPatches>,
     holders: &'s [HolderId],
     counter: &'s mut u64,
+}
+
+fn default_patches(remaps: &Remaps) -> Option<&'static DefaultPatches> {
+    if remaps.from.protocol > remaps.to.protocol {
+        remaps.to.default_patches
+    } else {
+        None
+    }
 }
 
 impl<'s> Stacks<'s> {
@@ -218,6 +228,7 @@ impl<'s> Stacks<'s> {
     pub fn new(remaps: &'s Remaps, holders: &'s [HolderId], counter: &'s mut u64) -> Self {
         Self {
             remaps,
+            defaults: default_patches(remaps),
             holders,
             counter,
         }
@@ -241,10 +252,13 @@ pub enum StackForm {
 
 pub fn record_holders(
     session: &mut SessionState,
-    defaults: &DefaultPatches,
+    hop: &HopContext,
     registry: &str,
     entries: &[Entry<'_>],
 ) {
+    let Some(defaults) = default_patches(&hop.down) else {
+        return;
+    };
     for row in defaults.rows {
         let DefaultValue::Holder {
             registry: name,
@@ -286,7 +300,6 @@ pub fn check_source(stacks: &Stacks<'_>, editor: &Editor<'_, '_>) -> Result<(), 
 
 pub fn splice_required(
     stacks: &mut Stacks<'_>,
-    defaults_source: Option<&'static DefaultPatches>,
     shapes: &ShapeTable<'_>,
     editor: &mut Editor<'_, '_>,
     scratch: &mut Vec<u8>,
@@ -326,7 +339,7 @@ pub fn splice_required(
     let input = scratch.as_slice();
     editor.replace_source(&listed, input, |source| {
         let mut rest = input;
-        let mut core = StackSplice::new(stacks, defaults_source, source, input);
+        let mut core = StackSplice::new(stacks, source, input);
         let walked = patch(&mut core, &mut rest);
         core.finish(walked, rest)?;
         let marker = input
@@ -391,7 +404,6 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
     #[must_use]
     pub fn new(
         stacks: &'c mut Stacks<'_>,
-        defaults_source: Option<&'static DefaultPatches>,
         editor: &'c mut Editor<'a, 'e>,
         source: &'a [u8],
     ) -> Self {
@@ -400,7 +412,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             remaps: stacks.remaps,
             holders: stacks.holders,
             counter: &mut *stacks.counter,
-            defaults_source,
+            defaults_source: stacks.defaults,
             source,
             item: None,
             defaults: Defaults::default(),

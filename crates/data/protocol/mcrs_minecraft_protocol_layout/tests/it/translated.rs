@@ -1,5 +1,4 @@
 use crate::layouts_778;
-use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_shape::SHAPES_776;
