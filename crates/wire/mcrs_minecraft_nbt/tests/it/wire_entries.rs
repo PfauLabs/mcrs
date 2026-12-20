@@ -11,7 +11,9 @@ fn entries_lend_name_tag_and_payload_spans() {
         &[END_ID, 0xAB],
     ]
     .concat();
-    let entries: Vec<_> = WireEntries::new(&compound).collect::<Result<_, _>>().unwrap();
+    let entries: Vec<_> = WireEntries::new(&compound)
+        .collect::<Result<_, _>>()
+        .unwrap();
     assert_eq!(
         entries,
         [
@@ -46,6 +48,9 @@ fn a_truncated_entry_ends_the_iteration_with_one_error() {
 fn a_payload_split_advances_past_the_payload() {
     let input = [COMPOUND_ID, END_ID, 0xAB];
     let mut rest = &input[1..];
-    assert_eq!(split_wire_payload(&mut rest, COMPOUND_ID, 0).ok(), Some(&[END_ID][..]));
+    assert_eq!(
+        split_wire_payload(&mut rest, COMPOUND_ID, 0).ok(),
+        Some(&[END_ID][..])
+    );
     assert_eq!(rest, [0xAB]);
 }
