@@ -16,9 +16,6 @@ mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_protocol.workspace = true
-mcrs_minecraft_protocol_translation_774.workspace = true
-mcrs_minecraft_protocol_translation_775.workspace = true
-mcrs_minecraft_protocol_translation_776.workspace = true
 mcrs_minecraft_protocol_translation_core.workspace = true
 mcrs_minecraft_protocol_translation_rules.workspace = true
 mcrs_minecraft_protocol_translation_stack.workspace = true
@@ -26,5 +23,6 @@ mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_wire.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_protocol_translation = { workspace = true, features = ["oldest-774"] }
 mcrs_minecraft_snbt.workspace = true
 serde_json.workspace = true

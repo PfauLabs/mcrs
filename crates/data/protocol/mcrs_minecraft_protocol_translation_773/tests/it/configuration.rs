@@ -7,6 +7,7 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_protocol_translation::Hop;
 use mcrs_minecraft_protocol_translation_core::ids::{v773, v774};
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
@@ -49,6 +50,7 @@ fn newer_configuration() -> Packets {
         Schema::of(774).unwrap(),
     )
     .unwrap();
+    let stage = Hop::V774.route().last().unwrap().down;
     let mut packets = Vec::new();
     while let Some((header, tail)) = rest.split_first_chunk::<HEADER>() {
         let length = usize::try_from(u32::from_be_bytes(*header[14..].first_chunk().unwrap()));
@@ -59,7 +61,7 @@ fn newer_configuration() -> Packets {
         }
         let (id, body) = split(packet);
         let mut buf = Vec::new();
-        let translated = mcrs_minecraft_protocol_translation_774::down(
+        let translated = stage(
             &hop,
             &mut state,
             Phase::Configuration,
