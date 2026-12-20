@@ -2,9 +2,9 @@ use alloc::string::ToString;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::{
-    KeyNames, NameTable, NodeId, Rejected, SHAPES_772, SHAPES_773, SavedSink, Shape, ShapeError,
-    ShapeTable, walk_saved, walk_stack,
+    KeyNames, NameTable, NodeId, SHAPES_772, SHAPES_773, Shape, ShapeError, ShapeTable,
 };
+use mcrs_minecraft_item_shape_codec::{Rejected, SavedSink, walk_saved, walk_stack};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
     EntryChange, HoverItem, Hovers, ObjectContent, full_key, substitute_entry,

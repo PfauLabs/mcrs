@@ -1,9 +1,9 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_item_shape::{
-    KeyNames, NameTable, NodeId, Rejected, SHAPES_773, SHAPES_774, SavedSink, ShapeError,
-    ShapeTable, walk_saved,
+    KeyNames, NameTable, NodeId, SHAPES_773, SHAPES_774, ShapeError, ShapeTable,
 };
+use mcrs_minecraft_item_shape_codec::{Rejected, SavedSink, walk_saved};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
     EntryChange, HoverItem, Hovers, ObjectContent, any_uuid, apply_block_rules, substitute_entry,

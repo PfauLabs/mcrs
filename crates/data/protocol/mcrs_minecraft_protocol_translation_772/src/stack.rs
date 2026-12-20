@@ -3,9 +3,10 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::{
-    Cut, IdForm, NameTable, NodeId, Patch, PatchEntry, SHAPES_772, SHAPES_773, SavedPlace,
-    ShapeError, Token, WireCheck, WireSink,
+    Cut, IdForm, NameTable, NodeId, Patch, PatchEntry, SHAPES_772, SHAPES_773, ShapeError, Token,
+    WireCheck, WireSink,
 };
+use mcrs_minecraft_item_shape_codec::SavedPlace;
 use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};

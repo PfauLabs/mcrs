@@ -1,6 +1,6 @@
-use crate::shape::NodeId;
-use crate::shape_table::ShapeTable;
-use crate::shapes::ITEM_PREDICATE_ROOT;
+use mcrs_minecraft_item_shape::NodeId;
+use mcrs_minecraft_item_shape::ShapeTable;
+use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SavedPlace {
