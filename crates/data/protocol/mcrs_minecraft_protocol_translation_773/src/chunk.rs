@@ -1,25 +1,23 @@
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_layout::{ENTRY_HEADER_BYTES, POSITION_BYTES};
-use mcrs_minecraft_protocol_translation_core::ids::{v773 as target, v774 as source};
-use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::block_entity_counted;
+use mcrs_minecraft_protocol_translation_core::ids::v773 as target;
+use mcrs_minecraft_protocol_translation_core::{Frame, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, block_entity_counted};
 
 use crate::saved;
+use crate::state::State;
 
-pub(crate) fn down(
-    _hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    let edits = &mut session.edits;
+pub(crate) fn level_chunk(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let session = &mut *c.session;
     let degraded = &mut session.counters.degraded;
-    let written = match id {
-        source::play_clientbound::LEVEL_CHUNK_WITH_LIGHT => out.edit(
-            edits,
+    c.out
+        .edit(
+            &mut session.edits,
             target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
-            body,
+            frame.body,
             |e| {
                 e.bytes(2 * size_of::<i32>())?;
                 for _ in 0..*e.length()?.value() {
@@ -40,18 +38,26 @@ pub(crate) fn down(
                 }
                 Ok(())
             },
-        ),
-        source::play_clientbound::BLOCK_ENTITY_DATA => out.edit(
-            edits,
+        )
+        .map(|()| Handled::Done)
+}
+
+pub(crate) fn block_entity_data(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let session = &mut *c.session;
+    let degraded = &mut session.counters.degraded;
+    c.out
+        .edit(
+            &mut session.edits,
             target::play_clientbound::BLOCK_ENTITY_DATA,
-            body,
+            frame.body,
             |e| {
                 e.bytes(POSITION_BYTES)?;
                 e.read::<VarInt>()?;
                 block_entity_counted(e, degraded, |tag| saved::keys(&saved::HOVERS, tag))
             },
-        ),
-        _ => return Ok(false),
-    };
-    written.map(|()| true)
+        )
+        .map(|()| Handled::Done)
 }

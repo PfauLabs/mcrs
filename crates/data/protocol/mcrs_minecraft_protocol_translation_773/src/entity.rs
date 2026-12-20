@@ -5,17 +5,15 @@ use mcrs_minecraft_protocol_layout::{
     ENTITY_DATA_775, IdValue, PARTICLES_774, serializer_774 as newer_serializer,
 };
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
-use mcrs_minecraft_protocol_translation_core::{
-    Anger, Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
-};
-use mcrs_minecraft_protocol_translation_rules::Stacks;
+use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
 use mcrs_minecraft_protocol_translation_rules::{
     add_entity, entity_type, entity_value, map_particle,
 };
 
 use crate::saved::HOVERS;
 use crate::stack;
+use crate::state::{Anger, State};
 use mcrs_minecraft_protocol_translation_core::registry_ids::v774::data_component_type::PROFILE;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v774::entity_type as newer;
 
@@ -48,60 +46,60 @@ const ANGER: [AngerIndex; 2] = [
 
 const SQUID_SUBSTITUTES: [u32; 2] = [newer::NAUTILUS, newer::ZOMBIE_NAUTILUS];
 
-pub(crate) fn down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    match id {
-        source::ADD_ENTITY => add_entity(
-            &hop.down,
-            &mut session.edits,
-            target::ADD_ENTITY,
-            newer::FALLING_BLOCK,
-            body,
-            out,
-        )
-        .map(|()| true),
-        source::SET_ENTITY_DATA => entity_data(hop, session, body, out).map(|()| true),
-        source::REMOVE_ENTITIES => {
-            let mut input = body;
-            let count = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-            for _ in 0..count {
-                let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-                session.angers.retain(|anger| anger.entity != entity);
-            }
-            Ok(false)
-        }
-        source::SET_TIME => set_time(session, body, out),
-        source::ENTITY_EVENT => {
-            let mut input = body;
-            i32::decode(&mut input).map_err(|_| MALFORMED)?;
-            if u8::decode(&mut input).map_err(|_| MALFORMED)? != KINETIC_HIT {
-                return Ok(false);
-            }
-            session.count_drop();
-            Ok(true)
-        }
-        _ => Ok(false),
-    }
+pub(crate) fn add_entity_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    add_entity(
+        &c.hop.down,
+        &mut c.session.edits,
+        target::ADD_ENTITY,
+        newer::FALLING_BLOCK,
+        frame.body,
+        &mut c.out,
+    )
+    .map(|()| Handled::Done)
 }
 
-fn set_time(
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
+pub(crate) fn remove_entities(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let mut input = frame.body;
+    let count = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    for _ in 0..count {
+        let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+        c.state.angers.retain(|anger| anger.entity != entity);
+    }
+    Ok(Handled::Pass)
+}
+
+pub(crate) fn entity_event(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let mut input = frame.body;
+    i32::decode(&mut input).map_err(|_| MALFORMED)?;
+    if u8::decode(&mut input).map_err(|_| MALFORMED)? != KINETIC_HIT {
+        return Ok(Handled::Pass);
+    }
+    c.session.count_drop();
+    Ok(Handled::Done)
+}
+
+pub(crate) fn set_time(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let (session, state, out, body) = (&mut *c.session, &mut *c.state, &mut c.out, frame.body);
     let mut input = body;
-    session.game_time = i64::decode(&mut input).map_err(|_| MALFORMED)?;
-    let game_time = session.game_time;
-    if !session.angers.iter().any(|anger| anger.end <= game_time) {
-        return Ok(false);
+    state.game_time = i64::decode(&mut input).map_err(|_| MALFORMED)?;
+    let game_time = state.game_time;
+    if !state.angers.iter().any(|anger| anger.end <= game_time) {
+        return Ok(Handled::Pass);
     }
     let mut written = Ok(());
-    session.angers.retain(|anger| {
+    state.angers.retain(|anger| {
         if anger.end > game_time || written.is_err() {
             return true;
         }
@@ -119,7 +117,7 @@ fn set_time(
     });
     written?;
     out.copy(target::SET_TIME, body)?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -166,16 +164,21 @@ fn remaining(end: i64, game_time: i64) -> i32 {
     i32::try_from(left).unwrap_or(i32::MAX)
 }
 
-fn entity_data(
-    hop: &HopContext,
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
+pub(crate) fn entity_data(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let (hop, session, state, out, body) = (
+        c.hop,
+        &mut *c.session,
+        &mut *c.state,
+        &mut c.out,
+        frame.body,
+    );
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     let kind = entity_type(hop, session, entity, newer::PLAYER)?;
-    let game_time = session.game_time;
+    let game_time = state.game_time;
     let mut degraded = 0u64;
     let mut untyped_high = false;
     let mut angers = [None::<Anger>; 2];
@@ -253,18 +256,18 @@ fn entity_data(
     if untyped_high || (seen > 0 && kept == 0) {
         out.buf.truncate(start);
         session.count_drop();
-        return Ok(());
+        return Ok(Handled::Done);
     }
     session.count_degraded(degraded);
     for anger in angers.into_iter().flatten() {
-        session
+        state
             .angers
             .retain(|kept| (kept.entity, kept.index) != (anger.entity, anger.index));
         if anger.end > 0 {
-            session.angers.push(anger);
+            state.angers.push(anger);
         }
     }
-    Ok(())
+    Ok(Handled::Done)
 }
 
 fn mapped_value(

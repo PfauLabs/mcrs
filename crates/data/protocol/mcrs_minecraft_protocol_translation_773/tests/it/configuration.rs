@@ -430,13 +430,7 @@ fn tr773_cfg_009_an_entry_that_cannot_be_read_closes_the_session() {
         assert_eq!(held, [], "{name}");
         let (id, body) = finish();
         let mut buf = Vec::new();
-        let got = mcrs_minecraft_protocol_translation_773::down(
-            &session.hop,
-            &mut session.state,
-            Phase::Configuration,
-            Frame { id, body: &body },
-            &mut Records { buf: &mut buf },
-        );
+        let got = session.translate_down(Phase::Configuration, Frame { id, body: &body }, &mut buf);
         assert_eq!(got, Err(TranslateError::Unsupported), "{name}");
     }
 }

@@ -1,10 +1,11 @@
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
-use mcrs_minecraft_protocol_translation_core::{
-    HopContext, MALFORMED, Records, SessionState, TranslateError,
-};
-use mcrs_minecraft_protocol_translation_rules::entity_type;
+use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, TextPacket, entity_type};
+
+use crate::saved::HOVERS;
+use crate::state::State;
 
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773::entity_type as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v774::entity_type as newer;
@@ -20,48 +21,58 @@ const HORSE_FAMILY: [u32; 8] = [
     older::CAMEL,
 ];
 
-pub(crate) fn down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    let mut input = body;
-    match id {
-        source::OPEN_SCREEN => {
-            session.hidden_mount_screen = None;
-            Ok(false)
-        }
-        source::MOUNT_SCREEN_OPEN => {
-            session.hidden_mount_screen = None;
-            let container = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-            VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
-            let entity = i32::decode(&mut input).map_err(|_| MALFORMED)?;
-            let mount = entity_type(hop, session, entity, newer::PLAYER)?
-                .and_then(|kind| hop.down.entity_type.get(kind));
-            if mount.is_none_or(|mount| HORSE_FAMILY.contains(&mount)) {
-                out.copy(target::HORSE_SCREEN_OPEN, body)?;
-                return Ok(true);
-            }
-            session.hidden_mount_screen = Some(container);
-            session.count_drop();
-            Ok(true)
-        }
-        source::CONTAINER_CLOSE
-        | source::CONTAINER_SET_CONTENT
-        | source::CONTAINER_SET_DATA
-        | source::CONTAINER_SET_SLOT => {
-            let container = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-            if session.hidden_mount_screen != Some(container) {
-                return Ok(false);
-            }
-            if id == source::CONTAINER_CLOSE {
-                session.hidden_mount_screen = None;
-            }
-            session.count_drop();
-            Ok(true)
-        }
-        _ => Ok(false),
+pub(crate) fn open_screen(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    c.state.hidden_mount_screen = None;
+    let session = &mut *c.session;
+    let Some(degraded) = HOVERS.rewrite(
+        &mut c.out,
+        &mut session.edits,
+        target::OPEN_SCREEN,
+        TextPacket::OpenScreen,
+        frame.body,
+    )?
+    else {
+        return Ok(Handled::Pass);
+    };
+    session.count_degraded(degraded);
+    Ok(Handled::Done)
+}
+
+pub(crate) fn mount_screen_open(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    c.state.hidden_mount_screen = None;
+    let mut input = frame.body;
+    let container = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
+    let entity = i32::decode(&mut input).map_err(|_| MALFORMED)?;
+    let mount = entity_type(c.hop, c.session, entity, newer::PLAYER)?
+        .and_then(|kind| c.hop.down.entity_type.get(kind));
+    if mount.is_none_or(|mount| HORSE_FAMILY.contains(&mount)) {
+        c.out.copy(target::HORSE_SCREEN_OPEN, frame.body)?;
+        return Ok(Handled::Done);
     }
+    c.state.hidden_mount_screen = Some(container);
+    c.session.count_drop();
+    Ok(Handled::Done)
+}
+
+pub(crate) fn container(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let mut input = frame.body;
+    let container = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    if c.state.hidden_mount_screen != Some(container) {
+        return Ok(Handled::Pass);
+    }
+    if frame.id == source::CONTAINER_CLOSE {
+        c.state.hidden_mount_screen = None;
+    }
+    c.session.count_drop();
+    Ok(Handled::Done)
 }

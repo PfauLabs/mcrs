@@ -5,6 +5,8 @@ use crate::chain::HopRules;
 use crate::session::Session;
 #[cfg(feature = "oldest-777")]
 use mcrs_minecraft_protocol::frame::Translated;
+#[cfg(feature = "oldest-773")]
+use mcrs_minecraft_protocol_translation_773 as hop773;
 #[cfg(feature = "oldest-774")]
 use mcrs_minecraft_protocol_translation_774 as hop774;
 #[cfg(feature = "oldest-775")]
@@ -144,32 +146,26 @@ fn down_774(
 
 #[cfg(feature = "oldest-773")]
 const RULES_773: HopRules = HopRules {
-    profile: mcrs_minecraft_protocol_translation_773::profile,
-    down: |hop, session, phase, frame, mut out| {
-        mcrs_minecraft_protocol_translation_773::down(
-            hop,
-            &mut session.shared,
-            phase,
-            frame,
-            &mut out,
-        )
+    profile: || EndpointProfile::of(hop773::HOP.protocol),
+    down: down_773,
+    session_down: down_773,
+    up: |hop, session, phase, frame, out| {
+        rules::up(&hop773::HOP, &mut session.v773(hop, out), phase, frame)
     },
-    session_down: |hop, session, phase, frame, mut out| {
-        let shared = &mut session.shared;
-        mcrs_minecraft_protocol_translation_773::session_down(hop, shared, phase, frame, &mut out)
-    },
-    up: |hop, session, phase, frame, mut out| {
-        mcrs_minecraft_protocol_translation_773::up(
-            hop,
-            &mut session.shared,
-            phase,
-            frame,
-            &mut out,
-        )
-    },
-    session_scope: mcrs_minecraft_protocol_translation_773::session_scope,
+    session_scope: |phase, id| hop773::HOP.is_session(phase, id),
     level_end: None,
 };
+
+#[cfg(feature = "oldest-773")]
+fn down_773(
+    hop: &HopContext,
+    session: &mut Session,
+    phase: Phase,
+    frame: Frame<'_>,
+    out: Records<'_>,
+) -> Result<Translated, TranslateError> {
+    rules::down(&hop773::HOP, &mut session.v773(hop, out), phase, frame)
+}
 
 #[cfg(feature = "oldest-772")]
 const RULES_772: HopRules = HopRules {

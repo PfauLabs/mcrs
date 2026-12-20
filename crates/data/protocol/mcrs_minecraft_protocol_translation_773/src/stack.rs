@@ -21,23 +21,21 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Editor;
+use mcrs_minecraft_protocol_translation_core::Frame;
 use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::ids::v773::play_serverbound as older_serverbound;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_serverbound as newer_serverbound;
-use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
 use mcrs_minecraft_protocol_translation_rules::slot_display_774;
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
 };
-use mcrs_minecraft_protocol_translation_rules::{
-    CreativeTarget, creative_slot, item_packet, item_route,
-};
+use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Ctx, Handled, creative_slot};
 
 use crate::data::REMOVED_DEFAULTS;
 use crate::saved::{self};
+use crate::state::State;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v774 as newer;
 
@@ -48,7 +46,7 @@ const ANIMATION: &str = "animation";
 const SPEAR: i32 = 11;
 const OLDER_SPEAR: i32 = 5;
 
-pub static RULES_773: StackRules = StackRules {
+pub(crate) static RULES: StackRules = StackRules {
     stack: down,
     template: template_down,
     required: required_down,
@@ -59,72 +57,40 @@ pub static RULES_773: StackRules = StackRules {
     text: |e, field| saved::HOVERS.text(e, field),
 };
 
-pub(crate) fn item_packets(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    let Some(route) = item_route(&hop.plans, id)? else {
-        return Ok(false);
-    };
-    let mut stacks = Stacks::new(
-        &hop.down,
-        &session.writer_facts.get().holder_ids,
-        &mut session.counters.degraded,
-    );
-    let (edits, scratch) = (&mut session.edits, &mut session.scratch);
-    item_packet(&RULES_773, route, &mut stacks, edits, scratch, body, out).map(|()| true)
-}
-
 pub(crate) fn container_click(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    if id != older_serverbound::CONTAINER_CLICK {
-        return Ok(false);
-    }
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
     mcrs_minecraft_protocol_translation_rules::container_click(
-        &hop.up,
-        &mut session.edits,
+        &c.hop.up,
+        &mut c.session.edits,
         newer_serverbound::CONTAINER_CLICK,
-        body,
-        out,
+        frame.body,
+        &mut c.out,
     )
-    .map(|()| true)
+    .map(|()| Handled::Done)
 }
 
-pub(crate) fn creative_mode_slot(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    if id != older_serverbound::SET_CREATIVE_MODE_SLOT {
-        return Ok(false);
-    }
-    let mut stacks = Stacks::new(&hop.up, &[], &mut session.counters.pruned);
-    let edits = &mut session.edits;
-    let scratch = &mut session.scratch;
+pub(crate) fn creative_slot_packet(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let session = &mut *c.session;
+    let mut stacks = Stacks::new(&c.hop.up, &[], &mut session.counters.pruned);
     let target = newer_serverbound::SET_CREATIVE_MODE_SLOT;
     creative_slot(
         &mut stacks,
-        edits,
-        scratch,
+        &mut session.edits,
+        &mut session.scratch,
         CreativeTarget {
             packet: target,
             shapes: &SHAPES_774,
         },
-        body,
-        out,
+        frame.body,
+        &mut c.out,
         up,
     )?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {

@@ -8,12 +8,11 @@ use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 use mcrs_minecraft_protocol_translation_core::TranslateError;
+use mcrs_minecraft_protocol_translation_core::ids::v773;
 use mcrs_minecraft_protocol_translation_core::ids::v773::configuration_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::ids::v774::configuration_clientbound as source;
-use mcrs_minecraft_protocol_translation_core::ids::{v773, v774};
 use mcrs_minecraft_protocol_translation_core::{Domain, HopContext, Registry};
-use mcrs_minecraft_protocol_translation_core::{MALFORMED, Records, SessionState};
-use mcrs_minecraft_protocol_translation_rules::TextPacket;
+use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, Records, SessionState};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 use mcrs_minecraft_protocol_translation_rules::{Fluids, TagJoin};
 
 use crate::biome;
@@ -21,6 +20,7 @@ use crate::climate::Climate;
 use crate::dimension;
 use crate::enchantment;
 use crate::saved;
+use crate::state::State;
 
 const BIOME: &str = "minecraft:worldgen/biome";
 const DIMENSION_TYPE: &str = "minecraft:dimension_type";
@@ -37,95 +37,84 @@ const DIMENSION_TAGS: [(&str, &str); 3] = [
 const HAS_CLOSER_WATER_FOG: ResourceLocation<'static> = rl!("minecraft:has_closer_water_fog");
 const PLAYS_UNDERWATER_MUSIC: ResourceLocation<'static> = rl!("minecraft:plays_underwater_music");
 
-pub(crate) fn down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    if id == source::REGISTRY_DATA {
-        hold(session, body)?;
-        return Ok(true);
-    }
-    if id == source::UPDATE_TAGS {
-        let mut input = body;
-        let packet = ClientboundUpdateTags::decode(&mut input).map_err(|_| MALFORMED)?;
-        if !input.is_empty() {
-            return Err(MALFORMED);
-        }
-        release(hop, session, &packet.registries, out)?;
-        tags(hop, session, target::UPDATE_TAGS, packet, out)?;
-        return Ok(true);
-    }
-    if id == source::FINISH_CONFIGURATION && !session.held_registry_data.is_empty() {
-        release(hop, session, &[], out)?;
-        out.copy(target::FINISH_CONFIGURATION, body)?;
-        return Ok(true);
-    }
-    let Some((target, layout)) = text_packet(id) else {
-        return Ok(false);
-    };
-    let Some(degraded) = saved::HOVERS.rewrite(out, &mut session.edits, target, layout, body)?
-    else {
-        return Ok(false);
-    };
-    session.count_degraded(degraded);
-    Ok(true)
+pub(crate) fn registry_data(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    hold(c.state, frame.body)?;
+    Ok(Handled::Done)
 }
 
-fn text_packet(id: i32) -> Option<(i32, TextPacket)> {
-    let packet = match id {
-        source::DISCONNECT => (target::DISCONNECT, TextPacket::Text),
-        source::SERVER_LINKS => (target::SERVER_LINKS, TextPacket::ServerLinks),
-        source::SHOW_DIALOG => (target::SHOW_DIALOG, TextPacket::Dialog),
-        source::RESOURCE_PACK_PUSH => (target::RESOURCE_PACK_PUSH, TextPacket::ResourcePackPush),
-        _ => return None,
-    };
-    Some(packet)
+pub(crate) fn update_tags(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let mut input = frame.body;
+    let packet = ClientboundUpdateTags::decode(&mut input).map_err(|_| MALFORMED)?;
+    if !input.is_empty() {
+        return Err(MALFORMED);
+    }
+    release(c.hop, c.session, c.state, &packet.registries, &mut c.out)?;
+    tags(
+        c.hop,
+        c.session,
+        c.state,
+        target::UPDATE_TAGS,
+        packet,
+        &mut c.out,
+    )?;
+    Ok(Handled::Done)
 }
 
-pub(crate) fn play_down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    if id != v774::play_clientbound::UPDATE_TAGS {
-        return Ok(false);
+pub(crate) fn finish_configuration(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    if c.state.held_registry_data.is_empty() {
+        return Ok(Handled::Pass);
     }
-    let mut input = body;
+    release(c.hop, c.session, c.state, &[], &mut c.out)?;
+    c.out.copy(target::FINISH_CONFIGURATION, frame.body)?;
+    Ok(Handled::Done)
+}
+
+pub(crate) fn play_update_tags(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let mut input = frame.body;
     let packet = ClientboundUpdateTags::decode(&mut input).map_err(|_| MALFORMED)?;
     if !input.is_empty() {
         return Err(MALFORMED);
     }
     tags(
-        hop,
-        session,
+        c.hop,
+        c.session,
+        c.state,
         v773::play_clientbound::UPDATE_TAGS,
         packet,
-        out,
+        &mut c.out,
     )?;
-    Ok(true)
+    Ok(Handled::Done)
 }
 
-fn hold(session: &mut SessionState, body: &[u8]) -> Result<(), TranslateError> {
+fn hold(state: &mut State, body: &[u8]) -> Result<(), TranslateError> {
     let length = u32::try_from(body.len()).map_err(|_| TranslateError::Internal)?;
-    session
+    state
         .held_registry_data
         .extend_from_slice(&length.to_be_bytes());
-    session.held_registry_data.extend_from_slice(body);
+    state.held_registry_data.extend_from_slice(body);
     Ok(())
 }
 
 fn release(
     hop: &HopContext,
     session: &mut SessionState,
+    state: &mut State,
     tags: &[RegistryTags<'_>],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    let held = core::mem::take(&mut session.held_registry_data);
+    let held = core::mem::take(&mut state.held_registry_data);
     let mut packets = Vec::new();
     let mut rest = held.as_slice();
     while let Some((length, tail)) = rest.split_first_chunk::<4>() {
@@ -146,8 +135,8 @@ fn release(
         return Err(TranslateError::Internal);
     }
     let climates = climates(&packets)?;
-    session.closer_water_fog.clear();
-    session.underwater_music.clear();
+    state.closer_water_fog.clear();
+    state.underwater_music.clear();
     for mut packet in packets {
         let registry = packet.registry.to_string();
         if !hop.older.has_data_registry(&registry) {
@@ -165,10 +154,10 @@ fn release(
                     let (pruned, added) = biome::down(climate, tag)?;
                     let id = i32::try_from(index).map_err(|_| TranslateError::Internal)?;
                     if added.closer_water_fog {
-                        session.closer_water_fog.push(id);
+                        state.closer_water_fog.push(id);
                     }
                     if added.underwater_music {
-                        session.underwater_music.push(id);
+                        state.underwater_music.push(id);
                     }
                     pruned
                 }
@@ -230,6 +219,7 @@ fn biome_climate<'c>(
 fn tags(
     hop: &HopContext,
     session: &mut SessionState,
+    state: &State,
     target: i32,
     packet: ClientboundUpdateTags<'_>,
     out: &mut Records<'_>,
@@ -253,8 +243,8 @@ fn tags(
         }
         if name == BIOME {
             for (name, ids) in [
-                (HAS_CLOSER_WATER_FOG, &session.closer_water_fog),
-                (PLAYS_UNDERWATER_MUSIC, &session.underwater_music),
+                (HAS_CLOSER_WATER_FOG, &state.closer_water_fog),
+                (PLAYS_UNDERWATER_MUSIC, &state.underwater_music),
             ] {
                 tags.push(TagGroup {
                     name,
