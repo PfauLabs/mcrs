@@ -126,7 +126,7 @@ fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
                 let mut pace = TickPace::new(20);
                 pace.edit(PaceEdit::Freeze);
                 pace.begin_tick();
-                world.insert_resource(pace);
+                world.insert_resource(pace.state());
             }
             DecayCase::Held => {
                 world.entity_mut(mob).insert(MotionHold);

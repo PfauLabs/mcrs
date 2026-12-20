@@ -115,7 +115,7 @@ fn a_frozen_tick_counts_only_a_player_and_a_paused_game_counts_no_one() {
                 let mut pace = TickPace::new(20);
                 pace.edit(PaceEdit::Freeze);
                 pace.begin_tick();
-                app.insert_resource(pace);
+                app.insert_resource(pace.state());
             }
             Halt::Paused => {
                 app.insert_resource(GamePause::Paused);
