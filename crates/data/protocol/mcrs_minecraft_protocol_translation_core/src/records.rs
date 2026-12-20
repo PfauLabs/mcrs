@@ -1,10 +1,12 @@
 use alloc::vec::Vec;
 
-use mcrs_minecraft_protocol::Encode;
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::bytes::BufMut;
+use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 
 use crate::editor::Editor;
 use crate::editor::Edits;
+use crate::frame::Frame;
+use crate::translate_error::Malformed;
 use crate::translate_error::TranslateError;
 
 const LENGTH: usize = 4;
@@ -48,19 +50,7 @@ impl Records<'_> {
     }
 
     pub fn copy(&mut self, id: i32, body: &[u8]) -> Result<(), TranslateError> {
-        let start = self.buf.len();
-        self.buf.extend_from_slice(&[0; LENGTH]);
-        let written = VarInt(id)
-            .encode(&mut *self.buf)
-            .map_err(|_| TranslateError::Internal)
-            .and_then(|()| {
-                self.buf.extend_from_slice(body);
-                self.seal(start)
-            });
-        if written.is_err() {
-            self.buf.truncate(start);
-        }
-        written
+        put_record(&mut *self.buf, id, body)
     }
 
     pub fn raw(&mut self, packet: &[u8]) -> Result<(), TranslateError> {
@@ -80,4 +70,42 @@ impl Records<'_> {
         *length = packet.to_be_bytes();
         Ok(())
     }
+}
+
+pub fn put_record(buf: &mut impl BufMut, id: i32, body: &[u8]) -> Result<(), TranslateError> {
+    let length = VarInt(id)
+        .written_size()
+        .checked_add(body.len())
+        .and_then(|length| u32::try_from(length).ok())
+        .ok_or(TranslateError::Internal)?;
+    buf.put_u32(length);
+    VarInt(id)
+        .encode(buf.writer())
+        .map_err(|_| TranslateError::Internal)?;
+    buf.put_slice(body);
+    Ok(())
+}
+
+pub fn next_record<'a>(rest: &mut &'a [u8]) -> Result<Option<Frame<'a>>, TranslateError> {
+    if rest.is_empty() {
+        return Ok(None);
+    }
+    let (length, tail) = rest
+        .split_first_chunk::<LENGTH>()
+        .ok_or(TranslateError::Internal)?;
+    let length =
+        usize::try_from(u32::from_be_bytes(*length)).map_err(|_| TranslateError::Internal)?;
+    let (packet, tail) = tail
+        .split_at_checked(length)
+        .ok_or(TranslateError::Internal)?;
+    *rest = tail;
+    let frame = split_id(packet).map_err(|_| TranslateError::Internal)?;
+    Ok(Some(frame))
+}
+
+pub fn split_id(packet: &[u8]) -> Result<Frame<'_>, TranslateError> {
+    let mut body = packet;
+    let id = VarInt::decode(&mut body)
+        .map_err(|_| TranslateError::Malformed(Malformed::UnknownPacket(-1)))?;
+    Ok(Frame { id: id.0, body })
 }

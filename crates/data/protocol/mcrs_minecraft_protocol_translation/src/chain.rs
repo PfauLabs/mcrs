@@ -1,11 +1,11 @@
 use alloc::vec::Vec;
 
-use mcrs_minecraft_protocol::bytes::{BufMut, BytesMut};
+use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
 use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    FACT_RECORD, Frame, HopContext, MALFORMED, Malformed, Phase, Plan, Records, SessionState,
-    TranslateError,
+    FACT_RECORD, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState, TranslateError,
+    next_record, put_record, split_id,
 };
 
 const BODY_ARENA: usize = 4096;
@@ -60,7 +60,7 @@ pub fn down(
     packet: &[u8],
     records: &mut BytesMut,
 ) -> Result<Translated, TranslateError> {
-    let (id, body) = split_id(packet)?;
+    let Frame { id, body } = split_id(packet)?;
     let phase = state.phase;
     state.phase = state.source_down.next(phase, id);
     if state.source_down.is_login(phase, id) {
@@ -119,7 +119,7 @@ pub fn session_down(
     packet: &[u8],
     records: &mut BytesMut,
 ) -> Result<Translated, TranslateError> {
-    let (id, body) = split_id(packet)?;
+    let Frame { id, body } = split_id(packet)?;
     if id == FACT_RECORD {
         state.writer_facts.read(body)?;
         return Ok(Translated::Written);
@@ -251,7 +251,7 @@ pub(crate) fn disconnect<'a>(
     connection: ConnectionState,
     native: &'a [u8],
 ) -> &'a [u8] {
-    let Ok((id, body)) = split_id(native) else {
+    let Ok(Frame { id, body }) = split_id(native) else {
         return native;
     };
     let phase = match connection {
@@ -405,42 +405,4 @@ fn split(buffers: &mut [Vec<u8>; 2], side: Side) -> (&Vec<u8>, &mut Vec<u8>) {
         Side::First => (first, second),
         Side::Second => (second, first),
     }
-}
-
-fn next_record<'a>(rest: &mut &'a [u8]) -> Result<Option<Frame<'a>>, TranslateError> {
-    if rest.is_empty() {
-        return Ok(None);
-    }
-    let (length, tail) = rest
-        .split_first_chunk::<4>()
-        .ok_or(TranslateError::Internal)?;
-    let length =
-        usize::try_from(u32::from_be_bytes(*length)).map_err(|_| TranslateError::Internal)?;
-    let (packet, tail) = tail
-        .split_at_checked(length)
-        .ok_or(TranslateError::Internal)?;
-    *rest = tail;
-    let (id, body) = split_id(packet).map_err(|_| TranslateError::Internal)?;
-    Ok(Some(Frame { id, body }))
-}
-
-fn split_id(packet: &[u8]) -> Result<(i32, &[u8]), TranslateError> {
-    let mut body = packet;
-    let id = VarInt::decode(&mut body)
-        .map_err(|_| TranslateError::Malformed(Malformed::UnknownPacket(-1)))?;
-    Ok((id.0, body))
-}
-
-fn put_record(records: &mut BytesMut, id: i32, body: &[u8]) -> Result<(), TranslateError> {
-    let length = VarInt(id)
-        .written_size()
-        .checked_add(body.len())
-        .and_then(|length| u32::try_from(length).ok())
-        .ok_or(TranslateError::Internal)?;
-    records.put_u32(length);
-    VarInt(id)
-        .encode((&mut *records).writer())
-        .map_err(|_| TranslateError::Internal)?;
-    records.extend_from_slice(body);
-    Ok(())
 }

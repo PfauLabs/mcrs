@@ -1,13 +1,13 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{
     CloseClass, FrameTransform, PacketFrame, TransformFault, Translated,
 };
-use mcrs_minecraft_protocol::{ConnectionState, Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    Counters, FACT_RECORD, SessionState, TranslateError,
+    Counters, FACT_RECORD, SessionState, TranslateError, split_id,
 };
 
 use crate::chain;
@@ -67,8 +67,7 @@ impl Drop for Transform {
 }
 
 fn fault_of(packet: &[u8], error: TranslateError) -> TransformFault {
-    let mut body = packet;
-    let id = VarInt::decode(&mut body).map_or(-1, |id| id.0);
+    let id = split_id(packet).map_or(-1, |frame| frame.id);
     TransformFault {
         id,
         kind: error.into(),
