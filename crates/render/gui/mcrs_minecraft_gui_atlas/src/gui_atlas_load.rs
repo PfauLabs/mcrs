@@ -29,16 +29,10 @@ pub(crate) const MISSING: &str = "missing";
 pub(crate) const MISSING_GLYPH: &str = "font/missing";
 pub(crate) const GLYPH_CACHE: &str = "glyph cache";
 
-pub const GUI_TEXTURES: [&str; 30] = [
+pub const GUI_TEXTURES: [&str; 24] = [
     "hud/hotbar",
     "hud/hotbar_selection",
     "hud/hotbar_offhand_left",
-    "hud/heart/container",
-    "hud/heart/container_hardcore",
-    "hud/heart/full",
-    "hud/heart/half",
-    "hud/heart/hardcore_full",
-    "hud/heart/hardcore_half",
     "hud/food_empty",
     "hud/food_full",
     "hud/food_half",

@@ -43,6 +43,10 @@ impl HurtTimers {
     pub const fn state(&self) -> &HurtTimersState {
         &self.state
     }
+
+    pub const fn decrease_damage_cooldown(&mut self) {
+        self.state.decrease_damage_cooldown();
+    }
 }
 
 #[derive(Component, Debug, PartialEq, Eq)]

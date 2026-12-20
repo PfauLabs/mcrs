@@ -9,6 +9,9 @@ use mcrs_minecraft_engine_entity::Player;
 use crate::health::TimerWork;
 use crate::health::{Dying, Health, HitRecord, HurtTimers, follow_health};
 
+const LOSS_COOLDOWN: u8 = 20;
+const GAIN_COOLDOWN: u8 = 10;
+
 #[derive(Message, Clone, Copy, Debug, PartialEq)]
 pub struct HealthRequest {
     pub target: Entity,
@@ -21,6 +24,22 @@ impl HealthRequest {
         Self {
             target,
             write: HealthWrite::Set { health },
+        }
+    }
+
+    #[must_use]
+    pub const fn received(target: Entity, health: f32) -> Self {
+        Self {
+            target,
+            write: HealthWrite::Received { health },
+        }
+    }
+
+    #[must_use]
+    pub const fn set_damage_cooldown(target: Entity, ticks: u8) -> Self {
+        Self {
+            target,
+            write: HealthWrite::SetDamageCooldown { ticks },
         }
     }
 
@@ -45,6 +64,8 @@ impl HealthRequest {
 pub enum HealthWrite {
     Reset { max_health: f32 },
     Set { health: f32 },
+    Received { health: f32 },
+    SetDamageCooldown { ticks: u8 },
     SetAbsorption { absorption: f32 },
 }
 
@@ -95,6 +116,15 @@ pub(crate) fn apply_health_requests(
                     next_record = HitRecordState::default();
                 }
                 HealthWrite::Set { health } => next_health.health = health,
+                HealthWrite::Received { health } => {
+                    if health < next_health.health {
+                        next_timers.damage_cooldown = LOSS_COOLDOWN;
+                    } else if health > next_health.health {
+                        next_timers.damage_cooldown = GAIN_COOLDOWN;
+                    }
+                    next_health.health = health;
+                }
+                HealthWrite::SetDamageCooldown { ticks } => next_timers.damage_cooldown = ticks,
                 HealthWrite::SetAbsorption { absorption } => next_health.absorption = absorption,
             }
         }

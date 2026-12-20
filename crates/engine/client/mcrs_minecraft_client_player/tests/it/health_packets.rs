@@ -1,15 +1,17 @@
+use bevy::app::FixedUpdate;
 use bevy::math::DVec3;
 use mcrs_minecraft_damage::HealthState;
-use mcrs_minecraft_engine_damage::{Dying, Health};
+use mcrs_minecraft_engine_damage::{Dying, Health, HurtTimers};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundRespawn, ClientboundSetEntityData, ClientboundSetHealth,
 };
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+use mcrs_minecraft_protocol_field::entity_data_index::{HEALTH, PLAYER_ABSORPTION};
 
 use crate::support::session;
-use mcrs_minecraft_client_player::{FoodLevel, HealthHurtCooldown};
+use mcrs_minecraft_client_player::FoodLevel;
 use mcrs_minecraft_client_session_fixtures::{OWN_PLAYER, TestSession, spawn_info};
 
 fn set_health(health: f32, food: i32, saturation: f32) -> ClientboundSetHealth {
@@ -38,9 +40,10 @@ fn hurt_cooldown(session: &TestSession) -> u8 {
     session
         .app
         .world()
-        .get::<HealthHurtCooldown>(session.player)
+        .get::<HurtTimers>(session.player)
         .unwrap()
-        .ticks
+        .state()
+        .damage_cooldown
 }
 
 fn receive<P: Packet + Encode>(session: &mut TestSession, packet: P) {
@@ -77,49 +80,135 @@ fn set_health_writes_the_health_and_the_food_level_of_the_own_player() {
     );
 }
 
+#[derive(Clone, Copy)]
+enum Step {
+    Health(&'static [f32]),
+    Data(i32, &'static [(u8, f32)]),
+    Damage(i32),
+    Ticks(u8),
+    Respawn,
+}
+
+fn apply(session: &mut TestSession, step: Step) {
+    match step {
+        Step::Health(values) => {
+            for &value in values {
+                session.receive(set_health(value, 20, 5.0)).unwrap();
+            }
+        }
+        Step::Data(entity_id, entries) => session
+            .receive(ClientboundSetEntityData {
+                entity_id: VarInt(entity_id),
+                metadata: Metadata(
+                    entries
+                        .iter()
+                        .map(|&(index, value)| MetadataEntry {
+                            index,
+                            value: MetaDataValue::Float(value),
+                        })
+                        .collect(),
+                ),
+            })
+            .unwrap(),
+        Step::Damage(entity_id) => session
+            .receive(ClientboundDamageEvent {
+                entity_id: VarInt(entity_id),
+                damage_type: VarInt(0),
+                cause_entity_id: VarInt(0),
+                direct_entity_id: VarInt(0),
+                source_position: Some(DVec3::ZERO),
+            })
+            .unwrap(),
+        Step::Ticks(count) => {
+            for _ in 0..count {
+                session.app.world_mut().run_schedule(FixedUpdate);
+            }
+        }
+        Step::Respawn => session
+            .receive(ClientboundRespawn {
+                player_spawn_info: spawn_info(GameMode::Survival).unwrap(),
+                data_to_keep: 0,
+            })
+            .unwrap(),
+    }
+    session.app.update();
+}
+
 #[test]
-fn the_health_and_absorption_indices_and_damage_event_update_own_player() {
+fn chh_src_001_003_and_chh_blk_001_the_packets_write_health_absorption_and_hurt_cooldown() {
+    let other = OWN_PLAYER + 1;
+    let rows = [
+        (
+            Step::Health(&[15.0]),
+            (15.0, 0.0, 0),
+            "the first packet keeps K",
+        ),
+        (
+            Step::Health(&[15.0]),
+            (15.0, 0.0, 0),
+            "the same health keeps K",
+        ),
+        (Step::Health(&[12.0]), (12.0, 0.0, 20), "a loss"),
+        (Step::Health(&[18.0]), (18.0, 0.0, 10), "a gain"),
+        (
+            Step::Health(&[10.0, 16.0]),
+            (16.0, 0.0, 10),
+            "two packets in one frame",
+        ),
+        (
+            Step::Data(other, &[(HEALTH, 4.0), (PLAYER_ABSORPTION, 6.0)]),
+            (16.0, 0.0, 10),
+            "another entity",
+        ),
+        (
+            Step::Data(
+                OWN_PLAYER,
+                &[(HEALTH, 1.0), (HEALTH, 12.0), (PLAYER_ABSORPTION, 4.0)],
+            ),
+            (12.0, 4.0, 20),
+            "the last entry of an index",
+        ),
+        (
+            Step::Data(OWN_PLAYER, &[(HEALTH, 14.0)]),
+            (14.0, 4.0, 10),
+            "a gain by the index",
+        ),
+        (
+            Step::Damage(other),
+            (14.0, 4.0, 10),
+            "a damage event of another entity",
+        ),
+        (
+            Step::Ticks(3),
+            (14.0, 4.0, 7),
+            "the count of the client ticks",
+        ),
+        (Step::Damage(OWN_PLAYER), (14.0, 4.0, 20), "a damage event"),
+        (Step::Ticks(25), (14.0, 4.0, 0), "the count stops at 0"),
+        (Step::Damage(OWN_PLAYER), (14.0, 4.0, 20), "a damage event"),
+        (Step::Respawn, (20.0, 0.0, 0), "a respawn"),
+        (
+            Step::Health(&[10.0]),
+            (10.0, 0.0, 0),
+            "the first packet after a respawn",
+        ),
+        (
+            Step::Data(OWN_PLAYER, &[(HEALTH, 0.0)]),
+            (0.0, 0.0, 20),
+            "a loss to 0",
+        ),
+    ];
     let mut session = session(DVec3::ZERO);
-    let data = |entity_id: i32, entries: Vec<MetadataEntry<'static>>| ClientboundSetEntityData {
-        entity_id: VarInt(entity_id),
-        metadata: Metadata(entries),
-    };
-    let entry = |index: u8, value: f32| MetadataEntry {
-        index,
-        value: MetaDataValue::Float(value),
-    };
-
-    receive(
-        &mut session,
-        data(OWN_PLAYER + 1, vec![entry(9, 4.0), entry(17, 6.0)]),
-    );
-    assert_eq!(self::health(&session).health, 20.0, "another entity");
-    assert_eq!(self::health(&session).absorption, 0.0, "another entity");
-
-    receive(
-        &mut session,
-        data(OWN_PLAYER, vec![entry(9, 12.0), entry(17, 4.0)]),
-    );
-    assert_eq!(self::health(&session).health, 12.0);
-    assert_eq!(self::health(&session).absorption, 4.0);
-    assert_eq!(hurt_cooldown(&session), 0);
-
-    receive(
-        &mut session,
-        ClientboundDamageEvent {
-            entity_id: VarInt(OWN_PLAYER),
-            damage_type: VarInt(0),
-            cause_entity_id: VarInt(0),
-            direct_entity_id: VarInt(0),
-            source_position: Some(DVec3::ZERO),
-        },
-    );
-    assert_eq!(hurt_cooldown(&session), 20);
-
-    receive(&mut session, data(OWN_PLAYER, vec![entry(9, 0.0)]));
-    assert_eq!(self::health(&session).health, 0.0);
+    for (step, expected, name) in rows {
+        apply(&mut session, step);
+        let state = health(&session);
+        assert_eq!(
+            (state.health, state.absorption, hurt_cooldown(&session)),
+            expected,
+            "{name}"
+        );
+    }
     assert_eq!(death_time(&session), Some(0));
-    assert_eq!(hurt_cooldown(&session), 20);
 }
 
 #[test]
@@ -143,7 +232,7 @@ fn a_respawn_resets_the_health_and_the_food_unless_it_keeps_the_entity_data() {
             ClientboundSetEntityData {
                 entity_id: VarInt(OWN_PLAYER),
                 metadata: Metadata(vec![MetadataEntry {
-                    index: 17,
+                    index: PLAYER_ABSORPTION,
                     value: MetaDataValue::Float(4.0),
                 }]),
             },

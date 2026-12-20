@@ -15,7 +15,7 @@ use mcrs_minecraft_registries::{CurrentRegistries, Namer, Registries};
 
 use crate::game_mode::PermissionLevel;
 use crate::hardcore_mode::HardcoreMode;
-use crate::health_packets::{HealthHurtCooldown, NEW_PLAYER_FOOD, NEW_PLAYER_HEALTH};
+use crate::health_packets::{NEW_PLAYER_FOOD, NEW_PLAYER_HEALTH};
 use crate::local_motion::LocalMotion;
 use crate::local_player::LastSentInput;
 use crate::player_at::player_at;
@@ -85,11 +85,9 @@ fn on_login(
                 CurrentDimension::of(&login.player_spawn_info),
             ));
             if let Ok(player) = players.single() {
-                commands.entity(player).insert((
-                    respawn_screen,
-                    hardcore_mode,
-                    HealthHurtCooldown::default(),
-                ));
+                commands
+                    .entity(player)
+                    .insert((respawn_screen, hardcore_mode));
             } else if players.is_empty() {
                 let mode = login.player_spawn_info.game_mode;
                 let mut player = commands.spawn((
@@ -101,7 +99,6 @@ fn on_login(
                     PermissionLevel::default(),
                     respawn_screen,
                     hardcore_mode,
-                    HealthHurtCooldown::default(),
                     NEW_PLAYER_FOOD,
                     InSession(event.entity),
                     PlayerLoad::Loading(LoadProgress::default()),
