@@ -97,6 +97,19 @@ pub struct SectionCounts {
     pub kept: usize,
 }
 
+pub fn chunk_sections<'a>(e: &mut Editor<'a, '_>) -> Result<Part<'a, &'a [u8]>, TranslateError> {
+    e.bytes(2 * size_of::<i32>())?;
+    for _ in 0..*e.length()?.value() {
+        e.read::<VarInt>()?;
+        let longs = *e.length()?.value();
+        e.bytes(longs.checked_mul(size_of::<i64>()).ok_or(MALFORMED)?)?;
+    }
+    e.span(|e| {
+        let len = *e.length()?.value();
+        e.bytes(len).map(|data| *data.value())
+    })
+}
+
 pub fn map_sections(
     data: &[u8],
     out: &mut Vec<u8>,

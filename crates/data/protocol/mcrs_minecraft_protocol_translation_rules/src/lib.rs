@@ -30,6 +30,7 @@ pub use chunk::block_entity_counted;
 pub use chunk::block_entity_data;
 pub use chunk::block_entity_types;
 pub use chunk::child_mut;
+pub use chunk::chunk_sections;
 pub use chunk::copy_biomes;
 pub use chunk::map_section_updates;
 pub use chunk::map_sections;

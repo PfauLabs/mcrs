@@ -1,6 +1,7 @@
 use mcrs_minecraft_chunk::{BLOCK_ENTITY_HEADER_BYTES, POSITION_BYTES};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::{Frame, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::chunk_sections;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, block_entity_counted};
 
 use crate::saved;
@@ -19,18 +20,7 @@ pub(crate) fn level_chunk(
             clientbound_target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
             frame.body,
             |e| {
-                e.bytes(2 * size_of::<i32>())?;
-                for _ in 0..*e.length()?.value() {
-                    e.read::<VarInt>()?;
-                    let longs = *e.length()?.value();
-                    e.bytes(
-                        longs
-                            .checked_mul(size_of::<i64>())
-                            .ok_or(TranslateError::Internal)?,
-                    )?;
-                }
-                let len = *e.length()?.value();
-                e.bytes(len)?;
+                chunk_sections(e)?;
                 for _ in 0..*e.length()?.value() {
                     e.bytes(BLOCK_ENTITY_HEADER_BYTES)?;
                     e.read::<VarInt>()?;

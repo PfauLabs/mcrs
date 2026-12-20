@@ -3,6 +3,7 @@ use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_translation_rules::Handled;
+use mcrs_minecraft_protocol_translation_rules::chunk_sections;
 
 use mcrs_minecraft_chunk::section::Blocks;
 use mcrs_minecraft_chunk::{
@@ -96,16 +97,7 @@ fn level_chunk(
     width: u32,
     degraded: &mut u64,
 ) -> Result<(), TranslateError> {
-    e.bytes(2 * size_of::<i32>())?;
-    for _ in 0..*e.length()?.value() {
-        e.read::<VarInt>()?;
-        let longs = *e.length()?.value();
-        e.bytes(longs.checked_mul(8).ok_or(MALFORMED)?)?;
-    }
-    let data = e.span(|e| {
-        let len = *e.length()?.value();
-        e.bytes(len).map(|data| *data.value())
-    })?;
+    let data = chunk_sections(e)?;
     let mut input = *data.value();
     sections.clear();
     while !input.is_empty() {

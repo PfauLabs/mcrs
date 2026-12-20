@@ -10,6 +10,7 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::{
     Edits, Frame, HopContext, MALFORMED, Records, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::chunk_sections;
 use mcrs_minecraft_protocol_translation_rules::map_section_updates;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, block_entity_counted};
 use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_sections};
@@ -94,16 +95,7 @@ fn level_chunk(
         clientbound_target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         body,
         |e| {
-            e.bytes(2 * size_of::<i32>())?;
-            for _ in 0..*e.length()?.value() {
-                e.read::<VarInt>()?;
-                let longs = *e.length()?.value();
-                e.bytes(longs.checked_mul(size_of::<i64>()).ok_or(MALFORMED)?)?;
-            }
-            let data = e.span(|e| {
-                let len = *e.length()?.value();
-                e.bytes(len).map(|data| *data.value())
-            })?;
+            let data = chunk_sections(e)?;
             scratch.clear();
             map_sections(data.value(), scratch, &hop.down.block_state, SECTIONS)?;
             let len = i32::try_from(scratch.len()).map_err(|_| MALFORMED)?;
