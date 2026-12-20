@@ -11,7 +11,6 @@ mod placing;
 
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_registry_fixtures::block_state_in;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 const P: BlockPos = BlockPos::new(0, 64, 0);
@@ -20,6 +19,35 @@ type Props<'a> = Vec<(&'a str, &'a str)>;
 
 fn state(defs: &BlockDefinitions, text: &str) -> BlockStateId {
     block_state_in(defs, text).unwrap_or_else(|| panic!("bad block state {text:?}"))
+}
+
+fn block_and_props(text: &str) -> Option<(&str, Vec<(&str, &str)>)> {
+    let Some((block, props)) = text.trim().split_once('[') else {
+        return Some((text.trim(), Vec::new()));
+    };
+    let props = props
+        .strip_suffix(']')?
+        .split(',')
+        .map(|pair| {
+            let (name, value) = pair.split_once('=')?;
+            Some((name.trim(), value.trim()))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some((block, props))
+}
+
+fn block_state_in(blocks: &BlockDefinitions, text: &str) -> Option<BlockStateId> {
+    let (name, props) = block_and_props(text)?;
+    let entry = if name.contains(':') {
+        blocks.block(name)?
+    } else {
+        blocks.block(&format!("minecraft:{name}"))?
+    };
+    props
+        .into_iter()
+        .try_fold(entry.default_state_id, |state, (key, value)| {
+            entry.with_text(state, key, value)
+        })
 }
 
 fn around(blocks: &[(Direction, BlockStateId)]) -> Vec<(BlockPos, BlockStateId)> {
