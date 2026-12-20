@@ -6,6 +6,7 @@ use mcrs_minecraft_item_shape::{
     Cut, IdForm, NameTable, NodeId, Patch, PatchEntry, SHAPES_772, SHAPES_773, SavedPlace,
     ShapeError, Token, WireCheck, WireSink,
 };
+use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire_below, without_nbt_budget};
@@ -30,7 +31,6 @@ use crate::saved::{self, HOVERS};
 use crate::state::State;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as newer;
 
-const STACK_COMPONENTS_LEVEL: u32 = 2;
 const NBT_COMPOUND: u8 = 10;
 const ID: &str = "id";
 const ABSENT_SKIN: [u8; 4] = [0; 4];

@@ -16,6 +16,7 @@ use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
+use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
@@ -39,7 +40,6 @@ use crate::state::State;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v773 as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v774 as newer;
 
-const STACK_COMPONENTS_LEVEL: u32 = 2;
 const TYPED: u8 = 1;
 const PREDICATES: &str = "predicates";
 const ANIMATION: &str = "animation";

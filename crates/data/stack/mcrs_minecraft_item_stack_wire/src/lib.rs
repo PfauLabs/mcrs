@@ -13,7 +13,8 @@ mod wire_stack;
 mod wire_stack_with_length;
 mod wire_template;
 
-pub use hashed_stack::{HashedComponent, HashedStack};
+pub use hashed_stack::{HashedComponent, HashedStack, MAX_HASHED_ENTRIES};
+pub use wire::STACK_COMPONENTS_LEVEL;
 pub use wire::present;
 pub use wire::read_wire;
 pub use wire::read_wire_not_empty;

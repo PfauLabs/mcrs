@@ -12,6 +12,7 @@ use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
+use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 
 use mcrs_minecraft_protocol::Decode;
@@ -41,7 +42,6 @@ use mcrs_minecraft_protocol_translation_rules::{
     splice_stack,
 };
 
-const STACK_COMPONENTS_LEVEL: u32 = 2;
 const ATTRIBUTE: &str = "minecraft:attribute";
 const BLOCK_ENTITY_TYPE: &str = "minecraft:block_entity_type";
 

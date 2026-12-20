@@ -16,6 +16,7 @@ use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
+use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
@@ -30,11 +31,13 @@ use mcrs_minecraft_protocol_translation_core::RegistryKeys;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_rules::same_key;
+use mcrs_minecraft_protocol_translation_rules::slot_display_id_774;
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
 };
 use mcrs_minecraft_protocol_translation_rules::{CreativeTarget, Ctx, Handled, creative_slot};
+use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 
 use crate::body;
 use crate::data::REMOVED_DEFAULTS;
@@ -43,33 +46,12 @@ use mcrs_minecraft_protocol_translation_core::registry_ids::v774 as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v774::data_component_type::POTION_CONTENTS;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775 as newer;
 
-const STACK_COMPONENTS_LEVEL: u32 = 2;
-const MAX_COUNT: i32 = 99;
 const PRESENT: u8 = 1;
 const TAG_SET: VarInt = VarInt(0);
 const BYPASSED_BY: &str = "bypassed_by";
 const JUKEBOX_SONG: &str = "minecraft:jukebox_song";
 const INSTRUMENT: &str = "minecraft:instrument";
 const TRIM_MATERIAL: &str = "minecraft:trim_material";
-
-const EMPTY: i32 = 0;
-const ANY_FUEL: i32 = 1;
-const WITH_ANY_POTION: i32 = 2;
-const ONLY_WITH_COMPONENT: i32 = 3;
-const ITEM: i32 = 4;
-const ITEM_STACK: i32 = 5;
-const TAG: i32 = 6;
-const DYED: i32 = 7;
-const SMITHING_TRIM: i32 = 8;
-const WITH_REMAINDER: i32 = 9;
-const COMPOSITE: i32 = 10;
-
-const OLDER_ITEM: i32 = 2;
-const OLDER_ITEM_STACK: i32 = 3;
-const OLDER_TAG: i32 = 4;
-const OLDER_SMITHING_TRIM: i32 = 5;
-const OLDER_WITH_REMAINDER: i32 = 6;
-const OLDER_COMPOSITE: i32 = 7;
 
 const ONE: VarInt = VarInt(1);
 const NONE: VarInt = VarInt(0);
@@ -115,7 +97,7 @@ pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), 
         .map_err(TranslateError::from)?;
     let mut count = editor.rest();
     let count = VarInt::decode(&mut count).map_err(|_| MALFORMED)?.0;
-    if count > MAX_COUNT {
+    if count > i32::from(mcrs_minecraft_item_stack::Count::MAX) {
         return Err(TranslateError::Unsupported);
     }
     translate(Direction::Down, StackForm::Stack, stacks, editor, &[])
@@ -130,7 +112,7 @@ pub fn template_down(
     VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
     let count_at = input;
     let count = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    if !(1..=MAX_COUNT).contains(&count) {
+    if !(1..=i32::from(mcrs_minecraft_item_stack::Count::MAX)).contains(&count) {
         return Err(TranslateError::Unsupported);
     }
     let item = editor.between(start, start)?;
@@ -149,7 +131,7 @@ pub fn up(
     let count = VarInt::decode(&mut count)
         .map_err(|_| TranslateError::Malformed(Malformed::Stack))?
         .0;
-    if !(0..=MAX_COUNT).contains(&count) {
+    if !(0..=i32::from(mcrs_minecraft_item_stack::Count::MAX)).contains(&count) {
         return Err(TranslateError::Malformed(Malformed::Stack));
     }
     let stack =
@@ -517,7 +499,7 @@ impl<'s, 'c, 'a, 'e, 'k> Splice<'s, 'c, 'a, 'e, 'k> {
         stack_var_int(&mut peek)?;
         let count_at = peek;
         let count = stack_var_int(&mut peek)?;
-        if !(1..=MAX_COUNT).contains(&count) {
+        if !(1..=i32::from(mcrs_minecraft_item_stack::Count::MAX)).contains(&count) {
             return Err(self.core.fail(TranslateError::Unsupported));
         }
         let item = self.core.field(start, start)?;
@@ -547,7 +529,7 @@ impl<'s, 'c, 'a, 'e, 'k> Splice<'s, 'c, 'a, 'e, 'k> {
             *input = peek;
             return Ok(());
         }
-        if !(1..=MAX_COUNT).contains(&count) {
+        if !(1..=i32::from(mcrs_minecraft_item_stack::Count::MAX)).contains(&count) {
             return Err(self.core.fail(TranslateError::Malformed(Malformed::Stack)));
         }
         if empty == EmptyStack::Allowed {
@@ -738,55 +720,58 @@ fn slot_display(
         .checked_sub(1)
         .ok_or(TranslateError::Budget(BudgetKind::Nesting))?;
     let mut peek = e.rest();
-    let kind = VarInt::decode(&mut peek).map_err(|_| MALFORMED)?.0;
-    if kind == WITH_ANY_POTION {
-        let inner = VarInt::decode(&mut peek).map_err(|_| MALFORMED)?.0;
-        if inner == ITEM || inner == ITEM_STACK {
+    let native = |id: i32| {
+        u16::try_from(id)
+            .ok()
+            .and_then(SlotDisplayType::from_protocol_id)
+    };
+    let kind = native(VarInt::decode(&mut peek).map_err(|_| MALFORMED)?.0).ok_or(MALFORMED)?;
+    if kind == SlotDisplayType::WithAnyPotion {
+        let inner = native(VarInt::decode(&mut peek).map_err(|_| MALFORMED)?.0);
+        if matches!(
+            inner,
+            Some(SlotDisplayType::Item | SlotDisplayType::ItemStack)
+        ) {
             stacks.count(1);
             return potions(rules, stacks, e);
         }
     }
     let kind_field = e.read::<VarInt>()?;
-    let written = match kind {
-        EMPTY | ANY_FUEL => return Ok(()),
-        WITH_ANY_POTION => {
+    match kind {
+        SlotDisplayType::Empty | SlotDisplayType::AnyFuel => return Ok(()),
+        SlotDisplayType::WithAnyPotion => {
             e.remove(&kind_field)?;
             stacks.count(1);
             return slot_display(rules, stacks, e, depth);
         }
-        ONLY_WITH_COMPONENT => {
+        SlotDisplayType::OnlyWithComponent => {
             e.remove(&kind_field)?;
             stacks.count(1);
             slot_display(rules, stacks, e, depth)?;
             let component = e.read::<VarInt>()?;
             return e.remove(&component);
         }
-        DYED => {
+        SlotDisplayType::Dyed => {
             e.remove(&kind_field)?;
             stacks.count(1);
             let dye = e.span(|e| slot_display(rules, stacks, e, depth))?;
             e.remove(&dye)?;
             return slot_display(rules, stacks, e, depth);
         }
-        ITEM => OLDER_ITEM,
-        ITEM_STACK => OLDER_ITEM_STACK,
-        TAG => OLDER_TAG,
-        SMITHING_TRIM => OLDER_SMITHING_TRIM,
-        WITH_REMAINDER => OLDER_WITH_REMAINDER,
-        COMPOSITE => OLDER_COMPOSITE,
-        _ => return Err(MALFORMED),
-    };
-    e.replace(&kind_field, &VarInt(written))?;
+        _ => {}
+    }
+    let written = slot_display_id_774(kind).ok_or(MALFORMED)?;
+    e.replace(&kind_field, &written)?;
     match kind {
-        ITEM => e.map_var_int(&stacks.remaps().item).map(drop),
-        ITEM_STACK => (rules.template)(stacks, e),
-        TAG => e.read::<&[u8]>().map(drop),
-        SMITHING_TRIM => {
+        SlotDisplayType::Item => e.map_var_int(&stacks.remaps().item).map(drop),
+        SlotDisplayType::ItemStack => (rules.template)(stacks, e),
+        SlotDisplayType::Tag => e.read::<&[u8]>().map(drop),
+        SlotDisplayType::SmithingTrim => {
             slot_display(rules, stacks, e, depth)?;
             slot_display(rules, stacks, e, depth)?;
             e.trim_pattern_holder()
         }
-        WITH_REMAINDER => {
+        SlotDisplayType::WithRemainder => {
             slot_display(rules, stacks, e, depth)?;
             slot_display(rules, stacks, e, depth)
         }
@@ -795,6 +780,10 @@ fn slot_display(
             (0..listed).try_for_each(|_| slot_display(rules, stacks, e, depth))
         }
     }
+}
+
+fn older(kind: SlotDisplayType) -> Result<VarInt, TranslateError> {
+    slot_display_id_774(kind).ok_or(TranslateError::Internal)
 }
 
 fn potions(
@@ -809,7 +798,11 @@ fn potions(
         let inner = e.read::<VarInt>()?.value().0;
         let mut rest = e.rest();
         let item = VarInt::decode(&mut rest).map_err(|_| MALFORMED)?.0;
-        if inner == ITEM {
+        if u16::try_from(inner)
+            .ok()
+            .and_then(SlotDisplayType::from_protocol_id)
+            == Some(SlotDisplayType::Item)
+        {
             e.read::<VarInt>()?;
         } else {
             (rules.template)(stacks, e)?;
@@ -826,9 +819,9 @@ fn potions(
         .ok_or(TranslateError::Internal)?;
     let potions = i32::try_from(potions).map_err(|_| TranslateError::Internal)?;
     e.remove(&display)?;
-    e.insert(&at, &(VarInt(OLDER_COMPOSITE), VarInt(potions)))?;
+    e.insert(&at, &(older(SlotDisplayType::Composite)?, VarInt(potions)))?;
     let stack = [
-        VarInt(OLDER_ITEM_STACK),
+        older(SlotDisplayType::ItemStack)?,
         ONE,
         VarInt(item),
         ONE,

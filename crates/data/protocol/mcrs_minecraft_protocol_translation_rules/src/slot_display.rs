@@ -11,14 +11,23 @@ use crate::stack::StackRules;
 use crate::stack::Stacks;
 use crate::stack::TagForm;
 
-const OLDER_EMPTY: i32 = 0;
-const OLDER_ANY_FUEL: i32 = 1;
-const OLDER_ITEM: i32 = 2;
-const OLDER_ITEM_STACK: i32 = 3;
-const OLDER_TAG: i32 = 4;
-const OLDER_SMITHING_TRIM: i32 = 5;
-const OLDER_WITH_REMAINDER: i32 = 6;
-const OLDER_COMPOSITE: i32 = 7;
+const SLOT_DISPLAY_TYPES_774: [SlotDisplayType; 8] = [
+    SlotDisplayType::Empty,
+    SlotDisplayType::AnyFuel,
+    SlotDisplayType::Item,
+    SlotDisplayType::ItemStack,
+    SlotDisplayType::Tag,
+    SlotDisplayType::SmithingTrim,
+    SlotDisplayType::WithRemainder,
+    SlotDisplayType::Composite,
+];
+
+pub fn slot_display_id_774(kind: SlotDisplayType) -> Option<VarInt> {
+    let at = SLOT_DISPLAY_TYPES_774
+        .iter()
+        .position(|older| *older == kind)?;
+    i32::try_from(at).ok().map(VarInt)
+}
 
 pub fn slot_display(
     rules: &StackRules,
@@ -110,22 +119,25 @@ pub fn slot_display_774(
     let depth = depth
         .checked_sub(1)
         .ok_or(TranslateError::Budget(BudgetKind::Nesting))?;
-    let kind = e.read::<VarInt>()?.value().0;
+    let kind = usize::try_from(e.read::<VarInt>()?.value().0)
+        .ok()
+        .and_then(|id| SLOT_DISPLAY_TYPES_774.get(id))
+        .ok_or(MALFORMED)?;
     match kind {
-        OLDER_EMPTY | OLDER_ANY_FUEL => Ok(()),
-        OLDER_ITEM => e.map_var_int(&stacks.remaps().item).map(drop),
-        OLDER_ITEM_STACK => (rules.template)(stacks, e),
-        OLDER_TAG => e.read::<&[u8]>().map(drop),
-        OLDER_SMITHING_TRIM => {
+        SlotDisplayType::Empty | SlotDisplayType::AnyFuel => Ok(()),
+        SlotDisplayType::Item => e.map_var_int(&stacks.remaps().item).map(drop),
+        SlotDisplayType::ItemStack => (rules.template)(stacks, e),
+        SlotDisplayType::Tag => e.read::<&[u8]>().map(drop),
+        SlotDisplayType::SmithingTrim => {
             slot_display_774(rules, stacks, e, depth)?;
             slot_display_774(rules, stacks, e, depth)?;
             e.trim_pattern_holder()
         }
-        OLDER_WITH_REMAINDER => {
+        SlotDisplayType::WithRemainder => {
             slot_display_774(rules, stacks, e, depth)?;
             slot_display_774(rules, stacks, e, depth)
         }
-        OLDER_COMPOSITE => {
+        SlotDisplayType::Composite => {
             let listed = e.read::<VarInt>()?.value().0;
             (0..listed).try_for_each(|_| slot_display_774(rules, stacks, e, depth))
         }

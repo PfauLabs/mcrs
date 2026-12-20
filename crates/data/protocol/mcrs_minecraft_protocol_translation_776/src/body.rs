@@ -13,6 +13,7 @@ use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_sound};
 
 use crate::data::SOURCE_ONLY_ATTRIBUTES;
 use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use crate::stack::DARKER_TRIM_ASSETS;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
 
@@ -37,7 +38,6 @@ const ATTACK_ANIMATION: &str = "minecraft:attack_animation";
 const SWING_ANIMATION: &str = "minecraft:swing_animation";
 const ID: &str = "id";
 
-const DARKER_MATERIALS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];
 const MIN_USE_DURATION: f32 = 0.05;
 
 struct PoplarLeaves {
@@ -99,7 +99,7 @@ fn trim_material(body: &mut NbtTag) {
         return;
     };
     let name = palette.rsplit('/').next().unwrap_or(&palette).to_string();
-    if DARKER_MATERIALS.contains(&name.as_str()) {
+    if DARKER_TRIM_ASSETS.contains(&name.as_str()) {
         let mut overrides = NbtCompound::new();
         overrides.put_string(
             &alloc::format!("minecraft:{name}"),

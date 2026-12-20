@@ -21,7 +21,7 @@ pub struct HashedStack {
     pub removals: Vec<ComponentType>,
 }
 
-const MAX_ENTRIES: usize = 256;
+pub const MAX_HASHED_ENTRIES: usize = 256;
 
 impl Encode for HashedStack {
     fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
@@ -86,7 +86,7 @@ fn read_hashed(input: &mut &[u8]) -> Result<HashedStack, WireError> {
 fn entry_count(input: &mut &[u8]) -> Result<usize, WireError> {
     let count = usize::try_from(read_var_int(input, WireError::of_frame)?)
         .map_err(|_| WireError::Malformed)?;
-    if count > MAX_ENTRIES {
+    if count > MAX_HASHED_ENTRIES {
         return Err(WireError::TooManyEntries);
     }
     Ok(count)
@@ -105,7 +105,7 @@ fn check_entries<T>(
     entries: &[T],
     component: fn(&T) -> ComponentType,
 ) -> Result<VarInt, WireError> {
-    if entries.len() > MAX_ENTRIES {
+    if entries.len() > MAX_HASHED_ENTRIES {
         return Err(WireError::TooManyEntries);
     }
     let length = i32::try_from(entries.len()).map_err(|_| WireError::TooManyEntries)?;

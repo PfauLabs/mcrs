@@ -1,3 +1,4 @@
+use mcrs_minecraft_item_stack_wire::MAX_HASHED_ENTRIES;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 
@@ -11,8 +12,6 @@ const PRESENT: u8 = 1;
 const HASH_LEN: usize = 4;
 const CLICK_SLOT_LEN: usize = 3;
 const SLOT_LEN: usize = 2;
-
-pub const MAX_HASHED_ENTRIES: i32 = 256;
 
 pub fn hashed_extent<'a>(input: &mut &'a [u8]) -> Result<&'a [u8], TranslateError> {
     let start = *input;
@@ -35,8 +34,8 @@ pub fn entry_count(input: &mut &[u8]) -> Result<i32, TranslateError> {
 }
 
 fn bounded(count: i32) -> Result<i32, TranslateError> {
-    match count {
-        0..=MAX_HASHED_ENTRIES => Ok(count),
+    match usize::try_from(count) {
+        Ok(listed) if listed <= MAX_HASHED_ENTRIES => Ok(count),
         _ => Err(TranslateError::Malformed(Malformed::Body)),
     }
 }

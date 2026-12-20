@@ -20,6 +20,7 @@ use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
+use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_nbt::COMPOUND_ID;
 use mcrs_minecraft_nbt::END_ID;
@@ -49,7 +50,6 @@ use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::splice_required;
 use mcrs_minecraft_protocol_translation_rules::splice_stack;
 
-pub(crate) const STACK_COMPONENTS_LEVEL: u32 = 2;
 pub(crate) const POTIONS: &[u8] = b"potions";
 const EFFECTS: &[u8] = b"effects";
 pub(crate) const MIN_USE_SECONDS: f32 = 0.05;
@@ -199,7 +199,8 @@ pub(crate) const fn malformed() -> TranslateError {
     TranslateError::Malformed(Malformed::Stack)
 }
 
-const POT_SIDES: usize = 4;
+pub(crate) const SHERD_SIDES: [&str; 4] = ["back", "left", "right", "front"];
+const POT_SIDES: usize = SHERD_SIDES.len();
 const TRIM_PALETTE_PREFIX: &str = "minecraft:trim/";
 
 pub(crate) static RULES: StackRules = StackRules {

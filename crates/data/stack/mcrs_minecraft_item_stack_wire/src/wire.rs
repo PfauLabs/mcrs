@@ -28,6 +28,7 @@ pub(crate) enum Entries {
 }
 
 pub(crate) const STACK_LEVEL: u32 = 1;
+pub const STACK_COMPONENTS_LEVEL: u32 = STACK_LEVEL + 1;
 
 pub fn read_wire<L: NameLookup>(
     input: &mut &[u8],
