@@ -109,13 +109,25 @@ The reasons:
   to the owner crate.
 - The owner declares the existence of its components. It uses required components, component
   hooks, observers and `register_required_components`. A spawner inserts no owned component of
-  another crate by hand. A spawn function that stays uses `insert_if_new`.
+  another crate by hand. `spawn_health` and `spawn_attributes` still replace the components
+  (open question 10).
 - `Health` requires `HurtTimers` and `HitRecord`. An insert hook of `Health` inserts or removes
   `Dying` to agree with the health. An observer of the damage plugin gives the start health to an
   entity when its `Attributes` arrive, with `insert_if_new`.
-- The owner registers the persisted codec of its components. The restore of a save is a write kind
-  of the owner (section "The write queue").
-- The plugin of an owner initializes each resource that its systems read.
+- The owner defines the persisted form of its components, with a private constructor. The save
+  plugin registers that form. `mcrs_minecraft_engine_mob_attributes` defines the saved form and the
+  carried form of `Attributes`. The restore of a save is a write kind of the owner (section "The
+  write queue"). The health of a player has no form of its owner yet (open question 11).
+- The plugin of an owner initializes each resource that its systems read. A plugin adds each plugin
+  whose components its systems read, when that plugin is not in the app. `EntityPhysicsPlugin`,
+  `DamagePlugin` and `PlayerDeathPlugin` add `MobAttributesPlugin`. `HealthRequestPlugin` adds
+  `HurtTimerCountPlugin`.
+- A system whose population always has `Attributes` reads it as a required term of its query. It
+  uses no default for an entity without `Attributes`. Open question 13 lists the readers that are
+  not checked.
+- The start of a body has two types. `LivingStart` holds the orientation and the gait, and
+  `LifelessStart` does not. `spawn_body` and `spawn_server_body` compare the start with the motion
+  row of the entity type. On a mismatch they insert nothing and return a `BodyStartError`.
 - No bundle with an owned component leaves the owner crate. No macro and no generic wrapper makes
   these types.
 - No public function and no public system parameter of an owner crate holds mutable access to an
@@ -328,8 +340,12 @@ reader of the health.
 - `Health` holds the health and the absorption. `HurtTimers` holds the last amount, the damage
   cooldown and the hurt time. `Dying` holds the death time and its cause.
 - `Dying` exists exactly while the health is 0 or less. The damage plugin inserts and removes it
-  after each write of the health, in both directions. The insert hook of `Health` covers an insert;
-  the apply covers a write in place, which gives no hook.
+  after each write of the health, in both directions. Two keepers do this work:
+  - The insert hook of `Health` covers each insert and each replace of `Health`, for example a
+    spawn, `spawn_health` and the start health. It gives the cause `NoHealth`. It keeps a `Dying`
+    that is present while the health is 0 or less.
+  - `follow_health` covers each write in place by the owner, which gives no hook: the apply of the
+    hits and the apply of the health requests. It gives the cause `Death`.
 - The dying test is `Has<Dying>`, for the pass, the AI and the pose.
 - The timers are counts, not end ticks. The save keeps counts (DMG-HIT-006), and a body that does
   not tick must not count.
@@ -669,6 +685,23 @@ The design needs these edits:
    fixes the shape of the fluid contact and of the fall distance of a player.
 9. **The client entity ids.** A client entity needs the components `EntityUuid` and `EntityType`
    in place of the fields of `ClientEntity`. Then the pass has one system for both sides.
+10. **The spawn functions that replace.** `spawn_health` and `spawn_attributes` insert their
+    components and replace a value that is present. The client packets, the mob spawn, the save
+    and the test scenes give values after the start health. With `insert_if_new`, these values
+    are lost. Each caller needs a request kind of the owner, or the function stays. The maintainer
+    decides.
+11. **The persisted form of the health.** A persisted form maps one component and reads no other
+    component. The save of the health holds `Health`, `HurtTimers` and `Dying`, and the load
+    limits the health to the maximum of `Attributes`. A missing health in a save keeps the
+    current health. So the codec stays in the save plugin of the player and calls
+    `spawn_health`. A form of the owner needs a form over a group of components, or a restore
+    request of the damage plugin. The maintainer decides.
+12. **The hook of the timer work list.** The insert hook of `HurtTimers` adds the entity to
+    `TimerWork` only when the resource exists. `spawn_health` is public, and a host without a
+    plugin of the damage crate can call it. A hook has no plugin to require, so the guard stays.
+13. **The readers of `Attributes` on the client and in the vanilla crates.** The readers of the
+    local player and the readers in the vanilla crates still take `Option<&Attributes>` with a
+    default. Each needs a check that its population always has `Attributes`.
 
 ## What would reopen this
 

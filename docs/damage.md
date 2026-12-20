@@ -32,7 +32,11 @@ health fields. The motion step reads the dying state from `Has<Dying>`.
 
 - `Health` requires `HurtTimers` and `HitRecord`. An insert hook of `Health` inserts `Dying` with
   the cause `NoHealth` when the health is 0 or less, and removes `Dying` when the health is more
-  than 0.
+  than 0. The hook covers each insert and each replace of `Health`. A write in place gives no
+  hook: the apply of the hits and the apply of the health requests insert `Dying` with the cause
+  `Death`, or remove it, after the write.
+- `DamagePlugin` adds `MobAttributesPlugin` when the app does not have it. `HealthRequestPlugin`
+  adds `HurtTimerCountPlugin` when the app does not have it.
 - An observer of `DamagePlugin` gives the start health to an entity when its `Attributes` arrive.
   The start health is the maximum health of the attributes. The observer uses `insert_if_new`, so
   a restored health stays.
@@ -73,7 +77,7 @@ health fields. The motion step reads the dying state from `Has<Dying>`.
 | `mcrs_minecraft_entity_key` (`no_std`) | 3, data | `EntityUuid`, `WriterKey`, `Cause { causing, direct }` |
 | `mcrs_minecraft_damage` (`no_std`, feature `bevy` for derives only) | 3, rules | `HealthState`, `HurtTimersState`, `DyingState`, `HitRecordState`, `HitResult`, `HitGate`, `Hit`, `DamageSource`, `Defence`, `DamageTypeRules`, `HurtRules`, `HitReport`, `HitOutcome`, `hurt`, `preview`, `knockback`, `Footing`, `fall_damage` |
 | `mcrs_minecraft_engine_damage` (new) | 4 | `DamagePlugin`, `HealthRequestPlugin`, `HurtTimerCountPlugin`, `DamageSet`, `PendingHits`, `CommandHits`, `DamageRequest`, `Damaged`, `Died`, `RespawnRequest`; the components `Health`, `HurtTimers`, `Dying` (with `DyingCause`) and `HitRecord`; the start health observer; `spawn_health`, `InitialHealth`, `HealthRequest`, `HealthWrite`; no vanilla behaviour |
-| `mcrs_minecraft_engine_player_death` (new) | 4 | `PlayerDeathPlugin`, `DeathMessage`, `PlayerDeathSet`; sends the health packet, the hit and death packets and the kill packet; removes a dead player from its viewers at death time 20; restores the player from a `RespawnRequest` |
+| `mcrs_minecraft_engine_player_death` (new) | 4 | `PlayerDeathPlugin`, `DeathMessage`, `PlayerDeathSet`; adds `MobAttributesPlugin` when the app does not have it; sends the health packet, the hit and death packets and the kill packet; removes a dead player from its viewers at death time 20; restores the player from a `RespawnRequest` |
 | `mcrs_minecraft_vanilla_player_attack` (new) | 5 | the attack packet becomes a `DamageRequest` and a knockback |
 | `mcrs_minecraft_vanilla_death` (new) | 5 | death drops and death messages, two plugins |
 | `mcrs_minecraft_vanilla_respawn` (new) | 5 | the respawn packet becomes a `RespawnRequest`; the respawn position rules |
@@ -265,4 +269,7 @@ Rules:
   (#1099, #1101).
 - The save of `Health`, `HurtTimers` and `Dying` of a player goes through the persisted registry
   (#159). The load calls `spawn_health` with the values of the save. No rule states the save of a
-  mob.
+  mob. The codec of the health stays in the save plugin of the player, because a persisted form
+  maps one component and the save holds three (RFD 58, open question 11). The forms of
+  `Attributes` are in `mcrs_minecraft_engine_mob_attributes`, and the save plugin registers them
+  before the codec of the health.
