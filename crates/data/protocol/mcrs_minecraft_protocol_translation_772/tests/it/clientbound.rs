@@ -8,6 +8,7 @@ use mcrs_minecraft_snbt::parse_tag;
 use crate::harness::{Session, counted, encoded, id, var_int};
 
 const ENTITY: i32 = 9;
+const MAINHAND: u8 = 0;
 const POSITION: i64 = 0x0123_4567;
 const ABSOLUTE: u8 = 0;
 const RELATIVE: u8 = 1;
@@ -77,6 +78,18 @@ fn explosion(protocol: i32) -> Vec<u8> {
     }
 }
 
+fn equipment(protocol: i32) -> Vec<u8> {
+    [
+        var_int(ENTITY),
+        vec![MAINHAND],
+        var_int(1),
+        var_int(id(protocol, "minecraft:item", "minecraft:bookshelf")),
+        var_int(0),
+        var_int(0),
+    ]
+    .concat()
+}
+
 fn rotation(yaw: f32, yaw_flag: u8, pitch: f32, pitch_flag: u8) -> Vec<u8> {
     [
         yaw.to_be_bytes().to_vec(),
@@ -95,7 +108,7 @@ fn angles(yaw: f32, pitch: f32) -> Vec<u8> {
 fn ids_in_play_packets_take_the_1_21_8_form() {
     let sound_tail = vec![7; 29];
     let particle_head = vec![3; PARTICLE_HEAD];
-    let cases: [(&str, i32, Vec<u8>, i32, Vec<u8>); 6] = [
+    let cases: [(&str, i32, Vec<u8>, i32, Vec<u8>); 7] = [
         (
             "a sound renumbers",
             source::SOUND,
@@ -142,6 +155,13 @@ fn ids_in_play_packets_take_the_1_21_8_form() {
             [particle_head.clone(), particle(773, "minecraft:crit")].concat(),
             target::LEVEL_PARTICLES,
             [particle_head, particle(772, "minecraft:crit")].concat(),
+        ),
+        (
+            "the equipment of an entity takes the item ids",
+            source::SET_EQUIPMENT,
+            equipment(773),
+            target::SET_EQUIPMENT,
+            equipment(772),
         ),
         (
             "a command tree keeps its nodes",

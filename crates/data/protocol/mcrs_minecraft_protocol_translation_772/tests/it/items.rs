@@ -15,8 +15,6 @@ const PRESENT: u8 = 1;
 const NO_PROPERTIES: i32 = 0;
 const ABSENT_SKIN: [u8; 4] = [0; 4];
 const EMPTY_COMPOUND: [u8; 2] = [0x0A, 0x00];
-const ENTITY: i32 = 9;
-const MAINHAND: u8 = 0;
 
 fn stack(protocol: i32, item: &str, key: &str, value: &[u8]) -> Vec<u8> {
     [
@@ -127,24 +125,4 @@ fn a_profile_and_typed_entity_data_take_the_1_21_8_forms() {
         );
         assert_eq!(session.counters(), counted(0, 0), "{key}");
     }
-}
-
-fn equipment(protocol: i32) -> Vec<u8> {
-    [
-        var_int(ENTITY),
-        vec![MAINHAND],
-        var_int(1),
-        var_int(id(protocol, "minecraft:item", "minecraft:bookshelf")),
-        var_int(0),
-        var_int(0),
-    ]
-    .concat()
-}
-
-#[test]
-fn the_equipment_of_an_entity_takes_the_1_21_8_item_ids() {
-    let mut session = Session::new();
-    let got = session.down(Phase::Game, source::SET_EQUIPMENT, &equipment(773));
-    assert_eq!(got, [(target::SET_EQUIPMENT, equipment(772))]);
-    assert_eq!(session.counters(), counted(0, 0));
 }

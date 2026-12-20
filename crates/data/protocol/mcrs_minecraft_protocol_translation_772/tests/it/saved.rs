@@ -198,7 +198,7 @@ fn show_item(id: &str, count: &str, components: &str) -> String {
 }
 
 #[test]
-fn a_hover_loses_each_value_with_no_1_21_8_form() {
+fn a_hover_loses_each_value_and_entity_uuid_with_no_1_21_8_form() {
     let stone = "minecraft:stone";
     let cases = [
         (
@@ -242,12 +242,36 @@ fn a_hover_loses_each_value_with_no_1_21_8_form() {
             1,
         ),
     ];
+    let removed = "{text:\"a\"}".to_string();
+    let uuids = [
+        ("[I;1,2,3,4]", false),
+        ("[1,2,3,4]", false),
+        ("\"0000000A-000b-00Cd-0000-0000000000eF\"", false),
+        ("[I;1,2,3]", true),
+        ("\"0000000A-000b-00Cd-0000-0000000000e\"", true),
+        ("\"0000000A000b-00Cd-0000-0000000000eFF\"", true),
+        ("[1L,2L,3L,4L]", true),
+    ];
+    let mut cases = cases
+        .map(|(name, newer, older, degraded)| (name.to_string(), newer, older, degraded))
+        .to_vec();
+    for (uuid, lost) in uuids {
+        let newer = show_entity(uuid);
+        let older = if lost { removed.clone() } else { newer.clone() };
+        cases.push((format!("entity uuid {uuid}"), newer, older, u64::from(lost)));
+    }
     for (name, newer, older, degraded) in cases {
         let mut session = Session::new();
         let got = session.down(Phase::Game, source::SYSTEM_CHAT, &chat(&newer));
         assert_eq!(got, [(target::SYSTEM_CHAT, chat(&older))], "{name}");
         assert_eq!(session.counters(), counted(0, degraded), "{name}");
     }
+}
+
+fn show_entity(uuid: &str) -> String {
+    format!(
+        "{{text:\"a\",hover_event:{{action:\"show_entity\",id:\"minecraft:pig\",uuid:{uuid}}}}}"
+    )
 }
 
 #[test]
@@ -443,41 +467,6 @@ fn a_debug_stick_keeps_the_state_of_the_1_21_8_blocks() {
         )]
     );
     assert_eq!(session.counters(), Counters::default());
-}
-
-fn show_entity(uuid: &str) -> String {
-    format!(
-        "{{text:\"a\",hover_event:{{action:\"show_entity\",id:\"minecraft:pig\",uuid:{uuid}}}}}"
-    )
-}
-
-#[test]
-fn a_hover_of_an_entity_keeps_only_a_uuid_of_the_1_21_8_form() {
-    let removed = "{text:\"a\"}".to_string();
-    let table = [
-        ("[I;1,2,3,4]", None),
-        ("[1,2,3,4]", None),
-        ("\"0000000A-000b-00Cd-0000-0000000000eF\"", None),
-        ("[I;1,2,3]", Some(removed.clone())),
-        (
-            "\"0000000A-000b-00Cd-0000-0000000000e\"",
-            Some(removed.clone()),
-        ),
-        (
-            "\"0000000A000b-00Cd-0000-0000000000eFF\"",
-            Some(removed.clone()),
-        ),
-        ("[1L,2L,3L,4L]", Some(removed)),
-    ];
-    for (uuid, older) in table {
-        let newer = show_entity(uuid);
-        let degraded = u64::from(older.is_some());
-        let older = older.unwrap_or_else(|| newer.clone());
-        let mut session = Session::new();
-        let got = session.down(Phase::Game, source::SYSTEM_CHAT, &chat(&newer));
-        assert_eq!(got, [(target::SYSTEM_CHAT, chat(&older))], "{uuid}");
-        assert_eq!(session.counters(), counted(0, degraded), "{uuid}");
-    }
 }
 
 #[test]
