@@ -83,7 +83,7 @@ where
     let mut rest = input.inbound;
     while let Some((first, tail)) = rest.split_first() {
         if !is_update(first) {
-            cx.apply(*first, input.places);
+            apply(cx, *first, input.places);
             rest = tail;
             continue;
         }
@@ -121,7 +121,7 @@ where
         .ticking
         .extend(collected.iter().map(|tick| (tick.pos, tick.kind)));
     for tick in &collected {
-        cx.run_block_tick(*tick);
+        run_block_tick(cx, *tick);
     }
     cx.shard.ticking.clear();
     collected.clear();
@@ -148,7 +148,7 @@ where
         &mut collected,
     );
     for tick in &collected {
-        cx.run_fluid_tick(*tick);
+        run_fluid_tick(cx, *tick);
     }
     collected.clear();
     cx.shard.collected_fluids = collected;
@@ -171,7 +171,7 @@ where
                 delivers_events(volume, section)
             });
         match next {
-            Drained::Event(queued) => cx.deliver(queued.event),
+            Drained::Event(queued) => deliver(cx, queued.event),
             Drained::Done(end) => {
                 let report = &mut cx.out.report;
                 report.events_deferred = report.events_deferred.saturating_add(end.deferred);
@@ -184,7 +184,128 @@ where
     }
 }
 
-impl<K, V, F, B, O> Cx<'_, K, V, F, B, O>
+pub(crate) fn apply<K, V, F, B, O>(
+    cx: &mut Cx<'_, K, V, F, B, O>,
+    message: Message<K>,
+    places: &[PlaceWrite],
+) where
+    K: Kinds,
+    V: SimulationVolume,
+    F: BlockFacts<K>,
+    B: BlockBehaviour<K>,
+    O: BodyView,
+{
+    cx.shard.clock.observe(message.stamp);
+    let sequence = message.stamp;
+    match message.body {
+        MessageBody::Set {
+            id,
+            kind,
+            pos,
+            state,
+            flags,
+            limit,
+        } => cx.write(id, kind, pos, state, flags, limit),
+        MessageBody::Place {
+            id,
+            clicked,
+            index,
+            limit,
+        } => {
+            let write = usize::try_from(index)
+                .ok()
+                .and_then(|index| places.get(index));
+            cx.place(id, clicked, limit, write);
+        }
+        MessageBody::BlockTick {
+            pos,
+            block,
+            due,
+            priority,
+        } => {
+            if cx.lane_for_tick(pos) == Lane::Own {
+                cx.push_block_tick(
+                    pos,
+                    block,
+                    TickKey {
+                        due,
+                        priority,
+                        sequence,
+                    },
+                );
+            } else {
+                bump(&mut cx.out.report.unaccepted_ticks);
+            }
+        }
+        MessageBody::FluidTick {
+            pos,
+            fluid,
+            due,
+            priority,
+        } => {
+            if cx.lane_for_tick(pos) == Lane::Own {
+                cx.push_fluid_tick(
+                    pos,
+                    fluid,
+                    TickKey {
+                        due,
+                        priority,
+                        sequence,
+                    },
+                );
+            } else {
+                bump(&mut cx.out.report.unaccepted_ticks);
+            }
+        }
+        MessageBody::Event(event) => {
+            if cx.lane_for_event(event.pos) == Lane::Own {
+                cx.push_event(sequence, event);
+            } else {
+                bump(&mut cx.out.report.unloaded_drops);
+            }
+        }
+        MessageBody::Update(_) => {}
+    }
+}
+
+pub(crate) fn run_block_tick<K, V, F, B, O>(
+    cx: &mut Cx<'_, K, V, F, B, O>,
+    tick: Collected<K::Block>,
+) where
+    K: Kinds,
+    V: SimulationVolume,
+    F: BlockFacts<K>,
+    B: BlockBehaviour<K>,
+    O: BodyView,
+{
+    cx.shard.ticking.remove(&(tick.pos, tick.kind));
+    let behaviour = cx.behaviour;
+    if let Ok(state) = cx.state(tick.pos)
+        && cx.facts.block_of(state) == tick.kind
+    {
+        behaviour.block_tick(cx, tick.pos, state);
+    }
+}
+
+pub(crate) fn run_fluid_tick<K, V, F, B, O>(
+    cx: &mut Cx<'_, K, V, F, B, O>,
+    tick: Collected<K::Fluid>,
+) where
+    K: Kinds,
+    V: SimulationVolume,
+    F: BlockFacts<K>,
+    B: BlockBehaviour<K>,
+    O: BodyView,
+{
+    let behaviour = cx.behaviour;
+    if let Ok(state) = cx.state(tick.pos)
+        && cx.facts.fluid_of(state) == Some(tick.kind)
+    {
+        behaviour.fluid_tick(cx, tick.pos, state, tick.kind);
+    }
+}
+
+pub(crate) fn deliver<K, V, F, B, O>(cx: &mut Cx<'_, K, V, F, B, O>, event: BlockEvent<K::Block>)
 where
     K: Kinds,
     V: SimulationVolume,
@@ -192,106 +313,11 @@ where
     B: BlockBehaviour<K>,
     O: BodyView,
 {
-    pub(crate) fn apply(&mut self, message: Message<K>, places: &[PlaceWrite]) {
-        self.shard.clock.observe(message.stamp);
-        let sequence = message.stamp;
-        match message.body {
-            MessageBody::Set {
-                id,
-                kind,
-                pos,
-                state,
-                flags,
-                limit,
-            } => self.write(id, kind, pos, state, flags, limit),
-            MessageBody::Place {
-                id,
-                clicked,
-                index,
-                limit,
-            } => {
-                let write = usize::try_from(index)
-                    .ok()
-                    .and_then(|index| places.get(index));
-                self.place(id, clicked, limit, write);
-            }
-            MessageBody::BlockTick {
-                pos,
-                block,
-                due,
-                priority,
-            } => {
-                if self.lane_for_tick(pos) == Lane::Own {
-                    self.push_block_tick(
-                        pos,
-                        block,
-                        TickKey {
-                            due,
-                            priority,
-                            sequence,
-                        },
-                    );
-                } else {
-                    bump(&mut self.out.report.unaccepted_ticks);
-                }
-            }
-            MessageBody::FluidTick {
-                pos,
-                fluid,
-                due,
-                priority,
-            } => {
-                if self.lane_for_tick(pos) == Lane::Own {
-                    self.push_fluid_tick(
-                        pos,
-                        fluid,
-                        TickKey {
-                            due,
-                            priority,
-                            sequence,
-                        },
-                    );
-                } else {
-                    bump(&mut self.out.report.unaccepted_ticks);
-                }
-            }
-            MessageBody::Event(event) => {
-                if self.lane_for_event(event.pos) == Lane::Own {
-                    self.push_event(sequence, event);
-                } else {
-                    bump(&mut self.out.report.unloaded_drops);
-                }
-            }
-            MessageBody::Update(_) => {}
-        }
-    }
-
-    pub(crate) fn run_block_tick(&mut self, tick: Collected<K::Block>) {
-        self.shard.ticking.remove(&(tick.pos, tick.kind));
-        let behaviour = self.behaviour;
-        if let Ok(state) = self.state(tick.pos)
-            && self.facts.block_of(state) == tick.kind
-        {
-            behaviour.block_tick(self, tick.pos, state);
-        }
-    }
-
-    pub(crate) fn run_fluid_tick(&mut self, tick: Collected<K::Fluid>) {
-        let behaviour = self.behaviour;
-        if let Ok(state) = self.state(tick.pos)
-            && self.facts.fluid_of(state) == Some(tick.kind)
-        {
-            behaviour.fluid_tick(self, tick.pos, state, tick.kind);
-        }
-    }
-
-    pub(crate) fn deliver(&mut self, event: BlockEvent<K::Block>) {
-        let behaviour = self.behaviour;
-        if let Ok(state) = self.state(event.pos)
-            && self.facts.block_of(state) == event.block
-            && behaviour.block_event(self, event.pos, state, event.a, event.b)
-        {
-            self.out.delivered.push(event);
-        }
+    let behaviour = cx.behaviour;
+    if let Ok(state) = cx.state(event.pos)
+        && cx.facts.block_of(state) == event.block
+        && behaviour.block_event(cx, event.pos, state, event.a, event.b)
+    {
+        cx.out.delivered.push(event);
     }
 }

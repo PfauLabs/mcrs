@@ -9,6 +9,7 @@ use crate::output::{OutputMark, StepOutput};
 use crate::overlay::{OverlaidVolume, Overlay};
 use crate::region::{Region, colour};
 use crate::shard::{BlockShard, Env, StepState};
+use crate::step::apply;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{
@@ -106,7 +107,7 @@ impl<K: Kinds> TileTask<K> {
             overflowed: false,
         });
         for index in self.hits.clone() {
-            cx.random_hit(index, picks, &mut self.reruns);
+            random_hit(&mut cx, index, picks, &mut self.reruns);
         }
     }
 
@@ -138,14 +139,41 @@ impl<K: Kinds> TileTask<K> {
         let mut cx = Cx::new(state, volume, out, env, now);
         for mut message in self.out.outbound.drain(..) {
             message.stamp = cx.shard.clock.stamp(now);
-            cx.apply(message, &[]);
+            apply(&mut cx, message, &[]);
         }
         self.out.clear();
         reruns.append(&mut self.reruns);
     }
 }
 
-impl<K, V, F, B, O> Cx<'_, K, V, F, B, O>
+pub(crate) fn random_hit<K, V, F, B, O>(
+    cx: &mut Cx<'_, K, V, F, B, O>,
+    index: usize,
+    picks: RandomPicks<'_>,
+    reruns: &mut Vec<usize>,
+) where
+    K: Kinds,
+    V: SimulationVolume,
+    F: BlockFacts<K>,
+    B: BlockBehaviour<K>,
+    O: BodyView,
+{
+    let Some(hit) = picks.hits.get(index) else {
+        return;
+    };
+    let mark = cx.out.mark();
+    random_pick(cx, hit.at, &mut hit.random.clone(), picks.table);
+    if cx
+        .task
+        .as_mut()
+        .is_some_and(|task| mem::take(&mut task.overflowed))
+    {
+        undo(cx, mark);
+        reruns.push(index);
+    }
+}
+
+fn undo<K, V, F, B, O>(cx: &mut Cx<'_, K, V, F, B, O>, mark: OutputMark)
 where
     K: Kinds,
     V: SimulationVolume,
@@ -153,58 +181,43 @@ where
     B: BlockBehaviour<K>,
     O: BodyView,
 {
-    pub(crate) fn random_hit(
-        &mut self,
-        index: usize,
-        picks: RandomPicks<'_>,
-        reruns: &mut Vec<usize>,
-    ) {
-        let Some(hit) = picks.hits.get(index) else {
-            return;
-        };
-        let mark = self.out.mark();
-        self.random_pick(hit.at, &mut hit.random.clone(), picks.table);
-        if self
-            .task
-            .as_mut()
-            .is_some_and(|task| mem::take(&mut task.overflowed))
-        {
-            self.undo(mark);
-            reruns.push(index);
+    while cx.out.writes.len() > mark.writes
+        && let Some(write) = cx.out.writes.pop()
+    {
+        if cx.volume.set_block(write.pos, write.old).is_err() {
+            bump(&mut cx.out.report.refused_sets);
         }
     }
+    cx.out.truncate(mark);
+    cx.shard.chain.reset();
+}
 
-    fn undo(&mut self, mark: OutputMark) {
-        for write in self.out.writes.drain(mark.writes..).rev() {
-            if self.volume.set_block(write.pos, write.old).is_err() {
-                bump(&mut self.out.report.refused_sets);
-            }
-        }
-        self.out.truncate(mark);
-        self.shard.chain.reset();
+pub(crate) fn random_pick<K, V, F, B, O>(
+    cx: &mut Cx<'_, K, V, F, B, O>,
+    at: BlockPos,
+    random: &mut LegacyRandom,
+    table: &RandomTickTable,
+) where
+    K: Kinds,
+    V: SimulationVolume,
+    F: BlockFacts<K>,
+    B: BlockBehaviour<K>,
+    O: BodyView,
+{
+    let Ok(state) = cx.volume.block(at) else {
+        return;
+    };
+    let kinds = table.kinds(state);
+    if kinds.is_empty() || !cx.fits(at, state) {
+        return;
     }
-
-    pub(crate) fn random_pick(
-        &mut self,
-        at: BlockPos,
-        random: &mut LegacyRandom,
-        table: &RandomTickTable,
-    ) {
-        let Ok(state) = self.volume.block(at) else {
-            return;
-        };
-        let kinds = table.kinds(state);
-        if kinds.is_empty() || !self.fits(at, state) {
-            return;
-        }
-        let behaviour = self.behaviour;
-        if kinds.contains(RandomTicks::BLOCK) {
-            behaviour.random_tick(self, at, state, random);
-        }
-        if kinds.contains(RandomTicks::FLUID)
-            && let Some(fluid) = self.facts.fluid_of(state)
-        {
-            behaviour.fluid_random_tick(self, at, state, fluid, random);
-        }
+    let behaviour = cx.behaviour;
+    if kinds.contains(RandomTicks::BLOCK) {
+        behaviour.random_tick(cx, at, state, random);
+    }
+    if kinds.contains(RandomTicks::FLUID)
+        && let Some(fluid) = cx.facts.fluid_of(state)
+    {
+        behaviour.fluid_random_tick(cx, at, state, fluid, random);
     }
 }
