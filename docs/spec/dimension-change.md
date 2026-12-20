@@ -81,8 +81,9 @@ with `commands.ride.mount.failure.cant_ride_players`).
 
 ### DIM-CHG-003: Packets to the player, in order
 
-- **Behavior** (kind: wire): the mover receives these packets in one tick. Steps 1 and 3 to 18
-  arrive in this order. Step 2 comes after step 1. Its position against steps 3 to 18 is free.
+- **Behavior** (kind: wire): the mover receives these packets in one tick. Steps 1 to 18 arrive
+  in the order of the table, except step 2 and step 5. Step 2 comes after step 1. Step 5 follows
+  the conditions below. The position of these two steps against the other steps is free.
 
 | Step | Packet | Content |
 |------|--------|---------|
@@ -110,9 +111,18 @@ with `commands.ride.mount.failure.cant_ride_players`).
   tick. The number of these packets and their position against the other packets of the tick
   are unspecified (DIFF-WIRE-002). The last `change_difficulty` of the tick carries the values
   of the end of the tick.
-- Steps 8 to 14 are the level packets of DIM-CHG-010, for the new dimension.
+- Steps 8 to 14 are the level packets of DIM-CHG-010, for the new dimension. They keep the order
+  of DIM-CHG-010.
+- Step 5 has no fixed position in the table. Only these conditions apply to it
+  (`movement-checks.md`, MVC-PKT-013):
+  1. Step 5 comes after step 1. A `player_position` before `respawn` changes the old local
+     player, and the new local player does not get that position.
+  2. Step 5 comes before step 12. After step 12, the load of MVC-PKT-012 can end in the next
+     client tick. The first tick of the player then reads the position.
+  3. Against the other steps, and against the chunks and the entities of the new dimension, the
+     position of step 5 is free.
 - **Postconditions:**
-  - Between step 4 and step 5, the mover can receive `remove_entities` for the entities of the
+  - After step 4 and before step 6, the mover can receive `remove_entities` for the entities of the
     old dimension (DIM-CHG-007). It can also receive `waypoint` packets that untrack the
     waypoints of the old dimension.
   - Between step 6 and step 7, the mover can receive `waypoint` packets that track the waypoints
@@ -128,11 +138,12 @@ with `commands.ride.mount.failure.cant_ride_players`).
   - The server does not send `forget_level_chunk` for the chunks of the old dimension. The
     client drops them when it reads `respawn`.
   - The packets of these postconditions are of the kind unspecified for their count. A parity
-    test compares steps 1 and 3 to 18, and the position of each group against these steps. It
-    compares step 2 only by the conditions of DIFF-WIRE-002.
+    test compares steps 1, 3, 4 and 6 to 18 by the order of the table, and the
+    position of each group against these steps. It compares step 2 only by the conditions of
+    DIFF-WIRE-002, and step 5 only by the conditions above.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: wire. Confidence: high. Experiment
-DIM-CHG-E1, parts 1, 4 and 5: steps 1 to 18 arrive in this order in one tick, with one
+DIM-CHG-E1, parts 1, 4 and 5: steps 1 to 18 arrive in one tick, in this order in the experiment, with one
 `update_mob_effect` for the effect `speed`. The packet of step 2 is `03 00`, directly after
 step 1. Step 3 is the event 28 for the permission level 4. Step 13 is the rate 20.0 and not
 frozen, and step 14 is 0. Part 4 adds the three `game_event` packets of step 11 in the rain. The
@@ -140,7 +151,10 @@ groups of the postconditions arrive at the stated places, and no `forget_level_c
 Experiment DIM-CHG-E2: with no effect, step 17 is absent. Step 2 has no fixed position, because
 the client takes only the difficulty and the lock from it, and no other step reads these values.
 The `respawn` of step 1 sets the lock of the client to false, so the rule keeps step 2 after
-step 1 (DIFF-WIRE-002).
+step 1 (DIFF-WIRE-002). The free position of step 5 is `source_suggested`. When the client
+applies a packet of steps 2 to 4 and 6 to 11, it does not read the position of the local
+player. The client does not tick its player before the load ends (MVC-PKT-012). Experiment E33 of
+`movement-checks.md` tests the order of step 5 and step 12.
 
 ### DIM-CHG-004: The `respawn` packet
 

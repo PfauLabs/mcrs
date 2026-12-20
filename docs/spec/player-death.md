@@ -919,8 +919,14 @@ lists the packets that other players receive.
 | 10 | `container_set_content` | the inventory menu with the carried item, as PLD-RST-003 states it |
 | 11 | `sound` | `block.respawn_anchor.deplete` (PLD-NET-003), only in that case |
 
-The chunks and the entities of the respawn position (PLD-NET-004) go between step 2 and step 10 and
-after step 10. Their position against steps 3 to 10 is free. Experiment PLD-E9 shows the steps 0
+Step 2 has no fixed position in the table. Only these conditions apply to it
+(`movement-checks.md`, MVC-PKT-013). Step 2 comes after step 1 and before event 13 of step 8.
+Against the other packets of this rule, and against the chunks and the entities, its position is
+free. When the client applies a packet of steps 3 to 11 before event 13, it does not use the
+position of the local player.
+
+The chunks and the entities of the respawn position (PLD-NET-004) go after step 1, before and
+after step 10. Their position against steps 2 to 10 is free. Experiment PLD-E9 shows the steps 0
 to 10, without step 6. Step 11 is `source_suggested`. The server sends `set_health` and a second
 `set_experience` in the next tick. This is the rule of DIM-CHG-003: the respawn
 marks the sent values as unknown (DMG-NET-005). The server does not send `set_held_slot` in
