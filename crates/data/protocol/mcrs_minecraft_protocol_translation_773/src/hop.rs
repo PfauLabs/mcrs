@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_rules::{HookRow, Hooks, Hop};
 
 use crate::saved::HOVERS;
 use crate::state::State;
-use crate::{chunk, clientbound, configuration, entity, screen, stack};
+use crate::{chunk, clientbound, configuration, entity, stack};
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_9,
@@ -57,12 +57,12 @@ const DOWN: &[HookRow<State>] = &[
         configuration::finish_configuration,
     ),
     HookRow::play(source::UPDATE_TAGS, configuration::play_update_tags),
-    HookRow::play(source::OPEN_SCREEN, screen::open_screen),
-    HookRow::play(source::MOUNT_SCREEN_OPEN, screen::mount_screen_open),
-    HookRow::play(source::CONTAINER_CLOSE, screen::container),
-    HookRow::play(source::CONTAINER_SET_CONTENT, screen::container),
-    HookRow::play(source::CONTAINER_SET_DATA, screen::container),
-    HookRow::play(source::CONTAINER_SET_SLOT, screen::container),
+    HookRow::play(source::OPEN_SCREEN, entity::open_screen),
+    HookRow::play(source::MOUNT_SCREEN_OPEN, entity::mount_screen_open),
+    HookRow::play(source::CONTAINER_CLOSE, entity::container),
+    HookRow::play(source::CONTAINER_SET_CONTENT, entity::container),
+    HookRow::play(source::CONTAINER_SET_DATA, entity::container),
+    HookRow::play(source::CONTAINER_SET_SLOT, entity::container),
     HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk),
     HookRow::play(source::BLOCK_ENTITY_DATA, chunk::block_entity_data),
     HookRow::play(source::ADD_ENTITY, entity::add_entity_packet),
