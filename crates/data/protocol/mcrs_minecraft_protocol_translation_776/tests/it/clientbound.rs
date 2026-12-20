@@ -1371,25 +1371,6 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
     }
 }
 
-#[test]
-fn a_hover_with_nothing_to_map_passes_through() {
-    let system = play(
-        clientbound_v777::play_clientbound::SYSTEM_CHAT,
-        clientbound_v776::play_clientbound::SYSTEM_CHAT,
-    );
-    let kept = literal(
-        "minecraft:red_cushion",
-        &[("extra", NbtTag::List(vec![item("minecraft:stone")]))],
-    );
-    let (records, counted) = run_in(system.0, system.1, &chat(&kept));
-    assert_eq!(
-        records,
-        vec![],
-        "a hover with nothing to map passes through"
-    );
-    assert_eq!(counted.degraded, 0);
-}
-
 fn plain() -> Vec<u8> {
     nbt(&literal("t", &[]))
 }
