@@ -3,6 +3,7 @@ use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, InitialHealth, spawn_health};
 use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_player::PlayerSignal;
 use mcrs_minecraft_engine_player_death::PlayerDeathPlugin;
 use mcrs_minecraft_engine_player_flow::{PlayerPersistencePlugin, load_player, write_player};
@@ -29,8 +30,12 @@ fn a_joining_player_takes_the_saved_health_and_a_save_writes_the_change() {
     write_player_dat(&dir, id, &dat).unwrap();
 
     let mut app = App::new();
-    app.add_plugins((PlayerPersistencePlugin, PlayerDeathPlugin))
-        .insert_resource(WorldSave(dir.clone()));
+    app.add_plugins((
+        PlayerPersistencePlugin,
+        PlayerDeathPlugin,
+        MobAttributesPlugin,
+    ))
+    .insert_resource(WorldSave(dir.clone()));
     let profile = GameProfile {
         id,
         username: "hurt".to_owned(),
