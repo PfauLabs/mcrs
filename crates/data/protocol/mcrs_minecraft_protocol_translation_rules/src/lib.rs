@@ -37,6 +37,7 @@ pub use entity::entity_type;
 pub use entity::entity_value;
 pub use entity::serializer_774;
 pub use hashed::MAX_HASHED_ENTRIES;
+pub use hashed::container_click;
 pub use hashed::entry_count;
 pub use hashed::hashed_extent;
 pub use hashed::map_claim_with;

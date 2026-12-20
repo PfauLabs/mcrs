@@ -23,4 +23,3 @@ pub use hop::profile;
 pub use hop::session_down;
 pub use hop::session_scope;
 pub use hop::up;
-pub use serverbound::container_click;

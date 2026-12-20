@@ -1,9 +1,9 @@
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_translation_775::container_click;
 use mcrs_minecraft_protocol_translation_core::ids::{v772, v773};
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, MALFORMED, Phase, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::container_click;
 
 use crate::configuration::{ACCEPT, DECLINE};
 use crate::registry_ids::v773::debug_subscription::DEDICATED_SERVER_TICK_TIME;

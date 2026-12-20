@@ -3,11 +3,14 @@ use mcrs_minecraft_protocol::VarInt;
 
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::Remaps;
+use mcrs_minecraft_protocol_translation_core::{Edits, Records};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, Malformed, TranslateError};
 
 const ABSENT: u8 = 0;
 const PRESENT: u8 = 1;
 const HASH_LEN: usize = 4;
+const CLICK_SLOT_LEN: usize = 3;
+const SLOT_LEN: usize = 2;
 
 pub const MAX_HASHED_ENTRIES: i32 = 256;
 
@@ -71,4 +74,34 @@ fn map_component(
         e.replace(&id, &VarInt(target))?;
     }
     Ok(())
+}
+
+pub fn container_click(
+    remaps: &Remaps,
+    edits: &mut Edits,
+    target: i32,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    let component = |id| remaps.data_component_type.wire(id);
+    out.edit(edits, target, body, |e| {
+        e.read::<VarInt>()?;
+        e.read::<VarInt>()?;
+        e.bytes(CLICK_SLOT_LEN)?;
+        e.read::<VarInt>()?;
+        let changed = e.read::<VarInt>()?.value().0;
+        if changed < 0 {
+            return Err(MALFORMED);
+        }
+        for _ in 0..changed {
+            e.bytes(SLOT_LEN)?;
+            map_claim_with(e, remaps, component)?;
+        }
+        map_claim_with(e, remaps, component)?;
+        if e.rest().is_empty() {
+            Ok(())
+        } else {
+            Err(MALFORMED)
+        }
+    })
 }

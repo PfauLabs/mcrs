@@ -1,8 +1,8 @@
-use mcrs_minecraft_protocol_translation_775::container_click;
 use mcrs_minecraft_protocol_translation_core::ids::{v773, v774};
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::container_click;
 
 pub(crate) fn up(
     hop: &HopContext,

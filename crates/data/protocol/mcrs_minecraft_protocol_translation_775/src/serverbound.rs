@@ -3,14 +3,12 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
 use mcrs_minecraft_protocol_translation_core::{
-    Edits, Frame, HopContext, Malformed, Phase, Records, Remaps, SessionState, TranslateError,
+    Edits, Frame, HopContext, Malformed, Phase, Records, SessionState, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::map_claim_with;
+use mcrs_minecraft_protocol_translation_rules::container_click;
 
 const SUBSCRIPTIONS: usize = 16;
 const MAX_KNOWN_PACKS: usize = 64;
-const CLICK_SLOT_LEN: usize = 3;
-const SLOT_LEN: usize = 2;
 
 fn malformed() -> TranslateError {
     TranslateError::Malformed(Malformed::Body)
@@ -71,36 +69,6 @@ fn spectate(
         None => session.count_drop(),
     }
     Ok(true)
-}
-
-pub fn container_click(
-    remaps: &Remaps,
-    edits: &mut Edits,
-    target: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    let component = |id| remaps.data_component_type.wire(id);
-    out.edit(edits, target, body, |e| {
-        e.read::<VarInt>()?;
-        e.read::<VarInt>()?;
-        e.bytes(CLICK_SLOT_LEN)?;
-        e.read::<VarInt>()?;
-        let changed = e.read::<VarInt>()?.value().0;
-        if changed < 0 {
-            return Err(malformed());
-        }
-        for _ in 0..changed {
-            e.bytes(SLOT_LEN)?;
-            map_claim_with(e, remaps, component)?;
-        }
-        map_claim_with(e, remaps, component)?;
-        if e.rest().is_empty() {
-            Ok(())
-        } else {
-            Err(malformed())
-        }
-    })
 }
 
 fn no_known_packs(

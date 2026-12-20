@@ -2,11 +2,11 @@ use glam::DVec3;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::LpVec3;
-use mcrs_minecraft_protocol_translation_775::container_click;
 use mcrs_minecraft_protocol_translation_core::ids::{v774, v775};
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, InteractAt, MALFORMED, Phase, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::container_click;
 
 const INTERACT: i32 = 0;
 const ATTACK: i32 = 1;
