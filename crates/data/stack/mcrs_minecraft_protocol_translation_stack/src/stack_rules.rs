@@ -28,6 +28,26 @@ pub type SlotDisplayWalk =
 
 pub type TextWalk = for<'a> fn(&mut Editor<'a, '_>, &Part<'a, ()>) -> Result<u64, TranslateError>;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ItemPacketIds {
+    pub set_cursor_item: i32,
+    pub set_player_inventory: i32,
+    pub set_equipment: i32,
+    pub container_set_content: i32,
+    pub container_set_slot: i32,
+    pub merchant_offers: i32,
+    pub update_recipes: i32,
+    pub recipe_book_add: i32,
+    pub place_ghost_recipe: i32,
+    pub update_advancements: i32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ItemPackets {
+    pub source: ItemPacketIds,
+    pub target: ItemPacketIds,
+}
+
 pub struct StackRules {
     pub stack: StackWalk,
     pub template: StackWalk,
@@ -37,4 +57,5 @@ pub struct StackRules {
     pub tags: TagForm,
     pub advancement: AdvancementPosition,
     pub text: TextWalk,
+    pub items: ItemPackets,
 }

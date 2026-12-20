@@ -10,7 +10,6 @@ mod configuration;
 mod data;
 mod entity;
 mod hop;
-mod items;
 mod login;
 mod particle;
 mod serverbound;

@@ -33,6 +33,9 @@ use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
+use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
+use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as source;
+use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
 use mcrs_minecraft_protocol_translation_stack::AdvancementPosition;
 use mcrs_minecraft_protocol_translation_stack::DefaultPatch;
 use mcrs_minecraft_protocol_translation_stack::StackForm;
@@ -43,6 +46,7 @@ use mcrs_minecraft_protocol_translation_stack::TagForm;
 use mcrs_minecraft_protocol_translation_stack::slot_display;
 use mcrs_minecraft_protocol_translation_stack::splice_required;
 use mcrs_minecraft_protocol_translation_stack::splice_stack;
+use mcrs_minecraft_protocol_translation_stack::{ItemPacketIds, ItemPackets, item_packet};
 
 pub(crate) const STACK_COMPONENTS_LEVEL: u32 = 2;
 pub(crate) const POTION_COMPOUND_TAG: u8 = 10;
@@ -289,7 +293,45 @@ pub(crate) static RULES_776: StackRules = StackRules {
     tags: TagForm::HolderSet,
     advancement: AdvancementPosition::AfterRequirements,
     text: |e, field| body::HOVERS.text(e, field),
+    items: ItemPackets {
+        source: ItemPacketIds {
+            set_cursor_item: source::SET_CURSOR_ITEM,
+            set_player_inventory: source::SET_PLAYER_INVENTORY,
+            set_equipment: source::SET_EQUIPMENT,
+            container_set_content: source::CONTAINER_SET_CONTENT,
+            container_set_slot: source::CONTAINER_SET_SLOT,
+            merchant_offers: source::MERCHANT_OFFERS,
+            update_recipes: source::UPDATE_RECIPES,
+            recipe_book_add: source::RECIPE_BOOK_ADD,
+            place_ghost_recipe: source::PLACE_GHOST_RECIPE,
+            update_advancements: source::UPDATE_ADVANCEMENTS,
+        },
+        target: ItemPacketIds {
+            set_cursor_item: target::SET_CURSOR_ITEM,
+            set_player_inventory: target::SET_PLAYER_INVENTORY,
+            set_equipment: target::SET_EQUIPMENT,
+            container_set_content: target::CONTAINER_SET_CONTENT,
+            container_set_slot: target::CONTAINER_SET_SLOT,
+            merchant_offers: target::MERCHANT_OFFERS,
+            update_recipes: target::UPDATE_RECIPES,
+            recipe_book_add: target::RECIPE_BOOK_ADD,
+            place_ghost_recipe: target::PLACE_GHOST_RECIPE,
+            update_advancements: target::UPDATE_ADVANCEMENTS,
+        },
+    },
 };
+
+pub(crate) fn item_packets(
+    hop: &HopContext,
+    session: &mut SessionState,
+    id: i32,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<bool, TranslateError> {
+    let mut stacks = Stacks::new(&hop.down, &[], &mut session.counters.degraded);
+    let (edits, scratch) = (&mut session.edits, &mut session.scratch);
+    item_packet(&RULES_776, &mut stacks, edits, scratch, id, body, out)
+}
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     let mut probe = editor.rest();

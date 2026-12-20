@@ -15,9 +15,9 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 
 use crate::entity::{self, Spawn, velocity};
-use crate::items;
 use crate::registry_ids::v772::entity_type::PLAYER;
 use crate::registry_ids::v773::entity_type::MANNEQUIN;
+use crate::stack;
 
 pub(crate) const TEAM: &str = "mcrs.npc";
 
@@ -535,7 +535,7 @@ fn entity_down(
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let Frame { id, body } = frame;
-    if items::down(hop, state, id, body, out)? {
+    if stack::item_packets(hop, state, id, body, out)? {
         return Ok(());
     }
     if drop_unmapped(state, hop.plans.down(Phase::Game), id) == Translated::Unchanged {

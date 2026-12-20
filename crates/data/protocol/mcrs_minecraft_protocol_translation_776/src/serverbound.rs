@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_
 
 use crate::data::registry_ids::{v776 as older, v777 as newer};
 use crate::stack;
-use mcrs_minecraft_protocol_translation_stack::Stacks;
+use mcrs_minecraft_protocol_translation_stack::{Stacks, creative_slot};
 
 const ABSENT: u8 = 0;
 const PRESENT: u8 = 1;
@@ -79,7 +79,7 @@ pub(crate) fn up(
         }
         v776::play_serverbound::SET_CREATIVE_MODE_SLOT => {
             let mut stacks = Stacks::new(&hop.up, &[], &mut session.counters.pruned);
-            creative_slot(&mut stacks, &mut session.edits, body, out)
+            set_creative_mode_slot(&mut stacks, &mut session.edits, body, out)
         }
         _ => Ok(false),
     }
@@ -180,7 +180,7 @@ fn sign_update(
     })
 }
 
-fn creative_slot(
+fn set_creative_mode_slot(
     stacks: &mut Stacks<'_>,
     edits: &mut Edits,
     body: &[u8],
@@ -199,20 +199,8 @@ fn creative_slot(
             Err(malformed())
         };
     }
-    out.edit(
-        edits,
-        v777::play_serverbound::SET_CREATIVE_MODE_SLOT,
-        body,
-        |e| {
-            e.bytes(SLOT_LEN)?;
-            stack::up(stacks, e)?;
-            if e.rest().is_empty() {
-                Ok(())
-            } else {
-                Err(malformed())
-            }
-        },
-    )?;
+    let target = v777::play_serverbound::SET_CREATIVE_MODE_SLOT;
+    creative_slot(stacks, edits, target, body, out, stack::up)?;
     Ok(true)
 }
 

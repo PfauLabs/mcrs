@@ -4,7 +4,9 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol::wire::MAX_NESTING;
 use mcrs_minecraft_protocol_translation_core::Editor;
+use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
+use mcrs_minecraft_protocol_translation_core::Records;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 
@@ -16,6 +18,123 @@ const ADVANCEMENT_BACKGROUND: i32 = 1;
 const ADVANCEMENT_POSITION: usize = 8;
 const MERCHANT_OFFER_TAIL: usize = 25;
 const MORE_EQUIPMENT: u8 = 0x80;
+const SLOT_LEN: usize = 2;
+
+type ItemWalk = fn(&StackRules, &mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>;
+
+pub fn item_packet(
+    rules: &StackRules,
+    stacks: &mut Stacks<'_>,
+    edits: &mut Edits,
+    scratch: &mut Vec<u8>,
+    id: i32,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<bool, TranslateError> {
+    let (source, target) = (&rules.items.source, &rules.items.target);
+    if id == source.merchant_offers {
+        out.edit(edits, target.merchant_offers, body, |e| {
+            merchant_offers(rules, stacks, e, scratch)
+        })?;
+        return Ok(true);
+    }
+    let walks: [(i32, i32, ItemWalk); 9] = [
+        (source.set_cursor_item, target.set_cursor_item, cursor_item),
+        (
+            source.set_player_inventory,
+            target.set_player_inventory,
+            player_inventory,
+        ),
+        (source.set_equipment, target.set_equipment, equipment),
+        (
+            source.container_set_content,
+            target.container_set_content,
+            container_content,
+        ),
+        (
+            source.container_set_slot,
+            target.container_set_slot,
+            container_slot,
+        ),
+        (source.update_recipes, target.update_recipes, recipes),
+        (
+            source.recipe_book_add,
+            target.recipe_book_add,
+            recipe_book_add,
+        ),
+        (
+            source.place_ghost_recipe,
+            target.place_ghost_recipe,
+            ghost_recipe,
+        ),
+        (
+            source.update_advancements,
+            target.update_advancements,
+            advancements,
+        ),
+    ];
+    let Some((_, packet, walk)) = walks.into_iter().find(|(from, ..)| *from == id) else {
+        return Ok(false);
+    };
+    out.edit(edits, packet, body, |e| walk(rules, stacks, e))?;
+    Ok(true)
+}
+
+pub fn creative_slot(
+    stacks: &mut Stacks<'_>,
+    edits: &mut Edits,
+    target: i32,
+    body: &[u8],
+    out: &mut Records<'_>,
+    up: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
+) -> Result<(), TranslateError> {
+    out.edit(edits, target, body, |e| {
+        e.bytes(SLOT_LEN)?;
+        up(stacks, e)?;
+        if e.rest().is_empty() {
+            Ok(())
+        } else {
+            Err(MALFORMED)
+        }
+    })
+}
+
+fn cursor_item(
+    rules: &StackRules,
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    (rules.stack)(stacks, e)
+}
+
+fn player_inventory(
+    rules: &StackRules,
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    e.read::<VarInt>()?;
+    (rules.stack)(stacks, e)
+}
+
+fn container_slot(
+    rules: &StackRules,
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    e.read::<VarInt>()?;
+    e.read::<VarInt>()?;
+    e.bytes(SLOT_LEN)?;
+    (rules.stack)(stacks, e)
+}
+
+fn ghost_recipe(
+    rules: &StackRules,
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    e.read::<VarInt>()?;
+    recipe_display(rules, stacks, e)
+}
 
 pub fn advancements(
     rules: &StackRules,

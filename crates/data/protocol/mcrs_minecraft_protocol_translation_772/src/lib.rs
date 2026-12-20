@@ -10,7 +10,6 @@ mod data;
 mod enchantment;
 mod entity;
 mod hop;
-mod items;
 mod npc;
 mod particle;
 mod profile;

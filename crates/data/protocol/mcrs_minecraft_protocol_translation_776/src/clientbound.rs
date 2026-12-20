@@ -14,12 +14,8 @@ use mcrs_minecraft_protocol_translation_rules::{TextPacket, map_section_updates,
 use crate::body::HOVERS;
 use crate::chunk::bit_set;
 use crate::data::registry_ids::v777 as newer;
-use crate::stack::RULES_776;
 use crate::{commands, entity, particle, stack};
-use mcrs_minecraft_protocol_translation_stack::{
-    Stacks, advancements, container_content, equipment, merchant_offers, recipe_book_add,
-    recipe_display, recipes,
-};
+use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 const NO_GAME_MODE: u8 = 0xFF;
 const BLOCK_EVENT_HEAD: usize = 10;
@@ -129,7 +125,6 @@ pub(crate) fn down(
             .map(|()| true)
         }
         source::PLAYER_CHAT => player_chat(session, body, out),
-        source::UPDATE_ADVANCEMENTS => update_advancements(down, session, body, out),
         source::COMMANDS => commands::down(hop, session, body, out),
         source::DEBUG_BLOCK_VALUE
         | source::DEBUG_CHUNK_VALUE
@@ -191,50 +186,11 @@ fn items(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
-    let down = &hop.down;
-    let mut stacks = Stacks::new(down, &[], &mut session.counters.degraded);
-    let stacks = &mut stacks;
-    let edits = &mut session.edits;
-    let written = match id {
-        source::SET_CURSOR_ITEM => out.edit(edits, target::SET_CURSOR_ITEM, body, |e| {
-            stack::down(stacks, e)
-        }),
-        source::SET_PLAYER_INVENTORY => out.edit(edits, target::SET_PLAYER_INVENTORY, body, |e| {
-            e.read::<VarInt>()?;
-            stack::down(stacks, e)
-        }),
-        source::SET_EQUIPMENT => out.edit(edits, target::SET_EQUIPMENT, body, |e| {
-            equipment(&RULES_776, stacks, e)
-        }),
-        source::CONTAINER_SET_CONTENT => {
-            out.edit(edits, target::CONTAINER_SET_CONTENT, body, |e| {
-                container_content(&RULES_776, stacks, e)
-            })
-        }
-        source::CONTAINER_SET_SLOT => out.edit(edits, target::CONTAINER_SET_SLOT, body, |e| {
-            e.read::<VarInt>()?;
-            e.read::<VarInt>()?;
-            e.bytes(2)?;
-            stack::down(stacks, e)
-        }),
-        source::MERCHANT_OFFERS => out.edit(edits, target::MERCHANT_OFFERS, body, |e| {
-            merchant_offers(&RULES_776, stacks, e, &mut session.scratch)
-        }),
-        source::UPDATE_RECIPES => out.edit(edits, target::UPDATE_RECIPES, body, |e| {
-            recipes(&RULES_776, stacks, e)
-        }),
-        source::RECIPE_BOOK_ADD => out.edit(edits, target::RECIPE_BOOK_ADD, body, |e| {
-            recipe_book_add(&RULES_776, stacks, e)
-        }),
-        source::PLACE_GHOST_RECIPE => out.edit(edits, target::PLACE_GHOST_RECIPE, body, |e| {
-            e.read::<VarInt>()?;
-            recipe_display(&RULES_776, stacks, e)
-        }),
-        source::AWARD_STATS => return award_stats(hop, session, body, out),
-        source::MAP_ITEM_DATA => return map_item_data(hop, session, body, out),
-        _ => return Ok(false),
-    };
-    written.map(|()| true)
+    match id {
+        source::AWARD_STATS => award_stats(hop, session, body, out),
+        source::MAP_ITEM_DATA => map_item_data(hop, session, body, out),
+        _ => stack::item_packets(hop, session, id, body, out),
+    }
 }
 
 fn login_head(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
@@ -409,19 +365,6 @@ fn player_chat(
     })?;
     session.count_degraded(degraded);
     Ok(true)
-}
-
-fn update_advancements(
-    down: &Remaps,
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    let mut stacks = Stacks::new(down, &[], &mut session.counters.degraded);
-    out.edit(&mut session.edits, target::UPDATE_ADVANCEMENTS, body, |e| {
-        advancements(&RULES_776, &mut stacks, e)
-    })
-    .map(|()| true)
 }
 
 fn award_stats(

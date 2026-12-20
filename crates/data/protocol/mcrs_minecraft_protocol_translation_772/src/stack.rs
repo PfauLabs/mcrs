@@ -10,11 +10,19 @@ use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire_below, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
+use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
+use mcrs_minecraft_protocol_translation_core::ids::v772::play_serverbound as older_serverbound;
+use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as source;
+use mcrs_minecraft_protocol_translation_core::ids::v773::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::{Editor, Malformed, Part, TranslateError};
+use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
 use mcrs_minecraft_protocol_translation_stack::slot_display_774;
 use mcrs_minecraft_protocol_translation_stack::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
+};
+use mcrs_minecraft_protocol_translation_stack::{
+    ItemPacketIds, ItemPackets, creative_slot, item_packet,
 };
 
 use crate::body;
@@ -39,7 +47,66 @@ pub static RULES_772: StackRules = StackRules {
     tags: TagForm::Name,
     advancement: AdvancementPosition::InDisplay,
     text: |e, field| HOVERS.text(e, field),
+    items: ItemPackets {
+        source: ItemPacketIds {
+            set_cursor_item: source::SET_CURSOR_ITEM,
+            set_player_inventory: source::SET_PLAYER_INVENTORY,
+            set_equipment: source::SET_EQUIPMENT,
+            container_set_content: source::CONTAINER_SET_CONTENT,
+            container_set_slot: source::CONTAINER_SET_SLOT,
+            merchant_offers: source::MERCHANT_OFFERS,
+            update_recipes: source::UPDATE_RECIPES,
+            recipe_book_add: source::RECIPE_BOOK_ADD,
+            place_ghost_recipe: source::PLACE_GHOST_RECIPE,
+            update_advancements: source::UPDATE_ADVANCEMENTS,
+        },
+        target: ItemPacketIds {
+            set_cursor_item: target::SET_CURSOR_ITEM,
+            set_player_inventory: target::SET_PLAYER_INVENTORY,
+            set_equipment: target::SET_EQUIPMENT,
+            container_set_content: target::CONTAINER_SET_CONTENT,
+            container_set_slot: target::CONTAINER_SET_SLOT,
+            merchant_offers: target::MERCHANT_OFFERS,
+            update_recipes: target::UPDATE_RECIPES,
+            recipe_book_add: target::RECIPE_BOOK_ADD,
+            place_ghost_recipe: target::PLACE_GHOST_RECIPE,
+            update_advancements: target::UPDATE_ADVANCEMENTS,
+        },
+    },
 };
+
+pub(crate) fn item_packets(
+    hop: &HopContext,
+    session: &mut SessionState,
+    id: i32,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<bool, TranslateError> {
+    let mut stacks = Stacks::new(
+        &hop.down,
+        &session.writer_facts.get().holder_ids,
+        &mut session.counters.degraded,
+    );
+    let (edits, scratch) = (&mut session.edits, &mut session.scratch);
+    item_packet(&RULES_772, &mut stacks, edits, scratch, id, body, out)
+}
+
+pub(crate) fn creative_mode_slot(
+    hop: &HopContext,
+    session: &mut SessionState,
+    id: i32,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<bool, TranslateError> {
+    if id != older_serverbound::SET_CREATIVE_MODE_SLOT {
+        return Ok(false);
+    }
+    let mut stacks = Stacks::new(&hop.up, &[], &mut session.counters.pruned);
+    let edits = &mut session.edits;
+    let target = newer_serverbound::SET_CREATIVE_MODE_SLOT;
+    creative_slot(&mut stacks, edits, target, body, out, up)?;
+    Ok(true)
+}
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     let mut probe = editor.rest();

@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 
 use crate::data::HOP_COMPLETE;
-use crate::{chunk, clientbound, configuration, items, npc, serverbound};
+use crate::{chunk, clientbound, configuration, npc, serverbound, stack};
 
 const SESSION_PACKETS: [i32; 11] = [
     source::ADD_ENTITY,
@@ -52,7 +52,7 @@ pub fn down(
             chunk::down(hop, state, id, body, out)?
                 || clientbound::down(hop, state, id, body, out)?
                 || configuration::play_down(hop, state, id, body, out)?
-                || items::down(hop, state, id, body, out)?
+                || stack::item_packets(hop, state, id, body, out)?
         }
     };
     if written {
@@ -92,7 +92,7 @@ pub fn up(
 ) -> Result<Translated, TranslateError> {
     let Frame { id, body } = frame;
     if serverbound::up(hop, state, phase, frame, out)?
-        || (phase == Phase::Game && items::up(hop, state, id, body, out)?)
+        || (phase == Phase::Game && stack::creative_mode_slot(hop, state, id, body, out)?)
     {
         return Ok(Translated::Written);
     }
