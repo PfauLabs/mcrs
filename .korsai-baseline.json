@@ -768,11 +768,6 @@
     },
     {
       "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_simulation::tile_task::Cx::undo",
-      "fingerprint": "2bebdecee48b3fad"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
       "key": "mcrs_minecraft_simulation_queue::policy::collect_root",
       "fingerprint": "1ba12646b5c96169"
     },

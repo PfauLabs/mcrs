@@ -181,7 +181,8 @@ where
     B: BlockBehaviour<K>,
     O: BodyView,
 {
-    for write in cx.out.writes.drain(mark.writes..).rev() {
+    let writes = cx.out.writes.get(mark.writes..).unwrap_or_default();
+    for write in writes.iter().rev() {
         if cx.volume.set_block(write.pos, write.old).is_err() {
             bump(&mut cx.out.report.refused_sets);
         }
