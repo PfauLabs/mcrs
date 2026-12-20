@@ -49,7 +49,6 @@ use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_tick::BirthClock;
-use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_key::TileKey;
@@ -212,20 +211,10 @@ impl BlockPass for ServerPass<'_, '_, '_, '_, '_> {
                 || buffers.borrow_local_mut(),
                 |buffers, (stepped, key, age, &entity_type)| {
                     let StepBuffers { scratch, actions } = &mut **buffers;
-                    let Some(mut row) = motion_row(entity_type) else {
+                    let Some(row) = motion_row(entity_type) else {
                         return;
                     };
-                    if entity_type == EntityType::Item {
-                        row.lifetime = None;
-                    }
-                    let head_yaw_limit = EntityTypeData::of(entity_type)
-                        .and_then(EntityTypeData::mob)
-                        .map(|mob| mob.head_yaw_limit);
-                    let body = StepBody {
-                        key: *key,
-                        head_yaw_limit,
-                        row,
-                    };
+                    let body = StepBody { key: *key, row };
                     step(stepped, body, age, pass, scratch, actions);
                 },
             );
@@ -258,7 +247,6 @@ impl BlockPass for ViewerPass<'_, '_, '_, '_, '_> {
                     let mut steps = Age::new(age.get().saturating_sub(VIEWER_LAG));
                     let body = StepBody {
                         key: EntityUuid(client.uuid),
-                        head_yaw_limit: None,
                         row,
                     };
                     step(stepped, body, &mut steps, pass, scratch, actions);
@@ -348,14 +336,12 @@ impl<'a, W> PassInput<'a, W> {
 
 struct StepBody {
     key: EntityUuid,
-    head_yaw_limit: Option<f32>,
     row: MotionRow,
 }
 
 struct Stepping<'a> {
     entity: Entity,
     key: EntityUuid,
-    head_yaw_limit: Option<f32>,
     kind: &'a MotionRow,
     dying: Option<&'a Dying>,
     liveness: Liveness,
@@ -380,11 +366,7 @@ struct Lent<'a, 'w> {
 
 fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
     stepped: SteppedItem<'_, '_>,
-    StepBody {
-        key,
-        head_yaw_limit,
-        row,
-    }: StepBody,
+    StepBody { key, row }: StepBody,
     mut age: A,
     pass: &PassInput<'_, W>,
     scratch: &mut Scratch,
@@ -453,7 +435,6 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
     let at = Stepping {
         entity,
         key,
-        head_yaw_limit,
         kind: &row,
         dying,
         liveness,
@@ -706,7 +687,7 @@ fn simulate<W: CollisionWorld, A: DerefMut<Target = Age>>(
     };
     let kernel = tick_entity(view, pass.side, moving, at.wake, actions, scratch);
     actions.clear();
-    if let Some(head_yaw_limit) = at.head_yaw_limit {
+    if let Some(head_yaw_limit) = at.kind.head_yaw_limit {
         turn(at, lent, head_yaw_limit);
     }
     if let Some((own, crowd)) = crowd {

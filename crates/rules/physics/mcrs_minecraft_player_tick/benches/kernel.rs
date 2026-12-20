@@ -45,6 +45,7 @@ use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_physics_fixtures::ListedBodies;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestFixture;
+use mcrs_minecraft_physics_fixtures::item_row;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_tick::Keys;
 use mcrs_minecraft_player_tick::PlayerInput;
@@ -237,7 +238,7 @@ fn bench_entities(c: &mut Criterion) {
             )
         });
     });
-    let item_row = MotionRow::item();
+    let item_row = item_row();
     let item = BodyState {
         position: DVec3::new(32.5, 50.0, 32.5),
         velocity: DVec3::new(0.01, 0.2, -0.01),

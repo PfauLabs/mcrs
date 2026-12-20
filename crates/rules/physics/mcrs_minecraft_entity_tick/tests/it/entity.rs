@@ -33,6 +33,10 @@ use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::TestRng;
 use mcrs_minecraft_physics_fixtures::TestWorld;
+use mcrs_minecraft_physics_fixtures::experience_orb_row;
+use mcrs_minecraft_physics_fixtures::falling_block_row;
+use mcrs_minecraft_physics_fixtures::item_row;
+use mcrs_minecraft_physics_fixtures::primed_tnt_row;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -175,11 +179,11 @@ fn skip_003_rest_states_on_a_flat_block_top() {
     let walker = velocity_after(&mut fixture, &MotionRow::armor_stand(), true, 40);
     assert_eq!(walker[39].y, -0.0784000015258789);
     assert_eq!(walker[39].y, walker[38].y);
-    let tnt = velocity_after(&mut fixture, &MotionRow::primed_tnt(), false, 40);
+    let tnt = velocity_after(&mut fixture, &primed_tnt_row(), false, 40);
     assert_eq!(bits(tnt[39])[1], (-0.0_f64).to_bits());
-    let orb = velocity_after(&mut fixture, &MotionRow::experience_orb(), false, 40);
+    let orb = velocity_after(&mut fixture, &experience_orb_row(), false, 40);
     assert_eq!(bits(orb[39])[1], 0.0_f64.to_bits());
-    let item = velocity_after(&mut fixture, &MotionRow::item(), false, 41);
+    let item = velocity_after(&mut fixture, &item_row(), false, 41);
     let cycle: Vec<f64> = item[37..41].iter().map(|velocity| velocity.y).collect();
     assert_eq!(cycle, [-0.04, -0.04 - 0.04, -0.04 - 0.04 - 0.04, 0.0]);
 }
@@ -190,20 +194,14 @@ fn a_viewer_neither_frees_an_item_from_a_block_nor_lands_a_falling_block() {
         let mut fixture = TestFixture::new();
         floor(&mut fixture.world, fixture.blocks.stone);
         let mut item = entity(DVec3::new(0.5, 0.2, 0.5), DVec3::ZERO, false);
-        let outcome = tick_on(side, &mut fixture, &MotionRow::item(), &mut item, true);
+        let outcome = tick_on(side, &mut fixture, &item_row(), &mut item, true);
         assert_eq!(outcome.stuck_in_block, corrects, "{side:?}: item in stone");
         let mut block = entity(
             DVec3::new(0.5, 1.05, 0.5),
             DVec3::new(0.0, -0.1, 0.0),
             false,
         );
-        let outcome = tick_on(
-            side,
-            &mut fixture,
-            &MotionRow::falling_block(),
-            &mut block,
-            true,
-        );
+        let outcome = tick_on(side, &mut fixture, &falling_block_row(), &mut block, true);
         assert!(
             block.body.flags.on_ground,
             "{side:?}: the block reaches the floor"
@@ -236,7 +234,7 @@ fn dev_014_an_item_on_the_ground_stops_and_rests() {
             item.phase = phase;
             let mut stop = None;
             for tick_number in 1..=80 {
-                tick(&mut fixture, &MotionRow::item(), &mut item, false);
+                tick(&mut fixture, &item_row(), &mut item, false);
                 let [x, _, z] = item.body.velocity.to_array();
                 if x.abs() <= 1.0e-6 && z.abs() <= 1.0e-6 && stop.is_none() {
                     assert_eq!([x, z], [0.0, 0.0], "the step cuts the small speed to 0");
@@ -258,10 +256,7 @@ fn dev_014_only_an_item_on_the_ground_stops() {
     let mut fixture = TestFixture::new();
     floor(&mut fixture.world, fixture.blocks.stone);
     let small = DVec3::new(5.0e-7, 0.0, -5.0e-7);
-    for (row, height, on_ground) in [
-        (MotionRow::item(), 1.5, false),
-        (MotionRow::experience_orb(), 1.0, true),
-    ] {
+    for (row, height, on_ground) in [(item_row(), 1.5, false), (experience_orb_row(), 1.0, true)] {
         let mut state = entity(DVec3::new(0.5, height, 0.5), small, false);
         state.body.flags.on_ground = on_ground;
         tick(&mut fixture, &row, &mut state, true);
@@ -283,7 +278,7 @@ fn dev_014_only_an_item_on_the_ground_stops() {
 fn fall_004_a_resetting_block_keeps_the_fall_of_the_tick() {
     let blocks = TestBlocks::new();
     for (row, living, block) in [
-        (MotionRow::item(), false, blocks.sweet_berry_bush),
+        (item_row(), false, blocks.sweet_berry_bush),
         (MotionRow::armor_stand(), true, blocks.cobweb),
     ] {
         let (fall, drop) = fall_into(&row, living, block);
@@ -302,7 +297,7 @@ fn fall_004_the_feet_reset_the_fall_when_the_centre_stays_above_the_block() {
     let start = DVec3::new(0.5, 2.05, 0.5);
     let mut item = entity(start, DVec3::new(0.0, -0.06, 0.0), false);
     item.body.fall_distance = 5.0;
-    tick(&mut fixture, &MotionRow::item(), &mut item, true);
+    tick(&mut fixture, &item_row(), &mut item, true);
     let drop = start.y - item.body.position.y;
     assert!(
         item.body.position.y + 0.125 > 2.0,
@@ -343,11 +338,7 @@ fn fall_004_a_block_acts_inside_a_masked_section_without_an_inside_action() {
         tick_entity(
             View::new(&world, &NoBodies, &tables),
             SERVER,
-            item.moving(
-                &MotionRow::item(),
-                MotionAttributes::default(),
-                Liveness::Alive,
-            ),
+            item.moving(&item_row(), MotionAttributes::default(), Liveness::Alive),
             true,
             &mut Vec::new(),
             &mut Scratch::new(),
@@ -368,7 +359,7 @@ fn rch_008_a_thin_inside_shape_acts_only_on_a_centre_that_reaches_it() {
         fixture.world.set(tripwire, fixture.blocks.tripwire);
         let mut item = entity(DVec3::new(0.5, height, 0.5), DVec3::ZERO, false);
         item.no_gravity = true;
-        tick(&mut fixture, &MotionRow::item(), &mut item, true);
+        tick(&mut fixture, &item_row(), &mut item, true);
         assert_eq!(
             fixture.actions.contains(&BlockAction::Inside(tripwire)),
             acts,
@@ -384,10 +375,10 @@ fn ord_005_a_resting_item_applies_the_blocks_of_its_last_path() {
     let cobweb = BlockPos::new(0, 2, 0);
     fixture.world.set(cobweb, fixture.blocks.cobweb);
     let mut item = entity(DVec3::new(0.5, 2.1, 0.5), DVec3::new(0.0, -1.2, 0.0), false);
-    tick(&mut fixture, &MotionRow::item(), &mut item, true);
+    tick(&mut fixture, &item_row(), &mut item, true);
     assert!(item.body.flags.on_ground, "the item lands");
     let landed = item.body.position;
-    tick(&mut fixture, &MotionRow::item(), &mut item, true);
+    tick(&mut fixture, &item_row(), &mut item, true);
     assert_eq!(item.body.position, landed, "the item rests");
     assert!(fixture.actions.contains(&BlockAction::Inside(cobweb)));
 }
@@ -479,10 +470,10 @@ fn scene(fixture: &mut TestFixture, rng: &mut TestRng) -> (MotionRow, Subject) {
     let rows = [
         MotionRow::armor_stand(),
         MotionRow::zombie(),
-        MotionRow::item(),
-        MotionRow::primed_tnt(),
-        MotionRow::falling_block(),
-        MotionRow::experience_orb(),
+        item_row(),
+        primed_tnt_row(),
+        falling_block_row(),
+        experience_orb_row(),
     ];
     let row = rows[rng.below(rows.len())];
     let position = DVec3::new(
@@ -538,10 +529,10 @@ fn the_open_air_path_equals_the_general_path() {
     let general_view = View::new(&plain, &NoBodies, &fixture.tables);
     let mut rng = TestRng(7);
     let rows = [
-        MotionRow::item(),
-        MotionRow::primed_tnt(),
-        MotionRow::falling_block(),
-        MotionRow::experience_orb(),
+        item_row(),
+        primed_tnt_row(),
+        falling_block_row(),
+        experience_orb_row(),
     ];
     let mut entities = Vec::new();
     for _ in 0..CASES {

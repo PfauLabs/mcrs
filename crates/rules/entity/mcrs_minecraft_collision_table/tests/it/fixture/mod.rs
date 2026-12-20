@@ -14,6 +14,10 @@ use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::TravelState;
+use mcrs_minecraft_physics_fixtures::experience_orb_row;
+use mcrs_minecraft_physics_fixtures::falling_block_row;
+use mcrs_minecraft_physics_fixtures::item_row;
+use mcrs_minecraft_physics_fixtures::primed_tnt_row;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use serde::Deserialize;
@@ -141,10 +145,10 @@ pub fn state_of(text: &str) -> BlockStateId {
 fn row_of(kind: &str) -> Option<MotionRow> {
     Some(match kind {
         "armor_stand" => MotionRow::armor_stand(),
-        "item" => MotionRow::item(),
-        "falling_block" => MotionRow::falling_block(),
-        "tnt" => MotionRow::primed_tnt(),
-        "experience_orb" => MotionRow::experience_orb(),
+        "item" => item_row(),
+        "falling_block" => falling_block_row(),
+        "tnt" => primed_tnt_row(),
+        "experience_orb" => experience_orb_row(),
         "zombie" => MotionRow::zombie(),
         _ => return None,
     })

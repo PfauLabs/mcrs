@@ -118,11 +118,11 @@ fn a_block_placed_under_a_resting_item_wakes_it() {
 
 #[test]
 fn a_body_loaded_past_its_lifetime_expires_on_its_first_step_except_an_item_of_the_server() {
+    let lifetime = motion_row(EntityType::ExperienceOrb)
+        .and_then(|row| row.lifetime)
+        .expect("the orb row has a lifetime");
     for (entity_type, expires) in [(EntityType::ExperienceOrb, true), (EntityType::Item, false)] {
         let mut app = app(|blocks| blocks.stone);
-        let lifetime = motion_row(entity_type)
-            .and_then(|row| row.lifetime)
-            .expect("the row has a lifetime");
         let body = spawn_moving(app.world_mut(), entity_type, DVec3::new(0.5, 2.0, 0.5));
         app.world_mut()
             .entity_mut(body)

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_physics_fixtures"
-description = "The test world, the test blocks, the kernel fixture, the listed bodies and the state of a recorded player tick for the physics tests and benches"
+description = "The test world, the test blocks, the kernel fixture, the motion rows of the moving kinds, the listed bodies and the state of a recorded player tick for the physics tests and benches"
 version.workspace = true
 edition.workspace = true
 publish = false
@@ -22,6 +22,7 @@ mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
 mcrs_minecraft_player_motion_state.workspace = true
+mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_voxel.workspace = true
 rustc-hash.workspace = true
