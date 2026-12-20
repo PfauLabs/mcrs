@@ -8,7 +8,7 @@
 - Amends: RFD 62, Amendment 3, point 54: the content of `mcrs_minecraft_protocol_translation_rules`.
 - Amended by: Amendment 1 of this RFD (the wire facts of each protocol version move to
   `mcrs_minecraft_protocol_layout`). Amendment 2 of this RFD (the hooks that hop 777 needs in
-  step 4).
+  step 4, and the command tree and the scratch buffers of step 4b).
 
 This RFD moves the mechanisms that the translation hops share out of the hop crates into two
 engine crates. After the work, a hop crate holds only its rules, a thin dispatch and a table of
@@ -226,6 +226,8 @@ the integration tests of the same crate use. No item of a hop is `pub` for anoth
 4. Hop 777 moves onto the engine, and the uncovered allocations go away: a `Vec` for each required
    stack in the stack walk of 777, two `Vec` values for each chunk in the biome resample of 777,
    and the `Vec` of `award_stats` of 775.
+   - 4b. The command tree of 777 moves onto the shared walk (Amendment 2, point 7). The biome
+     cache of 777 and the entries of `award_stats_round_trip` use buffers of the session.
 5. The generator emits `registry_ids` once per version in the core.
 6. The modifier arithmetic moves, after the ruling of the specification.
 
@@ -337,8 +339,9 @@ After step 3, the facts about the wire of one version have no home.
    head size of the packet of level particles. In 777 and 778 the particle comes first, so these
    versions have no head size. The other constants of the shared walks stay in the walks: the
    position size of `add_entity`, the tail of a merchant offer, the advancement position and the
-   argument ids of the command walk. A later step moves each one when a version has a different
-   value.
+   argument ids of the command walk of 772 to 776. A later step moves each one when a version has
+   a different value. The argument ids of 778 are different, so `COMMAND_ARGUMENTS_778` in
+   `layout_778` gives the property form of each parser id of 778 (Amendment 2, point 7).
 8. **Rules stay in the hop.** A particle rule of a specification stays in the hop, in the module
    that holds the rule. Examples are the removed options in 772, the removed geyser options in
    775 and the poplar leaves in 776. Hops 773 and 774 have no particle rule, so their
@@ -394,7 +397,8 @@ This amendment records each point, and the hook or the parameter that keeps the 
 4. **Statistics.** `award_stats_merged` takes a scratch buffer of the caller and a hook that
    maps a custom statistic. Hops 774 and 775 keep the id. Hop 776 gives its remap of the custom
    statistics and its substitution of one statistic. Thus the walk of 776 goes, and no hop
-   allocates a `Vec` for this packet. `award_stats_round_trip` of 772 and 773 keeps its `Vec`.
+   allocates a `Vec` for this packet. `award_stats_round_trip` of 772 and 773 also writes its
+   entries into the scratch buffer of the session, in the order of the input, with no merge.
    Hop 777 keeps its own walk, because it edits the entries in place and keeps their order.
 5. **Unknown particle type.** The particle walk of 777 returns a malformed error for a particle
    id that has no particle type of 778. The walks of 772 to 776 do not check this. Hop 777 keeps
@@ -402,20 +406,29 @@ This amendment records each point, and the hook or the parameter that keeps the 
 6. **Error kind.** The engine reports a negative item id or a negative component id in a
    hashed stack, and a bad item id in a merchant cost, as a malformed body. The walks of 777
    reported a malformed stack. Only the text of the error changes. The frame fails in both cases.
-7. **The command tree stays in hop 777 (proposed, waits for a ruling).** The walk of the rules
-   crate reads the wire of 772 to 776: suggestions as a name, and the argument properties by fixed parser ids. The wire of 778
-   has a different form. A port needs a hook for suggestions, the parser table of 778, and the
-   checks of 777 for a node kind and for UTF-8. Without these, malformed input gives a
-   different result. A later step moves the walk when a second hop reads the wire of 778.
+7. **The command tree.** Hop 777 runs `command_nodes` of the rules crate, and its own walk goes.
+   The walk takes `NodeChecks`, a parser hook and a suggestions hook. Hops 772 to 776 give
+   `NodeChecks::Lenient` and `suggestion_name`, which reads a suggestion as a name. Hop 777 gives
+   `NodeChecks::Strict`. A strict walk reports a malformed body for a negative count, a node kind
+   3, a name that is not UTF-8, and bytes after the index of the root. It reads suggestions only
+   on an argument node, and it clears the flag bits that 777 does not define. The parser hook of
+   777 reads the properties through `argument_value` and `COMMAND_ARGUMENTS_778`. It writes the
+   canonical byte of a range flag, an entity flag and a bool, and the full name of a registry. The
+   suggestions hook of 777 reads the id of 778 and writes the name of 777. Two differences
+   remain, and only malformed input shows them:
+   - A var-int with more bytes than its value needs stays as it is. The walk of 777 wrote it again
+     in its short form.
+   - In one node, an id with no mapping now fails before malformed suggestions. The walk of 777
+     reported the malformed body. The frame fails in both cases.
 8. **Block entities (proposed, waits for a ruling).** Hop 777 has no walk of block entities,
    so it has nothing to move.
 
-### Open point
+### The biome cache
 
-The biome resample of 777 keeps a `FiddleCache` for each chunk. When the session knows the
-hashed seed, `FiddleCache::begin` resizes the buffers of the cache. Thus a chunk allocates in
-this case. A fix moves the cache into `SessionState` of the core crate. That change is outside
-step 4.
+The biome resample of 777 reads `fiddles`, a `FiddleCache` in `SessionState` of the core crate.
+`FiddleCache::begin` resizes the buffers of the cache only on the first chunk of the session.
+Thus a warm chunk with a hashed seed allocates nothing, and a warm packet of chunk biomes also
+allocates nothing.
 
 ## References
 
