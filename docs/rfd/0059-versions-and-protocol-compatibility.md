@@ -146,12 +146,15 @@ A native connection uses the variant `Native` of the transform. Its frames pass 
 
 | Crate | Layer | Content |
 |---|---|---|
-| `mcrs_minecraft_protocol` | 2 | `EndpointProfile`, a closed static table with one row for each admitted protocol (775, 776, 777 and the native one); the traits `FrameTransform` and `TransformSelector`; `Identity` |
+| `mcrs_minecraft_protocol` | 2 | `EndpointProfile`, a closed static table with one row for each admitted protocol (772, 773, 774, 775, 776, 777 and the native one); the traits `FrameTransform` and `TransformSelector`; `Identity` |
 | `mcrs_minecraft_network`, `mcrs_minecraft_network_server` | 3 | the reader task, the writer queue and the writer task, generic over the transform; the listener, generic over the selector (RFD 60) |
-| `mcrs_minecraft_protocol_translation_core` | 4 | schema identity, id remaps, plans, the record sink and its budget, the session state, the cursor of RFD 61, the error type |
+| `mcrs_minecraft_protocol_translation_core` | 4 | schema identity, id remaps, plans, the record sink and its budget, the session state, the editor of RFD 62, the error type |
 | `mcrs_minecraft_protocol_translation_777` | 4 | the hop 778 to 777 |
 | `mcrs_minecraft_protocol_translation_776` | 4 | the hop 777 to 776 |
 | `mcrs_minecraft_protocol_translation_775` | 4 | the hop 776 to 775 |
+| `mcrs_minecraft_protocol_translation_774` | 4 | the hop 775 to 774 |
+| `mcrs_minecraft_protocol_translation_773` | 4 | the hop 774 to 773 |
+| `mcrs_minecraft_protocol_translation_772` | 4 | the hop 773 to 772 |
 | `mcrs_minecraft_protocol_translation` | 4 | the enum `Hop` with one variant for each compiled hop, `Transform`, `Selector` and the chain that runs the hops in order |
 | `mcrs_minecraft_protocol_layout` | 4 | the byte layouts of the schemas 772 and 778 as constant tables, and a walker that checks a body against a layout |
 | `mcrs_minecraft_engine_connection`, `mcrs_minecraft_engine_server` | 5 | the server connection and the server plugin take a `Selector` |
@@ -196,8 +199,9 @@ written. It is off by default.
 - `assets/mcrs/protocol_translation/remap.bin` holds the generated id remaps.
 - `cargo run -p mcrs_minecraft_update` writes the reports and the remaps in its steps `translation`
   and `translation-remap`.
-- `docs/spec/translation-775.md`, `translation-776.md` and `translation-777.md` state the rules of
-  each built hop. `docs/spec/translation-claims.md` states the claims that all hops share.
+- `docs/spec/translation-772.md`, `translation-773.md`, `translation-774.md`,
+  `translation-775.md`, `translation-776.md` and `translation-777.md` state the rules of each built
+  hop. `docs/spec/translation-claims.md` states the claims that all hops share.
 
 ### Checks
 
