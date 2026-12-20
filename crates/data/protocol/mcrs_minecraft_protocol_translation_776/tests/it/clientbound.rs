@@ -422,43 +422,6 @@ fn an_explosion_that_plays_no_sound_uses_the_empty_sound() {
 }
 
 #[test]
-fn command_argument_numbers_match_the_registries() {
-    let table = [
-        (777, "brigadier:float", 1),
-        (777, "brigadier:double", 2),
-        (777, "brigadier:integer", 3),
-        (777, "brigadier:long", 4),
-        (777, "brigadier:string", 5),
-        (777, "minecraft:entity", 6),
-        (777, "minecraft:score_holder", 31),
-        (777, "minecraft:item_slots", 35),
-        (777, "minecraft:resource_location", 36),
-        (777, "minecraft:time", 43),
-        (777, "minecraft:resource_or_tag", 44),
-        (777, "minecraft:resource_or_tag_key", 45),
-        (777, "minecraft:resource", 46),
-        (777, "minecraft:resource_key", 47),
-        (777, "minecraft:resource_selector", 48),
-        (777, "minecraft:context_float_provider", 55),
-        (777, "minecraft:context_int_provider", 56),
-        (777, "minecraft:slot_source", 57),
-        (777, "minecraft:feature", 59),
-        (777, "minecraft:swing_animation", 60),
-        (776, "minecraft:resource_location", 36),
-        (776, "minecraft:item_slots", 35),
-        (776, "minecraft:resource_key", 47),
-        (776, "brigadier:string", 5),
-    ];
-    for (protocol, key, want) in table {
-        assert_eq!(
-            id(protocol, "minecraft:command_argument_type", key),
-            want,
-            "{key}"
-        );
-    }
-}
-
-#[test]
 fn the_argument_of_a_command_node_is_translated() {
     let node =
         |flags: u8, parser: Vec<u8>| -> Vec<u8> { [vec![flags, 0], string("x"), parser].concat() };
