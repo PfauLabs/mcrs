@@ -13,13 +13,13 @@ pub const FACT_RECORD: i32 = i32::MIN;
 const LENGTH: usize = 4;
 
 #[derive(Clone, Debug, Default)]
-pub struct Versioned<T> {
+pub struct Tracked<T> {
     value: T,
     version: u32,
     published: u32,
 }
 
-impl<T> Versioned<T> {
+impl<T> Tracked<T> {
     #[must_use]
     pub fn get(&self) -> &T {
         &self.value
@@ -72,7 +72,7 @@ pub struct ReaderFacts {
     pub registry_keys: Vec<RegistryKeys>,
 }
 
-impl Versioned<WriterFacts> {
+impl Tracked<WriterFacts> {
     pub fn publish(&mut self, records: &mut BytesMut) -> Result<(), TranslateError> {
         let Some(facts) = self.unpublished() else {
             return Ok(());
@@ -96,7 +96,7 @@ impl Versioned<WriterFacts> {
     }
 }
 
-impl Versioned<ReaderFacts> {
+impl Tracked<ReaderFacts> {
     pub fn take(&mut self) -> Option<Result<Bytes, TranslateError>> {
         let facts = self.unpublished()?;
         let mut out = BytesMut::new();

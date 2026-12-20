@@ -28,7 +28,7 @@ pub use facts::FACT_RECORD;
 pub use facts::HolderId;
 pub use facts::ReaderFacts;
 pub use facts::RegistryKeys;
-pub use facts::Versioned;
+pub use facts::Tracked;
 pub use facts::WriterFacts;
 pub use frame::Frame;
 pub use npc::Npc;

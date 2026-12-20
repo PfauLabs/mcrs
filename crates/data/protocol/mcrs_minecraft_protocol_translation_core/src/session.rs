@@ -17,7 +17,7 @@ use crate::data::ids::v778::{
     play_clientbound, play_serverbound,
 };
 use crate::editor::Edits;
-use crate::facts::{ReaderFacts, Versioned, WriterFacts};
+use crate::facts::{ReaderFacts, Tracked, WriterFacts};
 use crate::npc::{Npcs, PlayerRotation};
 use crate::plan::Plan;
 use crate::remap::Remaps;
@@ -339,12 +339,12 @@ pub struct SessionState {
     pub interact_at: Option<InteractAt>,
     pub player_rotation: PlayerRotation,
     pub npcs: Npcs,
-    pub reader_facts: Versioned<ReaderFacts>,
+    pub reader_facts: Tracked<ReaderFacts>,
     pub held: Vec<u8>,
     pub scratch: Vec<u8>,
     pub fiddles: FiddleCache,
     pub decorated_pot_patterns: Vec<Option<u16>>,
-    pub writer_facts: Versioned<WriterFacts>,
+    pub writer_facts: Tracked<WriterFacts>,
     pub synced_registries: HashMap<i32, HashSet<String>>,
     pub chain: [Vec<u8>; 2],
     pub edits: Edits,
@@ -393,12 +393,12 @@ impl SessionState {
             interact_at: None,
             player_rotation: PlayerRotation::default(),
             npcs: Npcs::default(),
-            reader_facts: Versioned::default(),
+            reader_facts: Tracked::default(),
             held: Vec::new(),
             scratch: Vec::new(),
             fiddles: FiddleCache::default(),
             decorated_pot_patterns: Vec::new(),
-            writer_facts: Versioned::default(),
+            writer_facts: Tracked::default(),
             synced_registries: HashMap::new(),
             chain: [Vec::new(), Vec::new()],
             edits: Edits::default(),
