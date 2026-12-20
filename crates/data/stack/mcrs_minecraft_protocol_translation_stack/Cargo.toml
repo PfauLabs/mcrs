@@ -18,7 +18,3 @@ mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_translation_core.workspace = true
 mcrs_minecraft_recipe_key.workspace = true
 
-[dev-dependencies]
-mcrs_minecraft_protocol_translation_776.workspace = true
-mcrs_test_alloc.workspace = true
-serde_json.workspace = true

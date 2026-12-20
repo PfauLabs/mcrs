@@ -10608,11 +10608,8 @@ dependencies = [
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_protocol",
- "mcrs_minecraft_protocol_translation_776",
  "mcrs_minecraft_protocol_translation_core",
  "mcrs_minecraft_recipe_key",
- "mcrs_test_alloc",
- "serde_json",
 ]
 
 [[package]]

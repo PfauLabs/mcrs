@@ -1,5 +1,6 @@
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol_translation_776::down;
+use mcrs_minecraft_protocol_translation_776::registry_ids::v777::data_component_type as component;
+use mcrs_minecraft_protocol_translation_776::{down, session_down};
 use mcrs_minecraft_protocol_translation_core::ids::v777;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, SessionState, Settings,
@@ -7,6 +8,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_test_alloc::allocations;
 
 use crate::chunk::{chunk_body, masks, no_arrays, pack, schema, single_biomes, var_int};
+use crate::driver::id;
 
 #[test]
 fn a_warm_chunk_translates_without_allocating() {
@@ -128,6 +130,105 @@ fn a_warm_chat_that_names_hover_event_in_its_content_passes_without_allocating()
     run(&mut buf);
     run(&mut buf);
     assert!(buf.is_empty());
+
+    let before = allocations();
+    run(&mut buf);
+    assert_eq!(allocations() - before, 0);
+}
+
+#[test]
+fn a_warm_container_slot_translates_without_allocating() {
+    let cushion = id(777, "minecraft:item", "minecraft:white_cushion");
+    let body = [
+        var_int(2),
+        var_int(7),
+        vec![0, 36],
+        var_int(1),
+        var_int(cushion),
+        var_int(2),
+        var_int(1),
+        var_int(i32::from(component::MAX_STACK_SIZE)),
+        var_int(8),
+        var_int(i32::from(component::REPAIR_COST)),
+        var_int(3),
+        var_int(i32::from(component::EQUIPPABLE)),
+    ]
+    .concat();
+    let hop = HopContext::new(schema(777), schema(776)).unwrap();
+    let mut state = SessionState::new(Settings::default(), schema(777), schema(776)).unwrap();
+    let mut buf = Vec::new();
+    let mut run = |buf: &mut Vec<u8>| {
+        buf.clear();
+        let translated = session_down(
+            &hop,
+            &mut state,
+            Phase::Game,
+            Frame {
+                id: v777::play_clientbound::CONTAINER_SET_SLOT,
+                body: &body,
+            },
+            &mut Records { buf },
+        )
+        .unwrap();
+        assert_eq!(translated, Translated::Written);
+    };
+    run(&mut buf);
+    run(&mut buf);
+    assert!(!buf.is_empty());
+
+    let before = allocations();
+    run(&mut buf);
+    assert_eq!(allocations() - before, 0);
+}
+
+#[test]
+fn a_warm_trade_list_with_a_required_component_translates_without_allocating() {
+    let cost = [
+        var_int(id(777, "minecraft:item", "minecraft:emerald")),
+        var_int(3),
+        var_int(1),
+        var_int(i32::from(component::CUSTOM_NAME)),
+        vec![8, 0, 4],
+        b"Coin".to_vec(),
+    ]
+    .concat();
+    let result = [
+        var_int(1),
+        var_int(id(777, "minecraft:item", "minecraft:diamond")),
+        var_int(0),
+        var_int(0),
+    ]
+    .concat();
+    let body = [
+        var_int(2),
+        var_int(1),
+        cost,
+        result,
+        vec![0],
+        vec![0; 25],
+        vec![1, 0, 0, 1, 0],
+    ]
+    .concat();
+    let hop = HopContext::new(schema(777), schema(776)).unwrap();
+    let mut state = SessionState::new(Settings::default(), schema(777), schema(776)).unwrap();
+    let mut buf = Vec::new();
+    let mut run = |buf: &mut Vec<u8>| {
+        buf.clear();
+        let translated = down(
+            &hop,
+            &mut state,
+            Phase::Game,
+            Frame {
+                id: v777::play_clientbound::MERCHANT_OFFERS,
+                body: &body,
+            },
+            &mut Records { buf },
+        )
+        .unwrap();
+        assert_eq!(translated, Translated::Written);
+    };
+    run(&mut buf);
+    run(&mut buf);
 
     let before = allocations();
     run(&mut buf);
