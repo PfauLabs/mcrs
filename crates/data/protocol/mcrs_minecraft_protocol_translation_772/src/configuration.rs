@@ -194,7 +194,7 @@ fn rules_dialog(text: String) -> NbtCompound {
     dialog.put_string(TYPE, CONFIRMATION.to_string());
     dialog.put_string(TITLE, RULES_TITLE.to_string());
     dialog.put(BODY, NbtTag::Compound(message));
-    dialog.put_bool(CAN_CLOSE_WITH_ESCAPE, false);
+    dialog.put_false(CAN_CLOSE_WITH_ESCAPE);
     dialog.put_component(YES, button(ACCEPT_LABEL, ACCEPT));
     dialog.put_component(NO, button(DECLINE_LABEL, DECLINE));
     dialog

@@ -129,7 +129,7 @@ pub(crate) fn down(climate: Option<&Climate>, body: &mut NbtTag) -> (u64, BiomeT
         Some(NbtTag::Compound(default)) => {
             let mut data = default.clone();
             if data.get(REPLACE_CURRENT_MUSIC).is_none() {
-                data.put_bool(REPLACE_CURRENT_MUSIC, false);
+                data.put_false(REPLACE_CURRENT_MUSIC);
             }
             let mut entry = NbtCompound::new();
             entry.put_component(DATA, data);
