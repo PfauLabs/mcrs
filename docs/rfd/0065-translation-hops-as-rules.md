@@ -6,6 +6,8 @@
 - Supersedes: RFD 59, determination "One crate for each hop", for the engine part. RFD 61,
   section "Options not chosen", the rule that a hop crate depends only on a newer hop crate.
 - Amends: RFD 62, Amendment 3, point 54: the content of `mcrs_minecraft_protocol_translation_rules`.
+- Amended by: Amendment 1 of this RFD (the wire facts of each protocol version move to
+  `mcrs_minecraft_protocol_layout`).
 
 This RFD moves the mechanisms that the translation hops share out of the hop crates into two
 engine crates. After the work, a hop crate holds only its rules, a thin dispatch and a table of
@@ -34,7 +36,8 @@ The maintainer decided these points on 2026-12-20:
    `mcrs_minecraft_item_shape`.
 4. A hop is its rules, a thin dispatch and a `static` hook table of `fn` pointers. It has no
    `dyn` and no trait.
-5. The packet layout constants stay in the hop code. The generator emits only what existing data
+5. The packet layout constants stay in the hop code. Amendment 1 narrows this point: a wire fact
+   that a shared walk reads lives in `mcrs_minecraft_protocol_layout`. The generator emits only what existing data
    gives.
 6. The generator emits `registry_ids` once for each version, in the core beside `core::ids`. It
    names the engine types, not the types of hop 776.
@@ -132,7 +135,8 @@ branch of the walks differs between the hops (section "What would reopen this", 
 **`mcrs_minecraft_protocol_translation_rules`** (layer 4, `#![no_std]` with `alloc`). It keeps
 the modules of RFD 62, Amendment 3, point 54, with the walks over text and hovers. Step 3 adds
 the walks over chunk sections, block entity data, entity data and particles, the command tree,
-`award_stats`, a sound holder and the claims of a container click.
+`award_stats`, a sound holder and the claims of a container click. A walk that reads a wire fact
+of one version takes the table of that version as an argument (Amendment 1).
 
 - **The NBT key walks stay in the hops.** The walks of 772 to 776 differ in each branch: the
   count of a degraded sound, the walk of a list, the hint of a preferred form and the retained
@@ -190,7 +194,7 @@ pub struct StackRules {
 - the adapter `Splice` of the item shape walker, with the special components of the hop;
 - the entry points of each stack walk of the hop (`down`, `template_down`, `up`, `required`),
   because each one names the shape tables and the default patch of the hop;
-- the packet layout constants (point 5);
+- the packet layout constants that only the hop reads (point 5 and Amendment 1);
 - `data.rs` with the generated tables of the hop.
 
 The items of a hop are `pub(crate)`, except the entry points of the top crate and the items that
@@ -217,6 +221,7 @@ the integration tests of the same crate use. No item of a hop is `pub` for anoth
    are deleted, with no re-export.
 3. The other walks move to the rules crate, and hops 772 to 776 run on the engine. The cross-hop
    dependencies end here.
+   - 3b. The wire facts of each version move to `mcrs_minecraft_protocol_layout` (Amendment 1).
 4. Hop 777 moves onto the engine, and the uncovered allocations go away: a `Vec` for each required
    stack in the stack walk of 777, two `Vec` values for each chunk in the biome resample of 777,
    and the `Vec` of `award_stats` of 775.
@@ -285,6 +290,84 @@ The agent wrote these objections. A review pass by a second agent has not run.
 - **The stack walks have no allocation test in the stack crate.** The cases run through hop 776,
   so a change to the stack crate needs a run of the tests of hop 776. The alternative is a test
   hook table in the stack crate that copies part of hop 776. It stands until a test hop exists.
+
+## Amendment 1
+
+The maintainer decided on 2026-12-20 that the wire facts of one protocol version get one home.
+The agent proposes the form of the tables, their names and their modules. Each point that says
+"proposed" waits for a ruling.
+
+### Problem
+
+After step 3, the facts about the wire of one version have no home.
+
+- Each hop holds the option forms of the particles of its source version in `particle.rs`. Thus
+  the table of hop 773 describes 774, and the table of hop 774 describes 775. The two tables
+  differ in a few lines.
+- The entity data walk of the rules crate holds the serializer table of 775. The table is also
+  correct for 776 and 777, by coincidence. Hop 777 holds a copy of the table of 778.
+- `serializer_774` is in the rules crate, which is not specific to a version.
+- The head size of the packet of level particles is in the rules crate.
+
+### Determination
+
+1. **Home.** The wire facts of a version live in `mcrs_minecraft_protocol_layout`, in the module
+   `layout_77N` of that version. A table set holds the facts that a shared walk reads: the
+   option form of each particle type, the entity data serializer table and the head sizes.
+2. **Use.** A hop names the tables of the versions that its walks read. A shared walk of the
+   rules crate takes the table as an argument. Today each walk reads the source version. A rule
+   that compares the source form with the target form names the table of the target too.
+3. **The particle table (proposed).** `ParticleTable` holds a row for each particle type with
+   options. A row holds the particle type id of that version and a `ParticleOptions`. A particle
+   type with no row has no options. `ParticleOptions` names the form: a block state, an item
+   stack, a fixed size, a var-int, a vibration or a trail. The tables of 773 to 778 exist. No walk
+   reads the options of 772.
+4. **The keys (proposed).** The ids in the particle table are literal numbers. The named ids are
+   generated into each hop, and step 5 moves them into the core. The layout crate depends on
+   neither. An agent writes the rows with a script over `registries.json` of the version, and
+   checks them against the hops.
+5. **Entity data (proposed).** `EntityDataValue` and `IdValue` move to the layout crate.
+   `ENTITY_DATA_775` holds the 43 serializers of 775. `ENTITY_DATA_776` and `ENTITY_DATA_777` name
+   the same table, because the lists are equal. `ENTITY_DATA_778` holds the 44 serializers of 778.
+   Hops 772 and 773 map a serializer id to the numbering of 775, and then read `ENTITY_DATA_775`.
+6. **`serializer_774`.** It moves to `layout_774` with no change. It is not the table of one
+   version: it gives the 774 id of each serializer id of 775.
+7. **Head sizes (proposed).** `LEVEL_PARTICLES_HEAD_773` to `LEVEL_PARTICLES_HEAD_776` give the
+   head size of the packet of level particles. In 777 and 778 the particle comes first, so these
+   versions have no head size. The other constants of the shared walks stay in the walks: the
+   position size of `add_entity`, the tail of a merchant offer, the advancement position and the
+   argument ids of the command walk. A later step moves each one when a version has a different
+   value.
+8. **Rules stay in the hop.** A particle rule of a specification stays in the hop, in the module
+   that holds the rule. Examples are the removed options in 772, the removed geyser options in
+   775 and the poplar leaves in 776. Hops 773 and 774 have no particle rule, so their
+   `particle.rs` goes.
+9. **Hop 777.** Hop 777 reads the particle table and the entity data table of 778 in its own
+   walks. Step 4 moves these walks onto the engine.
+
+### Direction
+
+The rules crate and the hops depend on the layout crate. The layout crate has no normal
+dependency on a translation crate. Its integration tests have a dev-dependency on the core and on
+hop 776. Cargo permits this cycle, because it exists only for the tests, and it exists before
+this amendment.
+
+### RFD 51
+
+The layout crate holds "the byte layout of each packet of a protocol schema". A particle option
+form, a serializer table and a head size are a byte layout of packets of one schema. Thus the
+facts fit the capability of the crate. The row "Several crates share a contract" holds: the rules
+crate and the hops 772 to 777 read the tables.
+
+### Objections
+
+- **Two lists of entity data in one crate.** `layout_772` and `layout_778` describe the entity
+  data values as `Layout`. The serializer tables of this amendment describe the same lists for
+  the walks. `Layout` has no form for a block state, a profile or a particle, so a walk cannot
+  read it. It stands until `Layout` gets these forms.
+- **Literal ids.** The rows copy ids that the generator derives. A change of a registry thus
+  needs a change of a row. It stands until a crate below the layout crate holds the generated
+  ids.
 
 ## References
 
