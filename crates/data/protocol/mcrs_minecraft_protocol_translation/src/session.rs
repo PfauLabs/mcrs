@@ -18,6 +18,15 @@ pub struct HopStates {
     v776: mcrs_minecraft_protocol_translation_776::State,
     #[cfg(feature = "oldest-775")]
     v775: (),
+    #[cfg(feature = "oldest-774")]
+    v774: mcrs_minecraft_protocol_translation_774::State,
+}
+
+impl HopStates {
+    pub(crate) fn leave_game(&mut self) {
+        #[cfg(feature = "oldest-774")]
+        self.v774.leave_game();
+    }
 }
 
 impl Session {
@@ -63,6 +72,22 @@ impl Session {
             hop,
             session: &mut self.shared,
             state: &mut self.states.v775,
+            out,
+        }
+    }
+}
+
+impl Session {
+    #[cfg(feature = "oldest-774")]
+    pub(crate) fn v774<'c>(
+        &'c mut self,
+        hop: &'c HopContext,
+        out: Records<'c>,
+    ) -> Ctx<'c, mcrs_minecraft_protocol_translation_774::State> {
+        Ctx {
+            hop,
+            session: &mut self.shared,
+            state: &mut self.states.v774,
             out,
         }
     }

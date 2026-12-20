@@ -160,6 +160,7 @@ pub fn session_down(
         state.phase = next;
         if leaves {
             state.leave_game();
+            session.states.leave_game();
         }
         if player.is_some() {
             state.player = player;

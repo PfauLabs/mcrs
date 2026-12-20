@@ -4,14 +4,13 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_layout::{ENTITY_DATA_775, IdValue, PARTICLES_775, serializer_774};
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::{
-    HopContext, MALFORMED, Records, SessionState, TranslateError,
-};
-use mcrs_minecraft_protocol_translation_rules::Stacks;
+use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
 use mcrs_minecraft_protocol_translation_rules::{entity_type, entity_value, map_particle};
 
 use crate::body::HOVERS;
 use crate::stack;
+use crate::state::State;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775::data_component_type::PROFILE;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v775::entity_type as newer;
 
@@ -119,11 +118,10 @@ fn index(kind: u32, index: u8) -> Index {
 }
 
 pub(crate) fn entity_data(
-    hop: &HopContext,
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let (hop, session, out, body) = (c.hop, &mut *c.session, &mut c.out, frame.body);
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     let kind = entity_type(hop, session, entity, newer::PLAYER)?;
@@ -216,5 +214,5 @@ pub(crate) fn entity_data(
     } else {
         session.count_degraded(degraded);
     }
-    Ok(())
+    Ok(Handled::Done)
 }

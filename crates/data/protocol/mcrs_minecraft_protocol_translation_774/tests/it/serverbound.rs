@@ -283,15 +283,13 @@ fn an_unknown_serverbound_id_is_malformed() {
     let unknown = i32::try_from(packets.remove("play/serverbound").unwrap().len()).unwrap();
     let mut session = Session::new();
     let mut buf = Vec::new();
-    let translated = mcrs_minecraft_protocol_translation_774::up(
-        &session.hop,
-        &mut session.state,
+    let translated = session.translate_up(
         Phase::Game,
         Frame {
             id: unknown,
             body: &[1, 2, 3],
         },
-        &mut Records { buf: &mut buf },
+        &mut buf,
     );
     assert_eq!(translated, Ok(Translated::Unchanged));
     assert_eq!(session.counters(), Counters::default());

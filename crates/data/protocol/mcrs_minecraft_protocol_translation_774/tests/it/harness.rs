@@ -5,17 +5,19 @@ use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_translation_774::{down, up};
+use mcrs_minecraft_protocol_translation_774::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Domain, Frame, HopContext, Phase, Records, Registry, Remap, Schema, SessionState,
-    Settings,
+    Settings, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
 
 pub type Packets = Vec<(i32, Vec<u8>)>;
 
 pub struct Session {
     pub hop: HopContext,
     pub state: SessionState,
+    pub hop_state: State,
 }
 
 fn schema(protocol: i32) -> Schema {
@@ -27,17 +29,41 @@ impl Session {
         Self {
             hop: HopContext::new(schema(775), schema(774)).unwrap(),
             state: SessionState::new(Settings::default(), schema(775), schema(774)).unwrap(),
+            hop_state: State::default(),
         }
+    }
+
+    pub fn translate_up(
+        &mut self,
+        phase: Phase,
+        frame: Frame<'_>,
+        buf: &mut Vec<u8>,
+    ) -> Result<Translated, TranslateError> {
+        rules::up(
+            &HOP,
+            &mut Ctx {
+                hop: &self.hop,
+                session: &mut self.state,
+                state: &mut self.hop_state,
+                out: Records { buf },
+            },
+            phase,
+            frame,
+        )
     }
 
     pub fn down(&mut self, phase: Phase, id: i32, body: &[u8]) -> Packets {
         let mut buf = Vec::new();
-        let translated = down(
-            &self.hop,
-            &mut self.state,
+        let translated = rules::down(
+            &HOP,
+            &mut Ctx {
+                hop: &self.hop,
+                session: &mut self.state,
+                state: &mut self.hop_state,
+                out: Records { buf: &mut buf },
+            },
             phase,
             Frame { id, body },
-            &mut Records { buf: &mut buf },
         )
         .unwrap();
         self.packets(translated, phase, id, body, &buf, true)
@@ -52,14 +78,9 @@ impl Session {
             body.to_vec()
         };
         let mut buf = Vec::new();
-        let translated = up(
-            &self.hop,
-            &mut self.state,
-            phase,
-            Frame { id, body: &sent },
-            &mut Records { buf: &mut buf },
-        )
-        .unwrap();
+        let translated = self
+            .translate_up(phase, Frame { id, body: &sent }, &mut buf)
+            .unwrap();
         let packets = self.packets(translated, phase, id, &sent, &buf, false);
         if !creative {
             return packets;
