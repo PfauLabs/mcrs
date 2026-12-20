@@ -18,8 +18,14 @@ The agent files in `.claude/agents/` set the model and the effort of each role.
 | `spec-author` | Opus | One specification under `docs/spec/`; the only role that reads the reference |
 | `fork` | This session | A job that needs the whole context of this session |
 
+- Do not pass `model` for `implementer`. The agent file sets Sonnet, and Sonnet is the
+  default for every code step.
 - Give `implementer` the model `opus` only for a step that needs a design choice inside
-  the code: a new public type, a cross-crate seam, a concurrency rule.
+  the code: a new public type, a cross-crate seam, a concurrency rule. Write the reason
+  in the `Model:` line of the brief. A large step, a hard bug or an important pull
+  request is not a reason.
+- The agent files come from the worktree of the session. An old branch keeps old agent
+  files and old models. Rebase the branch on `main` before you start agents from it.
 - Give `implementer` the model `haiku` for a mechanical step: a rename, a move, a
   generated edit, a fix that the brief states line by line.
 - The orchestrator decides and briefs. Code changes go to `implementer`, and the checks
@@ -40,6 +46,23 @@ and a `general-purpose` call without `model`. It runs `Explore` and
   is merged and the task goes on.
 - The rules of `CONTRIBUTING.md` on the size and the split of a pull request are for
   outside contributors.
+
+## Agent lifetime
+
+One pull request is not one agent. The cost of an agent grows with its context and its
+number of turns, and an agent that lives for hours costs most of the budget.
+
+- An `implementer` does one step of the pull request and ends. A step fits in about 150
+  turns and 150k tokens of context.
+- When a step grows past that, the agent stops and reports its state. Start a new agent
+  with a hand-off for the rest.
+- When the goal of a step changes, end the agent and start a new one. Do not send a new
+  goal through `SendMessage`.
+- The review rounds, the bot review and the CI fixes go to the orchestrator or to a new
+  short agent, not to the implementer that wrote the code.
+- Restart the orchestrator session through the skill `handoff` when its context passes
+  200k tokens, and at least once a day.
+- A search with an unknown target goes to `Explore`. Put several searches in one command.
 
 ## When to stop
 
@@ -98,6 +121,7 @@ An agent does not see this conversation or the skills that its parent loaded.
 
 ```text
 Goal: <one change, one sentence>.
+Model: default | opus, because <the design choice of this step>.
 Worktree and branch: <path>, <branch>. Base commit: <sha>.
 Files: <paths with the line ranges you already know>.
 Read first: <at most two documents, with section names>.

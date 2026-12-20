@@ -39,6 +39,9 @@ them.
 Stop when the item is done, or when one of these holds:
 
 - the check fails twice for the same reason;
+- the step passes about 150 turns or 150k tokens of context: report what is done and what
+  is left, and end;
+- the orchestrator sends a new goal: report the state of the old goal and end;
 - the change needs a file outside the brief, or a design choice the brief does not settle;
 - the specification that the brief cites is not ready (`docs/spec/README.md`, "Unresolved"), or it has a gap: the gap goes back as a
   question, and you never resolve it in code;
