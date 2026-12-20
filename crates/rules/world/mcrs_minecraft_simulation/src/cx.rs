@@ -586,14 +586,13 @@ where
             Access::Read | Access::Foreign => Some(WriteRefusal::NotWritable),
             Access::Unloaded => Some(WriteRefusal::Unloaded),
         };
-        let result = match refusal {
-            Some(refusal) => WriteResult::Refused(refusal),
-            None => {
-                let changed = self.set(target, placement.state, BlockUpdateFlags::ALL, limit);
-                WriteResult::Written {
-                    state: self.state(target).unwrap_or(placement.state),
-                    changed,
-                }
+        let result = if let Some(refusal) = refusal {
+            WriteResult::Refused(refusal)
+        } else {
+            let changed = self.set(target, placement.state, BlockUpdateFlags::ALL, limit);
+            WriteResult::Written {
+                state: self.state(target).unwrap_or(placement.state),
+                changed,
             }
         };
         (target, result)
