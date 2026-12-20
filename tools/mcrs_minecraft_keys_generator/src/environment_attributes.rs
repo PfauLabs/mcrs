@@ -99,8 +99,9 @@ pub fn table_impl(report: &registries::Report, json: &str) -> Result<String, Key
         });
     }
     let mut out = String::from(
-        "use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;\n\n\
-         use crate::kind::{AttributeInfo, AttributeType, Bounds, Scope, row};\n\n",
+        "use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;\n\
+         use mcrs_minecraft_environment_modifier::Bounds;\n\n\
+         use crate::kind::{AttributeInfo, AttributeType, Scope, row};\n\n",
     );
     write_info(&mut out, &attributes);
     let plain = subset(&attributes, Storage::Plain);

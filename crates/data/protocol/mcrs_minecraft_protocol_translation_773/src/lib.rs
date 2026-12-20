@@ -15,7 +15,6 @@ mod entity;
 mod hop;
 mod saved;
 mod screen;
-mod serverbound;
 mod stack;
 
 pub use data::registry_ids;

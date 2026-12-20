@@ -1,8 +1,12 @@
 use alloc::string::ToString;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol_translation_core::TranslateError;
 
-use crate::climate::{ATTRIBUTES, BooleanAttribute, Layers, SKYBOX, SKYBOX_END};
+use crate::climate::{
+    ATTRIBUTES, BooleanAttribute, FloatAttribute, Layers, SKYBOX, SKYBOX_END, Shape,
+    WholeAttribute, explodes,
+};
 
 const HAS_FIXED_TIME: &str = "has_fixed_time";
 const CARDINAL_LIGHT: &str = "cardinal_light";
@@ -29,7 +33,10 @@ const WATER_EVAPORATES: BooleanAttribute = BooleanAttribute {
     key: "minecraft:gameplay/water_evaporates",
     default: false,
 };
-const BED_RULE: &str = "minecraft:gameplay/bed_rule";
+const BED_RULE: WholeAttribute = WholeAttribute {
+    key: "minecraft:gameplay/bed_rule",
+    shape: Shape::BedRule,
+};
 const RESPAWN_ANCHOR_WORKS: BooleanAttribute = BooleanAttribute {
     key: "minecraft:gameplay/respawn_anchor_works",
     default: false,
@@ -42,17 +49,19 @@ const CAN_START_RAID: BooleanAttribute = BooleanAttribute {
     key: "minecraft:gameplay/can_start_raid",
     default: true,
 };
-const CLOUD_HEIGHT: &str = "minecraft:visual/cloud_height";
-const CLOUD_HEIGHT_DEFAULT: f32 = 192.33;
-const EXPLODES: &str = "explodes";
+const CLOUD_HEIGHT: FloatAttribute = FloatAttribute {
+    key: "minecraft:visual/cloud_height",
+    default: 192.33,
+    range: None,
+};
 
 pub(crate) const READ: [&str; 6] = [
     WATER_EVAPORATES.key,
-    BED_RULE,
+    BED_RULE.key,
     RESPAWN_ANCHOR_WORKS.key,
     PIGLINS_ZOMBIFY.key,
     CAN_START_RAID.key,
-    CLOUD_HEIGHT,
+    CLOUD_HEIGHT.key,
 ];
 
 struct Vanilla {
@@ -89,9 +98,9 @@ const VANILLA: [Vanilla; 4] = [
     },
 ];
 
-pub(crate) fn down(key: &str, body: &mut NbtTag) -> u64 {
+pub(crate) fn down(key: &str, body: &mut NbtTag) -> Result<u64, TranslateError> {
     let NbtTag::Compound(root) = body else {
-        return 0;
+        return Ok(0);
     };
     let layers = Layers {
         dimension: root.get_compound(ATTRIBUTES),
@@ -116,24 +125,24 @@ pub(crate) fn down(key: &str, body: &mut NbtTag) -> u64 {
             .dimension
             .is_some_and(|map| map.get(attribute).is_some())
     };
-    let bed_works = match (listed(BED_RULE), vanilla) {
+    let bed_rule = layers.whole(BED_RULE)?;
+    let bed_works = match (listed(BED_RULE.key), vanilla) {
         (false, Some(row)) => row.bed_works,
-        _ => !layers
-            .whole(BED_RULE)
-            .and_then(|rule| rule.get_byte(EXPLODES))
-            .is_some_and(|explodes| explodes != 0),
+        _ => !bed_rule.is_some_and(explodes),
     };
+    let respawn_anchor = layers.boolean(RESPAWN_ANCHOR_WORKS)?;
     let respawn_anchor_works = match (listed(RESPAWN_ANCHOR_WORKS.key), vanilla) {
         (false, Some(row)) => row.respawn_anchor_works,
-        _ => layers.boolean(RESPAWN_ANCHOR_WORKS),
+        _ => respawn_anchor,
     };
+    let can_start_raid = layers.boolean(CAN_START_RAID)?;
     let has_raids = match (listed(CAN_START_RAID.key), vanilla) {
         (false, Some(row)) => row.has_raids,
-        _ => layers.boolean(CAN_START_RAID),
+        _ => can_start_raid,
     };
-    let ultrawarm = layers.boolean(WATER_EVAPORATES);
-    let piglin_safe = !layers.boolean(PIGLINS_ZOMBIFY);
-    let cloud_height = floor(layers.float(CLOUD_HEIGHT, CLOUD_HEIGHT_DEFAULT));
+    let ultrawarm = layers.boolean(WATER_EVAPORATES)?;
+    let piglin_safe = !layers.boolean(PIGLINS_ZOMBIFY)?;
+    let cloud_height = floor(layers.float(CLOUD_HEIGHT)?);
     let pruned = layers.dimension.map_or(0, |map| {
         map.child_tags
             .iter()
@@ -160,7 +169,7 @@ pub(crate) fn down(key: &str, body: &mut NbtTag) -> u64 {
     if skybox == SKYBOX_OVERWORLD {
         root.put_int("cloud_height", cloud_height);
     }
-    u64::try_from(pruned).unwrap_or(u64::MAX)
+    Ok(u64::try_from(pruned).unwrap_or(u64::MAX))
 }
 
 fn read(attribute: &str) -> bool {

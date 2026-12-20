@@ -1,9 +1,12 @@
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-use mcrs_minecraft_numeric::lerp;
+use mcrs_minecraft_environment_modifier::{
+    Bounds, Number, Operation, argb, float_alpha_blend, hex_argb, hex_rgb, rgb, rgb_alpha_blend,
+    rgb_blend_to_gray,
+};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_wire::Hex;
+use mcrs_minecraft_protocol_translation_core::TranslateError;
 
 pub(crate) const ATTRIBUTES: &str = "attributes";
 pub(crate) const SKYBOX: &str = "skybox";
@@ -14,9 +17,22 @@ const VALUE: &str = "value";
 const ALPHA: &str = "alpha";
 const BRIGHTNESS: &str = "brightness";
 const FACTOR: &str = "factor";
-const OVERRIDE: &str = "override";
-const CHANNEL: f32 = 255.0;
-const GRAY: [f32; 3] = [0.3, 0.59, 0.11];
+const PARTICLE: &str = "particle";
+const PROBABILITY: &str = "probability";
+const SOUND: &str = "sound";
+const SOUND_ID: &str = "sound_id";
+const MUSIC_SITUATIONS: [&str; 3] = ["default", "creative", "underwater"];
+const MUSIC_DELAYS: [&str; 2] = ["min_delay", "max_delay"];
+const REPLACE_CURRENT_MUSIC: &str = "replace_current_music";
+const LOOP: &str = "loop";
+const MOOD: &str = "mood";
+const MOOD_NUMBERS: [&str; 3] = ["tick_delay", "block_search_extent", "offset"];
+const ADDITIONS: &str = "additions";
+const TICK_CHANCE: &str = "tick_chance";
+const BED_CONDITIONS: [&str; 2] = ["can_sleep", "can_set_spawn"];
+const BED_CONDITION_VALUES: [&str; 3] = ["always", "when_dark", "never"];
+const EXPLODES: &str = "explodes";
+const UNTRANSLATABLE: TranslateError = TranslateError::Unsupported;
 
 pub(crate) struct Climate {
     pub(crate) key: String,
@@ -42,214 +58,336 @@ pub(crate) struct BooleanAttribute {
 }
 
 #[derive(Clone, Copy)]
+pub(crate) struct FloatAttribute {
+    pub(crate) key: &'static str,
+    pub(crate) default: f32,
+    pub(crate) range: Option<Bounds>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct ColorAttribute {
+    pub(crate) key: &'static str,
+    pub(crate) default: u32,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct WholeAttribute {
+    pub(crate) key: &'static str,
+    pub(crate) shape: Shape,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Shape {
+    BedRule,
+    AmbientSounds,
+    BackgroundMusic,
+}
+
+#[derive(Clone, Copy)]
 pub(crate) struct Layers<'a> {
     pub(crate) dimension: Option<&'a NbtCompound>,
     pub(crate) biome: Option<&'a NbtCompound>,
 }
 
 impl<'a> Layers<'a> {
-    fn entries(self, attribute: &str) -> impl Iterator<Item = (&'a str, &'a NbtTag)> {
+    fn entries(self, attribute: &str) -> impl Iterator<Item = &'a NbtTag> {
         [self.dimension, self.biome]
             .into_iter()
             .flatten()
             .filter_map(move |map| map.get(attribute))
-            .map(modifier)
     }
 
-    pub(crate) fn float(self, attribute: &str, default: f32) -> f32 {
-        self.entries(attribute)
-            .fold(default, |subject, (modifier, argument)| {
-                float_modifier(subject, modifier, argument).unwrap_or(subject)
-            })
-    }
-
-    pub(crate) fn boolean(self, attribute: BooleanAttribute) -> bool {
-        self.entries(attribute.key)
-            .fold(attribute.default, |subject, (modifier, argument)| {
-                let Some(argument) = boolean(argument) else {
-                    return subject;
-                };
-                match modifier {
-                    OVERRIDE => argument,
-                    "and" => subject && argument,
-                    "nand" => !(subject && argument),
-                    "or" => subject || argument,
-                    "nor" => !(subject || argument),
-                    "xor" => subject != argument,
-                    "xnor" => subject == argument,
-                    _ => subject,
-                }
-            })
-    }
-
-    pub(crate) fn rgb(self, attribute: &str, default: u32) -> u32 {
-        let start = channels(default);
-        let [red, green, blue] =
-            self.entries(attribute)
-                .fold(start, |subject, (modifier, argument)| {
-                    rgb_modifier(subject, modifier, argument).unwrap_or(subject)
-                });
-        (packed(red) << 16) | (packed(green) << 8) | packed(blue)
-    }
-
-    pub(crate) fn list(self, attribute: &str) -> Vec<NbtTag> {
-        self.entries(attribute)
-            .fold(Vec::new(), |mut subject, (modifier, argument)| {
-                let NbtTag::List(argument) = argument else {
-                    return subject;
-                };
-                match modifier {
-                    OVERRIDE => argument.clone(),
-                    "append" => {
-                        subject.extend(argument.iter().cloned());
-                        subject
+    pub(crate) fn float(self, attribute: FloatAttribute) -> Result<f32, TranslateError> {
+        let checked = |value: f32| match attribute.range {
+            Some(range) if !range.contains(value) => Err(UNTRANSLATABLE),
+            _ => Ok(value),
+        };
+        let mut value = attribute.default;
+        for entry in self.entries(attribute.key) {
+            value = match number(entry) {
+                Some(number) => checked(number.float())?,
+                None => match modifier(entry)? {
+                    (Operation::Override, argument) => checked(float(argument)?)?,
+                    (Operation::AlphaBlend, argument) => {
+                        let (blend, alpha) = float_blend(argument)?;
+                        float_alpha_blend(value, blend, alpha)
                     }
-                    _ => subject,
-                }
+                    (operation, argument) => operation
+                        .float(value, float(argument)?)
+                        .ok_or(UNTRANSLATABLE)?,
+                },
+            };
+        }
+        Ok(attribute.range.map_or(value, |range| range.clamp(value)))
+    }
+
+    pub(crate) fn boolean(self, attribute: BooleanAttribute) -> Result<bool, TranslateError> {
+        let mut value = attribute.default;
+        for entry in self.entries(attribute.key) {
+            value = match number(entry) {
+                Some(number) => number.boolean(),
+                None => match modifier(entry)? {
+                    (Operation::Override, argument) => boolean(argument)?,
+                    (operation, argument) => operation
+                        .boolean(value, boolean(argument)?)
+                        .ok_or(UNTRANSLATABLE)?,
+                },
+            };
+        }
+        Ok(value)
+    }
+
+    pub(crate) fn rgb(self, attribute: ColorAttribute) -> Result<[f32; 3], TranslateError> {
+        let mut value = rgb(attribute.default);
+        for entry in self.entries(attribute.key) {
+            value = match rgb_value(entry) {
+                Some(color) => color,
+                None => match modifier(entry)? {
+                    (Operation::Override, argument) => rgb_value(argument).ok_or(UNTRANSLATABLE)?,
+                    (Operation::AlphaBlend, argument) => {
+                        rgb_alpha_blend(value, argb_value(argument).ok_or(UNTRANSLATABLE)?)
+                    }
+                    (Operation::BlendToGray, argument) => {
+                        let NbtTag::Compound(gray) = argument else {
+                            return Err(UNTRANSLATABLE);
+                        };
+                        let brightness = unit(gray.get(BRIGHTNESS))?;
+                        let factor = unit(gray.get(FACTOR))?;
+                        rgb_blend_to_gray(value, brightness, factor)
+                    }
+                    (operation, argument) => operation
+                        .rgb(value, rgb_value(argument).ok_or(UNTRANSLATABLE)?)
+                        .ok_or(UNTRANSLATABLE)?,
+                },
+            };
+        }
+        Ok(value)
+    }
+
+    pub(crate) fn particles(self, attribute: &str) -> Result<Vec<NbtTag>, TranslateError> {
+        let mut value = Vec::new();
+        for entry in self.entries(attribute) {
+            match particles(entry) {
+                Some(particles) => value = particles.to_vec(),
+                None => match modifier(entry)? {
+                    (Operation::Override, argument) => {
+                        value = particles(argument).ok_or(UNTRANSLATABLE)?.to_vec();
+                    }
+                    (Operation::Append, argument) => {
+                        value.extend_from_slice(particles(argument).ok_or(UNTRANSLATABLE)?);
+                    }
+                    _ => return Err(UNTRANSLATABLE),
+                },
+            }
+        }
+        Ok(value)
+    }
+
+    pub(crate) fn whole(
+        self,
+        attribute: WholeAttribute,
+    ) -> Result<Option<&'a NbtCompound>, TranslateError> {
+        let mut value = None;
+        for entry in self.entries(attribute.key) {
+            value = match whole(attribute.shape, entry) {
+                Some(compound) => Some(compound),
+                None => match modifier(entry)? {
+                    (Operation::Override, argument) => {
+                        Some(whole(attribute.shape, argument).ok_or(UNTRANSLATABLE)?)
+                    }
+                    _ => return Err(UNTRANSLATABLE),
+                },
+            };
+        }
+        Ok(value)
+    }
+}
+
+fn modifier(entry: &NbtTag) -> Result<(Operation, &NbtTag), TranslateError> {
+    let NbtTag::Compound(compound) = entry else {
+        return Err(UNTRANSLATABLE);
+    };
+    let operation = compound
+        .get_string(MODIFIER)
+        .and_then(Operation::from_name)
+        .ok_or(UNTRANSLATABLE)?;
+    let argument = compound.get(ARGUMENT).ok_or(UNTRANSLATABLE)?;
+    Ok((operation, argument))
+}
+
+fn number(tag: &NbtTag) -> Option<Number> {
+    Some(match tag {
+        NbtTag::Byte(value) => Number::Integer(i64::from(*value)),
+        NbtTag::Short(value) => Number::Integer(i64::from(*value)),
+        NbtTag::Int(value) => Number::Integer(i64::from(*value)),
+        NbtTag::Long(value) => Number::Integer(*value),
+        NbtTag::Float(value) => Number::Float(f64::from(*value)),
+        NbtTag::Double(value) => Number::Float(*value),
+        _ => return None,
+    })
+}
+
+fn float(tag: &NbtTag) -> Result<f32, TranslateError> {
+    number(tag).map(Number::float).ok_or(UNTRANSLATABLE)
+}
+
+fn boolean(tag: &NbtTag) -> Result<bool, TranslateError> {
+    number(tag).map(Number::boolean).ok_or(UNTRANSLATABLE)
+}
+
+fn unit(tag: Option<&NbtTag>) -> Result<f32, TranslateError> {
+    let value = float(tag.ok_or(UNTRANSLATABLE)?)?;
+    if Bounds::UNIT.contains(value) {
+        Ok(value)
+    } else {
+        Err(UNTRANSLATABLE)
+    }
+}
+
+fn float_blend(argument: &NbtTag) -> Result<(f32, f32), TranslateError> {
+    let NbtTag::Compound(blend) = argument else {
+        return Ok((float(argument)?, 1.0));
+    };
+    let value = float(blend.get(VALUE).ok_or(UNTRANSLATABLE)?)?;
+    let alpha = match blend.get(ALPHA) {
+        Some(alpha) => unit(Some(alpha))?,
+        None => 1.0,
+    };
+    Ok((value, alpha))
+}
+
+pub(crate) fn rgb_value(tag: &NbtTag) -> Option<[f32; 3]> {
+    match tag {
+        NbtTag::String(text) => hex_rgb(text),
+        other => match number(other) {
+            Some(number) => Some(rgb(number.integer() as u32)),
+            None => channels(other),
+        },
+    }
+}
+
+fn argb_value(tag: &NbtTag) -> Option<[f32; 4]> {
+    match tag {
+        NbtTag::String(text) => hex_argb(text),
+        other => match number(other) {
+            Some(number) => Some(argb(number.integer() as u32)),
+            None => channels(other),
+        },
+    }
+}
+
+fn channels<const N: usize>(tag: &NbtTag) -> Option<[f32; N]> {
+    let mut out = [0.0; N];
+    let filled = match tag {
+        NbtTag::List(items) if items.len() == N => out
+            .iter_mut()
+            .zip(items)
+            .all(|(slot, item)| number(item).map(|number| *slot = number.float()).is_some()),
+        NbtTag::ByteArray(items) if items.len() == N => {
+            for (slot, item) in out.iter_mut().zip(items.iter()) {
+                *slot = f32::from(i8::from_ne_bytes([*item]));
+            }
+            true
+        }
+        NbtTag::IntArray(items) if items.len() == N => {
+            for (slot, item) in out.iter_mut().zip(items) {
+                *slot = Number::Integer(i64::from(*item)).float();
+            }
+            true
+        }
+        NbtTag::LongArray(items) if items.len() == N => {
+            for (slot, item) in out.iter_mut().zip(items) {
+                *slot = Number::Integer(*item).float();
+            }
+            true
+        }
+        _ => false,
+    };
+    filled.then_some(out)
+}
+
+fn particles(tag: &NbtTag) -> Option<&[NbtTag]> {
+    let NbtTag::List(items) = tag else {
+        return None;
+    };
+    items
+        .iter()
+        .all(|item| {
+            item.extract_compound().is_some_and(|entry| {
+                entry.get(PARTICLE).is_some() && numbers(entry, &[PROBABILITY])
             })
-    }
-
-    pub(crate) fn whole(self, attribute: &str) -> Option<&'a NbtCompound> {
-        self.entries(attribute)
-            .filter(|(modifier, _)| *modifier == OVERRIDE)
-            .filter_map(|(_, argument)| argument.extract_compound())
-            .last()
-    }
+        })
+        .then_some(items.as_slice())
 }
 
-fn modifier(entry: &NbtTag) -> (&str, &NbtTag) {
-    if let NbtTag::Compound(compound) = entry
-        && let (Some(modifier), Some(argument)) =
-            (compound.get_string(MODIFIER), compound.get(ARGUMENT))
-    {
-        return (modifier, argument);
-    }
-    (OVERRIDE, entry)
-}
-
-fn float_modifier(subject: f32, modifier: &str, argument: &NbtTag) -> Option<f32> {
-    if modifier == "alpha_blend" {
-        let (value, alpha) = match argument {
-            NbtTag::Compound(blend) => (
-                number(blend.get(VALUE)?)?,
-                blend.get(ALPHA).and_then(number).unwrap_or(1.0),
-            ),
-            other => (number(other)?, 1.0),
-        };
-        return Some(lerp(alpha, subject, value));
-    }
-    let argument = number(argument)?;
-    let result = match modifier {
-        OVERRIDE => argument,
-        "add" => subject + argument,
-        "subtract" => subject - argument,
-        "multiply" => subject * argument,
-        "minimum" if subject.is_nan() || argument.is_nan() => f32::NAN,
-        "minimum" => subject.min(argument),
-        "maximum" if subject.is_nan() || argument.is_nan() => f32::NAN,
-        "maximum" => subject.max(argument),
-        _ => return None,
+fn whole(shape: Shape, tag: &NbtTag) -> Option<&NbtCompound> {
+    let compound = tag.extract_compound()?;
+    let valid = match shape {
+        Shape::BedRule => bed_rule(compound),
+        Shape::AmbientSounds => ambient_sounds(compound),
+        Shape::BackgroundMusic => background_music(compound),
     };
-    Some(result)
+    valid.then_some(compound)
 }
 
-fn rgb_modifier(subject: [f32; 3], modifier: &str, argument: &NbtTag) -> Option<[f32; 3]> {
-    if modifier == "blend_to_gray" {
-        let NbtTag::Compound(blend) = argument else {
-            return None;
-        };
-        let brightness = number(blend.get(BRIGHTNESS)?)?;
-        let factor = number(blend.get(FACTOR)?)?;
-        let [red, green, blue] = subject;
-        let gray = GRAY[0] * red + GRAY[1] * green + GRAY[2] * blue;
-        let target = (gray * brightness).clamp(0.0, 1.0);
-        return Some(subject.map(|channel| lerp(factor, channel, target)));
-    }
-    let (alpha, colour) = color(argument)?;
-    let pairs = |f: fn(f32, f32) -> f32| {
-        let mut result = subject;
-        for (channel, value) in result.iter_mut().zip(colour) {
-            *channel = f(*channel, value);
-        }
-        result
-    };
-    let result = match modifier {
-        OVERRIDE => colour,
-        "add" => pairs(|s, a| (s + a).min(1.0)),
-        "subtract" => pairs(|s, a| (s - a).max(0.0)),
-        "multiply" => pairs(|s, a| s * a),
-        "alpha_blend" if alpha == 0.0 => subject,
-        "alpha_blend" => {
-            let mut result = subject;
-            for (channel, value) in result.iter_mut().zip(colour) {
-                *channel = lerp(alpha, *channel, value);
-            }
-            result
-        }
-        _ => return None,
-    };
-    Some(result)
+fn numbers(compound: &NbtCompound, names: &[&str]) -> bool {
+    names
+        .iter()
+        .all(|name| compound.get(name).and_then(number).is_some())
 }
 
-pub(crate) fn rgb_value(tag: &NbtTag) -> Option<u32> {
-    let (_, [red, green, blue]) = color(tag)?;
-    Some((packed(red) << 16) | (packed(green) << 8) | packed(blue))
+fn optional_number(compound: &NbtCompound, name: &str) -> bool {
+    compound.get(name).is_none_or(|tag| number(tag).is_some())
 }
 
-fn color(tag: &NbtTag) -> Option<(f32, [f32; 3])> {
-    if let NbtTag::List(parts) = tag {
-        let [red, green, blue] = parts.as_slice() else {
-            return None;
-        };
-        return Some((1.0, [number(red)?, number(green)?, number(blue)?]));
-    }
-    let argb = match tag {
-        NbtTag::Int(value) => u32::from_ne_bytes(value.to_ne_bytes()),
-        NbtTag::String(text) => {
-            let digits = text.strip_prefix('#')?;
-            let value = Hex::parse_u32(digits)?;
-            match digits.len() {
-                6 => value | 0xFF00_0000,
-                8 => value,
-                _ => return None,
-            }
-        }
-        _ => return None,
-    };
-    let alpha = channel(argb >> 24);
-    Some((
-        alpha,
-        [channel(argb >> 16), channel(argb >> 8), channel(argb)],
-    ))
-}
-
-fn channels(rgb: u32) -> [f32; 3] {
-    [channel(rgb >> 16), channel(rgb >> 8), channel(rgb)]
-}
-
-fn channel(bits: u32) -> f32 {
-    f32::from(u8::try_from(bits & 0xFF).unwrap_or(u8::MAX)) / CHANNEL
-}
-
-pub(crate) fn packed(channel: f32) -> u32 {
-    (channel.clamp(0.0, 1.0) * CHANNEL) as u32
-}
-
-pub(crate) fn number(tag: &NbtTag) -> Option<f32> {
+fn sound(tag: Option<&NbtTag>) -> bool {
     match tag {
-        NbtTag::Byte(value) => Some(f32::from(*value)),
-        NbtTag::Short(value) => Some(f32::from(*value)),
-        NbtTag::Int(value) => Some(*value as f32),
-        NbtTag::Long(value) => Some(*value as f32),
-        NbtTag::Float(value) => Some(*value),
-        NbtTag::Double(value) => Some(*value as f32),
-        _ => None,
+        Some(NbtTag::String(_)) => true,
+        Some(NbtTag::Compound(inline)) => inline.get_string(SOUND_ID).is_some(),
+        _ => false,
     }
 }
 
-fn boolean(tag: &NbtTag) -> Option<bool> {
-    match tag {
-        NbtTag::Byte(value) => Some(*value != 0),
-        _ => None,
-    }
+fn bed_rule(rule: &NbtCompound) -> bool {
+    BED_CONDITIONS.iter().all(|name| {
+        rule.get_string(name)
+            .is_some_and(|condition| BED_CONDITION_VALUES.contains(&condition))
+    }) && optional_number(rule, EXPLODES)
+}
+
+fn background_music(music: &NbtCompound) -> bool {
+    MUSIC_SITUATIONS.iter().all(|situation| {
+        music.get(situation).is_none_or(|entry| {
+            entry.extract_compound().is_some_and(|entry| {
+                sound(entry.get(SOUND))
+                    && numbers(entry, &MUSIC_DELAYS)
+                    && optional_number(entry, REPLACE_CURRENT_MUSIC)
+            })
+        })
+    })
+}
+
+fn ambient_sounds(sounds: &NbtCompound) -> bool {
+    let addition = |tag: &NbtTag| {
+        tag.extract_compound()
+            .is_some_and(|addition| sound(addition.get(SOUND)) && numbers(addition, &[TICK_CHANCE]))
+    };
+    let loop_sound = sounds.get(LOOP).is_none_or(|tag| sound(Some(tag)));
+    let mood = sounds.get(MOOD).is_none_or(|mood| {
+        mood.extract_compound()
+            .is_some_and(|mood| sound(mood.get(SOUND)) && numbers(mood, &MOOD_NUMBERS))
+    });
+    let additions = sounds
+        .get(ADDITIONS)
+        .is_none_or(|additions| match additions {
+            NbtTag::List(items) => items.iter().all(addition),
+            other => addition(other),
+        });
+    loop_sound && mood && additions
+}
+
+pub(crate) fn explodes(rule: &NbtCompound) -> bool {
+    rule.get(EXPLODES)
+        .and_then(number)
+        .is_some_and(Number::boolean)
 }

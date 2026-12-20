@@ -102,6 +102,26 @@ pub(crate) fn item_packets(
     item_packet(&RULES_773, &mut stacks, edits, scratch, id, body, out)
 }
 
+pub(crate) fn container_click(
+    hop: &HopContext,
+    session: &mut SessionState,
+    id: i32,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<bool, TranslateError> {
+    if id != older_serverbound::CONTAINER_CLICK {
+        return Ok(false);
+    }
+    mcrs_minecraft_protocol_translation_rules::container_click(
+        &hop.up,
+        &mut session.edits,
+        newer_serverbound::CONTAINER_CLICK,
+        body,
+        out,
+    )
+    .map(|()| true)
+}
+
 pub(crate) fn creative_mode_slot(
     hop: &HopContext,
     session: &mut SessionState,

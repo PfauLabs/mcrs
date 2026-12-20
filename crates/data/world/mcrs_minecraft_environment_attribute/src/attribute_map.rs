@@ -10,9 +10,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::attribute_table::info;
 use crate::attribute_value::{AttributeValue, PlainValue};
 use crate::kind::AttributeType;
-use crate::operation::{Argument, Operation};
+use crate::operation::{Argument, ArgumentKind};
 use crate::read_error::AttributeReadError;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
+use mcrs_minecraft_environment_modifier::Operation;
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum AttributeError {
@@ -34,7 +35,7 @@ pub struct ModifierEntry {
 impl ModifierEntry {
     #[must_use]
     pub fn apply(&self, subject: AttributeValue) -> AttributeValue {
-        match self.modifier.apply(&subject, &self.argument) {
+        match self.argument.apply(self.modifier, &subject) {
             Some(value) => value,
             None => subject,
         }
@@ -44,7 +45,7 @@ impl ModifierEntry {
     pub fn apply_plain(&self, subject: PlainValue) -> PlainValue {
         self.argument
             .plain()
-            .and_then(|argument| self.modifier.apply_plain(subject, argument))
+            .and_then(|argument| argument.apply(self.modifier, subject))
             .unwrap_or(subject)
     }
 }
@@ -73,8 +74,7 @@ pub fn read_argument(
     tag: &NbtTag,
 ) -> Result<Argument, AttributeReadError> {
     let kind: AttributeType = info(attribute).kind;
-    let argument_kind = modifier
-        .argument_kind(kind)
+    let argument_kind = ArgumentKind::of(modifier, kind)
         .ok_or(AttributeReadError::ModifierMismatch(modifier.name()))?;
     let argument = Argument::read(argument_kind, tag)?;
     if let (Operation::Override, Argument::Value(value)) = (modifier, &argument) {
@@ -101,7 +101,8 @@ fn read_entry(
         )));
     };
     let modifier: Operation = match fields.get("modifier") {
-        Some(NbtTag::String(name)) => name.parse()?,
+        Some(NbtTag::String(name)) => Operation::from_name(name)
+            .ok_or_else(|| AttributeReadError::UnknownModifier(name.clone()))?,
         Some(_) => return Err(AttributeReadError::ModifierNotString),
         None => return Err(AttributeReadError::Missing("modifier")),
     };

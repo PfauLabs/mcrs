@@ -299,6 +299,7 @@ mcrs_minecraft_engine_registries = { path = "crates/engine/core/mcrs_minecraft_e
 mcrs_minecraft_environment = { path = "crates/data/world/mcrs_minecraft_environment" }
 mcrs_minecraft_environment_attribute = { path = "crates/data/world/mcrs_minecraft_environment_attribute" }
 mcrs_minecraft_environment_key = { path = "crates/data/world/mcrs_minecraft_environment_key" }
+mcrs_minecraft_environment_modifier = { path = "crates/data/world/mcrs_minecraft_environment_modifier" }
 mcrs_minecraft_block = { path = "crates/data/block/mcrs_minecraft_block" }
 mcrs_minecraft_block_break = { path = "crates/rules/world/mcrs_minecraft_block_break" }
 mcrs_minecraft_block_behaviour = { path = "crates/rules/world/mcrs_minecraft_block_behaviour" }
@@ -814,6 +815,10 @@ opt-level = 3
 codegen-backend = "llvm"
 
 [profile.dev.package."mcrs_minecraft_environment_attribute"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_environment_modifier"]
 opt-level = 3
 codegen-backend = "llvm"
 

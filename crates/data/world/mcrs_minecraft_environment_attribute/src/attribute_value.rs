@@ -17,6 +17,7 @@ use crate::value::{
 };
 use mcrs_minecraft_environment_key::activity_keys::Activity;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
+use mcrs_minecraft_environment_modifier::{Number, argb, pack_argb, rgb};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PlainValue {
@@ -93,12 +94,12 @@ pub fn default_plain(attribute: PlainAttribute) -> PlainValue {
     };
     use PlainValue as P;
     match attribute {
-        VisualFogColor | VisualSkyColor | VisualAmbientLightColor => P::Rgb(color::rgb(0x000000)),
-        VisualWaterFogColor => P::Rgb(color::rgb(0x050533)),
-        VisualBlockLightTint => P::Rgb(color::rgb(0xFFD88C)),
-        VisualSkyLightColor => P::Rgb(color::rgb(0xFFFFFF)),
-        VisualNightVisionColor => P::Rgb(color::rgb(0x999999)),
-        VisualSunriseSunsetColor | VisualCloudColor => P::Argb(color::argb(0x0000_0000)),
+        VisualFogColor | VisualSkyColor | VisualAmbientLightColor => P::Rgb(rgb(0x000000)),
+        VisualWaterFogColor => P::Rgb(rgb(0x050533)),
+        VisualBlockLightTint => P::Rgb(rgb(0xFFD88C)),
+        VisualSkyLightColor => P::Rgb(rgb(0xFFFFFF)),
+        VisualNightVisionColor => P::Rgb(rgb(0x999999)),
+        VisualSunriseSunsetColor | VisualCloudColor => P::Argb(argb(0x0000_0000)),
         VisualFogStartDistance
         | VisualSunAngle
         | VisualMoonAngle
@@ -159,24 +160,21 @@ fn decode<T: DeserializeOwned>(tag: &NbtTag) -> Result<T, AttributeReadError> {
 }
 
 fn boolean(tag: &NbtTag) -> Result<bool, AttributeReadError> {
-    match tag {
-        NbtTag::Byte(0) => Ok(false),
-        NbtTag::Byte(1) => Ok(true),
-        _ => Err(AttributeReadError::Expected("a boolean")),
-    }
+    color::number(tag)
+        .map(Number::boolean)
+        .ok_or(AttributeReadError::Expected("a boolean"))
 }
 
 pub fn read_float(tag: &NbtTag) -> Result<f32, AttributeReadError> {
-    color::float(tag).ok_or(AttributeReadError::Expected("a number"))
+    color::number(tag)
+        .map(Number::float)
+        .ok_or(AttributeReadError::Expected("a number"))
 }
 
 fn read_integer(tag: &NbtTag) -> Result<i32, AttributeReadError> {
-    match tag {
-        NbtTag::Byte(value) => Ok(i32::from(*value)),
-        NbtTag::Short(value) => Ok(i32::from(*value)),
-        NbtTag::Int(value) => Ok(*value),
-        _ => Err(AttributeReadError::Expected("an int")),
-    }
+    color::number(tag)
+        .map(Number::integer)
+        .ok_or(AttributeReadError::Expected("an int"))
 }
 
 fn tri_state(tag: &NbtTag) -> Result<TriState, AttributeReadError> {
@@ -184,15 +182,9 @@ fn tri_state(tag: &NbtTag) -> Result<TriState, AttributeReadError> {
         NbtTag::String(text) if text == "default" => Ok(TriState::Default),
         NbtTag::String(text) if text == "true" => Ok(TriState::True),
         NbtTag::String(text) if text == "false" => Ok(TriState::False),
-        other => boolean(other)
-            .map(|value| {
-                if value {
-                    TriState::True
-                } else {
-                    TriState::False
-                }
-            })
-            .map_err(|_| AttributeReadError::Expected("a boolean or `default`")),
+        NbtTag::Byte(0) => Ok(TriState::False),
+        NbtTag::Byte(1) => Ok(TriState::True),
+        _ => Err(AttributeReadError::Expected("a boolean or `default`")),
     }
 }
 
@@ -276,17 +268,9 @@ impl Interpolation {
 impl PlainValue {
     #[must_use]
     pub(crate) fn packed_argb(self) -> Option<u32> {
-        let pack = |[red, green, blue, alpha]: [f32; 4]| {
-            u32::from_be_bytes([
-                color::byte(alpha),
-                color::byte(red),
-                color::byte(green),
-                color::byte(blue),
-            ])
-        };
         match self {
-            PlainValue::Rgb([red, green, blue]) => Some(pack([red, green, blue, 1.0])),
-            PlainValue::Argb(channels) => Some(pack(channels)),
+            PlainValue::Rgb([red, green, blue]) => Some(pack_argb([red, green, blue, 1.0])),
+            PlainValue::Argb(channels) => Some(pack_argb(channels)),
             _ => None,
         }
     }

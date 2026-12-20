@@ -404,7 +404,7 @@ pub struct EnvironmentContext<'a> {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_environment_attribute::Operation;
+    use mcrs_minecraft_environment_modifier::Operation;
     use mcrs_minecraft_resource::rl;
 
     use super::*;

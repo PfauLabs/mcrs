@@ -124,6 +124,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_environment`: Environment timelines and world clocks
 - `mcrs_minecraft_environment_attribute`: Environment attributes, their values and their modifiers
 - `mcrs_minecraft_environment_key`: The keys of the timeline, world clock, activity and environment attribute registries
+- `mcrs_minecraft_environment_modifier`: The arithmetic of the environment attribute modifiers on plain values: the modifier ids, ranges, numeric reads and colour channels
 
 ### game
 

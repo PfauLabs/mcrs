@@ -4507,6 +4507,7 @@ dependencies = [
  "mcrs_minecraft_biome",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_environment_attribute",
+ "mcrs_minecraft_environment_modifier",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_worldgen_key",
@@ -6202,6 +6203,7 @@ dependencies = [
  "mcrs_minecraft_environment",
  "mcrs_minecraft_environment_attribute",
  "mcrs_minecraft_environment_key",
+ "mcrs_minecraft_environment_modifier",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -7894,6 +7896,7 @@ dependencies = [
  "mcrs_minecraft_environment",
  "mcrs_minecraft_environment_attribute",
  "mcrs_minecraft_environment_key",
+ "mcrs_minecraft_environment_modifier",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_registries",
@@ -7911,6 +7914,7 @@ dependencies = [
  "mcrs_minecraft_codec",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_environment_key",
+ "mcrs_minecraft_environment_modifier",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item",
  "mcrs_minecraft_nbt",
@@ -7937,6 +7941,14 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_static_registry",
+]
+
+[[package]]
+name = "mcrs_minecraft_environment_modifier"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_numeric",
+ "mcrs_minecraft_wire",
 ]
 
 [[package]]
@@ -10464,10 +10476,10 @@ dependencies = [
 name = "mcrs_minecraft_protocol_translation_773"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_environment_modifier",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_layout",
  "mcrs_minecraft_protocol_translation",
@@ -10476,7 +10488,6 @@ dependencies = [
  "mcrs_minecraft_protocol_translation_stack",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_snbt",
- "mcrs_minecraft_wire",
  "serde_json",
 ]
 
@@ -12625,6 +12636,7 @@ dependencies = [
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_environment_attribute",
+ "mcrs_minecraft_environment_modifier",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_nbt",

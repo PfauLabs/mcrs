@@ -9,10 +9,11 @@ use mcrs_minecraft_value_provider::IntProvider;
 use crate::attribute_value::{AttributeValue, PlainValue};
 use crate::fixed_text::fixed_text;
 use crate::mob_spawns::MobSpawnSettings;
-use crate::operation::{Argument, Operation};
+use crate::operation::Argument;
 use crate::value::{
     AmbientParticle, AmbientSounds, BackgroundMusic, BedRule, BedRuleCondition, Music, TriState,
 };
+use mcrs_minecraft_environment_modifier::Operation;
 
 type NamedSound = mcrs_minecraft_sound::Sound<Named>;
 

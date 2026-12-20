@@ -1,33 +1,56 @@
 use alloc::vec;
 
+use mcrs_minecraft_environment_modifier::{Bounds, pack_rgb};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol_translation_core::TranslateError;
 
-use crate::climate::{ATTRIBUTES, Climate, Layers, rgb_value};
+use crate::climate::{
+    ATTRIBUTES, Climate, ColorAttribute, FloatAttribute, Layers, Shape, WholeAttribute, rgb_value,
+};
 
-const FOG_COLOR: &str = "minecraft:visual/fog_color";
-const SKY_COLOR: &str = "minecraft:visual/sky_color";
-const WATER_FOG_COLOR: &str = "minecraft:visual/water_fog_color";
-const WATER_FOG_END_DISTANCE: &str = "minecraft:visual/water_fog_end_distance";
+const FOG_COLOR: ColorAttribute = ColorAttribute {
+    key: "minecraft:visual/fog_color",
+    default: 0,
+};
+const SKY_COLOR: ColorAttribute = ColorAttribute {
+    key: "minecraft:visual/sky_color",
+    default: 0,
+};
+const WATER_FOG_COLOR: ColorAttribute = ColorAttribute {
+    key: "minecraft:visual/water_fog_color",
+    default: 0x0005_0533,
+};
+const WATER_FOG_END_DISTANCE: FloatAttribute = FloatAttribute {
+    key: "minecraft:visual/water_fog_end_distance",
+    default: 96.0,
+    range: Some(Bounds::NON_NEGATIVE),
+};
 const AMBIENT_PARTICLES: &str = "minecraft:visual/ambient_particles";
-const AMBIENT_SOUNDS: &str = "minecraft:audio/ambient_sounds";
-const BACKGROUND_MUSIC: &str = "minecraft:audio/background_music";
-const MUSIC_VOLUME: &str = "minecraft:audio/music_volume";
+const AMBIENT_SOUNDS: WholeAttribute = WholeAttribute {
+    key: "minecraft:audio/ambient_sounds",
+    shape: Shape::AmbientSounds,
+};
+const BACKGROUND_MUSIC: WholeAttribute = WholeAttribute {
+    key: "minecraft:audio/background_music",
+    shape: Shape::BackgroundMusic,
+};
+const MUSIC_VOLUME: FloatAttribute = FloatAttribute {
+    key: "minecraft:audio/music_volume",
+    default: 1.0,
+    range: Some(Bounds::UNIT),
+};
 
 pub(crate) const READ: [&str; 8] = [
-    FOG_COLOR,
-    SKY_COLOR,
-    WATER_FOG_COLOR,
-    WATER_FOG_END_DISTANCE,
+    FOG_COLOR.key,
+    SKY_COLOR.key,
+    WATER_FOG_COLOR.key,
+    WATER_FOG_END_DISTANCE.key,
     AMBIENT_PARTICLES,
-    AMBIENT_SOUNDS,
-    BACKGROUND_MUSIC,
-    MUSIC_VOLUME,
+    AMBIENT_SOUNDS.key,
+    BACKGROUND_MUSIC.key,
+    MUSIC_VOLUME.key,
 ];
 
-const BLACK: u32 = 0;
-const WATER_FOG_DEFAULT: u32 = 0x0005_0533;
-const WATER_FOG_END_DEFAULT: f32 = 96.0;
-const MUSIC_VOLUME_DEFAULT: f32 = 1.0;
 const END_FOG_FACTOR: f32 = 0.15;
 const CHANNEL_MAX: u32 = 255;
 
@@ -56,9 +79,12 @@ pub(crate) struct BiomeTags {
     pub(crate) underwater_music: bool,
 }
 
-pub(crate) fn down(climate: Option<&Climate>, body: &mut NbtTag) -> (u64, BiomeTags) {
+pub(crate) fn down(
+    climate: Option<&Climate>,
+    body: &mut NbtTag,
+) -> Result<(u64, BiomeTags), TranslateError> {
     let NbtTag::Compound(root) = body else {
-        return (0, BiomeTags::default());
+        return Ok((0, BiomeTags::default()));
     };
     let mut attributes = None;
     root.child_tags.retain_mut(|(name, value)| {
@@ -73,14 +99,13 @@ pub(crate) fn down(climate: Option<&Climate>, body: &mut NbtTag) -> (u64, BiomeT
         dimension: climate.and_then(|climate| climate.attributes.as_ref()),
         biome: attributes,
     };
-    let mut fog = layers.rgb(FOG_COLOR, BLACK);
+    let mut fog = pack_rgb(layers.rgb(FOG_COLOR)?);
     if climate.is_some_and(|climate| climate.end_sky) {
         fog = end_fog(fog);
     }
-    let music = layers.whole(BACKGROUND_MUSIC);
+    let music = layers.whole(BACKGROUND_MUSIC)?;
     let tags = BiomeTags {
-        closer_water_fog: layers.float(WATER_FOG_END_DISTANCE, WATER_FOG_END_DEFAULT)
-            < WATER_FOG_END_DEFAULT,
+        closer_water_fog: layers.float(WATER_FOG_END_DISTANCE)? < WATER_FOG_END_DISTANCE.default,
         underwater_music: music.is_some_and(|music| music.get(UNDERWATER).is_some()),
     };
     let mut effects = match root.get_compound(EFFECTS) {
@@ -91,16 +116,16 @@ pub(crate) fn down(climate: Option<&Climate>, body: &mut NbtTag) -> (u64, BiomeT
         if KEPT_COLORS.contains(&name.as_str())
             && let Some(rgb) = rgb_value(value)
         {
-            *value = NbtTag::Int(int(rgb));
+            *value = NbtTag::Int(int(pack_rgb(rgb)));
         }
     }
     effects.put_int("fog_color", int(fog));
-    effects.put_int("sky_color", int(layers.rgb(SKY_COLOR, BLACK)));
+    effects.put_int("sky_color", int(pack_rgb(layers.rgb(SKY_COLOR)?)));
     effects.put_int(
         "water_fog_color",
-        int(layers.rgb(WATER_FOG_COLOR, WATER_FOG_DEFAULT)),
+        int(pack_rgb(layers.rgb(WATER_FOG_COLOR)?)),
     );
-    if let Some(NbtTag::Compound(first)) = layers.list(AMBIENT_PARTICLES).first() {
+    if let Some(NbtTag::Compound(first)) = layers.particles(AMBIENT_PARTICLES)?.first() {
         let mut particle = NbtCompound::new();
         if let Some(options) = first.get(PARTICLE) {
             particle.put(OPTIONS, options.clone());
@@ -110,7 +135,7 @@ pub(crate) fn down(climate: Option<&Climate>, body: &mut NbtTag) -> (u64, BiomeT
         }
         effects.put_component("particle", particle);
     }
-    if let Some(sounds) = layers.whole(AMBIENT_SOUNDS) {
+    if let Some(sounds) = layers.whole(AMBIENT_SOUNDS)? {
         if let Some(ambient) = sounds.get(LOOP) {
             effects.put("ambient_sound", ambient.clone());
         }
@@ -139,10 +164,7 @@ pub(crate) fn down(climate: Option<&Climate>, body: &mut NbtTag) -> (u64, BiomeT
         _ => vec![],
     };
     effects.put_list("music", entries);
-    effects.put_float(
-        "music_volume",
-        layers.float(MUSIC_VOLUME, MUSIC_VOLUME_DEFAULT),
-    );
+    effects.put_float("music_volume", layers.float(MUSIC_VOLUME)?);
     let pruned = attributes.map_or(0, |map| {
         map.child_tags
             .iter()
@@ -150,7 +172,7 @@ pub(crate) fn down(climate: Option<&Climate>, body: &mut NbtTag) -> (u64, BiomeT
             .count()
     });
     root.put_component(EFFECTS, effects);
-    (u64::try_from(pruned).unwrap_or(u64::MAX), tags)
+    Ok((u64::try_from(pruned).unwrap_or(u64::MAX), tags))
 }
 
 fn end_fog(rgb: u32) -> u32 {

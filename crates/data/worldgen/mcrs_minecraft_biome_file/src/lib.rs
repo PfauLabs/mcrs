@@ -5,8 +5,9 @@ use mcrs_minecraft_biome::{BiomeEffects, DecorationStep, GrassColorModifier, Tem
 use mcrs_minecraft_codec::HexRgb;
 use mcrs_minecraft_environment_attribute::attribute_id::{self, Attribute};
 use mcrs_minecraft_environment_attribute::{
-    AttributeError, MobSpawnSettings, ModifierMap, Operation,
+    AttributeError, MobSpawnSettings, ModifierMap,
 };
+use mcrs_minecraft_environment_modifier::Operation;
 use mcrs_minecraft_registries::{KeySet, Named, Refs, Resolve, Resolved};
 use mcrs_minecraft_resource::{ResourceKey, ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_key::registry_keys::{ConfiguredCarver, PlacedFeature};

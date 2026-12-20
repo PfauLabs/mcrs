@@ -159,10 +159,10 @@ fn release(
             let data = entry.data.as_mut().ok_or(TranslateError::Unsupported)?;
             let tag = data.to_mut();
             let pruned = match registry.as_str() {
-                DIMENSION_TYPE => dimension::down(&entry.id.to_string(), tag),
+                DIMENSION_TYPE => dimension::down(&entry.id.to_string(), tag)?,
                 BIOME => {
                     let climate = biome_climate(&climates, tags, index);
-                    let (pruned, added) = biome::down(climate, tag);
+                    let (pruned, added) = biome::down(climate, tag)?;
                     let id = i32::try_from(index).map_err(|_| TranslateError::Internal)?;
                     if added.closer_water_fog {
                         session.closer_water_fog.push(id);

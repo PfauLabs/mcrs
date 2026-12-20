@@ -1,4 +1,5 @@
-use mcrs_minecraft_environment_attribute::{Argument, AttributeValue, Operation};
+use mcrs_minecraft_environment_attribute::{Argument, AttributeValue};
+use mcrs_minecraft_environment_modifier::Operation;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]

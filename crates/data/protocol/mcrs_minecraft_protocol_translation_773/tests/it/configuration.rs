@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation::Hop;
 use mcrs_minecraft_protocol_translation_core::ids::{v773, v774};
 use mcrs_minecraft_protocol_translation_core::{
-    Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
+    Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::parse_tag;
@@ -205,7 +205,7 @@ fn a_dimension_type_takes_the_1_21_10_fields() {
         (
             "a dimension type of a data pack reads its own gameplay attributes",
             "minecraft:entry",
-            r#"{has_fixed_time: 1b, skybox: "end", cardinal_light: "default", attributes: {"minecraft:gameplay/respawn_anchor_works": 1b, "minecraft:gameplay/bed_rule": {explodes: 1b}, "minecraft:gameplay/can_start_raid": 0b}}"#,
+            r#"{has_fixed_time: 1b, skybox: "end", cardinal_light: "default", attributes: {"minecraft:gameplay/respawn_anchor_works": 1b, "minecraft:gameplay/bed_rule": {can_sleep: "never", can_set_spawn: "never", explodes: 1b}, "minecraft:gameplay/can_start_raid": 0b}}"#,
             r#"{fixed_time: 6000L, ultrawarm: 0b, natural: 0b, bed_works: 0b, respawn_anchor_works: 1b, piglin_safe: 0b, has_raids: 0b, effects: "minecraft:the_end"}"#,
             0,
         ),
@@ -285,6 +285,160 @@ fn a_biome_takes_its_effects_from_the_attributes() {
     assert_eq!(session.counters().pruned, 1);
 }
 
+fn effects_of(biome: &str) -> NbtTag {
+    let mut session = Session::new();
+    let got = released(
+        &mut session,
+        &[registry_data(BIOME, &[("minecraft:entry", biome)])],
+        finish(),
+    );
+    let mut bodies = bodies(&got, BIOME);
+    let Some(NbtTag::Compound(root)) = bodies.pop() else {
+        panic!("no biome body");
+    };
+    root.get("effects").cloned().unwrap()
+}
+
+#[test]
+fn tr773_cfg_009_the_climate_folds_and_sanitizes_the_entries() {
+    let cases: [(&str, &str, &str, NbtTag); 6] = [
+        (
+            "ENVA-DEV-003 sanitizes an added music volume to 1",
+            r#"{"minecraft:audio/music_volume": {modifier: "add", argument: 0.8f}}"#,
+            "music_volume",
+            NbtTag::Float(1.0),
+        ),
+        (
+            "ENVA-DEV-003 sanitizes a subtracted music volume to 0",
+            r#"{"minecraft:audio/music_volume": {modifier: "subtract", argument: 4.0f}}"#,
+            "music_volume",
+            NbtTag::Float(0.0),
+        ),
+        (
+            "ENVA-MOD-003 minimum with -0 writes a zero",
+            r#"{"minecraft:audio/music_volume": {modifier: "minimum", argument: -0.0f}}"#,
+            "music_volume",
+            NbtTag::Float(0.0),
+        ),
+        (
+            "ENVA-TYPE-002 an ARGB alpha blend argument of 8 digits",
+            r##"{"minecraft:visual/fog_color": {modifier: "alpha_blend", argument: "#ffff0000"}}"##,
+            "fog_color",
+            NbtTag::Int(0xff_0000),
+        ),
+        (
+            "ENVA-TYPE-002 an ARGB alpha blend argument as an Int",
+            r#"{"minecraft:visual/fog_color": {modifier: "alpha_blend", argument: -16776961}}"#,
+            "fog_color",
+            NbtTag::Int(0xff),
+        ),
+        (
+            "ENVA-TYPE-002 an ARGB alpha blend argument as a list of 4",
+            r#"{"minecraft:visual/fog_color": {modifier: "alpha_blend", argument: [0.0f, 1.0f, 0.0f, 1.0f]}}"#,
+            "fog_color",
+            NbtTag::Int(0xff00),
+        ),
+    ];
+    for (name, attributes, field, expected) in cases {
+        let effects = effects_of(&format!("{{effects: {{}}, attributes: {attributes}}}"));
+        let NbtTag::Compound(effects) = effects else {
+            panic!("{name}");
+        };
+        let got = effects.get(field).cloned().unwrap();
+        match (&got, &expected) {
+            (NbtTag::Float(got), NbtTag::Float(expected)) => {
+                assert_eq!(got.to_bits(), expected.to_bits(), "{name}");
+            }
+            _ => assert_eq!(got, expected, "{name}"),
+        }
+    }
+}
+
+#[test]
+fn tr773_cfg_009_an_entry_that_cannot_be_read_closes_the_session() {
+    let cases: [(&str, &'static str, &'static str, &str); 10] = [
+        (
+            "ENVA-MOD-001 a unit argument of blend_to_gray above 1",
+            BIOME,
+            "minecraft:entry",
+            r#"{effects: {}, attributes: {"minecraft:visual/fog_color": {modifier: "blend_to_gray", argument: {brightness: 1.5f, factor: 0.5f}}}}"#,
+        ),
+        (
+            "ENVA-MOD-001 an alpha of a float alpha blend below 0",
+            BIOME,
+            "minecraft:entry",
+            r#"{effects: {}, attributes: {"minecraft:audio/music_volume": {modifier: "alpha_blend", argument: {value: 0.5f, alpha: -0.5f}}}}"#,
+        ),
+        (
+            "ENVA-TYPE-004 an override of the music volume above 1",
+            BIOME,
+            "minecraft:entry",
+            r#"{effects: {}, attributes: {"minecraft:audio/music_volume": {modifier: "override", argument: 1.5f}}}"#,
+        ),
+        (
+            "ENVA-TYPE-004 a value of the water fog end distance below 0",
+            BIOME,
+            "minecraft:entry",
+            r#"{effects: {}, attributes: {"minecraft:visual/water_fog_end_distance": -1.0f}}"#,
+        ),
+        (
+            "ENVA-MOD-001 a boolean modifier on a colour",
+            BIOME,
+            "minecraft:entry",
+            r#"{effects: {}, attributes: {"minecraft:visual/sky_color": {modifier: "and", argument: 1b}}}"#,
+        ),
+        (
+            "ENVA-MAP-001 a modifier name that does not exist",
+            BIOME,
+            "minecraft:entry",
+            r#"{effects: {}, attributes: {"minecraft:audio/music_volume": {modifier: "divide", argument: 2.0f}}}"#,
+        ),
+        (
+            "REG-FLD-254 a default music without a sound",
+            BIOME,
+            "minecraft:entry",
+            r#"{effects: {}, attributes: {"minecraft:audio/background_music": {default: {min_delay: 1, max_delay: 2}}}}"#,
+        ),
+        (
+            "ENVA-TYPE-002 an ARGB alpha blend argument of 6 digits",
+            BIOME,
+            "minecraft:entry",
+            r##"{effects: {}, attributes: {"minecraft:visual/sky_color": {modifier: "alpha_blend", argument: "#ff0000"}}}"##,
+        ),
+        (
+            "ENVA-TYPE-002 an RGB value of 8 digits",
+            BIOME,
+            "minecraft:entry",
+            r##"{effects: {}, attributes: {"minecraft:visual/sky_color": "#ffff0000"}}"##,
+        ),
+        (
+            "TR773-CFG-004 a bed rule without can_sleep",
+            DIMENSION_TYPE,
+            "minecraft:entry",
+            r#"{skybox: "overworld", attributes: {"minecraft:gameplay/bed_rule": {can_set_spawn: "never", explodes: 1b}}}"#,
+        ),
+    ];
+    for (name, registry, key, body) in cases {
+        let mut session = Session::new();
+        let held = session.down(
+            Phase::Configuration,
+            v774::configuration_clientbound::REGISTRY_DATA,
+            &registry_data(registry, &[(key, body)]),
+        );
+        assert_eq!(held, [], "{name}");
+        let (id, body) = finish();
+        let mut buf = Vec::new();
+        let got = mcrs_minecraft_protocol_translation_773::down(
+            &session.hop,
+            &mut session.state,
+            Phase::Configuration,
+            Frame { id, body: &body },
+            &mut Records { buf: &mut buf },
+        );
+        assert_eq!(got, Err(TranslateError::Unsupported), "{name}");
+    }
+}
+
 #[test]
 fn an_enchantment_loses_the_parts_of_source_only_types() {
     let source = r#"{description: "a", effects: {"minecraft:post_piercing_attack": [{effect: {type: "minecraft:apply_exhaustion", amount: 1.0f}}], "minecraft:post_attack": [{enchanted: "attacker", affected: "victim", effect: {type: "minecraft:apply_impulse", direction: [0.0d, 1.0d, 0.0d]}}, {enchanted: "attacker", affected: "victim", effect: {type: "minecraft:ignite", duration: 4.0f}}], "minecraft:damage": [{effect: {type: "minecraft:add", value: {type: "minecraft:exponent", base: 2.0f, power: 1.0f}}}]}}"#;
@@ -308,7 +462,7 @@ fn an_enchantment_loses_the_parts_of_source_only_types() {
 #[test]
 fn the_tags_gain_the_two_biome_tags_in_both_states() {
     let swamp = r#"{effects: {}, attributes: {"minecraft:visual/water_fog_end_distance": 8.0f}}"#;
-    let ocean = r#"{effects: {}, attributes: {"minecraft:audio/background_music": {default: {sound: "minecraft:music.game"}, underwater: {sound: "minecraft:music.under_water"}}}}"#;
+    let ocean = r#"{effects: {}, attributes: {"minecraft:audio/background_music": {default: {sound: "minecraft:music.game", min_delay: 12000, max_delay: 24000}, underwater: {sound: "minecraft:music.under_water", min_delay: 12000, max_delay: 24000}}}}"#;
     let plains = r"{effects: {}}";
     let mut session = Session::new();
     let got = released(

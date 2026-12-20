@@ -8,10 +8,10 @@ use serde::{Deserializer, Serialize, Serializer};
 
 use crate::easing::{Easing, NamedEasing};
 use mcrs_minecraft_environment_attribute::{
-    Argument, AttributeReadError, AttributeValue, Operation, PlainArgument, PlainValue, info,
-    read_argument,
+    Argument, AttributeReadError, AttributeValue, PlainArgument, PlainValue, info, read_argument,
 };
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
+use mcrs_minecraft_environment_modifier::Operation;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Keyframe {
@@ -175,8 +175,7 @@ impl Track {
         Some(match self.locate(ticks)? {
             Sample::At(argument) => argument.clone(),
             Sample::Between { from, to, t } => {
-                self.modifier
-                    .interpolate(info(self.attribute).kind, t, from, to)
+                Argument::interpolate(self.modifier, info(self.attribute).kind, t, from, to)
             }
         })
     }
@@ -184,7 +183,8 @@ impl Track {
     fn sample_plain(&self, ticks: i64) -> Option<PlainArgument> {
         Some(match self.locate(ticks)? {
             Sample::At(argument) => argument.plain()?,
-            Sample::Between { from, to, t } => self.modifier.interpolate_plain(
+            Sample::Between { from, to, t } => PlainArgument::interpolate(
+                self.modifier,
                 info(self.attribute).kind,
                 t,
                 from.plain()?,
@@ -198,7 +198,7 @@ impl Track {
         let Some(argument) = self.sample(ticks) else {
             return subject;
         };
-        match self.modifier.apply(&subject, &argument) {
+        match argument.apply(self.modifier, &subject) {
             Some(value) => value,
             None => subject,
         }
@@ -207,7 +207,7 @@ impl Track {
     #[must_use]
     pub fn apply_plain(&self, subject: PlainValue, ticks: i64) -> PlainValue {
         self.sample_plain(ticks)
-            .and_then(|argument| self.modifier.apply_plain(subject, argument))
+            .and_then(|argument| argument.apply(self.modifier, subject))
             .unwrap_or(subject)
     }
 
@@ -248,9 +248,8 @@ fn read_track(attribute: EnvironmentAttribute, tag: &NbtTag) -> Result<Track, St
         return Err("a track is an object".to_owned());
     };
     let modifier: Operation = match fields.get("modifier") {
-        Some(NbtTag::String(name)) => name
-            .parse()
-            .map_err(|error: AttributeReadError| error.to_string())?,
+        Some(NbtTag::String(name)) => Operation::from_name(name)
+            .ok_or_else(|| AttributeReadError::UnknownModifier(name.clone()).to_string())?,
         Some(_) => return Err("`modifier` is not a string".to_owned()),
         None => Operation::Override,
     };

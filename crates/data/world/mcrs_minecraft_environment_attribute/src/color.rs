@@ -1,34 +1,9 @@
 use std::fmt::Write as _;
 
+use mcrs_minecraft_environment_modifier::{Number, argb, byte, hex_argb, hex_rgb, rgb};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_wire::Hex;
 
 use crate::read_error::AttributeReadError;
-
-#[must_use]
-pub const fn channel(byte: u32) -> f32 {
-    (byte & 0xFF) as f32 / 255.0
-}
-
-#[must_use]
-pub fn byte(channel: f32) -> u8 {
-    (channel.clamp(0.0, 1.0) * 255.0) as u8
-}
-
-#[must_use]
-pub const fn rgb(packed: u32) -> [f32; 3] {
-    [channel(packed >> 16), channel(packed >> 8), channel(packed)]
-}
-
-#[must_use]
-pub const fn argb(packed: u32) -> [f32; 4] {
-    [
-        channel(packed >> 16),
-        channel(packed >> 8),
-        channel(packed),
-        channel(packed >> 24),
-    ]
-}
 
 #[must_use]
 pub fn rgb_hex([red, green, blue]: [f32; 3]) -> String {
@@ -59,17 +34,12 @@ fn integer(tag: &NbtTag) -> Option<i64> {
     }
 }
 
-pub(crate) fn float(tag: &NbtTag) -> Option<f32> {
+pub(crate) fn number(tag: &NbtTag) -> Option<Number> {
     match tag {
-        NbtTag::Float(value) => Some(*value),
-        NbtTag::Double(value) => Some(*value as f32),
-        other => integer(other).map(|value| value as f32),
+        NbtTag::Float(value) => Some(Number::Float(f64::from(*value))),
+        NbtTag::Double(value) => Some(Number::Float(*value)),
+        other => integer(other).map(Number::Integer),
     }
-}
-
-fn packed(text: &str, digits: usize) -> Option<u32> {
-    let hex = text.strip_prefix('#').filter(|hex| hex.len() == digits)?;
-    Hex::parse_u32(hex)
 }
 
 fn channels<const N: usize>(tag: &NbtTag) -> Option<[f32; N]> {
@@ -81,14 +51,14 @@ fn channels<const N: usize>(tag: &NbtTag) -> Option<[f32; N]> {
         return None;
     }
     for (slot, item) in out.iter_mut().zip(items) {
-        *slot = float(item)?;
+        *slot = number(item)?.float();
     }
     Some(out)
 }
 
 pub(crate) fn read_rgb(tag: &NbtTag) -> Result<[f32; 3], AttributeReadError> {
     let read = match tag {
-        NbtTag::String(text) => packed(text, 6).map(rgb),
+        NbtTag::String(text) => hex_rgb(text),
         NbtTag::List(_) => channels::<3>(tag),
         other => integer(other).map(|value| rgb(value as u32)),
     };
@@ -99,7 +69,7 @@ pub(crate) fn read_rgb(tag: &NbtTag) -> Result<[f32; 3], AttributeReadError> {
 
 pub(crate) fn read_argb(tag: &NbtTag) -> Result<[f32; 4], AttributeReadError> {
     let read = match tag {
-        NbtTag::String(text) => packed(text, 8).map(argb),
+        NbtTag::String(text) => hex_argb(text),
         NbtTag::List(_) => channels::<4>(tag),
         other => integer(other).map(|value| argb(value as u32)),
     };
