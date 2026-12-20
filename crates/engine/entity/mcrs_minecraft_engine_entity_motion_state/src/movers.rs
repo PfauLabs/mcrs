@@ -23,9 +23,4 @@ impl Movers {
     pub fn clear(&mut self) {
         self.0.clear();
     }
-
-    pub fn sort(&mut self) {
-        self.0.sort_unstable();
-        self.0.dedup();
-    }
 }

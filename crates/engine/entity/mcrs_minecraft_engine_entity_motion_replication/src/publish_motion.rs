@@ -86,6 +86,7 @@ pub(crate) fn publish_motion(
         }
     }
     moved.sort_unstable();
+    moved.dedup();
     for &subject in &moved {
         let Ok(((_, body, orientation, living), outcome, _, health, dying, mut published)) =
             entities.get_mut(subject.entity)

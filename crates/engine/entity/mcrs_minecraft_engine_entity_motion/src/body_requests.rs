@@ -134,7 +134,3 @@ pub(crate) fn movers_listed(movers: Res<Movers>) -> bool {
 pub(crate) fn clear_movers(mut movers: ResMut<Movers>) {
     movers.clear();
 }
-
-pub(crate) fn sort_movers(mut movers: ResMut<Movers>) {
-    movers.sort();
-}

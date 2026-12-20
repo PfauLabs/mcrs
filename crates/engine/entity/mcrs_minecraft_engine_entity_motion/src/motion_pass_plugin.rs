@@ -36,7 +36,6 @@ use crate::body_requests::bodies_pending;
 use crate::body_requests::clear_movers;
 use crate::body_requests::clear_pending_bodies;
 use crate::body_requests::movers_listed;
-use crate::body_requests::sort_movers;
 use crate::motion_collection::MoverQueues;
 use crate::motion_collection::collect_movers;
 use crate::motion_collection::collect_step_effects;
@@ -112,11 +111,6 @@ fn add_body_requests(app: &mut App) {
                 .with_input(CallPoint::Last)
                 .run_if(messages_pending::<BodyRequest>)
                 .in_set(BodySet::Requests),
-            sort_movers
-                .run_if(movers_listed)
-                .in_set(TickSet::WorldWrite)
-                .after(BodySet::Requests)
-                .after(MotionEffects),
         ),
     );
     app.add_systems(FixedFirst, clear_movers.run_if(movers_listed));
