@@ -135,8 +135,9 @@ after the change that it states.
   2. when it respawns after death (`player-death.md`);
   3. when it changes dimension (`dimension-change.md`, DIM-CHG-003, step 2);
   4. when a set of the world difficulty occurs (DIFF-VAL-003, DIFF-REQ-001, DIFF-CMD-003). Each
-     online player receives it, also when the value did not change. Two sets of one value from
-     two dimensions in one tick send one packet (DIFF-CMD-003, edge cases);
+     online player receives it, also when the value did not change. The one exception: two
+     commands `difficulty <name>` of one value from two dimensions in one tick send one packet
+     (DIFF-CMD-003, edge cases). Each accepted request of DIFF-REQ-001 sends its own packet;
   5. when a set of the lock occurs (DIFF-REQ-002). Each online player receives it.
 - **Postconditions:**
   - A set of the world difficulty sends the packet before the feedback of the command.
@@ -240,7 +241,8 @@ DIFF-E1: the reply is "The difficulty is Easy". `execute store result` stores 1.
     start.
   - The command does not change the lock.
 - **Edge cases:** two sources in two different dimensions run `difficulty <name>` with the same
-  `<name>` in one tick. Before that tick, the world difficulty is not `<name>`.
+  `<name>` in one tick. Before that tick, the world difficulty is not `<name>`. The world is not
+  a hardcore world: in a hardcore world, each command fails as DIFF-DEV-001 states.
   - Each command compares `<name>` with the world difficulty at the start of the tick. So both
     commands succeed.
   - Each command sends its own `commands.difficulty.success` and its own admin broadcast.

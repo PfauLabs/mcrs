@@ -558,6 +558,7 @@ Confidence: high.
 
 - **Behavior:** a login is an owner login when all these conditions are true:
   - the server is an integrated server;
+  - proxy forwarding is off;
   - the name in `hello` is equal to the owner's name. The comparison ignores case;
   - the connection is an in-process connection, or the client address is a loopback
     address. A loopback address is as `loopback-operators.md`, section 0.1, defines it.
@@ -576,9 +577,12 @@ Confidence: high.
   When proxy forwarding is on, the forwarded profile replaces both
   (`proxy-forwarding.md`, FWD-USE-001).
 - **Behavior:** a login from another address with the owner's name is not an owner login. It
-  goes through online mode as the login of each other name, and it gets its own profile.
+  uses the mode of the login of each other name: online mode when the conditions above are
+  true, offline mode otherwise. It gets its own profile.
 - **Behavior:** the server refuses a login when all these conditions are true:
   - the server is an integrated server;
+  - proxy forwarding is off. A forwarded login gets the forwarded profile and no offline
+    profile (`proxy-forwarding.md`, FWD-USE-001), so the refusal does not apply to it;
   - the login uses offline mode, or the session server does not confirm the join, or the
     session server is not available (LOGIN-ERR-005);
   - the connection is not an in-process connection, and the client address is not a
@@ -1566,8 +1570,8 @@ log, a packet or a disconnect reason can reach other people. Kind: semantic. Con
   entry of the owner or the owner rights of `difficulty.md`, DIFF-REQ-001 and DIFF-REQ-002.
   A process on the same machine connects from a loopback address. The server trusts it as it
   trusts the owner's client.
-- **Visible to the client:** yes. A client on another machine with the owner's name gets the
-  key exchange of online mode and its own profile. When its offline profile has the id of the
+- **Visible to the client:** yes. A client on another machine with the owner's name gets its
+  own profile. In online mode, it also gets the key exchange. When its offline profile has the id of the
   owner's profile, its disconnect screen shows the text of
   `multiplayer.disconnect.unverified_username`.
 - **Bug reference:** none.
