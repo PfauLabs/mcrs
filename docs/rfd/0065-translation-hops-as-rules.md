@@ -12,7 +12,8 @@
   crate of the modifier arithmetic). Amendment 4 of this RFD (the generated tables of step 5).
   Amendments 5 to 12 of this RFD (one engine crate, no runtime completeness gate, a hop as a
   static table, the state of a hop, the scope of the engine, entity data, data versus rule, and
-  one description of a packet).
+  one description of a packet). Amendment 13 of this RFD (the engine walks the leaves of a
+  layout).
 
 This RFD moves the mechanisms that the translation hops share out of the hop crates into two
 engine crates. After the work, a hop crate holds only its rules, a thin dispatch and a table of
@@ -718,6 +719,69 @@ the rules crate that read fields without the layout.
 ### Reason
 
 RFD 2, "One model at the boundary". Two descriptions of one packet differ over time.
+
+## Amendment 13
+
+The maintainer decided on 2026-12-20 that the engine does the generic work of a packet from its
+layout. This amendment completes Amendment 12. It replaces points 1, 9 and 10 of Amendment 7 in
+the part that gives a hop rows of text packets. It replaces the hooks that only remap ids or only
+rewrite text.
+
+### Problem
+
+After the move to static tables, the source of the hops grew. Each hop holds about 25 text rows
+whose source and target name the same packet. The text form is a fact of the packet, not of the
+hop. About 10 packets have a hook in each of the six hops. Most of these hooks only remap a
+registry id or rewrite a text. This work is the same in each hop.
+
+### Determination
+
+1. **Leaves name their content.** `Layout` gets three leaf forms:
+   - `Layout::Text(TextForm)`: a text. `TextForm` is `Component` (NBT), `Json` (a string) or
+     `Dialog` (the NBT of a dialog).
+   - `Layout::Id(IdKind)`: a var-int id of a registry or of a block state.
+   - `Layout::IdHolder(IdKind, &Layout)`: a holder. The value 0 comes before the inline form. A
+     value N greater than 0 is the id N - 1.
+   `IdKind` names one remap of the engine: block, block state, item, entity type, sound event,
+   particle type, menu and mob effect.
+2. **The visitor.** The layout crate holds the trait `Visit`. `Walker` calls it at each leaf of
+   the forms Text, Id, IdHolder, Stack, Template and EntityData. The visitor reads the leaf and
+   gives back the rest of the input, or it tells the walker to read the leaf. A closure
+   `FnMut(u16)` is the one empty host. It only sees the data components of a stack.
+3. **Packet names.** The generator writes the packet names of each version into the layout
+   crate, in id order. `Layouts::packet` finds the layout of a packet from its table and its id.
+4. **Differences from 778.** A table of a version from 773 to 777 has a base. A packet that the
+   table does not describe has the layout of the base.
+5. **The hop names its source layouts.** `Hop` gets the field `layouts`: the table of the source
+   version of the hop. A hop that has not moved has no table, and the engine does not walk its
+   packets.
+6. **The order for each packet.** The engine runs these steps in this order, and stops at the
+   first step that writes:
+   1. the phase hook of the direction, if one exists;
+   2. the packet hook for `(phase, id)`, if one exists;
+   3. in the down direction, the item packet walk of the play phase;
+   4. the layout walk, if the layout of the packet has a leaf that the engine edits;
+   5. in the down direction, the text row for `(phase, id)`, until the last hop moves;
+   6. the renumber by name through the `Plan`. A packet with no target id is a counted drop.
+7. **The layout walk.** The engine takes the target id from the `Plan` before it writes. The
+   login phase keeps the id. The engine edits each leaf through the `Editor` of the core:
+   - a Text leaf with the hovers of the hop;
+   - an Id leaf and an IdHolder leaf with the remap of its kind. A sound event that has no
+     target id becomes a direct sound;
+   - a Stack leaf and a Template leaf with the stack walks of the hop.
+   When no leaf changes, the engine copies the renumbered packet. It counts the degraded texts
+   only when a leaf changes. An EntityData leaf in a walked packet is an error, until a step
+   moves the entity data rules of the hops onto the engine.
+8. **A hook stays only for a rule.** A hop keeps a hook where the layout differs between the
+   two versions, or where a rule of a specification asks for custom work. A hook that only
+   reads state returns `Handled::Pass`, and the layout walk then edits the packet.
+9. **Text rows go.** A hop that moved has no text row. `TextRow` and `TextPacket` are deleted in
+   the change that moves the last hop.
+
+### Reason
+
+RFD 2, "One model at the boundary". A text row and a hook that only remaps an id are a second
+description of a packet. The layout already holds the position of each id and each text.
 
 ## References
 
