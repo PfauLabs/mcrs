@@ -102,15 +102,18 @@ impl<'a> Visit<'a> for Leaves<'_, 'a, '_, '_> {
         let visited = match leaf {
             Leaf::Text(TextForm::Component) => {
                 let text = self.editor.read::<WireNbt>()?;
-                *self.degraded += self.hovers.text(self.editor, &text)?;
+                let count = self.hovers.text(self.editor, &text)?;
+                *self.degraded = self.degraded.saturating_add(count);
                 Visited::Read
             }
             Leaf::Text(TextForm::Json) => {
-                *self.degraded += self.hovers.json_text(self.editor)?;
+                let count = self.hovers.json_text(self.editor)?;
+                *self.degraded = self.degraded.saturating_add(count);
                 Visited::Read
             }
             Leaf::Text(TextForm::Dialog) => {
-                *self.degraded += self.hovers.dialog_nbt(self.editor)?;
+                let count = self.hovers.dialog_nbt(self.editor)?;
+                *self.degraded = self.degraded.saturating_add(count);
                 Visited::Read
             }
             Leaf::Id(kind) => {
