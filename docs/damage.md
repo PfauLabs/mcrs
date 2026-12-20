@@ -145,9 +145,8 @@ The pass chain:
 4. `Report`. `apply_hits` has written one `Damaged { target, source, report }` for each accepted hit
    and one `Died { target, position, source }` for each death. Consumers run here. `position` is
    the position of the target when the hit that kills it applies (DMG-DTH-002). The hit request
-   holds it, and the caller of the push function gives it (RFD 58, section "The other components
-   of the same domains"). A consumer in more than one report set reads through one
-   `MessageCursor` of its crate.
+   holds it, and the caller of the push function gives it (RFD 58, section "The write queue"). A
+   consumer in more than one report set reads through one `MessageCursor` of its crate.
 
 `PacketFilter` and `Filter` take a mutable queue, not an observer: the order is stable, each chain
 gives one batch, and no dispatch runs for each hit.
@@ -207,8 +206,8 @@ Rules:
 - The order of the queue does not depend on the thread order or on the spawn order.
 - A death removes nothing by itself. The motion pass appends the removal of a body that is not a
   player when its death time is 20 or more, before its step. The drain of the pass despawns the
-  removed bodies in key order (DMG-DTH-003; RFD 58, section "Components and owners", "The
-  health and the timers"). No other plugin removes a dead mob. A dead player keeps its entity and its connection.
+  removed bodies in key order (DMG-DTH-003; RFD 58, section "The health and the
+  timers"). No other plugin removes a dead mob. A dead player keeps its entity and its connection.
   When its death time reaches 20, the server removes it from its viewers, also in a frozen game
   (PLD-DTH-002, CMD-TICK-012). It respawns only from a `RespawnRequest`.
 - A respawn starts only from a `RespawnRequest`. The engine never writes one.
