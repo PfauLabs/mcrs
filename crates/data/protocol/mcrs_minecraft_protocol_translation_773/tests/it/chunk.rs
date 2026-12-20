@@ -55,9 +55,16 @@ fn sign(item: &str, atlas: &str) -> Vec<u8> {
     ))
 }
 
-#[test]
-fn a_block_entity_maps_its_texts_and_stacks() {
-    let cases: [(&str, i32, Vec<u8>, i32, Vec<u8>, u64); 3] = [
+fn hover_lock(lock: &str) -> Vec<u8> {
+    nbt(&format!(
+        r#"{{front_text: {{messages: [{{text: "a", hover_event: {{action: "show_item", id: "minecraft:chest", components: {{"minecraft:lock": {lock}}}}}}}]}}}}"#
+    ))
+}
+
+type BlockEntityCase = (&'static str, i32, Vec<u8>, i32, Vec<u8>, u64);
+
+fn block_entity_cases() -> [BlockEntityCase; 6] {
+    [
         (
             "the item of a pot takes its substitute and loses a source-only component",
             source::LEVEL_CHUNK_WITH_LIGHT,
@@ -103,8 +110,62 @@ fn a_block_entity_maps_its_texts_and_stacks() {
             block_entity_data(773, sign("minecraft:trident", "minecraft:blocks")),
             0,
         ),
-    ];
-    for (name, source_id, body, target_id, expected, degraded) in cases {
+        (
+            "the lock of a pot item loses a source-only component type",
+            source::LEVEL_CHUNK_WITH_LIGHT,
+            chunk_with_entity(
+                774,
+                &pot(
+                    "minecraft:chest",
+                    r#""minecraft:lock": {items: "minecraft:nautilus_spawn_egg", components: {"minecraft:minimum_attack_charge": 0.5f, "minecraft:max_stack_size": 16}}"#,
+                ),
+            ),
+            target::LEVEL_CHUNK_WITH_LIGHT,
+            chunk_with_entity(
+                773,
+                &pot(
+                    "minecraft:chest",
+                    r#""minecraft:lock": {items: "minecraft:squid_spawn_egg", components: {"minecraft:max_stack_size": 16}}"#,
+                ),
+            ),
+            1,
+        ),
+        (
+            "a lock of a pot item that is no item predicate leaves the item",
+            source::LEVEL_CHUNK_WITH_LIGHT,
+            chunk_with_entity(
+                774,
+                &pot(
+                    "minecraft:chest",
+                    r#""minecraft:lock": {items: 5}, "minecraft:map_id": 3"#,
+                ),
+            ),
+            target::LEVEL_CHUNK_WITH_LIGHT,
+            chunk_with_entity(773, &pot("minecraft:chest", r#""minecraft:map_id": 3"#)),
+            1,
+        ),
+        (
+            "the lock of a hover item loses a check of any value",
+            source::BLOCK_ENTITY_DATA,
+            block_entity_data(
+                774,
+                hover_lock(
+                    r#"{predicates: {"minecraft:custom_name": {}, "minecraft:damage": {durability: 1}}}"#,
+                ),
+            ),
+            target::BLOCK_ENTITY_DATA,
+            block_entity_data(
+                773,
+                hover_lock(r#"{predicates: {"minecraft:damage": {durability: 1}}}"#),
+            ),
+            1,
+        ),
+    ]
+}
+
+#[test]
+fn a_block_entity_maps_its_texts_and_stacks() {
+    for (name, source_id, body, target_id, expected, degraded) in block_entity_cases() {
         let mut session = Session::new();
         let got = session.down(Phase::Game, source_id, &body);
         assert_eq!(got, [(target_id, expected)], "{name}");
