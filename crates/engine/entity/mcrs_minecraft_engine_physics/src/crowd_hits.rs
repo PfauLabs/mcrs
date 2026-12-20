@@ -8,13 +8,10 @@ use mcrs_minecraft_engine_damage::Crowd;
 use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::time_in_tick;
-use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion::CrowdCandidates;
+use mcrs_minecraft_engine_entity_motion::Crowding;
 use mcrs_minecraft_engine_entity_motion::Expired;
 use mcrs_minecraft_entity_key::WriterKey;
-
-use crate::crowd_damage_type::CrowdDamageType;
-use crate::entity_motion_plugin::push_rules;
 
 pub(crate) fn has_crowds(crowds: Res<CrowdCandidates>) -> bool {
     !crowds.entries().is_empty()
@@ -23,16 +20,15 @@ pub(crate) fn has_crowds(crowds: Res<CrowdCandidates>) -> bool {
 pub(crate) fn hit_crowds(
     crowds: Res<CrowdCandidates>,
     expired: Res<Expired>,
-    damage_type: Res<CrowdDamageType>,
+    crowding: Res<Crowding>,
     time: Option<Res<GameTime>>,
-    rules: Option<Res<GameRules>>,
     mut pending: ResMut<PendingHits>,
 ) {
-    let Some(damage_type) = damage_type.0 else {
+    let Some(damage_type) = crowding.damage_type else {
         return;
     };
     let hit = Hit::new(CROWD_DAMAGE, DamageSource::of(damage_type));
-    let limit = i64::from(push_rules(rules.as_deref()).max_entity_cramming) - 1;
+    let limit = i64::from(crowding.rules.max_entity_cramming) - 1;
     let now = time_in_tick(time.as_deref());
     let gone = expired.entries();
     for candidate in crowds.entries() {

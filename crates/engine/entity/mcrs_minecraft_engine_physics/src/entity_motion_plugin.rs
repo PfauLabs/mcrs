@@ -108,7 +108,7 @@ fn write_crowding(
     });
 }
 
-pub(crate) fn push_rules(rules: Option<&GameRules>) -> PushRules {
+fn push_rules(rules: Option<&GameRules>) -> PushRules {
     PushRules {
         max_entity_cramming: rules.map_or(PushRules::default().max_entity_cramming, |rules| {
             rules.get(GameRule::MaxEntityCramming)
