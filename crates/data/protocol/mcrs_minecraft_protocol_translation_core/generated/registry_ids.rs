@@ -28,6 +28,7 @@ pub mod v772 {
             "minecraft:blank",
         ];
     }
+    pub static NEW_ENTITY_BLOCKS: [u32; 0] = [];
 }
 pub mod v773 {
     pub mod debug_subscription {
@@ -76,6 +77,7 @@ pub mod v773 {
             "minecraft:blank",
         ];
     }
+    pub static NEW_ENTITY_BLOCKS: [u32; 1] = [1087];
 }
 pub mod v774 {
     pub mod decorated_pot_pattern {
@@ -106,11 +108,10 @@ pub mod v774 {
             "minecraft:blank",
         ];
     }
+    pub static NEW_ENTITY_BLOCKS: [u32; 0] = [];
 }
 pub mod v775 {
-    pub mod item {
-        pub const BRICK: u32 = 1026;
-    }
+    pub static NEW_ENTITY_BLOCKS: [u32; 0] = [];
 }
 pub mod v776 {
     pub mod command_argument_type {
@@ -200,9 +201,7 @@ pub mod v776 {
             "minecraft:blank",
         ];
     }
-    pub mod item {
-        pub const BRICK: u32 = 1054;
-    }
+    pub static NEW_ENTITY_BLOCKS: [u32; 1] = [999];
 }
 pub mod v777 {
     pub mod command_argument_type {
@@ -269,6 +268,7 @@ pub mod v777 {
         pub const SWING_ANIMATION: u32 = 60;
         pub const UUID: u32 = 61;
     }
+    pub static NEW_ENTITY_BLOCKS: [u32; 0] = [];
 }
 pub mod v778 {
     pub mod command_argument_type {
@@ -336,4 +336,5 @@ pub mod v778 {
         pub const VEC3: u32 = 61;
         pub const WORD: u32 = 62;
     }
+    pub static NEW_ENTITY_BLOCKS: [u32; 0] = [];
 }

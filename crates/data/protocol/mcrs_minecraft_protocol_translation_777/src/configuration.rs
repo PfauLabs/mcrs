@@ -14,8 +14,12 @@ use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 use crate::state::State;
 
-use crate::data::SOURCE_ONLY_ATTRIBUTES;
-use crate::data::SOURCE_ONLY_COMPONENTS;
+use mcrs_minecraft_environment_key::environment_attribute_keys::{
+    ENVIRONMENT_ATTRIBUTE_777, EnvironmentAttribute,
+};
+use mcrs_minecraft_item_component_key::data_component_type_keys::{
+    DATA_COMPONENT_TYPE_777, DataComponentType,
+};
 use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_777;
 use mcrs_minecraft_protocol_translation_core::HopContext;
 use mcrs_minecraft_protocol_translation_core::{Domain, Registry};
@@ -286,7 +290,7 @@ fn rewrite(tag: &mut NbtTag, removed: &mut Removed) {
     match tag {
         NbtTag::Compound(compound) => {
             compound.child_tags.retain(|(key, _)| {
-                let counter = if SOURCE_ONLY_ATTRIBUTES.contains(&key.as_str()) {
+                let counter = if source_only_attribute(key) {
                     &mut removed.attributes
                 } else if source_only_component(key) {
                     &mut removed.components
@@ -384,7 +388,7 @@ fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
 
 fn source_only_component(key: &str) -> bool {
     let key = key.strip_prefix('!').unwrap_or(key);
-    SOURCE_ONLY_COMPONENTS.contains(&key)
+    DataComponentType::read(key).is_some_and(|key| DATA_COMPONENT_TYPE_777.id(key).is_none())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -572,4 +576,8 @@ fn derive_tags(tags: &mut Vec<TagGroup<'_>>) {
 fn put(e: &mut Editor<'_, '_>, value: &impl Encode) -> Result<(), TranslateError> {
     let here = e.here();
     e.insert(&here, value)
+}
+
+fn source_only_attribute(name: &str) -> bool {
+    EnvironmentAttribute::read(name).is_some_and(|key| ENVIRONMENT_ATTRIBUTE_777.id(key).is_none())
 }

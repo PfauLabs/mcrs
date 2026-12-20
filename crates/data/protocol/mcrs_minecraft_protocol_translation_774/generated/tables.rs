@@ -473,10 +473,3 @@ pub(crate) static BLOCK_RULES: [BlockRule; 1] = [BlockRule {
         ],
     }],
 }];
-pub(crate) const SOURCE_ONLY_ATTRIBUTES: [&str; 3] = [
-    "minecraft:visual/ambient_light_color",
-    "minecraft:visual/block_light_tint",
-    "minecraft:visual/night_vision_color",
-];
-pub(crate) const SOURCE_ONLY_TEST_ENVIRONMENTS: [&str; 2] =
-    ["minecraft:clock_time", "minecraft:timeline_attributes"];

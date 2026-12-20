@@ -1,5 +1,6 @@
 use crate::components::{newer_id, older_id};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_key::item_keys::{ITEM_775, ITEM_776, Item};
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
@@ -10,7 +11,6 @@ use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_layout::Walker;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v775 as serverbound_v775;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
-use mcrs_minecraft_protocol_translation_core::registry_ids;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Malformed, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
@@ -346,14 +346,14 @@ fn a_claim_of_a_container_click_maps_its_item_and_component_ids_and_keeps_hash_a
     let got = inbound
         .send(
             serverbound_v775::play_serverbound::CONTAINER_CLICK,
-            &click(registry_ids::v775::item::BRICK, older),
+            &click(ITEM_775.id(Item::Brick).unwrap(), older),
         )
         .unwrap();
     assert_eq!(
         got,
         vec![(
             serverbound_v776::play_serverbound::CONTAINER_CLICK,
-            click(registry_ids::v776::item::BRICK, newer)
+            click(ITEM_776.id(Item::Brick).unwrap(), newer)
         )]
     );
 }

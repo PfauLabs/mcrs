@@ -1,6 +1,0 @@
-{
-  "source_only": [
-    {"name": "SOURCE_ONLY_ATTRIBUTES", "registries": ["minecraft:environment_attribute"]},
-    {"name": "SOURCE_ONLY_TEST_ENVIRONMENTS", "registries": ["minecraft:test_environment_definition_type"]}
-  ]
-}

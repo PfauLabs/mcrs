@@ -1126,12 +1126,9 @@ pub(crate) fn source_only_entity_blocks(older: &Schema, newer: &Schema) -> Resul
         .filter(|key| !known.contains(*key))
         .filter_map(|key| blocks.iter().position(|block| block == key))
         .collect();
-    if ids.is_empty() {
-        return Ok(String::new());
-    }
     let ids: Vec<usize> = ids.into_iter().collect();
     Ok(format!(
-        "pub(crate) static SOURCE_ONLY_ENTITY_BLOCKS: [u32; {}] = {ids:?};\n",
+        "pub static NEW_ENTITY_BLOCKS: [u32; {}] = {ids:?};\n",
         ids.len()
     ))
 }

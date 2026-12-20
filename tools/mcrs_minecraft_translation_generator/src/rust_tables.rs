@@ -108,55 +108,6 @@ fn module_name(registry: &str) -> String {
         .replace('/', "_")
 }
 
-#[derive(Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct HopSubsets {
-    #[serde(default)]
-    named_items: Vec<String>,
-    #[serde(default)]
-    source_only_entity_blocks: bool,
-    #[serde(default)]
-    source_only: Vec<SourceOnlyList>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SourceOnlyList {
-    name: String,
-    registries: Vec<String>,
-}
-
-fn read_subsets(translation: &Path, older: &Schema, newer: &Schema) -> Result<HopSubsets> {
-    let path = translation.join(format!(
-        "manifest/subsets/{}-{}.json",
-        older.protocol, newer.protocol
-    ));
-    if path.exists() {
-        read_json(&path)
-    } else {
-        Ok(HopSubsets::default())
-    }
-}
-
-fn named_items(translation: &Path, schemas: &[Schema]) -> Result<BTreeMap<i32, Vec<String>>> {
-    let mut named: BTreeMap<i32, Vec<String>> = BTreeMap::new();
-    for pair in schemas.windows(2) {
-        let [older, newer] = pair else {
-            continue;
-        };
-        let subsets = read_subsets(translation, older, newer)?;
-        for protocol in [older.protocol, newer.protocol] {
-            let keys = named.entry(protocol).or_default();
-            for key in &subsets.named_items {
-                if !keys.contains(key) {
-                    keys.push(key.clone());
-                }
-            }
-        }
-    }
-    Ok(named)
-}
-
 fn constant_name(key: &str) -> String {
     let path = key.split_once(':').map_or(key, |(_, path)| path);
     path.chars()
@@ -170,10 +121,9 @@ fn constant_name(key: &str) -> String {
         .collect()
 }
 
-fn registry_ids(translation: &Path, schemas: &[Schema]) -> Result<String> {
-    let named = named_items(translation, schemas)?;
+fn registry_ids(schemas: &[Schema]) -> Result<String> {
     let mut out = String::new();
-    for schema in schemas {
+    for (index, schema) in schemas.iter().enumerate() {
         let mut body = String::new();
         for IdRegistry {
             registry,
@@ -211,13 +161,8 @@ fn registry_ids(translation: &Path, schemas: &[Schema]) -> Result<String> {
             }
             writeln!(body, "}}").map_err(invalid)?;
         }
-        if let Some(keys) = named.get(&schema.protocol).filter(|keys| !keys.is_empty()) {
-            writeln!(body, "pub mod item {{").map_err(invalid)?;
-            for key in keys {
-                let id = registry_id(schema, "minecraft:item", key)?;
-                writeln!(body, "pub const {}: u32 = {id};", constant_name(key)).map_err(invalid)?;
-            }
-            writeln!(body, "}}").map_err(invalid)?;
+        if let Some(older) = index.checked_sub(1).and_then(|index| schemas.get(index)) {
+            body.push_str(&source_only_entity_blocks(older, schema)?);
         }
         if !body.is_empty() {
             writeln!(out, "pub mod v{} {{\n{body}}}", schema.protocol).map_err(invalid)?;
@@ -700,34 +645,6 @@ fn hover_defaults(
     ))
 }
 
-fn source_only_lists(lists: &[SourceOnlyList], older: &Schema, newer: &Schema) -> Result<String> {
-    let mut out = String::new();
-    for list in lists {
-        let mut keys = BTreeSet::new();
-        for registry in &list.registries {
-            let known: BTreeSet<&String> = older
-                .domains
-                .get(registry)
-                .map(|keys| keys.iter().collect())
-                .unwrap_or_default();
-            keys.extend(
-                registry_keys(newer, registry)?
-                    .iter()
-                    .filter(|key| !known.contains(key)),
-            );
-        }
-        let keys: Vec<&String> = keys.into_iter().collect();
-        writeln!(
-            out,
-            "pub(crate) const {}: [&str; {}] = {keys:?};",
-            list.name,
-            keys.len()
-        )
-        .map_err(invalid)?;
-    }
-    Ok(out)
-}
-
 fn hop_tables(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
     check_hop_complete(translation, older, newer)?;
     let mut source = key_substitutes(older)?;
@@ -735,11 +652,6 @@ fn hop_tables(translation: &Path, older: &Schema, newer: &Schema) -> Result<Stri
     source.push_str(&pair_sounds(older, newer)?);
     source.push_str(&block_rules(older, newer)?);
     source.push_str(&bed_states(older, newer)?);
-    let subsets = read_subsets(translation, older, newer)?;
-    if subsets.source_only_entity_blocks {
-        source.push_str(&source_only_entity_blocks(older, newer)?);
-    }
-    source.push_str(&source_only_lists(&subsets.source_only, older, newer)?);
     Ok(source)
 }
 
@@ -986,7 +898,7 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
         },
         Output {
             path: REGISTRY_IDS.to_owned(),
-            bytes: rustfmt(&registry_ids(&translation, &schemas)?)?,
+            bytes: rustfmt(&registry_ids(&schemas)?)?,
         },
         Output {
             path: format!("{PARTICLE_CRATE}/generated/option_forms.rs"),

@@ -11,9 +11,14 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_sound, substitute_key};
 
-use crate::data::SOURCE_ONLY_ATTRIBUTES;
-use crate::data::SOURCE_ONLY_TEST_ENVIRONMENTS;
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use mcrs_minecraft_environment_key::environment_attribute_keys::{
+    ENVIRONMENT_ATTRIBUTE_774, ENVIRONMENT_ATTRIBUTE_775, EnvironmentAttribute,
+};
+use mcrs_minecraft_game_registries::test_environment_definition_type_keys::{
+    TEST_ENVIRONMENT_DEFINITION_TYPE_774, TEST_ENVIRONMENT_DEFINITION_TYPE_775,
+    TestEnvironmentDefinitionType,
+};
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::{
     DATA_COMPONENT_PREDICATE_TYPE_774, DATA_COMPONENT_PREDICATE_TYPE_775,
 };
@@ -171,7 +176,7 @@ fn test_environment(tag: &mut NbtTag) {
         NbtTag::Compound(compound)
             if compound
                 .get_string(TYPE)
-                .is_some_and(|kind| SOURCE_ONLY_TEST_ENVIRONMENTS.contains(&kind)) =>
+                .is_some_and(source_only_test_environment) =>
         {
             let mut all_of = NbtCompound::new();
             all_of.put_string(TYPE, ALL_OF.to_string());
@@ -230,7 +235,7 @@ fn attributes(tag: &mut NbtTag) -> u64 {
                 {
                     let listed = map.child_tags.len();
                     map.child_tags
-                        .retain(|(key, _)| !SOURCE_ONLY_ATTRIBUTES.contains(&key.as_str()));
+                        .retain(|(key, _)| !source_only_attribute(key));
                     let removed = listed.saturating_sub(map.child_tags.len());
                     pruned = pruned.saturating_add(u64::try_from(removed).unwrap_or(u64::MAX));
                 }
@@ -366,4 +371,17 @@ fn source_only_predicate(key: &str) -> bool {
 fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {
     let named = |keys: &[&str]| keys.iter().any(|known| same_key(known, key));
     named(newer) && !named(older)
+}
+
+fn source_only_attribute(name: &str) -> bool {
+    EnvironmentAttribute::read(name).is_some_and(|key| {
+        ENVIRONMENT_ATTRIBUTE_775.id(key).is_some() && ENVIRONMENT_ATTRIBUTE_774.id(key).is_none()
+    })
+}
+
+fn source_only_test_environment(name: &str) -> bool {
+    TestEnvironmentDefinitionType::read(name).is_some_and(|key| {
+        TEST_ENVIRONMENT_DEFINITION_TYPE_775.id(key).is_some()
+            && TEST_ENVIRONMENT_DEFINITION_TYPE_774.id(key).is_none()
+    })
 }

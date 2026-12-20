@@ -10,6 +10,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_776, DATA_COMPONENT_TYPE_777, DataComponentType, MAP_COLOR_776,
     SWING_ANIMATION_776,
 };
+use mcrs_minecraft_item_key::item_keys::{ITEM_776, Item};
 use mcrs_minecraft_item_shape::CheckOnly;
 use mcrs_minecraft_item_shape::Cut;
 use mcrs_minecraft_item_shape::Field;
@@ -45,7 +46,6 @@ use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as older;
 use mcrs_minecraft_protocol_translation_rules::AdvancementPosition;
 use mcrs_minecraft_protocol_translation_rules::StackForm;
 use mcrs_minecraft_protocol_translation_rules::StackRules;
@@ -345,7 +345,8 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             let (present, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
             *input = rest;
             if *present == 0 {
-                let brick = self.core.var_int(older::item::BRICK)?;
+                let id = self.brick()?;
+                let brick = self.core.var_int(id)?;
                 self.core.insert(&at, &brick)?;
                 continue;
             }
@@ -367,6 +368,12 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         self.core.remove(start, input)
     }
 
+    fn brick(&mut self) -> Result<u32, ShapeError> {
+        ITEM_776
+            .id(Item::Brick)
+            .ok_or_else(|| self.core.fail(TranslateError::Internal))
+    }
+
     fn pots_up(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
         let start = *input;
         let at = self.core.field(start, start)?;
@@ -380,7 +387,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             let id = if side < listed {
                 self.read_count(input)?
             } else {
-                older::item::BRICK
+                self.brick()?
             };
             let target = items.map(id).map_err(|error| self.core.fail(error))?;
             let target = self.core.var_int(target)?;

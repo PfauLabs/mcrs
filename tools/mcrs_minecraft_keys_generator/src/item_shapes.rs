@@ -739,7 +739,7 @@ mod delta_tests {
 
 const PACKED_WIDTH: usize = 92;
 
-const HISTORY_REGISTRIES: [&str; 15] = [
+const HISTORY_REGISTRIES: [&str; 22] = [
     "minecraft:entity_type",
     "minecraft:item",
     "minecraft:data_component_type",
@@ -755,6 +755,13 @@ const HISTORY_REGISTRIES: [&str; 15] = [
     "minecraft:worldgen/feature_type",
     "minecraft:worldgen/material_condition_type",
     "minecraft:worldgen/material_rule_type",
+    "minecraft:environment_attribute",
+    "minecraft:test_environment_definition_type",
+    "minecraft:enchantment_effect_component_type",
+    "minecraft:enchantment_entity_effect_type",
+    "minecraft:enchantment_location_based_effect_type",
+    "minecraft:enchantment_level_based_value_type",
+    "minecraft:enchantment_value_effect_type",
 ];
 
 const RENAMED_HISTORY: [(&str, &str, u32); 4] = [

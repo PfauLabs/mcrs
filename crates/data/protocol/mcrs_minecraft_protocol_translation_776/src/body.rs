@@ -10,8 +10,10 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_sound};
 
-use crate::data::SOURCE_ONLY_ATTRIBUTES;
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use mcrs_minecraft_environment_key::environment_attribute_keys::{
+    ENVIRONMENT_ATTRIBUTE_776, ENVIRONMENT_ATTRIBUTE_777, EnvironmentAttribute,
+};
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_776, DATA_COMPONENT_TYPE_777,
 };
@@ -140,7 +142,7 @@ fn biome(body: &mut NbtTag) -> u64 {
     let listed = attributes.child_tags.len();
     attributes
         .child_tags
-        .retain(|(name, _)| !SOURCE_ONLY_ATTRIBUTES.contains(&name.as_str()));
+        .retain(|(name, _)| !source_only_attribute(name));
     let pruned = listed.saturating_sub(attributes.child_tags.len());
     for (_, value) in &mut attributes.child_tags {
         let NbtTag::Compound(modifier) = value else {
@@ -389,4 +391,10 @@ fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
 fn source_only_component(key: &str) -> bool {
     let named = |known: &[&str]| known.iter().any(|known| same_key(known, key));
     named(DATA_COMPONENT_TYPE_777.names()) && !named(DATA_COMPONENT_TYPE_776.names())
+}
+
+fn source_only_attribute(name: &str) -> bool {
+    EnvironmentAttribute::read(name).is_some_and(|key| {
+        ENVIRONMENT_ATTRIBUTE_777.id(key).is_some() && ENVIRONMENT_ATTRIBUTE_776.id(key).is_none()
+    })
 }

@@ -15,3 +15,132 @@ impl Registered for EnchantmentLevelBasedValueType {
     const REGISTRY: RegistryKey<Self> =
         RegistryKey::new(rl!("minecraft:enchantment_level_based_value_type"));
 }
+
+use mcrs_minecraft_static_registry::KeyOrder;
+
+#[rustfmt::skip]
+pub static ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_771: KeyOrder<EnchantmentLevelBasedValueType> = KeyOrder::new(
+    &[
+        "minecraft:clamped", "minecraft:fraction", "minecraft:levels_squared", "minecraft:linear",
+        "minecraft:lookup",
+    ],
+    &[
+        Some(EnchantmentLevelBasedValueType::Clamped),
+        Some(EnchantmentLevelBasedValueType::Fraction),
+        Some(EnchantmentLevelBasedValueType::LevelsSquared),
+        Some(EnchantmentLevelBasedValueType::Linear), Some(EnchantmentLevelBasedValueType::Lookup),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), None, Some(4),
+    ],
+);
+
+#[rustfmt::skip]
+pub static ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_772: KeyOrder<EnchantmentLevelBasedValueType> = KeyOrder::new(
+    &[
+        "minecraft:clamped", "minecraft:fraction", "minecraft:levels_squared", "minecraft:linear",
+        "minecraft:lookup",
+    ],
+    &[
+        Some(EnchantmentLevelBasedValueType::Clamped),
+        Some(EnchantmentLevelBasedValueType::Fraction),
+        Some(EnchantmentLevelBasedValueType::LevelsSquared),
+        Some(EnchantmentLevelBasedValueType::Linear), Some(EnchantmentLevelBasedValueType::Lookup),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), None, Some(4),
+    ],
+);
+
+#[rustfmt::skip]
+pub static ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_773: KeyOrder<EnchantmentLevelBasedValueType> = KeyOrder::new(
+    &[
+        "minecraft:clamped", "minecraft:fraction", "minecraft:levels_squared", "minecraft:linear",
+        "minecraft:lookup",
+    ],
+    &[
+        Some(EnchantmentLevelBasedValueType::Clamped),
+        Some(EnchantmentLevelBasedValueType::Fraction),
+        Some(EnchantmentLevelBasedValueType::LevelsSquared),
+        Some(EnchantmentLevelBasedValueType::Linear), Some(EnchantmentLevelBasedValueType::Lookup),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), None, Some(4),
+    ],
+);
+
+#[rustfmt::skip]
+pub static ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_774: KeyOrder<EnchantmentLevelBasedValueType> = KeyOrder::new(
+    &[
+        "minecraft:clamped", "minecraft:fraction", "minecraft:levels_squared", "minecraft:linear",
+        "minecraft:exponent", "minecraft:lookup",
+    ],
+    &[
+        Some(EnchantmentLevelBasedValueType::Clamped),
+        Some(EnchantmentLevelBasedValueType::Fraction),
+        Some(EnchantmentLevelBasedValueType::LevelsSquared),
+        Some(EnchantmentLevelBasedValueType::Linear),
+        Some(EnchantmentLevelBasedValueType::Exponent),
+        Some(EnchantmentLevelBasedValueType::Lookup),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5),
+    ],
+);
+
+#[rustfmt::skip]
+pub static ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_775: KeyOrder<EnchantmentLevelBasedValueType> = KeyOrder::new(
+    &[
+        "minecraft:clamped", "minecraft:fraction", "minecraft:levels_squared", "minecraft:linear",
+        "minecraft:exponent", "minecraft:lookup",
+    ],
+    &[
+        Some(EnchantmentLevelBasedValueType::Clamped),
+        Some(EnchantmentLevelBasedValueType::Fraction),
+        Some(EnchantmentLevelBasedValueType::LevelsSquared),
+        Some(EnchantmentLevelBasedValueType::Linear),
+        Some(EnchantmentLevelBasedValueType::Exponent),
+        Some(EnchantmentLevelBasedValueType::Lookup),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5),
+    ],
+);
+
+#[rustfmt::skip]
+pub static ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_776: KeyOrder<EnchantmentLevelBasedValueType> = KeyOrder::new(
+    &[
+        "minecraft:clamped", "minecraft:fraction", "minecraft:levels_squared", "minecraft:linear",
+        "minecraft:exponent", "minecraft:lookup",
+    ],
+    &[
+        Some(EnchantmentLevelBasedValueType::Clamped),
+        Some(EnchantmentLevelBasedValueType::Fraction),
+        Some(EnchantmentLevelBasedValueType::LevelsSquared),
+        Some(EnchantmentLevelBasedValueType::Linear),
+        Some(EnchantmentLevelBasedValueType::Exponent),
+        Some(EnchantmentLevelBasedValueType::Lookup),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5),
+    ],
+);
+
+#[rustfmt::skip]
+pub static ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_777: KeyOrder<EnchantmentLevelBasedValueType> = KeyOrder::new(
+    &[
+        "minecraft:clamped", "minecraft:fraction", "minecraft:levels_squared", "minecraft:linear",
+        "minecraft:exponent", "minecraft:lookup",
+    ],
+    &[
+        Some(EnchantmentLevelBasedValueType::Clamped),
+        Some(EnchantmentLevelBasedValueType::Fraction),
+        Some(EnchantmentLevelBasedValueType::LevelsSquared),
+        Some(EnchantmentLevelBasedValueType::Linear),
+        Some(EnchantmentLevelBasedValueType::Exponent),
+        Some(EnchantmentLevelBasedValueType::Lookup),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5),
+    ],
+);

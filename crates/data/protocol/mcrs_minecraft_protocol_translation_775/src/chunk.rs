@@ -16,8 +16,8 @@ use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_sections};
 
 use crate::block_entity;
 use crate::body;
-use crate::data::SOURCE_ONLY_ENTITY_BLOCKS;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_target;
+use mcrs_minecraft_protocol_translation_core::registry_ids::v776::NEW_ENTITY_BLOCKS;
 
 const SECTIONS: SectionCounts = SectionCounts {
     read: SECTION_COUNTS_BYTES,
@@ -130,7 +130,7 @@ pub(crate) fn block_event(
     let mut input = body.get(BLOCK_EVENT_HEAD..).ok_or(MALFORMED)?;
     let block = u32::try_from(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0)
         .map_err(|_| MALFORMED)?;
-    if SOURCE_ONLY_ENTITY_BLOCKS.binary_search(&block).is_ok() {
+    if NEW_ENTITY_BLOCKS.binary_search(&block).is_ok() {
         session.count_drop();
         return Ok(Handled::Done);
     }

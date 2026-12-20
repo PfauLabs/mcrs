@@ -832,8 +832,3 @@ pub(crate) static BLOCK_RULES: [BlockRule; 2] = [
         mapped: &[],
     },
 ];
-pub(crate) const SOURCE_ONLY_ATTRIBUTES: [&str; 3] = [
-    "minecraft:gameplay/creature_world_gen_spawn_probability",
-    "minecraft:gameplay/natural_mob_spawns",
-    "minecraft:gameplay/straw_bed_rule",
-];

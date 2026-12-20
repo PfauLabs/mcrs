@@ -16,3 +16,132 @@ impl Registered for TestEnvironmentDefinitionType {
     const REGISTRY: RegistryKey<Self> =
         RegistryKey::new(rl!("minecraft:test_environment_definition_type"));
 }
+
+use mcrs_minecraft_registries::static_key::KeyOrder;
+
+#[rustfmt::skip]
+pub static TEST_ENVIRONMENT_DEFINITION_TYPE_771: KeyOrder<TestEnvironmentDefinitionType> = KeyOrder::new(
+    &[
+        "minecraft:all_of", "minecraft:game_rules", "minecraft:time_of_day", "minecraft:weather",
+        "minecraft:function",
+    ],
+    &[
+        Some(TestEnvironmentDefinitionType::AllOf), Some(TestEnvironmentDefinitionType::GameRules),
+        None, Some(TestEnvironmentDefinitionType::Weather),
+        Some(TestEnvironmentDefinitionType::Function),
+    ],
+    &[
+        Some(0), None, None, Some(4), Some(1), None, Some(3),
+    ],
+);
+
+pub const TIME_OF_DAY_771: u32 = 2;
+
+#[rustfmt::skip]
+pub static TEST_ENVIRONMENT_DEFINITION_TYPE_772: KeyOrder<TestEnvironmentDefinitionType> = KeyOrder::new(
+    &[
+        "minecraft:all_of", "minecraft:game_rules", "minecraft:time_of_day", "minecraft:weather",
+        "minecraft:function",
+    ],
+    &[
+        Some(TestEnvironmentDefinitionType::AllOf), Some(TestEnvironmentDefinitionType::GameRules),
+        None, Some(TestEnvironmentDefinitionType::Weather),
+        Some(TestEnvironmentDefinitionType::Function),
+    ],
+    &[
+        Some(0), None, None, Some(4), Some(1), None, Some(3),
+    ],
+);
+
+pub const TIME_OF_DAY_772: u32 = 2;
+
+#[rustfmt::skip]
+pub static TEST_ENVIRONMENT_DEFINITION_TYPE_773: KeyOrder<TestEnvironmentDefinitionType> = KeyOrder::new(
+    &[
+        "minecraft:all_of", "minecraft:game_rules", "minecraft:time_of_day", "minecraft:weather",
+        "minecraft:function",
+    ],
+    &[
+        Some(TestEnvironmentDefinitionType::AllOf), Some(TestEnvironmentDefinitionType::GameRules),
+        None, Some(TestEnvironmentDefinitionType::Weather),
+        Some(TestEnvironmentDefinitionType::Function),
+    ],
+    &[
+        Some(0), None, None, Some(4), Some(1), None, Some(3),
+    ],
+);
+
+pub const TIME_OF_DAY_773: u32 = 2;
+
+#[rustfmt::skip]
+pub static TEST_ENVIRONMENT_DEFINITION_TYPE_774: KeyOrder<TestEnvironmentDefinitionType> = KeyOrder::new(
+    &[
+        "minecraft:all_of", "minecraft:game_rules", "minecraft:time_of_day", "minecraft:weather",
+        "minecraft:function",
+    ],
+    &[
+        Some(TestEnvironmentDefinitionType::AllOf), Some(TestEnvironmentDefinitionType::GameRules),
+        None, Some(TestEnvironmentDefinitionType::Weather),
+        Some(TestEnvironmentDefinitionType::Function),
+    ],
+    &[
+        Some(0), None, None, Some(4), Some(1), None, Some(3),
+    ],
+);
+
+pub const TIME_OF_DAY_774: u32 = 2;
+
+#[rustfmt::skip]
+pub static TEST_ENVIRONMENT_DEFINITION_TYPE_775: KeyOrder<TestEnvironmentDefinitionType> = KeyOrder::new(
+    &[
+        "minecraft:all_of", "minecraft:game_rules", "minecraft:clock_time",
+        "minecraft:timeline_attributes", "minecraft:weather", "minecraft:function",
+    ],
+    &[
+        Some(TestEnvironmentDefinitionType::AllOf), Some(TestEnvironmentDefinitionType::GameRules),
+        Some(TestEnvironmentDefinitionType::ClockTime),
+        Some(TestEnvironmentDefinitionType::TimelineAttributes),
+        Some(TestEnvironmentDefinitionType::Weather), Some(TestEnvironmentDefinitionType::Function),
+    ],
+    &[
+        Some(0), Some(2), None, Some(5), Some(1), Some(3), Some(4),
+    ],
+);
+
+#[rustfmt::skip]
+pub static TEST_ENVIRONMENT_DEFINITION_TYPE_776: KeyOrder<TestEnvironmentDefinitionType> = KeyOrder::new(
+    &[
+        "minecraft:all_of", "minecraft:clock_time", "minecraft:difficulty", "minecraft:function",
+        "minecraft:game_rules", "minecraft:timeline_attributes", "minecraft:weather",
+    ],
+    &[
+        Some(TestEnvironmentDefinitionType::AllOf), Some(TestEnvironmentDefinitionType::ClockTime),
+        Some(TestEnvironmentDefinitionType::Difficulty),
+        Some(TestEnvironmentDefinitionType::Function),
+        Some(TestEnvironmentDefinitionType::GameRules),
+        Some(TestEnvironmentDefinitionType::TimelineAttributes),
+        Some(TestEnvironmentDefinitionType::Weather),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), Some(6),
+    ],
+);
+
+#[rustfmt::skip]
+pub static TEST_ENVIRONMENT_DEFINITION_TYPE_777: KeyOrder<TestEnvironmentDefinitionType> = KeyOrder::new(
+    &[
+        "minecraft:all_of", "minecraft:clock_time", "minecraft:difficulty", "minecraft:function",
+        "minecraft:game_rules", "minecraft:timeline_attributes", "minecraft:weather",
+    ],
+    &[
+        Some(TestEnvironmentDefinitionType::AllOf), Some(TestEnvironmentDefinitionType::ClockTime),
+        Some(TestEnvironmentDefinitionType::Difficulty),
+        Some(TestEnvironmentDefinitionType::Function),
+        Some(TestEnvironmentDefinitionType::GameRules),
+        Some(TestEnvironmentDefinitionType::TimelineAttributes),
+        Some(TestEnvironmentDefinitionType::Weather),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), Some(6),
+    ],
+);

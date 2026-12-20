@@ -445,4 +445,3 @@ pub(crate) static BED_STATES: [StateRange; 1] = [StateRange {
     first: 1931,
     len: 256,
 }];
-pub(crate) static SOURCE_ONLY_ENTITY_BLOCKS: [u32; 1] = [999];

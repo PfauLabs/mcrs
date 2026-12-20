@@ -299,10 +299,3 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [&str; 38] = [
 ];
 use mcrs_minecraft_protocol_translation_rules::BlockRule;
 pub(crate) static BLOCK_RULES: [BlockRule; 0] = [];
-pub(crate) const SOURCE_ONLY_COMPONENTS: [&str; 1] = ["minecraft:post_piercing_attack"];
-pub(crate) const SOURCE_ONLY_TYPES: [&str; 4] = [
-    "minecraft:apply_exhaustion",
-    "minecraft:apply_impulse",
-    "minecraft:exponent",
-    "minecraft:exponential",
-];

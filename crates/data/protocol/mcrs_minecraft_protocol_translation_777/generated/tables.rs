@@ -466,5 +466,3 @@ pub(crate) static BLOCK_RULES: [BlockRule; 3] = [
         mapped: &[],
     },
 ];
-pub(crate) const SOURCE_ONLY_COMPONENTS: [&str; 1] = ["minecraft:dispense_behavior"];
-pub(crate) const SOURCE_ONLY_ATTRIBUTES: [&str; 1] = ["minecraft:visual/has_sky_occluder"];
