@@ -212,21 +212,19 @@ impl BlockPass for ServerPass<'_, '_, '_, '_, '_> {
                 || buffers.borrow_local_mut(),
                 |buffers, (stepped, key, age, &entity_type)| {
                     let StepBuffers { scratch, actions } = &mut **buffers;
-                    let Some(row) = motion_row(entity_type) else {
+                    let Some(mut row) = motion_row(entity_type) else {
                         return;
                     };
+                    if entity_type == EntityType::Item {
+                        row.lifetime = None;
+                    }
                     let head_yaw_limit = EntityTypeData::of(entity_type)
                         .and_then(EntityTypeData::mob)
                         .map(|mob| mob.head_yaw_limit);
-                    let lifetime = match entity_type {
-                        EntityType::Item => None,
-                        _ => row.lifetime,
-                    };
                     let body = StepBody {
                         key: *key,
                         head_yaw_limit,
                         row,
-                        lifetime,
                     };
                     step(stepped, body, age, pass, scratch, actions);
                 },
@@ -262,7 +260,6 @@ impl BlockPass for ViewerPass<'_, '_, '_, '_, '_> {
                         key: EntityUuid(client.uuid),
                         head_yaw_limit: None,
                         row,
-                        lifetime: row.lifetime,
                     };
                     step(stepped, body, &mut steps, pass, scratch, actions);
                 },
@@ -333,7 +330,6 @@ struct StepBody {
     key: EntityUuid,
     head_yaw_limit: Option<f32>,
     row: MotionRow,
-    lifetime: Option<u32>,
 }
 
 struct Stepping<'a> {
@@ -341,7 +337,6 @@ struct Stepping<'a> {
     key: EntityUuid,
     head_yaw_limit: Option<f32>,
     kind: &'a MotionRow,
-    lifetime: Option<u32>,
     dying: Option<&'a Dying>,
     liveness: Liveness,
     own: Option<GridRow>,
@@ -369,7 +364,6 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
         key,
         head_yaw_limit,
         row,
-        lifetime,
     }: StepBody,
     mut age: A,
     pass: &PassInput<'_, W>,
@@ -402,7 +396,6 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
             no_gravity: no_gravity.get(),
             rest,
             kind: &row,
-            lifetime,
             outcome,
             held,
             written,
@@ -411,35 +404,48 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
         return drift(drifting, &mut age, pass, scratch, actions);
     };
     let reread = attributes.as_ref().is_some_and(DetectChanges::is_changed);
-    let attributes = attributes.map_or_else(MotionAttributes::default, |attributes| {
-        MotionAttributes::of(attributes.instances())
-    });
-    let looked = rotations(orientation.state());
     let liveness = liveness(dying);
-    let flags = living_flags(liveness);
     let steering = steering.filter(|_| liveness == Liveness::Alive);
     let counting =
         liveness == Liveness::Dying || timers.is_some_and(|timers| timers.state().is_counting());
+    let looked = rotations(orientation.state());
     if let Some(steering) = steering {
-        let wanted = steering.wanted;
-        let orientation = orientation.step();
-        orientation.yaw = wanted.yaw;
-        orientation.pitch = wanted.pitch;
-        orientation.head_yaw = wanted.head_yaw;
+        face(orientation.reborrow(), steering);
     }
     let steered = steering
         .is_some_and(|steering| steering.input.length_squared() >= STILL_INPUT || steering.jump);
     if steered || counting || reread {
-        *rest.step() = RestState::Awake;
+        awaken(rest.reborrow());
     }
     let start = *body.state();
+    let wake = written || reread || pass.stirred.wakes(TileKey::at(start.position));
+    let cache = (!held)
+        .then(|| SectionCache::cover(pass.world, start.position))
+        .filter(|cache| takes_step(cache, start.position, held));
+    let Some(cache) = cache else {
+        if wake {
+            awaken(rest.reborrow());
+        }
+        if external || rotations(orientation.state()) != looked {
+            pass.moved(entity);
+        }
+        if id.is_some() {
+            outcome
+                .map_unchanged(|outcome| &mut outcome.path)
+                .set_if_neq(MovePath::at(start.position));
+        }
+        return;
+    };
+    let attributes = attributes.map_or_else(MotionAttributes::default, |attributes| {
+        MotionAttributes::of(attributes.instances())
+    });
+    let flags = living_flags(liveness);
     let path = outcome.path;
     let at = Stepping {
         entity,
         key,
         head_yaw_limit,
         kind: &row,
-        lifetime,
         dying,
         liveness,
         own: id.map(|id| grid_row(key, &start, path, &row, attributes.scale, id.0, flags)),
@@ -449,7 +455,7 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
         attributes,
         no_gravity: no_gravity.get(),
         travel: travel.state(),
-        wake: written || reread || pass.stirred.wakes(TileKey::at(start.position)),
+        wake,
         external,
     };
     let living = Living {
@@ -458,9 +464,8 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
         gait,
         rest,
         outcome,
-        held,
     };
-    advance(&at, living, &mut age, pass, scratch, actions);
+    advance(&at, &cache, living, &mut age, pass, scratch, actions);
 }
 
 struct Living<'a> {
@@ -469,11 +474,11 @@ struct Living<'a> {
     gait: Mut<'a, Gait>,
     rest: Mut<'a, Rest>,
     outcome: Mut<'a, StepOutcome>,
-    held: bool,
 }
 
 fn advance<W: CollisionWorld, A: DerefMut<Target = Age>>(
     at: &Stepping<'_>,
+    cache: &SectionCache<'_, W>,
     living: Living<'_>,
     age: &mut A,
     pass: &PassInput<'_, W>,
@@ -486,45 +491,43 @@ fn advance<W: CollisionWorld, A: DerefMut<Target = Age>>(
         mut gait,
         mut rest,
         mut outcome,
-        held,
     } = living;
-    let start = at.start;
-    let mut path = outcome.path;
-    let cache = SectionCache::cover(pass.world, start.position);
-    let stepped = takes_step(&cache, start.position, held);
-    let expiry = stepped.then(|| removed(at)).flatten();
-    if let Some(expiry) = expiry {
+    if let Some(expiry) = removed(at) {
         pass.expired.push(expiry);
-    } else if stepped {
-        let mut lent = Lent {
-            body: body.step(),
-            orientation: &mut orientation,
-            gait: gait.step(),
-            rest: rest.step(),
-            path: &mut path,
-        };
-        let kernel = simulate(at, &cache, &mut lent, age, pass, scratch, actions);
-        outcome.set_if_neq(StepOutcome {
-            start: start.position,
-            kernel,
-            path,
-        });
-        if let Some(expiry) = expire(at, age.get()) {
-            pass.expired.push(expiry);
+        if at.own.is_some() {
+            outcome
+                .map_unchanged(|outcome| &mut outcome.path)
+                .set_if_neq(MovePath::at(at.start.position));
         }
         return;
-    } else {
-        if at.wake {
-            *rest.step() = RestState::Awake;
-        }
-        if at.external || turned(at, orientation.state()) {
-            pass.moved(at.entity);
-        }
     }
-    if at.own.is_some() {
-        outcome
-            .map_unchanged(|outcome| &mut outcome.path)
-            .set_if_neq(MovePath::at(start.position));
+    let gait_before = gait_bits(gait.state());
+    let rest_before = *rest.state();
+    let mut path = outcome.path;
+    let mut lent = Lent {
+        body: body.bypass_change_detection().step(),
+        orientation: &mut orientation,
+        gait: gait.bypass_change_detection().step(),
+        rest: rest.bypass_change_detection().step(),
+        path: &mut path,
+    };
+    let kernel = simulate(at, cache, &mut lent, age, pass, scratch, actions);
+    if !same_bits(&at.start, body.state()) {
+        body.set_changed();
+    }
+    if gait_bits(gait.state()) != gait_before {
+        gait.set_changed();
+    }
+    if !same_rest(&rest_before, rest.state()) {
+        rest.set_changed();
+    }
+    outcome.set_if_neq(StepOutcome {
+        start: at.start.position,
+        kernel,
+        path,
+    });
+    if let Some(expiry) = expire(at, age.get()) {
+        pass.expired.push(expiry);
     }
 }
 
@@ -535,7 +538,6 @@ struct Drifting<'a> {
     no_gravity: bool,
     rest: Mut<'a, Rest>,
     kind: &'a MotionRow,
-    lifetime: Option<u32>,
     outcome: Mut<'a, StepOutcome>,
     held: bool,
     written: bool,
@@ -556,7 +558,6 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
         no_gravity,
         mut rest,
         kind,
-        lifetime,
         mut outcome,
         held,
         written,
@@ -564,38 +565,44 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
     } = drifting;
     let start = *body.state();
     let wake = written || pass.stirred.wakes(TileKey::at(start.position));
-    let cache = SectionCache::cover(pass.world, start.position);
-    if !takes_step(&cache, start.position, held) {
+    let cache = (!held)
+        .then(|| SectionCache::cover(pass.world, start.position))
+        .filter(|cache| takes_step(cache, start.position, held));
+    let Some(cache) = cache else {
         if wake {
-            *rest.step() = RestState::Awake;
+            awaken(rest.reborrow());
         }
         if external {
             pass.moved(entity);
         }
         return;
-    }
+    };
     let view = View::new(&cache, &NoBodies, pass.tables);
     let mut path = outcome.path;
+    let rest_before = *rest.state();
     let moving = Moving {
         key,
         kind,
-        body: body.step(),
+        body: body.bypass_change_detection().step(),
         age: age.get(),
         phase: key.phase_offset(),
         last_path: &mut path,
-        rest: rest.step(),
+        rest: rest.bypass_change_detection().step(),
         no_gravity,
         living: None,
     };
     let kernel = tick_entity(view, pass.side, moving, wake, actions, scratch);
     actions.clear();
+    if !same_rest(&rest_before, rest.state()) {
+        rest.set_changed();
+    }
     age.advance();
     outcome.set_if_neq(StepOutcome {
         start: start.position,
         kernel,
         path,
     });
-    if lifetime.is_some_and(|lifetime| age.get() >= lifetime) {
+    if kind.lifetime.is_some_and(|lifetime| age.get() >= lifetime) {
         let expiry = Expiry {
             entity,
             key,
@@ -603,20 +610,65 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
         };
         pass.expired.push(expiry);
     }
-    let body = *body.state();
-    if same_bits(&start, &body) {
+    let body_after = *body.state();
+    if same_bits(&start, &body_after) {
         if external {
             pass.moved(entity);
         }
         return;
     }
+    body.set_changed();
     let moved = external
-        || body.position != start.position
-        || body.flags != start.flags
+        || body_after.position != start.position
+        || body_after.flags != start.flags
         || kernel.bounced
-        || wake && body.velocity != start.velocity;
+        || wake && body_after.velocity != start.velocity;
     if moved {
         pass.moved(entity);
+    }
+}
+
+fn awaken(mut rest: Mut<'_, Rest>) {
+    if *rest.state() != RestState::Awake {
+        *rest.step() = RestState::Awake;
+    }
+}
+
+fn same_rest(before: &RestState, after: &RestState) -> bool {
+    match (before, after) {
+        (RestState::Awake, RestState::Awake) => true,
+        (RestState::Candidate(before), RestState::Candidate(after))
+        | (RestState::Resting(before), RestState::Resting(after)) => same_bits(before, after),
+        _ => false,
+    }
+}
+
+fn gait_bits(gait: &GaitState) -> (u8, bool, u32, u8) {
+    (
+        gait.jump_delay,
+        gait.in_powder_snow,
+        gait.stable_head_yaw.to_bits(),
+        gait.stable_count,
+    )
+}
+
+fn face(orientation: Mut<'_, Orientation>, steering: &Steering) {
+    let wanted = steering.wanted;
+    let turned = OrientationState {
+        yaw: wanted.yaw,
+        pitch: wanted.pitch,
+        head_yaw: wanted.head_yaw,
+        ..*orientation.state()
+    };
+    set_orientation(orientation, turned);
+}
+
+fn set_orientation(mut orientation: Mut<'_, Orientation>, next: OrientationState) {
+    let bits = |state: &OrientationState| {
+        [state.yaw, state.pitch, state.head_yaw, state.body_yaw].map(f32::to_bits)
+    };
+    if bits(orientation.state()) != bits(&next) {
+        *orientation.step() = next;
     }
 }
 
@@ -703,7 +755,7 @@ fn turn(at: &Stepping<'_>, lent: &mut Lent<'_, '_>, head_yaw_limit: f32) {
     if (turn_bits(&orientation, lent.gait), lent.gait.stable_count) == before {
         return;
     }
-    *lent.orientation.step() = orientation;
+    set_orientation(lent.orientation.reborrow(), orientation);
     *lent.rest = RestState::Awake;
 }
 
@@ -746,7 +798,7 @@ fn removed(at: &Stepping<'_>) -> Option<Expiry> {
 }
 
 fn expire(at: &Stepping<'_>, age: u32) -> Option<Expiry> {
-    let expires = at.lifetime.is_some_and(|lifetime| age >= lifetime);
+    let expires = at.kind.lifetime.is_some_and(|lifetime| age >= lifetime);
     expires.then_some(Expiry {
         entity: at.entity,
         key: at.key,

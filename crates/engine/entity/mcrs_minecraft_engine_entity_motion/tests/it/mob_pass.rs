@@ -40,6 +40,7 @@ use mcrs_minecraft_engine_entity_motion::ExpiryCause;
 use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
 use mcrs_minecraft_engine_entity_motion::Orientation;
+use mcrs_minecraft_engine_entity_motion::Rest;
 use mcrs_minecraft_engine_entity_motion::ServerMotionPlugin;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
@@ -470,4 +471,49 @@ fn a_body_moved_by_a_command_is_a_mover_at_the_end_of_its_tick() {
     world.run_schedule(CommandSettle);
     world.run_schedule(FixedUpdate);
     assert_eq!(app.world().resource::<Movers>().entities(), [pushed]);
+}
+
+#[test]
+fn a_body_at_rest_for_a_step_shows_no_change() {
+    let mut app = app(Crowding::default());
+    let still = DVec3::new(0.5, 64.0, 0.5);
+    let zombie = mob(&mut app, 1, still);
+    let resting = still + DVec3::X * 8.0;
+    let item = app.world_mut().spawn_empty().id();
+    spawn_server_body(
+        app.world_mut().commands().entity(item),
+        EntityUuid::from_u128(2),
+        EntityType::Item,
+        BodyStart {
+            no_gravity: true,
+            ..BodyStart::other(BodyState {
+                position: resting,
+                ..BodyState::default()
+            })
+        },
+    );
+    app.world_mut().flush();
+    for _ in 0..10 {
+        tick(&mut app);
+    }
+    let changes = |app: &App, entity: Entity| {
+        let world = app.world();
+        let entity = world.entity(entity);
+        let age = entity.get::<Age>().map(|age| age.get());
+        let changed = [
+            entity.get_ref::<Body>().map(|part| part.last_changed()),
+            entity.get_ref::<Rest>().map(|part| part.last_changed()),
+            entity.get_ref::<Orientation>().map(|part| part.last_changed()),
+            entity.get_ref::<Gait>().map(|part| part.last_changed()),
+        ];
+        (age, changed)
+    };
+    for (name, entity, position) in [("mob", zombie, still), ("item", item, resting)] {
+        let (age, before) = changes(&app, entity);
+        tick(&mut app);
+        let (stepped, after) = changes(&app, entity);
+        assert_eq!(stepped, age.map(|age| age + 1), "{name} steps");
+        assert_eq!(after, before, "{name}");
+        assert_eq!(body(&app, entity).position, position, "{name} rests");
+    }
 }
