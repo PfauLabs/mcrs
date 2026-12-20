@@ -31,7 +31,7 @@ import Status from '~/components/Status.astro';
 
 ## Состояние и возрождение бота
 
-Бот может работать с тем же состоянием без GUI. `mcrs_minecraft_client_world` хранит `Vitals` и `FoodLevel` на локальном `Player`, отправляет `PlayerKilled` с сообщением о смерти и `RespawnScreen` и принимает сообщение `RequestRespawn`. Если соединение есть, каждый запрос отправляет `ServerboundClientCommand` с `ClientCommandAction::PerformRespawn`. `mcrs_minecraft_client_entity` также отправляет `EntityDamaged`, когда урон получает локальный игрок или отслеживаемая сущность.[^1085]
+Бот может работать с тем же состоянием без GUI. `mcrs_minecraft_client_world` хранит `Health` и `FoodLevel` на локальном `Player`, отправляет `PlayerKilled` с сообщением о смерти и `RespawnScreen` и принимает сообщение `RequestRespawn`. Если соединение есть, каждый запрос отправляет `ServerboundClientCommand` с `ClientCommandAction::PerformRespawn`. `mcrs_minecraft_client_entity` также отправляет `EntityDamaged`, когда урон получает локальный игрок или отслеживаемая сущность.[^1085]
 
 ## Дальше
 

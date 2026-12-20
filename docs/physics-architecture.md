@@ -403,13 +403,15 @@ A mob is a Bevy entity (planned). It has these components:
 | `Mob` | identity; the index `EntityUuid -> Entity` has one owner |
 | `EntityUuid` | the order key (§4) |
 | `Body`, `Orientation`, `NoGravity`, `Travel`, `Gait`, `Rest`, `Age` | the owned components of the motion plugin, as for the items |
-| `MotionKind` | the `MotionRow` of the kind |
+| `EntityType` | the type of the mob; `motion_row` gives the `MotionRow` of the type |
 | `Steering` | the input and the wanted rotation of the AI; the AI writes it, the pass reads it |
 | `MobAiState` | the AI state (`mcrs_minecraft_engine_mob_ai`) |
 | a component for each side column | for example the steering state and the attributes |
 
 The kernel steps one `Moving` with its `MotionRow` (`tick_entity`). `Moving` borrows the parts from
-the owned components of the entity.
+the owned components of the entity. The pass gets the row from the entity type with `motion_row` of
+`mcrs_minecraft_engine_entity_motion` at each step, and it does not step a body whose type has no
+row.
 
 - **Moving entities that are not players.** Items, falling blocks, primed TNT, experience orbs,
   projectiles and mobs are ECS entities with components, not rows. One pass in `Simulate`
@@ -444,12 +446,12 @@ and the shared `Orientation`, and players and server entities use the same `Tile
 | Data | Class (bevy-ecs) | Home | Writer |
 |------|------------------|------|--------|
 | position, velocity, rotation, pose, motion state, rest, steering of an entity | authoritative | the owned components of the motion plugin (`Body`, `Orientation`, `Rest` and the others); players: `PlayerRows` | the writer of the phase (§3.7) |
-| motion class, UUID | authoritative, immutable | components (`MotionKind`, `EntityUuid`) | the life cycle |
+| entity type, UUID | authoritative, immutable | components (`EntityType`, `EntityUuid`) | the life cycle |
 | body size | derived from class, pose, `scale`, baby; cached per entity | component | one projection in the apply step; `tick_player` derives it from the pose on read (§9) |
 | accepted player state, server copy | authoritative | `PlayerRows` + `Prediction` | `predict`, the server part |
 | grid rows, position table | materialized, frozen | `BodyGrid` | its owner system, before the pass |
 | the owned components of a moving entity that is not a player (`Body`, `Rest`, `Age` and the others) | authoritative | ECS components | the motion pass in `Simulate`; outside `Simulate`, `apply_body_requests` for a body request of a plugin (§6.9) |
-| `MotionKind` | authoritative, constant while the entity moves | ECS component | the kind plugin |
+| `MotionRow` of an entity | derived from the entity type | none: `motion_row` computes it at each step | none |
 | `Dropped.pos` of an item | projection of `Body` | ECS component | one writer: the item plugin, after the motion pass |
 | `Movers` | temporal fact of the tick | resource | the motion pass; it holds from the end of one pass to the start of the next |
 | `PublishedTile` | materialized: the tile in which the viewers know the entity | ECS component | the publisher, in `MotionPublish` |
@@ -511,7 +513,7 @@ up).
 
 ### 6.8 In-air batch
 
-`MotionKind` is a value, so entities of several classes share an archetype. The in-air entities batch
+The motion row is a function of `EntityType`, a value, so entities of several classes share an archetype. The in-air entities batch
 in f64 lanes of 4, bit-identical to the scalar path. The batch path needs a sort by class or a marker
 per class. This is planned and not measured; the migration pull request measures the batch.
 
@@ -528,9 +530,9 @@ world and the kernel tables to the pass. After `MotionSteps`, the plugin replace
 `EntityMotionPlugin` of `mcrs_minecraft_engine_physics` does these steps over `BlockWorld`.
 A plugin adds a kind in these steps:
 
-1. Spawn the entity with a `MotionKind` that holds the `MotionRow` of the kind. On a server, spawn
-   it with `spawn_server_body`, which also inserts the `EntityUuid` and the `EntityType`. On a client,
-   spawn it with `spawn_body`.
+1. Spawn the entity with an entity type for which `motion_row` gives a `MotionRow`. On a server,
+   spawn it with `spawn_server_body`, which also inserts the `EntityUuid` and the `EntityType`. On a
+   client, spawn it with `spawn_body`; the pass of the client reads the type from `ClientEntity`.
    An entity that gets them through commands before `MotionPass` moves in the same tick.
 2. Add an `Appearance` when viewers see the kind. The replication plugin holds each new
    body without a `MotionId` with `MotionHold`. In `MotionRelease`, it gives a `MotionId` to each held entity

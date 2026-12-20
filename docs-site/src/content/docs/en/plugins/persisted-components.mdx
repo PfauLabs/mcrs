@@ -61,7 +61,7 @@ Use `TravelOnly` for state that belongs to the connection and not to the save. T
 
 The server uses this registry to save and carry player components only.
 
-Player health uses this registry too. The engine's codec saves `Vitals` under the existing `Health`, `AbsorptionAmount`, `HurtTime` and `DeathTime` keys; those values no longer live in `PlayerFileState`. Loading clamps health to the range from zero to the current maximum and replaces a non-finite value with that maximum.[^pr1082]
+Player health uses this registry too. The engine's codec saves `Health`, `HurtTimers` and `Dying` under the existing `Health`, `AbsorptionAmount`, `HurtTime` and `DeathTime` keys; those values no longer live in `PlayerFileState`. Loading clamps health to the range from zero to the current maximum and replaces a non-finite value with that maximum.[^pr1082]
 
 ## Save another shape, or write the codec yourself
 

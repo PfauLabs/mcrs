@@ -351,7 +351,7 @@ Preferred hybrid model:
 |---|---|
 | Static blocks | palette-compressed chunk/section storage |
 | Active blocks | sparse indices / activity structures |
-| Entities: hot motion state (position, velocity, motion flags, rest, steering) | the owned components of the motion plugin (`Body`, `Orientation`, `Rest` and the others) and `MotionKind`; the motion pass steps them, and the physics kernel crate reads the other bodies through a body grid |
+| Entities: hot motion state (position, velocity, motion flags, rest, steering) | the owned components of the motion plugin (`Body`, `Orientation`, `Rest` and the others) and `EntityType`, from which `motion_row` gives the motion row; the motion pass steps them, and the physics kernel crate reads the other bodies through a body grid |
 | Entities: cold state (health, equipment, attributes, team, custom data) | Bevy ECS |
 | Entities: AI state (the AI with its goals, the body with its controls and the idle time) | components of the mob entity, inserted when the mob gets an AI and removed with the entity; a save holds only the persisted memories, and a load or a dimension change gives a new state (AIT-DEC-008 of `docs/spec/entity-ai-timing.md`); the save is not implemented yet (issue #1268) |
 | Players | rows of the body store (position, rotation, pose); cold state in Bevy ECS |
