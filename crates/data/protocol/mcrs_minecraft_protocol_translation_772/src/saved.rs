@@ -140,8 +140,13 @@ pub(crate) fn debug_stick(hop: Hop, state: &mut NbtTag) -> Walked {
     }
 }
 
-pub(crate) fn walk(hop: Hop, node: NodeId, tag: &mut NbtTag) -> Result<Walked, ShapeError> {
-    let mut sink = Saved::new(hop, Recovery::Lock);
+pub(crate) fn walk(
+    hovers: &Hovers,
+    hop: Hop,
+    node: NodeId,
+    tag: &mut NbtTag,
+) -> Result<Walked, ShapeError> {
+    let mut sink = Saved::new(hovers, hop, Recovery::Lock);
     walk_saved(tables(hop).output, node, tag, &names(hop), &mut sink)?;
     Ok(Walked {
         changed: sink.changed,
@@ -149,9 +154,9 @@ pub(crate) fn walk(hop: Hop, node: NodeId, tag: &mut NbtTag) -> Result<Walked, S
     })
 }
 
-pub(crate) fn hover_item(item: &mut NbtCompound) -> HoverItem {
+fn hover_item(hovers: &Hovers, item: &mut NbtCompound) -> HoverItem {
     let mut stack = NbtTag::Compound(core::mem::replace(item, NbtCompound::new()));
-    let mut sink = Saved::new(Hop::Down, Recovery::Hover);
+    let mut sink = Saved::new(hovers, Hop::Down, Recovery::Hover);
     let walked = walk_stack(SHAPES_772, &mut stack, &names(Hop::Down), &mut sink);
     if let NbtTag::Compound(walked) = stack {
         *item = walked;
@@ -162,16 +167,18 @@ pub(crate) fn hover_item(item: &mut NbtCompound) -> HoverItem {
     }
 }
 
-struct Saved {
+struct Saved<'h> {
+    hovers: &'h Hovers,
     hop: Hop,
     recovery: Recovery,
     changed: bool,
     lost: u64,
 }
 
-impl Saved {
-    fn new(hop: Hop, recovery: Recovery) -> Self {
+impl<'h> Saved<'h> {
+    fn new(hovers: &'h Hovers, hop: Hop, recovery: Recovery) -> Self {
         Self {
+            hovers,
             hop,
             recovery,
             changed: false,
@@ -184,7 +191,7 @@ impl Saved {
     }
 }
 
-impl SavedSink for Saved {
+impl SavedSink for Saved<'_> {
     fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
         if self.hop == Hop::Down {
             let change = substitute_entry(table, name, &KEY_SUBSTITUTES, &SOURCE_ONLY_SOUNDS);
@@ -211,7 +218,7 @@ impl SavedSink for Saved {
             return Ok(());
         }
         let before = text.clone();
-        let degraded = HOVERS.tree(text);
+        let degraded = self.hovers.tree(text);
         self.lose(degraded);
         self.changed |= *text != before;
         Ok(())

@@ -177,7 +177,7 @@ fn release(
                 _ => 0,
             };
             session.count_pruned(pruned);
-            session.count_degraded(saved::keys(tag));
+            session.count_degraded(saved::keys(&saved::HOVERS, tag));
         }
         out.edit(&mut session.edits, target::REGISTRY_DATA, &[], |e| {
             let here = e.here();

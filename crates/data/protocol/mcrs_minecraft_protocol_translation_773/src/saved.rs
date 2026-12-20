@@ -48,12 +48,17 @@ pub(crate) const fn tables(hop: Hop) -> (ShapeTable<'static>, ShapeTable<'static
 }
 
 pub(crate) fn walk(
+    hovers: &Hovers,
     hop: Hop,
     node: NodeId,
     root: NodeId,
     tag: &mut NbtTag,
 ) -> Result<Walked, ShapeError> {
-    let mut sink = Saved::default();
+    let mut sink = Saved {
+        hovers,
+        changed: false,
+        lost: 0,
+    };
     if hop == Hop::Down {
         let mut proof = Proof::default();
         walk_saved(SHAPES_774, node, tag, &KeyNames(newer_keys), &mut proof)?;
@@ -112,13 +117,13 @@ impl SavedSink for Proof {
     }
 }
 
-#[derive(Default)]
-struct Saved {
+struct Saved<'h> {
+    hovers: &'h Hovers,
     changed: bool,
     lost: u64,
 }
 
-impl SavedSink for Saved {
+impl SavedSink for Saved<'_> {
     fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
         match substitute_entry(table, name, &KEY_SUBSTITUTES, &SOURCE_ONLY_SOUNDS) {
             EntryChange::Kept => {}
@@ -133,7 +138,7 @@ impl SavedSink for Saved {
 
     fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {
         let before = text.clone();
-        let degraded = HOVERS.tree(text);
+        let degraded = self.hovers.tree(text);
         self.lost = self.lost.saturating_add(degraded);
         self.changed |= *text != before;
         Ok(())
@@ -182,12 +187,12 @@ impl SavedSink for Up {
     }
 }
 
-pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
+pub(crate) fn compound_keys(hovers: &Hovers, compound: &mut NbtCompound) -> u64 {
     apply_block_rules(compound, &BLOCK_RULES);
     let mut degraded = item_components(compound);
     compound.child_tags.retain_mut(|(name, child)| {
         if same_key(LOCK, name) {
-            let lost = lock_down(child);
+            let lost = lock_down(hovers, child);
             degraded = degraded.saturating_add(lost.unwrap_or(1));
             return lost.is_some();
         }
@@ -203,7 +208,7 @@ pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
                 Nested::from(0)
             }
             NbtTag::String(key) => string(key, child_sound(key)),
-            _ => Nested::from(keys(child)),
+            _ => Nested::from(keys(hovers, child)),
         };
         if let Some(direct) = nested.direct {
             *child = direct;
@@ -214,24 +219,24 @@ pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
     degraded
 }
 
-fn lock_down(lock: &mut NbtTag) -> Option<u64> {
+fn lock_down(hovers: &Hovers, lock: &mut NbtTag) -> Option<u64> {
     let node = SHAPES_774.root_node(ITEM_PREDICATE_ROOT)?;
     let root = SHAPES_773.root_node(ITEM_PREDICATE_ROOT)?;
-    walk(Hop::Down, node, root, lock)
+    walk(hovers, Hop::Down, node, root, lock)
         .ok()
         .map(|walked| walked.lost)
 }
 
-pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
+pub(crate) fn keys(hovers: &Hovers, tag: &mut NbtTag) -> u64 {
     match tag {
-        NbtTag::Compound(compound) => compound_keys(compound),
+        NbtTag::Compound(compound) => compound_keys(hovers, compound),
         NbtTag::List(list) => list.iter_mut().fold(0u64, |degraded, child| {
             let nested = match child {
                 NbtTag::String(key) => {
                     let sound = child_sound(key);
                     string(key, sound)
                 }
-                _ => Nested::from(keys(child)),
+                _ => Nested::from(keys(hovers, child)),
             };
             if let Some(direct) = nested.direct {
                 *child = direct;
@@ -250,10 +255,8 @@ pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
     }
 }
 
-fn hover_item(item: &mut NbtCompound) -> HoverItem {
-    HoverItem::components(item, hover_components)
-}
-
-fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
-    components_down(item, components).saturating_add(compound_keys(components))
+fn hover_item(hovers: &Hovers, item: &mut NbtCompound) -> HoverItem {
+    HoverItem::components(item, |id, components| {
+        components_down(id, components).saturating_add(compound_keys(hovers, components))
+    })
 }

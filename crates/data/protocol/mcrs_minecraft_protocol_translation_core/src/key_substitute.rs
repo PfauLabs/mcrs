@@ -168,7 +168,7 @@ pub struct AtlasSubstitute {
 
 pub struct Hovers {
     pub keys: &'static [KeySubstitute],
-    pub item: fn(&mut NbtCompound) -> HoverItem,
+    pub item: fn(&Hovers, &mut NbtCompound) -> HoverItem,
     pub uuid: fn(Option<&NbtTag>) -> bool,
     pub atlases: &'static [AtlasSubstitute],
     pub objects: ObjectContent,
@@ -613,7 +613,7 @@ impl Hovers {
 
     fn item(&self, item: &mut NbtCompound, mapped: &mut Mapped) -> HoverItem {
         let listed = matches!(item.get(COMPONENTS), Some(NbtTag::Compound(components)) if !components.is_empty());
-        let kept = (self.item)(item);
+        let kept = (self.item)(self, item);
         let HoverItem::Kept(dropped) = kept else {
             return kept;
         };

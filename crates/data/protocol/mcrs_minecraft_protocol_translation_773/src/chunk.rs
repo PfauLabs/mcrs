@@ -61,6 +61,7 @@ pub(crate) fn down(
 }
 
 fn block_entity(e: &mut Editor<'_, '_>, degraded: &mut u64) -> Result<(), TranslateError> {
-    *degraded = degraded.saturating_add(block_entity_nbt(e, saved::keys)?);
+    *degraded =
+        degraded.saturating_add(block_entity_nbt(e, |tag| saved::keys(&saved::HOVERS, tag))?);
     Ok(())
 }

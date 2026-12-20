@@ -169,7 +169,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             return Ok(());
         };
         let mut tag = self.core.saved_tag(nbt)?;
-        match (saved::walk(self.hop, root, &mut tag), place) {
+        match (saved::walk(&HOVERS, self.hop, root, &mut tag), place) {
             (Ok(walked), _) => self.walked_saved(nbt, &tag, &walked),
             (Err(_), SavedPlace::Lock) => self.core.remove_later(nbt.at),
             (Err(error), SavedPlace::Predicate) => Err(self.core.fail(TranslateError::from(error))),

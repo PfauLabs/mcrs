@@ -330,7 +330,11 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             return Ok(());
         };
         let mut tag = self.core.saved_tag(nbt)?;
-        match (saved::walk(self.hop, node, root, &mut tag), place, self.hop) {
+        match (
+            saved::walk(&saved::HOVERS, self.hop, node, root, &mut tag),
+            place,
+            self.hop,
+        ) {
             (Ok(walked), ..) => {
                 self.core.count(walked.lost);
                 if walked.changed {

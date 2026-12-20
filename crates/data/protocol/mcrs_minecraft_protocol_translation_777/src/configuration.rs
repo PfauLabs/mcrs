@@ -457,7 +457,7 @@ pub(crate) fn transfer(
     Ok(true)
 }
 
-fn hover_item(item: &mut NbtCompound) -> HoverItem {
+fn hover_item(_: &Hovers, item: &mut NbtCompound) -> HoverItem {
     HoverItem::components(item, hover_components)
 }
 
