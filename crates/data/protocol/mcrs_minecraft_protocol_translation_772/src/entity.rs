@@ -214,11 +214,7 @@ pub(crate) fn entity_data(
                     mapped_value(&mut stacks, e, source)?;
                     return Ok(Some(Entry::Removed));
                 };
-                let written_index = match kind {
-                    Some(EntityType::Player) => IndexMove::apply(&PLAYER_MOVES_772, index),
-                    Some(EntityType::Mannequin) => IndexMove::apply(&MANNEQUIN_MOVES_772, index),
-                    _ => index,
-                };
+                let written_index = moved_index(kind, index);
                 if written_index != index {
                     e.replace(&index_field, &written_index)?;
                 }
@@ -242,11 +238,7 @@ pub(crate) fn entity_data(
                     && index == ITEM_DISPLAY_CONTEXT_773
                     && source_kind == EntityDataKind::Byte
                 {
-                    let context = e.read::<u8>()?;
-                    if *context.value() == ON_SHELF {
-                        e.replace(&context, &FIXED)?;
-                        lost = lost.saturating_add(1);
-                    }
+                    lost = lost.saturating_add(shelf_loss(e)?);
                     return Ok(Some(Entry::Kept));
                 }
                 lost = lost.saturating_add(mapped_value(&mut stacks, e, source)?);
@@ -272,6 +264,23 @@ pub(crate) fn entity_data(
     }
     session.count_degraded(degraded);
     Ok(data)
+}
+
+fn moved_index(kind: Option<EntityType>, index: u8) -> u8 {
+    match kind {
+        Some(EntityType::Player) => IndexMove::apply(&PLAYER_MOVES_772, index),
+        Some(EntityType::Mannequin) => IndexMove::apply(&MANNEQUIN_MOVES_772, index),
+        _ => index,
+    }
+}
+
+fn shelf_loss(e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
+    let context = e.read::<u8>()?;
+    if *context.value() != ON_SHELF {
+        return Ok(0);
+    }
+    e.replace(&context, &FIXED)?;
+    Ok(1)
 }
 
 fn removed_loss(
