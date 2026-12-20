@@ -810,7 +810,7 @@ const TABLES: &[PacketTable] = &[
 static INDEX: [Option<&PacketLayout>; PacketIndex::size(&NAMES)] =
     PacketIndex::resolve(&NAMES, TABLES, None);
 
-pub static LAYOUTS_778: Layouts = Layouts {
+pub(crate) static LAYOUTS_778: Layouts = Layouts {
     protocol: 778,
     level_particles_head: None,
     particles: Some(&mcrs_minecraft_particle::PARTICLES_778),

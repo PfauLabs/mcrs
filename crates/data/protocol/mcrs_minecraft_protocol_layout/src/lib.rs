@@ -29,7 +29,4 @@ pub use layout::Visit;
 pub use layout::Visited;
 pub use layout::Walker;
 pub use layout::When;
-pub use layout_771::LAYOUTS_771;
-pub use layout_772::LAYOUTS_772;
-pub use layout_778::LAYOUTS_778;
 pub use select::layouts;

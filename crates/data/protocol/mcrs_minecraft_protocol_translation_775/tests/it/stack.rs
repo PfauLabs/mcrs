@@ -1,5 +1,7 @@
 use crate::components::{newer_id, older_id};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_protocol_layout::Layouts;
+use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
 
 use crate::driver::{down, up};
@@ -14,7 +16,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
-use mcrs_minecraft_protocol_layout::{FlagWidth, LAYOUTS_778, Layout, Walker, When};
+use mcrs_minecraft_protocol_layout::{FlagWidth, Layout, Walker, When};
 use mcrs_minecraft_protocol_serverbound::packet_ids::v775 as serverbound_v775;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_translation_core::{
@@ -582,7 +584,7 @@ fn locate_packet(protocol: i32, id: i32, mut body: &[u8], found: &mut Found) {
     let name = names[table][usize::try_from(id).unwrap()].trim_start_matches("minecraft:");
     let layout = match name {
         "update_advancements" => Some(&UPDATE_ADVANCEMENTS),
-        _ => LAYOUTS_778.find(table, name),
+        _ => layouts_778().find(table, name),
     };
     let Some(layout) = layout else {
         found.undescribed += 1;
@@ -954,4 +956,8 @@ pub fn unlengthed(body: &[u8]) -> Vec<u8> {
     let mut out = slot.to_vec();
     strip_lengths(stack, &mut out).unwrap();
     out
+}
+
+fn layouts_778() -> &'static Layouts {
+    layouts(778).unwrap()
 }

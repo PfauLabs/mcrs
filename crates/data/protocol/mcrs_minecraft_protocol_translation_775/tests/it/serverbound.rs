@@ -1,11 +1,13 @@
 use crate::components::{newer_id, older_id};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_protocol_layout::Layouts;
+use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
 
 use crate::driver::up;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Encode, VarInt};
-use mcrs_minecraft_protocol_layout::{LAYOUTS_778, Walker};
+use mcrs_minecraft_protocol_layout::Walker;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v775 as serverbound_v775;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_translation_core::registry_ids;
@@ -129,7 +131,7 @@ fn every_serverbound_record_of_the_capture_goes_up_and_decodes_by_the_26_2_table
     let bytes = std::fs::read(std::path::Path::new("tests/fixtures/775.serverbound.cap")).unwrap();
     let (older, newer) = (names(775), names(776));
     let mut inbound = Inbound::new();
-    let mut walker = Walker::new(LAYOUTS_778.stacks, |_| {});
+    let mut walker = Walker::new(layouts_778().stacks, |_| {});
     let mut rest = bytes.strip_prefix(MAGIC).unwrap();
     let (mut seen, mut rewritten) = (0, 0);
     while !rest.is_empty() {
@@ -149,7 +151,7 @@ fn every_serverbound_record_of_the_capture_goes_up_and_decodes_by_the_26_2_table
                 assert_eq!(target, name);
             }
             let layout =
-                LAYOUTS_778.find("play/serverbound", target.trim_start_matches("minecraft:"));
+                layouts_778().find("play/serverbound", target.trim_start_matches("minecraft:"));
             match layout.filter(|_| target != ACCEPT_TELEPORTATION) {
                 Some(layout) => walker.body(layout, translated).unwrap(),
                 None if target == name => assert_eq!(translated, &body, "{name}"),
@@ -354,4 +356,8 @@ fn a_claim_of_a_container_click_maps_its_item_and_component_ids_and_keeps_hash_a
             click(registry_ids::v776::item::BRICK, newer)
         )]
     );
+}
+
+fn layouts_778() -> &'static Layouts {
+    layouts(778).unwrap()
 }

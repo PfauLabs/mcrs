@@ -1,8 +1,7 @@
+use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
-use mcrs_minecraft_protocol_layout::LAYOUTS_772;
-use mcrs_minecraft_protocol_layout::LAYOUTS_778;
 use mcrs_minecraft_protocol_layout::LayoutError;
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_layout::Walker;
@@ -103,10 +102,10 @@ fn every_frame_of_a_session_walks_to_its_end_with_the_layouts_of_its_version() {
     for (protocol, layouts, extra) in [
         (
             OLDEST_CAPTURE,
-            &LAYOUTS_772,
+            layouts_772(),
             &["play/clientbound server_data"][..],
         ),
-        (Schema::native().protocol(), &LAYOUTS_778, &[][..]),
+        (Schema::native().protocol(), layouts_778(), &[][..]),
     ] {
         let decoded = decode(&capture(protocol), protocol, layouts);
         assert!(
@@ -120,6 +119,14 @@ fn every_frame_of_a_session_walks_to_its_end_with_the_layouts_of_its_version() {
 
 #[test]
 fn the_native_layouts_reject_a_session_of_the_oldest_version() {
-    let decoded = decode(&capture(OLDEST_CAPTURE), OLDEST_CAPTURE, &LAYOUTS_778);
+    let decoded = decode(&capture(OLDEST_CAPTURE), OLDEST_CAPTURE, layouts_778());
     assert_ne!(decoded.failures, BTreeMap::new());
+}
+
+fn layouts_772() -> &'static Layouts {
+    layouts(772).unwrap()
+}
+
+fn layouts_778() -> &'static Layouts {
+    layouts(778).unwrap()
 }

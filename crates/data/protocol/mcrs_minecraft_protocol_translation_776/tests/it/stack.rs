@@ -2,6 +2,8 @@ use crate::components::{newer_id, older_id, retired};
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DataComponentType, MAP_COLOR_776, SWING_ANIMATION_776,
 };
+use mcrs_minecraft_protocol_layout::Layouts;
+use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_shape::{SHAPES_776, SHAPES_777};
@@ -12,7 +14,7 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_field::{EntityDataValue, IdValue};
-use mcrs_minecraft_protocol_layout::{FlagWidth, LAYOUTS_778, Layout, Walker};
+use mcrs_minecraft_protocol_layout::{FlagWidth, Layout, Walker};
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_translation_776::State;
 use mcrs_minecraft_protocol_translation_core::{
@@ -1302,7 +1304,7 @@ fn collect(protocol: i32) -> Found {
         let state = ["handshake", "status", "login", "configuration", "play"][usize::from(head[9])];
         let table = format!("{state}/{side}");
         let name = names[&table][length(&mut packet)].trim_start_matches("minecraft:");
-        if let Some(layout) = LAYOUTS_778.find(&table, name) {
+        if let Some(layout) = layouts_778().find(&table, name) {
             locate(&mut walker, layout, &mut packet, &mut found);
             assert!(packet.is_empty(), "{table} {name}");
         }
@@ -1367,4 +1369,8 @@ fn every_stack_of_a_26_2_session_rewrites_up_and_every_stack_of_a_26_3_session_r
         newer_session.stacks.len(),
         newer_session.templates.len()
     );
+}
+
+fn layouts_778() -> &'static Layouts {
+    layouts(778).unwrap()
 }

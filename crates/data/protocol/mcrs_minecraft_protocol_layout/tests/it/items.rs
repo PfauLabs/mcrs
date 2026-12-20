@@ -1,10 +1,9 @@
+use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{SHAPES_776, SHAPES_777};
-use mcrs_minecraft_protocol_layout::LAYOUTS_772;
-use mcrs_minecraft_protocol_layout::LAYOUTS_778;
 use mcrs_minecraft_protocol_layout::LayoutError;
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_layout::Walker;
@@ -149,17 +148,17 @@ fn decode(protocol: i32, layouts: &Layouts) -> Decoded {
 fn every_item_stack_of_a_session_decodes_with_the_component_shapes_of_its_version() {
     let layouts_776 = Layouts {
         stacks: SHAPES_776,
-        ..LAYOUTS_778
+        ..*layouts_778()
     };
     let layouts_777 = Layouts {
         stacks: SHAPES_777,
-        ..LAYOUTS_778
+        ..*layouts_778()
     };
     for (protocol, layouts, expected) in [
-        (772, &LAYOUTS_772, COMPONENTS_772),
+        (772, layouts_772(), COMPONENTS_772),
         (776, &layouts_776, COMPONENTS_776),
         (777, &layouts_777, COMPONENTS_777),
-        (778, &LAYOUTS_778, COMPONENTS_778),
+        (778, layouts_778(), COMPONENTS_778),
     ] {
         let decoded = decode(protocol, layouts);
         assert!(decoded.frames > 0, "the fixture of {protocol} has frames");
@@ -173,12 +172,20 @@ fn every_item_stack_of_a_session_decodes_with_the_component_shapes_of_its_versio
 fn the_component_shapes_of_another_version_reject_the_stacks_of_a_session() {
     let crossed = Layouts {
         stacks: SHAPES,
-        ..LAYOUTS_772
+        ..*layouts_772()
     };
     assert_ne!(decode(772, &crossed).failures, BTreeMap::new());
     let newer = Layouts {
         stacks: SHAPES_777,
-        ..LAYOUTS_778
+        ..*layouts_778()
     };
     assert_ne!(decode(776, &newer).failures, BTreeMap::new());
+}
+
+fn layouts_772() -> &'static Layouts {
+    layouts(772).unwrap()
+}
+
+fn layouts_778() -> &'static Layouts {
+    layouts(778).unwrap()
 }

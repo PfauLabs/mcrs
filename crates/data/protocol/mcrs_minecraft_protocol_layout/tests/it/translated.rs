@@ -1,10 +1,9 @@
+use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_shape::SHAPES_776;
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol_layout::{
-    FlagWidth, LAYOUTS_778, Layout, LayoutError, Layouts, Walker, When,
-};
+use mcrs_minecraft_protocol_layout::{FlagWidth, Layout, LayoutError, Layouts, Walker, When};
 use mcrs_minecraft_protocol_translation_776::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
@@ -136,7 +135,7 @@ fn layout_776(name: &str) -> Option<&'static Layout> {
     own.or_else(|| {
         Layouts {
             stacks: SHAPES_776,
-            ..LAYOUTS_778
+            ..*layouts_778()
         }
         .find("play/clientbound", name)
     })
@@ -218,4 +217,8 @@ fn every_stack_carrying_packet_of_a_26_3_session_decodes_by_the_26_2_layout() {
         all.sort_unstable();
         all
     });
+}
+
+fn layouts_778() -> &'static Layouts {
+    layouts(778).unwrap()
 }

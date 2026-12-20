@@ -1,8 +1,10 @@
+use mcrs_minecraft_protocol_layout::Layouts;
+use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_layout::{LAYOUTS_778, Walker};
+use mcrs_minecraft_protocol_layout::Walker;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_translation::Hop;
@@ -127,7 +129,7 @@ fn every_serverbound_record_of_the_capture_translates_and_decodes() {
     let bytes = std::fs::read(std::path::Path::new("tests/fixtures/776.cap")).unwrap();
     let (older, newer) = (names(776), names(777));
     let mut inbound = Inbound::new();
-    let mut walker = Walker::new(LAYOUTS_778.stacks, |_| {});
+    let mut walker = Walker::new(layouts_778().stacks, |_| {});
     let mut rest = bytes.strip_prefix(MAGIC).unwrap();
     let (mut seen, mut merged, mut waiting) = (0, 0, false);
     while !rest.is_empty() {
@@ -155,7 +157,7 @@ fn every_serverbound_record_of_the_capture_translates_and_decodes() {
                 name = target;
             }
             assert_eq!(target, name);
-            match LAYOUTS_778.find("play/serverbound", name.trim_start_matches("minecraft:")) {
+            match layouts_778().find("play/serverbound", name.trim_start_matches("minecraft:")) {
                 Some(layout) => walker.body(layout, translated).unwrap(),
                 None => assert_eq!(translated, body, "{name}"),
             }
@@ -477,4 +479,8 @@ fn a_creative_stack_maps_its_item_and_rewrites_its_patch() {
             [slot, var_int(0)].concat()
         )])
     );
+}
+
+fn layouts_778() -> &'static Layouts {
+    layouts(778).unwrap()
 }
