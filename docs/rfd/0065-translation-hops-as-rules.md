@@ -587,6 +587,7 @@ that a hop holds "a thin dispatch".
    - the profile of the hop;
    - the session packets;
    - the rows of text packets: `(phase, source id, target id, TextPacket)`;
+   - the hover rules that the text rewrite of the hop applies;
    - the stack specification: the down shapes, the up shapes, the defaults and the hooks;
    - the subset lists that the specification chooses (Amendment 11);
    - the hooks: `(phase, source packet id, fn)`, only for a packet whose layout or content
