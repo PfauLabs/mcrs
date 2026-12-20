@@ -62,28 +62,51 @@ pub enum Checkpoint {
 }
 
 impl StepTrace {
-    pub fn normalize_per_client(&mut self) {
+    pub fn normalize_per_client(&mut self, clients: &[String]) {
+        if let Some(inventory) = &mut self.inventory {
+            group_by_client(inventory, clients, |entry| &entry.client);
+        }
+        if let Some(sounds) = &mut self.sounds {
+            group_by_client(sounds, clients, |entry| &entry.client);
+        }
+        if let Some(trees) = &mut self.command_trees {
+            group_by_client(trees, clients, |entry| &entry.client);
+        }
         if let Some(swings) = &mut self.swings {
-            swings.sort_by(|left, right| left.client.cmp(&right.client));
+            group_by_client(swings, clients, |entry| &entry.client);
         }
         if let Some(animates) = &mut self.animates {
-            animates.sort_by(|left, right| left.client.cmp(&right.client));
+            group_by_client(animates, clients, |entry| &entry.client);
         }
         if let Some(packets) = &mut self.packets {
-            packets.sort_by(|left, right| left.client.cmp(&right.client));
+            group_by_client(packets, clients, |entry| &entry.client);
         }
         match &mut self.observed {
-            Observed::Command { chat, .. } | Observed::Console { chat, .. } => {
-                chat.sort_by(|left, right| left.client.cmp(&right.client));
+            Observed::Command {
+                chat, disconnects, ..
+            } => {
+                group_by_client(chat, clients, |entry| &entry.client);
+                group_by_client(disconnects, clients, |entry| &entry.client);
             }
-            Observed::Joined
-            | Observed::Refused { .. }
-            | Observed::Left
-            | Observed::Suggestions { .. }
-            | Observed::Sent { .. }
-            | Observed::Restarted => {}
+            Observed::Console { chat, .. } => {
+                group_by_client(chat, clients, |entry| &entry.client);
+            }
+            Observed::Suggestions { disconnects, .. } | Observed::Sent { disconnects, .. } => {
+                group_by_client(disconnects, clients, |entry| &entry.client);
+            }
+            Observed::Joined | Observed::Refused { .. } | Observed::Left | Observed::Restarted => {}
         }
     }
+}
+
+fn group_by_client<T>(entries: &mut [T], clients: &[String], client_of: impl Fn(&T) -> &String) {
+    entries.sort_by_key(|entry| {
+        let client = client_of(entry);
+        clients
+            .iter()
+            .position(|declared| declared == client)
+            .unwrap_or(clients.len())
+    });
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,7 +1,7 @@
 {
   "version": {
-    "name": "26.4 Snapshot 7",
-    "protocol": 1073742169
+    "name": "26.4",
+    "protocol": 778
   },
   "steps": [
     {
@@ -193,16 +193,16 @@
                           "action": "show_entity",
                           "id": "minecraft:pig",
                           "uuid": [
-                            -2057679446,
-                            2049394525,
-                            -1891612539,
-                            -911637187
+                            1131449031,
+                            1066025286,
+                            -1945780867,
+                            -1014417462
                           ],
                           "name": {
                             "translate": "entity.minecraft.pig"
                           }
                         },
-                        "insertion": "855a4daa-7a27-475d-8f40-4885c9a9853d"
+                        "insertion": "43708ac7-3f8a-4146-8c05-bd7dc38937ca"
                       }
                     ]
                   }
@@ -308,16 +308,16 @@
                           "action": "show_entity",
                           "id": "minecraft:pig",
                           "uuid": [
-                            -2057679446,
-                            2049394525,
-                            -1891612539,
-                            -911637187
+                            1131449031,
+                            1066025286,
+                            -1945780867,
+                            -1014417462
                           ],
                           "name": {
                             "translate": "entity.minecraft.pig"
                           }
                         },
-                        "insertion": "855a4daa-7a27-475d-8f40-4885c9a9853d"
+                        "insertion": "43708ac7-3f8a-4146-8c05-bd7dc38937ca"
                       }
                     ]
                   }
@@ -341,16 +341,16 @@
                           "action": "show_entity",
                           "id": "minecraft:pig",
                           "uuid": [
-                            150035750,
-                            -1464646761,
-                            -1322811532,
-                            -1523027638
+                            2119051806,
+                            -1997124764,
+                            -2007862218,
+                            -1599330034
                           ],
                           "name": {
                             "translate": "entity.minecraft.pig"
                           }
                         },
-                        "insertion": "08f15d26-a8b3-4397-b127-7f74a538714a"
+                        "insertion": "7e4e2a1e-88f6-4b64-8852-7436a0ac290e"
                       }
                     ]
                   }
@@ -456,16 +456,16 @@
                           "action": "show_entity",
                           "id": "minecraft:chest_minecart",
                           "uuid": [
-                            1937331528,
-                            1573736336,
-                            -1634565807,
-                            -1645196328
+                            1004767042,
+                            1719486940,
+                            -1301048077,
+                            1786979362
                           ],
                           "name": {
                             "translate": "entity.minecraft.chest_minecart"
                           }
                         },
-                        "insertion": "73795548-5dcd-4f90-9e92-81519df04bd8"
+                        "insertion": "3be38742-667d-49dc-b273-94f36a832422"
                       }
                     ]
                   }
@@ -545,16 +545,16 @@
               "action": "show_entity",
               "id": "minecraft:chest_minecart",
               "uuid": [
-                1937331528,
-                1573736336,
-                -1634565807,
-                -1645196328
+                1004767042,
+                1719486940,
+                -1301048077,
+                1786979362
               ],
               "name": {
                 "translate": "entity.minecraft.chest_minecart"
               }
             },
-            "insertion": "73795548-5dcd-4f90-9e92-81519df04bd8"
+            "insertion": "3be38742-667d-49dc-b273-94f36a832422"
           }
         },
         {
@@ -665,16 +665,16 @@
                           "action": "show_entity",
                           "id": "minecraft:chest_minecart",
                           "uuid": [
-                            1937331528,
-                            1573736336,
-                            -1634565807,
-                            -1645196328
+                            1004767042,
+                            1719486940,
+                            -1301048077,
+                            1786979362
                           ],
                           "name": {
                             "translate": "entity.minecraft.chest_minecart"
                           }
                         },
-                        "insertion": "73795548-5dcd-4f90-9e92-81519df04bd8"
+                        "insertion": "3be38742-667d-49dc-b273-94f36a832422"
                       }
                     ]
                   }
@@ -698,16 +698,16 @@
                           "action": "show_entity",
                           "id": "minecraft:chest_minecart",
                           "uuid": [
-                            -1245484888,
-                            1257784377,
-                            -2027095435,
-                            311453244
+                            -105144959,
+                            621298161,
+                            -2117588842,
+                            -1828802005
                           ],
                           "name": {
                             "translate": "entity.minecraft.chest_minecart"
                           }
                         },
-                        "insertion": "b5c368a8-4af8-4439-872c-fa751290663c"
+                        "insertion": "f9bb9d81-2508-41f1-81c8-289692feb22b"
                       }
                     ]
                   }
@@ -811,16 +811,16 @@
                           "action": "show_entity",
                           "id": "minecraft:chest_minecart",
                           "uuid": [
-                            -1245484888,
-                            1257784377,
-                            -2027095435,
-                            311453244
+                            -105144959,
+                            621298161,
+                            -2117588842,
+                            -1828802005
                           ],
                           "name": {
                             "translate": "entity.minecraft.chest_minecart"
                           }
                         },
-                        "insertion": "b5c368a8-4af8-4439-872c-fa751290663c"
+                        "insertion": "f9bb9d81-2508-41f1-81c8-289692feb22b"
                       }
                     ]
                   }

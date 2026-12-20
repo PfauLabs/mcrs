@@ -73,7 +73,7 @@ pub(crate) fn client_with_player() -> (App, Entity) {
     app.insert_resource(CurrentRegistries::new(test_registries().clone()))
         .insert_resource(*TABLE)
         .add_plugins((
-            ItemPlugin::default(),
+            ItemPlugin,
             PlayerHoldersPlugin,
             InventoryClientPlugin,
             InventoryPredictPlugin,

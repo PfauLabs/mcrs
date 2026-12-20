@@ -1,6 +1,9 @@
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
+use bevy_ecs::observer::On;
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_damage::InitialHealth;
@@ -313,9 +316,17 @@ fn itx_jav_014_a_drag_open_under_a_closed_menu_does_not_reach_the_menu_below() {
     );
 }
 
+#[derive(Resource, Default)]
+struct Opened(Vec<Entity>);
+
 #[test]
 fn pld_dev_007_a_dead_player_gets_its_inventory_menu_and_no_other_menu() {
     let mut app = app();
+    app.init_resource::<Opened>().add_observer(
+        |opened: On<MenuOpened>, mut seen: ResMut<Opened>| {
+            seen.0.push(opened.menu);
+        },
+    );
     let world = app.world_mut();
     let player = world.spawn((Player, Owner(SESSION))).id();
     spawn_health(world.commands().entity(player), InitialHealth::new(0.0));
@@ -341,11 +352,7 @@ fn pld_dev_007_a_dead_player_gets_its_inventory_menu_and_no_other_menu() {
     assert_eq!(menus.iter().count(), 1);
     assert_eq!(menus.open(), menus.iter().next());
     let first = menus.iter().next();
-    let opened: Vec<Entity> = world
-        .resource::<Messages<MenuOpened>>()
-        .iter_current_update_messages()
-        .map(|opened| opened.menu)
-        .collect();
+    let opened = &world.resource::<Opened>().0;
     assert!(
         opened.iter().all(|menu| Some(*menu) == first),
         "no menu other than the inventory menu opens for a dead player"

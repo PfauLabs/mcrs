@@ -543,7 +543,7 @@ mod tests {
         let eye = f64::from(eye_height(None));
         for (name, range, mode, distance, expected) in cases {
             let (mut app, player) = crosshair_app();
-            app.add_plugins(ItemPlugin::default())
+            app.add_plugins(ItemPlugin)
                 .insert_resource(test_item_table());
             let mut stack = ItemStack::new(Kind(1), Count::new(1).unwrap());
             if let Some(range) = range {

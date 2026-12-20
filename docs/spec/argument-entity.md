@@ -792,6 +792,8 @@ type.
 - **Test:** a differential test compares the set of selected entities, and ignores their order.
   The maximum results can remove entities. Then the test compares the result only when no tie
   and no `arbitrary` or `random` order decides which entities stay.
+- **Related:** `command-execute.md`, CMD-EX-072 and CMD-EX-073, state when a command changes or
+  reads a target in another dimension.
 
 ### ARG-ENT-DEV-008: The length of a name counts bytes
 

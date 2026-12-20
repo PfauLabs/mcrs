@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_inventory_server"
-description = "The input side of the player inventory: InventoryInput applied as requests, and the view model MenuSync"
+description = "The input side of the player inventory: InventoryInput applied as requests, the container id of a menu and the view changes that a click claims"
 version.workspace = true
 edition.workspace = true
 

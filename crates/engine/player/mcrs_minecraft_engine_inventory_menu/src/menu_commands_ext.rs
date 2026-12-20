@@ -4,6 +4,7 @@ use bevy_ecs::world::EntityWorldMut;
 use bevy_ecs::world::World;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 
+use crate::CloseOrigin;
 use crate::MenuButtons;
 use crate::MenuClosed;
 use crate::MenuOf;
@@ -28,6 +29,7 @@ pub trait MenuCommandsExt {
         title: MenuTitle,
     ) -> &mut Self;
     fn close_menu(&mut self) -> &mut Self;
+    fn close_menu_from_viewer(&mut self) -> &mut Self;
 }
 
 impl MenuCommandsExt for EntityCommands<'_> {
@@ -66,7 +68,14 @@ impl MenuCommandsExt for EntityCommands<'_> {
     fn close_menu(&mut self) -> &mut Self {
         self.queue_silenced(|viewer: EntityWorldMut| {
             let id = viewer.id();
-            close(viewer.into_world_mut(), id);
+            close(viewer.into_world_mut(), id, CloseOrigin::Game);
+        })
+    }
+
+    fn close_menu_from_viewer(&mut self) -> &mut Self {
+        self.queue_silenced(|viewer: EntityWorldMut| {
+            let id = viewer.id();
+            close(viewer.into_world_mut(), id, CloseOrigin::Viewer);
         })
     }
 }
@@ -93,7 +102,7 @@ fn open(
         .get::<Menus>(viewer)
         .is_some_and(|menus| menus.open() != menus.first());
     if above_first {
-        close(world, viewer);
+        close(world, viewer, CloseOrigin::Game);
         if world.get_entity(viewer).is_err() {
             return;
         }
@@ -103,12 +112,10 @@ fn open(
         menu.insert(title);
     }
     let menu = menu.id();
-    let opened = MenuOpened { viewer, menu };
-    world.write_message(opened);
-    world.trigger(opened);
+    world.trigger(MenuOpened { viewer, menu });
 }
 
-fn close(world: &mut World, viewer: Entity) {
+fn close(world: &mut World, viewer: Entity, origin: CloseOrigin) {
     let Some(menus) = world.get::<Menus>(viewer) else {
         return;
     };
@@ -116,9 +123,11 @@ fn close(world: &mut World, viewer: Entity) {
         return;
     };
     let first = menus.first();
-    let closed = MenuClosed { viewer, menu };
-    world.write_message(closed);
-    world.trigger(closed);
+    world.trigger(MenuClosed {
+        viewer,
+        menu,
+        origin,
+    });
     if first != Some(menu)
         && let Ok(entity) = world.get_entity_mut(menu)
     {

@@ -20,7 +20,7 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::{PlayerBody, PlayerSprinting, UnloadedClient};
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_engine_tick::{BirthClock, TickPace};
+use mcrs_minecraft_engine_tick::{BirthClock, TickState};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_data_key::{damage_type_keys::PLAYER_ATTACK, registry_keys::DAMAGE_TYPE};
 use mcrs_minecraft_entity_key::{Cause, EntityUuid, WriterKey};
@@ -179,7 +179,7 @@ pub(crate) fn on_attack(
     registries: Option<Res<CurrentRegistries>>,
     clock: Option<Res<BirthClock>>,
     time: Option<Res<GameTime>>,
-    pace: Option<Res<TickPace>>,
+    tick_state: Option<Res<TickState>>,
     mut pending: ResMut<PendingHits>,
     mut knockbacks: ResMut<AttackKnockbacks>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
@@ -262,7 +262,7 @@ pub(crate) fn on_attack(
     pending.push(
         hit_target,
         WriterKey::Entity { key: *uuid },
-        time_before_tick(time.as_deref(), pace.as_deref()),
+        time_before_tick(time.as_deref(), tick_state.as_deref()),
         Hit::new(amount, source),
         None,
     );

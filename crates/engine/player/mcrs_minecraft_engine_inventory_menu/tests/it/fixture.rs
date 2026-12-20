@@ -21,16 +21,29 @@ pub enum Logged {
 #[derive(Resource, Default)]
 pub struct Log(pub Vec<Logged>);
 
+#[derive(Resource, Default)]
+pub struct Seen {
+    pub opened: Vec<MenuOpened>,
+    pub closed: Vec<MenuClosed>,
+}
+
 pub fn app() -> App {
     let mut app = App::new();
     app.add_plugins(MenuPlugin)
         .init_resource::<Log>()
-        .add_observer(|opened: On<MenuOpened>, mut log: ResMut<Log>| {
-            log.0.push(Logged::Opened(opened.menu));
-        })
-        .add_observer(|closed: On<MenuClosed>, mut log: ResMut<Log>| {
-            log.0.push(Logged::Closed(closed.menu));
-        });
+        .init_resource::<Seen>()
+        .add_observer(
+            |opened: On<MenuOpened>, mut log: ResMut<Log>, mut seen: ResMut<Seen>| {
+                log.0.push(Logged::Opened(opened.menu));
+                seen.opened.push(*opened.event());
+            },
+        )
+        .add_observer(
+            |closed: On<MenuClosed>, mut log: ResMut<Log>, mut seen: ResMut<Seen>| {
+                log.0.push(Logged::Closed(closed.menu));
+                seen.closed.push(*closed.event());
+            },
+        );
     app
 }
 
@@ -56,6 +69,10 @@ pub fn menus(app: &App, viewer: Entity) -> Vec<Entity> {
         .get::<Menus>(viewer)
         .map(|menus| menus.iter().collect())
         .unwrap_or_default()
+}
+
+pub fn seen(app: &App) -> &Seen {
+    app.world().resource::<Seen>()
 }
 
 pub fn log(app: &App) -> Vec<Logged> {

@@ -103,7 +103,6 @@ mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_item_registries.workspace = true
-mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_slots.workspace = true

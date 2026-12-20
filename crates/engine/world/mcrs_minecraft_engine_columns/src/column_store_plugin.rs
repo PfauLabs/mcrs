@@ -4,19 +4,24 @@ use bevy_app::{App, FixedUpdate, Last, Plugin};
 use bevy_ecs::prelude::{on_message, resource_exists};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
-use mcrs_minecraft_engine_column_lifecycle::{ColumnCoolSet, ColumnLightSettled, SectionEntitySet};
-use mcrs_minecraft_engine_section::{ChunkSpawnSet, ColumnLifecycleSet, SectionStageChanged};
+use mcrs_minecraft_engine_column_lifecycle::{
+    ColumnCoolSet, ColumnCoverage, ColumnLightSettled, ColumnTicketSet, SectionEntitySet,
+};
+use mcrs_minecraft_engine_section::{
+    ChunkSpawnSet, ColumnLifecycleSet, SectionStage, SectionStageChanged,
+};
 use mcrs_minecraft_engine_tick::TickSet;
 
 use crate::advance_production::{HeldColumns, advance_production, production_has_work};
 use crate::cold_columns::{
-    SaveRequest, columns_cooling, mark_changed_block_entities, mark_changed_sections,
-    mark_final_light, report_cold_columns, save_all_loaded_columns, save_dirty_loaded_columns,
-    write_cold_columns,
+    SaveRequest, mark_changed_sections, mark_final_light, report_cold_columns,
+    save_all_loaded_columns, save_dirty_loaded_columns, write_cold_columns,
 };
 use crate::column_production::ColumnProduction;
 use crate::column_store::ColumnStoreLink;
+use crate::column_unproduced::ColumnUnproduced;
 use crate::heightmap::update_column_heightmaps;
+use crate::section_edits::SectionEdits;
 use crate::stored_columns_landing::{
     PendingColumnFacts, attach_column_facts, column_facts_pending, fetch_loading_columns,
     land_stored_columns,
@@ -54,6 +59,9 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
         app.init_resource::<ColumnStoreLink>();
         app.init_resource::<ColumnProduction>();
         app.init_resource::<PendingColumnFacts>();
+        app.add_message::<ColumnUnproduced>();
+        app.add_message::<ColumnCoverage>();
+        app.register_required_components::<SectionStage, SectionEdits>();
         app.configure_sets(FixedUpdate, ColumnSaveSet.in_set(ColumnCoolSet));
         app.configure_sets(Last, ColumnSaveSet.after(update_column_heightmaps));
         app.configure_sets(
@@ -61,6 +69,7 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
             ColumnStreamSet
                 .in_set(TickSet::Project)
                 .after(ColumnLifecycleSet)
+                .after(ColumnTicketSet)
                 .before(SectionEntitySet),
         );
         app.configure_sets(
@@ -77,10 +86,9 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
                     .in_set(StoredColumnLandSet),
                 (
                     mark_changed_sections.run_if(on_message::<BlockPlaced>),
-                    mark_changed_block_entities,
-                    report_cold_columns.run_if(columns_cooling),
+                    report_cold_columns.run_if(on_message::<ColumnCoverage>),
                     write_cold_columns
-                        .run_if(columns_cooling)
+                        .run_if(on_message::<ColumnCoverage>)
                         .in_set(ColumnSaveSet),
                 )
                     .chain()

@@ -106,6 +106,41 @@
       }
     },
     {
+      "id": "repeated-before-value",
+      "command": {
+        "client": "giveformprobe",
+        "line": "give @s stone[damage=1,damage=x]"
+      }
+    },
+    {
+      "id": "repeated-value-removal",
+      "command": {
+        "client": "giveformprobe",
+        "line": "give @s stone[damage=1,!damage]"
+      }
+    },
+    {
+      "id": "repeated-no-equals",
+      "command": {
+        "client": "giveformprobe",
+        "line": "give @s stone[damage=1,damage]"
+      }
+    },
+    {
+      "id": "repeated-at-end",
+      "command": {
+        "client": "giveformprobe",
+        "line": "give @s stone[damage=1,damage"
+      }
+    },
+    {
+      "id": "malformed-before-repeated",
+      "command": {
+        "client": "giveformprobe",
+        "line": "give @s stone[damage=x,damage=1]"
+      }
+    },
+    {
       "id": "removal-absent",
       "command": {
         "client": "giveformprobe",

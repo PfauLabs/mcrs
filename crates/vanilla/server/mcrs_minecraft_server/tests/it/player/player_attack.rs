@@ -479,6 +479,7 @@ fn goal_pnc_001_a_hit_before_the_tick_records_the_game_time_of_the_last_tick() {
             let mut pace = TickPace::new(20);
             pace.edit(PaceEdit::Freeze);
             pace.begin_tick();
+            arena.server.app.insert_resource(pace.state());
             arena.server.app.insert_resource(pace);
         }
         let _ = arena.server.ticks_all(2);
@@ -724,6 +725,7 @@ fn a_knockback_in_a_frozen_tick_moves_the_velocity_and_reaches_the_viewers() {
     let mut pace = TickPace::new(20);
     pace.edit(PaceEdit::Freeze);
     pace.begin_tick();
+    arena.server.app.insert_resource(pace.state());
     arena.server.app.insert_resource(pace);
     let _ = arena.server.ticks_all(2);
     let body = |arena: &mut Arena| *arena.server.world().get::<Body>(pig).unwrap().state();

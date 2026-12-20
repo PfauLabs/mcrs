@@ -16,7 +16,6 @@ rules by id (`STK-*`) and does not state them again.
 | `Selected` | authoritative truth | the system that reads the input of the holder |
 | `Slots` | materialized: the index from a slot number to the stack | the hooks of `InSlot` |
 | occupancy mask | materialized: one bit for each slot of `Slots` | the hooks of `InSlot` |
-| `Equipped` | materialized: the stack in the selected slot | one projection system |
 | row hash | derived, computed at each read, not stored | none |
 | patch of a stack entity | derived by `to_value` from the row and the prototype | none |
 | prototype table | materialized from the data pack, immutable after the bake | the bake, one time for each data load |
@@ -27,8 +26,6 @@ Cost models of the materialized things:
 
 - `Slots` and the occupancy mask make "first free slot" and "stack of slot n" one array read. A
   scan of all `InSlot` components is proportional to the population.
-- `Equipped` lets a system filter with `With<Equipped>` at the archetype level. The selected slot
-  changes at the rate of player input, so the structural change is rare.
 - The prototype table makes each prototype value a borrow. A stack without a patch owns no heap
   data.
 
@@ -47,7 +44,7 @@ The layer numbers are those of `AGENTS.md`.
 | `mcrs_minecraft_item_stack_hash` | 3, data | none | `hash_stack`, `matches_hashed`, `HashScratch`, `HashError` | `mcrs_minecraft_item_stack`, `mcrs_minecraft_item_stack_wire`, item shape, NBT |
 | `mcrs_minecraft_item_table` | 3, data | feature `bevy`: one resource derive | `ItemTable`, `StackWithTable`, `StackView`; the bake from the data pack | `mcrs_minecraft_item_stack`, `mcrs_minecraft_item_stack_saved`, registries |
 | `mcrs_minecraft_inventory_transaction` | 3, rules | none | the planner of an atomic request | nothing (`core` and `alloc`) |
-| `mcrs_minecraft_engine_item` | 4, engine | required | the entity form, hooks, commands, read tools, `Equipped` | the three crates above, `bevy_ecs`, `bevy_app`, `bevy_math` |
+| `mcrs_minecraft_engine_item` | 4, engine | required | the entity form, hooks, commands, read tools | the three crates above, `bevy_ecs`, `bevy_app`, `bevy_math` |
 | `mcrs_minecraft_engine_slot_gate` | 4, engine | required | `SlotPolicy`, `SlotAccess`, the slot gates and `SlotGateAppExt` | `mcrs_minecraft_engine_item`, `mcrs_minecraft_inventory_transaction`, `bevy_ecs`, `bevy_app` |
 | `mcrs_minecraft_engine_item_commit` | 4, engine | required | the request command `.request(..)` of `RequestCommandsExt`, the commit of a request, `RequestResult`, `RequestDrop` | `mcrs_minecraft_engine_item`, `mcrs_minecraft_engine_item_request`, `mcrs_minecraft_engine_slot_gate`, `mcrs_minecraft_inventory_transaction`, `bevy_ecs`, `bevy_app` |
 | `mcrs_minecraft_recipe` | 3, data | none | `Ingredient`; the keys of the recipe serializers, the recipe book categories, the recipe displays and the slot displays | `mcrs_minecraft_item_stack`, registries, wire |
@@ -140,8 +137,8 @@ fn send_slots(mut stacks: Stacks, changed: Query<(Entity, &InSlot), Changed<Coun
 }
 ```
 
-Atomic request with its result. `.request(..)` comes from `RequestCommandsExt` of `mcrs_minecraft_engine_item_commit`. The `source` comes from `app.allocate_request_source()` in the plugin build. A system that handles many holders reads
-`MessageReader<RequestResult>` as an alternative to the observer:
+Atomic request with its result. `.request(..)` comes from `RequestCommandsExt` of `mcrs_minecraft_engine_item_commit`. The `source` comes from `app.allocate_request_source()` in the plugin build. A system reads the result
+with `MessageReader<RequestResult>`:
 
 ```rust
 let (from, to) = (SlotRef { holder: player, index: 0 }, SlotRef { holder: player, index: 9 });
@@ -152,9 +149,11 @@ commands.entity(player).request(
         .with(Op::Swap { left: to, right: from }),
 );
 
-fn on_result(result: On<RequestResult>) {          // app.add_observer(on_result)
-    if let Err(rejected) = result.outcome {
-        // send the slots of `result.holder` to its client again
+fn on_results(mut results: MessageReader<RequestResult>) {
+    for result in results.read() {
+        if let Err(rejected) = result.outcome {
+            // send the slots of `result.holder` to its client again
+        }
     }
 }
 ```
@@ -162,7 +161,7 @@ fn on_result(result: On<RequestResult>) {          // app.add_observer(on_result
 The value form without Bevy:
 
 ```rust
-app.insert_resource(table).add_plugins(ItemPlugin::default());
+app.insert_resource(table).add_plugins(ItemPlugin);
 
 let stack = ItemStack::new(kind, count).set_typed(Damage(1), &names, &table)?;
 let frame = WireStack::write(Some(&stack), &names)?;  // section 8.1
@@ -204,7 +203,7 @@ a variant id; wrapper types `Interned<T>` or `Pool<T>` around a component.
 Section 2 names the writer of each component. These rules add to it:
 
 - Placement and structure change through commands only. A system does not insert or remove
-  `InSlot`, `Dropped`, `Removed`, `Kind` or `Equipped`.
+  `InSlot`, `Dropped`, `Removed` or `Kind`.
 - A stack has at most one placement. `InSlot` and `Dropped` are never together on one entity.
 - `Count` is never zero. `consume` of the full count despawns the stack.
 - A move keeps the entity. `put_in`, `put_at`, `swap_with`, `drop_at` and a `Swap` of a request

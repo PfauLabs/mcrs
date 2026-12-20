@@ -126,17 +126,24 @@ Its header has the name and the protocol number of the game version. Each step h
 
 Each `observe.*` flag of the scenario adds one list to every step: `inventory`, `sound`,
 `commands`, `swing`, `animate` and `packet_order`. Each entry names its `client` and holds the
-fields of the packet, in the order of arrival. A stack is `null` or `{ "item", "count",
+fields of the packet. A stack is `null` or `{ "item", "count",
 "components" }`; `components` lists the names of the added and the removed component types, never
 their values. The seed of a sound is random in each run. A packet with an inline sound event stops
 the run with an error.
+
+The trace groups the entries of each such list, the `chat` of a `command` or a `console` step,
+and the `disconnects` of a step, by client. The clients come in the order of their first `join` or `join_deferred` step in
+the scenario. The entries of one client keep their order of arrival. Thus two recordings of a
+scenario do not differ in the order of the packets of separate clients.
 
 `await_packet`, `advance_ticks` and `await_player_ticks` add a checkpoint to the step, in action
 order. A packet that a checkpoint skips stays available to later checkpoints of the step. A failed
 checkpoint stops the recording. A step with `read_player_file` has `player_file`: each named field
 as SNBT text, `null` when the file lacks it.
 
-The trace has no times and no entity ids. A text component keeps its structure. Without
+The trace has no times and no entity ids. A text component keeps its structure. In a disconnect
+reason that starts with `Internal Exception: `, the probe replaces the qualified exception class
+names with `<decode error>` and removes the class name in parentheses after the packet id. Without
 `observe.chat`, the trace holds only the chat of the sender of a `command` step and the chat of a
 `console` step. It never holds the chat of a `join` or a `leave` step.
 

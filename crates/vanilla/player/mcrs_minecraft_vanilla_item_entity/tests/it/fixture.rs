@@ -101,7 +101,7 @@ pub fn app() -> App {
     .insert_resource(*TABLE)
     .insert_resource(CurrentRegistries::new(test_registries().clone()))
     .add_plugins((
-        ItemPlugin::default(),
+        ItemPlugin,
         EntityMotionPlugin,
         EntityMotionReplicationPlugin,
         ItemEntityPlugin,

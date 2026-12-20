@@ -1,0 +1,118 @@
+[18:39:27] [Server thread/INFO]: Starting minecraft server version 26.4
+[18:39:27] [Server thread/INFO]: Loading properties
+[18:39:27] [Server thread/INFO]: Default game type: SURVIVAL
+[18:39:27] [Server thread/INFO]: Starting Minecraft server on 127.0.0.1:25871
+[18:39:28] [Server thread/WARN]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[18:39:28] [Server thread/WARN]: The server will make no attempt to authenticate usernames. Beware.
+[18:39:28] [Server thread/WARN]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[18:39:28] [Server thread/WARN]: To change this, set "online-mode" to "true" in the server.properties file.
+[18:39:28] [Server thread/INFO]: Preparing level "world"
+[18:39:28] [Server thread/INFO]: Selecting global world spawn...
+[18:39:28] [Server thread/INFO]: Loading 0 persistent chunks...
+[18:39:28] [Server thread/INFO]: Preparing spawn area: 100%
+[18:39:28] [Server thread/INFO]: Time elapsed: 393 ms
+[18:39:28] [Server thread/INFO]: Done (0.489s)! For help, type "help"
+[18:39:28] [Server thread/INFO]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+[18:39:28] [Server thread/INFO]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
+[18:39:28] [Server thread/INFO]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_end
+[18:39:29] [Server thread/INFO]: System chat: The difficulty has been set to Peaceful
+[18:39:44] [Server thread/INFO]: ChatChecker[/127.0.0.1:52134] logged in with entity id 1 at (-0.5, -60.0, -6.5)
+[18:39:44] [Server thread/INFO]: System chat: ChatChecker joined the game
+[18:39:55] [Server thread/INFO]: [Not Secure] <ChatChecker> hi
+[18:39:58] [Server thread/INFO]: [Not Secure] [ChatChecker] from vanilla
+[18:40:01] [Server thread/INFO]: [Not Secure] * ChatChecker waves
+[18:40:07] [Server thread/INFO]: [Not Secure] [ChatChecker] via execute
+[18:40:15] [Server thread/INFO]: chatcrafter[/127.0.0.1:52231] logged in with entity id 13 at (-5.5, -60.0, 10.5)
+[18:40:15] [Server thread/INFO]: System chat: chatcrafter joined the game
+[18:40:18] [Server thread/INFO]: [Not Secure] [chatcrafter] c-valid
+[18:40:21] [Server thread/INFO]: [Not Secure] [chatcrafter] c-checksum-zero
+[18:40:24] [Server thread/INFO]: [Not Secure] [chatcrafter] c-timestamp-back
+[18:40:27] [Server thread/INFO]: [Not Secure] [chatcrafter] c-timestamp-zero
+[18:40:30] [Server thread/INFO]: [Not Secure] [chatcrafter] c-entry-matched
+[18:40:33] [Server thread/INFO]: [Not Secure] [chatcrafter] c-entry-twice
+[18:40:36] [Server thread/ERROR]: Signed command mismatch between server and client ('say c-entry-unknown'): got [nope] from client, but expected [message]
+[18:40:36] [Server thread/WARN]: Failed to update secure chat state for chatcrafter: 'The command had unexpected or missing command argument signatures.'
+[18:40:42] [Server thread/ERROR]: Signed command mismatch between server and client ('list'): got [message] from client, but expected []
+[18:40:42] [Server thread/WARN]: Failed to update secure chat state for chatcrafter: 'The command had unexpected or missing command argument signatures.'
+[18:40:45] [Server thread/INFO]: [Not Secure] [chatcrafter] c-after-root-redirect
+[18:40:48] [Server thread/ERROR]: Signed command mismatch between server and client ('execute as @s run say c-after-root-redirect-entry'): got [message] from client, but expected []
+[18:40:48] [Server thread/WARN]: Failed to update secure chat state for chatcrafter: 'The command had unexpected or missing command argument signatures.'
+[18:40:51] [Server thread/INFO]: [Not Secure] [chatcrafter] c-unsigned-packet
+[18:40:54] [Server thread/INFO]: chatcrafter lost connection: Chat message validation failure
+[18:40:54] [Server thread/INFO]: System chat: chatcrafter left the game
+[18:40:54] [Server thread/INFO]: chatcrafter[/127.0.0.1:52308] logged in with entity id 14 at (-5.5, -60.0, 10.5)
+[18:40:54] [Server thread/INFO]: System chat: chatcrafter joined the game
+[18:40:58] [Server thread/INFO]: chatcrafter lost connection: Chat message validation failure
+[18:40:58] [Server thread/INFO]: System chat: chatcrafter left the game
+[18:40:58] [Server thread/INFO]: chatcrafter[/127.0.0.1:52322] logged in with entity id 15 at (-5.5, -60.0, 10.5)
+[18:40:58] [Server thread/INFO]: System chat: chatcrafter joined the game
+[18:41:01] [Server thread/INFO]: chatcrafter lost connection: Chat message validation failure
+[18:41:01] [Server thread/INFO]: System chat: chatcrafter left the game
+[18:41:01] [Server thread/INFO]: chatcrafter[/127.0.0.1:52336] logged in with entity id 16 at (-5.5, -60.0, 10.5)
+[18:41:01] [Server thread/INFO]: System chat: chatcrafter joined the game
+[18:41:04] [Server thread/INFO]: chatcrafter lost connection: Chat message validation failure
+[18:41:04] [Server thread/INFO]: System chat: chatcrafter left the game
+[18:41:04] [Server thread/INFO]: chatcrafter[/127.0.0.1:52372] logged in with entity id 17 at (-5.5, -60.0, 10.5)
+[18:41:04] [Server thread/INFO]: System chat: chatcrafter joined the game
+[18:41:07] [Server thread/INFO]: chatcrafter lost connection: Chat message validation failure
+[18:41:07] [Server thread/INFO]: System chat: chatcrafter left the game
+[18:41:07] [Server thread/INFO]: chatcrafter[/127.0.0.1:52399] logged in with entity id 18 at (-5.5, -60.0, 10.5)
+[18:41:07] [Server thread/INFO]: System chat: chatcrafter joined the game
+[18:41:10] [Server thread/INFO]: chatcrafter lost connection: Chat message validation failure
+[18:41:10] [Server thread/INFO]: System chat: chatcrafter left the game
+[18:41:10] [Server thread/INFO]: chatcrafter[/127.0.0.1:52403] logged in with entity id 19 at (-5.5, -60.0, 10.5)
+[18:41:10] [Server thread/INFO]: System chat: chatcrafter joined the game
+[18:41:13] [Server thread/INFO]: chatcrafter lost connection: Chat message validation failure
+[18:41:13] [Server thread/INFO]: System chat: chatcrafter left the game
+[18:41:13] [Server thread/INFO]: chatcrafter[/127.0.0.1:52414] logged in with entity id 20 at (-5.5, -60.0, 10.5)
+[18:41:13] [Server thread/INFO]: System chat: chatcrafter joined the game
+[18:41:16] [Server thread/INFO]: chatcrafter lost connection: Illegal characters in chat
+[18:41:16] [Server thread/INFO]: System chat: chatcrafter left the game
+[18:41:17] [Server thread/INFO]: chatcrafter[/127.0.0.1:52429] logged in with entity id 21 at (-5.5, -60.0, 10.5)
+[18:41:17] [Server thread/INFO]: System chat: chatcrafter joined the game
+[18:41:20] [Server thread/INFO]: chatcrafter lost connection: Chat message validation failure
+[18:41:20] [Server thread/INFO]: System chat: chatcrafter left the game
+[18:41:20] [Server thread/INFO]: chatcrafter[/127.0.0.1:52461] logged in with entity id 22 at (-5.5, -60.0, 10.5)
+[18:41:20] [Server thread/INFO]: System chat: chatcrafter joined the game
+[18:41:23] [Server thread/INFO]: chatcrafter lost connection: Illegal characters in chat
+[18:41:23] [Server thread/INFO]: System chat: chatcrafter left the game
+[18:41:23] [Server thread/INFO]: chatcrafter[/127.0.0.1:52474] logged in with entity id 23 at (-5.5, -60.0, 10.5)
+[18:41:23] [Server thread/INFO]: System chat: chatcrafter joined the game
+[18:41:29] [Server thread/INFO]: chatcrafter lost connection: Chat message validation failure
+[18:41:29] [Server thread/INFO]: System chat: chatcrafter left the game
+[18:41:29] [Server thread/INFO]: chatcrafter[/127.0.0.1:52518] logged in with entity id 24 at (-5.5, -60.0, 10.5)
+[18:41:29] [Server thread/INFO]: System chat: chatcrafter joined the game
+[18:41:32] [Server thread/INFO]: [Not Secure] <chatcrafter> c-chat
+[18:41:35] [Server thread/INFO]: [Not Secure] <chatcrafter> c-chat-signature-junk
+[18:41:44] [Server thread/INFO]: [Not Secure] [chatcrafter] c-command-hidden
+[18:41:50] [Server thread/ERROR]: Failed to validate profile key
+[18:41:50] [Server thread/INFO]: chatcrafter lost connection: Invalid signature for profile public key.
+[18:41:50] [Server thread/INFO]: System chat: chatcrafter left the game
+[18:41:50] [Server thread/INFO]: chatcrafter[/127.0.0.1:52669] logged in with entity id 25 at (-5.5, -60.0, 10.5)
+[18:41:50] [Server thread/INFO]: System chat: chatcrafter joined the game
+[18:41:53] [Server thread/INFO]: [Not Secure] [chatcrafter] c-valid-last
+[18:41:56] [Server thread/INFO]: chatcrafter lost connection: Disconnected
+[18:41:56] [Server thread/INFO]: System chat: chatcrafter left the game
+[18:41:56] [Server thread/INFO]: chatrespawner[/127.0.0.1:52769] logged in with entity id 26 at (-9.5, -60.0, 9.5)
+[18:41:56] [Server thread/INFO]: System chat: chatrespawner joined the game
+[18:41:59] [Server thread/INFO]: System chat: [chatrespawner: Game rule keep_inventory is now set to true]
+[18:42:02] [Server thread/INFO]: System chat: [chatrespawner: Gave 5 [Stone] to chatrespawner]
+[18:42:05] [Server thread/INFO]: [Not Secure] [chatrespawner] r-before-kill
+[18:42:08] [Server thread/INFO]: System chat: chatrespawner was killed
+[18:42:08] [Server thread/INFO]: System chat: [chatrespawner: Killed chatrespawner]
+[18:42:14] [Server thread/INFO]: [Not Secure] [chatrespawner] r-after-respawn
+[18:42:17] [Server thread/INFO]: System chat: chatrespawner has made the advancement [We Need to Go Deeper]
+[18:42:17] [Server thread/INFO]: System chat: [chatrespawner: Teleported chatrespawner to 0.500000, 100.000000, 0.500000]
+[18:42:20] [Server thread/INFO]: [Not Secure] [chatrespawner] r-in-nether
+[18:42:23] [Server thread/INFO]: System chat: [chatrespawner: Teleported chatrespawner to 0.500000, 100.000000, 0.500000]
+[18:42:26] [Server thread/INFO]: chatrespawner lost connection: Disconnected
+[18:42:26] [Server thread/INFO]: System chat: chatrespawner left the game
+[18:42:45] [Server thread/INFO]: ChatChecker lost connection: Disconnected
+[18:42:45] [Server thread/INFO]: System chat: ChatChecker left the game
+[18:42:46] [Server thread/INFO]: System chat: Stopping the server
+[18:42:46] [Server thread/INFO]: Stopping server
+[18:42:46] [Server thread/INFO]: Saving players
+[18:42:46] [Server thread/INFO]: Saving worlds
+[18:42:46] [Server thread/INFO]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+[18:42:46] [Server thread/INFO]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
+[18:42:46] [Server thread/INFO]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_end

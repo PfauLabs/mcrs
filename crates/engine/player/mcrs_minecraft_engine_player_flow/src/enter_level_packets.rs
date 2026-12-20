@@ -3,7 +3,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_player_state::level_load_start;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{PlayerOpLevel, ticking_state, ticking_step};
-use mcrs_minecraft_engine_tick::TickPace;
+use mcrs_minecraft_engine_tick::TickState;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerAbilities, ClientboundPlayerPosition,
 };
@@ -14,7 +14,7 @@ pub fn enter_level_packets(
     position: ClientboundPlayerPosition,
     abilities: ClientboundPlayerAbilities,
     time: PacketPayload,
-    pace: Option<&TickPace>,
+    tick_state: Option<TickState>,
     mut push: impl FnMut(OutboundPlayerPacket),
 ) {
     push(op_level_packet(session, op_level));
@@ -22,8 +22,8 @@ pub fn enter_level_packets(
     push(to(session, PacketPayload::PlayerAbilities(abilities)));
     push(to(session, time));
     push(to(session, level_load_start()));
-    if let Some(pace) = pace {
-        push(to(session, ticking_state(pace)));
-        push(to(session, ticking_step(pace.steps())));
+    if let Some(state) = tick_state {
+        push(to(session, ticking_state(state)));
+        push(to(session, ticking_step(state.steps())));
     }
 }

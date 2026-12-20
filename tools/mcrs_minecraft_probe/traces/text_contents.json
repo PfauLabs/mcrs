@@ -1,0 +1,777 @@
+{
+  "version": {
+    "name": "26.4",
+    "protocol": 778
+  },
+  "steps": [
+    {
+      "id": "join-textcprobe",
+      "observed": "joined"
+    },
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "Modified storage mcrs:tc",
+            "Created new objective [tc_s]",
+            "Set [tc_s] for textcprobe to 5"
+          ],
+          "chat": [
+            {
+              "client": "textcprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.data.storage.modified",
+                    "with": [
+                      "mcrs:tc"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "textcprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.add.success",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "tc_s",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "tc_s"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "textcprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.set.success.single",
+                    "with": [
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "tc_s",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "tc_s"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "text": "textcprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell textcprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_text",
+                          "value": "textcprobe"
+                        },
+                        "insertion": "textcprobe"
+                      },
+                      5
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "object-fallback-selector",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"sprite\":\"minecraft:item/diamond\",\"fallback\":{\"text\":\"textcprobe\",\"click_event\":{\"action\":\"suggest_command\",\"command\":\"/tell textcprobe \"},\"hover_event\":{\"action\":\"show_entity\",\"id\":\"minecraft:player\",\"uuid\":[-319340622,553596753,-1601053652,888006470],\"name\":\"textcprobe\"},\"insertion\":\"textcprobe\"}}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "object-player-fallback-score",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"player\":{\"name\":\"textcprobe\"},\"fallback\":\"5\"}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "object-no-fallback",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"sprite\":\"minecraft:item/diamond\"}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "selector-invalid",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.component.invalid",
+                  "with": [
+                    "Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {selector:\"@q\"}; Second: No matching codec found"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "ellraw @s ",
+                    {
+                      "text": "{selector:\"@q\"}",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tellraw @s {selector:\"@q\"}"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "selector-invalid-typed",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.component.invalid",
+                  "with": [
+                    "Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {selector:\"@q\",type:\"selector\"}; Second: Invalid selector component: @q: Unknown selector type '@q' at position 1: @<--[HERE]"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "ellraw @s ",
+                    {
+                      "text": "{type:\"selector\",selector:\"@q\"}",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tellraw @s {type:\"selector\",selector:\"@q\"}"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "selector-trailing",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.component.invalid",
+                  "with": [
+                    "Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {selector:\"@s x\"}; Second: No matching codec found"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "ellraw @s ",
+                    {
+                      "text": "{selector:\"@s x\"}",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tellraw @s {selector:\"@s x\"}"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "selector-invalid-after-text",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "\"t\""
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "nbt-path-invalid",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.component.invalid",
+                  "with": [
+                    "Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {nbt:\"a..b\",storage:\"mcrs:tc\"}; Second: No matching codec found"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "ellraw @s ",
+                    {
+                      "text": "{nbt:\"a..b\",storage:\"mcrs:tc\"}",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tellraw @s {nbt:\"a..b\",storage:\"mcrs:tc\"}"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "nbt-path-empty",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                "{",
+                "",
+                {
+                  "text": "v",
+                  "color": "aqua"
+                },
+                ":",
+                " ",
+                "\"",
+                {
+                  "text": "x",
+                  "color": "green"
+                },
+                "\"",
+                "}"
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "nbt-path-trailing-dot",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                "\"",
+                {
+                  "text": "x",
+                  "color": "green"
+                },
+                "\""
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "nbt-path-dot",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.component.invalid",
+                  "with": [
+                    "Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {nbt:\".\",storage:\"mcrs:tc\"}; Second: No matching codec found"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "ellraw @s ",
+                    {
+                      "text": "{nbt:\".\",storage:\"mcrs:tc\"}",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tellraw @s {nbt:\".\",storage:\"mcrs:tc\"}"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "nbt-path-trailing-space",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.component.invalid",
+                  "with": [
+                    "Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {nbt:\"v x\",storage:\"mcrs:tc\"}; Second: No matching codec found"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "ellraw @s ",
+                    {
+                      "text": "{nbt:\"v x\",storage:\"mcrs:tc\"}",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tellraw @s {nbt:\"v x\",storage:\"mcrs:tc\"}"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "nbt-entity-invalid",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.component.invalid",
+                  "with": [
+                    "Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {entity:\"@q\",nbt:\"v\"}; Second: No matching codec found"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "ellraw @s ",
+                    {
+                      "text": "{nbt:\"v\",entity:\"@q\"}",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tellraw @s {nbt:\"v\",entity:\"@q\"}"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "nbt-block-invalid",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.component.invalid",
+                  "with": [
+                    "Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {block:\"~ ~\",nbt:\"v\"}; Second: No matching codec found"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "ellraw @s ",
+                    {
+                      "text": "{nbt:\"v\",block:\"~ ~\"}",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tellraw @s {nbt:\"v\",block:\"~ ~\"}"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "nbt-block-invalid-storage-valid",
+      "observed": {
+        "command": {
+          "replies": [],
+          "reply_json": [
+            "{\"text\":\"\",\"extra\":[\"\\\"\",{\"text\":\"x\",\"color\":\"green\"},\"\\\"\"]}"
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "nbt-block-invalid-source-block",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.component.invalid",
+                  "with": [
+                    "Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {block:\"~ ~\",nbt:\"v\",source:\"block\",storage:\"mcrs:tc\"}; Second: No matching codec found"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "ellraw @s ",
+                    {
+                      "text": "{nbt:\"v\",source:\"block\",block:\"~ ~\",storage:\"mcrs:tc\"}",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tellraw @s {nbt:\"v\",source:\"block\",block:\"~ ~\",storage:\"mcrs:tc\"}"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "give-name-invalid",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "arguments.item.component.malformed",
+                  "with": [
+                    "minecraft:custom_name",
+                    "Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {selector:\"@q\"}; Second: No matching codec found"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "stom_name=",
+                    {
+                      "text": "{selector:\"@q\"}]",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/give @s stone[custom_name={selector:\"@q\"}]"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "sign-invalid",
+      "observed": {
+        "console": {
+          "output": [
+            "Changed the block at -3, -60, -4",
+            "-3, -60, -4 has the following block data: {has_glowing_text: 0b, color: \"black\", messages: [\"\", \"\", \"\", \"\"]}",
+            "Changed the block at -2, -60, -4",
+            "-2, -60, -4 has the following block data: {has_glowing_text: 0b, color: \"black\", messages: [\"a\", \"b\", \"\", \"\"]}"
+          ],
+          "chat": [
+            {
+              "client": "textcprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      -3,
+                      -60,
+                      -4
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "textcprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      -2,
+                      -60,
+                      -4
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

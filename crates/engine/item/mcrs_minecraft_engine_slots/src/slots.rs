@@ -7,8 +7,13 @@ use core::num::NonZeroUsize;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::HookContext;
+use bevy_ecs::message::Messages;
 use bevy_ecs::world::DeferredWorld;
 use mcrs_minecraft_numeric::Divisor;
+
+use crate::SlotChanged;
+use crate::SlotRef;
+use crate::write_slot_changed;
 
 const WORD: NonZeroUsize = NonZeroUsize::new(u64::BITS as usize).unwrap();
 
@@ -102,6 +107,12 @@ fn despawn_stacks(mut world: DeferredWorld, context: HookContext) {
             .and_then(|slots| slots.get(index));
         if let Some(stack) = stack {
             world.commands().entity(stack).try_despawn();
+            if let Ok(index) = u16::try_from(index) {
+                write_slot_changed(
+                    world.get_resource_mut::<Messages<SlotChanged>>(),
+                    SlotRef { holder, index },
+                );
+            }
         }
     }
 }

@@ -7,7 +7,7 @@ use bevy::prelude::*;
 use bevy::text::{FontSize, LineBreak};
 use mcrs_minecraft_client_connection::ClientConnection;
 use mcrs_minecraft_client_session::{CurrentDimension, Player};
-use mcrs_minecraft_engine_column_lifecycle::{ColumnSample, ColumnStage, ColumnTraceSink};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnSample, ColumnStage, ColumnTraceBook};
 use mcrs_voxel::{BlockPos, ColumnPos};
 
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
@@ -66,7 +66,7 @@ pub struct ChunkMapPlugin {
 
 #[derive(SystemParam)]
 pub struct JoinedTraces<'w, 's> {
-    traces: Res<'w, ColumnTraceSink>,
+    traces: Res<'w, ColumnTraceBook>,
     current: Query<'w, 's, &'static CurrentDimension, With<ClientConnection>>,
     time: Res<'w, Time<Real>>,
 }
@@ -85,7 +85,7 @@ impl JoinedTraces<'_, '_> {
 
 impl Plugin for ChunkMapPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<ColumnTraceSink>()
+        app.init_resource::<ColumnTraceBook>()
             .insert_resource(ChunkMap {
                 visible: self.visible,
             })

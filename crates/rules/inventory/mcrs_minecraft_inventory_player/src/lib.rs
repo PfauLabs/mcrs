@@ -1,6 +1,7 @@
 #![no_std]
 
 mod armour_slot;
+mod creative_drops;
 mod equip_slot;
 mod holder;
 mod insert;
@@ -9,6 +10,7 @@ mod pick;
 mod slot_filter;
 
 pub use armour_slot::ArmourSlot;
+pub use creative_drops::{CreativeDropLimit, CreativeDrops};
 pub use equip_slot::EquipSlot;
 pub use holder::{Holder, SlotRule};
 pub use insert::{Insertion, Slot, Stacking, insert};

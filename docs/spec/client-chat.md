@@ -7,7 +7,9 @@
 This document states what the vanilla client does to let a player type chat and commands and
 to show received messages. The subjects are the chat screen, the input box, the history, the
 packets that the client sends, the chat log, the overlay message and the options that change
-them. It also states the checks that the server applies to a received `chat_command_signed`. `client-commands.md` states the parse of a command input, the suggestions, and the error
+them. It also states the checks that the server applies to a received `chat`,
+`chat_command_signed`, `chat_ack` and `chat_session_update`, and the global index of
+`player_chat`. `client-commands.md` states the parse of a command input, the suggestions, and the error
 and usage lines.
 
 ## 0. Conventions
@@ -54,6 +56,9 @@ and usage lines.
   Otherwise it is closed.
 - **Unsigned session**: a connection where the client has no profile key pair. An offline
   server always gives an unsigned session.
+- **Enforces secure chat**: the server enforces secure chat when the property
+  `enforce-secure-profile` is true, the property `online-mode` is true, and the server has a
+  services key for profile keys (CHAT-SES-002).
 - **Message argument**: an argument of a command line with the parser `minecraft:message`, when
   the parse gives it a value before the first redirect to the root node (`command-parser.md`,
   CMD-TREE-004). In `say hi`, `message` is a message argument. In `execute as @s run say hi`,
@@ -93,6 +98,8 @@ The wire types of `commands-packet.md`, section 0.2, apply. These types are also
 | PLAY, serverbound | `chat` | 9 |
 | PLAY, serverbound | `chat_command` | 7 |
 | PLAY, serverbound | `chat_command_signed` | 8 |
+| PLAY, serverbound | `chat_ack` | 6 |
+| PLAY, serverbound | `chat_session_update` | 10 |
 | PLAY, clientbound | `system_chat` | 125 |
 | PLAY, clientbound | `player_chat` | 67 |
 | PLAY, clientbound | `disguised_chat` | 34 |
@@ -110,8 +117,8 @@ Provenance: `black_box_confirmed` (`assets/mcrs/reports/packets.json`).
 | `CHAT-HIST` | the history |
 | `CHAT-KEY` | keys and the mouse wheel in the chat screen |
 | `CHAT-SEND` | the text that the client sends, and the packet that carries it |
-| `CHAT-SES` | the wire form of a chat session |
-| `CHAT-CHK` | the checks of the server on a received command packet |
+| `CHAT-SES` | the wire form of a chat session, and its update on the server |
+| `CHAT-CHK` | the checks of the server on a received chat or command packet |
 | `CHAT-RECV` | received packets that add a message or an overlay message |
 | `CHAT-LOG` | the chat log, its layout, fade and scroll |
 | `CHAT-OPT` | options that change the chat |
@@ -391,9 +398,11 @@ confirm the four fields.
 
 - **Observer:** the vanilla client and a modified client: the run, the broadcast, the error
   message and the disconnect reason.
-- **Inputs:** a `chat_command_signed` packet from a player. The rule applies when the server
+- **Inputs:** a `chat_command_signed` packet from a player with no chat session (CHAT-SES-002),
+  on a server that does not enforce secure chat (section 0). The rule applies when the server
   sent no `player_chat` with a signature on the connection. This is the case of each player of
-  an offline server.
+  an offline server. CHAT-CHK-003 states the case of a player with a chat session, and each
+  packet on a server that enforces secure chat.
 - **Behavior:** the server applies these checks in this order. The first check that fails
   stops the packet, and the command does not run.
   1. **Last seen messages.** The server accepts the fields only when all of these conditions
@@ -408,9 +417,10 @@ confirm the four fields.
   3. **Argument signatures.** An empty array passes. Otherwise the server parses the command
      line as CHAT-SEND-004, step 1, states it, with the source of the player. The name of each
      entry must be the name of a message argument of the parse. Two entries with the same name
-     are allowed. When an entry has another name, the server sends the player one `system_chat`
-     with the translation `chat.disabled.invalid_command_signature` in red, and the overlay
-     flag false. The player stays connected.
+     are allowed. Each message argument of the parse must have an entry. When one of these
+     conditions is false, the server sends the player one `system_chat` with
+     `chat.disabled.invalid_command_signature` in red, and the overlay flag false. The player
+     stays connected.
   4. **Run.** The server runs the command line as `commands-packet.md`, CMDP-EXEC-002, step 2,
      states it. A message argument gives a player run (`command-say.md`, CMD-SAY-007).
 - **Postconditions:**
@@ -426,9 +436,14 @@ confirm the four fields.
   - When the last seen fields and the characters are both wrong, the reason is
     `multiplayer.disconnect.chat_validation_failed`.
 
-Provenance: `source_suggested_black_box_confirmed`. Kind: semantic; wire for the disconnect
-reasons and the error message. Confidence: high. Experiment: run
-`tools/vanilla-server/experiments/chat-command-checks/run.sh <dir>`. The script starts an offline
+Provenance: `source_suggested_black_box_confirmed`, except one condition of step 3. The
+condition "each message argument must have an entry" is `source_suggested`: no command of the
+game has two message arguments. Kind: semantic; wire for the disconnect reasons and the error
+message. Confidence: high. Experiment: run
+`tools/vanilla-server/experiments/chat-command-checks/run.sh <dir>`. The record of one run is in
+the folder `record` of that experiment. `checks.jsonl` holds the result of each case of
+`client.py`, `respawn.jsonl` the messages of `chatrespawner`, `vanilla.jsonl` the packets that
+the vanilla client gets, and `console.log` the console. The script starts an offline
 server with the default secure profile setting. A raw client `chatcrafter` sends one crafted
 packet for each case of `client.py`, and connects again after each disconnect. The checksum 0,
 the timestamps 0 and one hour back, the salt 0 and an entry `message` with 256 zero bytes each
@@ -437,6 +452,209 @@ error. The offsets 1 and −1, the bits 0, 19 and 20, and the checksum 2 each gi
 reason `multiplayer.disconnect.chat_validation_failed`. `say a§b` gives
 `multiplayer.disconnect.illegal_characters`, and the same line with the checksum 2 gives
 `multiplayer.disconnect.chat_validation_failed`.
+
+### CHAT-CHK-002: Last seen messages on the server
+
+- **Observer:** the vanilla client, whose acknowledgements must pass, and the disconnect reason.
+- **State:** for each play phase of a connection, the server keeps a window of entries. At the
+  start, the window holds 20 empty entries. An entry is empty, pending or acknowledged. An entry
+  that is not empty holds one signature.
+- **Behavior:**
+  1. **Track.** The server sends a `player_chat` with a signature on the connection. It then adds
+     a pending entry with that signature at the end of the window. It adds no entry when the
+     signature is equal to the signature of the last entry that it added. When the window then
+     holds more than 4096 entries, the server disconnects the player with
+     `multiplayer.disconnect.too_many_pending_chats`.
+  2. **Offset.** `chat`, `chat_command_signed` and `chat_ack` carry an offset `o`. Let `n` be the
+     number of entries in the window. The offset must be in the range 0 to `n − 20`. The server
+     removes the first `o` entries of the window.
+  3. **Acknowledged bits.** For `chat` and `chat_command_signed`, the server then reads the bits
+     of `acknowledged`. A bit at a position from 20 to 23 must be 0. For each position `i` from 0
+     to 19:
+     - When bit `i` is 1, entry `i` must not be empty. The entry becomes acknowledged. Its
+       signature goes to the end of the list of last seen signatures.
+     - When bit `i` is 0, entry `i` must not be acknowledged. The entry becomes empty.
+  4. **Checksum.** The checksum byte must be 0, or equal to the checksum of the list of last seen
+     signatures of step 3.
+  5. A failure in step 2, 3 or 4 disconnects the player with
+     `multiplayer.disconnect.chat_validation_failed`. `chat_ack` has only step 2.
+- **Checksum:** all arithmetic is on signed 32-bit integers, and an overflow wraps.
+  1. For one signature, start with `h` = 1. For each of its 256 bytes `b`, read as a signed
+     value from −128 to 127, set `h` to `31 · h + b`.
+  2. For the list, start with `c` = 1. For each signature in order, set `c` to `31 · c + h` of
+     that signature.
+  3. The checksum is the low 8 bits of `c`. When these bits are 0, the checksum is 1.
+- **Postconditions:**
+  - The checksum of an empty list is 1 (CHAT-SEND-005).
+  - An entry that is acknowledged stays acknowledged until an offset removes it.
+  - The list of last seen signatures is part of the signed body of a message (CHAT-CHK-004).
+
+Provenance: `source_suggested_black_box_confirmed` for steps 2 to 5 with a window of empty
+entries, for `chat_command_signed` and `chat_ack`. `source_suggested` for `chat` and for the
+rest: each case of `chat` in the experiment has valid last seen fields. Kind: wire; client
+agreement for the window. Confidence: high. Experiment: the record of CHAT-CHK-001, the cases
+`offset-one`, `offset-negative`, `ack-bit-0`, `ack-bit-19`, `ack-bit-20`, `ack-offset-zero`,
+`ack-offset-one` and `checksum-two`. A pending entry needs a signed `player_chat` on the
+connection. The raw client has no key that the services signed for its UUID. Thus it cannot make
+a session that passes CHAT-SES-002, step 4.
+
+### CHAT-CHK-003: Order of the checks of `chat` and `chat_command_signed`
+
+- **Observer:** the player who sends the packet, and the other players.
+- **Inputs:** a `chat` or a `chat_command_signed` from a player. CHAT-CHK-001 states the case of a
+  `chat_command_signed` from a player with no chat session and an empty window, on a server that
+  does not enforce secure chat. On a server that enforces secure chat, this rule applies also to
+  a player with no chat session. Then each message that step 4 checks fails with
+  `chat.disabled.missingProfileKey` (CHAT-CHK-004).
+- **Behavior:** the server applies these checks in this order. The first check that fails stops
+  the packet. The message is then not broadcast, and the command does not run.
+  1. **Last seen messages.** CHAT-CHK-002, steps 2 to 5.
+  2. **Characters.** The check of `commands-packet.md`, CMDP-EXEC-002, step 1, on the message or
+     on the command line.
+  3. **Chat visibility.** Only for `chat`. The check fails when the last `client_information`
+     of the player has the chat visibility "Hidden". Then the server sends the player one
+     `system_chat` with `chat.disabled.options` in red, and the overlay flag false. The player
+     stays connected. A `chat_command_signed` has no such check.
+  4. **Message check.** Each error of this step is one `system_chat` to the player, with the
+     translation of the error in red and the overlay flag false. The player stays connected.
+     The first error stops the step.
+     - For `chat`, the server checks one message (CHAT-CHK-004). The content is the `message`
+       field, and the signature is the `signature` field. The timestamp, the salt and the last
+       seen signatures are the fields of the packet.
+     - For `chat_command_signed`, the server parses the command line as CHAT-SEND-004, step 1,
+       states it, with the source of the player. When the array of argument signatures is
+       empty, the server checks each message argument, in the order of the parse, as one
+       message:
+       - The content is the value of the argument. The message has no signature.
+       - The timestamp is the current time of the server. The salt is 0. The list of last seen
+         signatures is empty.
+     - When the array of argument signatures of a `chat_command_signed` is not empty, the
+       server takes each entry in the order of the array:
+       1. When the name of the entry is not the name of a message argument of the parse, the
+          error is `chat.disabled.invalid_command_signature`. When the player has a chat
+          session, its state (CHAT-CHK-004) ends.
+       2. Else the server checks one message (CHAT-CHK-004). The content is the value of the
+          argument with that name. The signature is the signature of the entry. The timestamp,
+          the salt and the last seen signatures are the fields of the packet.
+       3. After the last entry, each message argument of the parse must have an entry. Else the
+          error is `chat.disabled.invalid_command_signature`. The state does not end. This
+          check applies only to an array that is not empty. An empty array has no such check.
+  5. **Result.** `chat` broadcasts the message. `chat_command_signed` runs the command, and a
+     message argument gives a player run (`command-say.md`, CMD-SAY-007).
+- **Postconditions:**
+  - The salt has no check of its own. It is part of the signed body (CHAT-CHK-004).
+  - A failure of steps 1 and 2 disconnects the player. A failure of steps 3 and 4 does not.
+  - Each entry that passes CHAT-CHK-004 before an error of step 4 stays checked. Thus the index
+    of the state keeps the 1 that each such entry added.
+- **Edge cases:**
+  - For `say x`, the entries `message` with a bad signature and then `nope` give the error of
+    CHAT-CHK-004 for the first entry, for example `chat.disabled.invalid_signature`. The entry
+    `nope` is not taken.
+  - The entries `nope` and then `message` give `chat.disabled.invalid_command_signature`.
+  - The vanilla client does not send an entry that does not match the parse.
+
+Provenance: `source_suggested_black_box_confirmed` for a `chat_command_signed` from a player
+with no chat session, and for steps 3 to 5 of a `chat` from that player. `source_suggested` for
+steps 1 and 2 of a `chat`, for a player with a chat session, and for the order of the entries in
+step 4. Kind: semantic; wire for the
+disconnect reasons and the error messages; unspecified for the edge case. Confidence: high.
+Experiment: the record of CHAT-CHK-001, the cases `chat`, `chat-signature-junk`,
+`chat-hidden` and `command-hidden`. With the chat visibility "Hidden", a `chat` gives the red
+`chat.disabled.options`, and a `chat_command_signed` with `say` runs. A `chat` with 256 bytes in
+the signature field gives a `player_chat` with no signature. The raw client cannot make a chat
+session (CHAT-CHK-002).
+
+### CHAT-CHK-004: The check of one message
+
+- **Observer:** the player who sends the message. A failure gives the player a red error.
+- **Inputs:** a content, a timestamp in milliseconds, a salt, the list of last seen signatures,
+  an optional signature, and the chat session of the player.
+- **With no chat session:** when the server enforces secure chat, the check fails with
+  `chat.disabled.missingProfileKey`. Otherwise the check passes, and the message gets these
+  values:
+  - no signature;
+  - the timestamp of the current time of the server;
+  - the salt 0;
+  - an empty list of last seen signatures.
+
+  The signature, the timestamp, the salt and the last seen signatures of the input are ignored.
+- **With a chat session:** the server keeps a state for the chat session. The state has an index,
+  which starts at 0, and a last timestamp, which starts at 1970-01-01T00:00:00Z. The state can
+  end. The checks are in this order, and the first failure stops the check:
+  1. The input has no signature: `chat.disabled.missingProfileKey`.
+  2. The expiry of the profile key is before the current time of the server:
+     `chat.disabled.expiredProfileKey`.
+  3. The state has ended: `chat.disabled.chain_broken`.
+  4. The timestamp is before the last timestamp: `chat.disabled.out_of_order_chat`. The state
+     ends.
+  5. The last timestamp becomes the timestamp.
+  6. The signature is not valid for the payload below, with RSA PKCS #1 v1.5 and SHA-256 and the
+     public key of the chat session: `chat.disabled.invalid_signature`. The state ends.
+  7. The check passes, and the message has the signature. The index adds 1. When the index was
+     2147483647, the state ends instead.
+- **Payload:** the bytes of these fields, in this order. Each integer is big-endian.
+
+| Field | Form |
+|-------|------|
+| version | Int, the value 1 |
+| sender | UUID of the player |
+| session id | UUID of the chat session (CHAT-SES-001) |
+| index | Int, the index of the state |
+| salt | Long |
+| timestamp | Long, the timestamp in whole seconds after 1970-01-01T00:00:00Z, rounded down |
+| content length | Int, the number of bytes of the content in UTF-8 |
+| content | the content in UTF-8 |
+| last seen count | Int |
+| last seen signatures | each signature of the list, 256 bytes each |
+
+- **Postconditions:**
+  - A timestamp that is equal to the last timestamp passes.
+  - A message older than five minutes passes. The vanilla server writes a warning to its log.
+    The console line of its broadcast has the mark "not secure" (`server-console.md`,
+    CON-OUT-002).
+  - Failures 1 and 2 do not end the state. After the state ends, each later message of that
+    chat session that passes checks 1 and 2 fails with `chat.disabled.chain_broken`. Only a new chat session
+    (CHAT-SES-002) starts a new state.
+
+Provenance: `source_suggested_black_box_confirmed` for the case with no chat session.
+`source_suggested` for the case with a chat session. Kind: semantic; wire for the payload and the
+error messages. Confidence: high. Experiment: the record of CHAT-CHK-001, the case
+`chat-signature-junk`. An offline server does not enforce secure chat. A junk signature gives a
+message with no signature. The client of the experiment sends a random salt. In `vanilla.jsonl`,
+the `player_chat` of `c-chat` has the salt 0 and no last seen signature. The timestamp of the
+current time of the server is `source_suggested`.
+
+### CHAT-SES-002: `chat_session_update` on the server
+
+- **Observer:** the player who sends the packet, and the other players, who get the chat
+  session in `player_info_update`.
+- **Inputs:** one chat session data (CHAT-SES-001) from a player.
+- **Behavior:**
+  1. When the player has a chat session with the same profile key (expiry, public key and key
+     signature), the server does nothing.
+  2. When the player has a chat session, and the new expiry is before the expiry of that
+     session, the server disconnects the player with
+     `multiplayer.disconnect.expired_public_key`.
+  3. When the server has no services key for profile keys, it ignores the packet.
+  4. The key signature must be valid for one services key for profile keys, with RSA PKCS #1
+     v1.5 and SHA-1. The payload is the UUID of the player (16 bytes), the expiry (a Long, in
+     milliseconds) and the public key (its X.509 encoding). Otherwise the server disconnects
+     the player with `multiplayer.disconnect.invalid_public_key_signature`.
+  5. The new chat session replaces the old one, with a new state of CHAT-CHK-004. The server
+     sends `player_info_update` with the action "initialize chat" for the player to each online
+     player.
+- **Postconditions:**
+  - The server does not check the expiry of a first chat session here. Each message of an
+    expired chat session fails with `chat.disabled.expiredProfileKey` (CHAT-CHK-004).
+  - The services keys for profile keys are the `playerCertificateKeys` of the public keys of the
+    Minecraft services. The vanilla server reads them at its start, also in offline mode.
+
+Provenance: `source_suggested_black_box_confirmed` for step 4;
+`source_suggested` for the rest. Kind: semantic; wire for the payload and the disconnect reasons.
+Confidence: high. Experiment: the experiment of CHAT-CHK-001. The raw client sends a
+`chat_session_update` with a public key that it made, an expiry one day later, and 512 zero bytes
+as the key signature. The offline server disconnects it with
+`multiplayer.disconnect.invalid_public_key_signature`.
 
 ---
 
@@ -483,8 +701,8 @@ A packed signature is a VarInt `v`. When `v` = 0, a Signature follows. When `v` 
 to the entry `v − 1` of the signature cache.
 
 - **Behavior:**
-  1. The client counts `player_chat` packets from 0 for each connection. If the global index
-     is not equal to the count, the client disconnects with
+  1. The client counts `player_chat` packets from 0 after each `login` packet (CHAT-RECV-006).
+     If the global index is not equal to the count, the client disconnects with
      `multiplayer.disconnect.bad_chat_index`.
   2. If the sender is not in the player list, the client adds the decoration of the chat type
      around `chat.validation_error` in red italic (CHAT-RECV-004). The tag is "error". Stop.
@@ -572,6 +790,40 @@ Provenance: `source_suggested`; `source_suggested_black_box_confirmed` for the h
 while the level loading screen shows, by the experiment of `client-hotbar.md`, CHB-HUD-003. Kind: layout for steps
 3 to 5, semantic for the rest. Confidence: medium. Experiment: send `set_action_bar_text` with
 `a`. Record the screen. The text stays opaque for 2 s, then fades for 1 s.
+
+### CHAT-RECV-006: The global index of `player_chat`
+
+- **Observer:** the vanilla client. A wrong global index disconnects it with
+  `multiplayer.disconnect.bad_chat_index` (CHAT-RECV-002, step 1).
+- **Behavior:**
+  1. The server keeps one global index for each play phase of a connection. A play phase starts
+     when the server sends the `login` packet. The global index is 0 at the start of a play
+     phase.
+  2. The server writes the global index into each `player_chat` that it sends on the
+     connection. Then it adds 1 to the global index. `system_chat` and `disguised_chat` do not
+     change the global index.
+  3. The global index is a signed 32-bit integer. After 2147483647, the next value is
+     −2147483648. At this value the server does not disconnect the player, and it does not set
+     the global index to 0.
+  4. The client counts in the same way. It sets its count to 0 when it receives `login`. Its
+     count also goes from 2147483647 to −2147483648.
+- **Postconditions:**
+  - The packet after the global index 2147483647 carries −2147483648, the VarInt
+    `80 80 80 80 08`. The vanilla client accepts it.
+  - A new connection starts at 0. A respawn and a change of dimension do not change the global
+    index, because they do not start a play phase.
+  - A return to the configuration state ends the play phase. The next `login` starts a new play
+    phase at 0.
+
+Provenance: steps 1 and 2 `source_suggested_black_box_confirmed`. Step 3 is `design`: the
+server keeps the counter of the vanilla client, and no experiment can send 2^31 packets. Step 4
+and the rule for the configuration state are `source_suggested`. Kind: client agreement; wire
+for the VarInt. Confidence: high. Experiment: the record of CHAT-CHK-001. In `checks.jsonl`, the
+raw client gets the global indices 0 to 5 for its first six messages on one connection. After a
+disconnect it connects again, and its next message has the global index 0. In `vanilla.jsonl`,
+the vanilla client gets the global indices 0 to 17 in order on its one connection, and it does
+not disconnect. In `respawn.jsonl`, `chatrespawner` runs `say` before it dies, after its
+respawn, and in the nether. Its messages have the global indices 0, 1 and 2.
 
 ---
 
@@ -953,8 +1205,6 @@ agrees with the reference.
   the message. The rule also needs the wire form of a packed signature.
 - What each click event in the chat log does, with the confirmation screens for
   `run_command`, needs a separate specification.
-- The server side of an unsigned `chat` has no specification. CHAT-SEND-003 states what the
-  server receives.
-- The checks of `chat` and of `chat_command_signed` on a connection that got a `player_chat`
-  with a signature have no rule. CHAT-CHK-001 states only the case with no such packet.
+- The broadcast of a `chat` on the server, with its chat type and its spam limit, has no rule.
+  CHAT-CHK-003 states the checks before the broadcast.
 - CHAT-SES-001 needs a recorded session with a signed-in account. Its experiment is not run.

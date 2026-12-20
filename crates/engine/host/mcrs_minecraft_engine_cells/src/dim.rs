@@ -5,7 +5,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_engine_cell::CellId;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
+use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSender;
 use mcrs_minecraft_engine_dimension::DimDespawnQueue;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::{debug, warn};
@@ -30,10 +30,10 @@ pub fn take_dim_outputs(world: &mut World) {
     } in taken
     {
         if !output.traces.is_empty()
-            && let Some(sink) = world.get_resource::<ColumnTraceSink>()
+            && let Some(sink) = world.get_resource::<ColumnTraceSender>()
             && let Some(dimension) = world.get::<ResourceKeyBuf<DimensionKey>>(label)
         {
-            sink.record(dimension.as_str(), mem::take(&mut output.traces));
+            sink.send(dimension.as_str(), mem::take(&mut output.traces));
         }
         if output.wants_entity_ids
             && let Some(mut ranges) = world.get_resource_mut::<EntityIdRanges>()

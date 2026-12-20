@@ -5,7 +5,7 @@
 | Version | see `assets/minecraft/version.json` |
 | Permission requirement | `gamemasters` ([command-permissions.md](command-permissions.md), `PERM-CMD-001`) |
 | Parser ids | `minecraft:block_pos` (`1`), `minecraft:entity` (`12`), `minecraft:integer` (`24`), `minecraft:item_stack` (`28`), `minecraft:loot_modifier` (`30`), `minecraft:slot_source` (`50`) ([registries.json](../../assets/mcrs/reports/registries.json)) |
-| Clientbound packets | `command_suggestions` (`16`), `commands` (`17`), `container_set_slot` (`21`), `set_cursor_item` (`99`), `sound` (`120`), `system_chat` (`125`) ([packets.json](../../assets/mcrs/reports/packets.json)) |
+| Clientbound packets | `command_suggestions` (`16`), `commands` (`17`), `container_set_slot` (`21`), `set_cursor_item` (`99`), `set_equipment` (`105`), `sound` (`120`), `system_chat` (`125`) ([packets.json](../../assets/mcrs/reports/packets.json)) |
 
 This document states the command `item`. It states the tree, the slot argument and the slots of
 each holder. It also states the four modes, the count of changed slots, the messages and the
@@ -43,7 +43,8 @@ result. It does not prescribe an architecture.
   accidents". ID prefix: `CMD-ITEM`. The experiments are in section 5.
 - The trace `tools/mcrs_minecraft_probe/traces/item.json` is the record of experiment
   CMD-ITEM-E1. A step name in a provenance line names a step of that trace. The text "E2" in a
-  provenance line names the console log of experiment CMD-ITEM-E2.
+  provenance line names the console log of experiment CMD-ITEM-E2. The text "E3" names the trace
+  `tools/mcrs_minecraft_probe/traces/item_effects.json` of experiment CMD-ITEM-E3.
 
 ---
 
@@ -345,24 +346,9 @@ fireball and the block display). Kind: semantic. Confidence: high.
   1. The main hand, the off hand and the head accept each stack.
   2. The chest, the legs, the feet, the body and the saddle accept the empty stack. They accept a
      stack that is not empty when the **slot for the stack** of that entity is that slot.
-  3. When the stack has the component `equippable`, and the entity can use the slot of that
-     component (table below), that slot is the slot for the stack. Else it is the main hand.
-     The field `allowed_entities` of the component has no effect here.
-  4. Exception: for a sulfur cube, the slot for a stack of the item tag
-     `minecraft:sulfur_cube_swallowable` is the body. This does not depend on the table below.
-- **The slots that an entity can use:**
-
-| Entity | Body | Saddle | Other slots |
-|--------|------|--------|-------------|
-| an armor stand | no | no | yes, except a slot that its `DisabledSlots` disables |
-| a pig, a strider | yes | when it is alive and not a baby | yes |
-| a donkey, a mule, a camel, a camel husk | yes | when it is alive, not a baby and tamed. A camel and a camel husk are always tamed. | yes |
-| a horse, a skeleton horse, a zombie horse, a llama, a trader llama | yes | yes | yes |
-| a nautilus, a zombie nautilus | when it is alive, not a baby and tamed | when it is alive, not a baby and tamed | yes |
-| a happy ghast, a sulfur cube | when it is alive and not a baby | yes | yes |
-| each other living entity, also a player | yes | yes | yes |
-
-- **Postconditions:** the table limits only the slots of step 2. Thus an armor stand that
+  3. The slot for the stack is as `equipment.md`, EQP-SLT-002, states it. The slots that an
+     entity can use are as EQP-SLT-001 states them.
+- **Postconditions:** EQP-SLT-001 limits only the slots of step 2. Thus an armor stand that
   disables the head accepts stone in the head.
 - **Edge cases:**
 
@@ -443,20 +429,42 @@ Confidence: high.
   stack of a slot. A write into these slots changes the component of that stack:
   1. When the stack is empty, there is no slot (CMD-ITEM-DEV-003).
   2. Else, the slots are the entries of the component, in order. A stack without the component
-     has the empty value of the component.
+     has the empty value of the component. For `modify` (CMD-ITEM-017), the slots are only these
+     entries. Thus `modify` gives one stack for each entry, and steps 3 and 5.2 add no entry.
   3. For the component `minecraft:container`: when the entries end and stacks remain, the
      component gets a new entry for each next stack, up to 256 entries. Each new entry is a
      selected slot and a changed slot.
-  4. The new value of the component is the list of entries after the writes, as
+  4. For the component `minecraft:bundle_contents`, the write is as `bundle.md`, BND-SLT-001,
+     states it.
+  5. For the component `minecraft:charged_projectiles`:
+     1. Each write into an entry is accepted, also the write of the empty stack.
+     2. When the entries end and the sequence has more stacks, add new entries while the
+        component has fewer than 1024 entries. Each attempt to add an entry is a selected slot.
+        For each attempt, skip each empty stack of the sequence. When the rest of the sequence
+        has no stack that is not empty, stop. Else add the next stack as a new entry. The new
+        entry is a changed slot.
+     3. After the writes, remove each empty entry.
+  6. The new value of the component is the list of entries after the writes, as
      `item-stack.md` states for that component.
+  7. When the writes change no slot, the stack keeps its components (CMD-ITEM-DEV-004).
 - **Edge cases:**
   - `item fill entity @s {type:"contents",component:"container",slot_source:{type:"slot_range",slots:"hotbar.0"}} with stone`
     with an empty shulker box in `hotbar.0` changes 256 slots.
   - The same form with `replace` and `with dirt`, on a stone in the slot, changes 1 slot. The
     stone gets the component `minecraft:container` with one entry: dirt in slot 0.
+  - `item fill` with `arrow` into the `charged_projectiles` of a crossbow without projectiles
+    changes 1024 slots. The crossbow then has 1024 entries.
+  - `item override` with stone into a crossbow with 3 arrows changes 3 slots. The crossbow then
+    has one entry: stone.
+  - `item fill` with `air` into a crossbow without projectiles has one selected slot and no
+    changed slot. It fails with `commands.item.target.failed.known_item` (CMD-ITEM-019).
+  - The form `from` with an empty stack and then stone gives one entry: stone. `bundle.md`,
+    BND-SLT-001, has this case for `bundle_contents`. The step `crossbow-from-skips-empty`
+    shows it for `charged_projectiles`.
 
 Provenance: `black_box_confirmed` (`contents-replace`, `contents-no-component`,
-`contents-read`). Kind: semantic. Confidence: high for `minecraft:container`.
+`contents-read`; E3: `crossbow-*`). Kind: semantic; step 7 is a deviation (CMD-ITEM-DEV-004).
+Confidence: high. `bundle.md` keeps the provenance of BND-SLT-001.
 
 ---
 
@@ -687,26 +695,28 @@ Provenance: `black_box_confirmed` (`result`). Kind: semantic. Confidence: high.
     gives no packet of the inventory menu.
   - A dead player is never a target. A source `from entity` can find a dead player
     and reads its slots (`player-death.md`, PLD-DTH-007).
+  - Each other player who tracks a living entity gets `set_equipment` for a change of its
+    equipment, as `player-death.md`, PLD-EQP-004, states it. A player target is such an entity
+    for the other players.
 
 Provenance: `black_box_confirmed` (`player-container-0`, `player-hotbar-8`, `player-inventory-0`,
 `player-enderchest-0`, `player-weapon-offhand`, `player-armor-head-stone`,
 `player-armor-chest-chestplate`, `player-armor-legs`, `player-armor-feet`,
 `player-armor-body-wolf-armor`, `player-saddle`, `player-cursor`, `player-crafting-0`,
-`player-crafting-3`). The rules INV-SYN-003 and INV-SYN-004 keep their own provenance. Kind:
+`player-crafting-3`; E3: `viewer-*`). The rules INV-SYN-003, INV-SYN-004 and PLD-EQP-004 keep
+their own provenance. Kind:
 client agreement. Confidence: high.
 
-### CMD-ITEM-023: The equip sound
+### CMD-ITEM-023: The effects of an equipment write
 
-- **Behavior:** an accepted write into an equipment slot of a living entity plays a sound when
-  all these are true:
-  - the new stack is not equal to the old stack in the item and the components (`item-stack.md`);
-  - the entity is not a spectator, and it is not in its first tick;
-  - the entity is not silent;
-  - the new stack has the component `equippable`, and the slot of that component is the slot of
-    the write.
-- The sound is the `equip_sound` of the component `equippable`. The server plays it at the
-  position of the entity, in the sound category of the entity, with the volume 1 and the pitch 1.
-  Each player in range gets it, also the entity when it is a player.
+- **Behavior:** an accepted write into one of the slot numbers 98 to 103, 105 and 106 of a
+  living entity (CMD-ITEM-009) is an equipment write (`equipment.md`, section 0). It has the
+  effects of `equipment.md`, EQP-CHG-001 to EQP-CHG-003: the equip sound and the game events
+  `equip` and `unequip`.
+- **Postconditions:**
+  - Each other write is not an equipment write. Thus a write into the slots `hotbar.*`,
+    `inventory.*`, `enderchest.*`, `player.cursor` and `player.crafting.*` of a player has no
+    effect of `equipment.md`, also for the selected slot of the hotbar.
 - **Edge cases:**
   - `iron_chestplate` into `armor.chest` of a player gives `item.armor.equip_iron` in the category
     `player` (7). The same write again gives no sound.
@@ -716,12 +726,15 @@ client agreement. Confidence: high.
     `item.armor.equip_diamond` in the category `neutral` (6). A silent cow gives no sound. An armor
     stand that `execute summon` makes in the same command gives no sound.
   - A player in spectator mode gives no sound.
+  - Stone with `equippable={slot:"mainhand",equip_sound:"block.note_block.bell"}` gives
+    `block.note_block.bell` in `weapon.mainhand` of a player. In `hotbar.0` of the same player,
+    with `hotbar.0` selected, it gives no sound.
 
 Provenance: `black_box_confirmed` (`player-armor-chest-chestplate`,
 `player-armor-body-wolf-armor`, `player-saddle`, `sound-player-chest`, `sound-player-same`,
 `sound-player-head-stone`, `sound-player-mainhand-plate`, `sound-loud-stand-head`,
-`sound-silent-cow-head`, `sound-player-chest-air`, `sound-spectator-chest`, `sound-first-tick`).
-Kind: semantic. Confidence: high. The seed of the sound packet is unspecified.
+`sound-silent-cow-head`, `sound-player-chest-air`, `sound-spectator-chest`, `sound-first-tick`;
+E3: `sound-player-hotbar-selected`, `sound-player-weapon-mainhand`, `event-*`). Kind: semantic. Confidence: high. The seed of the sound packet is unspecified.
 
 ---
 
@@ -734,6 +747,7 @@ offline mode.
 |----|-------|-----------------|-------|
 | CMD-ITEM-E1 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/item.json`. It joins two operators and one player who is not an operator, sets the difficulty to peaceful, places the containers and summons the entities. The steps send the command lines of the rules from a player and from the console. | The trace `tools/mcrs_minecraft_probe/traces/item.json` has the trees, the suggestions, the replies, the inventory packets, the sounds and the data of the holders that the rules state. | CMD-ITEM-001 to CMD-ITEM-023 |
 | CMD-ITEM-E2 | Run `tools/vanilla-server/experiments/item-console/send.sh`. It loads a data pack with the slot sources `itemprobe:first_two` (the first two slots of `container.*`), `itemprobe:none` (`empty`) and `itemprobe:self` (`weapon.mainhand` of `this`), and the item modifiers `itemprobe:three` (`set_count` 3) and `itemprobe:needs_attacker` (`copy_name` of `attacker`). The console runs `queries.commands`. | `replace`, `fill` and `override` with `itemprobe:first_two` change 1, 2 and 2 slots. `itemprobe:none` gives `The target does not have slot itemprobe:none`, and as a source `The source does not have slot itemprobe:none`. `itemprobe:missing` gives `Can't find element 'itemprobe:missing' in registry 'minecraft:slot_source'`. `itemprobe:self` from the console gives `The target does not have slot itemprobe:self`, and through `execute as` an armor stand it puts stone into the main hand of the armor stand. `itemprobe:needs_attacker` gives `Argument validation failed`, also after an `execute if entity` that finds no entity. A pillager takes an arrow in `mob.inventory.4` and has no slot `mob.inventory.5`. A block that is not loaded gives `argument.pos.unloaded` before `arguments.item.overstacked`. A hopper minecart takes stone in `container.4` and has no `container.5`. A bamboo chest raft takes stone in `container.26` and has no `container.27`. A glow item frame, a spectral arrow, a trident and a fireball each take stone in `contents`. A block display has no slot `contents`. | CMD-ITEM-004, CMD-ITEM-005, CMD-ITEM-007, CMD-ITEM-009, CMD-ITEM-015 to CMD-ITEM-020 |
+| CMD-ITEM-E3 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/item_effects.json`. It is also experiment EQP-E1 of `equipment.md` and BND-E1 of `bundle.md`. The console steps `crossbow-*` write into the `charged_projectiles` of crossbows in the inventory of a player and read the slot with `data get entity`. The steps `sound-player-*` write an equippable stone into `hotbar.0` and into `weapon.mainhand`. The steps `viewer-*` change the equipment of a player and of a cow while a second player watches. | The trace `tools/mcrs_minecraft_probe/traces/item_effects.json` has the replies, the entries after each write, the sounds, and the `set_equipment` packets that each player gets. | CMD-ITEM-013, CMD-ITEM-022, CMD-ITEM-023, CMD-ITEM-DEV-004 |
 
 ---
 
@@ -781,19 +795,24 @@ offline mode.
 - **Bug reference**: none.
 - **Test**: a differential test does not use `contents` on an empty slot.
 
+### CMD-ITEM-DEV-004: A write into `contents` that changes no slot
+
+- **Rule**: CMD-ITEM-013, step 7.
+- **Reference**: the component gets its new value after each write into the slots `contents`,
+  also when no write changes a slot. A stack without the component then gets the empty value of
+  the component. `item replace entity @s {type:"contents",component:"bundle_contents",slot_source:{type:"slot_range",slots:"hotbar.1"}} with shulker_box`
+  with stone in `hotbar.1` fails with `commands.item.target.failed.known_item`, but the stone gets
+  `"minecraft:bundle_contents": []`.
+- **Reason**: a write into `contents` that accepts no slot must not add or change a component of
+  that stack. The new component changes the stack, for example its stacking with other stone,
+  but the reply reports no changed slot. This deviation is about one stack only. It does not
+  undo the writes of the same run into other stacks: an overflow (`bundle.md`, BND-SLT-003) can
+  fail the command after such writes, and they stay.
+- **Visible to the client**: yes, in the stack of the slot.
+- **Bug reference**: none.
+- **Test**: a differential test does not compare the stack after a write into `contents` that
+  changes no slot.
+
 ## Unresolved
 
-- **U1**: CMD-ITEM-013. A write into the slots of `contents` has extra rules for the components
-  `minecraft:bundle_contents` and `minecraft:charged_projectiles`. These rules are the weight of
-  a bundle, the merge of equal stacks, and the limit of new entries. `item-stack.md`, STK-SHP-051,
-  names a document for bundles that does not exist. That document, or `loot.md`, must state these
-  writes. The read of LOOT-EVL-013 then needs a write rule for the same slots.
-- **U2**: CMD-ITEM-023. An accepted write into an equipment slot has more effects than the sound.
-  It emits the game events `equip` and `unequip`. A saddle plays the saddle sound of the entity in
-  place of the default saddle sound. No document owns the effects of a change of equipment.
-  `dispenser.md`, DSP-BHV-006, also uses "a slot that the entity can use" with no definition. A
-  document of the equipment of a living entity must own CMD-ITEM-010 and these effects, and this
-  document then cites it.
-- **U3**: CMD-ITEM-022. The trace observes the packets of the player that runs the command only.
-  The `set_equipment` packet that other players get for a change of the equipment of a living
-  entity has no rule here. The owner of U2 states it.
+None.

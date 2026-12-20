@@ -62,7 +62,7 @@ fn announce(host: &mut World, anchor: Entity, destination: Destination, departur
         placement.set(Place::InDim(destination.label));
     }
     let session = departure.session;
-    let pace = host.get_resource::<TickPace>().cloned();
+    let tick_state = host.get_resource::<TickPace>().map(TickPace::state);
     let time = set_time_payload(
         host.get_resource::<GameTime>().copied().unwrap_or_default(),
         host.get_resource::<WorldClocks>()
@@ -92,7 +92,7 @@ fn announce(host: &mut World, anchor: Entity, destination: Destination, departur
         departure.arrival.position_packet(teleport_id),
         ClientboundPlayerAbilities::new(carried.game_mode(), carried.flying().0),
         time,
-        pace.as_ref(),
+        tick_state,
         |packet| packet_delivery::deliver(host, packet),
     );
     if let Some(look_at) = departure.arrival.look_at.clone() {

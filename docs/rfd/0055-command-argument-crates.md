@@ -3,6 +3,7 @@
 - Authors: andreypfau
 - State: prediscussion
 - Labels: crate, command
+- Amended by: RFD 63 (section "No crate for the entity selector": the text crate is a second user, and `mcrs_minecraft_selector` holds the selector parse in layer 2)
 
 This RFD gives the redesign of `mcrs_minecraft_command_argument_vanilla` and
 `mcrs_minecraft_command_argument`. The first crate hides 11 files in two subdirectories of

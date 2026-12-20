@@ -1,7 +1,7 @@
 {
   "version": {
-    "name": "26.4 Snapshot 7",
-    "protocol": 1073742169
+    "name": "26.4",
+    "protocol": 778
   },
   "steps": [
     {
@@ -136,16 +136,16 @@
                           "action": "show_entity",
                           "id": "minecraft:pig",
                           "uuid": [
-                            570280948,
-                            852050935,
-                            -1836902391,
-                            1085214930
+                            1693494738,
+                            1109741096,
+                            -1442731678,
+                            -1346768805
                           ],
                           "name": {
                             "translate": "entity.minecraft.pig"
                           }
                         },
-                        "insertion": "21fdcbf4-32c9-43f7-9283-180940af10d2"
+                        "insertion": "64f0add2-4225-4e28-aa01-a962afb9f05b"
                       }
                     ]
                   }
@@ -169,16 +169,16 @@
                           "action": "show_entity",
                           "id": "minecraft:cow",
                           "uuid": [
-                            1406825953,
-                            -2108930102,
-                            -1098584451,
-                            -462789965
+                            996692601,
+                            -426557409,
+                            -1086368237,
+                            -2128824009
                           ],
                           "name": {
                             "translate": "entity.minecraft.cow"
                           }
                         },
-                        "insertion": "53da75e1-824c-47ca-be84-ee7de46a62b3"
+                        "insertion": "3b685279-e693-401f-bf3f-5613811cb937"
                       }
                     ]
                   }
@@ -202,16 +202,16 @@
                           "action": "show_entity",
                           "id": "minecraft:sheep",
                           "uuid": [
-                            -1500297141,
-                            516310525,
-                            -1510506069,
-                            1987442148
+                            1210158650,
+                            -1370142538,
+                            -1764257862,
+                            -339223176
                           ],
                           "name": {
                             "translate": "entity.minecraft.sheep"
                           }
                         },
-                        "insertion": "a693484b-1ec6-45fd-a5f7-81ab7675f5e4"
+                        "insertion": "48218e3a-ae55-48b6-96d7-8fbaebc7dd78"
                       }
                     ]
                   }
@@ -235,16 +235,16 @@
                           "action": "show_entity",
                           "id": "minecraft:goat",
                           "uuid": [
-                            -1840763523,
-                            446582216,
-                            -1204398713,
-                            138541513
+                            1496820378,
+                            -381926102,
+                            -1622614661,
+                            -1708864632
                           ],
                           "name": {
                             "translate": "entity.minecraft.goat"
                           }
                         },
-                        "insertion": "92482d7d-1a9e-4dc8-b836-55870841f9c9"
+                        "insertion": "5937aa9a-e93c-452a-9f48-dd7b9a24cb88"
                       }
                     ]
                   }
@@ -268,16 +268,16 @@
                           "action": "show_entity",
                           "id": "minecraft:villager",
                           "uuid": [
-                            -1370391685,
-                            -1265023374,
-                            -2073001059,
-                            -2056246027
+                            -701154522,
+                            -1816442836,
+                            -1652686197,
+                            1248287257
                           ],
                           "name": {
                             "translate": "entity.minecraft.villager.none"
                           }
                         },
-                        "insertion": "ae517b7b-b499-4672-8470-839d85702cf5"
+                        "insertion": "d6353b26-93bb-482c-9d7e-028b4a675a19"
                       }
                     ]
                   }
@@ -306,10 +306,10 @@
                           "action": "show_entity",
                           "id": "minecraft:falling_block",
                           "uuid": [
-                            10389196,
-                            -1751039859,
-                            -1857305649,
-                            266681961
+                            1310600455,
+                            -854637506,
+                            -1854137309,
+                            361263590
                           ],
                           "name": {
                             "translate": "entity.minecraft.falling_block_type",
@@ -320,7 +320,7 @@
                             ]
                           }
                         },
-                        "insertion": "009e86cc-97a1-408d-914b-c3cf0fe53e69"
+                        "insertion": "4e1e2d07-cd0f-443e-917c-1c23158871e6"
                       }
                     ]
                   }
@@ -380,8 +380,8 @@
             20
           ],
           "volume": 1.0,
-          "pitch": 0.97445863,
-          "seed": -1968009537523066851
+          "pitch": 1.0440947,
+          "seed": -3419268310972164008
         },
         {
           "client": "attackprobealice",
@@ -394,7 +394,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -8236280210247425928
+          "seed": -5222942260431798065
         }
       ],
       "swings": [],
@@ -433,8 +433,8 @@
             20
           ],
           "volume": 0.4,
-          "pitch": 0.9241707,
-          "seed": -6940569076773171243
+          "pitch": 0.9768393,
+          "seed": -6639164839527687918
         },
         {
           "client": "attackprobealice",
@@ -447,7 +447,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -8685055335327265722
+          "seed": 5220284286052437690
         }
       ],
       "swings": [],
@@ -498,7 +498,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -8431205733995064253
+          "seed": 8685706544128651975
         }
       ],
       "swings": [],
@@ -538,7 +538,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -2410227802083837838
+          "seed": 8576148463578283255
         }
       ],
       "swings": [],
@@ -600,8 +600,8 @@
             4
           ],
           "volume": 1.0,
-          "pitch": 1.0572453,
-          "seed": -4873743755388015638
+          "pitch": 0.8611398,
+          "seed": 1635723623410148073
         },
         {
           "client": "attackprobealice",
@@ -614,7 +614,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 8990948247582409485
+          "seed": -537475449912378891
         }
       ],
       "swings": [],
@@ -664,8 +664,8 @@
             -12
           ],
           "volume": 1.0,
-          "pitch": 1.0144043,
-          "seed": -7045245571205739476
+          "pitch": 0.97769797,
+          "seed": -2293638392048076560
         },
         {
           "client": "attackprobealice",
@@ -678,7 +678,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 1656388439728968340
+          "seed": -8342207785757239504
         }
       ],
       "swings": [],
@@ -729,7 +729,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 620185804513846199
+          "seed": 2680707547673299074
         }
       ],
       "swings": [],
@@ -830,8 +830,8 @@
             -12
           ],
           "volume": 1.0,
-          "pitch": 0.96359396,
-          "seed": 7253491017962383238
+          "pitch": 0.9385362,
+          "seed": 5299619954583781883
         },
         {
           "client": "attackprobealice",
@@ -844,7 +844,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -4095783720407885761
+          "seed": 5757284460670376397
         }
       ],
       "swings": [],
@@ -981,7 +981,73 @@
           ]
         }
       },
-      "sounds": [],
+      "sounds": [
+        {
+          "client": "attackprobealice",
+          "sound": "minecraft:entity.pig.death",
+          "source": 6,
+          "position": [
+            4,
+            -480,
+            20
+          ],
+          "volume": 1.0,
+          "pitch": 0.912517,
+          "seed": 6637553740476892287
+        },
+        {
+          "client": "attackprobealice",
+          "sound": "minecraft:entity.cow.death",
+          "source": 6,
+          "position": [
+            -12,
+            -480,
+            20
+          ],
+          "volume": 0.4,
+          "pitch": 1.1147978,
+          "seed": -353613141925331913
+        },
+        {
+          "client": "attackprobealice",
+          "sound": "minecraft:entity.sheep.death",
+          "source": 6,
+          "position": [
+            20,
+            -480,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 0.9831977,
+          "seed": 7508041604388426499
+        },
+        {
+          "client": "attackprobealice",
+          "sound": "minecraft:entity.goat.death",
+          "source": 6,
+          "position": [
+            4,
+            -480,
+            -12
+          ],
+          "volume": 1.0,
+          "pitch": 0.88143533,
+          "seed": 1762259130125541177
+        },
+        {
+          "client": "attackprobealice",
+          "sound": "minecraft:entity.villager.death",
+          "source": 6,
+          "position": [
+            -12,
+            -480,
+            -12
+          ],
+          "volume": 1.0,
+          "pitch": 0.9087659,
+          "seed": -563800645530113683
+        }
+      ],
       "swings": [],
       "animates": []
     },
@@ -1091,16 +1157,16 @@
                           "action": "show_entity",
                           "id": "minecraft:pig",
                           "uuid": [
-                            1891839308,
-                            -1273412770,
-                            -2011382490,
-                            1676717974
+                            -532833324,
+                            366824897,
+                            -1927483706,
+                            1754366596
                           ],
                           "name": {
                             "translate": "entity.minecraft.pig"
                           }
                         },
-                        "insertion": "70c32d4c-b419-435e-881c-bd2663f0af96"
+                        "insertion": "e03d9bd4-15dd-4dc1-8d1c-eec668918284"
                       }
                     ]
                   }
@@ -1124,16 +1190,16 @@
                           "action": "show_entity",
                           "id": "minecraft:sheep",
                           "uuid": [
-                            -2083328583,
-                            -1156560023,
-                            -1734348903,
-                            -748623195
+                            -1561809144,
+                            284378797,
+                            -1141663972,
+                            -541343771
                           ],
                           "name": {
                             "translate": "entity.minecraft.sheep"
                           }
                         },
-                        "insertion": "83d2edb9-bb10-4b69-989f-ef99d360eaa5"
+                        "insertion": "a2e8af08-10f3-46ad-bbf3-971cdfbbbfe5"
                       }
                     ]
                   }
@@ -1157,16 +1223,16 @@
                           "action": "show_entity",
                           "id": "minecraft:cow",
                           "uuid": [
-                            -176610989,
-                            1078739605,
-                            -1148805042,
-                            -1846088974
+                            -1386324555,
+                            -546291418,
+                            -1752273550,
+                            -1523892288
                           ],
                           "name": {
                             "translate": "entity.minecraft.cow"
                           }
                         },
-                        "insertion": "f5792153-404c-4295-bb86-a04e91f6eaf2"
+                        "insertion": "ad5e5db5-df70-4126-978e-6d72a52b3fc0"
                       }
                     ]
                   }
@@ -1225,8 +1291,8 @@
             20
           ],
           "volume": 1.0,
-          "pitch": 0.9741093,
-          "seed": -154173503055760585
+          "pitch": 1.0151736,
+          "seed": 1703006434330400136
         },
         {
           "client": "attackprobealice",
@@ -1239,7 +1305,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -6205384420681405587
+          "seed": -1361989533884056313
         },
         {
           "client": "attackprobealice",
@@ -1251,8 +1317,8 @@
             20
           ],
           "volume": 1.0,
-          "pitch": 1.1040074,
-          "seed": 2169490588995569636
+          "pitch": 0.8878397,
+          "seed": -3688872949971622283
         }
       ],
       "swings": [],
@@ -1280,7 +1346,7 @@
       "observed": {
         "console": {
           "output": [
-            "Killed 7 entities",
+            "Killed 6 entities",
             "The game is running normally"
           ],
           "chat": [
@@ -1293,7 +1359,7 @@
                   {
                     "translate": "commands.kill.success.multiple",
                     "with": [
-                      7
+                      6
                     ]
                   }
                 ],
@@ -1321,6 +1387,32 @@
       "sounds": [
         {
           "client": "attackprobealice",
+          "sound": "minecraft:entity.pig.death",
+          "source": 6,
+          "position": [
+            4,
+            -480,
+            20
+          ],
+          "volume": 1.0,
+          "pitch": 0.9030464,
+          "seed": 7750987746993849990
+        },
+        {
+          "client": "attackprobealice",
+          "sound": "minecraft:entity.sheep.death",
+          "source": 6,
+          "position": [
+            12,
+            -480,
+            20
+          ],
+          "volume": 1.0,
+          "pitch": 0.94315267,
+          "seed": -7830477756873191019
+        },
+        {
+          "client": "attackprobealice",
           "sound": "minecraft:entity.cow.death",
           "source": 6,
           "position": [
@@ -1329,8 +1421,8 @@
             28
           ],
           "volume": 0.4,
-          "pitch": 0.8799674,
-          "seed": 548383298509241110
+          "pitch": 0.945381,
+          "seed": 7525002147576571976
         }
       ],
       "swings": [],
@@ -1387,16 +1479,16 @@
                           "action": "show_entity",
                           "id": "minecraft:pig",
                           "uuid": [
-                            354548462,
-                            1404846133,
-                            -1779088952,
-                            -1454916068
+                            -729880861,
+                            -1663742924,
+                            -1164989218,
+                            866373667
                           ],
                           "name": {
                             "translate": "entity.minecraft.pig"
                           }
                         },
-                        "insertion": "1521faee-53bc-4035-95f5-41c8a947be1c"
+                        "insertion": "d47ee6e3-9cd5-4c34-ba8f-acde33a3d023"
                       }
                     ]
                   }
@@ -1420,16 +1512,16 @@
                           "action": "show_entity",
                           "id": "minecraft:sheep",
                           "uuid": [
-                            1069133837,
-                            1523926611,
-                            -2106507017,
-                            -1531206704
+                            58038586,
+                            1363232093,
+                            -1163678658,
+                            1051701235
                           ],
                           "name": {
                             "translate": "entity.minecraft.sheep"
                           }
                         },
-                        "insertion": "3fb9b00d-5ad5-4653-8271-40f7a4bba3d0"
+                        "insertion": "0375993a-5141-455d-baa3-ac3e3eafaff3"
                       }
                     ]
                   }
@@ -1474,8 +1566,8 @@
             20
           ],
           "volume": 1.0,
-          "pitch": 1.1207228,
-          "seed": 2778778894610429446
+          "pitch": 1.1211287,
+          "seed": -4588703916199565148
         },
         {
           "client": "attackprobealice",
@@ -1488,7 +1580,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 7343772111364133040
+          "seed": 2797523776305394909
         },
         {
           "client": "attackprobealice",
@@ -1500,8 +1592,8 @@
             20
           ],
           "volume": 1.0,
-          "pitch": 0.9002355,
-          "seed": 2306753716841900779
+          "pitch": 0.999289,
+          "seed": 321107635315549094
         }
       ],
       "swings": [],
@@ -1603,7 +1695,34 @@
           ]
         }
       },
-      "sounds": [],
+      "sounds": [
+        {
+          "client": "attackprobealice",
+          "sound": "minecraft:entity.pig.death",
+          "source": 6,
+          "position": [
+            4,
+            -480,
+            20
+          ],
+          "volume": 1.0,
+          "pitch": 1.0011662,
+          "seed": 6384293618041035209
+        },
+        {
+          "client": "attackprobealice",
+          "sound": "minecraft:entity.sheep.death",
+          "source": 6,
+          "position": [
+            12,
+            -480,
+            20
+          ],
+          "volume": 1.0,
+          "pitch": 1.0354058,
+          "seed": 7724227443035444046
+        }
+      ],
       "swings": [],
       "animates": []
     },
@@ -1772,7 +1891,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -5656483453040184319
+          "seed": 7227347548730192519
         },
         {
           "client": "attackprobebob",
@@ -1785,7 +1904,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -5656483453040184319
+          "seed": 7227347548730192519
         }
       ],
       "swings": [],
@@ -1873,7 +1992,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 8074556923100259457
+          "seed": 8868700626287924644
         },
         {
           "client": "attackprobealice",
@@ -1886,7 +2005,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 4675403855145547032
+          "seed": -5933287931650504753
         },
         {
           "client": "attackprobebob",
@@ -1899,7 +2018,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 4675403855145547032
+          "seed": -5933287931650504753
         }
       ],
       "swings": [],
@@ -2038,7 +2157,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 1914937648034172532
+          "seed": -3571294984318586655
         },
         {
           "client": "attackprobebob",
@@ -2051,7 +2170,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 1914937648034172532
+          "seed": -3571294984318586655
         }
       ],
       "swings": [],
@@ -2298,10 +2417,43 @@
         "console": {
           "output": [
             "attackprobebob has the following entity data: 19.0f",
-            "No entity was found",
+            "Killed White Wool",
             "Summoned new Stone"
           ],
           "chat": [
+            {
+              "client": "attackprobealice",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.single",
+                    "with": [
+                      {
+                        "translate": "block.minecraft.white_wool",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:item",
+                          "uuid": [
+                            947771173,
+                            1504398871,
+                            -1394361833,
+                            -224253602
+                          ],
+                          "name": {
+                            "translate": "block.minecraft.white_wool"
+                          }
+                        },
+                        "insertion": "387dd725-59ab-4e17-ace3-ba17f2a2295e"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
             {
               "client": "attackprobealice",
               "text": {
@@ -2317,16 +2469,49 @@
                           "action": "show_entity",
                           "id": "minecraft:item",
                           "uuid": [
-                            323334326,
-                            93734218,
-                            -1747216453,
-                            2076410998
+                            39505583,
+                            1622032390,
+                            -1573982957,
+                            1916947402
                           ],
                           "name": {
                             "translate": "block.minecraft.stone"
                           }
                         },
-                        "insertion": "1345b0b6-0596-454a-97db-97bb7bc38476"
+                        "insertion": "025aceaf-60ae-4006-a22e-ed1372424bca"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "attackprobebob",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.single",
+                    "with": [
+                      {
+                        "translate": "block.minecraft.white_wool",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:item",
+                          "uuid": [
+                            947771173,
+                            1504398871,
+                            -1394361833,
+                            -224253602
+                          ],
+                          "name": {
+                            "translate": "block.minecraft.white_wool"
+                          }
+                        },
+                        "insertion": "387dd725-59ab-4e17-ace3-ba17f2a2295e"
                       }
                     ]
                   }
@@ -2350,16 +2535,16 @@
                           "action": "show_entity",
                           "id": "minecraft:item",
                           "uuid": [
-                            323334326,
-                            93734218,
-                            -1747216453,
-                            2076410998
+                            39505583,
+                            1622032390,
+                            -1573982957,
+                            1916947402
                           ],
                           "name": {
                             "translate": "block.minecraft.stone"
                           }
                         },
-                        "insertion": "1345b0b6-0596-454a-97db-97bb7bc38476"
+                        "insertion": "025aceaf-60ae-4006-a22e-ed1372424bca"
                       }
                     ]
                   }
@@ -2420,16 +2605,16 @@
                           "action": "show_entity",
                           "id": "minecraft:item",
                           "uuid": [
-                            -1239430310,
-                            -1362474024,
-                            -1379944888,
-                            -1574727530
+                            13706410,
+                            466043785,
+                            -1440198363,
+                            -284109461
                           ],
                           "name": {
                             "translate": "block.minecraft.stone"
                           }
                         },
-                        "insertion": "b61fcb5a-aeca-4bd8-adbf-b648a2239096"
+                        "insertion": "00d124aa-1bc7-4389-aa28-5125ef10d56b"
                       }
                     ]
                   }
@@ -2453,16 +2638,16 @@
                           "action": "show_entity",
                           "id": "minecraft:item",
                           "uuid": [
-                            -1239430310,
-                            -1362474024,
-                            -1379944888,
-                            -1574727530
+                            13706410,
+                            466043785,
+                            -1440198363,
+                            -284109461
                           ],
                           "name": {
                             "translate": "block.minecraft.stone"
                           }
                         },
-                        "insertion": "b61fcb5a-aeca-4bd8-adbf-b648a2239096"
+                        "insertion": "00d124aa-1bc7-4389-aa28-5125ef10d56b"
                       }
                     ]
                   }

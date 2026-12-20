@@ -1,0 +1,32 @@
+{"case": "valid", "connected": true, "events": [{"player_chat": "c-valid", "global_index": 0, "signature": false}]}
+{"case": "checksum-zero", "connected": true, "events": [{"player_chat": "c-checksum-zero", "global_index": 1, "signature": false}]}
+{"case": "timestamp-back", "connected": true, "events": [{"player_chat": "c-timestamp-back", "global_index": 2, "signature": false}]}
+{"case": "timestamp-zero", "connected": true, "events": [{"player_chat": "c-timestamp-zero", "global_index": 3, "signature": false}]}
+{"case": "entry-matched", "connected": true, "events": [{"player_chat": "c-entry-matched", "global_index": 4, "signature": false}]}
+{"case": "entry-twice", "connected": true, "events": [{"player_chat": "c-entry-twice", "global_index": 5, "signature": false}]}
+{"case": "entry-unknown", "connected": true, "events": [{"system_chat": {"color": "red", "translate": "chat.disabled.invalid_command_signature"}, "overlay": 0}]}
+{"case": "no-message-argument", "connected": true, "events": [{"system_chat": {"with": [{"": 2}, {"": 20}, {"extra": [{"click_event": {"action": "suggest_command", "command": "/tell ChatChecker "}, "insertion": "ChatChecker", "text": "ChatChecker", "hover_event": {"name": "ChatChecker", "action": "show_entity", "id": "minecraft:player", "uuid": [1957159814, -310888759, -1216702617, 334655814]}}, {"color": "gray", "text": ", "}, {"click_event": {"action": "suggest_command", "command": "/tell chatcrafter "}, "insertion": "chatcrafter", "text": "chatcrafter", "hover_event": {"name": "chatcrafter", "action": "show_entity", "id": "minecraft:player", "uuid": [1884795160, -1130742004, -1081712511, -637434227]}}], "text": ""}], "translate": "commands.list.players"}, "overlay": 0}]}
+{"case": "no-message-argument-entry", "connected": true, "events": [{"system_chat": {"color": "red", "translate": "chat.disabled.invalid_command_signature"}, "overlay": 0}]}
+{"case": "after-root-redirect", "connected": true, "events": [{"disguised_chat": "c-after-root-redirect"}]}
+{"case": "after-root-redirect-entry", "connected": true, "events": [{"system_chat": {"color": "red", "translate": "chat.disabled.invalid_command_signature"}, "overlay": 0}]}
+{"case": "unsigned-packet", "connected": true, "events": [{"disguised_chat": "c-unsigned-packet"}]}
+{"case": "offset-one", "connected": false, "events": [{"disconnect": {"translate": "multiplayer.disconnect.chat_validation_failed"}}]}
+{"case": "offset-negative", "connected": false, "events": [{"disconnect": {"translate": "multiplayer.disconnect.chat_validation_failed"}}]}
+{"case": "ack-bit-0", "connected": false, "events": [{"disconnect": {"translate": "multiplayer.disconnect.chat_validation_failed"}}]}
+{"case": "ack-bit-19", "connected": false, "events": [{"disconnect": {"translate": "multiplayer.disconnect.chat_validation_failed"}}]}
+{"case": "ack-bit-20", "connected": false, "events": [{"disconnect": {"translate": "multiplayer.disconnect.chat_validation_failed"}}]}
+{"case": "checksum-two", "connected": false, "events": [{"disconnect": {"translate": "multiplayer.disconnect.chat_validation_failed"}}]}
+{"case": "checksum-two-list", "connected": false, "events": [{"disconnect": {"translate": "multiplayer.disconnect.chat_validation_failed"}}]}
+{"case": "illegal-character", "connected": false, "events": [{"disconnect": {"translate": "multiplayer.disconnect.illegal_characters"}}]}
+{"case": "illegal-character-checksum-two", "connected": false, "events": [{"disconnect": {"translate": "multiplayer.disconnect.chat_validation_failed"}}]}
+{"case": "unsigned-packet-illegal-character", "connected": false, "events": [{"disconnect": {"translate": "multiplayer.disconnect.illegal_characters"}}]}
+{"case": "ack-offset-zero", "connected": true, "events": []}
+{"case": "ack-offset-one", "connected": false, "events": [{"disconnect": {"translate": "multiplayer.disconnect.chat_validation_failed"}}]}
+{"case": "chat", "connected": true, "events": [{"player_chat": "c-chat", "global_index": 0, "signature": false}]}
+{"case": "chat-signature-junk", "connected": true, "events": [{"player_chat": "c-chat-signature-junk", "global_index": 1, "signature": false}]}
+{"case": "visibility-hidden", "connected": true, "events": []}
+{"case": "chat-hidden", "connected": true, "events": [{"system_chat": {"color": "red", "translate": "chat.disabled.options"}, "overlay": 0}]}
+{"case": "command-hidden", "connected": true, "events": []}
+{"case": "visibility-full", "connected": true, "events": []}
+{"case": "session-self-made-key", "connected": false, "events": [{"disconnect": {"translate": "multiplayer.disconnect.invalid_public_key_signature"}}]}
+{"case": "valid-last", "connected": true, "events": [{"player_chat": "c-valid-last", "global_index": 0, "signature": false}]}

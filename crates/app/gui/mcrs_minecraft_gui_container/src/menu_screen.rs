@@ -290,7 +290,7 @@ mod tests {
     fn stacks(container: Option<MenuType>, filled: &[Place]) -> MenuStacks {
         let mut app = App::new();
         app.insert_resource(*TABLE)
-            .add_plugins((ItemPlugin::default(), PlayerHoldersPlugin));
+            .add_plugins((ItemPlugin, PlayerHoldersPlugin));
         let world = app.world_mut();
         let player = world.spawn_empty().id();
         world

@@ -57,7 +57,7 @@ fn test_app() -> App {
     world.insert_resource(BirthClock(100));
     app.add_plugins((
         TimePlugin,
-        ItemPlugin::default(),
+        ItemPlugin,
         LoadedClientPlugin,
         PlayerSwingPlugin,
         SwingPlugin,

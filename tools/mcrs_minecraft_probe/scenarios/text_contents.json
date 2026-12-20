@@ -1,0 +1,164 @@
+{
+  "target": {
+    "operators": [
+      "textcprobe"
+    ],
+    "operator_levels": {
+      "textcprobe": 2
+    }
+  },
+  "observe": {
+    "chat": true
+  },
+  "steps": [
+    {
+      "id": "join-textcprobe",
+      "join": "textcprobe"
+    },
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "data modify storage mcrs:tc v set value \"x\"",
+          "scoreboard objectives add tc_s dummy",
+          "scoreboard players set textcprobe tc_s 5"
+        ]
+      }
+    },
+    {
+      "id": "object-fallback-selector",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {type:\"object\",object:\"atlas\",sprite:\"item/diamond\",fallback:{selector:\"@s\"}}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "object-player-fallback-score",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {player:\"textcprobe\",fallback:{score:{name:\"@s\",objective:\"tc_s\"}}}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "object-no-fallback",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {sprite:\"item/diamond\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "selector-invalid",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {selector:\"@q\"}"
+      }
+    },
+    {
+      "id": "selector-invalid-typed",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {type:\"selector\",selector:\"@q\"}"
+      }
+    },
+    {
+      "id": "selector-trailing",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {selector:\"@s x\"}"
+      }
+    },
+    {
+      "id": "selector-invalid-after-text",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {text:\"t\",selector:\"@q\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "nbt-path-invalid",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {nbt:\"a..b\",storage:\"mcrs:tc\"}"
+      }
+    },
+    {
+      "id": "nbt-path-empty",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {nbt:\"\",storage:\"mcrs:tc\"}"
+      }
+    },
+    {
+      "id": "nbt-path-trailing-dot",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {nbt:\"v.\",storage:\"mcrs:tc\"}"
+      }
+    },
+    {
+      "id": "nbt-path-dot",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {nbt:\".\",storage:\"mcrs:tc\"}"
+      }
+    },
+    {
+      "id": "nbt-path-trailing-space",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {nbt:\"v x\",storage:\"mcrs:tc\"}"
+      }
+    },
+    {
+      "id": "nbt-entity-invalid",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {nbt:\"v\",entity:\"@q\"}"
+      }
+    },
+    {
+      "id": "nbt-block-invalid",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {nbt:\"v\",block:\"~ ~\"}"
+      }
+    },
+    {
+      "id": "nbt-block-invalid-storage-valid",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {nbt:\"v\",block:\"~ ~\",storage:\"mcrs:tc\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "nbt-block-invalid-source-block",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {nbt:\"v\",source:\"block\",block:\"~ ~\",storage:\"mcrs:tc\"}"
+      }
+    },
+    {
+      "id": "give-name-invalid",
+      "command": {
+        "client": "textcprobe",
+        "line": "give @s stone[custom_name={selector:\"@q\"}]"
+      }
+    },
+    {
+      "id": "sign-invalid",
+      "console": {
+        "lines": [
+          "execute at textcprobe run setblock ~2 ~ ~ oak_sign{front_text:{messages:[{selector:\"@q\"},\"b\",\"\",\"\"]}}",
+          "execute at textcprobe run data get block ~2 ~ ~ front_text",
+          "execute at textcprobe run setblock ~3 ~ ~ oak_sign{front_text:{messages:[{text:\"a\"},\"b\",\"\",\"\"]}}",
+          "execute at textcprobe run data get block ~3 ~ ~ front_text"
+        ]
+      }
+    }
+  ]
+}

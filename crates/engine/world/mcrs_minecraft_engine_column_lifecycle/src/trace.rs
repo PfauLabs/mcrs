@@ -1,7 +1,6 @@
-use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use bevy_ecs::prelude::Resource;
+use bevy_ecs::prelude::{Res, ResMut, Resource};
 use bevy_platform::time::Instant;
 
 use mcrs_voxel::ColumnPos;
@@ -115,6 +114,7 @@ pub enum ColumnTracing {
 }
 
 const CAPACITY: usize = 1 << 16;
+const PENDING_BATCHES: usize = 1 << 10;
 
 #[derive(Default)]
 pub struct ColumnTraces(FxHashMap<ColumnPos, Trace>);
@@ -184,7 +184,7 @@ pub struct ColumnTraceLog {
 
 impl Default for ColumnTraceLog {
     fn default() -> Self {
-        let (sender, receiver) = flume::unbounded();
+        let (sender, receiver) = flume::bounded(PENDING_BATCHES);
         Self { sender, receiver }
     }
 }
@@ -211,29 +211,67 @@ pub fn forget(log: Option<&ColumnTraceLog>, pos: ColumnPos) {
     }
 }
 
-#[derive(Resource, Clone, Default)]
-pub struct ColumnTraceSink(Arc<Mutex<FxHashMap<String, ColumnTraces>>>);
+pub struct DimensionTraces {
+    pub dimension: String,
+    pub events: Vec<TraceEvent>,
+}
 
-impl ColumnTraceSink {
-    pub fn record(&self, dimension: &str, events: impl IntoIterator<Item = TraceEvent>) {
-        let mut dimensions = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+#[derive(Resource, Clone)]
+pub struct ColumnTraceSender(flume::Sender<DimensionTraces>);
+
+impl ColumnTraceSender {
+    pub fn send(&self, dimension: &str, events: Vec<TraceEvent>) {
+        let _ = self.0.try_send(DimensionTraces {
+            dimension: dimension.to_owned(),
+            events,
+        });
+    }
+}
+
+#[derive(Resource)]
+pub struct ColumnTraceReceiver(flume::Receiver<DimensionTraces>);
+
+#[must_use]
+pub fn column_trace_channel() -> (ColumnTraceSender, ColumnTraceReceiver) {
+    let (sender, receiver) = flume::bounded(PENDING_BATCHES);
+    (ColumnTraceSender(sender), ColumnTraceReceiver(receiver))
+}
+
+#[derive(Resource, Default)]
+pub struct ColumnTraceBook(FxHashMap<String, ColumnTraces>);
+
+impl ColumnTraceBook {
+    pub fn record(&mut self, dimension: &str, events: impl IntoIterator<Item = TraceEvent>) {
         let mut events = events.into_iter().peekable();
         if events.peek().is_none() {
             return;
         }
-        let traces = match dimensions.get_mut(dimension) {
+        let traces = match self.0.get_mut(dimension) {
             Some(traces) => traces,
-            None => dimensions.entry(dimension.to_owned()).or_default(),
+            None => self.0.entry(dimension.to_owned()).or_default(),
         };
         events.for_each(|event| traces.apply(event));
     }
 
     pub fn snapshot(&self, dimension: &str, out: &mut Vec<ColumnSample>, now: Instant) {
-        let dimensions = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        match dimensions.get(dimension) {
+        match self.0.get(dimension) {
             Some(traces) => traces.snapshot(out, now),
             None => out.clear(),
         }
+    }
+}
+
+#[cfg_attr(mcrs_lint, mcrs::event_condition)]
+pub fn column_traces_received(receiver: Option<Res<ColumnTraceReceiver>>) -> bool {
+    receiver.is_some_and(|receiver| !receiver.0.is_empty())
+}
+
+pub fn receive_column_traces(
+    receiver: Res<ColumnTraceReceiver>,
+    mut book: ResMut<ColumnTraceBook>,
+) {
+    for traces in receiver.0.try_iter() {
+        book.record(&traces.dimension, traces.events);
     }
 }
 
@@ -292,17 +330,17 @@ mod tests {
 
     #[test]
     fn each_dimension_keeps_its_own_trace() {
-        let sink = ColumnTraceSink::default();
+        let mut book = ColumnTraceBook::default();
         let pos = ColumnPos::new(0, 0);
-        sink.record(
+        book.record(
             "minecraft:overworld",
             [TraceEvent::mark(pos, ColumnStage::Sent, Instant::now())],
         );
 
         let mut out = Vec::new();
-        sink.snapshot("minecraft:the_nether", &mut out, Instant::now());
+        book.snapshot("minecraft:the_nether", &mut out, Instant::now());
         assert!(out.is_empty(), "the same column elsewhere is untraced");
-        sink.snapshot("minecraft:overworld", &mut out, Instant::now());
+        book.snapshot("minecraft:overworld", &mut out, Instant::now());
         assert_eq!(out.len(), 1);
     }
 }

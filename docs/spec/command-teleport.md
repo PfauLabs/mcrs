@@ -164,24 +164,28 @@ Provenance: `source_suggested`. Kind: wire. Confidence: medium.
 
 ### CMD-TP-007: Feedback
 
-- **Behavior:** after the last victim, when at least one victim moved, the command sends one
-  success message with the broadcast flag set. The victim and the count are those of the
-  victims that moved:
+- **Behavior:** the counted victims are the victims that moved and the victims with a scheduled
+  move (CMD-TP-014). After the last victim, when at least one victim is counted, the command
+  sends one success message with the broadcast flag set. The victim and the count are those of
+  the counted victims:
 
-| Form | One victim moved | More than one victim moved |
+| Form | One counted victim | More than one counted victim |
 |------|------------|----------------------|
 | to a position | `commands.teleport.success.location.single`: display name of the victim, x, y, z | `commands.teleport.success.location.multiple`: count, x, y, z |
 | to an entity | `commands.teleport.success.entity.single`: display name of the victim, display name of the destination | `commands.teleport.success.entity.multiple`: count, display name of the destination |
 
 - **Postconditions:** x, y and z are the resolved position of CMD-TP-004. Each has six digits
   after the decimal point and a `.` as the decimal mark, for example `1.500000`. The
-  result of the command is the number of victims that moved.
+  result of the command is the number of counted victims.
 - **Edge cases:**
   - A victim whose move failed (CMD-TP-005, step 4) does not count. It does not count in the
     result or in the choice between the single and the multiple message.
-  - When no victim moved, the result is 0. The command sends no message and gives no error.
+  - A victim in another dimension than the source dimension counts when the command schedules
+    its move (CMD-TP-014). A later failure of that move does not change the count.
+  - When no victim is counted, the result is 0. The command sends no message and gives no error.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: run `tp 1 2 3`,
+Provenance: `source_suggested`. Kind: semantic. The count of a victim with a scheduled move is
+`design`, kind deviation (`command-execute.md`, CMD-EX-DEV-003). Confidence: medium. Experiment: run `tp 1 2 3`,
 and read `1.500000`, `2.000000` and `3.500000` in the message.
 
 ### CMD-TP-011: Facing
@@ -277,31 +281,40 @@ the three velocity flags, and yaw and pitch. The x is the scaled source x plus 1
 ### CMD-TP-014: Order of the moves and the feedback
 
 - **Behavior:**
-  1. The command moves the victims one after the other, in the order of the selector.
-  2. The move of a victim ends before the move of the next victim starts. A move to another
-     dimension ends when the victim is in the new dimension (`dimension-change.md`,
-     DIM-CHG-001).
-  3. After the last move, the command sends the feedback of CMD-TP-007 and gives its result.
+  1. The command takes the victims one after the other, in the order of the selector.
+  2. A victim in the source dimension moves at once. Its move ends before the command takes the
+     next victim. A move to another dimension ends when the victim is in the new dimension
+     (`dimension-change.md`, DIM-CHG-001).
+  3. For a victim in another dimension than the source dimension, the command schedules the
+     move. The move occurs later in the same tick (`command-execute.md`, CMD-EX-072). The
+     scheduled moves of one dimension occur in the order of the selector.
+  4. After the last victim, the command sends the feedback of CMD-TP-007 and gives its result.
+     A scheduled move has not occurred at this point.
 - **Postconditions:**
+  - The next two postconditions apply only to a victim in the source dimension.
   - (kind: wire) A player that is a victim and also the output receives all packets of its own
     move before the success message.
   - (kind: semantic) Each search that occurs after the command finds each moved victim in its
     destination dimension. This includes a later run of the same chain
     (`command-execute.md`, CMD-EX-035) and a later command of the same tick.
-  - (kind: semantic) The result counts the victims that moved. The count is known when the
-    command returns, so `execute store` writes it at once.
+  - (kind: semantic) The result counts the victims in the source dimension that moved and the
+    victims with a scheduled move. The count is known when the command returns, so
+    `execute store` writes it at once.
+  - (kind: semantic) A scheduled move that fails, for example because the victim left, sends no
+    message. It does not change the result or the success message (CMD-TP-015).
   - (kind: unspecified) The order of the packets of two victims on two connections. Each
     connection has its own order. A client cannot see the order of packets on another
     connection.
   - (kind: semantic) The order of the moves decides what a later victim sees. An example is a
     victim that is also `destination` or `facingEntity` (CMD-TP-004).
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: with the players
-`A` in the Overworld and `B` in the Nether, `A` runs `scoreboard objectives add r dummy` and
+Provenance: `source_suggested`. Kind: semantic. Steps 3 and 4 and the result for a victim in
+another dimension are `design`, kind deviation (`command-execute.md`, CMD-EX-DEV-003).
+Confidence: medium. Experiment: with the players `A` in the Overworld and `B` in the Nether, `A` runs `scoreboard objectives add r dummy` and
 `execute store result score @s r run tp @a 0 64 0`. The score is 2, and the success message is
 `commands.teleport.success.location.multiple` with 2. Then `A` runs
-`execute if entity @a[distance=..2]` at once. The reply is `commands.execute.conditional.pass`
-with the count 2.
+`execute if entity @a[distance=..2]` in a later tick. The reply is
+`commands.execute.conditional.pass` with the count 2.
 
 ### CMD-TP-015: Failures of a move to another dimension
 
@@ -315,9 +328,11 @@ with the count 2.
     not apply.
   - A victim that is removed before its move, for example a player that leaves, does not move.
     That move fails as CMD-TP-005, step 4, states. The other victims still move.
-- **Postconditions:** a failed move counts as CMD-TP-007 states.
+- **Postconditions:** a failed move counts as CMD-TP-007 states. A scheduled move of a victim in
+  another dimension that fails does not change the result (CMD-TP-014).
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: in the
+Provenance: `source_suggested`. Kind: semantic. The postcondition for a scheduled move is
+`design`, kind deviation (`command-execute.md`, CMD-EX-DEV-003). Confidence: medium. Experiment: in the
 Overworld, run `execute in minecraft:the_end run tp @s 0 25000000 0`. The reply is
 `commands.teleport.invalidPosition`, and the player stays in the Overworld.
 

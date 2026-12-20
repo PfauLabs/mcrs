@@ -17,7 +17,9 @@ use mcrs_minecraft_client_session::{
 };
 use mcrs_minecraft_datapack::DirectoryPacks;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
-use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
+use mcrs_minecraft_engine_column_lifecycle::{
+    ColumnTraceSender, ColumnTracing, column_trace_channel,
+};
 use mcrs_minecraft_engine_login::login::NetworkCompressionThreshold;
 use mcrs_minecraft_engine_login::login::SingleplayerProfile;
 use mcrs_minecraft_engine_server::world_options::WorldLock;
@@ -49,7 +51,6 @@ pub struct LocalServerPlugin {
     pub username: String,
     pub open_to_lan: bool,
     pub settings: ServerSettings,
-    pub column_traces: Option<ColumnTraceSink>,
     pub extend_server: fn(&mut App),
 }
 
@@ -160,7 +161,11 @@ fn ready_to_open(waiting: Res<WaitingOpen>, running: Option<Res<LocalServerThrea
     )
 )]
 fn open_local_world(
-    (settings, running): (Res<Settings>, Option<Res<LocalServerThread>>),
+    (settings, running, tracing): (
+        Res<Settings>,
+        Option<Res<LocalServerThread>>,
+        Option<Res<ColumnTracing>>,
+    ),
     mut waiting: ResMut<WaitingOpen>,
     mut opens: ResMut<Messages<OpenLocalWorld>>,
     (mut stopped, mut cancels): (MessageWriter<LocalServerStopped>, MessageWriter<CancelJoin>),
@@ -190,7 +195,20 @@ fn open_local_world(
     if let Some(mut weather) = weather {
         weather.set_if_neq(saved_weather(&open.folder));
     }
-    let build = build_server(settings.0.clone(), open.folder, open.lock, host);
+    let column_traces = (tracing.as_deref() == Some(&ColumnTracing::On)).then(|| {
+        let (sender, receiver) = column_trace_channel();
+        commands.insert_resource(receiver);
+        sender
+    });
+    let build = build_server(
+        settings.0.clone(),
+        ServerFolder {
+            folder: open.folder,
+            lock: open.lock,
+        },
+        host,
+        column_traces,
+    );
     #[cfg(feature = "test-support")]
     let build = crate::test_support::tap_server(build, tap.as_deref());
     match ServerThread::start(build) {
@@ -273,11 +291,16 @@ pub(crate) fn data_pack_registries(
         })
 }
 
-fn build_server(
-    settings: LocalServerPlugin,
+struct ServerFolder {
     folder: PathBuf,
     lock: Option<SaveLock>,
+}
+
+fn build_server(
+    settings: LocalServerPlugin,
+    ServerFolder { folder, lock }: ServerFolder,
     host: Uuid,
+    column_traces: Option<ColumnTraceSender>,
 ) -> impl FnOnce() -> Result<App, LocalServerError> + Send + 'static {
     move || {
         let lock = lock
@@ -305,7 +328,7 @@ fn build_server(
         let plugins = MinecraftServerPlugins {
             worlds: DimensionWorldsPlugin {
                 world: Some(folder),
-                column_traces: settings.column_traces,
+                column_traces,
                 ops: OpList::new(
                     std::iter::once(OpListEntry {
                         uuid: host,

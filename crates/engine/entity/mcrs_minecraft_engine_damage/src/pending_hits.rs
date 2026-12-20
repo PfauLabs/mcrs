@@ -2,7 +2,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_tick::TickPace;
+use mcrs_minecraft_engine_tick::TickState;
 use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 
 use crate::DamageRequest;
@@ -83,9 +83,9 @@ pub fn time_in_tick(time: Option<&GameTime>) -> u64 {
 }
 
 #[must_use]
-pub fn time_before_tick(time: Option<&GameTime>, pace: Option<&TickPace>) -> u64 {
+pub fn time_before_tick(time: Option<&GameTime>, state: Option<&TickState>) -> u64 {
     let now = time_in_tick(time);
-    if pace.is_none_or(TickPace::runs_normally) {
+    if state.is_none_or(|state| state.runs_normally()) {
         now.saturating_sub(1)
     } else {
         now

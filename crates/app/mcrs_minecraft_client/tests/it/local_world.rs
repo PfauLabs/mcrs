@@ -55,7 +55,6 @@ pub(crate) fn local_client(extend_server: fn(&mut App), extra: impl FnOnce(&mut 
                 username: "Player".to_owned(),
                 open_to_lan: false,
                 settings: ServerSettings::default(),
-                column_traces: None,
                 extend_server,
             },
         ))

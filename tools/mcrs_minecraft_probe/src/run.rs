@@ -267,7 +267,7 @@ impl Clients {
             checkpoints: mem::take(&mut self.sink.checkpoints),
             player_file,
         };
-        step_trace.normalize_per_client();
+        step_trace.normalize_per_client(&self.known_players);
         Ok(step_trace)
     }
 
@@ -420,7 +420,6 @@ impl Clients {
                 | Signal::Failed(_) => {}
             }
         }
-        disconnects.sort_by(|left, right| left.client.cmp(&right.client));
         Ok(Observed::Command {
             replies,
             reply_json: Vec::new(),
@@ -493,7 +492,6 @@ impl Clients {
                 }
             }
         }
-        disconnects.sort_by(|left, right| left.client.cmp(&right.client));
         let Some((start, length, suggestions)) = reply else {
             if let Some(cause) = terminal {
                 anyhow::bail!("{sender} did not receive command_suggestions ({cause})");
@@ -1017,7 +1015,6 @@ fn collect_sent(
             | Signal::Failed(_) => {}
         }
     }
-    disconnects.sort_by(|left, right| left.client.cmp(&right.client));
     Ok(Observed::Sent {
         disconnects,
         console_output,

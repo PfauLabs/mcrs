@@ -1,7 +1,3 @@
-use bevy_app::{App, Plugin};
-use bevy_ecs::lifecycle::{Insert, Remove};
-use bevy_ecs::observer::On;
-use bevy_ecs::prelude::{Query, ResMut};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_random_tick::{
     RandomTickTable, SectionStreams, Spread, TickingPositions, TickingSectionMut, block_tile,
@@ -11,19 +7,9 @@ use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::FxHashMap;
 
 use crate::block_tile::BlockTile;
-use crate::entity_ticking::EntityTicking;
 use crate::indexed_section::{IndexedSection, SectionTicks};
 use crate::random_listing::RandomListing;
 use crate::tile_batch::TileBatch;
-
-pub struct RandomTickIndexPlugin;
-
-impl Plugin for RandomTickIndexPlugin {
-    fn build(&self, app: &mut App) {
-        app.add_observer(start_random_ticks)
-            .add_observer(stop_random_ticks);
-    }
-}
 
 #[derive(Resource, Debug)]
 pub struct RandomTickIndex {
@@ -76,7 +62,7 @@ impl RandomTickIndex {
         }
     }
 
-    fn set_random_ticked(&mut self, pos: SectionPos, random_ticked: bool) {
+    pub fn set_random_ticked(&mut self, pos: SectionPos, random_ticked: bool) {
         if let Some(tile) = self.tiles.get_mut(&tile_of(pos)) {
             tile.set_random_ticked(pos, random_ticked);
         }
@@ -139,30 +125,11 @@ impl RandomTickIndex {
     }
 }
 
-fn start_random_ticks(
-    insert: On<Insert<EntityTicking>>,
-    sections: Query<&SectionPos>,
-    index: Option<ResMut<RandomTickIndex>>,
-) {
-    if let (Some(mut index), Ok(pos)) = (index, sections.get(insert.event().entity)) {
-        index.set_random_ticked(*pos, true);
-    }
-}
-
-fn stop_random_ticks(
-    remove: On<Remove<EntityTicking>>,
-    sections: Query<&SectionPos>,
-    index: Option<ResMut<RandomTickIndex>>,
-) {
-    if let (Some(mut index), Ok(pos)) = (index, sections.get(remove.event().entity)) {
-        index.set_random_ticked(*pos, false);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::palette::{SectionStates, air_section};
+    use bevy_app::App;
     use mcrs_minecraft_chunk::ChunkBlocks;
     use mcrs_minecraft_random_tick::{
         GameTick, PRECIPITATION_TILE, RandomTicks, Serial, StreamSeed,
@@ -318,10 +285,13 @@ mod tests {
         let grass = BlockStateId::checked(1, 2).expect("a state past air");
         let table = RandomTickTable::new([grass], |_| RandomTicks::BLOCK);
         let mut app = App::new();
-        app.add_plugins(RandomTickIndexPlugin)
-            .insert_resource(RandomTickIndex::new(table));
+        app.insert_resource(RandomTickIndex::new(table));
         let pos = SectionPos::new(5, 0, -3);
-        let section = app.world_mut().spawn((pos, EntityTicking)).id();
+        let set_random_ticked = |app: &mut App, random_ticked: bool| {
+            app.world_mut()
+                .resource_mut::<RandomTickIndex>()
+                .set_random_ticked(pos, random_ticked);
+        };
         let grass_section = ChunkBlocks::new(SectionStates::homogeneous(grass));
         let land = |app: &mut App, blocks: &ChunkBlocks| {
             app.world_mut().resource_mut::<RandomTickIndex>().insert(
@@ -338,16 +308,14 @@ mod tests {
         assert!(listed(&mut app).is_empty(), "replaced by air");
 
         land(&mut app, &grass_section);
-        app.world_mut()
-            .entity_mut(section)
-            .remove::<EntityTicking>();
+        set_random_ticked(&mut app, false);
         assert!(listed(&mut app).is_empty(), "out of the random-ticked area");
         assert!(
             listing(&mut app).columns.is_empty(),
             "no precipitation either"
         );
 
-        app.world_mut().entity_mut(section).insert(EntityTicking);
+        set_random_ticked(&mut app, true);
         assert_eq!(listed(&mut app), [pos], "back in the area");
         assert_eq!(listing(&mut app).columns, [ColumnPos::from(pos)]);
 

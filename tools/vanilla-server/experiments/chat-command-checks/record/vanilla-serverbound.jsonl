@@ -1,0 +1,5 @@
+{"t_ms": 12820, "packet": "minecraft:chat", "tail": "000000000001"}
+{"t_ms": 15772, "packet": "minecraft:chat_command_signed", "tail": "000000000001"}
+{"t_ms": 18825, "packet": "minecraft:chat_command_signed", "tail": "000000000001"}
+{"t_ms": 21781, "packet": "minecraft:chat_command_signed", "tail": "000000000001"}
+{"t_ms": 24740, "packet": "minecraft:chat_command", "tail": "786563757465"}

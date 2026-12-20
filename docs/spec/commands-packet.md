@@ -492,20 +492,65 @@ CHAT-CHK-001, shows this for `chat_command` and for `chat_command_signed`.
 ### CMDP-EXEC-003: Feedback for an error
 
 - **Inputs:** a command line of length `n`, and an error from `command-parser.md`,
-  CMD-PARSE-007.
+  CMD-PARSE-007. The command line has no `/` at the start. The error has a translation key, its
+  arguments, and an optional position `p`.
 - **Behavior:** the server sends system messages to the player:
-  1. The error text: the translation key of the error with its arguments, in red.
-  2. If the error has a position, a second message with the context text of
-     `command-parser.md`, CMD-ERR-003. The message is in gray, with a click event
-     `suggest_command` with `/` and the command line. When the position is before the end, the
-     command line from the position to the end follows, in red and underlined. The translation
-     `command.context.here` follows last, in red and italic.
-- **Postconditions:** the command does not run.
+  1. The **failure message**. It has this text component tree:
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: send `gamemode
-creativ` as an operator. The first message has the key `argument.gamemode.invalid` with the
-argument `creativ`. The second message has `...` and `de creativ`, then the key
-`command.context.here`. The error position is 16, the end of the line, so no red part follows.
+     ```json
+     {"text": "", "color": "red", "extra": [{"translate": "<key>", "with": [<arguments>]}]}
+     ```
+
+     The key `with` is absent when the error has no argument.
+  2. If the error has a position, the **context message**. It has this text component tree:
+
+     ```json
+     {"text": "", "color": "red", "extra": [
+       {"text": "", "color": "gray",
+        "click_event": {"action": "suggest_command", "command": "/<command line>"},
+        "extra": [<parts>]}
+     ]}
+     ```
+
+     The value of `command` is `/` and the whole command line, with no cut. The parts are, in
+     this order:
+     1. The plain string `...`, only when `p` is larger than 10.
+     2. The plain string of the command line from the position `max(0, p − 10)` to `p`. Thus
+        this string has at most 10 characters. When `p` is 0, this part is absent.
+     3. Only when `p` is less than `n`: `{"text": "<the command line from p to the end>",
+        "color": "red", "underlined": true}`.
+     4. `{"translate": "command.context.here", "color": "red", "italic": true}`.
+
+     `p`, `n` and each length count characters, as `command-parser.md`, CMD-TEXT-001 and
+     CMD-ERR-003, state. Thus no part holds one unit of a surrogate pair without the other unit.
+     A position larger than `n` counts as `n`.
+- **Postconditions:** the command does not run.
+- **Edge cases:**
+
+| Command line | `p` | Parts |
+|--------------|-----|-------|
+| `kick` | 4 | `"kick"`, here |
+| `msg @a hello` | 4 | `"msg "`, red `@a hello`, here |
+| `kick @e[type=minecraft:pig]` | 5 | `"kick "`, red `@e[type=minecraft:pig]`, here |
+| `kick kpaprobe ` | 13 | `"..."`, `"k kpaprobe"`, red ` `, here |
+| `msg chatgmprobe` | 15 | `"..."`, `"hatgmprobe"`, here |
+| `gamemode survival @s[name="😀😀😀😀a"]x` | 34 | `"..."`, `"e=\"😀😀😀😀a\"]"`, red `x`, here |
+
+Here "red" is part 3, and "here" is part 4.
+
+Provenance: `black_box_confirmed` for the two trees and the rows of the table, except the rows
+of `kick @e[type=minecraft:pig]` and of the 😀 line. The probe traces `kick_parse.json`
+(`kick-no-target`, `kick-entities`, `kick-empty-reason`, `kick-reason-257`), `chat_commands.json`
+(`msg-plain-selector-target`, `msg-plain-no-message`, `msg-gm-entities`, `msg-gm-selector-error`)
+and `bans.json` (`ban_banned_player`) show them. The row of `kick @e[type=minecraft:pig]` has the
+position of `argument-entity.md`, ARG-ENT-010. The step `kick-entities` shows the position 0 of
+the reference (ARG-ENT-DEV-002). The
+limit "larger than 10" at exactly 10 and a position larger than `n` are `source_suggested`. The
+count in characters is `design`, kind deviation (CMDP-DEV-004). In the last row, each 😀 is one
+character and 2 code units. Kind: wire. Confidence: high. Experiment: send `gamemode creativ` as
+an operator. The failure message has the key `argument.gamemode.invalid` with the argument
+`creativ`. The context message has `...` and `de creativ`, then `command.context.here`. The error
+position is 16, the end of the line, so part 3 is absent.
 
 ### CMDP-EXEC-004: Feedback when a command runs
 
@@ -523,8 +568,8 @@ argument `creativ`. The second message has `...` and `de creativ`, then the key
   - When the broadcast flag is set and the receiver is a player, the server log gets the same
     text when `log_admin_commands` is true. The value of `send_command_feedback` does not change
     this.
-  - A command fails with an error with no position. The receiver gets the error text in red, and
-    no second message.
+  - A command fails with an error with no position. The receiver gets the failure message of
+    CMDP-EXEC-003, and no context message.
 - **Edge cases:** the console runs `execute as @a run give A minecraft:stone 1` with the
   operators `A` and `B` and the player `C` online. `A` and `B` each get three `chat.type.admin`
   messages, with the display names of `A`, `B` and `C`. `C` gets none.
@@ -546,7 +591,9 @@ red. The console run of the edge case gives the result that it states. With
   the translation `command.failed` in red. The hover text of that message is unspecified.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. An unexpected failure is a
-defect of a command. No command line of normal play triggers it, so no experiment confirms it.
+defect of a command. No command line of normal play triggers it in the reference, so no
+experiment confirms it. `command-execute.md`, CMD-EX-073, also uses this feedback for a read of
+a target in another dimension.
 
 ---
 
@@ -567,6 +614,27 @@ defect of a command. No command line of normal play triggers it, so no experimen
 
 `command-parser.md`, CMD-DEV-004, records this deviation for CMDP-TREE-001. No vanilla tree has
 such a redirect: each target has the check of the node that redirects to it, or is the root.
+
+### CMDP-DEV-004: The context message counts characters
+
+- **Rule:** CMDP-EXEC-003, the positions and part 2 of the context message.
+- **Reference:** `p`, `n` and the cut count UTF-16 code units. Part 2 holds 10 code units, and
+  the cut starts at `p − 10` also when that unit is the low surrogate of a pair. Part 2 then
+  starts with an unpaired low surrogate, and the network NBT string of the message holds it. For
+  `gamemode survival @s[name="😀😀😀😀a"]x`, sent by an operator, `p` is 38, and a probe client
+  could not decode the string of the context message as CESU-8. The provenance is
+  `source_suggested_black_box_confirmed`.
+- **Reason:** `command-parser.md`, CMD-DEV-006, counts characters for every error position and
+  context text. This rule uses the same count, so one error has one position. Also, a text
+  component holds text, and an unpaired surrogate is not text. A client that is not the vanilla
+  client can refuse such a string and lose the connection.
+- **Visible to the client:** yes, only for a command line with a character outside the Basic
+  Multilingual Plane before `p`. Part 2 holds 10 characters, not 10 code units, and never starts
+  with an unpaired surrogate.
+- **Bug reference:** none.
+- **Test:** a differential test does not compare a context message of a command line with a
+  character outside the Basic Multilingual Plane before `p`. The probe cannot record a message
+  whose cut falls inside a surrogate pair, so no scenario has a step for it.
 
 ---
 

@@ -793,6 +793,14 @@
       },
       "inventory": [
         {
+          "client": "selalphaprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
           "client": "selbravoprobe",
           "kind": "container_set_content",
           "container": 0,
@@ -853,14 +861,6 @@
           "slot": 0
         },
         {
-          "client": "selalphaprobe",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 2,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "selbravoprobe",
           "kind": "container_set_slot",
           "container": 0,
@@ -892,7 +892,7 @@
       "observed": {
         "console": {
           "output": [
-            "Successfully filled 186 block(s)",
+            "No blocks were filled",
             "Successfully filled 119 block(s)"
           ],
           "chat": [
@@ -905,41 +905,7 @@
                   {
                     "translate": "commands.fill.success",
                     "with": [
-                      186
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
-            {
-              "client": "selalphaprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
-                    "translate": "commands.fill.success",
-                    "with": [
                       119
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
-            {
-              "client": "selbravoprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
-                    "translate": "commands.fill.success",
-                    "with": [
-                      186
                     ]
                   }
                 ],
@@ -1755,10 +1721,18 @@
       },
       "inventory": [
         {
-          "client": "selcharlieprobe",
+          "client": "selalphaprobe",
           "kind": "container_set_slot",
           "container": 0,
-          "state_id": 3,
+          "state_id": 4,
+          "slot": 36,
+          "stack": null
+        },
+        {
+          "client": "selalphaprobe",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 5,
           "slot": 0,
           "stack": null
         },
@@ -1767,14 +1741,6 @@
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 5,
-          "slot": 36,
-          "stack": null
-        },
-        {
-          "client": "selalphaprobe",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 4,
           "slot": 36,
           "stack": null
         },
@@ -1787,10 +1753,10 @@
           "stack": null
         },
         {
-          "client": "selalphaprobe",
+          "client": "selcharlieprobe",
           "kind": "container_set_slot",
           "container": 0,
-          "state_id": 5,
+          "state_id": 3,
           "slot": 0,
           "stack": null
         }
@@ -3759,16 +3725,16 @@
                           "action": "show_entity",
                           "id": "minecraft:item",
                           "uuid": [
-                            -230975723,
-                            161104454,
-                            -2118993950,
-                            1811928718
+                            -1199961460,
+                            579616961,
+                            -1439667447,
+                            -1826085147
                           ],
                           "name": {
                             "translate": "block.minecraft.cobblestone"
                           }
                         },
-                        "insertion": "f23b9715-099a-4246-81b2-b7e26bffd68e"
+                        "insertion": "b87a0a8c-228c-40c1-aa30-6b09932826e5"
                       }
                     ]
                   }
@@ -3810,16 +3776,16 @@
                           "action": "show_entity",
                           "id": "minecraft:item",
                           "uuid": [
-                            -1985548380,
-                            -2091499074,
-                            -1596410331,
-                            1123323651
+                            -1553238534,
+                            -1642903625,
+                            -1319621031,
+                            -761890354
                           ],
                           "name": {
                             "translate": "block.minecraft.cobblestone"
                           }
                         },
-                        "insertion": "89a6efa4-8356-41be-a0d8-b62542f48f03"
+                        "insertion": "a36b75fa-9e13-47b7-b158-2e59d29679ce"
                       }
                     ]
                   }
@@ -3910,16 +3876,16 @@
                           "action": "show_entity",
                           "id": "minecraft:item",
                           "uuid": [
-                            -230975723,
-                            161104454,
-                            -2118993950,
-                            1811928718
+                            -1199961460,
+                            579616961,
+                            -1439667447,
+                            -1826085147
                           ],
                           "name": {
                             "translate": "block.minecraft.cobblestone"
                           }
                         },
-                        "insertion": "f23b9715-099a-4246-81b2-b7e26bffd68e"
+                        "insertion": "b87a0a8c-228c-40c1-aa30-6b09932826e5"
                       }
                     ]
                   }
@@ -3961,16 +3927,16 @@
                           "action": "show_entity",
                           "id": "minecraft:item",
                           "uuid": [
-                            -1985548380,
-                            -2091499074,
-                            -1596410331,
-                            1123323651
+                            -1553238534,
+                            -1642903625,
+                            -1319621031,
+                            -761890354
                           ],
                           "name": {
                             "translate": "block.minecraft.cobblestone"
                           }
                         },
-                        "insertion": "89a6efa4-8356-41be-a0d8-b62542f48f03"
+                        "insertion": "a36b75fa-9e13-47b7-b158-2e59d29679ce"
                       }
                     ]
                   }

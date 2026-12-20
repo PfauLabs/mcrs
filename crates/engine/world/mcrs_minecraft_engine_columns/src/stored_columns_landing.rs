@@ -1,21 +1,23 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{
-    Commands, Component, Has, Local, ParamSet, Query, Res, ResMut, Resource, Single, With,
+    Commands, Component, Local, ParamSet, Query, Res, ResMut, Resource, Single, With,
 };
 use mcrs_engine_store::{ChunkVersion, StoreOutput, VersionedChunk};
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
+use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_section::{
-    ColumnIndex, EntityTicking, RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged,
-    SectionStages, Ticking, spawn_block_entities,
+    ColumnIndex, RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStages,
+    Ticking, spawn_block_entities,
 };
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::FxHashMap;
 
+use crate::column_production::ColumnProduction;
 use crate::column_store::ColumnOrigin;
 use crate::column_store::{
-    ColumnRead, ColumnStoreLink, ColumnStoreOutput, FetchedAnswer, Produced, ReadFrom,
+    ColumnRead, ColumnStoreLink, ColumnStoreOutput, FetchedAnswer, ReadFrom,
 };
 use crate::heightmap::PendingColumnHeightmaps;
 use crate::scheduled_ticks::ScheduledTicks;
@@ -86,23 +88,24 @@ pub(crate) fn fetch_loading_columns(
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(3))]
 pub(crate) fn land_stored_columns(
-    dim: Single<(Entity, &mut SectionIndex), With<Dimension>>,
+    dim: Single<(Entity, &mut SectionIndex, Option<&SectionSimulation>), With<Dimension>>,
     mut random_ticks: Option<ResMut<RandomTickIndex>>,
     mut store: ResMut<ColumnStoreLink>,
+    production: Res<ColumnProduction>,
     mut stages: SectionStages,
-    positions: Query<(&SectionPos, Has<EntityTicking>)>,
+    positions: Query<&SectionPos>,
     mut pending_heightmaps: ResMut<PendingColumnHeightmaps>,
     mut pending_facts: ResMut<PendingColumnFacts>,
     mut commands: Commands,
     mut answers: Local<Vec<StoreOutput<ColumnPos, StoredColumn>>>,
     mut scheduled: Option<ResMut<ScheduledTicks>>,
 ) {
-    let (dim, section_index) = dim.into_inner();
+    let (dim, section_index, simulation) = dim.into_inner();
     let section_index = section_index.into_inner();
     answers.extend(store.outputs());
     for answer in answers.drain(..) {
         if let StoreOutput::Failed { key } = answer {
-            refuse_column(&mut store, key, &mut stages);
+            refuse_column(&mut store, &production, key, &mut stages);
             continue;
         }
         let (column, version) = match &answer {
@@ -135,17 +138,21 @@ pub(crate) fn land_stored_columns(
         let from = read.from;
         let found = found_chunk(answer);
         store.check_written(column);
+        let reads_store = production.reads_store(column);
         let answer = if let Some(chunk) = found {
-            let (kept, landed) = match read.produced {
-                Produced::Yes if read.sections.is_empty() => (Some(chunk), None),
-                Produced::Yes => (Some(chunk.clone()), Some(chunk.chunk)),
-                Produced::No => (None, Some(chunk.chunk)),
+            let (kept, landed) = if !reads_store {
+                (None, Some(chunk.chunk))
+            } else if read.sections.is_empty() {
+                (Some(chunk), None)
+            } else {
+                (Some(chunk.clone()), Some(chunk.chunk))
             };
             if let Some(stored) = landed {
                 let landing = Landing {
                     dim,
                     index: &mut *section_index,
                     random_ticks: random_ticks.as_deref_mut(),
+                    simulation,
                     facts: &mut pending_facts,
                     column,
                     sections: &read.sections,
@@ -169,9 +176,7 @@ pub(crate) fn land_stored_columns(
             drop_sections(&read, &mut stages);
             Some(FetchedAnswer::Unheld)
         };
-        if read.produced == Produced::Yes
-            && let Some(answer) = answer
-        {
+        if reads_store && let Some(answer) = answer {
             store.push_fetched(column, answer);
         }
     }
@@ -186,7 +191,12 @@ fn found_chunk(answer: ColumnStoreOutput) -> Option<VersionedChunk<StoredColumn>
     }
 }
 
-fn refuse_column(store: &mut ColumnStoreLink, column: ColumnPos, stages: &mut SectionStages) {
+fn refuse_column(
+    store: &mut ColumnStoreLink,
+    production: &ColumnProduction,
+    column: ColumnPos,
+    stages: &mut SectionStages,
+) {
     if store
         .read_of(column)
         .is_none_or(|read| read.from != ReadFrom::Generation)
@@ -205,7 +215,7 @@ fn refuse_column(store: &mut ColumnStoreLink, column: ColumnPos, stages: &mut Se
     });
     store.check_written(column);
     store.refuse(column, read.sections);
-    if read.produced == Produced::Yes {
+    if production.reads_store(column) {
         store.push_fetched(column, FetchedAnswer::Unheld);
     }
 }
@@ -226,14 +236,15 @@ struct Landing<'a> {
     dim: Entity,
     index: &'a mut SectionIndex,
     random_ticks: Option<&'a mut RandomTickIndex>,
+    simulation: Option<&'a SectionSimulation>,
     facts: &'a mut PendingColumnFacts,
     column: ColumnPos,
     sections: &'a [Entity],
     from: ReadFrom,
 }
 
-fn ticking(random_ticked: bool) -> Ticking {
-    if random_ticked {
+fn ticking(simulation: Option<&SectionSimulation>, pos: SectionPos) -> Ticking {
+    if simulation.is_some_and(|simulation| simulation.is_entity_ticking(pos)) {
         Ticking::RandomTicked
     } else {
         Ticking::Static
@@ -244,7 +255,7 @@ fn land_column(
     mut landing: Landing<'_>,
     stored: StoredColumn,
     stages: &mut SectionStages,
-    positions: &Query<(&SectionPos, Has<EntityTicking>)>,
+    positions: &Query<&SectionPos>,
     mut commands: Commands<'_, '_>,
     pending_heightmaps: &mut PendingColumnHeightmaps,
     scheduled: Option<&mut ScheduledTicks>,
@@ -271,7 +282,7 @@ fn land_column(
         if stages.get(section) != Some(SectionStage::Fetching) {
             continue;
         }
-        let Ok((&pos, random_ticked)) = positions.get(section) else {
+        let Ok(&pos) = positions.get(section) else {
             continue;
         };
         let content = pos
@@ -285,7 +296,7 @@ fn land_column(
             continue;
         };
         let random_ticks = landing.random_ticks.as_deref_mut();
-        let ticking = ticking(random_ticked);
+        let ticking = ticking(landing.simulation, pos);
         if !landing
             .index
             .land(pos, section, content.blocks, random_ticks, ticking)
@@ -317,7 +328,7 @@ fn land_column(
         }
     }
     for &section in landing.sections {
-        let Ok((&pos, _)) = positions.get(section) else {
+        let Ok(&pos) = positions.get(section) else {
             continue;
         };
         if let Some(raw) = raw_by_row.remove(&pos.y) {
@@ -449,6 +460,7 @@ pub(crate) mod tests {
             },
         }]);
         world.insert_resource(store);
+        world.init_resource::<ColumnProduction>();
         world.run_system_once(land_stored_columns).unwrap();
         world.run_system_once(reconcile_columns).unwrap();
         world.run_system_once(attach_column_facts).unwrap();
@@ -515,6 +527,7 @@ pub(crate) mod tests {
         }
         store.receive(vec![StoreOutput::Missing { key: column }]);
         world.insert_resource(store);
+        world.init_resource::<ColumnProduction>();
         world.run_system_once(land_stored_columns).unwrap();
         world
             .resource_mut::<ColumnStoreLink>()
@@ -582,6 +595,7 @@ pub(crate) mod tests {
         let mut store = ColumnStoreLink::default();
         store.generate_through_world();
         world.insert_resource(store);
+        world.init_resource::<ColumnProduction>();
 
         move_section(&mut world, first, SectionStage::Loading);
         world
@@ -672,6 +686,7 @@ pub(crate) mod tests {
             .collect();
         world.entity_mut(dim).insert((Dimension, index));
         world.insert_resource(store);
+        world.init_resource::<ColumnProduction>();
         let mut stored = empty_column();
         stored.sections = vec![StoredSection::new(
             mcrs_minecraft_chunk::ChunkBlocks::new(

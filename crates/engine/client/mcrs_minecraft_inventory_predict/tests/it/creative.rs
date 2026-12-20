@@ -2,6 +2,8 @@ use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
+use bevy_time::Fixed;
+use bevy_time::Time;
 use mcrs_minecraft_client_connection::ClientConnection;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
@@ -99,6 +101,54 @@ fn the_drop_counter_passes_a_burst_of_creative_drops_and_refuses_the_next() {
     let sent =
         server.each_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>();
     assert_eq!(sent, vec![drop; BURST]);
+}
+
+#[test]
+fn the_drop_counter_decays_by_one_each_fixed_tick() {
+    let (mut app, player) = client_with_player();
+    app.insert_resource(Time::<Fixed>::from_hz(20.0));
+    let mut server = Server::join(&mut app);
+    app.world_mut()
+        .entity_mut(player)
+        .insert(Abilities::new(GameMode::Creative));
+    let shown = stack(STONE, 1);
+    let throw = MenuAction::Creative(CreativeClick {
+        area: CreativeArea::Grid(Some(shown.clone())),
+        click: Click {
+            kind: ClickKind::Throw,
+            button: 0,
+            clicked: Clicked::Outside,
+        },
+    });
+    for ticks in [0, 1, 19, 1] {
+        let timestep = app.world().resource::<Time<Fixed>>().timestep();
+        app.world_mut()
+            .resource_mut::<Time<Fixed>>()
+            .advance_by(timestep * ticks);
+        for _ in 0..=BURST {
+            app.world_mut().write_message(MenuInput {
+                viewer: player,
+                action: throw.clone(),
+            });
+        }
+        app.update();
+    }
+    app.world_mut()
+        .query::<&mut ClientConnection>()
+        .single_mut(app.world_mut())
+        .expect("one connection")
+        .write_packet(&ServerboundChatCommand {
+            command: Bounded("marker"),
+        });
+    app.update();
+
+    let drop = ServerboundSetCreativeModeSlot {
+        slot: -1,
+        item: with_length(app.world(), &shown),
+    };
+    let sent =
+        server.each_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>();
+    assert_eq!(sent, vec![drop; BURST + 2]);
 }
 
 #[test]

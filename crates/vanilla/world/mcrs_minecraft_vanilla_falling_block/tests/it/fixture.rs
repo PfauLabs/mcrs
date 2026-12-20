@@ -32,7 +32,6 @@ use mcrs_minecraft_engine_entity_motion_state::BodySet;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_item::ItemPlugin;
-use mcrs_minecraft_engine_item::ItemSet;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
@@ -52,7 +51,6 @@ use mcrs_minecraft_vanilla_falling_block::FallRequest;
 use mcrs_minecraft_vanilla_falling_block::Falling;
 use mcrs_minecraft_vanilla_falling_block::FallingBlockPlugin;
 use mcrs_minecraft_vanilla_item_entity::ItemEntityPlugin;
-use mcrs_minecraft_vanilla_item_entity::ItemEntitySet;
 use mcrs_minecraft_volume::SectionBlocks;
 use mcrs_minecraft_volume::SectionBlocksMut;
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
@@ -117,10 +115,6 @@ pub fn app(settings: Settings) -> App {
             .chain(),
     )
     .configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project))
-    .configure_sets(
-        FixedUpdate,
-        ItemSet.in_set(TickSet::Simulate).after(ItemEntitySet),
-    )
     .configure_sets(FixedUpdate, BlockSimulationSet.before(BodySet::Requests))
     .insert_resource(ids)
     .insert_resource(blocks.clone())
@@ -131,7 +125,7 @@ pub fn app(settings: Settings) -> App {
     .init_resource::<BirthClock>()
     .insert_resource(test_item_table())
     .add_plugins((
-        ItemPlugin::default(),
+        ItemPlugin,
         EntityMotionPlugin,
         EntityMotionReplicationPlugin,
         ItemEntityPlugin,

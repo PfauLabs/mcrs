@@ -937,7 +937,7 @@ receives the spawn bundle of TRK-SPN-001, with the same network id. The respawne
 ## 10. Equipment sync
 
 **PLD-EQP-001** (`source_suggested`, wire, confidence: high). The packet `set_equipment` (play
-clientbound 104) has these fields:
+clientbound 105) has these fields:
 
 | Field | Type | Value |
 |-------|------|-------|
@@ -982,6 +982,19 @@ the components. Thus a change of the count of the held stack, and a change of th
 tool, each make a packet. The packet goes in the tick in which the entity ticks. In that tick,
 it goes before the update packets of the tracker (TRK-UPD-002). The same tick can change a slot
 more than one time. The viewers see only the last value (kind: semantic).
+
+These parts of PLD-EQP-004 are `black_box_confirmed` (`equipment.md`, EQP-E1: the steps
+`viewer-*`):
+
+- A write of `iron_helmet` into the head of a player gives `set_equipment` to the other player
+  who tracks it. The player that owns the head gets no `set_equipment`.
+- The same write again gives no `set_equipment`.
+- A new stack in the selected hotbar slot of a player gives `set_equipment`. A new count of
+  that stack also gives it. A new stack in a hotbar slot that is not selected gives none.
+- A new stack in the main hand of a cow, a new component of that stack, and the empty stack each
+  give `set_equipment` to both players.
+
+The order in the tick and the content of an entry keep the label `source_suggested`.
 
 **PLD-EQP-005** (`source_suggested`, wire, confidence: medium). When the main hand
 and the off hand exchange their stacks in one tick, the server sends the entity event 55 to the

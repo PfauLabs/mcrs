@@ -81,9 +81,15 @@ where
 }
 
 pub fn shuffle<T, R: Random>(items: &mut [T], rng: &mut R) {
-    for size in (2..=items.len()).rev() {
-        let swap_to = rng.next_i32_bound(size as i32) as usize;
-        items.swap(size - 1, swap_to);
+    let mut rest = items;
+    while let Some((last, head)) = core::mem::take(&mut rest).split_last_mut()
+        && !head.is_empty()
+    {
+        let swap_to = rng.next_i32_bound((head.len() + 1) as i32) as usize;
+        if let Some(other) = head.get_mut(swap_to) {
+            core::mem::swap(last, other);
+        }
+        rest = head;
     }
 }
 
