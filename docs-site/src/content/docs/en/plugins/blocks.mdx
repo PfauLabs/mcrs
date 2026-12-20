@@ -67,7 +67,11 @@ When a client right-clicks a block face, the engine turns the packet into the pu
 
 <Example file="crates/engine/world/mcrs_minecraft_engine_block/src/use_item_on_request.rs" from="pub struct UseItemOnRequest {" title="The placement request" />
 
-The message is a request and changes nothing by itself. `VanillaBlockPlacePlugin` reads it and checks the reach, the click point, the height limits, an open teleport, the held item, the game mode, the target cell, operator blocks, support and the players in the way. Only a request that passes every check writes a block. For a request within reach and the height limits, the plugin then sends the player the states of the clicked and the adjacent cell, placed or not, so the client does not keep a block that the server does not have.
+The message is a request and changes nothing by itself. `VanillaBlockPlacePlugin` reads it in two steps of one tick.
+
+At the handling, the plugin runs the checks that read no block: the reach, the click point, the height limits, an open teleport, the held item, the game mode and operator blocks. In adventure mode it also tests `minecraft:can_place_on` against the clicked block. A request that passes takes one item from the held stack, outside creative mode, and sends the public message `BlockPlaceRequest` with an id of `WriteIds` to the block simulation of the dimension. A later request of the same tick sees the stack without that item.
+
+At its turn, the simulation reads the world after the earlier requests and their cascades. It calculates the target and the placed state with the connections, and it checks that the target is replaceable, the support and the entities in the way. It reports the result as the public message `BlockWriteOutcome` with the id of the request. The plugin answers after the simulation. For `Written { changed: true }` it keeps the item taken and emits the swing. For a refusal, or `Written { changed: false }`, it returns the item: to the held stack, or to an empty hand slot, else to the inventory, else as an item entity at the player. For a request within reach and the height limits, it then sends the player the states of the clicked and the adjacent cell, placed or not, so the client does not keep a block that the server does not have.
 
 An accepted placement also emits `SwingPlayer`, using the held item's `InteractAnimation` or the default animation. Tracking observers receive the swing before the block update of the same tick. A replacement placement system can write the same public swing message.[^pr1064]
 
@@ -88,7 +92,7 @@ The reach check is public, so your placement can use the same one as the vanilla
 | `reach` | The attribute `minecraft:block_interaction_range` plus 1. A player without attributes gets the base value of the player type. |
 | `in_reach` | Whether the distance from the eye to the nearest point of the block cube is below the limit. |
 
-The vanilla placement also uses the box of the pose. A block cannot be placed where it would overlap the placer or another player who is not a spectator.[^pr970]
+The vanilla placement also uses the box of the pose. A block cannot be placed where it would overlap the placer, another player who is not a spectator, or a mob.[^pr970]
 
 ## Order your system after BlockBreakSet
 

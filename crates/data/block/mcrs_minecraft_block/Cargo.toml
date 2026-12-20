@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_block"
-description = "Block and fluid definitions, block tags and map colours"
+description = "Block and fluid definitions, block tags, map colours and the side height of a wall side"
 version.workspace = true
 edition.workspace = true
 

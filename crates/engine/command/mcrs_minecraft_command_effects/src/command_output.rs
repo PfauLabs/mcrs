@@ -1,9 +1,10 @@
 use crate::command_outbox::CommandOutbox;
 use crate::effect_queue::{EffectQueue, apply_next};
 use crate::operator_broadcast::OperatorBroadcast;
-use bevy_ecs::prelude::{Res, ResMut};
+use bevy_ecs::message::MessageWriter;
+use bevy_ecs::prelude::{Commands, Res, ResMut};
 use bevy_ecs::system::SystemParam;
-use mcrs_minecraft_command_context::{CommandTargets, Invocation};
+use mcrs_minecraft_command_context::{CommandFailure, CommandTargets, Invocation};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -67,5 +68,33 @@ impl CommandOutput<'_> {
     pub fn effect<E: Send + Sync + 'static>(&mut self, queue: &mut EffectQueue<E>, effect: E) {
         queue.values.push_back(effect);
         self.outbox.effects.push(apply_next::<E>);
+    }
+}
+
+#[derive(SystemParam)]
+pub struct CommandAnswer<'w, 's> {
+    output: CommandOutput<'w>,
+    packets: MessageWriter<'w, OutboundPlayerPacket>,
+    commands: Commands<'w, 's>,
+}
+
+impl CommandAnswer<'_, '_> {
+    pub fn success(&mut self, invocation: &Invocation, message: Text, feedback: Feedback) {
+        self.output.success(invocation, message, feedback);
+        self.flush();
+    }
+
+    pub fn fail(&mut self, invocation: &Invocation, failure: CommandFailure) {
+        if let Some(packet) = system_message(invocation.output, &failure.text()) {
+            self.packets.write(packet);
+        }
+    }
+
+    fn flush(&mut self) {
+        self.packets
+            .write_batch(self.output.outbox.packets.drain(..));
+        for broadcast in self.output.outbox.broadcasts.drain(..) {
+            self.commands.trigger(broadcast);
+        }
     }
 }

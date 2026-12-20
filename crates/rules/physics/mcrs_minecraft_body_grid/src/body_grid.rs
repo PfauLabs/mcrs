@@ -12,6 +12,7 @@ use crate::tile_bodies::NO_BODIES;
 use crate::tile_bodies::bucket_xz;
 use mcrs_minecraft_collision_query::BodyView;
 use mcrs_minecraft_collision_query::EntityCollider;
+use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_shape::Aabb;
 
@@ -68,6 +69,28 @@ impl BodyGrid {
         }
     }
 
+    fn rows_in(&self, bounds: Aabb, mut each: impl FnMut(&GridRow)) {
+        let reach = f64::from(self.reach);
+        let low = bounds.min - DVec3::new(reach, 0.0, reach);
+        let high = bounds.max + DVec3::new(reach, 0.0, reach);
+        let (first, last) = (TileKey::at(low), TileKey::at(high));
+        for tile_z in first.z..=last.z {
+            for tile_x in first.x..=last.x {
+                let tile = TileKey::new(tile_x, 0, tile_z);
+                let bodies = self.tile(tile);
+                let [x0, z0] = bucket_xz(tile, low);
+                let [x1, z1] = bucket_xz(tile, high);
+                for z in z0..=z1 {
+                    bodies
+                        .cells(z * BUCKETS + x0, z * BUCKETS + x1)
+                        .iter()
+                        .filter(|row| row.bounds().intersects(&bounds))
+                        .for_each(&mut each);
+                }
+            }
+        }
+    }
+
     fn evict(&mut self) {
         if self.tiles.iter().all(|tile| tile.idle < IDLE_TICKS) {
             return;
@@ -85,26 +108,14 @@ impl BodyView for BodyGrid {
     fn colliders(&self, _query: Aabb, _mover: EntityUuid, _out: &mut Vec<EntityCollider>) {}
 
     fn neighbours(&self, of: &GridRow, out: &mut Vec<GridRow>) {
-        let reach = f64::from(of.half_width) + f64::from(self.reach);
-        let low = of.position - DVec3::new(reach, 0.0, reach);
-        let high = of.position + DVec3::new(reach, 0.0, reach);
-        let bounds = of.bounds();
-        let (first, last) = (TileKey::at(low), TileKey::at(high));
-        for tile_z in first.z..=last.z {
-            for tile_x in first.x..=last.x {
-                let tile = TileKey::new(tile_x, 0, tile_z);
-                let bodies = self.tile(tile);
-                let [x0, z0] = bucket_xz(tile, low);
-                let [x1, z1] = bucket_xz(tile, high);
-                for z in z0..=z1 {
-                    out.extend(
-                        bodies
-                            .cells(z * BUCKETS + x0, z * BUCKETS + x1)
-                            .iter()
-                            .filter(|row| row.bounds().intersects(&bounds)),
-                    );
-                }
+        self.rows_in(of.bounds(), |row| out.push(*row));
+    }
+
+    fn occupants(&self, query: Aabb, except: EntityUuid, out: &mut Vec<Aabb>) {
+        self.rows_in(query, |row| {
+            if row.key != except && !row.flags.contains(GridFlags::SPECTATOR) {
+                out.push(row.bounds());
             }
-        }
+        });
     }
 }

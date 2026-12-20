@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_block_support"
-description = "Block support: the support predicates of the block definitions, baked and evaluated, and the shape function that removes a block without support"
+description = "Block support: the support predicates of the block definitions, baked and evaluated, the shape function that removes a block without support, and the connections of fences, panes, bars, walls and gates"
 version.workspace = true
 edition.workspace = true
 
@@ -11,7 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
-bevy_ecs = { workspace = true, optional = true }
+bitflags = "2.10.0"
 fixedbitset.workspace = true
 mcrs_minecraft_block.workspace = true
 mcrs_minecraft_block_behaviour.workspace = true
@@ -23,11 +23,16 @@ mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_voxel_shape.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_voxel.workspace = true
-
-[features]
-bevy = ["dep:bevy_ecs"]
+mcrs_minecraft_volume.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_collision_query.workspace = true
+mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_entity_key.workspace = true
 glam.workspace = true
+mcrs_minecraft_random_tick.workspace = true
+mcrs_minecraft_simulation.workspace = true
+mcrs_minecraft_simulation_queue.workspace = true
+mcrs_minecraft_volume_paletted.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 serde_json.workspace = true

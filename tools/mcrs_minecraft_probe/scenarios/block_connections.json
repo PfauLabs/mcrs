@@ -1,0 +1,1788 @@
+{
+  "target": {
+    "operators": [
+      "connplacerbox"
+    ]
+  },
+  "observe": {
+    "swing": true,
+    "inventory": true
+  },
+  "steps": [
+    {
+      "id": "join_first",
+      "join": "connplacer0"
+    },
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "difficulty peaceful",
+          "gamerule spawn_mobs false",
+          "kill @e[type=!minecraft:player]",
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone"
+        ]
+      }
+    },
+    {
+      "id": "leave_first",
+      "leave": "connplacer0"
+    },
+    {
+      "id": "join_oak_fence_air",
+      "join": "connplacer1"
+    },
+    {
+      "id": "setup_oak_fence_air",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "clear connplacer1",
+          "item replace entity connplacer1 weapon.mainhand with minecraft:oak_fence",
+          "tp connplacer1 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer1"
+        ]
+      }
+    },
+    {
+      "id": "sync_oak_fence_air",
+      "sync_position": "connplacer1"
+    },
+    {
+      "id": "place_oak_fence_air",
+      "use_item_on": {
+        "client": "connplacer1",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 1
+      }
+    },
+    {
+      "id": "read_oak_fence_air",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:oak_fence",
+          "execute if block 2 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_oak_fence_air",
+      "leave": "connplacer1"
+    },
+    {
+      "id": "join_oak_fence_stone",
+      "join": "connplacer2"
+    },
+    {
+      "id": "setup_oak_fence_stone",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:stone",
+          "clear connplacer2",
+          "item replace entity connplacer2 weapon.mainhand with minecraft:oak_fence",
+          "tp connplacer2 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer2"
+        ]
+      }
+    },
+    {
+      "id": "sync_oak_fence_stone",
+      "sync_position": "connplacer2"
+    },
+    {
+      "id": "place_oak_fence_stone",
+      "use_item_on": {
+        "client": "connplacer2",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 2
+      }
+    },
+    {
+      "id": "read_oak_fence_stone",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:oak_fence",
+          "execute if block 2 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_oak_fence_stone",
+      "leave": "connplacer2"
+    },
+    {
+      "id": "join_oak_fence_cobblestone_wall",
+      "join": "connplacer3"
+    },
+    {
+      "id": "setup_oak_fence_cobblestone_wall",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:cobblestone_wall",
+          "clear connplacer3",
+          "item replace entity connplacer3 weapon.mainhand with minecraft:oak_fence",
+          "tp connplacer3 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer3"
+        ]
+      }
+    },
+    {
+      "id": "sync_oak_fence_cobblestone_wall",
+      "sync_position": "connplacer3"
+    },
+    {
+      "id": "place_oak_fence_cobblestone_wall",
+      "use_item_on": {
+        "client": "connplacer3",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 3
+      }
+    },
+    {
+      "id": "read_oak_fence_cobblestone_wall",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:oak_fence",
+          "execute if block 2 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_oak_fence_cobblestone_wall",
+      "leave": "connplacer3"
+    },
+    {
+      "id": "join_oak_fence_oak_fence",
+      "join": "connplacer4"
+    },
+    {
+      "id": "setup_oak_fence_oak_fence",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:oak_fence",
+          "clear connplacer4",
+          "item replace entity connplacer4 weapon.mainhand with minecraft:oak_fence",
+          "tp connplacer4 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer4"
+        ]
+      }
+    },
+    {
+      "id": "sync_oak_fence_oak_fence",
+      "sync_position": "connplacer4"
+    },
+    {
+      "id": "place_oak_fence_oak_fence",
+      "use_item_on": {
+        "client": "connplacer4",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 4
+      }
+    },
+    {
+      "id": "read_oak_fence_oak_fence",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:oak_fence",
+          "execute if block 2 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence",
+          "execute if block 3 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_oak_fence_oak_fence",
+      "leave": "connplacer4"
+    },
+    {
+      "id": "join_oak_fence_glass_pane",
+      "join": "connplacer5"
+    },
+    {
+      "id": "setup_oak_fence_glass_pane",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:glass_pane",
+          "clear connplacer5",
+          "item replace entity connplacer5 weapon.mainhand with minecraft:oak_fence",
+          "tp connplacer5 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer5"
+        ]
+      }
+    },
+    {
+      "id": "sync_oak_fence_glass_pane",
+      "sync_position": "connplacer5"
+    },
+    {
+      "id": "place_oak_fence_glass_pane",
+      "use_item_on": {
+        "client": "connplacer5",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 5
+      }
+    },
+    {
+      "id": "read_oak_fence_glass_pane",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:oak_fence",
+          "execute if block 2 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane",
+          "execute if block 3 -60 2 minecraft:glass_pane[north=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[east=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[south=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[west=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_oak_fence_glass_pane",
+      "leave": "connplacer5"
+    },
+    {
+      "id": "join_glass_pane_air",
+      "join": "connplacer6"
+    },
+    {
+      "id": "setup_glass_pane_air",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "clear connplacer6",
+          "item replace entity connplacer6 weapon.mainhand with minecraft:glass_pane",
+          "tp connplacer6 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer6"
+        ]
+      }
+    },
+    {
+      "id": "sync_glass_pane_air",
+      "sync_position": "connplacer6"
+    },
+    {
+      "id": "place_glass_pane_air",
+      "use_item_on": {
+        "client": "connplacer6",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 6
+      }
+    },
+    {
+      "id": "read_glass_pane_air",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:glass_pane",
+          "execute if block 2 -60 2 minecraft:glass_pane[north=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[east=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[south=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[west=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_glass_pane_air",
+      "leave": "connplacer6"
+    },
+    {
+      "id": "join_glass_pane_stone",
+      "join": "connplacer7"
+    },
+    {
+      "id": "setup_glass_pane_stone",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:stone",
+          "clear connplacer7",
+          "item replace entity connplacer7 weapon.mainhand with minecraft:glass_pane",
+          "tp connplacer7 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer7"
+        ]
+      }
+    },
+    {
+      "id": "sync_glass_pane_stone",
+      "sync_position": "connplacer7"
+    },
+    {
+      "id": "place_glass_pane_stone",
+      "use_item_on": {
+        "client": "connplacer7",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 7
+      }
+    },
+    {
+      "id": "read_glass_pane_stone",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:glass_pane",
+          "execute if block 2 -60 2 minecraft:glass_pane[north=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[east=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[south=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[west=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_glass_pane_stone",
+      "leave": "connplacer7"
+    },
+    {
+      "id": "join_glass_pane_cobblestone_wall",
+      "join": "connplacer8"
+    },
+    {
+      "id": "setup_glass_pane_cobblestone_wall",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:cobblestone_wall",
+          "clear connplacer8",
+          "item replace entity connplacer8 weapon.mainhand with minecraft:glass_pane",
+          "tp connplacer8 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer8"
+        ]
+      }
+    },
+    {
+      "id": "sync_glass_pane_cobblestone_wall",
+      "sync_position": "connplacer8"
+    },
+    {
+      "id": "place_glass_pane_cobblestone_wall",
+      "use_item_on": {
+        "client": "connplacer8",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 8
+      }
+    },
+    {
+      "id": "read_glass_pane_cobblestone_wall",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:glass_pane",
+          "execute if block 2 -60 2 minecraft:glass_pane[north=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[east=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[south=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[west=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_glass_pane_cobblestone_wall",
+      "leave": "connplacer8"
+    },
+    {
+      "id": "join_glass_pane_oak_fence",
+      "join": "connplacer9"
+    },
+    {
+      "id": "setup_glass_pane_oak_fence",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:oak_fence",
+          "clear connplacer9",
+          "item replace entity connplacer9 weapon.mainhand with minecraft:glass_pane",
+          "tp connplacer9 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer9"
+        ]
+      }
+    },
+    {
+      "id": "sync_glass_pane_oak_fence",
+      "sync_position": "connplacer9"
+    },
+    {
+      "id": "place_glass_pane_oak_fence",
+      "use_item_on": {
+        "client": "connplacer9",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 9
+      }
+    },
+    {
+      "id": "read_glass_pane_oak_fence",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:glass_pane",
+          "execute if block 2 -60 2 minecraft:glass_pane[north=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[east=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[south=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[west=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence",
+          "execute if block 3 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_glass_pane_oak_fence",
+      "leave": "connplacer9"
+    },
+    {
+      "id": "join_glass_pane_glass_pane",
+      "join": "connplacer10"
+    },
+    {
+      "id": "setup_glass_pane_glass_pane",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:glass_pane",
+          "clear connplacer10",
+          "item replace entity connplacer10 weapon.mainhand with minecraft:glass_pane",
+          "tp connplacer10 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer10"
+        ]
+      }
+    },
+    {
+      "id": "sync_glass_pane_glass_pane",
+      "sync_position": "connplacer10"
+    },
+    {
+      "id": "place_glass_pane_glass_pane",
+      "use_item_on": {
+        "client": "connplacer10",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 10
+      }
+    },
+    {
+      "id": "read_glass_pane_glass_pane",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:glass_pane",
+          "execute if block 2 -60 2 minecraft:glass_pane[north=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[east=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[south=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[west=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane",
+          "execute if block 3 -60 2 minecraft:glass_pane[north=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[east=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[south=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[west=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_glass_pane_glass_pane",
+      "leave": "connplacer10"
+    },
+    {
+      "id": "join_iron_bars_air",
+      "join": "connplacer11"
+    },
+    {
+      "id": "setup_iron_bars_air",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "clear connplacer11",
+          "item replace entity connplacer11 weapon.mainhand with minecraft:iron_bars",
+          "tp connplacer11 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer11"
+        ]
+      }
+    },
+    {
+      "id": "sync_iron_bars_air",
+      "sync_position": "connplacer11"
+    },
+    {
+      "id": "place_iron_bars_air",
+      "use_item_on": {
+        "client": "connplacer11",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 11
+      }
+    },
+    {
+      "id": "read_iron_bars_air",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:iron_bars",
+          "execute if block 2 -60 2 minecraft:iron_bars[north=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[east=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[south=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[west=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_iron_bars_air",
+      "leave": "connplacer11"
+    },
+    {
+      "id": "join_iron_bars_stone",
+      "join": "connplacer12"
+    },
+    {
+      "id": "setup_iron_bars_stone",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:stone",
+          "clear connplacer12",
+          "item replace entity connplacer12 weapon.mainhand with minecraft:iron_bars",
+          "tp connplacer12 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer12"
+        ]
+      }
+    },
+    {
+      "id": "sync_iron_bars_stone",
+      "sync_position": "connplacer12"
+    },
+    {
+      "id": "place_iron_bars_stone",
+      "use_item_on": {
+        "client": "connplacer12",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 12
+      }
+    },
+    {
+      "id": "read_iron_bars_stone",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:iron_bars",
+          "execute if block 2 -60 2 minecraft:iron_bars[north=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[east=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[south=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[west=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_iron_bars_stone",
+      "leave": "connplacer12"
+    },
+    {
+      "id": "join_iron_bars_cobblestone_wall",
+      "join": "connplacer13"
+    },
+    {
+      "id": "setup_iron_bars_cobblestone_wall",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:cobblestone_wall",
+          "clear connplacer13",
+          "item replace entity connplacer13 weapon.mainhand with minecraft:iron_bars",
+          "tp connplacer13 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer13"
+        ]
+      }
+    },
+    {
+      "id": "sync_iron_bars_cobblestone_wall",
+      "sync_position": "connplacer13"
+    },
+    {
+      "id": "place_iron_bars_cobblestone_wall",
+      "use_item_on": {
+        "client": "connplacer13",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 13
+      }
+    },
+    {
+      "id": "read_iron_bars_cobblestone_wall",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:iron_bars",
+          "execute if block 2 -60 2 minecraft:iron_bars[north=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[east=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[south=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[west=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_iron_bars_cobblestone_wall",
+      "leave": "connplacer13"
+    },
+    {
+      "id": "join_iron_bars_oak_fence",
+      "join": "connplacer14"
+    },
+    {
+      "id": "setup_iron_bars_oak_fence",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:oak_fence",
+          "clear connplacer14",
+          "item replace entity connplacer14 weapon.mainhand with minecraft:iron_bars",
+          "tp connplacer14 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer14"
+        ]
+      }
+    },
+    {
+      "id": "sync_iron_bars_oak_fence",
+      "sync_position": "connplacer14"
+    },
+    {
+      "id": "place_iron_bars_oak_fence",
+      "use_item_on": {
+        "client": "connplacer14",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 14
+      }
+    },
+    {
+      "id": "read_iron_bars_oak_fence",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:iron_bars",
+          "execute if block 2 -60 2 minecraft:iron_bars[north=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[east=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[south=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[west=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence",
+          "execute if block 3 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_iron_bars_oak_fence",
+      "leave": "connplacer14"
+    },
+    {
+      "id": "join_iron_bars_glass_pane",
+      "join": "connplacer15"
+    },
+    {
+      "id": "setup_iron_bars_glass_pane",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:glass_pane",
+          "clear connplacer15",
+          "item replace entity connplacer15 weapon.mainhand with minecraft:iron_bars",
+          "tp connplacer15 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer15"
+        ]
+      }
+    },
+    {
+      "id": "sync_iron_bars_glass_pane",
+      "sync_position": "connplacer15"
+    },
+    {
+      "id": "place_iron_bars_glass_pane",
+      "use_item_on": {
+        "client": "connplacer15",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 15
+      }
+    },
+    {
+      "id": "read_iron_bars_glass_pane",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:iron_bars",
+          "execute if block 2 -60 2 minecraft:iron_bars[north=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[east=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[south=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[west=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane",
+          "execute if block 3 -60 2 minecraft:glass_pane[north=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[east=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[south=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[west=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_iron_bars_glass_pane",
+      "leave": "connplacer15"
+    },
+    {
+      "id": "join_cobblestone_wall_air",
+      "join": "connplacer16"
+    },
+    {
+      "id": "setup_cobblestone_wall_air",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "clear connplacer16",
+          "item replace entity connplacer16 weapon.mainhand with minecraft:cobblestone_wall",
+          "tp connplacer16 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer16"
+        ]
+      }
+    },
+    {
+      "id": "sync_cobblestone_wall_air",
+      "sync_position": "connplacer16"
+    },
+    {
+      "id": "place_cobblestone_wall_air",
+      "use_item_on": {
+        "client": "connplacer16",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 16
+      }
+    },
+    {
+      "id": "read_cobblestone_wall_air",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_cobblestone_wall_air",
+      "leave": "connplacer16"
+    },
+    {
+      "id": "join_cobblestone_wall_stone",
+      "join": "connplacer17"
+    },
+    {
+      "id": "setup_cobblestone_wall_stone",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:stone",
+          "clear connplacer17",
+          "item replace entity connplacer17 weapon.mainhand with minecraft:cobblestone_wall",
+          "tp connplacer17 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer17"
+        ]
+      }
+    },
+    {
+      "id": "sync_cobblestone_wall_stone",
+      "sync_position": "connplacer17"
+    },
+    {
+      "id": "place_cobblestone_wall_stone",
+      "use_item_on": {
+        "client": "connplacer17",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 17
+      }
+    },
+    {
+      "id": "read_cobblestone_wall_stone",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_cobblestone_wall_stone",
+      "leave": "connplacer17"
+    },
+    {
+      "id": "join_cobblestone_wall_cobblestone_wall",
+      "join": "connplacer18"
+    },
+    {
+      "id": "setup_cobblestone_wall_cobblestone_wall",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:cobblestone_wall",
+          "clear connplacer18",
+          "item replace entity connplacer18 weapon.mainhand with minecraft:cobblestone_wall",
+          "tp connplacer18 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer18"
+        ]
+      }
+    },
+    {
+      "id": "sync_cobblestone_wall_cobblestone_wall",
+      "sync_position": "connplacer18"
+    },
+    {
+      "id": "place_cobblestone_wall_cobblestone_wall",
+      "use_item_on": {
+        "client": "connplacer18",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 18
+      }
+    },
+    {
+      "id": "read_cobblestone_wall_cobblestone_wall",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_cobblestone_wall_cobblestone_wall",
+      "leave": "connplacer18"
+    },
+    {
+      "id": "join_cobblestone_wall_oak_fence",
+      "join": "connplacer19"
+    },
+    {
+      "id": "setup_cobblestone_wall_oak_fence",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:oak_fence",
+          "clear connplacer19",
+          "item replace entity connplacer19 weapon.mainhand with minecraft:cobblestone_wall",
+          "tp connplacer19 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer19"
+        ]
+      }
+    },
+    {
+      "id": "sync_cobblestone_wall_oak_fence",
+      "sync_position": "connplacer19"
+    },
+    {
+      "id": "place_cobblestone_wall_oak_fence",
+      "use_item_on": {
+        "client": "connplacer19",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 19
+      }
+    },
+    {
+      "id": "read_cobblestone_wall_oak_fence",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence",
+          "execute if block 3 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_cobblestone_wall_oak_fence",
+      "leave": "connplacer19"
+    },
+    {
+      "id": "join_cobblestone_wall_glass_pane",
+      "join": "connplacer20"
+    },
+    {
+      "id": "setup_cobblestone_wall_glass_pane",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:glass_pane",
+          "clear connplacer20",
+          "item replace entity connplacer20 weapon.mainhand with minecraft:cobblestone_wall",
+          "tp connplacer20 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer20"
+        ]
+      }
+    },
+    {
+      "id": "sync_cobblestone_wall_glass_pane",
+      "sync_position": "connplacer20"
+    },
+    {
+      "id": "place_cobblestone_wall_glass_pane",
+      "use_item_on": {
+        "client": "connplacer20",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 20
+      }
+    },
+    {
+      "id": "read_cobblestone_wall_glass_pane",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane",
+          "execute if block 3 -60 2 minecraft:glass_pane[north=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[east=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[south=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[west=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_cobblestone_wall_glass_pane",
+      "leave": "connplacer20"
+    },
+    {
+      "id": "join_oak_fence_gate_air",
+      "join": "connplacer21"
+    },
+    {
+      "id": "setup_oak_fence_gate_air",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "clear connplacer21",
+          "item replace entity connplacer21 weapon.mainhand with minecraft:oak_fence_gate",
+          "tp connplacer21 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer21"
+        ]
+      }
+    },
+    {
+      "id": "sync_oak_fence_gate_air",
+      "sync_position": "connplacer21"
+    },
+    {
+      "id": "place_oak_fence_gate_air",
+      "use_item_on": {
+        "client": "connplacer21",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 21
+      }
+    },
+    {
+      "id": "read_oak_fence_gate_air",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:oak_fence_gate",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[facing=north]",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[in_wall=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[open=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[powered=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_oak_fence_gate_air",
+      "leave": "connplacer21"
+    },
+    {
+      "id": "join_oak_fence_gate_stone",
+      "join": "connplacer22"
+    },
+    {
+      "id": "setup_oak_fence_gate_stone",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:stone",
+          "clear connplacer22",
+          "item replace entity connplacer22 weapon.mainhand with minecraft:oak_fence_gate",
+          "tp connplacer22 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer22"
+        ]
+      }
+    },
+    {
+      "id": "sync_oak_fence_gate_stone",
+      "sync_position": "connplacer22"
+    },
+    {
+      "id": "place_oak_fence_gate_stone",
+      "use_item_on": {
+        "client": "connplacer22",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 22
+      }
+    },
+    {
+      "id": "read_oak_fence_gate_stone",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:oak_fence_gate",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[facing=north]",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[in_wall=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[open=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[powered=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_oak_fence_gate_stone",
+      "leave": "connplacer22"
+    },
+    {
+      "id": "join_oak_fence_gate_cobblestone_wall",
+      "join": "connplacer23"
+    },
+    {
+      "id": "setup_oak_fence_gate_cobblestone_wall",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:cobblestone_wall",
+          "clear connplacer23",
+          "item replace entity connplacer23 weapon.mainhand with minecraft:oak_fence_gate",
+          "tp connplacer23 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer23"
+        ]
+      }
+    },
+    {
+      "id": "sync_oak_fence_gate_cobblestone_wall",
+      "sync_position": "connplacer23"
+    },
+    {
+      "id": "place_oak_fence_gate_cobblestone_wall",
+      "use_item_on": {
+        "client": "connplacer23",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 23
+      }
+    },
+    {
+      "id": "read_oak_fence_gate_cobblestone_wall",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:oak_fence_gate",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[facing=north]",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[in_wall=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[open=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[powered=true]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 3 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_oak_fence_gate_cobblestone_wall",
+      "leave": "connplacer23"
+    },
+    {
+      "id": "join_oak_fence_gate_oak_fence",
+      "join": "connplacer24"
+    },
+    {
+      "id": "setup_oak_fence_gate_oak_fence",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:oak_fence",
+          "clear connplacer24",
+          "item replace entity connplacer24 weapon.mainhand with minecraft:oak_fence_gate",
+          "tp connplacer24 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer24"
+        ]
+      }
+    },
+    {
+      "id": "sync_oak_fence_gate_oak_fence",
+      "sync_position": "connplacer24"
+    },
+    {
+      "id": "place_oak_fence_gate_oak_fence",
+      "use_item_on": {
+        "client": "connplacer24",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 24
+      }
+    },
+    {
+      "id": "read_oak_fence_gate_oak_fence",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:oak_fence_gate",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[facing=north]",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[in_wall=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[open=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[powered=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence",
+          "execute if block 3 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 3 -60 2 minecraft:oak_fence[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_oak_fence_gate_oak_fence",
+      "leave": "connplacer24"
+    },
+    {
+      "id": "join_oak_fence_gate_glass_pane",
+      "join": "connplacer25"
+    },
+    {
+      "id": "setup_oak_fence_gate_glass_pane",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:glass_pane",
+          "clear connplacer25",
+          "item replace entity connplacer25 weapon.mainhand with minecraft:oak_fence_gate",
+          "tp connplacer25 0.5 -60 0.5 180 30",
+          "gamemode creative connplacer25"
+        ]
+      }
+    },
+    {
+      "id": "sync_oak_fence_gate_glass_pane",
+      "sync_position": "connplacer25"
+    },
+    {
+      "id": "place_oak_fence_gate_glass_pane",
+      "use_item_on": {
+        "client": "connplacer25",
+        "hand": "main",
+        "position": [
+          2,
+          -61,
+          2
+        ],
+        "face": "up",
+        "sequence": 25
+      }
+    },
+    {
+      "id": "read_oak_fence_gate_glass_pane",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:oak_fence_gate",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[facing=north]",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[in_wall=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[open=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence_gate[powered=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane",
+          "execute if block 3 -60 2 minecraft:glass_pane[north=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[east=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[south=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[west=true]",
+          "execute if block 3 -60 2 minecraft:glass_pane[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave_oak_fence_gate_glass_pane",
+      "leave": "connplacer25"
+    },
+    {
+      "id": "join_shulker",
+      "join": "connplacerbox"
+    },
+    {
+      "id": "setup_shulker",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "gamemode creative connplacerbox",
+          "setblock 3 -60 2 minecraft:shulker_box",
+          "setblock 2 -60 2 minecraft:oak_fence",
+          "clear connplacerbox",
+          "tp connplacerbox 0.5 -60 0.5 180 30"
+        ]
+      }
+    },
+    {
+      "id": "sync_shulker",
+      "sync_position": "connplacerbox"
+    },
+    {
+      "id": "open_shulker",
+      "use_item_on": {
+        "client": "connplacerbox",
+        "hand": "main",
+        "position": [
+          3,
+          -60,
+          2
+        ],
+        "face": "up",
+        "sequence": 26
+      }
+    },
+    {
+      "id": "wait_open",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "open_oak_fence",
+      "console": {
+        "lines": [
+          "data get block 3 -60 2",
+          "setblock 2 -60 2 minecraft:air",
+          "setblock 2 -60 2 minecraft:oak_fence",
+          "execute if block 2 -60 2 minecraft:oak_fence",
+          "execute if block 2 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "open_glass_pane",
+      "console": {
+        "lines": [
+          "data get block 3 -60 2",
+          "setblock 2 -60 2 minecraft:air",
+          "setblock 2 -60 2 minecraft:glass_pane",
+          "execute if block 2 -60 2 minecraft:glass_pane",
+          "execute if block 2 -60 2 minecraft:glass_pane[north=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[east=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[south=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[west=true]",
+          "execute if block 2 -60 2 minecraft:glass_pane[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "open_iron_bars",
+      "console": {
+        "lines": [
+          "data get block 3 -60 2",
+          "setblock 2 -60 2 minecraft:air",
+          "setblock 2 -60 2 minecraft:iron_bars",
+          "execute if block 2 -60 2 minecraft:iron_bars",
+          "execute if block 2 -60 2 minecraft:iron_bars[north=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[east=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[south=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[west=true]",
+          "execute if block 2 -60 2 minecraft:iron_bars[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "open_cobblestone_wall",
+      "console": {
+        "lines": [
+          "data get block 3 -60 2",
+          "setblock 2 -60 2 minecraft:air",
+          "setblock 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "e12a_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:cobblestone_wall",
+          "setblock 1 -60 2 minecraft:cobblestone_wall",
+          "setblock 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "e12a_strict_above",
+      "console": {
+        "lines": [
+          "setblock 2 -59 2 minecraft:stone strict",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "e12a_wall_north",
+      "console": {
+        "lines": [
+          "setblock 2 -60 1 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "e12b_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:cobblestone_wall",
+          "setblock 1 -60 2 minecraft:cobblestone_wall",
+          "setblock 2 -60 2 minecraft:cobblestone_wall",
+          "setblock 2 -59 2 minecraft:stone",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "e12b_strict_air_above",
+      "console": {
+        "lines": [
+          "setblock 2 -59 2 minecraft:air strict",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "e12b_stone_north",
+      "console": {
+        "lines": [
+          "setblock 2 -60 1 minecraft:stone",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "e12c_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "setblock 3 -60 2 minecraft:cobblestone_wall",
+          "setblock 1 -60 2 minecraft:cobblestone_wall",
+          "setblock 2 -60 2 minecraft:cobblestone_wall",
+          "setblock 2 -59 2 minecraft:stone",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "e12c_strict_air_above",
+      "console": {
+        "lines": [
+          "setblock 2 -59 2 minecraft:air strict",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "e12c_remove_east",
+      "console": {
+        "lines": [
+          "setblock 3 -60 2 minecraft:air",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[north=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[east=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[south=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=low]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[west=tall]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[up=true]",
+          "execute if block 2 -60 2 minecraft:cobblestone_wall[waterlogged=true]"
+        ]
+      }
+    },
+    {
+      "id": "leave",
+      "leave": "connplacerbox"
+    }
+  ]
+}

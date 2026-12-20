@@ -1,0 +1,256 @@
+{
+  "version": {
+    "name": "26.4",
+    "protocol": 778
+  },
+  "steps": [
+    {
+      "id": "join",
+      "observed": "joined"
+    },
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "The difficulty has been set to Peaceful",
+            "Game rule spawn_mobs is now set to false",
+            "Killed Slime",
+            "No blocks were filled"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set_two_bare_fences",
+      "observed": {
+        "console": {
+          "output": [
+            "Changed the block at 0, -60, 0",
+            "Changed the block at 1, -60, 0"
+          ]
+        }
+      }
+    },
+    {
+      "id": "fill_two_bare_fences",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 1 block(s)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "read_two_fences",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "fill_two_fences_again",
+      "observed": {
+        "console": {
+          "output": [
+            "No blocks were filled"
+          ]
+        }
+      }
+    },
+    {
+      "id": "set_three_bare_fences",
+      "observed": {
+        "console": {
+          "output": [
+            "Changed the block at 0, -60, 4",
+            "Changed the block at 1, -60, 4",
+            "Changed the block at 2, -60, 4"
+          ]
+        }
+      }
+    },
+    {
+      "id": "fill_three_bare_fences",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 1 block(s)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "read_three_fences",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "fill_three_fences_over_air",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 3 block(s)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "read_three_fences_over_air",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "fill_strict_over_air",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "read_strict_over_air",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "fill_strict_over_connected",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 1 block(s)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "read_strict_over_connected",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "fill_strict_again",
+      "observed": {
+        "console": {
+          "output": [
+            "No blocks were filled"
+          ]
+        }
+      }
+    },
+    {
+      "id": "fill_lamps_next_to_power",
+      "observed": {
+        "console": {
+          "output": [
+            "Changed the block at 2, -60, 12",
+            "Successfully filled 2 block(s)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "read_lamps",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "forceload_far_column",
+      "observed": {
+        "console": {
+          "output": [
+            "Marked chunk [625, 0] in minecraft:overworld to be force loaded"
+          ]
+        }
+      }
+    },
+    {
+      "id": "wait_for_far_column",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "probe_load_border",
+      "observed": {
+        "console": {
+          "output": [
+            "That position is not loaded",
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "fill_fence_at_load_border",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 1 block(s)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "read_fence_at_load_border",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "release_far_column",
+      "observed": {
+        "console": {
+          "output": [
+            "Unmarked chunk [625, 0] in minecraft:overworld for force loading"
+          ]
+        }
+      }
+    }
+  ]
+}

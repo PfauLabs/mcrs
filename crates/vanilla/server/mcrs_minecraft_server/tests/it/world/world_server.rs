@@ -176,10 +176,8 @@ pub fn place(
     world
         .resource_mut::<Messages<BlockSetRequest>>()
         .write(BlockSetRequest {
-            dimension,
-            pos,
-            new_state: state,
             flags: BlockUpdateFlags::ALL,
             recursion_left: BlockSetRequest::RECURSION_LIMIT,
+            ..BlockSetRequest::set(dimension, pos, state)
         });
 }

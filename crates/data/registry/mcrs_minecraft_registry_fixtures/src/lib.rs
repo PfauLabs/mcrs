@@ -17,8 +17,8 @@ pub use registries_over::{biome_registry, preset_ids, registries_over, registry_
 pub use registry_lookup::RegistryLookup;
 #[cfg(not(target_family = "wasm"))]
 pub use test_corpus::{
-    SWORD_TABLE, block_state, block_tags, blocks, corpus, corpus_state_of, item_kind,
-    read_json_directory, sword, test_corpus, test_item_table,
+    SWORD_TABLE, block_and_props, block_state, block_state_in, block_tags, blocks, corpus,
+    corpus_state_of, item_kind, read_json_directory, sword, test_corpus, test_item_table,
 };
 #[cfg(not(target_family = "wasm"))]
 pub use test_registries::{

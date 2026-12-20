@@ -1,0 +1,209 @@
+{
+  "target": {
+    "operators": []
+  },
+  "steps": [
+    {
+      "id": "join",
+      "join": "filladaptprobe0"
+    },
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "difficulty peaceful",
+          "gamerule spawn_mobs false",
+          "kill @e[type=!minecraft:player]",
+          "fill -2 -60 -2 20 -55 20 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "set_two_bare_fences",
+      "console": {
+        "lines": [
+          "setblock 0 -60 0 minecraft:oak_fence strict",
+          "setblock 1 -60 0 minecraft:oak_fence strict"
+        ]
+      }
+    },
+    {
+      "id": "fill_two_bare_fences",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 1 -60 0 minecraft:oak_fence"
+        ]
+      }
+    },
+    {
+      "id": "read_two_fences",
+      "console": {
+        "lines": [
+          "execute if block 0 -60 0 minecraft:oak_fence[east=true,west=false,north=false,south=false]",
+          "execute if block 1 -60 0 minecraft:oak_fence[east=false,west=true,north=false,south=false]"
+        ]
+      }
+    },
+    {
+      "id": "fill_two_fences_again",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 1 -60 0 minecraft:oak_fence"
+        ]
+      }
+    },
+    {
+      "id": "set_three_bare_fences",
+      "console": {
+        "lines": [
+          "setblock 0 -60 4 minecraft:oak_fence strict",
+          "setblock 1 -60 4 minecraft:oak_fence strict",
+          "setblock 2 -60 4 minecraft:oak_fence strict"
+        ]
+      }
+    },
+    {
+      "id": "fill_three_bare_fences",
+      "console": {
+        "lines": [
+          "fill 0 -60 4 2 -60 4 minecraft:oak_fence"
+        ]
+      }
+    },
+    {
+      "id": "read_three_fences",
+      "console": {
+        "lines": [
+          "execute if block 0 -60 4 minecraft:oak_fence[east=true,west=false]",
+          "execute if block 1 -60 4 minecraft:oak_fence[east=true,west=true]",
+          "execute if block 2 -60 4 minecraft:oak_fence[east=false,west=true]"
+        ]
+      }
+    },
+    {
+      "id": "fill_three_fences_over_air",
+      "console": {
+        "lines": [
+          "fill 0 -60 6 2 -60 6 minecraft:oak_fence"
+        ]
+      }
+    },
+    {
+      "id": "read_three_fences_over_air",
+      "console": {
+        "lines": [
+          "execute if block 0 -60 6 minecraft:oak_fence[east=true,west=false]",
+          "execute if block 1 -60 6 minecraft:oak_fence[east=true,west=true]",
+          "execute if block 2 -60 6 minecraft:oak_fence[east=false,west=true]"
+        ]
+      }
+    },
+    {
+      "id": "fill_strict_over_air",
+      "console": {
+        "lines": [
+          "fill 0 -60 8 1 -60 8 minecraft:oak_fence strict"
+        ]
+      }
+    },
+    {
+      "id": "read_strict_over_air",
+      "console": {
+        "lines": [
+          "execute if block 0 -60 8 minecraft:oak_fence[east=false]",
+          "execute if block 1 -60 8 minecraft:oak_fence[west=false]"
+        ]
+      }
+    },
+    {
+      "id": "fill_strict_over_connected",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 0 -60 0 minecraft:oak_fence[north=true] strict"
+        ]
+      }
+    },
+    {
+      "id": "read_strict_over_connected",
+      "console": {
+        "lines": [
+          "execute if block 0 -60 0 minecraft:oak_fence[east=false,north=true]",
+          "execute if block 1 -60 0 minecraft:oak_fence[west=true]"
+        ]
+      }
+    },
+    {
+      "id": "fill_strict_again",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 0 -60 0 minecraft:oak_fence[north=true] strict"
+        ]
+      }
+    },
+    {
+      "id": "fill_lamps_next_to_power",
+      "console": {
+        "lines": [
+          "setblock 2 -60 12 minecraft:redstone_block",
+          "fill 0 -60 12 1 -60 12 minecraft:redstone_lamp"
+        ]
+      }
+    },
+    {
+      "id": "read_lamps",
+      "console": {
+        "lines": [
+          "execute if block 0 -60 12 minecraft:redstone_lamp[lit=false]",
+          "execute if block 1 -60 12 minecraft:redstone_lamp[lit=true]"
+        ]
+      }
+    },
+    {
+      "id": "forceload_far_column",
+      "console": {
+        "lines": [
+          "forceload add 10000 0"
+        ]
+      }
+    },
+    {
+      "id": "wait_for_far_column",
+      "wait": {
+        "ms": 3000
+      }
+    },
+    {
+      "id": "probe_load_border",
+      "console": {
+        "lines": [
+          "execute if block 9967 -61 0 minecraft:grass_block",
+          "execute if block 9968 -61 0 minecraft:grass_block"
+        ]
+      }
+    },
+    {
+      "id": "fill_fence_at_load_border",
+      "console": {
+        "lines": [
+          "fill 9968 -61 0 9968 -61 0 minecraft:oak_fence"
+        ]
+      }
+    },
+    {
+      "id": "read_fence_at_load_border",
+      "console": {
+        "lines": [
+          "execute if block 9968 -61 0 minecraft:oak_fence[west=true,east=true,north=true,south=true]"
+        ]
+      }
+    },
+    {
+      "id": "release_far_column",
+      "console": {
+        "lines": [
+          "forceload remove 10000 0"
+        ]
+      }
+    }
+  ]
+}

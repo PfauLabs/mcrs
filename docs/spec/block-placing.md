@@ -37,10 +37,19 @@ not a block item.
   position. Each packet carries the current state of its position.
 - **Open teleport**: a teleport that the client has not accepted.
 - **Placement**: the server changes the block at the target position.
+- **Turn**: the place of a request in the request order. At its turn, the server runs each step of the
+  request, and the request completes with its cascades (PLC-TCK-001).
+- **Handling**: the point where the server reads a request. Only the known defects of section 10.2 use
+  this term.
+- **Request order**: the order in which the server receives the break requests and the placement
+  requests of all players (PLC-TCK-001).
 - **Refusal**: the server does not change a block.
 - **Replaceable block**: a block that a placement can overwrite (PLC-TGT-002).
 - **Operator**: a player in the operator list of the server. Its permission level is 4 by default.
 - **Block predicate**: as `predicates.md`, section 5.1, defines it (REG-FLD-614).
+- **Break request**: a request that breaks a block (`block-breaking.md`).
+- **Cascade**: the shape updates and the neighbour updates that a block write causes, and the block
+  writes that they cause in turn (`block-simulation.md`, SIM-SHP-001 and SIM-NBR-001).
 
 ### 0.2 Provenance
 
@@ -96,6 +105,8 @@ Experiment E49.
 3. one acknowledgement. The state of step 2 repeats a packet of step 1 when the changed block is at a position of
 the refresh. Only the content of the packets is required. A parity test must not count this repeated
 packet (kind: unspecified).
+
+PLC-TCK-005 states when the server sends these packets.
 
 **PLC-PLA-002** (`black_box_confirmed`, wire). The server sends `block_update` when one block changes in
 a section. It sends `section_blocks_update` when more than one block in a section changes together.
@@ -324,6 +335,12 @@ Experiment E44.
 **PLC-SUP-001** (`black_box_confirmed`, semantic). Some blocks need support from a neighbour. The rule of each block is block data, and section 11 (U2) states what remains
 unknown. `block-support.md` states the support test of some blocks (SUP-RUN-002).
 
+The support test reads the placed state at the target position, not the block that the placement
+replaces. A later shape update reads the same predicate with the placed block at the target position
+(`block-support.md`, SUP-RUN-002). Thus a block that passes the test does not break at the next shape
+update. The reference reads the old block at the target position. No vanilla block that a player can
+place has a support test that reads its own position, so the two readings give the same result.
+
 **PLC-ENT-001** (`source_suggested`, semantic). A placement is refused when the collision shape of the
 placed state overlaps the bounding box of a blocker. Contact alone is not an overlap. A spectator is never
 a blocker. These entities are blockers:
@@ -377,7 +394,142 @@ order. The first check that refuses the request sets the result.
 
 PLC-HGT-004 is not a check. Its message comes after all the steps. Steps 2 and 3 send the same packets, so a client cannot see
 their order. The same is true of the two checks in step 6, except for the message of DEV-1, and of steps
-8 to 14. Experiment E45.
+8 to 15. Experiment E45. PLC-ORD-002 states when each step runs.
+
+**PLC-ORD-002** (`source_suggested_black_box_confirmed`, semantic, confidence high). Each step of
+PLC-ORD-001 runs at the turn of the request (PLC-TCK-001), in the order of PLC-ORD-001. Each step that
+reads a block reads the world after each earlier request of the tick and its cascades. This is also true
+of these steps:
+
+- step 7, the use of the clicked block;
+- the test of PLC-INV-003 in step 8;
+- step 10, which selects the target position, and each step after it.
+
+Thus the test of PLC-INV-003 refuses a request before step 9 and step 11. Its refusal does not start the
+use of a held item with the `minecraft:consumable` component, and a refusal of step 9 or step 11 starts
+it (PLC-INV-009).
+
+Section 10.2 states the known defects of mcrs against this rule: the clicked block of step 7 (DEV-9),
+the order of the steps (DEV-10) and the clicked block of the test of PLC-INV-003 (DEV-13).
+
+### 4.7 Positions that are not loaded
+
+**PLC-LOD-001** (`design`, deviation, confidence high). A placement reads these positions:
+
+- the clicked position and the target position;
+- each neighbour that the state of the placed block reads, for example the sides of a fence
+  (`block-connections.md`, CON-RUN-006);
+- each neighbour that the support test of the placed block reads (PLC-SUP-001).
+
+When one of these positions is in a section that is not *loaded* (`block-simulation.md`,
+SIM-SET-003), the server refuses the request. The block does not change. The placer gets one
+acknowledgement. The placer also gets a `block_update` for each position of the refresh that is
+loaded. The server tests each position when a step reads it, at the turn of the request
+(PLC-ORD-002).
+
+The set of positions does not depend on the result of a read. For example, a gate reads both sides
+across its axis, also when the first side holds a wall. A position outside the vertical extent of the
+dimension is not in this case: it reads as `minecraft:void_air`.
+
+The server never reads a position that is not loaded as air. Such a read can give a state that
+disagrees with the real neighbour. No shape update corrects that state when the section loads later.
+Section 10 (DEV-5) states the difference of the reference.
+
+### 4.8 Several requests in one tick
+
+**PLC-TCK-001** (`source_suggested_black_box_confirmed`, semantic, confidence high). The request order
+is the order of arrival at the server. This is true across players, and across break requests and
+placement requests. A break request does not go before a placement request that arrived earlier. The
+requests of one player keep the order of the packets on its connection.
+
+The server processes each request whole at its turn, and the turns come in the request order. A break
+request has a turn in the same order (`block-breaking.md`, BRK-TCK-001). At the turn of a placement
+request, each step of PLC-ORD-001 runs (PLC-ORD-002). When no step refuses the request, the placement
+occurs. The placement then completes with its cascades before the next turn starts. The turns of a tick
+come before the scheduled block ticks of that tick (`block-simulation.md`, SIM-TICK-001, SIM-TICK-002).
+
+At the turn, each step reads the world after each earlier request of the tick and its cascades. Each
+step reads the placer and its held item after each earlier packet of the placer (PLC-INV-002) and each
+earlier request of the tick (PLC-TCK-007). A refusal ends the request, and no block changes.
+
+For example, two players click the top face of one `oak_slab[type=bottom]` at P with `oak_slab`, in
+one tick. The first turn makes `oak_slab[type=double]` at P. At the second turn, the double slab at P
+is not replaceable (PLC-TGT-003). Thus the target position is P + up, and `oak_slab[type=bottom]` goes
+there. Experiment E61.
+
+In a second example, dirt is at P and `short_grass` is at P + up. One player breaks the dirt and then
+places stone on the top face of the short grass, in one tick. The cascade of the break removes the short
+grass. At the turn of the placement, P + up holds air, so the stone goes to P + up.
+
+Observed (`block-connections.md`, E13). `snow[layers=8]` stands on stone. One player breaks the stone
+and then places a torch on the top face of the snow, with no tick between the requests. The cascade of
+the break removes the snow. The reference refuses the torch. The positions of the stone, of the snow
+and above the snow hold air, and no item drops. At the turn, the clicked position holds air, so it is
+the target position, and the torch has no support below it. In the same experiment, one player places
+a torch on the top face of stone and then breaks the stone. The torch breaks and drops one item.
+
+Section 10.2 states the known defects of mcrs against this rule: the break requests have no turn in the
+request order (DEV-12), and some steps of a placement run before the turn (DEV-9, DEV-10, DEV-11 and
+DEV-13).
+
+**PLC-TCK-002** (`black_box_confirmed`, semantic, confidence high). After the tick, a placed block of
+`block-connections.md` has the connections that its rules give from the neighbours after the tick. This
+is also true when a cascade of an earlier request changes a neighbour. Each neighbour of the placed
+block also has the connections that its rules give after the tick.
+
+Observed (`block-connections.md`, E13). Stone is at P + E. The game is frozen, so game time does not
+advance, and no block tick, fluid tick or random tick runs between the requests (SIM-TICK-002,
+SIM-TICK-004). The experiment does not record the server tick of each request. The result does not
+need one server tick, because the reference completes each request with its cascades before the next
+request (PLC-TCK-001). The subject is `oak_fence` at P:
+
+- One player breaks the stone and then places the fence. The fence gets `east=false`. An `oak_fence`
+  at P + W gets `east=true`.
+- The player places the fence and then breaks the stone. The states are the same.
+- One player breaks the stone, and another player places the fence. In the reverse order, the states
+  are the same.
+- A torch stands on the stone, and the fence is placed next to the torch. The torch breaks and drops one
+  item. The fence gets `east=false`.
+- `snow[layers=8]` stands on the stone, and the fence is placed next to the snow. The snow breaks, and
+  the fence gets `east=false`. With the snow in place, its face gives a connection (CON-FENCE-001).
+
+The rule rests on the fence. For the other subjects of `block-connections.md`, it is `derived` from
+CON-RUN-002 and CON-RUN-003.
+
+**PLC-TCK-004** (`source_suggested`, client agreement, confidence medium). Step 14 tests the box of the
+placer after each movement of the placer that arrives before the request. A movement that arrives after
+the request does not move this box. The vanilla client sends `use_item_on` before the movement of the
+same client tick, and it predicts the placement with the position before that movement. A different box
+can make the client show a block that the server refuses, or the reverse. For each other blocker, the
+test reads its box at the turn. That box is the box at the end of the previous tick or the box after the
+movements of this tick. This choice is unspecified. Experiment E60.
+
+**PLC-TCK-005** (`design`, semantic, confidence high). The server sends the response to a placement
+request in the tick in which it handles the request, after the turn of the request. The placer gets the
+packets of PLC-PLA-001 in their order: a refresh, the new state of each changed block, and one
+acknowledgement. A refusal gives the packets of the rule of section 4 that refuses the request. An
+observer gets the `sound` and the `swing_animation` of PLC-PLA-003 only when the placement changes the
+block.
+
+The refresh carries the state after the turn of the request and its cascades, or a later state of the
+same tick. The choice between these states is unspecified. For each position, a packet of a tick never
+carries a state that is older than the state in an earlier packet of the tick. Thus, after the
+acknowledgement, the client of the placer holds the state of the server at each position of the
+refresh.
+
+**PLC-TCK-007** (`source_suggested`, semantic, confidence medium). The held item changes at the turn of
+the request, with the result of the turn:
+
+- Outside creative mode, a placement takes one item from the held stack (PLC-INV-006). A refusal takes
+  no item.
+- The other results of the use of the item also occur at the turn. For example, a placement starts the
+  cooldown of the `minecraft:use_cooldown` component. A refusal can start the use of a consumable item
+  (PLC-INV-009).
+
+A later request and each later packet of the tick read the held stack after this turn. Thus a refused
+request keeps its item for a later request, and two requests never use one item. When a placement starts
+a cooldown, a later request of the tick with the item gets the cooldown refusal of step 8. Section 10.2
+(DEV-11) states the known defect of mcrs against this rule. Experiment E62.
 
 ## 5. The use of the clicked block
 
@@ -517,7 +669,7 @@ packet. It is not a block item, and this document does not state it.
 
 This section gives only the tested families. Section 11 (U3) states what remains unknown. The direction
 words are the direction in which the placer looks. The rules and the rows that an experiment shows are
-`black_box_confirmed`, kind semantic. The other rows of PLC-STA-004, and the pane and the redstone wire of
+`black_box_confirmed`, kind semantic. The other rows of PLC-STA-004, and the redstone wire of
 PLC-STA-006, are `unresolved`. Section 11 (U3) holds them.
 
 **PLC-STA-001**. Direction from the yaw of the placer.
@@ -563,9 +715,13 @@ with no such property removes the water. A double slab has `waterlogged=false`, 
 slab that holds water.
 
 **PLC-STA-006**. A connected block takes its connections in the placement, and the neighbour updates in
-the same tick. `block-connections.md` states which neighbours give a connection. A fence, a pane and redstone wire are the tested cases. The placer and the observer get
-both changes in one `section_blocks_update`. Stairs take their shape from a neighbour, and the neighbour
-stays.
+the same tick. `block-connections.md` states which neighbours give a connection. Its rule CON-RUN-006
+holds the tested cases: a fence, a pane, bars, a wall and a gate. The placer and the observer get
+both changes in one `section_blocks_update`. A fence is the tested case for this packet. Stairs take
+their shape from a neighbour, and the neighbour stays.
+
+The connection rules never refuse a placement (CON-RUN-006). A block that `block-connections.md` does
+not state gets no property from it. Its placed state comes only from the other rules of this section.
 
 **PLC-STA-007**. A door or a trapdoor next to a powered block has `powered=true` and `open=true`.
 
@@ -626,6 +782,8 @@ checks the sequence, so BRK-SEQ-005 breaks the block. Experiment E46.
 
 ## 10. Intentional deviations
 
+### 10.1 Deviations
+
 **DEV-1.**
 
 - **Rule**: PLC-BRD-001, PLC-TEL-001.
@@ -669,6 +827,182 @@ checks the sequence, so BRK-SEQ-005 breaks the block. Experiment E46.
 - **Bug reference**: none.
 - **Test**: a differential test gives a new stack before each request of PLC-INV-003.
 
+**DEV-5.**
+
+- **Rule**: PLC-LOD-001.
+- **Reference**: a read at a position that is not loaded loads or generates its column, and the
+  server waits for the result (`block-simulation.md`, SIM-SET-003). Then the placement uses the real
+  neighbours. This is true for the clicked position too.
+- **Reason**: the tick never waits. A read of such a position as air gives a result that depends on
+  the time of the load. A refusal keeps the world correct, and the refresh gives the true state back.
+- **Visible to the client**: no, in normal play. Player tickets keep each column at a distance of 2 or
+  less from the column of the player loaded (SIM-TICK-005). A position in reach and each of its
+  neighbours are in these columns. A client that sends another request sees a refused placement.
+- **Bug reference**: none.
+- **Test**: a differential test sends no request whose positions are not loaded.
+
+### 10.2 Known defects
+
+The entries of this part are not deviations. Each entry states a known defect of mcrs. The rule states
+the behaviour that mcrs must have, and the reference has this behaviour. A later change removes each
+defect: each request runs to completion, with its block writes and its cascades, before the next request
+starts. Each entry has the parts of a deviation entry, with these changes:
+
+- **Defect** states what mcrs does. It replaces **Reason**.
+- **Cases** states the inputs that show the defect.
+- **Removal** states the condition that removes the defect.
+
+**DEV-9.**
+
+- **Rule**: PLC-ORD-002.
+- **Reference**: step 7 of PLC-ORD-001 reads the clicked block at the turn, after each earlier request of
+  the tick and its cascades.
+- **Defect**: step 7 runs at the handling. It reads the clicked block before the turns of the tick.
+- **Cases**: each case occurs in one tick, with no sneak.
+  - One player places a chest at P and then clicks a face of P with a block item. The reference opens
+    the chest, and no block is placed. In mcrs, P holds air at the handling, so no block acts. At the
+    turn, the chest at P is not replaceable, so the block goes to the adjacent position.
+  - A lever is at P. One player breaks the lever and then clicks P with a block item. The reference
+    reads air at P, so the block goes to P. In mcrs, the lever acts at the handling, and no block is
+    placed.
+
+  With sneak and an item in a hand, the clicked block never acts (PLC-INT-002), so the result is the
+  same.
+- **Visible to the client**: yes, rarely. Each case needs an earlier request of the same tick, or its
+  cascade, that changes the clicked block of a later request. The clicked block must act in one of the
+  two states and not in the other.
+- **Bug reference**: none.
+- **Test**: a differential test sends no placement request whose clicked block an earlier request of the
+  same tick changes, unless the placer sneaks with an item in a hand.
+- **Removal**: step 7 runs at the turn of the request, as PLC-ORD-002 states.
+
+**DEV-10.**
+
+- **Rule**: PLC-ORD-002.
+- **Reference**: the steps run in the order of PLC-ORD-001. The test of PLC-INV-003 refuses a request
+  before step 9 and step 11. Its refusal does not start the use of a consumable item (PLC-INV-009). A
+  refusal of step 9 or step 11 starts it.
+- **Defect**: the steps that run at the handling and the steps that run at the turn do not keep the
+  order of PLC-ORD-001. For example, step 9 can refuse a request before the test of PLC-INV-003, and
+  step 11 refuses a request before step 10.
+- **Cases**: the held item has the `minecraft:consumable` component and a `minecraft:can_place_on`
+  component that fails in adventure mode. Its block is a block that the enabled features do not enable.
+  The reference refuses the request at the test of PLC-INV-003, with no use of the item. mcrs can refuse
+  it at step 9, and then the use of the item can start. No vanilla item has these components together.
+- **Visible to the client**: yes, only for an item that a command or a data pack makes.
+- **Bug reference**: none.
+- **Test**: a differential test gives no such item.
+- **Removal**: each step runs at the turn of the request, in the order of PLC-ORD-001, as PLC-ORD-002
+  states.
+
+**DEV-11.**
+
+- **Rule**: PLC-TCK-007.
+- **Reference**: the held item changes at the turn of the request, with the result of the turn. A
+  placement uses its item before a later packet of the tick reads the stack, and a refused placement
+  keeps its item for a later packet.
+- **Defect**: outside creative mode, mcrs takes one item from the held stack at the handling, when the
+  steps at the handling do not refuse the request. A later request and each other packet of the tick
+  read the stack without this item. When the turn places the block, the placement uses this item. When
+  the turn refuses the request, the item goes back:
+  - to the slot of the hand, when that slot holds the empty stack or an alike stack with room
+    (INV-INS-001);
+  - else into the player inventory by the insert rule (INV-INS-001). An item that finds no room becomes
+    an item entity at the placer (IEN-SPN-001).
+
+  The slot packets of INV-SYN-003 then give the slot after the tick to the client. The other results of
+  the use of the item occur after the turn, for example the cooldown of the `minecraft:use_cooldown`
+  component. The use of a consumable item (PLC-INV-009) starts after the turn, and it can end one tick
+  later than in the reference.
+- **Cases**: each case occurs in one tick.
+  - The held stack holds N items, and the placer sends more than N placement requests. The turn refuses
+    one of the first N requests. The reference places a block for request N + 1, with the item that the
+    refused request kept. mcrs refuses request N + 1 as an empty hand (PLC-REF-001).
+  - The turn refuses a placement, and a later packet reads the held stack, for example a drop of an item
+    or a click in a menu. That packet reads one item less than in the reference.
+  - The held block item has the `minecraft:use_cooldown` component. The reference starts the cooldown at
+    the first placement, so a later request with the item gets the cooldown refusal of step 8. In mcrs,
+    the cooldown starts after the turn, so the later request can place a block.
+- **Visible to the client**: yes, rarely. Each case needs a refusal at the turn, or a block item with a
+  cooldown, and a later packet of the same tick that reads the held stack.
+- **Bug reference**: none.
+- **Test**: in one tick, a differential test sends no more placement requests than the held stack
+  holds. After a placement request, it sends no other packet that reads the held stack in the same tick.
+  It gives no `minecraft:use_cooldown` component to a block item.
+- **Removal**: the held item changes at the turn of the request, with the result of the turn, as
+  PLC-TCK-007 states.
+
+**DEV-12.**
+
+- **Rule**: PLC-TCK-001, and `block-breaking.md`, BRK-TCK-001.
+- **Reference**: each break request has a turn in the request order, between the turns of the
+  placement requests. At that turn, the break reads the world after each earlier request of the tick
+  and its cascades.
+- **Defect**: the break requests of a tick have no place in the request order. The server handles all
+  break requests of the tick before the placement requests. The steps of a break that read the block
+  run at the handling of the break request, not at a turn. These steps read the world before the turns
+  of the tick. They read the block writes of the earlier break requests of the tick, but not the
+  cascades of these writes. Each break and its cascades complete before the first turn of a placement
+  request. The placement requests keep their order and their turns.
+- **Cases**: each case occurs in one tick. The requests can come from one player or from two players.
+  - `short_grass` is at P. One player places stone on a face of the short grass, and then breaks P. The
+    reference places the stone at P and then breaks it, so P holds air. In mcrs, the break removes the
+    short grass first. At the turn, P holds air and is the target position, so P holds stone. An
+    observer gets the `level_event` of the short grass, not of the stone.
+  - One player places a torch on the top face of stone, and then breaks the stone. In the reference,
+    the cascade of the break removes the torch, and the torch drops one item (`block-connections.md`,
+    E13). In mcrs, the stone breaks first. At the turn, the torch has no support, so the turn refuses
+    the placement (PLC-REF-001). No torch drops.
+  - `oak_slab[type=bottom]` is at P. One player places `oak_slab` on the top face of P, and then breaks
+    P. The reference makes `oak_slab[type=double]` and breaks it, so P holds air. In mcrs, the bottom
+    slab breaks first. At the turn, P holds air and is the target position, so P holds
+    `oak_slab[type=bottom]`. In survival mode, the drops also differ.
+  - A torch is on stone at P. One player breaks P, and then breaks the torch. The cascade of the first
+    break removes the torch, so the reference reads air at the second break. In mcrs, the second break
+    reads the torch. An observer gets a second `level_event`, with the state of the torch. In survival
+    mode, the drops can also differ.
+
+  A break request that comes before a placement request in the request order gives the result of the
+  reference. The second example of PLC-TCK-001 is such a case.
+- **Visible to the client**: yes, rarely. Each case needs a break request after a placement request
+  in one tick, or two break requests in one tick where the cascade of the first changes the second.
+- **Bug reference**: none.
+- **Test**: in one tick, a differential test sends no break request after a placement request. It
+  sends no break request at a position that the cascade of an earlier break of the tick changes.
+- **Removal**: each break request runs whole at its turn in the request order, as PLC-TCK-001 and
+  BRK-TCK-001 state.
+
+**DEV-13.**
+
+- **Rule**: PLC-ORD-002.
+- **Reference**: the test of PLC-INV-003 reads the clicked block at the turn, after each earlier request
+  of the tick and its cascades.
+- **Defect**: the test runs at the handling. It reads the clicked block before the turns of the tick. It
+  reads the block writes of all break requests of the tick (DEV-12), also of a break request that comes
+  after the placement request. It does not read the cascades of these writes, and it does not read the
+  placements of the tick.
+- **Cases**: each case is in adventure mode, with a held item that has the `minecraft:can_place_on`
+  component.
+  - An earlier placement of the tick changes the clicked block. For example, another player places
+    stone at P, and the placer then clicks P with an item that the component allows on stone. The
+    reference allows the request. mcrs tests the block at P before the turn of the stone, and refuses
+    the request when the component does not allow that block. The reverse case also occurs: mcrs
+    allows a request that the reference refuses.
+  - A break request that comes later in the same tick changes the clicked block to air. The reference
+    tests the old block, and mcrs tests air.
+  - The cascade of an earlier request changes the clicked block. For example, a break of dirt removes
+    the short grass above it. The reference tests air at the position of the short grass, and mcrs
+    tests the short grass.
+
+  A refusal of the test gives a refresh and one acknowledgement, and the held item does not change.
+  When the test allows the request, the turn can place the block.
+- **Visible to the client**: yes, rarely. A player in adventure mode cannot break a block. Thus another
+  player, or an earlier placement of the placer, must change the clicked block in the same tick.
+- **Bug reference**: none.
+- **Test**: in adventure mode, a differential test sends no request with the `minecraft:can_place_on`
+  component whose clicked block another request of the same tick, or its cascade, changes.
+- **Removal**: the test of PLC-INV-003 runs at the turn of the request, as PLC-ORD-002 states.
+
 ## 11. Unresolved
 
 Each item names the experiment that decides it.
@@ -689,12 +1023,15 @@ Each item names the experiment that decides it.
   tests only the slots 36 and 45, and a stack with no components.
 - **U9**: the box of a player that sneaks, swims or has another pose. All experiments used a player that
   stands. Experiment E47.
-- **U11**: a request at a position in reach in a chunk that is not loaded.
 - **U14**: a held item has `can_place_on` with a tag, and a later reload removes that tag. The
   reference suggests that the block predicate keeps the members of the tag from before the reload.
   The behaviour that mcrs must have is not decided. Experiment E58.
 - **U12**: a `moving_piston` at the clicked position changes to air in the one tested case. This looks
   like an accident, and this document does not state it.
+- **U15**: a command that sets a block in the same tick as a placement request. PLC-TCK-001 states only
+  the turns of break requests and placement requests. The reference runs a chat command between two
+  ticks, as a task outside the queue of the requests (`block-simulation.md`, SIM-TICK-001). Experiment
+  E59.
 - **U13**: an experiment places a block on an armor stand, a minecart, a boat, an end crystal and a falling
   block. The reference refuses these placements (PLC-ENT-001). Experiment E57.
 
@@ -730,3 +1067,7 @@ A mob that `kill` removes stays a blocker for about one second. Use a new positi
 | E56 | Hold glow berries. Send a request on stone with no space above. In adventure mode, send a request on stone with glow berries that have no `can_place_on`. | PLC-INV-009 |
 | E57 | Put each entity at the centre of the target position, and send a request. Read the entity position with `data get entity` before the request. | U13, PLC-ENT-001 |
 | E58 | Load a data pack with the block tag `test:base` that holds stone. Give a stack with `can_place_on` for `#test:base`. Remove the tag, and run `reload`. In adventure mode, send a request on stone. | U14 |
+| E60 | Freeze the game. Put the placer so that its box overlaps the target position. Send `use_item_on` with dirt, and then a movement that moves the box out of the target position, with no tick between them. Read the block. Do it again with the movement first. | PLC-TCK-004 |
+| E61 | Freeze the game. Two players click the top face of one `oak_slab[type=bottom]` with `oak_slab`, with no tick between the requests. Read the block at the slab and above it. Then set stone at P. One player places dirt on the top face of the stone, and then dirt on the top face of P + up, with no tick between the requests. Read the blocks at P + up and P + 2up. | PLC-TCK-001 |
+| E62 | Freeze the game. In survival mode, hold a stack of one dirt. Put a pig on the top face of stone at P. Send a request on the top face of P, and then a request on the top face of stone at Q, with no tick between them. Read the blocks at P + up and Q + up, and the held slot. Then give two dirt with the component `minecraft:use_cooldown` and `seconds: 1`. Send two requests on stone at two positions, with no tick between them. Read the blocks. | PLC-TCK-007 |
+| E59 | Freeze the game. Send a chat command `setblock` that removes stone at P + E. Without a tick between them, place `oak_fence` at P. Read the fence. Do it again with the placement first. | U15 |

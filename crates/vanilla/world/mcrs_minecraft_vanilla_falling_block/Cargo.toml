@@ -35,7 +35,7 @@ mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_replication.workspace = true
-mcrs_minecraft_vanilla_block_place.workspace = true
+mcrs_minecraft_block_support.workspace = true
 mcrs_minecraft_vanilla_item_launch.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true

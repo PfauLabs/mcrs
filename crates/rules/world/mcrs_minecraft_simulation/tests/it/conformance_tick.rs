@@ -1,4 +1,5 @@
 use crate::probe::*;
+use mcrs_minecraft_block_behaviour::WriteKind;
 use mcrs_minecraft_random_tick::{BlockUpdateFlags, GameTick};
 use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_simulation::{
@@ -709,6 +710,8 @@ fn read(pos: BlockPos, result: Result<BlockStateId, Unavailable>) -> Entry {
 fn expected_bodies(pos: BlockPos) -> [MessageBody<ProbeKinds>; 3] {
     [
         MessageBody::Set {
+            id: None,
+            kind: WriteKind::Set,
             pos,
             state: A_OTHER,
             flags: BlockUpdateFlags::from_bits_retain(3),

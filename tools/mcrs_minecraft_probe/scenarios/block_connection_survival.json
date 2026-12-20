@@ -1,0 +1,1066 @@
+{
+  "target": {
+    "operators": []
+  },
+  "steps": [
+    {
+      "id": "join_watcher",
+      "join": "connsurvwatch"
+    },
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "difficulty peaceful",
+          "gamerule spawn_mobs false",
+          "kill @e[type=!minecraft:player]",
+          "gamemode spectator connsurvwatch",
+          "tp connsurvwatch 2.5 -50 8.5",
+          "tick freeze"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_oak_fence_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 2 -59 2 minecraft:oak_fence",
+          "setblock 3 -60 2 minecraft:sand",
+          "setblock 3 -59 2 minecraft:cactus"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_oak_fence_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "cactus_after_oak_fence_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_oak_fence_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "cactus_after_oak_fence_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if entity @e[type=minecraft:item,x=3.5,y=-59,z=2.5,distance=..1.5,nbt={Item:{id:\"minecraft:cactus\",count:1}}]",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_oak_fence_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "cactus_after_oak_fence_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_oak_fence_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -60 2 minecraft:sand",
+          "setblock 3 -59 2 minecraft:cactus",
+          "setblock 2 -59 2 minecraft:oak_fence"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_oak_fence_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "cactus_before_oak_fence_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_oak_fence_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "cactus_before_oak_fence_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if entity @e[type=minecraft:item,x=3.5,y=-59,z=2.5,distance=..1.5,nbt={Item:{id:\"minecraft:cactus\",count:1}}]",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_oak_fence_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "cactus_before_oak_fence_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_nether_brick_fence_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 2 -59 2 minecraft:nether_brick_fence",
+          "setblock 3 -60 2 minecraft:sand",
+          "setblock 3 -59 2 minecraft:cactus"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_nether_brick_fence_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "cactus_after_nether_brick_fence_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:nether_brick_fence",
+          "execute if block 2 -59 2 minecraft:nether_brick_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_nether_brick_fence_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "cactus_after_nether_brick_fence_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if entity @e[type=minecraft:item,x=3.5,y=-59,z=2.5,distance=..1.5,nbt={Item:{id:\"minecraft:cactus\",count:1}}]",
+          "execute if block 2 -59 2 minecraft:nether_brick_fence",
+          "execute if block 2 -59 2 minecraft:nether_brick_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_nether_brick_fence_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "cactus_after_nether_brick_fence_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:nether_brick_fence",
+          "execute if block 2 -59 2 minecraft:nether_brick_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_nether_brick_fence_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -60 2 minecraft:sand",
+          "setblock 3 -59 2 minecraft:cactus",
+          "setblock 2 -59 2 minecraft:nether_brick_fence"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_nether_brick_fence_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "cactus_before_nether_brick_fence_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:nether_brick_fence",
+          "execute if block 2 -59 2 minecraft:nether_brick_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_nether_brick_fence_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "cactus_before_nether_brick_fence_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if entity @e[type=minecraft:item,x=3.5,y=-59,z=2.5,distance=..1.5,nbt={Item:{id:\"minecraft:cactus\",count:1}}]",
+          "execute if block 2 -59 2 minecraft:nether_brick_fence",
+          "execute if block 2 -59 2 minecraft:nether_brick_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_nether_brick_fence_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "cactus_before_nether_brick_fence_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:nether_brick_fence",
+          "execute if block 2 -59 2 minecraft:nether_brick_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_glass_pane_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 2 -59 2 minecraft:glass_pane",
+          "setblock 3 -60 2 minecraft:sand",
+          "setblock 3 -59 2 minecraft:cactus"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_glass_pane_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "cactus_after_glass_pane_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:glass_pane",
+          "execute if block 2 -59 2 minecraft:glass_pane[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_glass_pane_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "cactus_after_glass_pane_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if entity @e[type=minecraft:item,x=3.5,y=-59,z=2.5,distance=..1.5,nbt={Item:{id:\"minecraft:cactus\",count:1}}]",
+          "execute if block 2 -59 2 minecraft:glass_pane",
+          "execute if block 2 -59 2 minecraft:glass_pane[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_glass_pane_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "cactus_after_glass_pane_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:glass_pane",
+          "execute if block 2 -59 2 minecraft:glass_pane[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_glass_pane_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -60 2 minecraft:sand",
+          "setblock 3 -59 2 minecraft:cactus",
+          "setblock 2 -59 2 minecraft:glass_pane"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_glass_pane_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "cactus_before_glass_pane_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:glass_pane",
+          "execute if block 2 -59 2 minecraft:glass_pane[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_glass_pane_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "cactus_before_glass_pane_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if entity @e[type=minecraft:item,x=3.5,y=-59,z=2.5,distance=..1.5,nbt={Item:{id:\"minecraft:cactus\",count:1}}]",
+          "execute if block 2 -59 2 minecraft:glass_pane",
+          "execute if block 2 -59 2 minecraft:glass_pane[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_glass_pane_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "cactus_before_glass_pane_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:glass_pane",
+          "execute if block 2 -59 2 minecraft:glass_pane[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_iron_bars_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 2 -59 2 minecraft:iron_bars",
+          "setblock 3 -60 2 minecraft:sand",
+          "setblock 3 -59 2 minecraft:cactus"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_iron_bars_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "cactus_after_iron_bars_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:iron_bars",
+          "execute if block 2 -59 2 minecraft:iron_bars[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_iron_bars_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "cactus_after_iron_bars_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if entity @e[type=minecraft:item,x=3.5,y=-59,z=2.5,distance=..1.5,nbt={Item:{id:\"minecraft:cactus\",count:1}}]",
+          "execute if block 2 -59 2 minecraft:iron_bars",
+          "execute if block 2 -59 2 minecraft:iron_bars[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_iron_bars_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "cactus_after_iron_bars_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:iron_bars",
+          "execute if block 2 -59 2 minecraft:iron_bars[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_iron_bars_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -60 2 minecraft:sand",
+          "setblock 3 -59 2 minecraft:cactus",
+          "setblock 2 -59 2 minecraft:iron_bars"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_iron_bars_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "cactus_before_iron_bars_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:iron_bars",
+          "execute if block 2 -59 2 minecraft:iron_bars[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_iron_bars_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "cactus_before_iron_bars_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if entity @e[type=minecraft:item,x=3.5,y=-59,z=2.5,distance=..1.5,nbt={Item:{id:\"minecraft:cactus\",count:1}}]",
+          "execute if block 2 -59 2 minecraft:iron_bars",
+          "execute if block 2 -59 2 minecraft:iron_bars[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_iron_bars_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "cactus_before_iron_bars_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:iron_bars",
+          "execute if block 2 -59 2 minecraft:iron_bars[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_cobblestone_wall_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 2 -59 2 minecraft:cobblestone_wall",
+          "setblock 3 -60 2 minecraft:sand",
+          "setblock 3 -59 2 minecraft:cactus"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_cobblestone_wall_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "cactus_after_cobblestone_wall_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall[east=none]",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall[up=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_cobblestone_wall_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "cactus_after_cobblestone_wall_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if entity @e[type=minecraft:item,x=3.5,y=-59,z=2.5,distance=..1.5,nbt={Item:{id:\"minecraft:cactus\",count:1}}]",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall[east=none]",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall[up=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_cobblestone_wall_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "cactus_after_cobblestone_wall_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall[east=none]",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall[up=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_cobblestone_wall_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -60 2 minecraft:sand",
+          "setblock 3 -59 2 minecraft:cactus",
+          "setblock 2 -59 2 minecraft:cobblestone_wall"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_cobblestone_wall_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "cactus_before_cobblestone_wall_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall[east=none]",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall[up=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_cobblestone_wall_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "cactus_before_cobblestone_wall_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if entity @e[type=minecraft:item,x=3.5,y=-59,z=2.5,distance=..1.5,nbt={Item:{id:\"minecraft:cactus\",count:1}}]",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall[east=none]",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall[up=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_cobblestone_wall_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "cactus_before_cobblestone_wall_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall[east=none]",
+          "execute if block 2 -59 2 minecraft:cobblestone_wall[up=true]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_air_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -60 2 minecraft:sand",
+          "setblock 3 -59 2 minecraft:cactus"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_air_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "cactus_after_air_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_air_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "cactus_after_air_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if entity @e[type=minecraft:item,x=3.5,y=-59,z=2.5,distance=..1.5,nbt={Item:{id:\"minecraft:cactus\",count:1}}]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_after_air_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "cactus_after_air_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_air_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -60 2 minecraft:sand",
+          "setblock 3 -59 2 minecraft:cactus"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_air_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "cactus_before_air_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_air_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "cactus_before_air_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus",
+          "execute if entity @e[type=minecraft:item,x=3.5,y=-59,z=2.5,distance=..1.5,nbt={Item:{id:\"minecraft:cactus\",count:1}}]"
+        ]
+      }
+    },
+    {
+      "id": "cactus_before_air_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "cactus_before_air_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:cactus"
+        ]
+      }
+    },
+    {
+      "id": "snow8_float_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 2 -59 2 minecraft:oak_fence",
+          "setblock 3 -59 2 minecraft:snow[layers=8]"
+        ]
+      }
+    },
+    {
+      "id": "snow8_float_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "snow8_float_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:snow",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "snow8_float_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "snow8_float_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:snow",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "snow8_float_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "snow8_float_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:snow",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "snow8_ground_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 2 -59 2 minecraft:oak_fence",
+          "setblock 3 -60 2 minecraft:stone",
+          "setblock 3 -59 2 minecraft:snow[layers=8]"
+        ]
+      }
+    },
+    {
+      "id": "snow8_ground_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "snow8_ground_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:snow",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "snow8_ground_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "snow8_ground_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:snow",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "snow8_ground_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "snow8_ground_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:snow",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "snow8_float_alone_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -59 2 minecraft:snow[layers=8]"
+        ]
+      }
+    },
+    {
+      "id": "snow8_float_alone_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "snow8_float_alone_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:snow"
+        ]
+      }
+    },
+    {
+      "id": "snow8_float_alone_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "snow8_float_alone_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:snow"
+        ]
+      }
+    },
+    {
+      "id": "snow8_float_alone_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "snow8_float_alone_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:snow"
+        ]
+      }
+    },
+    {
+      "id": "snow8_float_then_fence_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -59 2 minecraft:snow[layers=8]",
+          "setblock 2 -59 2 minecraft:oak_fence"
+        ]
+      }
+    },
+    {
+      "id": "snow8_float_then_fence_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "snow8_float_then_fence_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:snow",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "snow8_float_then_fence_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "snow8_float_then_fence_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:snow",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "snow8_float_then_fence_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "snow8_float_then_fence_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:snow",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "snow7_float_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -56 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 2 -59 2 minecraft:oak_fence",
+          "setblock 3 -59 2 minecraft:snow[layers=7]"
+        ]
+      }
+    },
+    {
+      "id": "snow7_float_hold",
+      "advance_ticks": {
+        "ticks": 0
+      }
+    },
+    {
+      "id": "snow7_float_read_0",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:snow",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "snow7_float_step_1",
+      "advance_ticks": {
+        "ticks": 1
+      }
+    },
+    {
+      "id": "snow7_float_read_1",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:snow",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "snow7_float_step_20",
+      "advance_ticks": {
+        "ticks": 19
+      }
+    },
+    {
+      "id": "snow7_float_read_20",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:snow",
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]"
+        ]
+      }
+    },
+    {
+      "id": "unfreeze",
+      "console": {
+        "lines": [
+          "tick unfreeze"
+        ]
+      }
+    },
+    {
+      "id": "leave_watcher",
+      "leave": "connsurvwatch"
+    }
+  ]
+}

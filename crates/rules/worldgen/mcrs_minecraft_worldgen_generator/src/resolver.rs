@@ -4,6 +4,7 @@ use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::{
     BlockDefinitions, BlockEntry, BlockStateData, BlockStateFlags,
 };
+use mcrs_minecraft_block::side_height::SideHeight;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_block_predicate::block_state::{BlockState, try_resolve_state};
@@ -28,7 +29,7 @@ use mcrs_minecraft_worldgen_feature::placer::{
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_template_place::block_mask;
 use mcrs_minecraft_worldgen_tree_place::mossy_carpet::{
-    CarpetShape, MossyCarpetStates, SHAPE_COUNT, WallSide,
+    CarpetShape, MossyCarpetStates, SHAPE_COUNT,
 };
 use mcrs_minecraft_worldgen_tree_place::tables::{
     BlockTables, DoublePlant, MushroomFaces, Waterlogging,
@@ -98,34 +99,24 @@ fn mossy_carpet_states(resolver: &Resolver<'_>) -> Compiled<Option<MossyCarpetSt
     const BLOCK: Block = Block::PaleMossCarpet;
     const FACES: [&str; 4] = ["north", "east", "south", "west"];
 
-    let text = |side: WallSide| match side {
-        WallSide::None => "none",
-        WallSide::Low => "low",
-        WallSide::Tall => "tall",
-    };
-
+    let entry = missing(resolver.blocks.entry(BLOCK.id()), BLOCK.as_static_str())?;
     let mut by_shape = [VoxelId::default(); SHAPE_COUNT];
     let mut by_state = FxHashMap::default();
     for index in 0..SHAPE_COUNT {
-        let side = |place: u32| match index / 3usize.pow(place) % 3 {
-            0 => WallSide::None,
-            1 => WallSide::Low,
-            _ => WallSide::Tall,
+        let side = |place: u32| {
+            [SideHeight::None, SideHeight::Low, SideHeight::Tall][index / 3usize.pow(place) % 3]
         };
         let base = index >= SHAPE_COUNT / 2;
         let shape = CarpetShape {
             base,
             sides: [side(3), side(2), side(1), side(0)],
         };
-        let mut properties = vec![("bottom", if base { "true" } else { "false" })];
-        properties.extend(
-            FACES
-                .iter()
-                .zip(shape.sides)
-                .map(|(face, side)| (*face, text(side))),
-        );
+        let mut id = entry.with(entry.default_state_id, "bottom", &PropertyValue::Bool(base));
+        for (face, height) in FACES.iter().zip(shape.sides) {
+            id = id.and_then(|id| entry.with_side_height(id, face, height));
+        }
         let state = missing(
-            state_of(resolver.blocks, BLOCK.id(), &properties),
+            id.map(|id| VoxelId::from(id.number())),
             BLOCK.as_static_str(),
         )?;
         by_shape[shape.index()] = state;

@@ -14,12 +14,12 @@ use mcrs_minecraft_registries::{Registries, TagEntry, Tags};
 use mcrs_minecraft_resource::{ResourceLocationBuf, TagKey};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_scheduled_tick::Kinds;
+use mcrs_minecraft_volume::Unavailable;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::face_test;
 
-#[derive(Clone, Debug)]
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlockSupport {
     subjects: Box<[Option<Subject>]>,
     programs: Vec<Program>,
@@ -54,7 +54,7 @@ impl<K: Kinds> BlockBehaviour<K> for BlockSupport {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Subject {
     program: u16,
     part: Part,
@@ -68,13 +68,13 @@ enum Part {
     Upper,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Program {
     node: Node,
     tested: DirectionSet,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Node {
     True,
     Leaf { at: Option<Direction>, set: usize },
@@ -114,6 +114,17 @@ impl fmt::Display for SupportIssue {
 }
 
 impl BlockSupport {
+    #[must_use]
+    pub fn inert(definitions: &BlockDefinitions) -> Self {
+        Self {
+            subjects: vec![None; definitions.state_count()].into_boxed_slice(),
+            programs: Vec::new(),
+            sets: Vec::new(),
+            air: definitions.default_state_of(Block::Air.id()),
+            void_air: definitions.default_state_of(Block::VoidAir.id()),
+        }
+    }
+
     pub fn bake(
         definitions: &BlockDefinitions,
         registries: &Registries,
@@ -191,14 +202,17 @@ impl BlockSupport {
         &self,
         state: BlockStateId,
         at: BlockPos,
-        mut read: impl FnMut(BlockPos) -> BlockStateId,
-    ) -> bool {
+        mut read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
+    ) -> Result<bool, Unavailable> {
         let Some(subject) = self.subject(state) else {
-            return true;
+            return Ok(true);
         };
         match subject.part {
-            Part::Upper => self.holds(subject, read(at + Direction::Down.normal()), Part::Lower),
-            Part::Whole | Part::Lower => self.eval(subject, at, &mut read),
+            Part::Upper => {
+                let below = read(at + Direction::Down.normal())?;
+                Ok(self.holds(subject, below, Part::Lower))
+            }
+            Part::Whole | Part::Lower => self.eval(subject, at, Reads::Every, &mut read),
         }
     }
 
@@ -218,9 +232,9 @@ impl BlockSupport {
                     .programs
                     .get(usize::from(subject.program))
                     .is_some_and(|program| program.tested.contains(from));
-                !tested || self.eval(subject, at, &mut read)
+                !tested || self.eval_infallible(subject, at, &mut read)
             }
-            (Part::Lower, Direction::Down) => self.eval(subject, at, &mut read),
+            (Part::Lower, Direction::Down) => self.eval_infallible(subject, at, &mut read),
             (Part::Lower, Direction::Up) => {
                 self.holds(subject, read(at + Direction::Up.normal()), Part::Upper)
             }
@@ -245,37 +259,94 @@ impl BlockSupport {
             .is_some_and(|other| other.part == part && other.block == subject.block)
     }
 
-    fn eval(
+    fn eval_infallible(
         &self,
         subject: Subject,
         at: BlockPos,
         read: &mut impl FnMut(BlockPos) -> BlockStateId,
     ) -> bool {
-        self.programs
-            .get(usize::from(subject.program))
-            .is_some_and(|program| self.node(&program.node, at, read))
+        self.eval(subject, at, Reads::UntilDecided, &mut |pos| Ok(read(pos)))
+            .unwrap_or(false)
     }
 
-    fn node(
+    fn eval(
+        &self,
+        subject: Subject,
+        at: BlockPos,
+        reads: Reads,
+        read: &mut impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
+    ) -> Result<bool, Unavailable> {
+        let Some(program) = self.programs.get(usize::from(subject.program)) else {
+            return Ok(false);
+        };
+        let mut walk = Walk {
+            read,
+            reads,
+            failed: None,
+        };
+        let stays = self.node(&program.node, at, &mut walk);
+        match walk.failed {
+            Some(error) => Err(error),
+            None => Ok(stays),
+        }
+    }
+
+    fn node<R: FnMut(BlockPos) -> Result<BlockStateId, Unavailable>>(
         &self,
         node: &Node,
         at: BlockPos,
-        read: &mut impl FnMut(BlockPos) -> BlockStateId,
+        walk: &mut Walk<'_, R>,
     ) -> bool {
         match node {
             Node::True => true,
             Node::Leaf { at: offset, set } => {
                 let pos = offset.map_or(at, |direction| at + direction.normal());
-                let state = read(pos);
+                let state = match (walk.read)(pos) {
+                    Ok(state) => state,
+                    Err(error) => {
+                        walk.failed.get_or_insert(error);
+                        return false;
+                    }
+                };
                 self.sets
                     .get(*set)
                     .is_some_and(|set| set.contains(state.index()))
             }
-            Node::Not(node) => !self.node(node, at, read),
-            Node::AnyOf(nodes) => nodes.iter().any(|node| self.node(node, at, read)),
-            Node::AllOf(nodes) => nodes.iter().all(|node| self.node(node, at, read)),
+            Node::Not(node) => !self.node(node, at, walk),
+            Node::AnyOf(nodes) => {
+                let mut any = false;
+                for node in nodes {
+                    any |= self.node(node, at, walk);
+                    if any && walk.reads == Reads::UntilDecided {
+                        break;
+                    }
+                }
+                any
+            }
+            Node::AllOf(nodes) => {
+                let mut all = true;
+                for node in nodes {
+                    all &= self.node(node, at, walk);
+                    if !all && walk.reads == Reads::UntilDecided {
+                        break;
+                    }
+                }
+                all
+            }
         }
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reads {
+    Every,
+    UntilDecided,
+}
+
+struct Walk<'a, R> {
+    read: &'a mut R,
+    reads: Reads,
+    failed: Option<Unavailable>,
 }
 
 fn part_of(entry: &BlockEntry, state: BlockStateId) -> Part {

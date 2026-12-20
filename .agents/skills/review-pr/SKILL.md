@@ -33,7 +33,19 @@ result before you read the diff.
    test. Flag each added fixture file of more than 200 lines.
 4. **Style.** `rust-style` and `AGENTS.md`: comments, `Arc`, `dyn` or a lock,
    layering, two public paths for one item, a paragraph that restates the code.
-5. **Clean room.** A name of the reference code in code, comments, tests, notes
+5. **Structure.** The rules that the linters check, so that a finding comes
+   from the review and not from CI:
+   - a cycle between crates or between sibling modules, counting calls and
+     constructions;
+   - a crate edge against the layer order of `CLAUDE.md`, or Bevy below layer 5
+     as a requirement;
+   - a dependency used for one item; a public item without a user in the
+     workspace or used only by tests; a public field that other crates write;
+   - an impl away from its type; a re-export of an old path;
+   - more than 15 entries in one `src/`; a file of more than 2000 lines;
+   - logic in a Bevy crate that belongs in a crate without Bevy; a system
+     without a run condition; an allocation or a wait in a tick system.
+6. **Clean room.** A name of the reference code in code, comments, tests, notes
    or the commit message (`docs/clean-room.md`).
 
 ## What you do with the findings
@@ -44,3 +56,5 @@ result before you read the diff.
   (`git commit --fixup=<commit>`, then `git rebase --autosquash <base>`).
 - Give each rejected finding one line with the reason, in your report.
 - Run the scoped tests of the crates the fixes touch.
+- Run `cargo run -p xtask -- lint` after the fixes when they change crates,
+  modules or public items.

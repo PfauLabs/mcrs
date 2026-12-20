@@ -1,9 +1,14 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{Message, MessageWriter};
+use bevy_ecs::message::Message;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::SystemSet;
-use mcrs_minecraft_engine_section::WorldViewMut;
+use mcrs_minecraft_block::block_schema::PropertySet;
+use mcrs_minecraft_block_behaviour::{
+    PlaceRequest, WriteId, WriteIdRange, WriteIdSequence, WriteKind, WriteResult,
+};
+use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
-use mcrs_minecraft_volume::BlockVolumeMut;
 use mcrs_voxel::SectionPos;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
@@ -12,8 +17,16 @@ pub enum VoxelUpdateSet {
     NetworkSync,
 }
 
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum WriteAnswerSet {
+    Fill,
+    Placement,
+}
+
 #[derive(Message)]
 pub struct BlockSetRequest {
+    pub id: Option<WriteId>,
+    pub kind: WriteKind,
     pub dimension: Entity,
     pub pos: BlockPos,
     pub new_state: BlockStateId,
@@ -26,6 +39,8 @@ impl BlockSetRequest {
 
     pub fn set(dimension: Entity, pos: impl Into<BlockPos>, new_state: BlockStateId) -> Self {
         Self {
+            id: None,
+            kind: WriteKind::Set,
             dimension,
             pos: pos.into(),
             new_state,
@@ -33,57 +48,56 @@ impl BlockSetRequest {
             recursion_left: Self::RECURSION_LIMIT,
         }
     }
+
+    pub fn follow_up(
+        dimension: Entity,
+        anchor: impl Into<BlockPos>,
+        id: WriteId,
+        range: WriteIdRange,
+    ) -> Self {
+        Self {
+            id: Some(id),
+            kind: WriteKind::FollowUp { range },
+            ..Self::set(dimension, anchor, BlockStateId::AIR)
+        }
+    }
+
+    pub fn adapt(
+        dimension: Entity,
+        pos: impl Into<BlockPos>,
+        new_state: BlockStateId,
+        listed: PropertySet,
+    ) -> Self {
+        Self {
+            kind: WriteKind::Adapt { listed },
+            ..Self::set(dimension, pos, new_state)
+        }
+    }
+}
+
+#[derive(Message, Clone, Copy, Debug, PartialEq)]
+pub struct BlockPlaceRequest {
+    pub id: WriteId,
+    pub dimension: Entity,
+    pub request: PlaceRequest,
+    pub placer: EntityUuid,
+    pub bounds: Aabb,
+    pub recursion_left: i16,
+}
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WriteIds(WriteIdSequence);
+
+impl WriteIds {
+    pub fn allocate(&mut self) -> WriteId {
+        self.0.allocate()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BlockChange {
     pub pos: BlockPos,
     pub state: BlockStateId,
-}
-
-pub fn apply_write(
-    blocks: &mut WorldViewMut,
-    writer: &mut MessageWriter<BlockPlaced>,
-    write: &BlockSetRequest,
-) {
-    let Some(mut view) = blocks.get_mut(write.dimension) else {
-        tracing::warn!(
-            target: "voxel_update",
-            dimension = ?write.dimension,
-            pos = ?write.pos,
-            "a block write names no dimension; dropping",
-        );
-        return;
-    };
-    let chunk_pos = SectionPos::from(write.pos);
-    let old_state = match view.set_block(write.pos, write.new_state) {
-        Ok(old_state) => old_state,
-        Err(why) => {
-            if view.section_entity(chunk_pos).is_none() {
-                tracing::trace!(
-                    target: "voxel_update",
-                    %why,
-                    pos = ?write.pos,
-                    "a block write found no section; dropping",
-                );
-            }
-            return;
-        }
-    };
-    if old_state == write.new_state {
-        return;
-    }
-    let Some(chunk) = view.section_entity(chunk_pos) else {
-        return;
-    };
-    writer.write(BlockPlaced {
-        chunk,
-        chunk_pos,
-        block_pos: write.pos,
-        old_state,
-        new_state: write.new_state,
-        flags: write.flags,
-    });
 }
 
 #[derive(Message, Clone, Copy)]
@@ -94,4 +108,12 @@ pub struct BlockPlaced {
     pub old_state: BlockStateId,
     pub new_state: BlockStateId,
     pub flags: BlockUpdateFlags,
+}
+
+#[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BlockWriteOutcome {
+    pub dimension: Entity,
+    pub id: WriteId,
+    pub pos: BlockPos,
+    pub result: WriteResult,
 }

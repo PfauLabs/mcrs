@@ -44,6 +44,10 @@ mcrs_minecraft_random_tick.workspace = true
 mcrs_minecraft_simulation.workspace = true
 mcrs_minecraft_simulation_queue.workspace = true
 mcrs_minecraft_block_behaviour.workspace = true
+mcrs_minecraft_body_grid = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_collision_query.workspace = true
+mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_volume_paletted.workspace = true
@@ -58,6 +62,8 @@ mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_block_update.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_section.workspace = true

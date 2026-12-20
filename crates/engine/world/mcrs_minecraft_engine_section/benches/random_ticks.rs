@@ -1,3 +1,4 @@
+use mcrs_minecraft_collision_query::NoBodies;
 use std::hint::black_box;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -184,6 +185,7 @@ fn random_ticks(c: &mut Criterion) {
         behaviour: &behaviour,
         policy: &SemanticOrder,
         config: &config,
+        bodies: &NoBodies,
     };
     let seed = StreamSeed::new(4, "minecraft:overworld");
     let footprints = Footprints::default();

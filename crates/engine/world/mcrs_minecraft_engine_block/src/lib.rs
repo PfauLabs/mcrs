@@ -3,13 +3,14 @@ mod block_break;
 mod block_break_plugin;
 mod block_simulation;
 mod block_update;
+mod blockers;
 mod break_session;
 mod cell_volume;
 mod dig_rate;
 mod diggers;
+mod pending_writes;
 mod random_tick_speed;
 mod use_item_on_request;
-mod world_kinds;
 
 #[cfg(feature = "world-access")]
 pub use cell_volume::CellVolume;
@@ -17,9 +18,9 @@ pub use cell_volume::CellVolume;
 pub use block_break::{BlockBreakSet, block_state, eye_position, in_reach, reach};
 pub use block_break_plugin::BlockBreakPlugin;
 pub use block_simulation::{
-    BlockDropRules, BlockSimulation, BlockSimulationConfig, BlockSimulationPlugin,
-    BlockSimulationSet, DimensionBlockRules, InertBlocks, PoolSpread,
+    BakedDrops, BlockBake, BlockDropRules, BlockRules, BlockSimulation, BlockSimulationConfig,
+    BlockSimulationPlugin, BlockSimulationSet, DimensionBlockRules, InertBlocks, PoolSpread,
 };
+pub use pending_writes::{BlockWrites, PendingBlocks};
 pub use random_tick_speed::RandomTickSpeed;
 pub use use_item_on_request::UseItemOnRequest;
-pub use world_kinds::WorldKinds;

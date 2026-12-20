@@ -6,43 +6,59 @@ use std::sync::Arc;
 
 use mcrs_minecraft_block::definition::{Blocks, build_block_definitions};
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_registries::{install_item_table, install_registries};
 use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, Ticking, air_section};
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table};
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
 };
 use mcrs_minecraft_simulation::{ChainLimit, KernelConfig};
+use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
+use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 use serde_json::{Value, json};
 
+use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
-use crate::support::loot_registries;
+use crate::support::{loot_registries, replies};
 
-const P: BlockPos = BlockPos::new(10, 64, 8);
+pub(super) const P: BlockPos = BlockPos::new(10, 64, 8);
 const BELOW: BlockPos = BlockPos::new(10, 63, 8);
 const ABOVE: BlockPos = BlockPos::new(10, 65, 8);
-const KEEP_SHAPE: BlockUpdateFlags = BlockUpdateFlags::CLIENTS.union(BlockUpdateFlags::KNOWN_SHAPE);
+pub(super) const KEEP_SHAPE: BlockUpdateFlags =
+    BlockUpdateFlags::CLIENTS.union(BlockUpdateFlags::KNOWN_SHAPE);
 
-struct World {
+pub(super) struct World {
     server: PlayServer,
     dimension: Entity,
+    operator: Entity,
 }
 
 impl World {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self::start(None, KernelConfig::default().chain_limit)
     }
 
+    pub(super) fn with_commands() -> Self {
+        Self::assemble(None, KernelConfig::default().chain_limit, true)
+    }
+
     fn start(blocks: Option<Blocks>, chain_limit: ChainLimit) -> Self {
+        Self::assemble(blocks, chain_limit, false)
+    }
+
+    fn assemble(blocks: Option<Blocks>, chain_limit: ChainLimit, commands: bool) -> Self {
         let mut app = host_app::make_host_app();
         if let Some(blocks) = blocks {
             let items = test_corpus().1.clone();
@@ -54,15 +70,33 @@ impl World {
             VanillaEntityPhysicsPlugin,
             VanillaItemEntityPlugin,
         ));
-        let mut server = PlayServer::start(app, &[], 0);
+        if commands {
+            app.add_plugins((
+                CommandPlugin::<VanillaCommands>::new(),
+                VanillaCommandsPlugin,
+            ));
+        }
+        let ops: &[(Uuid, u8)] = if commands {
+            &[(Uuid::from_u128(1), 4)]
+        } else {
+            &[]
+        };
+        let mut server = PlayServer::start(app, ops, 0);
         let (anchor, _) = server.join(Uuid::from_u128(1), "Watcher");
         let player = server.player(anchor);
+        if commands {
+            load_stone_column(&mut server);
+        }
         let world = server.world();
         let dimension = world.get::<InDimension>(player).unwrap().0;
         world
             .entity_mut(dimension)
             .insert(ColumnStreams::subscribed_to([ColumnPos::from(P)]));
-        let mut this = World { server, dimension };
+        let mut this = World {
+            server,
+            dimension,
+            operator: anchor,
+        };
         for y in [BELOW.y, ABOVE.y] {
             this.add_section(BlockPos::new(P.x, y, P.z));
         }
@@ -92,7 +126,7 @@ impl World {
         }
     }
 
-    fn state(&mut self, block: &str, values: &[(&str, &str)]) -> BlockStateId {
+    pub(super) fn state(&mut self, block: &str, values: &[(&str, &str)]) -> BlockStateId {
         let blocks = self.server.world().resource::<Blocks>();
         let entry = blocks.block(block).unwrap();
         values
@@ -102,19 +136,27 @@ impl World {
             })
     }
 
-    fn set(&mut self, pos: BlockPos, state: BlockStateId, flags: BlockUpdateFlags) {
+    pub(super) fn set(&mut self, pos: BlockPos, state: BlockStateId, flags: BlockUpdateFlags) {
         let dimension = self.dimension;
         self.server
             .world()
             .resource_mut::<Messages<BlockSetRequest>>()
             .write(BlockSetRequest {
-                dimension,
-                pos,
-                new_state: state,
                 flags,
-                recursion_left: BlockSetRequest::RECURSION_LIMIT,
+                ..BlockSetRequest::set(dimension, pos, state)
             });
         self.server.ticks_all(2);
+    }
+
+    pub(super) fn command(&mut self, line: &str) -> usize {
+        self.command_replies(line).len()
+    }
+
+    pub(super) fn command_replies(&mut self, line: &str) -> Vec<Text<Named>> {
+        let operator = self.operator;
+        let replies = replies(&mut self.server, operator, line);
+        self.server.ticks_all(2);
+        replies
     }
 
     fn build(&mut self, blocks: &[(BlockPos, BlockStateId)]) {
@@ -123,16 +165,8 @@ impl World {
         }
     }
 
-    fn block_at(&mut self, pos: BlockPos) -> BlockStateId {
-        let index = self
-            .server
-            .world()
-            .get::<SectionIndex>(self.dimension)
-            .unwrap();
-        index
-            .blocks(SectionPos::from(pos))
-            .unwrap()
-            .get(LocalPos::from(pos))
+    pub(super) fn block_at(&mut self, pos: BlockPos) -> BlockStateId {
+        block_at(&mut self.server, self.dimension, pos)
     }
 
     fn item_entities(&mut self) -> Vec<(Kind, u8)> {
@@ -144,6 +178,16 @@ impl World {
             .map(|(&kind, count)| (kind, count.get()))
             .collect()
     }
+}
+
+pub(super) fn block_at(server: &mut PlayServer, dimension: Entity, pos: BlockPos) -> BlockStateId {
+    server
+        .world()
+        .get::<SectionIndex>(dimension)
+        .unwrap()
+        .blocks(SectionPos::from(pos))
+        .unwrap()
+        .get(LocalPos::from(pos))
 }
 
 fn one(item: Item) -> Vec<(Kind, u8)> {

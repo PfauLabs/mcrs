@@ -40,11 +40,9 @@ impl Scenario {
         world
             .resource_mut::<Messages<BlockSetRequest>>()
             .write(BlockSetRequest {
-                dimension: self.dimension,
-                pos,
-                new_state,
                 flags: BlockUpdateFlags::all(),
                 recursion_left: BlockSetRequest::RECURSION_LIMIT,
+                ..BlockSetRequest::set(self.dimension, pos, new_state)
             });
     }
 

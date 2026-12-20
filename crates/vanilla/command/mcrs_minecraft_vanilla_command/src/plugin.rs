@@ -42,6 +42,7 @@ impl Plugin for VanillaCommandsPlugin {
             app.add_command(forceload::build, forceload::run),
         );
         app.add_dimension_plugin(ForcedColumnsPlugin);
+        app.add_dimension_plugin(fill::FillAnswerPlugin);
     }
 }
 

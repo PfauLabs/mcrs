@@ -1,11 +1,12 @@
+use crate::BlockFacts;
 use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags};
-use mcrs_minecraft_block_behaviour::BlockFacts;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_scheduled_tick::Kinds;
+use mcrs_minecraft_voxel_shape::Aabb;
 use mcrs_voxel::BlockStateId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -156,6 +157,11 @@ impl BlockFacts<WorldKinds> for WorldFacts<'_> {
         self.definitions
             .entry(self.block_of(state))
             .is_some_and(|entry| entry.container_slots.is_some())
+    }
+
+    fn collision_boxes(&self, state: BlockStateId) -> &[Aabb] {
+        self.definitions
+            .shape(self.definitions.state(state).collision_shape)
     }
 
     fn legacy_block_of_fluid(&self, state: BlockStateId) -> BlockStateId {

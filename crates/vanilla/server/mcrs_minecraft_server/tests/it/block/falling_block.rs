@@ -1,7 +1,7 @@
+use crate::support::write_block;
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
-use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bridge::{OutboundQueue, dispatch_encode};
 use mcrs_minecraft_engine_bus::{PacketPayload, to};
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
@@ -175,15 +175,7 @@ fn place(server: &mut PlayServer, pos: BlockPos, state: BlockStateId) {
         .query_filtered::<Entity, With<Dimension>>()
         .single(world)
         .unwrap();
-    world
-        .resource_mut::<Messages<BlockSetRequest>>()
-        .write(BlockSetRequest {
-            dimension,
-            pos,
-            new_state: state,
-            flags: BlockUpdateFlags::all(),
-            recursion_left: 1,
-        });
+    write_block(server, dimension, pos, state, BlockUpdateFlags::all());
 }
 
 fn falling_block_add(seen: &[Seen], start: DVec3) -> usize {

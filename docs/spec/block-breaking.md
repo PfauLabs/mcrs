@@ -44,6 +44,8 @@ reactions of blocks.
   drops, or when the main-hand item is a correct tool for the block (BRK-PRG-003).
 - **Survival break**: a break that a dig, or a start action with a rate of 1 or more, causes.
 - **Main-hand item**: the item stack in the selected hotbar slot.
+- **Turn**, **request order**, **handling**: as `block-placing.md`, section 0.1, defines them. Only the
+  known defect of section 8.2 uses the term handling.
 
 ### 0.2 Provenance
 
@@ -126,7 +128,7 @@ observer gets the new block state while its client holds the chunk.
 
 **BRK-BRK-007** (`source_suggested_black_box_confirmed`, semantic). The server handles a request
 between two ticks. In the next tick, it sends the changed block states, and then the acknowledgement.
-The server sends the `block_update` of a refusal when it handles the request.
+The server sends the `block_update` of a refusal at the turn of the request (BRK-TCK-001).
 
 **BRK-BRK-008** (`black_box_confirmed`, semantic). Bedrock, barrier, end portal frame, structure void,
 light, moving piston, nether portal and end portal break like any other block.
@@ -379,6 +381,26 @@ translation key `disconnect.packetError`. The block breaks before the connection
 one section, the breaker gets the packet of BRK-BRK-002 for each section, and then one
 acknowledgement. The order of the sections is not specified. An observer gets the `level_event` of
 each break in the order of the requests, and then the block states.
+
+**BRK-TCK-001** (`source_suggested_black_box_confirmed`, semantic, confidence high). Break requests
+and placement requests of one tick take their places in one request order (`block-placing.md`,
+PLC-TCK-001). The server processes each break request whole at its turn. These steps run at the turn:
+
+- the checks of BRK-ORD-001;
+- the operator blocks (BRK-REF-003, BRK-REF-004) and the cases of section 3.3;
+- the other part (section 4), the drops (section 5) and the old state in `level_event`;
+- in survival mode, each step of section 7 that the request runs.
+
+At the turn, these steps read the world after each earlier request of the tick and its cascades. The
+break then completes with its cascades before the next turn starts.
+
+For example, one player places stone at P and then breaks P, in one tick. At the turn of the break, P
+holds stone, so the stone breaks. Observed (`block-connections.md`, E13): one player places a torch on
+the top face of stone and then breaks the stone, with no tick between the requests. The torch breaks
+and drops one item.
+
+Section 8.2 (D6) states a known defect of mcrs against this rule: the break requests have no turn in
+the request order.
 
 ## 7. Survival mode
 
@@ -642,6 +664,8 @@ break, as BDR-ORD-001 of `block-drops.md` states. See experiment E63.
 
 ## 8. Intentional deviations
 
+### 8.1 Deviations
+
 **D2.**
 
 - **Rule**: BRK-SRV-010.
@@ -688,6 +712,45 @@ break, as BDR-ORD-001 of `block-drops.md` states. See experiment E63.
   sends can get a delayed break.
 - **Test**: a differential test compares the progress only with inputs that do not change, and
   accepts a stage one tick later than the reference.
+
+### 8.2 Known defects
+
+The entry of this part is not a deviation. It states a known defect of mcrs. The rule states the
+behaviour that mcrs must have, and the reference has this behaviour. A later change removes the defect:
+each request runs to completion, with its block writes and its cascades, before the next request starts.
+The entry has the parts of a deviation entry, with these changes:
+
+- **Defect** states what mcrs does. It replaces **Reason**.
+- **Cases** states the inputs that show the defect.
+- **Removal** states the condition that removes the defect.
+
+**D6.**
+
+- **Rule**: BRK-TCK-001.
+- **Reference**: each break request has a turn in the request order, between the turns of the
+  placement requests. At that turn, the steps of the break read the world after each earlier request of
+  the tick and its cascades.
+- **Defect**: the server handles all break requests of a tick before the placement requests. The steps
+  of BRK-TCK-001 that read the block run at the handling of the break request, not at a turn. They read
+  the world before the turns of the tick, with the block writes of the earlier break requests of the
+  tick. They do not read the cascades of these writes. The breaks and their cascades complete before
+  the first turn of a placement request.
+- **Cases**: `block-placing.md`, DEV-12, gives the cases. In each case of the break, the block at the
+  position at the handling is not the block at its turn in the reference:
+  - A placement request and then a break request at the position of that placement, in one tick. The
+    break reads the block before the placement, and the placed block stays.
+  - A placement request and then a break request at the block that supports the placed block. The
+    break removes the support first, and the turn of the placement refuses it.
+  - Two break requests, where the cascade of the first changes the position of the second. The second
+    break reads the block before the cascade. An observer gets its `level_event` with that block.
+
+  The drops of section 5 and the state in `level_event` come from the block that the break reads.
+- **Visible to the client**: yes, rarely. Each case needs two requests in one tick, in the order that
+  the cases state.
+- **Bug reference**: none.
+- **Test**: in one tick, a differential test sends no break request after a placement request. It
+  sends no break request at a position that the cascade of an earlier break of the tick changes.
+- **Removal**: each break request runs whole at its turn in the request order, as BRK-TCK-001 states.
 
 ## 9. Unresolved
 

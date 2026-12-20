@@ -1,6 +1,3 @@
-[build]
-rustc-workspace-wrapper = "scripts/rustc-wrapper"
-
 [env]
 BEVY_ASSET_ROOT = { value = ".", relative = true }
 MCRS_WORKSPACE_ROOT = { value = ".", relative = true }
@@ -13,7 +10,10 @@ rustflags = ['--cfg', 'getrandom_backend="wasm_js"', '--cfg', 'web_sys_unstable_
 rustflags = ['-Zcodegen-backend=llvm']
 
 [target.aarch64-apple-darwin]
-rustflags = ["-Zshare-generics=y", "-Zthreads=4", "-Zcache-proc-macros"]
+rustflags = ["-Zshare-generics=y", "-Zcache-proc-macros", "-Zunstable-options", "--jobs-frontend=4"]
+
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-Zshare-generics=y", "-Zcache-proc-macros", "-Zunstable-options", "--jobs-frontend=4"]
 
 [unstable]
 codegen-backend = true

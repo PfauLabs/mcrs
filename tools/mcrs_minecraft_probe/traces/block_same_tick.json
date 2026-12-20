@@ -1,0 +1,970 @@
+{
+  "version": {
+    "name": "26.4",
+    "protocol": 778
+  },
+  "steps": [
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "The difficulty has been set to Peaceful",
+            "Game rule spawn_mobs is now set to false",
+            "No entity was found",
+            "The game is frozen"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13a_join_placer",
+      "observed": "joined",
+      "swings": []
+    },
+    {
+      "id": "e13a_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "No blocks were filled",
+            "Successfully filled 36 block(s)",
+            "No entity was found",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 1, -60, 2",
+            "No items were found on player conntickplacea",
+            "Replaced 1 slot(s) on conntickplacea with [Oak Fence]",
+            "Teleported conntickplacea to 0.500000, -60.000000, 0.500000",
+            "Set conntickplacea's game mode to Creative Mode",
+            "No entity was found"
+          ],
+          "chat": [
+            {
+              "client": "conntickplacea",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13a_sync_placer",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13a_same_tick",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": [],
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "e13a_read",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13a_leave_placer",
+      "observed": "left",
+      "swings": []
+    },
+    {
+      "id": "e13b_join_placer",
+      "observed": "joined",
+      "swings": []
+    },
+    {
+      "id": "e13b_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "No entity was found",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 1, -60, 2",
+            "No items were found on player conntickplaceb",
+            "Replaced 1 slot(s) on conntickplaceb with [Oak Fence]",
+            "Teleported conntickplaceb to 0.500000, -60.000000, 0.500000",
+            "Set conntickplaceb's game mode to Creative Mode",
+            "No entity was found"
+          ],
+          "chat": [
+            {
+              "client": "conntickplaceb",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13b_sync_placer",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13b_same_tick",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": [],
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "e13b_read",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13b_leave_placer",
+      "observed": "left",
+      "swings": []
+    },
+    {
+      "id": "e13c_join_placer",
+      "observed": "joined",
+      "swings": []
+    },
+    {
+      "id": "e13c_join_breaker",
+      "observed": "joined",
+      "swings": []
+    },
+    {
+      "id": "e13c_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "No entity was found",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 1, -60, 2",
+            "No items were found on player conntickplacec",
+            "Replaced 1 slot(s) on conntickplacec with [Oak Fence]",
+            "Teleported conntickplacec to 0.500000, -60.000000, 0.500000",
+            "Set conntickplacec's game mode to Creative Mode",
+            "No entity was found",
+            "No items were found on player conntickbreakc",
+            "Replaced 1 slot(s) on conntickbreakc with [Oak Fence]",
+            "Teleported conntickbreakc to 0.500000, -60.000000, 4.500000",
+            "Set conntickbreakc's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "conntickbreakc",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "conntickplacec",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13c_sync_placer",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13c_sync_breaker",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13c_same_tick",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": [
+        {
+          "client": "conntickbreakc",
+          "subject": "conntickplacec",
+          "hand": "main",
+          "animation": "whack",
+          "duration": 6
+        },
+        {
+          "client": "conntickbreakc",
+          "subject": "conntickplacec",
+          "hand": "main",
+          "animation": "whack",
+          "duration": 6
+        }
+      ],
+      "swing_bytes": {
+        "canonical": true
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "e13c_read",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13c_leave_placer",
+      "observed": "left",
+      "swings": []
+    },
+    {
+      "id": "e13c_leave_breaker",
+      "observed": "left",
+      "swings": []
+    },
+    {
+      "id": "e13c2_join_placer",
+      "observed": "joined",
+      "swings": []
+    },
+    {
+      "id": "e13c2_join_breaker",
+      "observed": "joined",
+      "swings": []
+    },
+    {
+      "id": "e13c2_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "No entity was found",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 1, -60, 2",
+            "No items were found on player conntickplacec2",
+            "Replaced 1 slot(s) on conntickplacec2 with [Oak Fence]",
+            "Teleported conntickplacec2 to 0.500000, -60.000000, 0.500000",
+            "Set conntickplacec2's game mode to Creative Mode",
+            "No entity was found",
+            "No items were found on player conntickbreakc2",
+            "Replaced 1 slot(s) on conntickbreakc2 with [Oak Fence]",
+            "Teleported conntickbreakc2 to 0.500000, -60.000000, 4.500000",
+            "Set conntickbreakc2's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "conntickbreakc2",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "conntickplacec2",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13c2_sync_placer",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13c2_sync_breaker",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13c2_same_tick",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": [
+        {
+          "client": "conntickbreakc2",
+          "subject": "conntickplacec2",
+          "hand": "main",
+          "animation": "whack",
+          "duration": 6
+        },
+        {
+          "client": "conntickbreakc2",
+          "subject": "conntickplacec2",
+          "hand": "main",
+          "animation": "whack",
+          "duration": 6
+        }
+      ],
+      "swing_bytes": {
+        "canonical": true
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "e13c2_read",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13c2_leave_placer",
+      "observed": "left",
+      "swings": []
+    },
+    {
+      "id": "e13c2_leave_breaker",
+      "observed": "left",
+      "swings": []
+    },
+    {
+      "id": "e13d_join_placer",
+      "observed": "joined",
+      "swings": []
+    },
+    {
+      "id": "e13d_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "No entity was found",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2",
+            "Changed the block at 2, -60, 2",
+            "No items were found on player conntickplaced",
+            "Replaced 1 slot(s) on conntickplaced with [Oak Fence]",
+            "Teleported conntickplaced to 0.500000, -60.000000, 0.500000",
+            "Set conntickplaced's game mode to Creative Mode",
+            "No entity was found"
+          ],
+          "chat": [
+            {
+              "client": "conntickplaced",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13d_sync_placer",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13d_same_tick",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": [],
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "e13d_read",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test passed",
+            "Test passed. Count: 1"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13d_leave_placer",
+      "observed": "left",
+      "swings": []
+    },
+    {
+      "id": "e13e_join_placer",
+      "observed": "joined",
+      "swings": []
+    },
+    {
+      "id": "e13e_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Killed Torch",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2",
+            "Changed the block at 2, -60, 2",
+            "No items were found on player conntickplacee",
+            "Replaced 1 slot(s) on conntickplacee with [Oak Fence]",
+            "Teleported conntickplacee to 0.500000, -60.000000, 0.500000",
+            "Set conntickplacee's game mode to Creative Mode",
+            "No entity was found"
+          ],
+          "chat": [
+            {
+              "client": "conntickplacee",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13e_sync_placer",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13e_same_tick",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": [],
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "e13e_read",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13e_leave_placer",
+      "observed": "left",
+      "swings": []
+    },
+    {
+      "id": "e13f_join_placer",
+      "observed": "joined",
+      "swings": []
+    },
+    {
+      "id": "e13f_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "No entity was found",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2",
+            "No items were found on player conntickplacef",
+            "Replaced 1 slot(s) on conntickplacef with [Torch]",
+            "Teleported conntickplacef to 0.500000, -60.000000, 0.500000",
+            "Set conntickplacef's game mode to Creative Mode",
+            "No entity was found"
+          ],
+          "chat": [
+            {
+              "client": "conntickplacef",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13f_sync_placer",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13f_same_tick",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": [],
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "e13f_read",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13f_leave_placer",
+      "observed": "left",
+      "swings": []
+    },
+    {
+      "id": "e13f0_join_placer",
+      "observed": "joined",
+      "swings": []
+    },
+    {
+      "id": "e13f0_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "No blocks were filled",
+            "No blocks were filled",
+            "No entity was found",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2",
+            "No items were found on player conntickplacef0",
+            "Replaced 1 slot(s) on conntickplacef0 with [Torch]",
+            "Teleported conntickplacef0 to 0.500000, -60.000000, 0.500000",
+            "Set conntickplacef0's game mode to Creative Mode",
+            "No entity was found"
+          ],
+          "chat": [
+            {
+              "client": "conntickplacef0",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13f0_sync_placer",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13f0_same_tick",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": [],
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "e13f0_read",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13f0_leave_placer",
+      "observed": "left",
+      "swings": []
+    },
+    {
+      "id": "e13g_join_placer",
+      "observed": "joined",
+      "swings": []
+    },
+    {
+      "id": "e13g_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 1 block(s)",
+            "No blocks were filled",
+            "Killed Torch",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player conntickplaceg",
+            "Replaced 1 slot(s) on conntickplaceg with [Torch]",
+            "Teleported conntickplaceg to 0.500000, -60.000000, 0.500000",
+            "Set conntickplaceg's game mode to Creative Mode",
+            "No entity was found"
+          ],
+          "chat": [
+            {
+              "client": "conntickplaceg",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13g_sync_placer",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13g_same_tick",
+      "deviation": "PLC-TCK-001",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": [],
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "e13g_read",
+      "deviation": "PLC-TCK-001",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test passed. Count: 1"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "e13g_leave_placer",
+      "observed": "left",
+      "swings": []
+    },
+    {
+      "id": "unfreeze",
+      "observed": {
+        "console": {
+          "output": [
+            "The game is running normally"
+          ]
+        }
+      },
+      "swings": []
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 use core::cell::Cell;
 use core::mem;
 use core::ops::Range;
+use mcrs_minecraft_collision_query::BodyView;
 
 use crate::SimulationVolume;
 use crate::cx::{Cx, TileCx, bump};
@@ -68,18 +69,19 @@ impl<K: Kinds> TileTask<K> {
         }
     }
 
-    pub(crate) fn run<V, F, B, P>(
+    pub(crate) fn run<V, F, B, P, O>(
         &mut self,
         world: &V,
         base: &BlockShard<K>,
         base_block_ticks: &TickQueue<K::Block>,
-        env: &Env<'_, F, B, P>,
+        env: &Env<'_, F, B, P, O>,
         picks: RandomPicks<'_>,
         now: GameTick,
     ) where
         V: SimulationVolume,
         F: BlockFacts<K>,
         B: BlockBehaviour<K>,
+        O: BodyView,
         P: OrderingPolicy,
     {
         self.shard.chain.reset();
@@ -108,11 +110,11 @@ impl<K: Kinds> TileTask<K> {
         }
     }
 
-    pub(crate) fn commit<V, F, B, P>(
+    pub(crate) fn commit<V, F, B, P, O>(
         &mut self,
         state: StepState<'_, K>,
         volume: &mut V,
-        env: &Env<'_, F, B, P>,
+        env: &Env<'_, F, B, P, O>,
         out: &mut StepOutput<K>,
         now: GameTick,
         reruns: &mut Vec<usize>,
@@ -120,6 +122,7 @@ impl<K: Kinds> TileTask<K> {
         V: SimulationVolume,
         F: BlockFacts<K>,
         B: BlockBehaviour<K>,
+        O: BodyView,
         P: OrderingPolicy,
     {
         for write in &self.out.writes {
@@ -130,23 +133,25 @@ impl<K: Kinds> TileTask<K> {
         self.overlay.clear();
         out.writes.append(&mut self.out.writes);
         out.destroyed.append(&mut self.out.destroyed);
+        out.outcomes.append(&mut self.out.outcomes);
         out.report.absorb(self.out.report);
         let mut cx = Cx::new(state, volume, out, env, now);
         for mut message in self.out.outbound.drain(..) {
             message.stamp = cx.shard.clock.stamp(now);
-            cx.apply(message);
+            cx.apply(message, &[]);
         }
         self.out.clear();
         reruns.append(&mut self.reruns);
     }
 }
 
-impl<K, V, F, B> Cx<'_, K, V, F, B>
+impl<K, V, F, B, O> Cx<'_, K, V, F, B, O>
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
+    O: BodyView,
 {
     pub(crate) fn random_hit(
         &mut self,

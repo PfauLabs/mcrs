@@ -4,7 +4,7 @@ use mcrs_command_reader::{Argument, Reader, StringArgument, StringValue};
 use mcrs_command_syntax::{
     StringSpan, SuggestionBuilder, SuggestionText, SyntaxError, starts_with_ignore_case,
 };
-use mcrs_minecraft_block::block_schema::{BlockProperty, PropertyValue};
+use mcrs_minecraft_block::block_schema::{BlockProperty, PropertySet, PropertyValue};
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_block_key::registry_keys::BLOCK;
 use mcrs_minecraft_command::{Lookup, NoLookup, Source, SpannedIdentifier, read_identifier};
@@ -416,6 +416,19 @@ impl BlockStateInput<'_> {
             .properties()
             .try_fold(entry.default_state_id, |state, (name, value)| {
                 entry.with_text(state, name.as_unescaped()?, value.as_unescaped()?)
+            })
+    }
+
+    #[must_use]
+    pub fn listed(&self, blocks: &BlockDefinitions) -> Option<PropertySet> {
+        let ResourceOrTag::Entry(block) = self.0.subject else {
+            return None;
+        };
+        let entry = blocks.block(&block.to_string())?;
+        self.0
+            .properties()
+            .try_fold(PropertySet::EMPTY, |listed, (name, _)| {
+                listed.with(entry.properties.index_of(name.as_unescaped()?)?)
             })
     }
 }

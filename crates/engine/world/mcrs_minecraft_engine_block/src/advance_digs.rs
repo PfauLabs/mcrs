@@ -4,10 +4,11 @@ use crate::block_break::{
 use crate::break_session::{BreakSession, Crack};
 use crate::dig_rate::dig_rate;
 use crate::diggers::Diggers;
+use crate::pending_writes::BlockWrites;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::system::{Query, Res, ResMut};
 use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
-use mcrs_minecraft_engine_block_update::{BlockBroken, BlockSetRequest};
+use mcrs_minecraft_engine_block_update::BlockBroken;
 use mcrs_minecraft_engine_bus::{ColumnChange, OutboundPlayerPacket};
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
@@ -62,7 +63,7 @@ pub(crate) fn advance_digs(
     definitions: Option<Res<Blocks>>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut changes: MessageWriter<ColumnChange>,
-    mut blocks: MessageWriter<BlockSetRequest>,
+    mut blocks: BlockWrites,
     mut broken_blocks: MessageWriter<BlockBroken>,
 ) {
     let Some(definitions) = definitions else {
@@ -135,21 +136,15 @@ pub(crate) fn advance_digs(
                         breaker: session,
                         dimension: dimension.0,
                     };
-                    let new_states = break_block(
+                    let replaced = break_block(
                         &definitions,
-                        |pos| view.block(pos).ok(),
+                        view,
                         &hit,
                         &mut packets,
                         &mut changes,
                         &mut blocks,
                     );
-                    broken_blocks.write_batch(harvest(
-                        &definitions,
-                        &hit,
-                        &new_states,
-                        |pos| view.block(pos).ok(),
-                        player,
-                    ));
+                    broken_blocks.write_batch(harvest(&definitions, &hit, &replaced, player));
                 }
             }
         }

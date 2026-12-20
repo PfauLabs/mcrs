@@ -85,7 +85,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### block
 
-- `mcrs_minecraft_block`: Block and fluid definitions, block tags and map colours
+- `mcrs_minecraft_block`: Block and fluid definitions, block tags, map colours and the side height of a wall side
 - `mcrs_minecraft_block_entity`: Block entities in the typed shape the save, the chunk packet and the anvil reader share
 - `mcrs_minecraft_block_key`: The keys of the block, fluid and block entity registries and of their tags
 - `mcrs_minecraft_block_predicate`: Block states, block predicates and block state providers as data packs write them
@@ -255,7 +255,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_block_behaviour`: What the block simulation asks of a block: the behaviour of a block, the facts of a block state and the world aspects that a behaviour reads and writes
 - `mcrs_minecraft_block_break`: The survival dig kernel: the rate of one tick, the progress sum, the crack stage and what a finish action does
-- `mcrs_minecraft_block_support`: Block support: the support predicates of the block definitions, baked and evaluated, and the shape function that removes a block without support
+- `mcrs_minecraft_block_support`: Block support: the support predicates of the block definitions, baked and evaluated, the shape function that removes a block without support, and the connections of fences, panes, bars, walls and gates
 
 ### chat
 

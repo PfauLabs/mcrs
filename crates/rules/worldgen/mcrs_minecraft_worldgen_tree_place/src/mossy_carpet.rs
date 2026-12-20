@@ -1,19 +1,12 @@
+use mcrs_minecraft_block::side_height::SideHeight;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_worldgen_feature::placer::StateMask;
 use rustc_hash::FxHashMap as HashMap;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum WallSide {
-    #[default]
-    None,
-    Low,
-    Tall,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CarpetShape {
     pub base: bool,
-    pub sides: [WallSide; 4],
+    pub sides: [SideHeight; 4],
 }
 
 impl CarpetShape {
@@ -24,7 +17,7 @@ impl CarpetShape {
     }
 
     pub fn has_faces(self) -> bool {
-        self.base || self.sides.iter().any(|side| *side != WallSide::None)
+        self.base || self.sides.iter().any(|side| *side != SideHeight::None)
     }
 }
 

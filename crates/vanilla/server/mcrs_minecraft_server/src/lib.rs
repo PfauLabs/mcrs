@@ -17,4 +17,4 @@ pub use minecraft_server_plugins::{
     VanillaPlayerPosePlugin, VanillaRespawnPlugin, VanillaSprintAttributePlugin,
     VanillaSwingPlugin,
 };
-pub use vanilla_blocks::VanillaBlocksPlugin;
+pub use vanilla_blocks::{VANILLA_BAKE, VanillaBlocksPlugin};

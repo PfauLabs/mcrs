@@ -1,4 +1,5 @@
 use glam::IVec3;
+use mcrs_minecraft_block::side_height::SideHeight;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
@@ -8,7 +9,7 @@ use mcrs_voxel::{BlockPos, BlockStateId};
 
 use std::sync::Arc;
 
-use mcrs_minecraft_worldgen_tree_place::mossy_carpet::{CarpetShape, MossyCarpetStates, WallSide};
+use mcrs_minecraft_worldgen_tree_place::mossy_carpet::{CarpetShape, MossyCarpetStates};
 use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
 use mcrs_minecraft_worldgen_tree_place::tables::{BlockTables, DoubleHalf};
 
@@ -116,29 +117,29 @@ fn updated<W: WorldGenVolume>(
     let faces = Direction::HORIZONTAL.into_iter().zip(&states.attaches);
     for (face, (slot, (direction, attaches))) in shape.sides.iter_mut().zip(faces).enumerate() {
         let mut side = if can_attach(site, attaches, pos, direction) {
-            WallSide::Low
+            SideHeight::Low
         } else {
-            WallSide::None
+            SideHeight::None
         };
 
-        if side == WallSide::Low {
+        if side == SideHeight::Low {
             let up = *above.get_or_insert_with(|| states.shape(site.get(pos + IVec3::Y)));
             if let Some(up) = up
                 && up
                     .sides
                     .get(face)
-                    .is_some_and(|side| *side != WallSide::None)
+                    .is_some_and(|side| *side != SideHeight::None)
                 && !up.base
             {
-                side = WallSide::Tall;
+                side = SideHeight::Tall;
             }
 
             if !base {
                 let down = *below.get_or_insert_with(|| states.shape(site.get(pos - IVec3::Y)));
                 if let Some(down) = down
-                    && down.sides.get(face) == Some(&WallSide::None)
+                    && down.sides.get(face) == Some(&SideHeight::None)
                 {
-                    side = WallSide::None;
+                    side = SideHeight::None;
                 }
             }
         }
@@ -167,8 +168,8 @@ fn topper<W: WorldGenVolume>(
 
     let mut shape = updated(states, site, CarpetShape::default(), above);
     for side in &mut shape.sides {
-        if *side != WallSide::None && !side_survives() {
-            *side = WallSide::None;
+        if *side != SideHeight::None && !side_survives() {
+            *side = SideHeight::None;
         }
     }
 
@@ -369,12 +370,13 @@ mod tests {
 #[cfg(test)]
 mod carpet_tests {
     use super::*;
+    use mcrs_minecraft_block::side_height::SideHeight;
     use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_worldgen_feature::placer::StateMask;
     use mcrs_minecraft_worldgen_feature::placer::{
         BoxRegion, DeniedAccesses, WorldStates, mask_of,
     };
-    use mcrs_minecraft_worldgen_tree_place::mossy_carpet::{CarpetShape, SHAPE_COUNT, WallSide};
+    use mcrs_minecraft_worldgen_tree_place::mossy_carpet::{CarpetShape, SHAPE_COUNT};
     use rustc_hash::FxHashMap as HashMap;
     use std::sync::Arc;
 
@@ -388,12 +390,8 @@ mod carpet_tests {
         let mut by_state = HashMap::default();
         for base in [false, true] {
             for code in 0..81 {
-                let sides =
-                    [code / 27, code / 9 % 3, code / 3 % 3, code % 3].map(|value| match value {
-                        0 => WallSide::None,
-                        1 => WallSide::Low,
-                        _ => WallSide::Tall,
-                    });
+                let sides = [code / 27, code / 9 % 3, code / 3 % 3, code % 3]
+                    .map(|digit| [SideHeight::None, SideHeight::Low, SideHeight::Tall][digit]);
                 let shape = CarpetShape { base, sides };
                 let id = VoxelId(CARPET_BASE + shape.index() as u16);
                 by_shape[shape.index()] = id;
@@ -448,7 +446,7 @@ mod carpet_tests {
             .shape(volume.voxel_in_area(ORIGIN))
             .expect("a carpet");
         assert!(shape.base);
-        assert_eq!(shape.sides, [WallSide::None; 4]);
+        assert_eq!(shape.sides, [SideHeight::None; 4]);
         assert_eq!(
             volume.voxel_in_area(ORIGIN + IVec3::Y),
             AIR,
@@ -469,10 +467,10 @@ mod carpet_tests {
         assert!(shape.base);
         assert_ne!(
             shape.sides[0],
-            WallSide::None,
+            SideHeight::None,
             "the north side climbs the wall"
         );
-        assert_eq!(shape.sides[1..], [WallSide::None; 3]);
+        assert_eq!(shape.sides[1..], [SideHeight::None; 3]);
     }
 
     #[test]

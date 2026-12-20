@@ -1,39 +1,48 @@
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
-use bevy_ecs::query::With;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
-use bevy_ecs::system::{Commands, Local, Query, Res};
+use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
+use bevy_ecs::world::EntityWorldMut;
+use bevy_math::DVec3;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
+use mcrs_minecraft_block_behaviour::{PlaceRequest, WriteId, WriteResult};
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_block_support::BlockSupport;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_block::{
-    BlockBreakSet, UseItemOnRequest, block_state, eye_position, in_reach, reach,
+    BlockBreakSet, BlockSimulationSet, PendingBlocks, UseItemOnRequest, block_state, eye_position,
+    in_reach, reach,
 };
-use mcrs_minecraft_engine_block_update::BlockSetRequest;
+use mcrs_minecraft_engine_block_update::{
+    BlockPlaceRequest, BlockSetRequest, BlockWriteOutcome, WriteAnswerSet, WriteIds,
+};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
+use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_item::{StackCommandsExt, Stacks};
+use mcrs_minecraft_engine_item::{
+    HolderCommandsExt, StackCommandsExt, Stacks, capacity, spawn_stack,
+};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_player_state::TeleportSync;
+use mcrs_minecraft_engine_player_state::{PlayerBody, ShiftKey};
 use mcrs_minecraft_engine_player_swing::SwingPlayer;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::PlayerOpLevel;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::Holds;
+use mcrs_minecraft_item_stack::{Count, ItemStack};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
@@ -47,10 +56,9 @@ use rustc_hash::FxHashMap;
 
 use crate::adventure_rules::{AdventureRules, Clicked};
 use crate::pick_block::pick_blocks;
-use crate::{Click, Spot, placed_state, replaceable};
 use mcrs_minecraft_player_holders::{PickBlockRequest, PlayerInventoryAction};
 
-#[derive(Clone)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct BlockPlacePlugin;
 
 impl Plugin for BlockPlacePlugin {
@@ -58,13 +66,23 @@ impl Plugin for BlockPlacePlugin {
         app.add_message::<SwingPlayer>()
             .add_message::<PickBlockRequest>()
             .add_message::<PlayerInventoryAction>()
+            .add_message::<BlockWriteOutcome>()
+            .add_message::<BlockPlaceRequest>()
+            .init_resource::<WriteIds>()
+            .init_resource::<PlaceAnswers>()
             .add_systems(
                 FixedUpdate,
                 (
-                    place_blocks
+                    request_placements
                         .run_if(on_message::<UseItemOnRequest>)
                         .in_set(TickSet::ClientInput)
                         .after(BlockBreakSet),
+                    answer_placements
+                        .run_if(answers_pending)
+                        .in_set(TickSet::WorldWrite)
+                        .in_set(WriteAnswerSet::Placement)
+                        .after(BlockSimulationSet)
+                        .before(DamageSet::Collect),
                     pick_blocks
                         .run_if(on_message::<PickBlockRequest>)
                         .in_set(TickSet::ClientInput)
@@ -89,34 +107,66 @@ const HIGHEST_CURSOR: f32 = 1.5;
 
 type PlacerItem<'a> = (
     &'a Owner,
+    &'a EntityUuid,
     &'a PlayerGameMode,
     PlayerBody,
     &'a InDimension,
     &'a Transform,
+    Option<&'a ShiftKey>,
     Option<&'a PlayerOpLevel>,
     Option<&'a TeleportSync>,
     Option<&'a Slots>,
     Option<&'a Selected>,
 );
 
+struct Taken {
+    id: WriteId,
+    player: Entity,
+    slot: u16,
+    stack: Entity,
+    item: Option<ItemStack>,
+    room: u8,
+    at: DVec3,
+    swing: SwingPlayer,
+}
+
+struct Answer {
+    session: PlayerSession,
+    dimension: Entity,
+    face: Direction,
+    clicked: BlockPos,
+    adjacent: BlockPos,
+    heights: (i32, i32),
+    void_air: BlockStateId,
+    limit_message: bool,
+    taken: Option<Taken>,
+}
+
+#[derive(Resource, Default)]
+struct PlaceAnswers(Vec<Answer>);
+
+#[cfg_attr(mcrs_lint, mcrs::event_condition)]
+fn answers_pending(answers: Res<PlaceAnswers>) -> bool {
+    !answers.0.is_empty()
+}
+
 #[expect(
     clippy::too_many_lines,
-    reason = "the checks of PLC-ORD-001 run in their order over one request"
+    reason = "the checks of PLC-ORD-001 that read no block run in their order over one request"
 )]
-fn place_blocks(
+fn request_placements(
     mut requests: MessageReader<UseItemOnRequest>,
     placers: Query<PlacerItem>,
-    bodies: Query<(&Transform, &PlayerGameMode, PlayerBody), With<Player>>,
-    stacks: Stacks,
+    mut stacks: Stacks,
     world: WorldView,
     definitions: Option<Res<Blocks>>,
-    support: Option<Res<BlockSupport>>,
     items: Option<Res<Items>>,
     adventure: AdventureRules,
+    writes: PendingBlocks,
     mut packets: MessageWriter<OutboundPlayerPacket>,
-    mut blocks: MessageWriter<BlockSetRequest>,
-    mut swings: MessageWriter<SwingPlayer>,
-    mut placed: Local<FxHashMap<BlockPos, BlockStateId>>,
+    mut places: MessageWriter<BlockPlaceRequest>,
+    mut ids: ResMut<WriteIds>,
+    mut answers: ResMut<PlaceAnswers>,
     mut spent: Local<FxHashMap<Entity, u8>>,
     mut commands: Commands,
 ) {
@@ -124,14 +174,24 @@ fn place_blocks(
         requests.clear();
         return;
     };
-    placed.clear();
     spent.clear();
     for request in requests.read() {
         if request.sequence.0 < 0 {
             continue;
         }
-        let Ok((owner, mode, body, dimension, transform, op_level, teleport, slots, selected)) =
-            placers.get(request.entity)
+        let Ok((
+            owner,
+            uuid,
+            mode,
+            body,
+            dimension,
+            transform,
+            shift,
+            op_level,
+            teleport,
+            slots,
+            selected,
+        )) = placers.get(request.entity)
         else {
             continue;
         };
@@ -160,25 +220,12 @@ fn place_blocks(
             continue;
         }
         let void_air = definitions.default_state_of(Block::VoidAir.id());
-        let block_at =
-            |placed: &FxHashMap<BlockPos, BlockStateId>, pos: BlockPos| match placed.get(&pos) {
-                Some(&state) => Some(state),
-                None => match view.block(pos) {
-                    Ok(state) => Some(state),
-                    Err(Unavailable::Outside) => Some(void_air),
-                    Err(_) => None,
-                },
-            };
         let adjacent = clicked + request.face.normal();
-        let Some(clicked_state) = block_at(&placed, clicked) else {
-            continue;
+        let slot = match request.hand {
+            Hand::Main => selected.map(|selected| u16::from(selected.0)),
+            Hand::Off => Some(OFF_HAND),
         };
-        let adjacent_state = block_at(&placed, adjacent);
-        let held_stack = match request.hand {
-            Hand::Main => selected.map(|selected| usize::from(selected.0)),
-            Hand::Off => Some(usize::from(OFF_HAND)),
-        }
-        .and_then(|slot| slots?.get(slot));
+        let held_stack = slot.and_then(|slot| slots?.get(usize::from(slot)));
         let ignites = held_stack
             .and_then(|stack| stacks.kind(stack))
             .is_some_and(|kind| {
@@ -187,78 +234,249 @@ fn place_blocks(
             });
         let held = held_stack.and_then(|stack| {
             let item = block_item(&definitions, &items, &stacks, stack)?;
-            (spent.get(&stack).copied().unwrap_or(0) < item.count).then(|| HeldBlock {
-                stack,
-                block: item.block,
-                swing: placement_swing(request.entity, request.hand, item.interact),
-            })
+            (spent.get(&stack).copied().unwrap_or(0) < item.count).then_some((stack, item))
         });
+        let holds_block = held.is_some();
         let teleporting = teleport.is_some_and(|teleport| teleport.pending().is_some());
-        let placement = held.filter(|_| !teleporting).and_then(|held_item| {
-            let placer = Placer {
-                mode: mode.0,
-                op_level: op_level.map_or(0, |level| level.clamped()),
-                held: held_item.block,
-                body: body_of(transform, dimensions),
-                can_place_on: mode.0 != GameMode::Adventure
-                    || adventure.allows(
+        let placer = Placer {
+            mode: mode.0,
+            op_level: op_level.map_or(0, |level| level.clamped()),
+        };
+        let passes = |stack: Entity, block: Id<Block>| {
+            let can_place_on = mode.0 != GameMode::Adventure
+                || writes.block(&view, clicked).is_ok_and(|state| {
+                    adventure.allows(
                         &stacks,
-                        held_item.stack,
+                        stack,
                         &definitions,
                         Clicked {
                             dimension: dimension.0,
                             pos: clicked,
-                            state: clicked_state,
-                            entity_current: !placed.contains_key(&clicked),
+                            state,
+                            entity_current: !writes.is_pending(clicked),
                         },
-                    ),
-            };
-            let click = Click {
-                face: request.face,
-                cursor_y: request.cursor.y,
-                yaw: transform.rotation.yaw(),
-                pitch: transform.rotation.pitch(),
-            };
-            let others = bodies
-                .iter()
-                .filter(|(_, mode, ..)| mode.0 != GameMode::Spectator)
-                .map(|(transform, _, body)| body_of(transform, body.dimensions()));
-            let spots = ((clicked, clicked_state), (adjacent, adjacent_state));
-            let can_stay = |pos, state| {
-                support.as_deref().is_none_or(|support| {
-                    let read = |at| block_at(&placed, at).unwrap_or(void_air);
-                    support.can_stay(state, pos, read)
-                })
-            };
-            place(
-                &definitions,
-                &placer,
-                &click,
-                spots,
-                can_stay,
-                others,
-                heights,
-            )
+                    )
+                });
+            can_place_on && placer.allows(block)
+        };
+        let accepted = held
+            .filter(|&(stack, ref item)| !teleporting && passes(stack, item.block))
+            .zip(slot);
+        let taken = accepted.map(|((stack, item), slot)| {
+            let consumes = mode.0 != GameMode::Creative;
+            let returned = consumes.then(|| one_of(&mut stacks, stack)).flatten();
+            if consumes {
+                let count = spent.entry(stack).or_default();
+                *count = count.saturating_add(1);
+                commands.entity(stack).consume(1);
+            }
+            let id = ids.allocate();
+            places.write(BlockPlaceRequest {
+                id,
+                dimension: dimension.0,
+                request: PlaceRequest {
+                    clicked,
+                    face: request.face,
+                    cursor: request.cursor.to_array(),
+                    yaw: transform.rotation.yaw(),
+                    pitch: transform.rotation.pitch(),
+                    sneaking: shift.is_some_and(|shift| shift.0),
+                    held: item.state,
+                },
+                placer: *uuid,
+                bounds: Aabb::of_body(transform.translation, dimensions.width, dimensions.height),
+                recursion_left: BlockSetRequest::RECURSION_LIMIT,
+            });
+            Taken {
+                id,
+                player: request.entity,
+                slot,
+                stack,
+                item: returned,
+                room: capacity(&stacks, stack),
+                at: transform.translation,
+                swing: placement_swing(request.entity, request.hand, item.interact),
+            }
         });
-        if placement.is_none()
-            && (held.is_some() || ignites)
-            && at_limit(request.face, clicked.y, heights)
-        {
-            packets.write_batch(height_message(session, request.face, heights));
+        answers.0.push(Answer {
+            session,
+            dimension: dimension.0,
+            face: request.face,
+            clicked,
+            adjacent,
+            heights,
+            void_air,
+            limit_message: (holds_block || ignites) && at_limit(request.face, clicked.y, heights),
+            taken,
+        });
+    }
+}
+
+fn one_of(stacks: &mut Stacks, stack: Entity) -> Option<ItemStack> {
+    let mut value = stacks.to_value(stack)?;
+    value.set_count(Count::new(1)?);
+    Some(value)
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the answer reads the outcome, the world and the hand, and writes packets, swings and the item"
+)]
+fn answer_placements(
+    mut outcomes: MessageReader<BlockWriteOutcome>,
+    mut answers: ResMut<PlaceAnswers>,
+    world: WorldView,
+    holders: Query<&Slots>,
+    stacks: Stacks,
+    mut packets: MessageWriter<OutboundPlayerPacket>,
+    mut swings: MessageWriter<SwingPlayer>,
+    mut waiting: Local<FxHashMap<WriteId, usize>>,
+    mut results: Local<Vec<Option<WriteResult>>>,
+    mut returned: Local<FxHashMap<Entity, u8>>,
+    mut spawned: Local<Vec<Returned>>,
+    mut commands: Commands,
+) {
+    returned.clear();
+    spawned.clear();
+    waiting.clear();
+    results.clear();
+    results.resize(answers.0.len(), None);
+    for (index, answer) in answers.0.iter().enumerate() {
+        if let Some(taken) = &answer.taken {
+            waiting.insert(taken.id, index);
         }
-        if let (Some((pos, new_state)), Some(held_item)) = (placement, held) {
-            if mode.0 != GameMode::Creative {
-                commands.entity(held_item.stack).consume(1);
-                *spent.entry(held_item.stack).or_default() += 1;
-            }
-            placed.insert(pos, new_state);
-            blocks.write(BlockSetRequest::set(dimension.0, pos, new_state));
-            swings.write(held_item.swing);
+    }
+    for outcome in outcomes.read() {
+        let Some(&index) = waiting.get(&outcome.id) else {
+            continue;
+        };
+        let same_dimension = answers
+            .0
+            .get(index)
+            .is_some_and(|answer| answer.dimension == outcome.dimension);
+        if let (true, Some(slot)) = (same_dimension, results.get_mut(index)) {
+            *slot = Some(outcome.result);
         }
-        for pos in [clicked, adjacent] {
-            if let Some(state) = block_at(&placed, pos) {
-                packets.write(to(session, block_state(pos, state)));
+    }
+    for (index, answer) in answers.0.drain(..).enumerate() {
+        let placed = matches!(
+            results.get(index).copied().flatten(),
+            Some(WriteResult::Written { changed: true, .. })
+        );
+        match answer.taken {
+            Some(taken) if placed => {
+                swings.write(taken.swing);
             }
+            taken => {
+                if let Some(taken) = taken {
+                    give_back(
+                        taken,
+                        &holders,
+                        &stacks,
+                        &mut returned,
+                        &mut spawned,
+                        commands.reborrow(),
+                    );
+                }
+                if answer.limit_message {
+                    packets.write_batch(height_message(
+                        answer.session,
+                        answer.face,
+                        answer.heights,
+                    ));
+                }
+            }
+        }
+        let Some(view) = world.get(answer.dimension) else {
+            continue;
+        };
+        for pos in [answer.clicked, answer.adjacent] {
+            let state = match view.block(pos) {
+                Err(Unavailable::Outside) => Ok(answer.void_air),
+                other => other,
+            };
+            if let Ok(state) = state {
+                packets.write(to(answer.session, block_state(pos, state)));
+            }
+        }
+    }
+    for held in spawned.drain(..) {
+        let stack = commands.spawn_empty().id();
+        commands
+            .entity(stack)
+            .queue(move |entity: EntityWorldMut| spawn_stack(entity, held.item))
+            .put_at(held.player, held.slot);
+    }
+}
+
+struct Returned {
+    player: Entity,
+    slot: u16,
+    item: ItemStack,
+    room: u8,
+}
+
+fn give_back(
+    taken: Taken,
+    holders: &Query<&Slots>,
+    stacks: &Stacks,
+    returned: &mut FxHashMap<Entity, u8>,
+    spawned: &mut Vec<Returned>,
+    mut commands: Commands,
+) {
+    let Some(item) = taken.item else {
+        return;
+    };
+    let hand = holders
+        .get(taken.player)
+        .ok()
+        .map(|slots| slots.get(usize::from(taken.slot)));
+    match hand {
+        Some(None) => {
+            let waiting = spawned
+                .iter_mut()
+                .find(|held| held.player == taken.player && held.slot == taken.slot);
+            match waiting {
+                None => spawned.push(Returned {
+                    player: taken.player,
+                    slot: taken.slot,
+                    item,
+                    room: taken.room,
+                }),
+                Some(held) => {
+                    let next = (held.item.same_item(&item) && held.item.same_components(&item))
+                        .then(|| held.item.count().get().checked_add(1))
+                        .flatten()
+                        .filter(|&next| next <= held.room)
+                        .and_then(Count::new);
+                    match next {
+                        Some(next) => held.item.set_count(next),
+                        None => {
+                            commands.entity(taken.player).give_or_drop(item, taken.at);
+                        }
+                    }
+                }
+            }
+        }
+        Some(Some(stack)) if stack == taken.stack => {
+            let back = returned.get(&stack).copied().unwrap_or(0);
+            let next = stacks
+                .count(stack)
+                .and_then(|count| count.get().checked_add(back)?.checked_add(1))
+                .filter(|&next| next <= capacity(stacks, stack))
+                .and_then(Count::new);
+            match next {
+                Some(next) => {
+                    returned.insert(stack, back.saturating_add(1));
+                    commands.entity(stack).insert(next).touch();
+                }
+                None => {
+                    commands.entity(taken.player).give_or_drop(item, taken.at);
+                }
+            }
+        }
+        _ => {
+            commands.entity(taken.player).give_or_drop(item, taken.at);
         }
     }
 }
@@ -266,64 +484,18 @@ fn place_blocks(
 struct Placer {
     mode: GameMode,
     op_level: u8,
-    held: Id<Block>,
-    body: Aabb,
-    can_place_on: bool,
 }
 
-fn body_of(transform: &Transform, dimensions: Dimensions) -> Aabb {
-    Aabb::of_body(transform.translation, dimensions.width, dimensions.height)
-}
-
-fn place(
-    definitions: &BlockDefinitions,
-    placer: &Placer,
-    click: &Click,
-    (clicked, adjacent): ((BlockPos, BlockStateId), (BlockPos, Option<BlockStateId>)),
-    can_stay: impl FnOnce(BlockPos, BlockStateId) -> bool,
-    mut others: impl Iterator<Item = Aabb>,
-    (lowest, highest): (i32, i32),
-) -> Option<(BlockPos, BlockStateId)> {
-    match placer.mode {
-        GameMode::Spectator => return None,
-        GameMode::Adventure if !placer.can_place_on => return None,
-        _ => {}
+impl Placer {
+    fn allows(&self, block: Id<Block>) -> bool {
+        if self.mode == GameMode::Spectator {
+            return false;
+        }
+        let operator_block = OPERATOR_BLOCKS
+            .iter()
+            .any(|operator| operator.id() == block);
+        !operator_block || (self.mode == GameMode::Creative && self.op_level >= OPERATOR_LEVEL)
     }
-    let (target, replaced) = if replaceable(definitions, clicked.1, placer.held, Spot::Clicked) {
-        clicked
-    } else {
-        (adjacent.0, adjacent.1?)
-    };
-    if !replaceable(definitions, replaced, placer.held, Spot::Adjacent) {
-        return None;
-    }
-    let operator_block = OPERATOR_BLOCKS
-        .iter()
-        .any(|block| block.id() == placer.held);
-    if operator_block && (placer.mode != GameMode::Creative || placer.op_level < OPERATOR_LEVEL) {
-        return None;
-    }
-    let state = placed_state(definitions, placer.held, click, replaced)?;
-    if !can_stay(target, state) {
-        return None;
-    }
-    let origin = target.as_dvec3();
-    let shape = definitions.shape(definitions.state(state).collision_shape);
-    let overlaps = |body: &Aabb| {
-        shape.iter().any(|bounds| {
-            Aabb::new(
-                origin + bounds.min.as_dvec3(),
-                origin + bounds.max.as_dvec3(),
-            )
-            .intersects(body)
-        })
-    };
-    if overlaps(&placer.body) || others.any(|body| overlaps(&body)) {
-        return None;
-    }
-    (lowest..=highest)
-        .contains(&target.y)
-        .then_some((target, state))
 }
 
 fn at_limit(face: Direction, y: i32, (lowest, highest): (i32, i32)) -> bool {
@@ -340,15 +512,9 @@ fn cursor_in_range(cursor: [f32; 3]) -> bool {
         .all(|value| (LOWEST_CURSOR..=HIGHEST_CURSOR).contains(value))
 }
 
-#[derive(Clone, Copy)]
-struct HeldBlock {
-    stack: Entity,
-    block: Id<Block>,
-    swing: SwingPlayer,
-}
-
 struct BlockItem {
     block: Id<Block>,
+    state: BlockStateId,
     count: u8,
     interact: Option<SwingAnimation>,
 }
@@ -376,6 +542,7 @@ fn block_item(
     let interact: Option<InteractAnimation> = view.get();
     Some(BlockItem {
         block: definitions.block_index(state)?,
+        state,
         count: stacks.count(stack)?.get(),
         interact: interact.map(|animation| animation.0),
     })
@@ -401,66 +568,4 @@ fn height_message(
             overlay: true,
         }),
     ))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use glam::DVec3;
-    use mcrs_minecraft_registry_fixtures::test_corpus;
-
-    fn placed_in(mode: GameMode, can_place_on: bool) -> bool {
-        let definitions: &BlockDefinitions = &test_corpus().0;
-        let state = |name: &str| {
-            definitions
-                .default_state(&format!("minecraft:{name}"))
-                .expect("the block exists")
-        };
-        let dirt = definitions.block_index(state("dirt")).expect("a block");
-        let placer = Placer {
-            mode,
-            op_level: 0,
-            held: dirt,
-            body: Aabb::of_body(DVec3::splat(100.0), 0.6, 1.8),
-            can_place_on,
-        };
-        let click = Click {
-            face: Direction::Up,
-            cursor_y: 1.0,
-            yaw: 0.0,
-            pitch: 0.0,
-        };
-        let spots = (
-            (BlockPos::new(0, 0, 0), state("stone")),
-            (BlockPos::new(0, 1, 0), Some(BlockStateId::AIR)),
-        );
-        place(
-            definitions,
-            &placer,
-            &click,
-            spots,
-            |_, _| true,
-            std::iter::empty(),
-            (-64, 320),
-        )
-        .is_some()
-    }
-
-    #[test]
-    fn only_adventure_mode_reads_the_can_place_on_test_plc_inv_003_010() {
-        let cases = [
-            (GameMode::Survival, false, true),
-            (GameMode::Creative, false, true),
-            (GameMode::Adventure, true, true),
-            (GameMode::Adventure, false, false),
-            (GameMode::Spectator, true, false),
-        ];
-        for (mode, can_place_on, placed) in cases {
-            assert_eq!(
-                placed_in(mode, can_place_on),
-                placed,
-                "{mode:?} {can_place_on}"
-            );
-        }
-    }
 }

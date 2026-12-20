@@ -16,6 +16,7 @@ mod access {
 mod block {
     mod anvil_block_states;
     mod block_break;
+    mod block_connections;
     mod block_entities;
     mod block_loot_addressing;
     mod block_place;

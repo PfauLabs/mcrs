@@ -145,7 +145,8 @@ impl Serialize for NetworkTimeline<Named> {
 
 impl<'de> Deserialize<'de> for NetworkTimeline<Named> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Timeline::<Named>::deserialize(d).map(|timeline| NetworkTimeline(timeline.synced()))
+        <Timeline<Named> as Deserialize<'de>>::deserialize(d)
+            .map(|timeline| NetworkTimeline(timeline.synced()))
     }
 }
 

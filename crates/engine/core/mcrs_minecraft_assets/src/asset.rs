@@ -18,39 +18,43 @@ pub enum CorpusReadError {
     },
 }
 
+pub async fn load_json_corpus(
+    reader: &dyn ErasedAssetReader,
+    directory: &str,
+) -> Result<Vec<(String, Vec<u8>)>, CorpusReadError> {
+    let mut stream = reader
+        .read_directory(Path::new(directory))
+        .await
+        .map_err(|source| CorpusReadError::ListDirectory {
+            directory: directory.into(),
+            source,
+        })?;
+    let mut paths = Vec::new();
+    while let Some(path) = stream.next().await {
+        if path.extension().is_some_and(|e| e == "json") {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    let mut files = Vec::with_capacity(paths.len());
+    for path in paths {
+        let display = path.display().to_string();
+        let bytes = read_whole(reader, &path)
+            .await
+            .map_err(|source| CorpusReadError::Read {
+                path: display.clone(),
+                source,
+            })?;
+        files.push((display, bytes));
+    }
+    Ok(files)
+}
+
 pub fn read_json_corpus(
     reader: &dyn ErasedAssetReader,
     directory: &str,
 ) -> Result<Vec<(String, Vec<u8>)>, CorpusReadError> {
-    block_on(async {
-        let mut stream = reader
-            .read_directory(Path::new(directory))
-            .await
-            .map_err(|source| CorpusReadError::ListDirectory {
-                directory: directory.into(),
-                source,
-            })?;
-        let mut paths = Vec::new();
-        while let Some(path) = stream.next().await {
-            if path.extension().is_some_and(|e| e == "json") {
-                paths.push(path);
-            }
-        }
-        paths.sort();
-        let mut files = Vec::with_capacity(paths.len());
-        for path in paths {
-            let display = path.display().to_string();
-            let bytes =
-                read_whole(reader, &path)
-                    .await
-                    .map_err(|source| CorpusReadError::Read {
-                        path: display.clone(),
-                        source,
-                    })?;
-            files.push((display, bytes));
-        }
-        Ok(files)
-    })
+    block_on(load_json_corpus(reader, directory))
 }
 
 pub async fn read_whole(

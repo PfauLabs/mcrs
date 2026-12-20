@@ -1,0 +1,837 @@
+{
+  "target": {
+    "operators": []
+  },
+  "observe": {
+    "swing": true
+  },
+  "steps": [
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "difficulty peaceful",
+          "gamerule spawn_mobs false",
+          "kill @e[type=!minecraft:player]",
+          "tick freeze"
+        ]
+      }
+    },
+    {
+      "id": "e13a_join_placer",
+      "join": "conntickplacea"
+    },
+    {
+      "id": "e13a_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -60 2 minecraft:stone",
+          "setblock 1 -60 2 minecraft:oak_fence",
+          "clear conntickplacea",
+          "item replace entity conntickplacea weapon.mainhand with minecraft:oak_fence",
+          "tp conntickplacea 0.5 -60 0.5 180 30",
+          "gamemode creative conntickplacea",
+          "kill @e[type=minecraft:item]"
+        ]
+      }
+    },
+    {
+      "id": "e13a_sync_placer",
+      "sync_position": "conntickplacea"
+    },
+    {
+      "id": "e13a_same_tick",
+      "sequence": {
+        "steps": [
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          },
+          {
+            "player_action": {
+              "client": "conntickplacea",
+              "status": "start_destroy_block",
+              "position": [
+                3,
+                -60,
+                2
+              ],
+              "face": "up"
+            }
+          },
+          {
+            "use_item_on": {
+              "client": "conntickplacea",
+              "hand": "main",
+              "position": [
+                2,
+                -61,
+                2
+              ],
+              "face": "up",
+              "sequence": 41
+            }
+          },
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "e13a_read",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:oak_fence",
+          "execute if block 2 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[waterlogged=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence",
+          "execute if block 1 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "e13a_leave_placer",
+      "leave": "conntickplacea"
+    },
+    {
+      "id": "e13b_join_placer",
+      "join": "conntickplaceb"
+    },
+    {
+      "id": "e13b_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -60 2 minecraft:stone",
+          "setblock 1 -60 2 minecraft:oak_fence",
+          "clear conntickplaceb",
+          "item replace entity conntickplaceb weapon.mainhand with minecraft:oak_fence",
+          "tp conntickplaceb 0.5 -60 0.5 180 30",
+          "gamemode creative conntickplaceb",
+          "kill @e[type=minecraft:item]"
+        ]
+      }
+    },
+    {
+      "id": "e13b_sync_placer",
+      "sync_position": "conntickplaceb"
+    },
+    {
+      "id": "e13b_same_tick",
+      "sequence": {
+        "steps": [
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          },
+          {
+            "use_item_on": {
+              "client": "conntickplaceb",
+              "hand": "main",
+              "position": [
+                2,
+                -61,
+                2
+              ],
+              "face": "up",
+              "sequence": 42
+            }
+          },
+          {
+            "player_action": {
+              "client": "conntickplaceb",
+              "status": "start_destroy_block",
+              "position": [
+                3,
+                -60,
+                2
+              ],
+              "face": "up"
+            }
+          },
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "e13b_read",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:oak_fence",
+          "execute if block 2 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[waterlogged=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence",
+          "execute if block 1 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "e13b_leave_placer",
+      "leave": "conntickplaceb"
+    },
+    {
+      "id": "e13c_join_placer",
+      "join": "conntickplacec"
+    },
+    {
+      "id": "e13c_join_breaker",
+      "join": "conntickbreakc"
+    },
+    {
+      "id": "e13c_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -60 2 minecraft:stone",
+          "setblock 1 -60 2 minecraft:oak_fence",
+          "clear conntickplacec",
+          "item replace entity conntickplacec weapon.mainhand with minecraft:oak_fence",
+          "tp conntickplacec 0.5 -60 0.5 180 30",
+          "gamemode creative conntickplacec",
+          "kill @e[type=minecraft:item]",
+          "clear conntickbreakc",
+          "item replace entity conntickbreakc weapon.mainhand with minecraft:oak_fence",
+          "tp conntickbreakc 0.5 -60 4.5 180 30",
+          "gamemode creative conntickbreakc"
+        ]
+      }
+    },
+    {
+      "id": "e13c_sync_placer",
+      "sync_position": "conntickplacec"
+    },
+    {
+      "id": "e13c_sync_breaker",
+      "sync_position": "conntickbreakc"
+    },
+    {
+      "id": "e13c_same_tick",
+      "sequence": {
+        "steps": [
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          },
+          {
+            "player_action": {
+              "client": "conntickbreakc",
+              "status": "start_destroy_block",
+              "position": [
+                3,
+                -60,
+                2
+              ],
+              "face": "up"
+            }
+          },
+          {
+            "use_item_on": {
+              "client": "conntickplacec",
+              "hand": "main",
+              "position": [
+                2,
+                -61,
+                2
+              ],
+              "face": "up",
+              "sequence": 43
+            }
+          },
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "e13c_read",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:oak_fence",
+          "execute if block 2 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[waterlogged=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence",
+          "execute if block 1 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "e13c_leave_placer",
+      "leave": "conntickplacec"
+    },
+    {
+      "id": "e13c_leave_breaker",
+      "leave": "conntickbreakc"
+    },
+    {
+      "id": "e13c2_join_placer",
+      "join": "conntickplacec2"
+    },
+    {
+      "id": "e13c2_join_breaker",
+      "join": "conntickbreakc2"
+    },
+    {
+      "id": "e13c2_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -60 2 minecraft:stone",
+          "setblock 1 -60 2 minecraft:oak_fence",
+          "clear conntickplacec2",
+          "item replace entity conntickplacec2 weapon.mainhand with minecraft:oak_fence",
+          "tp conntickplacec2 0.5 -60 0.5 180 30",
+          "gamemode creative conntickplacec2",
+          "kill @e[type=minecraft:item]",
+          "clear conntickbreakc2",
+          "item replace entity conntickbreakc2 weapon.mainhand with minecraft:oak_fence",
+          "tp conntickbreakc2 0.5 -60 4.5 180 30",
+          "gamemode creative conntickbreakc2"
+        ]
+      }
+    },
+    {
+      "id": "e13c2_sync_placer",
+      "sync_position": "conntickplacec2"
+    },
+    {
+      "id": "e13c2_sync_breaker",
+      "sync_position": "conntickbreakc2"
+    },
+    {
+      "id": "e13c2_same_tick",
+      "sequence": {
+        "steps": [
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          },
+          {
+            "use_item_on": {
+              "client": "conntickplacec2",
+              "hand": "main",
+              "position": [
+                2,
+                -61,
+                2
+              ],
+              "face": "up",
+              "sequence": 44
+            }
+          },
+          {
+            "player_action": {
+              "client": "conntickbreakc2",
+              "status": "start_destroy_block",
+              "position": [
+                3,
+                -60,
+                2
+              ],
+              "face": "up"
+            }
+          },
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "e13c2_read",
+      "console": {
+        "lines": [
+          "execute if block 2 -60 2 minecraft:oak_fence",
+          "execute if block 2 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 2 -60 2 minecraft:oak_fence[waterlogged=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence",
+          "execute if block 1 -60 2 minecraft:oak_fence[north=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence[east=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence[south=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence[west=true]",
+          "execute if block 1 -60 2 minecraft:oak_fence[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "e13c2_leave_placer",
+      "leave": "conntickplacec2"
+    },
+    {
+      "id": "e13c2_leave_breaker",
+      "leave": "conntickbreakc2"
+    },
+    {
+      "id": "e13d_join_placer",
+      "join": "conntickplaced"
+    },
+    {
+      "id": "e13d_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -60 2 minecraft:stone",
+          "setblock 3 -59 2 minecraft:torch",
+          "setblock 2 -60 2 minecraft:stone",
+          "clear conntickplaced",
+          "item replace entity conntickplaced weapon.mainhand with minecraft:oak_fence",
+          "tp conntickplaced 0.5 -60 0.5 180 30",
+          "gamemode creative conntickplaced",
+          "kill @e[type=minecraft:item]"
+        ]
+      }
+    },
+    {
+      "id": "e13d_sync_placer",
+      "sync_position": "conntickplaced"
+    },
+    {
+      "id": "e13d_same_tick",
+      "sequence": {
+        "steps": [
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          },
+          {
+            "player_action": {
+              "client": "conntickplaced",
+              "status": "start_destroy_block",
+              "position": [
+                3,
+                -60,
+                2
+              ],
+              "face": "up"
+            }
+          },
+          {
+            "use_item_on": {
+              "client": "conntickplaced",
+              "hand": "main",
+              "position": [
+                2,
+                -60,
+                2
+              ],
+              "face": "up",
+              "sequence": 45
+            }
+          },
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "e13d_read",
+      "console": {
+        "lines": [
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[north=true]",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]",
+          "execute if block 2 -59 2 minecraft:oak_fence[south=true]",
+          "execute if block 2 -59 2 minecraft:oak_fence[west=true]",
+          "execute if block 2 -59 2 minecraft:oak_fence[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:air",
+          "execute if block 3 -59 2 minecraft:air",
+          "execute if entity @e[type=minecraft:item,x=3.5,y=-59,z=2.5,distance=..1.5,nbt={Item:{id:\"minecraft:torch\"}}]"
+        ]
+      }
+    },
+    {
+      "id": "e13d_leave_placer",
+      "leave": "conntickplaced"
+    },
+    {
+      "id": "e13e_join_placer",
+      "join": "conntickplacee"
+    },
+    {
+      "id": "e13e_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -60 2 minecraft:stone",
+          "setblock 3 -59 2 minecraft:snow[layers=8]",
+          "setblock 2 -60 2 minecraft:stone",
+          "clear conntickplacee",
+          "item replace entity conntickplacee weapon.mainhand with minecraft:oak_fence",
+          "tp conntickplacee 0.5 -60 0.5 180 30",
+          "gamemode creative conntickplacee",
+          "kill @e[type=minecraft:item]"
+        ]
+      }
+    },
+    {
+      "id": "e13e_sync_placer",
+      "sync_position": "conntickplacee"
+    },
+    {
+      "id": "e13e_same_tick",
+      "sequence": {
+        "steps": [
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          },
+          {
+            "player_action": {
+              "client": "conntickplacee",
+              "status": "start_destroy_block",
+              "position": [
+                3,
+                -60,
+                2
+              ],
+              "face": "up"
+            }
+          },
+          {
+            "use_item_on": {
+              "client": "conntickplacee",
+              "hand": "main",
+              "position": [
+                2,
+                -60,
+                2
+              ],
+              "face": "up",
+              "sequence": 46
+            }
+          },
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "e13e_read",
+      "console": {
+        "lines": [
+          "execute if block 2 -59 2 minecraft:oak_fence",
+          "execute if block 2 -59 2 minecraft:oak_fence[north=true]",
+          "execute if block 2 -59 2 minecraft:oak_fence[east=true]",
+          "execute if block 2 -59 2 minecraft:oak_fence[south=true]",
+          "execute if block 2 -59 2 minecraft:oak_fence[west=true]",
+          "execute if block 2 -59 2 minecraft:oak_fence[waterlogged=true]",
+          "execute if block 3 -60 2 minecraft:air",
+          "execute if block 3 -59 2 minecraft:air",
+          "execute if entity @e[type=minecraft:item,x=3.5,y=-59,z=2.5,distance=..1.5,nbt={Item:{id:\"minecraft:snowball\"}}]"
+        ]
+      }
+    },
+    {
+      "id": "e13e_leave_placer",
+      "leave": "conntickplacee"
+    },
+    {
+      "id": "e13f_join_placer",
+      "join": "conntickplacef"
+    },
+    {
+      "id": "e13f_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -60 2 minecraft:stone",
+          "setblock 3 -59 2 minecraft:snow[layers=8]",
+          "clear conntickplacef",
+          "item replace entity conntickplacef weapon.mainhand with minecraft:torch",
+          "tp conntickplacef 0.5 -60 0.5 180 30",
+          "gamemode creative conntickplacef",
+          "kill @e[type=minecraft:item]"
+        ]
+      }
+    },
+    {
+      "id": "e13f_sync_placer",
+      "sync_position": "conntickplacef"
+    },
+    {
+      "id": "e13f_same_tick",
+      "sequence": {
+        "steps": [
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          },
+          {
+            "player_action": {
+              "client": "conntickplacef",
+              "status": "start_destroy_block",
+              "position": [
+                3,
+                -60,
+                2
+              ],
+              "face": "up"
+            }
+          },
+          {
+            "use_item_on": {
+              "client": "conntickplacef",
+              "hand": "main",
+              "position": [
+                3,
+                -59,
+                2
+              ],
+              "face": "up",
+              "sequence": 47
+            }
+          },
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "e13f_read",
+      "console": {
+        "lines": [
+          "execute if block 3 -60 2 minecraft:air",
+          "execute if block 3 -59 2 minecraft:air",
+          "execute if block 3 -58 2 minecraft:air",
+          "execute if block 3 -59 2 minecraft:torch",
+          "execute if block 3 -58 2 minecraft:torch",
+          "execute if entity @e[type=minecraft:item,x=3.5,y=-58,z=2.5,distance=..1.5,nbt={Item:{id:\"minecraft:torch\"}}]"
+        ]
+      }
+    },
+    {
+      "id": "e13f_leave_placer",
+      "leave": "conntickplacef"
+    },
+    {
+      "id": "e13f0_join_placer",
+      "join": "conntickplacef0"
+    },
+    {
+      "id": "e13f0_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -60 2 minecraft:stone",
+          "setblock 3 -59 2 minecraft:snow[layers=8]",
+          "clear conntickplacef0",
+          "item replace entity conntickplacef0 weapon.mainhand with minecraft:torch",
+          "tp conntickplacef0 0.5 -60 0.5 180 30",
+          "gamemode creative conntickplacef0",
+          "kill @e[type=minecraft:item]"
+        ]
+      }
+    },
+    {
+      "id": "e13f0_sync_placer",
+      "sync_position": "conntickplacef0"
+    },
+    {
+      "id": "e13f0_same_tick",
+      "sequence": {
+        "steps": [
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          },
+          {
+            "use_item_on": {
+              "client": "conntickplacef0",
+              "hand": "main",
+              "position": [
+                3,
+                -59,
+                2
+              ],
+              "face": "up",
+              "sequence": 49
+            }
+          },
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "e13f0_read",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:snow[layers=8]",
+          "execute if block 3 -58 2 minecraft:torch"
+        ]
+      }
+    },
+    {
+      "id": "e13f0_leave_placer",
+      "leave": "conntickplacef0"
+    },
+    {
+      "id": "e13g_join_placer",
+      "join": "conntickplaceg"
+    },
+    {
+      "id": "e13g_setup",
+      "console": {
+        "lines": [
+          "fill 0 -60 0 5 -57 5 minecraft:air",
+          "fill 0 -61 0 5 -61 5 minecraft:stone",
+          "kill @e[type=minecraft:item]",
+          "setblock 3 -60 2 minecraft:stone",
+          "clear conntickplaceg",
+          "item replace entity conntickplaceg weapon.mainhand with minecraft:torch",
+          "tp conntickplaceg 0.5 -60 0.5 180 30",
+          "gamemode creative conntickplaceg",
+          "kill @e[type=minecraft:item]"
+        ]
+      }
+    },
+    {
+      "id": "e13g_sync_placer",
+      "sync_position": "conntickplaceg"
+    },
+    {
+      "id": "e13g_same_tick",
+      "sequence": {
+        "steps": [
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          },
+          {
+            "use_item_on": {
+              "client": "conntickplaceg",
+              "hand": "main",
+              "position": [
+                3,
+                -60,
+                2
+              ],
+              "face": "up",
+              "sequence": 48
+            }
+          },
+          {
+            "player_action": {
+              "client": "conntickplaceg",
+              "status": "start_destroy_block",
+              "position": [
+                3,
+                -60,
+                2
+              ],
+              "face": "up"
+            }
+          },
+          {
+            "advance_ticks": {
+              "ticks": 0
+            }
+          }
+        ]
+      },
+      "deviation": "PLC-TCK-001"
+    },
+    {
+      "id": "e13g_read",
+      "console": {
+        "lines": [
+          "execute if block 3 -60 2 minecraft:air",
+          "execute if block 3 -59 2 minecraft:air",
+          "execute if block 3 -60 2 minecraft:torch",
+          "execute if block 3 -59 2 minecraft:torch",
+          "execute if entity @e[type=minecraft:item,x=3.5,y=-59,z=2.5,distance=..1.5,nbt={Item:{id:\"minecraft:torch\"}}]"
+        ]
+      },
+      "deviation": "PLC-TCK-001"
+    },
+    {
+      "id": "e13g_leave_placer",
+      "leave": "conntickplaceg"
+    },
+    {
+      "id": "unfreeze",
+      "console": {
+        "lines": [
+          "tick unfreeze"
+        ]
+      }
+    }
+  ]
+}

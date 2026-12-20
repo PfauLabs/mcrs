@@ -1,10 +1,11 @@
 use crate::SimulationVolume;
 use crate::access::SimulatedSections;
 use crate::cx::{Cx, Lane, bump};
-use crate::message::{Message, MessageBody};
+use crate::message::{Message, MessageBody, PlaceWrite};
 use crate::output::{StepError, StepOutput};
 use crate::shard::{Env, Phase, PhaseInput, StepAt, StepState};
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
+use mcrs_minecraft_collision_query::BodyView;
 use mcrs_minecraft_random_tick::TickKey;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation_queue::Collected;
@@ -38,11 +39,11 @@ fn validate<K: Kinds, V: Volume>(volume: &V, inbound: &[Message<K>]) -> Result<(
     Ok(())
 }
 
-pub fn step<K, V, F, B, P>(
+pub fn step<K, V, F, B, P, O>(
     state: StepState<'_, K>,
     at: StepAt,
     volume: &mut V,
-    env: &Env<'_, F, B, P>,
+    env: &Env<'_, F, B, P, O>,
     input: PhaseInput<'_, K>,
     out: &mut StepOutput<K>,
 ) -> Result<(), StepError>
@@ -51,6 +52,7 @@ where
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
+    O: BodyView,
     P: OrderingPolicy,
 {
     state.shard.chain.reset();
@@ -70,17 +72,18 @@ fn is_update<K: Kinds>(message: &Message<K>) -> bool {
     matches!(message.body, MessageBody::Update(_))
 }
 
-fn ingress<K, V, F, B>(cx: &mut Cx<'_, K, V, F, B>, input: PhaseInput<'_, K>)
+fn ingress<K, V, F, B, O>(cx: &mut Cx<'_, K, V, F, B, O>, input: PhaseInput<'_, K>)
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
+    O: BodyView,
 {
     let mut rest = input.inbound;
     while let Some((first, tail)) = rest.split_first() {
         if !is_update(first) {
-            cx.apply(*first);
+            cx.apply(*first, input.places);
             rest = tail;
             continue;
         }
@@ -91,14 +94,16 @@ where
         cx.seed_chain(run);
         rest = after;
     }
+    cx.run_follow_ups(None);
 }
 
-fn block_phase<K, V, F, B, P>(cx: &mut Cx<'_, K, V, F, B>, policy: &P)
+fn block_phase<K, V, F, B, P, O>(cx: &mut Cx<'_, K, V, F, B, O>, policy: &P)
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
+    O: BodyView,
     P: OrderingPolicy,
 {
     let mut collected = take(&mut cx.shard.collected_blocks);
@@ -123,12 +128,13 @@ where
     cx.shard.collected_blocks = collected;
 }
 
-fn fluid_phase<K, V, F, B, P>(cx: &mut Cx<'_, K, V, F, B>, policy: &P)
+fn fluid_phase<K, V, F, B, P, O>(cx: &mut Cx<'_, K, V, F, B, O>, policy: &P)
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
+    O: BodyView,
     P: OrderingPolicy,
 {
     let mut collected = take(&mut cx.shard.collected_fluids);
@@ -148,12 +154,13 @@ where
     cx.shard.collected_fluids = collected;
 }
 
-fn event_phase<K, V, F, B>(cx: &mut Cx<'_, K, V, F, B>)
+fn event_phase<K, V, F, B, O>(cx: &mut Cx<'_, K, V, F, B, O>)
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
+    O: BodyView,
 {
     loop {
         let volume = &*cx.volume;
@@ -177,24 +184,36 @@ where
     }
 }
 
-impl<K, V, F, B> Cx<'_, K, V, F, B>
+impl<K, V, F, B, O> Cx<'_, K, V, F, B, O>
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
+    O: BodyView,
 {
-    pub(crate) fn apply(&mut self, message: Message<K>) {
+    pub(crate) fn apply(&mut self, message: Message<K>, places: &[PlaceWrite]) {
         self.shard.clock.observe(message.stamp);
         let sequence = message.stamp;
         match message.body {
             MessageBody::Set {
+                id,
+                kind,
                 pos,
                 state,
                 flags,
                 limit,
+            } => self.write(id, kind, pos, state, flags, limit),
+            MessageBody::Place {
+                id,
+                clicked,
+                index,
+                limit,
             } => {
-                self.set(pos, state, flags, limit);
+                let write = usize::try_from(index)
+                    .ok()
+                    .and_then(|index| places.get(index));
+                self.place(id, clicked, limit, write);
             }
             MessageBody::BlockTick {
                 pos,

@@ -9,7 +9,7 @@ use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_voxel::{BlockPos, BlockStateId};
 use serde_json::{Value, json};
 
-const P: BlockPos = BlockPos::new(0, 64, 0);
+use super::{P, around};
 
 static WORLD: LazyLock<(BlockDefinitions, BlockSupport, Vec<SupportIssue>)> = LazyLock::new(|| {
     let below = |predicate: Value| json!({ "predicate": predicate });
@@ -138,27 +138,15 @@ fn support() -> &'static BlockSupport {
 }
 
 fn state(text: &str) -> BlockStateId {
-    let (name, properties) = text.split_once('[').unwrap_or((text, ""));
-    let entry = definitions()
-        .block(&format!("minecraft:{name}"))
-        .unwrap_or_else(|| panic!("{name}"));
-    properties
-        .trim_end_matches(']')
-        .split(',')
-        .filter(|pair| !pair.is_empty())
-        .fold(entry.default_state_id, |state, pair| {
-            let (property, value) = pair.split_once('=').expect("property=value");
-            entry
-                .with_text(state, property, value)
-                .unwrap_or_else(|| panic!("{text}"))
-        })
+    super::state(definitions(), text)
 }
 
 fn world(blocks: &[(Direction, &str)]) -> impl FnMut(BlockPos) -> BlockStateId + use<> {
-    let placed: Vec<(BlockPos, BlockStateId)> = blocks
+    let given: Vec<(Direction, BlockStateId)> = blocks
         .iter()
-        .map(|(direction, block)| (P + direction.normal(), state(block)))
+        .map(|(direction, block)| (*direction, state(block)))
         .collect();
+    let placed = around(&given);
     let air = state("air");
     move |pos| {
         placed
@@ -221,8 +209,11 @@ fn a_subject_stays_on_the_bases_its_predicate_accepts() {
         ("stone", &[], true),
     ];
     for (subject, blocks, expected) in cases {
-        let stays = support().can_stay(state(subject), P, world(blocks));
-        assert_eq!(stays, *expected, "{subject} on {blocks:?}");
+        let stays = support().can_stay(state(subject), P, {
+            let mut read = world(blocks);
+            move |pos| Ok(read(pos))
+        });
+        assert_eq!(stays, Ok(*expected), "{subject} on {blocks:?}");
     }
 }
 
@@ -276,7 +267,13 @@ fn each_part_of_a_tall_plant_stays_while_the_other_part_and_the_base_do() {
     }
     assert!(support().is_two_part(state(lower)));
     assert!(!support().is_two_part(state("poppy")));
-    assert!(support().can_stay(state(lower), P, world(&[(Down, "dirt")])));
+    assert_eq!(
+        support().can_stay(state(lower), P, {
+            let mut read = world(&[(Down, "dirt")]);
+            move |pos| Ok(read(pos))
+        }),
+        Ok(true)
+    );
 }
 
 #[test]

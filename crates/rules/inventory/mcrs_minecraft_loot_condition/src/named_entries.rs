@@ -30,6 +30,17 @@ pub struct Reach {
 
 impl NamedEntries {
     #[must_use]
+    pub fn empty(items: ItemTable) -> Self {
+        Self {
+            ints: Box::default(),
+            floats: Box::default(),
+            predicates: Box::default(),
+            smoke: Ok(SmokeTable::default()),
+            items,
+        }
+    }
+
+    #[must_use]
     pub fn predicate_reads(&self, id: Id<LootCondition>) -> Option<ContextParams> {
         self.predicates
             .get(id.index())

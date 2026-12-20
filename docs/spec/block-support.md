@@ -41,7 +41,8 @@ predicates of the vanilla blocks that a player meets first.
 
 ### 0.2 Provenance
 
-- `black_box_confirmed`: shown by an experiment on a vanilla server.
+- `black_box_confirmed`: shown by an experiment on a vanilla server. E10 wrote the trace
+  `tools/mcrs_minecraft_probe/traces/block_connection_survival.json` with the probe.
 - `source_suggested`: the author's knowledge of the game, with no experiment result. Section 8 attaches an
   experiment.
 - `design`: a choice of mcrs, for example a data form. No observer of the game decides it. The rule
@@ -260,6 +261,7 @@ Each rule gives the predicate of a family as the update tool writes it (SUP-DATA
 | SUP-PLATE-001 | pressure plates | `any_of` `has_sturdy_face` `up` `ring` and `center`, down | default: `D` |
 | SUP-SIGN-001 | signs on a floor | `solid`, down | default: `D` |
 | SUP-SIGN-002 | signs on a wall | `solid`, at `-facing` | default: the attached side |
+| SUP-CACTUS-001 | cactus | see the rule | all |
 
 SUP-VEG-002 (tall plants) is a behaviour, not a predicate.
 
@@ -336,6 +338,14 @@ The face test reads the collision shape, not the support shape. Thus leaves hold
 their support shape is empty. A snow layer with less than 8 layers does not hold a snow layer. With the
 empty stack as the tool, a snow layer drops nothing, for each number of layers.
 
+Observed (E10): a `/setblock` of `snow[layers=8]` with air at P + D, and with no block next to P, keeps the
+snow layer, because the command keeps the original state when the shape functions give air. The snow
+layer stays until a shape update from a tested direction reaches it. With `oak_fence` at P + W, the set of
+the snow layer connects the fence. The change of the fence sends a shape update to the snow layer, so the
+snow layer changes to air and the fence disconnects again. The order of the two sets does not change this
+result. `snow[layers=7]` does not connect the fence, so it stays in the same test. With stone at P + D, the
+snow layer stays and the fence stays connected.
+
 **SUP-CARPET-001** (`black_box_confirmed`, semantic, confidence high). A carpet can stay when the block at
 P + D is not air. These blocks are carpets: each block of `#minecraft:wool_carpets`, and `moss_carpet`. A
 carpet on a carpet is a chain: the removal for support of the lower carpet removes the upper carpet in the
@@ -355,7 +365,37 @@ state at P + D is solid. These blocks are signs on a floor: each block of `#mine
 state at P minus the `facing` vector is solid. These blocks are signs on a wall: each block of
 `#minecraft:wall_signs`. The states that hold a sign on a wall are the states that hold a sign on a floor.
 
-### 5.5 Summary
+### 5.5 Cactus
+
+**SUP-CACTUS-001** (`black_box_confirmed`, semantic, confidence high). A cactus can stay when all of these
+conditions are true:
+
+1. No state at P + N, P + E, P + S and P + W is solid (SUP-SOLID-001).
+2. No fluid at P + N, P + E, P + S and P + W is lava.
+3. The block at P + D is `cactus`, or it is in the block tag `#minecraft:supports_cactus`.
+4. The block at P + U is not `water`, `lava` or `bubble_column`. A waterlogged block at P + U does not
+   stop the cactus.
+
+Conditions 2 to 4 are `source_suggested`.
+
+The removal of a cactus is not SUP-RUN-001. The shape function of a cactus always gives the state of the
+cactus. When a shape update from any direction reaches a cactus that cannot stay, the server schedules a
+block tick at P with a delay of 1 (SIM-SCH-003). When the tick runs (SIM-SCH-007) and the cactus cannot
+stay, the server destroys P as SIM-SET-004 gives it. The cactus drops one `cactus` item in that tick. If
+the cactus can stay when the tick runs, nothing changes.
+
+A `/setblock` that is not strict runs the shape functions of the new state (`block-simulation.md`, note
+"Block changes by commands"). Thus a cactus that a command sets next to a solid block breaks one game tick
+later. A cactus that is set before the solid block breaks one game tick after the set of the solid block,
+because that set sends a shape update to the cactus.
+
+Observed (E10): in a frozen game, put sand at P + D and a cactus at P. A fence, a pane, bars or a wall at
+P + W, set before or after the cactus, stops the cactus. After zero ticks the cactus is at P. After one tick,
+P holds air, and one `cactus` item is at P. With air at P + W, the cactus stays for 20 ticks. The subjects
+were `oak_fence`, `nether_brick_fence`, `glass_pane`, `iron_bars` and `cobblestone_wall`. Each of their
+states in the test is solid by step 3 of SUP-SOLID-001.
+
+### 5.6 Summary
 
 | Rule | Drop with the empty stack |
 |------|---------------------------|
@@ -370,6 +410,7 @@ state at P minus the `facing` vector is solid. These blocks are signs on a wall:
 | SUP-PLATE-001 | its item |
 | SUP-SIGN-001 | the sign item |
 | SUP-SIGN-002 | the sign item |
+| SUP-CACTUS-001 | one `cactus` item |
 
 ## 7. Unresolved
 
@@ -398,6 +439,7 @@ its bedrock roof (`y` 200): the light there is 0 at each position.
 | E6 | For each subject, remove the supporting block with `setblock`. Wait one second. List the item entities with `execute as @e[type=item] run data get entity @s Item`. |
 | E7 | In the overworld under the open sky, put `brown_mushroom` on stone, and change a neighbour. In the nether, put `glowstone` next to P, wait 3 seconds, put `brown_mushroom` on stone at P, and change a neighbour. |
 | E9 | With a client, place one subject of each family of section 5 on a base that holds it, and on a base that does not hold it. |
+| E10 | Freeze the game with `tick freeze`. Keep one client in spectator mode near P, so that the column ticks. Put P one block above the floor. For each subject of `oak_fence`, `nether_brick_fence`, `glass_pane`, `iron_bars`, `cobblestone_wall` and air: set sand at P + D and a cactus at P, and set the subject at P + W before or after them. Record P after 0, 1 and 20 ticks, and the `cactus` items at P after 1 tick. Then, with `oak_fence` at P + W, set `snow[layers=8]` at P with air or stone at P + D, and `snow[layers=7]` with air at P + D. Also set `snow[layers=8]` alone, and before the fence. Record P and the fence. |
 
 ## 10. Intentional deviations
 

@@ -172,11 +172,9 @@ fn place(
         .world()
         .resource_mut::<Messages<BlockSetRequest>>()
         .write(BlockSetRequest {
-            dimension: breaker.dimension,
-            pos,
-            new_state: state,
             flags: BlockUpdateFlags::all(),
             recursion_left: 1,
+            ..BlockSetRequest::set(breaker.dimension, pos, state)
         });
     ticks(server, 2)
 }
@@ -992,11 +990,9 @@ fn blocks_of_one_section_that_change_to_different_states_carry_each_state() {
     let mut requests = server.world().resource_mut::<Messages<BlockSetRequest>>();
     for (pos, state) in [(NEAR, stone), (other, dirt)] {
         requests.write(BlockSetRequest {
-            dimension: breaker.dimension,
-            pos,
-            new_state: state,
             flags: BlockUpdateFlags::all(),
             recursion_left: 1,
+            ..BlockSetRequest::set(breaker.dimension, pos, state)
         });
     }
 

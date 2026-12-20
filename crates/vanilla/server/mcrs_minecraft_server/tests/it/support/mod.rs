@@ -15,7 +15,7 @@ use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_player_state::ClientInfo;
-use mcrs_minecraft_engine_registries::{KnownPacks, install_registries};
+use mcrs_minecraft_engine_registries::{KnownPacks, install_item_table, install_registries};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
 use mcrs_minecraft_loot_table_bake::add_loot_tables;
 use mcrs_minecraft_protocol::client_information::ChatMode;
@@ -29,9 +29,11 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
+use bevy_ecs::message::Messages;
 use mcrs_command::Limits;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
+use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::{BlockActionAck, ColumnChange, OutboundPlayerPacket};
 use mcrs_minecraft_engine_session::Session;
 use mcrs_minecraft_item_stack_fixtures::report_names;
@@ -44,11 +46,16 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundClientInformation,
 };
-use mcrs_minecraft_server::VanillaChatPlugin;
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_server::{
+    VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaChatPlugin, VanillaEntityPhysicsPlugin,
+    VanillaItemEntityPlugin,
+};
 use mcrs_minecraft_text::{Color, IntoText};
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::host_app::{self, PlayServer};
 
@@ -249,6 +256,39 @@ pub fn capture(
     captured.0.extend(packets.read().cloned().map(Out::Packet));
     captured.0.extend(changes.read().cloned().map(Out::Change));
     captured.0.extend(acks.read().copied().map(Out::Ack));
+}
+
+pub fn add_placing_plugins(app: &mut App) {
+    app.add_plugins((
+        VanillaBlocksPlugin::default(),
+        VanillaEntityPhysicsPlugin,
+        VanillaItemEntityPlugin,
+        VanillaBlockPlacePlugin,
+    ));
+}
+
+pub fn placing_app_with(table: ItemTable) -> App {
+    let mut app = host_app::make_host_app();
+    install_item_table(app.world_mut(), table).unwrap();
+    add_placing_plugins(&mut app);
+    app
+}
+
+pub fn write_block(
+    server: &mut PlayServer,
+    dimension: Entity,
+    pos: BlockPos,
+    state: BlockStateId,
+    flags: BlockUpdateFlags,
+) {
+    server
+        .world()
+        .resource_mut::<Messages<BlockSetRequest>>()
+        .write(BlockSetRequest {
+            flags,
+            recursion_left: 1,
+            ..BlockSetRequest::set(dimension, pos, state)
+        });
 }
 
 pub fn ticks(server: &mut PlayServer, n: usize) -> Vec<Out> {

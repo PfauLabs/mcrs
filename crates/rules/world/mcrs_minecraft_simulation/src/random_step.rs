@@ -1,4 +1,5 @@
 use core::mem;
+use mcrs_minecraft_collision_query::BodyView;
 
 use crate::SimulationVolume;
 use crate::cx::Cx;
@@ -38,11 +39,11 @@ pub struct TileRun<'a, K: Kinds, S> {
     pub spread: &'a S,
 }
 
-pub fn random_step<K, V, F, B, P, S>(
+pub fn random_step<K, V, F, B, P, S, O>(
     mut state: StepState<'_, K>,
     now: GameTick,
     volume: &mut V,
-    env: &Env<'_, F, B, P>,
+    env: &Env<'_, F, B, P, O>,
     picks: RandomPicks<'_>,
     out: &mut StepOutput<K>,
     tiles: TileRun<'_, K, S>,
@@ -51,6 +52,7 @@ pub fn random_step<K, V, F, B, P, S>(
     V: SimulationVolume + Sync,
     F: BlockFacts<K> + Sync,
     B: BlockBehaviour<K>,
+    O: BodyView + Sync,
     P: OrderingPolicy,
     S: Spread,
 {
@@ -83,12 +85,13 @@ pub fn random_step<K, V, F, B, P, S>(
     reruns.clear();
 }
 
-impl<K, V, F, B> Cx<'_, K, V, F, B>
+impl<K, V, F, B, O> Cx<'_, K, V, F, B, O>
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
+    O: BodyView,
 {
     fn precipitation_step(&mut self, picks: RandomPicks<'_>) {
         let mut hits = mem::take(&mut self.shard.rain_hits);

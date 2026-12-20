@@ -1,0 +1,5572 @@
+{
+  "version": {
+    "name": "26.4",
+    "protocol": 778
+  },
+  "steps": [
+    {
+      "id": "join_first",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer0",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer0",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "The difficulty has been set to Peaceful",
+            "Game rule spawn_mobs is now set to false",
+            "Killed 4 entities",
+            "No blocks were filled",
+            "Successfully filled 36 block(s)"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_first",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_oak_fence_air",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer1",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer1",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_oak_fence_air",
+      "observed": {
+        "console": {
+          "output": [
+            "No blocks were filled",
+            "No blocks were filled",
+            "No items were found on player connplacer1",
+            "Replaced 1 slot(s) on connplacer1 with [Oak Fence]",
+            "Teleported connplacer1 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer1's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer1",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer1",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer1",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:oak_fence",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_oak_fence_air",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_oak_fence_air",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_oak_fence_air",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_oak_fence_air",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_oak_fence_stone",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer2",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer2",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_oak_fence_stone",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 1 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer2",
+            "Replaced 1 slot(s) on connplacer2 with [Oak Fence]",
+            "Teleported connplacer2 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer2's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer2",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer2",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer2",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:oak_fence",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_oak_fence_stone",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_oak_fence_stone",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_oak_fence_stone",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_oak_fence_stone",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_oak_fence_cobblestone_wall",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer3",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer3",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_oak_fence_cobblestone_wall",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer3",
+            "Replaced 1 slot(s) on connplacer3 with [Oak Fence]",
+            "Teleported connplacer3 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer3's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer3",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer3",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer3",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:oak_fence",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_oak_fence_cobblestone_wall",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_oak_fence_cobblestone_wall",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_oak_fence_cobblestone_wall",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_oak_fence_cobblestone_wall",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_oak_fence_oak_fence",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer4",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer4",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_oak_fence_oak_fence",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer4",
+            "Replaced 1 slot(s) on connplacer4 with [Oak Fence]",
+            "Teleported connplacer4 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer4's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer4",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer4",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer4",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:oak_fence",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_oak_fence_oak_fence",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_oak_fence_oak_fence",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_oak_fence_oak_fence",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_oak_fence_oak_fence",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_oak_fence_glass_pane",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer5",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer5",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_oak_fence_glass_pane",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer5",
+            "Replaced 1 slot(s) on connplacer5 with [Oak Fence]",
+            "Teleported connplacer5 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer5's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer5",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer5",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer5",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:oak_fence",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_oak_fence_glass_pane",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_oak_fence_glass_pane",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_oak_fence_glass_pane",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_oak_fence_glass_pane",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_glass_pane_air",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer6",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer6",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_glass_pane_air",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "No items were found on player connplacer6",
+            "Replaced 1 slot(s) on connplacer6 with [Glass Pane]",
+            "Teleported connplacer6 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer6's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer6",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer6",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer6",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:glass_pane",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_glass_pane_air",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_glass_pane_air",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_glass_pane_air",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_glass_pane_air",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_glass_pane_stone",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer7",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer7",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_glass_pane_stone",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 1 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer7",
+            "Replaced 1 slot(s) on connplacer7 with [Glass Pane]",
+            "Teleported connplacer7 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer7's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer7",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer7",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer7",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:glass_pane",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_glass_pane_stone",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_glass_pane_stone",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_glass_pane_stone",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_glass_pane_stone",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_glass_pane_cobblestone_wall",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer8",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer8",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_glass_pane_cobblestone_wall",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer8",
+            "Replaced 1 slot(s) on connplacer8 with [Glass Pane]",
+            "Teleported connplacer8 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer8's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer8",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer8",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer8",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:glass_pane",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_glass_pane_cobblestone_wall",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_glass_pane_cobblestone_wall",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_glass_pane_cobblestone_wall",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_glass_pane_cobblestone_wall",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_glass_pane_oak_fence",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer9",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer9",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_glass_pane_oak_fence",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer9",
+            "Replaced 1 slot(s) on connplacer9 with [Glass Pane]",
+            "Teleported connplacer9 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer9's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer9",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer9",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer9",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:glass_pane",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_glass_pane_oak_fence",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_glass_pane_oak_fence",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_glass_pane_oak_fence",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_glass_pane_oak_fence",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_glass_pane_glass_pane",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer10",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer10",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_glass_pane_glass_pane",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer10",
+            "Replaced 1 slot(s) on connplacer10 with [Glass Pane]",
+            "Teleported connplacer10 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer10's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer10",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer10",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer10",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:glass_pane",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_glass_pane_glass_pane",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_glass_pane_glass_pane",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_glass_pane_glass_pane",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_glass_pane_glass_pane",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_iron_bars_air",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer11",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer11",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_iron_bars_air",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "No items were found on player connplacer11",
+            "Replaced 1 slot(s) on connplacer11 with [Iron Bars]",
+            "Teleported connplacer11 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer11's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer11",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer11",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer11",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:iron_bars",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_iron_bars_air",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_iron_bars_air",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_iron_bars_air",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_iron_bars_air",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_iron_bars_stone",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer12",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer12",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_iron_bars_stone",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 1 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer12",
+            "Replaced 1 slot(s) on connplacer12 with [Iron Bars]",
+            "Teleported connplacer12 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer12's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer12",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer12",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer12",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:iron_bars",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_iron_bars_stone",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_iron_bars_stone",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_iron_bars_stone",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_iron_bars_stone",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_iron_bars_cobblestone_wall",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer13",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer13",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_iron_bars_cobblestone_wall",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer13",
+            "Replaced 1 slot(s) on connplacer13 with [Iron Bars]",
+            "Teleported connplacer13 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer13's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer13",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer13",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer13",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:iron_bars",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_iron_bars_cobblestone_wall",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_iron_bars_cobblestone_wall",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_iron_bars_cobblestone_wall",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_iron_bars_cobblestone_wall",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_iron_bars_oak_fence",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer14",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer14",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_iron_bars_oak_fence",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer14",
+            "Replaced 1 slot(s) on connplacer14 with [Iron Bars]",
+            "Teleported connplacer14 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer14's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer14",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer14",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer14",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:iron_bars",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_iron_bars_oak_fence",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_iron_bars_oak_fence",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_iron_bars_oak_fence",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_iron_bars_oak_fence",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_iron_bars_glass_pane",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer15",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer15",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_iron_bars_glass_pane",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer15",
+            "Replaced 1 slot(s) on connplacer15 with [Iron Bars]",
+            "Teleported connplacer15 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer15's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer15",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer15",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer15",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:iron_bars",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_iron_bars_glass_pane",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_iron_bars_glass_pane",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_iron_bars_glass_pane",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_iron_bars_glass_pane",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_cobblestone_wall_air",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer16",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer16",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_cobblestone_wall_air",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "No items were found on player connplacer16",
+            "Replaced 1 slot(s) on connplacer16 with [Cobblestone Wall]",
+            "Teleported connplacer16 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer16's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer16",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer16",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer16",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:cobblestone_wall",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_cobblestone_wall_air",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_cobblestone_wall_air",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_cobblestone_wall_air",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_cobblestone_wall_air",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_cobblestone_wall_stone",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer17",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer17",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_cobblestone_wall_stone",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 1 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer17",
+            "Replaced 1 slot(s) on connplacer17 with [Cobblestone Wall]",
+            "Teleported connplacer17 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer17's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer17",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer17",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer17",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:cobblestone_wall",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_cobblestone_wall_stone",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_cobblestone_wall_stone",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_cobblestone_wall_stone",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_cobblestone_wall_stone",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_cobblestone_wall_cobblestone_wall",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer18",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer18",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_cobblestone_wall_cobblestone_wall",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer18",
+            "Replaced 1 slot(s) on connplacer18 with [Cobblestone Wall]",
+            "Teleported connplacer18 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer18's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer18",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer18",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer18",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:cobblestone_wall",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_cobblestone_wall_cobblestone_wall",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_cobblestone_wall_cobblestone_wall",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_cobblestone_wall_cobblestone_wall",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_cobblestone_wall_cobblestone_wall",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_cobblestone_wall_oak_fence",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer19",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer19",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_cobblestone_wall_oak_fence",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer19",
+            "Replaced 1 slot(s) on connplacer19 with [Cobblestone Wall]",
+            "Teleported connplacer19 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer19's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer19",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer19",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer19",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:cobblestone_wall",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_cobblestone_wall_oak_fence",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_cobblestone_wall_oak_fence",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_cobblestone_wall_oak_fence",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_cobblestone_wall_oak_fence",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_cobblestone_wall_glass_pane",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer20",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer20",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_cobblestone_wall_glass_pane",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer20",
+            "Replaced 1 slot(s) on connplacer20 with [Cobblestone Wall]",
+            "Teleported connplacer20 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer20's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer20",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer20",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer20",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:cobblestone_wall",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_cobblestone_wall_glass_pane",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_cobblestone_wall_glass_pane",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_cobblestone_wall_glass_pane",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_cobblestone_wall_glass_pane",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_oak_fence_gate_air",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer21",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer21",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_oak_fence_gate_air",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "No items were found on player connplacer21",
+            "Replaced 1 slot(s) on connplacer21 with [Oak Fence Gate]",
+            "Teleported connplacer21 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer21's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer21",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer21",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer21",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:oak_fence_gate",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_oak_fence_gate_air",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_oak_fence_gate_air",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_oak_fence_gate_air",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_oak_fence_gate_air",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_oak_fence_gate_stone",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer22",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer22",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_oak_fence_gate_stone",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 1 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer22",
+            "Replaced 1 slot(s) on connplacer22 with [Oak Fence Gate]",
+            "Teleported connplacer22 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer22's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer22",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer22",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer22",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:oak_fence_gate",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_oak_fence_gate_stone",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_oak_fence_gate_stone",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_oak_fence_gate_stone",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_oak_fence_gate_stone",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_oak_fence_gate_cobblestone_wall",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer23",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer23",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_oak_fence_gate_cobblestone_wall",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer23",
+            "Replaced 1 slot(s) on connplacer23 with [Oak Fence Gate]",
+            "Teleported connplacer23 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer23's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer23",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer23",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer23",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:oak_fence_gate",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_oak_fence_gate_cobblestone_wall",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_oak_fence_gate_cobblestone_wall",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_oak_fence_gate_cobblestone_wall",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_oak_fence_gate_cobblestone_wall",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_oak_fence_gate_oak_fence",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer24",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer24",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_oak_fence_gate_oak_fence",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer24",
+            "Replaced 1 slot(s) on connplacer24 with [Oak Fence Gate]",
+            "Teleported connplacer24 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer24's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer24",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer24",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer24",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:oak_fence_gate",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_oak_fence_gate_oak_fence",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_oak_fence_gate_oak_fence",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_oak_fence_gate_oak_fence",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_oak_fence_gate_oak_fence",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_oak_fence_gate_glass_pane",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacer25",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacer25",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_oak_fence_gate_glass_pane",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "No items were found on player connplacer25",
+            "Replaced 1 slot(s) on connplacer25 with [Oak Fence Gate]",
+            "Teleported connplacer25 to 0.500000, -60.000000, 0.500000",
+            "Set connplacer25's game mode to Creative Mode"
+          ],
+          "chat": [
+            {
+              "client": "connplacer25",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacer25",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "connplacer25",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:oak_fence_gate",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_oak_fence_gate_glass_pane",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "place_oak_fence_gate_glass_pane",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "read_oak_fence_gate_glass_pane",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave_oak_fence_gate_glass_pane",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "join_shulker",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "connplacerbox",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "connplacerbox",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "setup_shulker",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Set connplacerbox's game mode to Creative Mode",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 2, -60, 2",
+            "No items were found on player connplacerbox",
+            "Teleported connplacerbox to 0.500000, -60.000000, 0.500000"
+          ],
+          "chat": [
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.fill.success",
+                    "with": [
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "connplacerbox",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell connplacerbox "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1521856649,
+                            1709457041,
+                            -1773929391,
+                            -1415502623
+                          ],
+                          "name": "connplacerbox"
+                        },
+                        "insertion": "connplacerbox"
+                      },
+                      {
+                        "translate": "gameMode.creative"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      3,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "connplacerbox",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell connplacerbox "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1521856649,
+                            1709457041,
+                            -1773929391,
+                            -1415502623
+                          ],
+                          "name": "connplacerbox"
+                        },
+                        "insertion": "connplacerbox"
+                      },
+                      "0.500000",
+                      "-60.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacerbox",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "sync_shulker",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "open_shulker",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacerbox",
+          "kind": "open_screen",
+          "container": 1,
+          "menu": "minecraft:shulker_box",
+          "title": {
+            "translate": "container.shulkerBox"
+          }
+        },
+        {
+          "client": "connplacerbox",
+          "kind": "container_set_content",
+          "container": 1,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "wait_open",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "open_oak_fence",
+      "observed": {
+        "console": {
+          "output": [
+            "3, -60, 2 has the following block data: {components: {}, x: 3, y: -60, z: 2, id: \"minecraft:shulker_box\"}",
+            "Changed the block at 2, -60, 2",
+            "Changed the block at 2, -60, 2",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ],
+          "chat": [
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "open_glass_pane",
+      "observed": {
+        "console": {
+          "output": [
+            "3, -60, 2 has the following block data: {components: {}, x: 3, y: -60, z: 2, id: \"minecraft:shulker_box\"}",
+            "Changed the block at 2, -60, 2",
+            "Changed the block at 2, -60, 2",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ],
+          "chat": [
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "open_iron_bars",
+      "observed": {
+        "console": {
+          "output": [
+            "3, -60, 2 has the following block data: {components: {}, x: 3, y: -60, z: 2, id: \"minecraft:shulker_box\"}",
+            "Changed the block at 2, -60, 2",
+            "Changed the block at 2, -60, 2",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ],
+          "chat": [
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "open_cobblestone_wall",
+      "observed": {
+        "console": {
+          "output": [
+            "3, -60, 2 has the following block data: {components: {}, x: 3, y: -60, z: 2, id: \"minecraft:shulker_box\"}",
+            "Changed the block at 2, -60, 2",
+            "Changed the block at 2, -60, 2",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ],
+          "chat": [
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "e12a_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 1, -60, 2",
+            "Changed the block at 2, -60, 2",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ],
+          "chat": [
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.fill.success",
+                    "with": [
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      3,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      1,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "connplacerbox",
+          "kind": "container_close",
+          "container": 1
+        }
+      ],
+      "swings": []
+    },
+    {
+      "id": "e12a_strict_above",
+      "observed": {
+        "console": {
+          "output": [
+            "Changed the block at 2, -59, 2",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed"
+          ],
+          "chat": [
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -59,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "e12a_wall_north",
+      "observed": {
+        "console": {
+          "output": [
+            "Changed the block at 2, -60, 1",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test passed",
+            "Test failed"
+          ],
+          "chat": [
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -60,
+                      1
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "e12b_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 5 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 1, -60, 2",
+            "Changed the block at 2, -60, 2",
+            "Changed the block at 2, -59, 2",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed"
+          ],
+          "chat": [
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.fill.success",
+                    "with": [
+                      5
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      3,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      1,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -59,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "e12b_strict_air_above",
+      "observed": {
+        "console": {
+          "output": [
+            "Changed the block at 2, -59, 2",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed"
+          ],
+          "chat": [
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -59,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "e12b_stone_north",
+      "observed": {
+        "console": {
+          "output": [
+            "Changed the block at 2, -60, 1",
+            "Test passed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ],
+          "chat": [
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -60,
+                      1
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "e12c_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 4 block(s)",
+            "No blocks were filled",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 1, -60, 2",
+            "Changed the block at 2, -60, 2",
+            "Changed the block at 2, -59, 2",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed"
+          ],
+          "chat": [
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.fill.success",
+                    "with": [
+                      4
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      3,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      1,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -59,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "e12c_strict_air_above",
+      "observed": {
+        "console": {
+          "output": [
+            "Changed the block at 2, -59, 2",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test failed"
+          ],
+          "chat": [
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -59,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "e12c_remove_east",
+      "observed": {
+        "console": {
+          "output": [
+            "Changed the block at 3, -60, 2",
+            "Test passed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test failed",
+            "Test passed",
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ],
+          "chat": [
+            {
+              "client": "connplacerbox",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      3,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "swings": []
+    },
+    {
+      "id": "leave",
+      "observed": "left",
+      "inventory": [],
+      "swings": []
+    }
+  ]
+}

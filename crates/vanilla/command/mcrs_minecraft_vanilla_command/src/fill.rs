@@ -1,15 +1,22 @@
+use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
+use mcrs_minecraft_block::block_schema::PropertySet;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_behaviour::{WriteIdRange, WriteResult};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument_vanilla::BlockStateArgument;
 use mcrs_minecraft_command_context::{CommandContext, CommandFailure, CommandResult, Invocation};
 use mcrs_minecraft_command_coordinate::{BlockPosArgument, Coordinates, block_floor};
-use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
+use mcrs_minecraft_command_effects::{Call, CommandAnswer, CommandRegistrar, Feedback};
+use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
+use mcrs_minecraft_engine_block_update::{BlockWriteOutcome, WriteAnswerSet, WriteIds};
 use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail};
+use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_dimension::{DimensionLabel, GameRules};
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_text::Text;
@@ -21,12 +28,17 @@ use crate::forceload::ForcedColumns;
 
 const COMMAND_SET: BlockUpdateFlags =
     BlockUpdateFlags::CLIENTS.union(BlockUpdateFlags::SKIP_BLOCK_ENTITY_SIDEEFFECTS);
+const COMMAND_STRICT: BlockUpdateFlags = COMMAND_SET
+    .union(BlockUpdateFlags::KNOWN_SHAPE)
+    .union(BlockUpdateFlags::SUPPRESS_DROPS)
+    .union(BlockUpdateFlags::SKIP_ON_PLACE);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Mode {
     Plain,
     Outline,
     Hollow,
+    Strict,
 }
 
 #[derive(Clone, Copy)]
@@ -53,6 +65,7 @@ pub(crate) fn build(
         ("outline", Mode::Outline),
         ("hollow", Mode::Hollow),
         ("replace", Mode::Plain),
+        ("strict", Mode::Strict),
     ] {
         let _ = registrar.literal(block.node(), name).runs(mode).id()?;
     }
@@ -114,7 +127,7 @@ impl Region {
         block: BlockStateId,
     ) -> Option<BlockStateId> {
         match mode {
-            Mode::Plain => Some(block),
+            Mode::Plain | Mode::Strict => Some(block),
             _ if self.is_border(pos) => Some(block),
             Mode::Outline => None,
             Mode::Hollow => Some(BlockStateId::AIR),
@@ -136,8 +149,9 @@ pub(crate) fn run(
     context: VanillaContext,
     world: FillWorld,
     mut commands: Commands,
-    mut output: CommandOutput,
     mut sets: MessageWriter<BlockSetRequest>,
+    mut ids: ResMut<WriteIds>,
+    mut pending: ResMut<PendingFills>,
 ) -> CommandResult {
     let FillWorld {
         view,
@@ -177,33 +191,117 @@ pub(crate) fn run(
         .as_deref()
         .and_then(|blocks| block.state(blocks))
         .ok_or_else(CommandFailure::failed)?;
+    let listed = block
+        .listed(blocks.as_deref().ok_or_else(CommandFailure::failed)?)
+        .ok_or_else(CommandFailure::failed)?;
     let dimension = view.dimension().ok_or_else(CommandFailure::failed)?;
-    let mut changed: i32 = 0;
+    let strict = call.branch == Mode::Strict;
+    let flags = if strict { COMMAND_STRICT } else { COMMAND_SET };
+    let mut first = None;
+    let mut len: u32 = 0;
     for pos in region.positions() {
         let Some(target) = region.target(call.branch, pos, state) else {
             continue;
         };
-        if view.block_state([pos.x, pos.y, pos.z]) == Some(target) {
+        let id = ids.allocate();
+        first.get_or_insert(id);
+        len = len.saturating_add(1);
+        let request = if strict {
+            BlockSetRequest::set(dimension, pos, target)
+        } else if target == state {
+            BlockSetRequest::adapt(dimension, pos, target, listed)
+        } else {
+            BlockSetRequest::adapt(dimension, pos, target, PropertySet::EMPTY)
+        };
+        sets.write(BlockSetRequest {
+            id: Some(id),
+            flags,
+            recursion_left: BlockSetRequest::RECURSION_LIMIT,
+            ..request
+        });
+    }
+    let first = first.ok_or_else(CommandFailure::failed)?;
+    if !strict {
+        sets.write(BlockSetRequest::follow_up(
+            dimension,
+            region.min,
+            ids.allocate(),
+            WriteIdRange::new(first, len),
+        ));
+    }
+    pending.0.push(PendingFill {
+        invocation: call.invocation,
+        ids: WriteIdRange::new(first, len),
+        changed: 0,
+    });
+    Ok(0)
+}
+
+#[derive(Resource, Default)]
+pub(crate) struct PendingFills(Vec<PendingFill>);
+
+struct PendingFill {
+    invocation: Invocation,
+    ids: WriteIdRange,
+    changed: i32,
+}
+
+#[cfg_attr(mcrs_lint, mcrs::event_condition)]
+fn fills_pending(pending: Res<PendingFills>) -> bool {
+    !pending.0.is_empty()
+}
+
+pub(crate) fn answer(
+    mut outcomes: MessageReader<BlockWriteOutcome>,
+    mut pending: ResMut<PendingFills>,
+    mut reply: CommandAnswer,
+) {
+    for outcome in outcomes.read() {
+        if !matches!(outcome.result, WriteResult::Written { changed: true, .. }) {
             continue;
         }
-        sets.write(BlockSetRequest {
-            dimension,
-            pos,
-            new_state: target,
-            flags: COMMAND_SET,
-            recursion_left: BlockSetRequest::RECURSION_LIMIT,
-        });
-        changed = changed.saturating_add(1);
+        if let Some(fill) = pending
+            .0
+            .iter_mut()
+            .find(|fill| fill.ids.contains(outcome.id))
+        {
+            fill.changed = fill.changed.saturating_add(1);
+        }
     }
-    if changed == 0 {
-        return Err(CommandFailure::translate("commands.fill.failed", vec![]));
+    for fill in pending.0.drain(..) {
+        if fill.changed == 0 {
+            reply.fail(
+                &fill.invocation,
+                CommandFailure::translate("commands.fill.failed", vec![]),
+            );
+            continue;
+        }
+        reply.success(
+            &fill.invocation,
+            Text::translate_args("commands.fill.success", vec![fill.changed.into()]),
+            Feedback::SourceAndOperators,
+        );
     }
-    output.success(
-        &call.invocation,
-        Text::translate_args("commands.fill.success", vec![changed.into()]),
-        Feedback::SourceAndOperators,
-    );
-    Ok(changed)
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct FillAnswerPlugin;
+
+impl Plugin for FillAnswerPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_message::<BlockWriteOutcome>()
+            .init_resource::<WriteIds>()
+            .init_resource::<PendingFills>()
+            .add_systems(
+                FixedUpdate,
+                answer
+                    .run_if(fills_pending)
+                    .in_set(TickSet::WorldWrite)
+                    .in_set(WriteAnswerSet::Fill)
+                    .after(BlockSimulationSet)
+                    .before(DamageSet::Collect),
+            );
+    }
 }
 
 pub(crate) fn run_next_tick(

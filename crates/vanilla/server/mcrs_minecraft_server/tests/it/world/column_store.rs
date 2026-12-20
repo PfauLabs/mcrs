@@ -103,11 +103,9 @@ fn a_change_survives_the_column_going_cold_and_coming_back() {
     world
         .resource_mut::<Messages<BlockSetRequest>>()
         .write(BlockSetRequest {
-            dimension,
-            pos,
-            new_state: glowstone,
             flags: BlockUpdateFlags::all(),
             recursion_left: BlockSetRequest::RECURSION_LIMIT,
+            ..BlockSetRequest::set(dimension, pos, glowstone)
         });
     tick_until(&mut app, label, "the block was placed", |world| {
         block_at(world, dimension, pos) == Some(glowstone)

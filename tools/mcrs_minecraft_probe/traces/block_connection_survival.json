@@ -1,0 +1,1679 @@
+{
+  "version": {
+    "name": "26.4",
+    "protocol": 778
+  },
+  "steps": [
+    {
+      "id": "join_watcher",
+      "observed": "joined"
+    },
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "The difficulty has been set to Peaceful",
+            "Game rule spawn_mobs is now set to false",
+            "No entity was found",
+            "Set connsurvwatch's game mode to Spectator Mode",
+            "Teleported connsurvwatch to 2.500000, -50.000000, 8.500000",
+            "The game is frozen"
+          ],
+          "chat": [
+            {
+              "client": "connsurvwatch",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.spectator"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_oak_fence_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "No blocks were filled",
+            "Successfully filled 36 block(s)",
+            "No entity was found",
+            "Changed the block at 2, -59, 2",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_oak_fence_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_oak_fence_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_oak_fence_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_oak_fence_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed. Count: 1",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_oak_fence_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_oak_fence_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_oak_fence_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Killed Cactus",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2",
+            "Changed the block at 2, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_oak_fence_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_oak_fence_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_oak_fence_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_oak_fence_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed. Count: 1",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_oak_fence_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_oak_fence_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_nether_brick_fence_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Killed Cactus",
+            "Changed the block at 2, -59, 2",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_nether_brick_fence_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_nether_brick_fence_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_nether_brick_fence_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_nether_brick_fence_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed. Count: 1",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_nether_brick_fence_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_nether_brick_fence_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_nether_brick_fence_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Killed Cactus",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2",
+            "Changed the block at 2, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_nether_brick_fence_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_nether_brick_fence_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_nether_brick_fence_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_nether_brick_fence_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed. Count: 1",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_nether_brick_fence_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_nether_brick_fence_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_glass_pane_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Killed Cactus",
+            "Changed the block at 2, -59, 2",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_glass_pane_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_glass_pane_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_glass_pane_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_glass_pane_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed. Count: 1",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_glass_pane_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_glass_pane_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_glass_pane_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Killed Cactus",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2",
+            "Changed the block at 2, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_glass_pane_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_glass_pane_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_glass_pane_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_glass_pane_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed. Count: 1",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_glass_pane_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_glass_pane_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_iron_bars_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Killed Cactus",
+            "Changed the block at 2, -59, 2",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_iron_bars_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_iron_bars_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_iron_bars_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_iron_bars_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed. Count: 1",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_iron_bars_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_iron_bars_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_iron_bars_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Killed Cactus",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2",
+            "Changed the block at 2, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_iron_bars_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_iron_bars_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_iron_bars_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_iron_bars_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed. Count: 1",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_iron_bars_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_iron_bars_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_cobblestone_wall_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Killed Cactus",
+            "Changed the block at 2, -59, 2",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_cobblestone_wall_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_cobblestone_wall_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test passed",
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_cobblestone_wall_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_cobblestone_wall_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed. Count: 1",
+            "Test passed",
+            "Test passed",
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_cobblestone_wall_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_cobblestone_wall_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed",
+            "Test passed",
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_cobblestone_wall_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Killed Cactus",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2",
+            "Changed the block at 2, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_cobblestone_wall_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_cobblestone_wall_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test passed",
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_cobblestone_wall_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_cobblestone_wall_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed. Count: 1",
+            "Test passed",
+            "Test passed",
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_cobblestone_wall_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_cobblestone_wall_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed",
+            "Test passed",
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_air_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "Killed Cactus",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_air_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_air_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_air_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_air_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_after_air_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_after_air_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_air_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "No entity was found",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_air_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_air_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_air_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_air_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cactus_before_air_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "cactus_before_air_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow8_float_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "No entity was found",
+            "Changed the block at 2, -59, 2",
+            "Changed the block at 3, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow8_float_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "snow8_float_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow8_float_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "snow8_float_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow8_float_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "snow8_float_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow8_ground_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 1 block(s)",
+            "No blocks were filled",
+            "No entity was found",
+            "Changed the block at 2, -59, 2",
+            "Changed the block at 3, -60, 2",
+            "Changed the block at 3, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow8_ground_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "snow8_ground_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow8_ground_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "snow8_ground_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow8_ground_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "snow8_ground_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow8_float_alone_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 2 block(s)",
+            "No blocks were filled",
+            "No entity was found",
+            "Changed the block at 3, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow8_float_alone_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "snow8_float_alone_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow8_float_alone_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "snow8_float_alone_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow8_float_alone_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "snow8_float_alone_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow8_float_then_fence_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 1 block(s)",
+            "No blocks were filled",
+            "No entity was found",
+            "Changed the block at 3, -59, 2",
+            "Changed the block at 2, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow8_float_then_fence_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "snow8_float_then_fence_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow8_float_then_fence_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "snow8_float_then_fence_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow8_float_then_fence_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "snow8_float_then_fence_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow7_float_setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Successfully filled 1 block(s)",
+            "No blocks were filled",
+            "No entity was found",
+            "Changed the block at 2, -59, 2",
+            "Changed the block at 3, -59, 2"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow7_float_hold",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "snow7_float_read_0",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow7_float_step_1",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "snow7_float_read_1",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "snow7_float_step_20",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "snow7_float_read_20",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "unfreeze",
+      "observed": {
+        "console": {
+          "output": [
+            "The game is running normally"
+          ]
+        }
+      }
+    },
+    {
+      "id": "leave_watcher",
+      "observed": "left"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+use mcrs_minecraft_collision_query::NoBodies;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::probe::{AIR, Host, ProbeBlock, ProbeFacts, ProbeFluid, ProbeKinds, STATES, section};
@@ -352,6 +353,7 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
         behaviour: rules,
         policy: &SemanticOrder,
         config: &config,
+        bodies: &NoBodies,
     };
     let mut shard = BlockShard::new();
     let mut block_queue = TickQueue::new();
@@ -417,7 +419,10 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
         },
         &mut host,
         &env,
-        PhaseInput { inbound: &[] },
+        PhaseInput {
+            inbound: &[],
+            places: &[],
+        },
         &mut delivered,
     )
     .expect("no inbound messages");

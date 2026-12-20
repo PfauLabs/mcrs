@@ -1,12 +1,16 @@
 use crate::movement::Movement;
+use crate::placement::{PlaceRequest, Placement, WriteRefusal};
 use crate::step_blocks::StepBlocks;
 use crate::step_schedule::StepSchedule;
 use crate::step_updates::StepUpdates;
 use crate::step_writes::StepWrites;
+use mcrs_minecraft_block::block_schema::PropertySet;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{Footprints, RandomTicks};
 use mcrs_minecraft_scheduled_tick::Kinds;
+use mcrs_minecraft_volume::Unavailable;
+use mcrs_minecraft_voxel_shape::Aabb;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 pub trait BlockFacts<K: Kinds> {
@@ -31,6 +35,10 @@ pub trait BlockFacts<K: Kinds> {
     fn has_analog_output(&self, state: BlockStateId) -> bool;
 
     fn legacy_block_of_fluid(&self, state: BlockStateId) -> BlockStateId;
+
+    fn collision_boxes(&self, _state: BlockStateId) -> &[Aabb] {
+        &[]
+    }
 }
 
 pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
@@ -125,6 +133,24 @@ pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
         _source: K::Block,
         _movement: Movement,
     ) {
+    }
+
+    fn place(
+        &self,
+        _request: &PlaceRequest,
+        _read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
+    ) -> Result<Placement, WriteRefusal> {
+        Err(WriteRefusal::NotPlaceable)
+    }
+
+    fn adapt_state(
+        &self,
+        state: BlockStateId,
+        _at: BlockPos,
+        _listed: PropertySet,
+        _read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
+    ) -> Result<BlockStateId, Unavailable> {
+        Ok(state)
     }
 
     fn update_shape<W: StepBlocks + StepSchedule<K>>(

@@ -85,6 +85,26 @@ that the owner rejected. A new RFD or a change of an RFD goes in the pull reques
 code that needs it. A hand-off holds the state of the work, not the reasons; see the
 skill `handoff`.
 
+## Skeleton before logic
+
+A plan in prose does not show the structural defects that the linters find. A review of
+the text misses them too. Most redesigns after the code came from a cycle, a layer edge, a
+leak or a file count that a skeleton shows before the logic exists.
+
+- A new subsystem, a new crate or a move of code between crates starts with a skeleton
+  commit. The skeleton holds:
+  - the `Cargo.toml` edges and the file list of each `src/`;
+  - the types and the public items, each with the crate that uses it;
+  - the systems with their schedules and run conditions;
+  - stub functions that already make the calls and the constructions between modules.
+    korsai builds its module graph from calls and constructions, not from type names.
+- Run `cargo run -p xtask -- lint` and `cargo run -p xtask -- portability` on the
+  skeleton. The plan is approved when both pass and the owner accepts the skeleton.
+- The logic comes after the skeleton passes. A step that must change the skeleton stops
+  and reports; the orchestrator changes the skeleton and runs the checks again.
+- A change of a korsai, mcrs_lint or xtask rule reruns these checks on each open branch
+  on the same day.
+
 ## Waiting
 
 - Run a long command with `run_in_background: true`. The harness tells you when it
@@ -98,6 +118,9 @@ skill `handoff`.
 
 - An agent runs `cargo nextest run -p <crate>` for its crate once, at the end of its
   step, and `cargo run -p xtask -- commit` once, before its commit.
+- An agent that changes the crates, the modules or the public items runs
+  `cargo run -p xtask -- lint` once at the end of its step, in the background. It runs it
+  again after it applies review fixes; a review fix can add a finding.
 - `cargo run -p xtask -- test` runs once, before the push. CI runs the full suite.
 - A run that fails gives one fix and one rerun of the failed tests only.
 
@@ -126,7 +149,7 @@ Worktree and branch: <path>, <branch>. Base commit: <sha>.
 Files: <paths with the line ranges you already know>.
 Read first: <at most two documents, with section names>.
 Sources: <implementer: the specification only, never the reference; a gap is a question to me.>
-Check: cargo nextest run -p <crate>, once at the end.
+Check: cargo nextest run -p <crate>, once at the end; cargo run -p xtask -- lint when the step changes crates, modules or public items.
 Done when: <the result that someone can observe>.
 Report: commit, files changed, the tail of the check output, open points.
 ```

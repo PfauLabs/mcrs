@@ -16,7 +16,7 @@ const CENTRE_POST: Aabb = Aabb {
     max: Vec3::new(10.0 / 16.0, 1.0, 10.0 / 16.0),
 };
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct SmokeTable {
     lit_campfires: FixedBitSet,
     centre_post: FixedBitSet,

@@ -1,6 +1,7 @@
 use crate::break_session::{ActiveDig, BreakSession, Crack, DelayedBreak};
 use crate::dig_rate::{dig_rate, harvests};
 use crate::diggers::Diggers;
+use crate::pending_writes::BlockWrites;
 use crate::use_item_on_request::UseItemOnRequest;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageReader, MessageWriter};
@@ -28,7 +29,7 @@ use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_player_state::player_network_id;
-use mcrs_minecraft_engine_section::WorldView;
+use mcrs_minecraft_engine_section::{DimensionView, WorldView};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -41,7 +42,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_text::Text;
-use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};
+use mcrs_minecraft_volume::{Unavailable, Volume};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 use rustc_hash::FxHashMap;
 use smallvec::SmallVec;
@@ -251,22 +252,34 @@ pub(crate) struct Hit {
     pub(crate) dimension: Entity,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Replaced {
+    pub pos: BlockPos,
+    pub old: BlockStateId,
+    pub new: BlockStateId,
+}
+
 pub(crate) fn break_block(
     definitions: &BlockDefinitions,
-    block_at: impl Fn(BlockPos) -> Option<BlockStateId>,
+    view: &DimensionView<'_>,
     hit: &Hit,
     packets: &mut MessageWriter<OutboundPlayerPacket>,
     changes: &mut MessageWriter<ColumnChange>,
-    blocks: &mut MessageWriter<BlockSetRequest>,
-) -> SmallVec<[(BlockPos, BlockStateId); 2]> {
-    let mut new_states = SmallVec::new();
+    blocks: &mut BlockWrites,
+) -> SmallVec<[Replaced; 2]> {
+    let mut replaced = SmallVec::new();
     let hit_part = (hit.pos, hit.state);
     let mut events: SmallVec<[(BlockPos, BlockStateId); 3]> = SmallVec::new();
     events.push(hit_part);
     let mut changed: SmallVec<[(BlockPos, BlockStateId); 2]> = SmallVec::new();
     changed.push(hit_part);
 
-    if let Some((other, other_state)) = paired_part(block_at, definitions, hit.state, hit.pos) {
+    if let Some((other, other_state)) = paired_part(
+        |pos| blocks.block(view, pos).ok(),
+        definitions,
+        hit.state,
+        hit.pos,
+    ) {
         events.push((other.pos, other_state));
         let at = usize::from(!other.hit_is_main);
         changed.insert(at, (other.pos, other_state));
@@ -286,25 +299,28 @@ pub(crate) fn break_block(
     }
     for (pos, state) in changed {
         if let Some(new_state) = state_after_break(definitions, state) {
-            new_states.push((pos, new_state));
+            replaced.push(Replaced {
+                pos,
+                old: state,
+                new: new_state,
+            });
             blocks.write(BlockSetRequest::set(hit.dimension, pos, new_state));
         }
     }
-    new_states
+    replaced
 }
 
 pub(crate) fn harvest(
     definitions: &BlockDefinitions,
     hit: &Hit,
-    new_states: &[(BlockPos, BlockStateId)],
-    block_at: impl Fn(BlockPos) -> Option<BlockStateId>,
+    replaced: &[Replaced],
     player: Entity,
 ) -> Option<BlockBroken> {
-    let &(_, left) = new_states.iter().find(|(at, _)| *at == hit.pos)?;
-    let other = new_states
+    let left = replaced.iter().find(|part| part.pos == hit.pos)?.new;
+    let other = replaced
         .iter()
-        .find(|(at, _)| *at != hit.pos)
-        .and_then(|&(at, _)| Some((at, block_at(at)?)));
+        .find(|part| part.pos != hit.pos)
+        .map(|part| (part.pos, part.old));
     Some(BlockBroken {
         at: hit.pos,
         state: hit.state,
@@ -334,16 +350,14 @@ pub(crate) fn break_blocks(
     mut changes: MessageWriter<ColumnChange>,
     world: WorldView,
     definitions: Option<Res<Blocks>>,
-    mut blocks: MessageWriter<BlockSetRequest>,
+    mut blocks: BlockWrites,
     mut broken_blocks: MessageWriter<BlockBroken>,
     mut diggers: ResMut<Diggers>,
-    mut broken: Local<FxHashMap<BlockPos, BlockStateId>>,
 ) {
     let Some(definitions) = definitions else {
         requests.clear();
         return;
     };
-    broken.clear();
     for request in requests.read() {
         let Ok((&Owner(session), mode, body, dimension, transform, &on_ground, mut digging)) =
             players.get_mut(request.entity)
@@ -362,10 +376,6 @@ pub(crate) fn break_blocks(
         }
         let Some(view) = world.get(dimension.0) else {
             continue;
-        };
-        let block_at = |pos: BlockPos| match broken.get(&pos) {
-            Some(&state) => Ok(state),
-            None => view.block(pos),
         };
         let void_air = definitions.default_state_of(Block::VoidAir.id());
         if pos.y > view.bounds().max.y {
@@ -388,7 +398,7 @@ pub(crate) fn break_blocks(
             _ => continue,
         }
 
-        let (old_state, inside) = match block_at(pos) {
+        let (old_state, inside) = match blocks.block(&view, pos) {
             Ok(state) => (state, true),
             Err(Unavailable::Outside) => (void_air, false),
             Err(error @ (Unavailable::Unloaded | Unavailable::Foreign)) => {
@@ -411,7 +421,7 @@ pub(crate) fn break_blocks(
                 if request.action == PlayerAction::StartDestroyBlock {
                     if air || rate < 1.0 {
                         if let Some(replaced) = digging.dig
-                            && let Ok(state) = block_at(replaced.crack.pos)
+                            && let Ok(state) = blocks.block(&view, replaced.crack.pos)
                         {
                             packets.write(to(session, block_state(replaced.crack.pos, state)));
                         }
@@ -463,24 +473,17 @@ pub(crate) fn break_blocks(
             breaker: session,
             dimension: dimension.0,
         };
-        let new_states = break_block(
+        let replaced = break_block(
             &definitions,
-            |pos| block_at(pos).ok(),
+            &view,
             &hit,
             &mut packets,
             &mut changes,
             &mut blocks,
         );
         if mode.0 == GameMode::Survival {
-            broken_blocks.write_batch(harvest(
-                &definitions,
-                &hit,
-                &new_states,
-                |pos| block_at(pos).ok(),
-                request.entity,
-            ));
+            broken_blocks.write_batch(harvest(&definitions, &hit, &replaced, request.entity));
         }
-        broken.extend(new_states);
     }
 }
 

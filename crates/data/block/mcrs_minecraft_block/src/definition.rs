@@ -12,6 +12,7 @@ use crate::block_schema::{
 };
 use crate::material::PushReaction;
 use crate::material::map::MapColor;
+use crate::side_height::SideHeight;
 use crate::state_condition::{ConditionError, StateCondition, StateInputs};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
@@ -166,6 +167,19 @@ impl BlockEntry {
         let current =
             (id.number() - self.base_state_id.number()) / stride % property.values.len() as u16;
         property.values.get(current as usize)
+    }
+
+    pub fn side_height(&self, id: BlockStateId, property: &str) -> Option<SideHeight> {
+        SideHeight::from_property_value(self.value_of(id, property)?)
+    }
+
+    pub fn with_side_height(
+        &self,
+        id: BlockStateId,
+        property: &str,
+        height: SideHeight,
+    ) -> Option<BlockStateId> {
+        self.with(id, property, &height.property_value())
     }
 
     pub fn with_text(&self, id: BlockStateId, property: &str, text: &str) -> Option<BlockStateId> {
