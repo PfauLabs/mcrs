@@ -26,5 +26,5 @@ pub use hit_record::HitRecordState;
 pub use hit_record::LastHit;
 pub use hit_report::{HitOutcome, HitReport};
 pub use hurt::{hurt, preview};
-pub use hurt_timers_state::HurtTimersState;
+pub use hurt_timers_state::{HURT_COOLDOWN, HurtTimersState};
 pub use knockback::{Footing, Knockback, knockback};

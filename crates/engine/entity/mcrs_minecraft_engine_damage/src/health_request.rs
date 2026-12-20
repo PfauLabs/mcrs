@@ -3,14 +3,11 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, Messages};
 use bevy_ecs::query::Has;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
-use mcrs_minecraft_damage::{HealthState, HitRecordState, HurtTimersState};
+use mcrs_minecraft_damage::{HURT_COOLDOWN, HealthState, HitRecordState, HurtTimersState};
 use mcrs_minecraft_engine_entity::Player;
 
 use crate::health::TimerWork;
 use crate::health::{Dying, Health, HitRecord, HurtTimers, follow_health};
-
-const LOSS_COOLDOWN: u8 = 20;
-const GAIN_COOLDOWN: u8 = 10;
 
 #[derive(Message, Clone, Copy, Debug, PartialEq)]
 pub struct HealthRequest {
@@ -41,6 +38,11 @@ impl HealthRequest {
             target,
             write: HealthWrite::SetDamageCooldown { ticks },
         }
+    }
+
+    #[must_use]
+    pub const fn damage_event(target: Entity) -> Self {
+        Self::set_damage_cooldown(target, HURT_COOLDOWN)
     }
 
     #[must_use]
@@ -117,11 +119,7 @@ pub(crate) fn apply_health_requests(
                 }
                 HealthWrite::Set { health } => next_health.health = health,
                 HealthWrite::Received { health } => {
-                    if health < next_health.health {
-                        next_timers.damage_cooldown = LOSS_COOLDOWN;
-                    } else if health > next_health.health {
-                        next_timers.damage_cooldown = GAIN_COOLDOWN;
-                    }
+                    next_timers.follow_received_health(next_health.health, health);
                     next_health.health = health;
                 }
                 HealthWrite::SetDamageCooldown { ticks } => next_timers.damage_cooldown = ticks,

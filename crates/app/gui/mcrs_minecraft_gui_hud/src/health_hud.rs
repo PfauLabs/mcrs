@@ -95,8 +95,10 @@ pub struct HealthHudPlugin;
 
 impl Plugin for HealthHudPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<HealthBlinkState>()
-            .init_resource::<HealthBlinkClock>()
+        app.init_resource::<HeartBlink>()
+            .init_resource::<TickedHealth>()
+            .init_resource::<OldHealth>()
+            .init_resource::<OldHealthRefresh>()
             .add_message::<BlinkStarted>();
         app.world_mut().spawn(HealthLayer);
         app.world_mut()
@@ -122,7 +124,8 @@ impl Plugin for HealthHudPlugin {
                             .or_else(layer_stale::<HealthLayer>())
                             .or_else(redraws_on::<(HidesHud,)>)
                             .or_else(resource_exists_and_changed::<HudVisibility>)
-                            .or_else(resource_exists_and_changed::<HealthBlinkState>)
+                            .or_else(resource_exists_and_changed::<HeartBlink>)
+                            .or_else(resource_exists_and_changed::<OldHealth>)
                             .or_else(
                                 any_match_filter::<(
                                     With<Player>,
@@ -149,20 +152,31 @@ impl Plugin for HealthHudPlugin {
 }
 
 #[derive(Component, Default)]
-#[require(GuiLayer = GuiLayer::new(GuiBand::Hud, 0))]
+#[require(GuiLayer = GuiLayer::new(GuiBand::Hud, 0), HealthMotion)]
 pub struct HealthLayer;
 
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum HealthMotion {
+    #[default]
+    Still,
+    Moving,
+}
+
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct HealthBlinkState {
+struct HeartBlink {
     blink_end: u64,
-    display_health: i32,
     kind: HeartKind,
 }
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct HealthBlinkClock {
-    last_health: i32,
-    refresh_ms: u64,
+struct TickedHealth(i32);
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct OldHealth(i32);
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct OldHealthRefresh {
+    at_ms: u64,
 }
 
 #[derive(Message, Clone, Copy, Debug)]
@@ -297,70 +311,58 @@ const fn blink_phase(tick: u64, blink_end: u64) -> BlinkForm {
 
 fn health_hud_behind(
     player: Query<(&Health, Option<&SyncedData>), With<Player>>,
-    shown: Res<HealthBlinkState>,
-    clock: Res<HealthBlinkClock>,
+    blink: Res<HeartBlink>,
+    ticked: Res<TickedHealth>,
 ) -> bool {
     player.single().is_ok_and(|(health, synced)| {
-        let health = displayed_health(health.state().health);
-        health != clock.last_health || heart_kind(synced) != shown.kind
+        displayed_health(health.state().health) != ticked.0 || heart_kind(synced) != blink.kind
     })
 }
 
 fn tick_health_hud(
     player: Query<(&Health, &HurtTimers, Option<&SyncedData>), With<Player>>,
     ticks: Res<GuiTick>,
-    mut shown: ResMut<HealthBlinkState>,
-    mut clock: ResMut<HealthBlinkClock>,
+    mut blink: ResMut<HeartBlink>,
+    mut ticked: ResMut<TickedHealth>,
     mut started: MessageWriter<BlinkStarted>,
 ) {
     let Ok((health, timers, synced)) = player.single() else {
         return;
     };
     let health = displayed_health(health.state().health);
-    let blink = blink_length(health, clock.last_health, timers.state().damage_cooldown);
-    if blink.is_some() {
+    let length = blink_length(health, ticked.0, timers.state().damage_cooldown);
+    if length.is_some() {
         started.write(BlinkStarted);
     }
-    shown.set_if_neq(HealthBlinkState {
-        blink_end: blink.map_or(shown.blink_end, |length| ticks.0.saturating_add(length)),
+    blink.set_if_neq(HeartBlink {
+        blink_end: length.map_or(blink.blink_end, |length| ticks.0.saturating_add(length)),
         kind: heart_kind(synced),
-        ..*shown
     });
-    clock.set_if_neq(HealthBlinkClock {
-        last_health: health,
-        ..*clock
-    });
+    ticked.set_if_neq(TickedHealth(health));
 }
 
-fn old_health_due(time: Res<Time<Real>>, clock: Res<HealthBlinkClock>) -> bool {
-    gui_clock(&time).saturating_sub(clock.refresh_ms) > DISPLAY_REFRESH_MS
+fn old_health_due(time: Res<Time<Real>>, refresh: Res<OldHealthRefresh>) -> bool {
+    gui_clock(&time).saturating_sub(refresh.at_ms) > DISPLAY_REFRESH_MS
 }
 
 fn refresh_old_health(
     mut started: MessageReader<BlinkStarted>,
     time: Res<Time<Real>>,
-    mut shown: ResMut<HealthBlinkState>,
-    mut clock: ResMut<HealthBlinkClock>,
+    ticked: Res<TickedHealth>,
+    mut old: ResMut<OldHealth>,
+    mut refresh: ResMut<OldHealthRefresh>,
 ) {
     let now_ms = gui_clock(&time);
-    let mut refresh_ms = clock.refresh_ms;
+    let mut at_ms = refresh.at_ms;
     if !started.is_empty() {
         started.clear();
-        refresh_ms = now_ms;
+        at_ms = now_ms;
     }
-    let mut display_health = shown.display_health;
-    if now_ms.saturating_sub(refresh_ms) > DISPLAY_REFRESH_MS {
-        display_health = clock.last_health;
-        refresh_ms = now_ms;
+    if now_ms.saturating_sub(at_ms) > DISPLAY_REFRESH_MS {
+        old.set_if_neq(OldHealth(ticked.0));
+        at_ms = now_ms;
     }
-    shown.set_if_neq(HealthBlinkState {
-        display_health,
-        ..*shown
-    });
-    clock.set_if_neq(HealthBlinkClock {
-        refresh_ms,
-        ..*clock
-    });
+    refresh.set_if_neq(OldHealthRefresh { at_ms });
 }
 
 fn draw_health_hud(
@@ -376,19 +378,23 @@ fn draw_health_hud(
     >,
     hides_hud: Query<(), With<HidesHud>>,
     hud: Option<Res<HudVisibility>>,
-    blink: Res<HealthBlinkState>,
+    blink: Res<HeartBlink>,
+    old: Res<OldHealth>,
     ticks: Res<GuiTick>,
     size: Res<GuiSize>,
-    mut layer: Single<&mut GuiLayer, With<HealthLayer>>,
+    layer: Single<(&mut GuiLayer, &mut HealthMotion), With<HealthLayer>>,
 ) {
+    let (mut layer, mut motion) = layer.into_inner();
     let mut out = layer.redraw();
     let Ok((mode, health, food, attributes, hardcore)) = player.single() else {
+        motion.set_if_neq(HealthMotion::Still);
         return;
     };
     if !matches!(mode.0, GameMode::Survival | GameMode::Adventure)
         || !hides_hud.is_empty()
         || hud_hidden(hud.as_deref())
     {
+        motion.set_if_neq(HealthMotion::Still);
         return;
     }
     let state = health.state();
@@ -398,7 +404,7 @@ fn draw_health_hud(
             .and_then(|attributes| attributes.value(Attribute::MaxHealth))
             .unwrap_or(Attribute::MaxHealth.definition().default) as f32,
         absorption: state.absorption,
-        display_health: blink.display_health,
+        display_health: old.0,
         hardcore: hardcore.copied().unwrap_or_default(),
         kind: blink.kind,
         blinking: blink_phase(ticks.0, blink.blink_end),
@@ -406,6 +412,21 @@ fn draw_health_hud(
     };
     push_hearts(hearts, *size, &mut out);
     push_food_bar(*food, ticks.0, *size, &mut out);
+    motion.set_if_neq(motion_of(&hearts, *food));
+}
+
+fn motion_of(hearts: &Hearts, food: FoodLevel) -> HealthMotion {
+    if hearts.blinking == BlinkForm::Blinking
+        || shakes(
+            displayed_health(hearts.health),
+            displayed_absorption(hearts.absorption),
+        )
+        || food_shakes(food, hearts.tick)
+    {
+        HealthMotion::Moving
+    } else {
+        HealthMotion::Still
+    }
 }
 
 fn push_hearts(hearts: Hearts, size: GuiSize, quads: &mut impl QuadSink) {
@@ -509,18 +530,19 @@ fn food_shakes(food: FoodLevel, tick: u64) -> bool {
 
 fn hearts_animating(
     players: Query<(&Health, &FoodLevel), With<Player>>,
-    blink: Res<HealthBlinkState>,
+    drawn: Query<&HealthMotion, With<HealthLayer>>,
+    blink: Res<HeartBlink>,
     ticks: Res<GuiTick>,
 ) -> bool {
     let tick = ticks.0;
-    blink.blink_end > tick
+    drawn.iter().any(|motion| *motion == HealthMotion::Moving)
+        || blink.blink_end > tick
         || players.iter().any(|(health, food)| {
             let state = health.state();
             shakes(
                 displayed_health(state.health),
                 displayed_absorption(state.absorption),
             ) || food_shakes(*food, tick)
-                || food_shakes(*food, tick.saturating_sub(1))
         })
 }
 
@@ -916,24 +938,43 @@ mod tests {
         assert!(shaking.iter().any(|q| q.1 != 231));
 
         let (mut app, _) = hud_app((), InitialHealth::new(20.0), full);
-        app.world_mut().resource_mut::<GuiTick>().0 = 61;
-        app.world_mut().run_schedule(PostUpdate);
-        assert!(ys_of(&mut app, "hud/food_empty").iter().any(|&y| y != 231));
-        app.world_mut().resource_mut::<GuiTick>().0 = 63;
-        app.world_mut().run_schedule(PostUpdate);
-        assert!(ys_of(&mut app, "hud/food_empty").iter().all(|&y| y == 231));
+        for tick in 2..20 {
+            app.world_mut().resource_mut::<GuiTick>().0 = tick;
+            app.world_mut().run_schedule(PostUpdate);
+        }
+        for (tick, shaking, name) in [
+            (20, false, "a steady tick"),
+            (61, true, "a shake tick"),
+            (63, false, "a frame of two ticks after a shake tick"),
+            (64, false, "a steady tick"),
+        ] {
+            app.world_mut().resource_mut::<GuiTick>().0 = tick;
+            app.world_mut().run_schedule(PostUpdate);
+            assert_eq!(
+                ys_of(&mut app, "hud/food_empty").iter().any(|&y| y != 231),
+                shaking,
+                "{name}"
+            );
+        }
     }
+
+    const HUNGRY: FoodLevel = FoodLevel {
+        food: 20,
+        saturation: 0.0,
+    };
 
     #[test]
     fn chh_mov_001_and_chh_food_003_hearts_animating_follows_the_tick() {
+        use HealthMotion::{Moving, Still};
         let rows = [
-            (20.0, 0.0, FULL_FOOD, 0, 0, false, "steady"),
+            (20.0, 0.0, FULL_FOOD, 0, 0, Still, false, "steady"),
             (
                 2.0,
                 2.0,
                 FULL_FOOD,
                 0,
                 0,
+                Still,
                 true,
                 "hearts at the shake threshold",
             ),
@@ -943,49 +984,36 @@ mod tests {
                 FULL_FOOD,
                 0,
                 0,
+                Still,
                 false,
                 "hearts above the shake threshold",
             ),
-            (20.0, 0.0, FULL_FOOD, 5, 6, true, "a blink runs"),
-            (20.0, 0.0, FULL_FOOD, 6, 6, false, "a blink ended"),
+            (20.0, 0.0, FULL_FOOD, 5, 6, Still, true, "a blink runs"),
+            (20.0, 0.0, FULL_FOOD, 6, 6, Still, false, "a blink ended"),
             (
                 20.0,
                 0.0,
-                FoodLevel {
-                    food: 20,
-                    saturation: 0.0,
-                },
-                61,
-                0,
+                FULL_FOOD,
+                6,
+                6,
+                Moving,
                 true,
-                "the food shakes",
+                "the last draw blinked",
             ),
+            (20.0, 0.0, HUNGRY, 61, 0, Still, true, "the food shakes"),
             (
                 20.0,
                 0.0,
-                FoodLevel {
-                    food: 20,
-                    saturation: 0.0,
-                },
-                62,
-                0,
-                true,
-                "the food stopped its shake",
-            ),
-            (
-                20.0,
-                0.0,
-                FoodLevel {
-                    food: 20,
-                    saturation: 0.0,
-                },
+                HUNGRY,
                 63,
                 0,
-                false,
-                "the food is steady",
+                Moving,
+                true,
+                "the last draw shook",
             ),
+            (20.0, 0.0, HUNGRY, 63, 0, Still, false, "the food is steady"),
         ];
-        for (health, absorption, food, tick, blink_end, expected, name) in rows {
+        for (health, absorption, food, tick, blink_end, drawn, expected, name) in rows {
             let (mut app, _) = hud_app(
                 (),
                 InitialHealth {
@@ -995,7 +1023,13 @@ mod tests {
                 food,
             );
             app.world_mut().resource_mut::<GuiTick>().0 = tick;
-            app.world_mut().resource_mut::<HealthBlinkState>().blink_end = blink_end;
+            app.world_mut().resource_mut::<HeartBlink>().blink_end = blink_end;
+            let layer = app
+                .world_mut()
+                .query_filtered::<Entity, With<HealthLayer>>()
+                .single(app.world())
+                .unwrap();
+            app.world_mut().entity_mut(layer).insert(drawn);
             assert_eq!(
                 app.world_mut().run_system_cached(hearts_animating).unwrap(),
                 expected,
@@ -1166,10 +1200,9 @@ mod tests {
                 frame.writes,
             );
             elapsed = frame.at_ms;
-            let shown = *app.world().resource::<HealthBlinkState>();
             let seen = Seen {
-                blink_end: shown.blink_end,
-                display_health: shown.display_health,
+                blink_end: app.world().resource::<HeartBlink>().blink_end,
+                display_health: app.world().resource::<OldHealth>().0,
                 hurt_cooldown: app
                     .world()
                     .get::<HurtTimers>(player)

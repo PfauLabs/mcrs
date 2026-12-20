@@ -10,8 +10,6 @@ use mcrs_minecraft_protocol_field::entity_data_index::{HEALTH, PLAYER_ABSORPTION
 
 use mcrs_minecraft_client_session::{JoinedGame, Player};
 
-const DAMAGE_EVENT_COOLDOWN: u8 = 20;
-
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 pub struct FoodLevel {
     pub food: i32,
@@ -116,21 +114,28 @@ pub(crate) fn on_damage_event(
         .is_ok_and(|joined| joined.player_id == packet.entity_id.0)
         && let Ok(entity) = player.single()
     {
-        requests.write(HealthRequest::set_damage_cooldown(
-            entity,
-            DAMAGE_EVENT_COOLDOWN,
-        ));
+        requests.write(HealthRequest::damage_event(entity));
     }
+}
+
+fn renew_player(
+    entity: Entity,
+    mut food_level: Mut<FoodLevel>,
+    mut packets: Mut<HealthPackets>,
+    requests: &mut MessageWriter<HealthRequest>,
+) {
+    packets.set_if_neq(HealthPackets::Awaited);
+    food_level.set_if_neq(NEW_PLAYER_FOOD);
+    requests.write(HealthRequest::reset(entity, NEW_PLAYER_HEALTH));
 }
 
 pub(crate) fn on_login(
     _event: On<Received<ClientboundLogin>>,
-    mut player: Query<(Entity, &mut HealthPackets), With<Player>>,
+    mut player: Query<(Entity, &mut FoodLevel, &mut HealthPackets), With<Player>>,
     mut requests: MessageWriter<HealthRequest>,
 ) {
-    if let Ok((entity, mut packets)) = player.single_mut() {
-        packets.set_if_neq(HealthPackets::Awaited);
-        requests.write(HealthRequest::set_damage_cooldown(entity, 0));
+    if let Ok((entity, food_level, packets)) = player.single_mut() {
+        renew_player(entity, food_level, packets, &mut requests);
     }
 }
 
@@ -142,14 +147,13 @@ pub(crate) fn on_respawn(
     let Some(packet) = event.packet() else {
         return;
     };
-    let Ok((entity, mut food_level, mut packets)) = player.single_mut() else {
+    let Ok((entity, food_level, mut packets)) = player.single_mut() else {
         return;
     };
-    packets.set_if_neq(HealthPackets::Awaited);
     if packet.data_to_keep & ClientboundRespawn::KEEP_ENTITY_DATA == 0 {
-        requests.write(HealthRequest::reset(entity, NEW_PLAYER_HEALTH));
-        food_level.set_if_neq(NEW_PLAYER_FOOD);
+        renew_player(entity, food_level, packets, &mut requests);
     } else {
+        packets.set_if_neq(HealthPackets::Awaited);
         requests.write(HealthRequest::set_damage_cooldown(entity, 0));
     }
 }

@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol_field::entity_data_index::{HEALTH, PLAYER_ABSORPTION
 
 use crate::support::session;
 use mcrs_minecraft_client_player::FoodLevel;
-use mcrs_minecraft_client_session_fixtures::{OWN_PLAYER, TestSession, spawn_info};
+use mcrs_minecraft_client_session_fixtures::{OWN_PLAYER, TestSession, login, spawn_info};
 
 fn set_health(health: f32, food: i32, saturation: f32) -> ClientboundSetHealth {
     ClientboundSetHealth {
@@ -211,18 +211,27 @@ fn chh_src_001_003_and_chh_blk_001_the_packets_write_health_absorption_and_hurt_
     assert_eq!(death_time(&session), Some(0));
 }
 
+#[derive(Clone, Copy, Debug)]
+enum Renewal {
+    Respawn(u8),
+    Login,
+}
+
 #[test]
-fn a_respawn_resets_the_health_and_the_food_unless_it_keeps_the_entity_data() {
-    for (data_to_keep, expected) in [
-        (0x00, (20.0, 0.0, 20, 0)),
+fn a_login_or_a_respawn_resets_the_health_and_the_food_unless_it_keeps_the_entity_data() {
+    for (renewal, expected) in [
+        (Renewal::Respawn(0x00), (20.0, 0.0, 20, 0)),
         (
-            ClientboundRespawn::KEEP_ATTRIBUTE_MODIFIERS,
+            Renewal::Respawn(ClientboundRespawn::KEEP_ATTRIBUTE_MODIFIERS),
             (20.0, 0.0, 20, 0),
         ),
         (
-            ClientboundRespawn::KEEP_ATTRIBUTE_MODIFIERS | ClientboundRespawn::KEEP_ENTITY_DATA,
+            Renewal::Respawn(
+                ClientboundRespawn::KEEP_ATTRIBUTE_MODIFIERS | ClientboundRespawn::KEEP_ENTITY_DATA,
+            ),
             (6.0, 4.0, 3, 0),
         ),
+        (Renewal::Login, (20.0, 0.0, 20, 0)),
     ] {
         let mut session = session(DVec3::ZERO);
         receive(&mut session, set_health(20.0, 20, 5.0));
@@ -238,13 +247,16 @@ fn a_respawn_resets_the_health_and_the_food_unless_it_keeps_the_entity_data() {
             },
         );
         assert_eq!(hurt_cooldown(&session), 20);
-        receive(
-            &mut session,
-            ClientboundRespawn {
-                player_spawn_info: spawn_info(GameMode::Survival).unwrap(),
-                data_to_keep,
-            },
-        );
+        match renewal {
+            Renewal::Respawn(data_to_keep) => receive(
+                &mut session,
+                ClientboundRespawn {
+                    player_spawn_info: spawn_info(GameMode::Survival).unwrap(),
+                    data_to_keep,
+                },
+            ),
+            Renewal::Login => receive(&mut session, login(GameMode::Survival).unwrap()),
+        }
         let food = session
             .app
             .world()
@@ -259,7 +271,7 @@ fn a_respawn_resets_the_health_and_the_food_unless_it_keeps_the_entity_data() {
                 hurt_cooldown(&session)
             ),
             expected,
-            "data to keep {data_to_keep:#04x}"
+            "{renewal:?}"
         );
     }
 }
