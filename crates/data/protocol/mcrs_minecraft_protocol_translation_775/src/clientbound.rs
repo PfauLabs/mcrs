@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, Edits, HopContext, MALFORMED, Records, Registry, Remap, Remaps, SessionState,
     TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket};
+use mcrs_minecraft_protocol_translation_rules::{FilterMask, TextPacket, add_entity};
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::body::HOVERS;
@@ -70,7 +70,7 @@ pub(crate) fn down(
             award_stats(down, &mut session.edits, target::AWARD_STATS, body, out)
         }
         source::COMMANDS => commands::command_tree(hop, session, target::COMMANDS, body, out),
-        source::ADD_ENTITY => entity::add_entity(
+        source::ADD_ENTITY => add_entity(
             down,
             &mut session.edits,
             target::ADD_ENTITY,

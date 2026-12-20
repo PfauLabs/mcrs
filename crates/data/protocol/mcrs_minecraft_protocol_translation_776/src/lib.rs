@@ -19,8 +19,6 @@ pub use clientbound::map_sound;
 pub use commands::argument_properties;
 pub use commands::command_nodes;
 pub use data::registry_ids;
-pub use entity::IdValue;
-pub use entity::entity_value;
 pub use hop::complete;
 pub use hop::down;
 pub use hop::profile;

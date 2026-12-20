@@ -2,11 +2,12 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_775;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_translation_775::entity_type;
-use mcrs_minecraft_protocol_translation_776::{IdValue, entity_value};
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     HopContext, MALFORMED, Records, SessionState, TranslateError,
+};
+use mcrs_minecraft_protocol_translation_rules::{
+    IdValue, entity_type, entity_value, serializer_774,
 };
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
@@ -119,18 +120,6 @@ fn index(kind: u32, index: u8) -> Index {
     Index::Kept(index)
 }
 
-#[must_use]
-pub fn serializer(id: i32) -> Option<i32> {
-    match id {
-        0..=21 => Some(id),
-        23 => Some(22),
-        25..=28 => Some(id.saturating_sub(2)),
-        30 => Some(27),
-        32..=42 => Some(id.saturating_sub(4)),
-        _ => None,
-    }
-}
-
 pub(crate) fn entity_data(
     hop: &HopContext,
     session: &mut SessionState,
@@ -177,7 +166,7 @@ pub(crate) fn entity_data(
                 }
                 let serializer_field = e.read::<VarInt>()?;
                 let source = serializer_field.value().0;
-                let written = serializer(source);
+                let written = serializer_774(source);
                 if let Some(written) = written
                     && written != source
                 {

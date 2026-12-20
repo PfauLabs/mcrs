@@ -3,6 +3,7 @@
 extern crate alloc;
 
 mod block_rule;
+mod entity;
 mod hashed;
 mod key_substitute;
 mod object_content;
@@ -17,6 +18,11 @@ pub use block_rule::MappedValue;
 pub use block_rule::apply_block_rules;
 pub use block_rule::apply_rule;
 pub use block_rule::child_mut;
+pub use entity::IdValue;
+pub use entity::add_entity;
+pub use entity::entity_type;
+pub use entity::entity_value;
+pub use entity::serializer_774;
 pub use hashed::MAX_HASHED_ENTRIES;
 pub use hashed::entry_count;
 pub use hashed::hashed_extent;

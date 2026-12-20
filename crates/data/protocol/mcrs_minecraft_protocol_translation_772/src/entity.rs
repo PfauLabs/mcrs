@@ -7,12 +7,12 @@ use mcrs_minecraft_item_shape::SHAPES_773;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_field::LpVec3;
-use mcrs_minecraft_protocol_translation_774::serializer as newer_serializer;
-use mcrs_minecraft_protocol_translation_775::entity_type;
-use mcrs_minecraft_protocol_translation_776::{IdValue, entity_value};
 use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, NpcValue, Records, SessionState, TranslateError,
+};
+use mcrs_minecraft_protocol_translation_rules::{
+    IdValue, entity_type, entity_value, serializer_774 as newer_serializer,
 };
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 

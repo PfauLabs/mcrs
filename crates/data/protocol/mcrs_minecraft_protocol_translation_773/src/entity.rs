@@ -1,13 +1,13 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_774;
 use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
-use mcrs_minecraft_protocol_translation_774::serializer as newer_serializer;
-use mcrs_minecraft_protocol_translation_775::{add_entity, entity_type};
-use mcrs_minecraft_protocol_translation_776::{IdValue, entity_value};
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
     Anger, Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
+};
+use mcrs_minecraft_protocol_translation_rules::{
+    IdValue, add_entity, entity_type, entity_value, serializer_774 as newer_serializer,
 };
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 

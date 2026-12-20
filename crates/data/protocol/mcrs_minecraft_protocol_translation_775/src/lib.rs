@@ -21,8 +21,6 @@ pub use block_entity::block_entity_nbt;
 pub use clientbound::award_stats;
 pub use commands::command_tree;
 pub use data::registry_ids;
-pub use entity::add_entity;
-pub use entity::entity_type;
 pub use hop::complete;
 pub use hop::down;
 pub use hop::profile;

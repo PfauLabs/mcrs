@@ -2,12 +2,11 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_776;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_translation_776::{IdValue, entity_value};
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, Edits, HopContext, MALFORMED, Records, Registry, Remap, Remaps, Schema, SessionState,
-    TranslateError,
+    HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_rules::{IdValue, entity_type, entity_value};
 use mcrs_minecraft_protocol_translation_stack::Stacks;
 
 use crate::body::HOVERS;
@@ -17,47 +16,12 @@ use crate::registry_ids::v776::entity_type as newer;
 use crate::stack;
 
 const ENTITY_DATA_END: u8 = 0xFF;
-const POSITION: usize = 24;
-const ENTITY_TYPE: &str = "minecraft:entity_type";
 const CUBE_MOBS: [u32; 3] = [newer::SLIME, newer::MAGMA_CUBE, newer::SULFUR_CUBE];
 const CUBE_REMOVED: [u8; 4] = [16, 17, 19, 20];
 const CUBE_SIZE: u8 = 18;
 const SIZE: u8 = 16;
 const TNT_MINECART_FUSE: u8 = 70;
 const MINECART_FUSE: u8 = 10;
-
-pub fn add_entity(
-    down: &Remaps,
-    edits: &mut Edits,
-    target: i32,
-    falling_block: u32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    out.edit(edits, target, body, |e| {
-        e.read::<VarInt>()?;
-        e.bytes(16)?;
-        let source = e.read::<VarInt>()?;
-        let kind = u32::try_from(source.value().0).map_err(|_| MALFORMED)?;
-        let mapped = down.entity_type.wire(kind)?;
-        if mapped != source.value().0 {
-            e.replace(&source, &VarInt(mapped))?;
-        }
-        e.bytes(POSITION)?;
-        let low = *e.read::<u8>()?.value();
-        if low != 0 {
-            e.bytes(5)?;
-            if low & 4 != 0 {
-                e.read::<VarInt>()?;
-            }
-        }
-        e.bytes(3)?;
-        if kind == falling_block {
-            e.map_var_int(&down.block_state)?;
-        }
-        Ok(())
-    })
-}
 
 pub(crate) fn entity_data(
     hop: &HopContext,
@@ -162,22 +126,4 @@ pub(crate) fn entity_event(
         Some(_) => return Ok(false),
     }
     Ok(true)
-}
-
-pub fn entity_type(
-    hop: &HopContext,
-    session: &SessionState,
-    entity: i32,
-    player: u32,
-) -> Result<Option<u32>, TranslateError> {
-    if session.player == Some(entity) {
-        return Ok(Some(player));
-    }
-    let Some(kind) = session.entities.get(&entity) else {
-        return Ok(None);
-    };
-    let registry = Registry::named(ENTITY_TYPE).ok_or(TranslateError::Internal)?;
-    let native = Remap::new(Schema::native(), hop.newer, Domain::Registry(registry))
-        .map_err(|_| TranslateError::Internal)?;
-    Ok(native.get(*kind))
 }
