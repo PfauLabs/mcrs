@@ -913,17 +913,16 @@ fn serialize_uuid<S: serde::Serializer>(uuid: &Uuid, s: S) -> Result<S::Ok, S::E
 
 const HYPHENATED_LENGTH: usize = 36;
 
-fn uuid_from_string(v: &str) -> Result<Uuid, String> {
+pub fn parse_hyphenated_uuid(v: &str) -> Option<Uuid> {
     Uuid::try_parse(v)
         .ok()
         .filter(|_| v.len() == HYPHENATED_LENGTH && v.matches('-').count() == 4)
-        .ok_or_else(|| format!("Invalid UUID string: {v}"))
 }
 
 fn read_uuid<E: de::Error>(tag: NbtTag) -> Result<Uuid, E> {
     match tag {
         NbtTag::String(v) => {
-            uuid_from_string(&v).map_err(|e| E::custom(format_args!("Invalid UUID {v}: {e}")))
+            parse_hyphenated_uuid(&v).ok_or_else(|| E::custom(format_args!("Invalid UUID {v}")))
         }
         other => from_tag::<IntArray<4>>(other)
             .map(mcrs_minecraft_profile::ints_uuid)

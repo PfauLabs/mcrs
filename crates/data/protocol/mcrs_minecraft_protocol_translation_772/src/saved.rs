@@ -13,12 +13,11 @@ use mcrs_minecraft_protocol_translation_rules::{
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::registry_ids::{v772 as older, v773 as newer};
+use mcrs_minecraft_text::parse_hyphenated_uuid;
 
 const BLOCK: &str = "minecraft:block";
 const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];
 const UUID_INTS: usize = 4;
-const UUID_GROUPS: [usize; 5] = [8, 4, 4, 4, 12];
-const UUID_SEPARATOR: char = '-';
 
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &KEY_SUBSTITUTES,
@@ -245,17 +244,7 @@ fn uuid(value: Option<&NbtTag>) -> bool {
         Some(NbtTag::List(ints)) => {
             ints.len() == UUID_INTS && ints.iter().all(|int| matches!(int, NbtTag::Int(_)))
         }
-        Some(NbtTag::String(text)) => hyphenated(text),
+        Some(NbtTag::String(text)) => parse_hyphenated_uuid(text).is_some(),
         _ => false,
     }
-}
-
-fn hyphenated(text: &str) -> bool {
-    let mut groups = text.split(UUID_SEPARATOR);
-    let sized = UUID_GROUPS.iter().all(|size| {
-        groups.next().is_some_and(|group| {
-            group.len() == *size && group.bytes().all(|digit| digit.is_ascii_hexdigit())
-        })
-    });
-    sized && groups.next().is_none()
 }

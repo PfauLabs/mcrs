@@ -28,5 +28,7 @@ pub use into_text::IntoText;
 pub use item_hover::{DialogRef, ItemHover};
 pub use object_info::ObjectInfo;
 pub use raw_text::RawText;
-pub use text::{HoverEvent, Style, Text, TextContent, TextNode, TranslateArg};
+pub use text::{
+    HoverEvent, Style, Text, TextContent, TextNode, TranslateArg, parse_hyphenated_uuid,
+};
 pub use text_types::{Serde, TextMap, TextSerde, TextTypes, Value};

@@ -20,6 +20,7 @@ mcrs_minecraft_protocol_layout.workspace = true
 mcrs_minecraft_protocol_translation_core.workspace = true
 mcrs_minecraft_protocol_translation_rules.workspace = true
 mcrs_minecraft_protocol_translation_stack.workspace = true
+mcrs_minecraft_text.workspace = true
 
 [dev-dependencies]
 glam.workspace = true
