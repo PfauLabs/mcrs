@@ -12,10 +12,10 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 
+use crate::body::POPLAR_LEAVES;
 use crate::stack;
 use mcrs_minecraft_particle::PARTICLES_777;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776::particle_type as older;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v777::particle_type as newer;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::particle_options;
 
@@ -24,30 +24,6 @@ pub(crate) use older::WAX_ON;
 const BURST_LIMIT: usize = 64;
 const MODE_RANDOM_SPEED: i32 = 2;
 const MODE_UNIFORM_SPEED: i32 = 1;
-
-pub(crate) struct PoplarLeaves {
-    pub key: &'static str,
-    pub id: u32,
-    pub color: u32,
-}
-
-pub(crate) const POPLAR_LEAVES: [PoplarLeaves; 3] = [
-    PoplarLeaves {
-        key: "minecraft:red_poplar_leaves",
-        id: newer::RED_POPLAR_LEAVES,
-        color: 0xFFFF_483A,
-    },
-    PoplarLeaves {
-        key: "minecraft:orange_poplar_leaves",
-        id: newer::ORANGE_POPLAR_LEAVES,
-        color: 0xFFFF_761B,
-    },
-    PoplarLeaves {
-        key: "minecraft:yellow_poplar_leaves",
-        id: newer::YELLOW_POPLAR_LEAVES,
-        color: 0xFFFF_A62E,
-    },
-];
 
 pub(crate) struct Burst {
     pub particle: u32,

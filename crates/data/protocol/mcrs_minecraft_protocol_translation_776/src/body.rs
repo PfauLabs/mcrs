@@ -13,7 +13,6 @@ use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_sound};
 
 use crate::data::SOURCE_ONLY_ATTRIBUTES;
 use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
-use crate::particle::POPLAR_LEAVES;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as older;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777 as newer;
 
@@ -41,6 +40,30 @@ const SWING_ANIMATION: &str = "minecraft:swing_animation";
 const ID: &str = "id";
 
 const MIN_USE_DURATION: f32 = 0.05;
+
+pub(crate) struct PoplarLeaves {
+    pub key: &'static str,
+    pub id: u32,
+    pub color: u32,
+}
+
+pub(crate) const POPLAR_LEAVES: [PoplarLeaves; 3] = [
+    PoplarLeaves {
+        key: "minecraft:red_poplar_leaves",
+        id: newer::particle_type::RED_POPLAR_LEAVES,
+        color: 0xFFFF_483A,
+    },
+    PoplarLeaves {
+        key: "minecraft:orange_poplar_leaves",
+        id: newer::particle_type::ORANGE_POPLAR_LEAVES,
+        color: 0xFFFF_761B,
+    },
+    PoplarLeaves {
+        key: "minecraft:yellow_poplar_leaves",
+        id: newer::particle_type::YELLOW_POPLAR_LEAVES,
+        color: 0xFFFF_A62E,
+    },
+];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Preferred {
