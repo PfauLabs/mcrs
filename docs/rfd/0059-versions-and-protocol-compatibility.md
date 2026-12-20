@@ -174,9 +174,10 @@ tables live in `mcrs_minecraft_item_shape`. The wire codec of a paletted contain
 
 ### Features
 
-The top crate has the features `oldest-777`, `oldest-776` and `oldest-775`. Each feature adds its
-hop and the hops above it. The same features exist on `mcrs_minecraft_engine_connection`, on
-`mcrs_minecraft_engine_server` and at the root of the workspace. The root default is `oldest-775`.
+The top crate has the features `oldest-777` to `oldest-772`, one for each hop. Each feature adds
+its hop and the hops above it. The same features exist on `mcrs_minecraft_engine_connection`, on
+`mcrs_minecraft_engine_server` and at the root of the workspace. The root default is `oldest-772`,
+so a client of each protocol from 772 (1.21.8) to 778 joins.
 Without a feature, `Hop` has no variant and only native clients join.
 
 A feature leaves out only the rules of a hop. The core always holds the packet ids of the schemas
@@ -422,10 +423,12 @@ returns the same error type, so the error does not depend on the version.
 
 ## What is not done
 
-- **Protocols 773 and 772.** The maintainer decided the range down to 772. The hop crates down
-  to 774 exist, so the oldest client that joins today is 774 (1.21.11). The hops of 773 and 772
-  are in work against the specifications `docs/spec/translation-772.md` and
-  `translation-773.md`. Protocols below 772 stay out of scope.
+- **Protocols below 772.** The hops 777 to 772 exist, and the root default compiles all of them.
+  The maintainer decided the range 772 to 778. Protocols below 772 stay out of scope.
+- **Open questions of the hops.** The section "Unresolved" of a hop specification lists the
+  experiments that are not done. These are TQ-02, TQ-05, TQ-07, TQ-08 and TQ-09 of
+  `translation-772.md`, TQ-05 of `translation-773.md` and TQ-09 of `translation-777.md`. The
+  code follows the rule of each item as the specification states it today.
 - **The game mode as a reader fact.** The 774 hop reads the game mode of the player when it
   translates an attack. Only the queue copy sees the game mode, so the reader copy always
   translates an attack as an attack. The fact waits until the server handles the spectator action,
@@ -461,8 +464,8 @@ The work landed in this order. Each step kept the native client working.
 4. The hop 777, the core and the top crate. `Selector` replaced the interim selector, and the same
    change deleted the interim selector.
 5. The hops 776 and 775, and the root default `oldest-775`.
-
-The next steps are the field editor of RFD 62, then the hops 774, 773 and 772, one crate each.
+6. The field editor of RFD 62, then the hops 774, 773 and 772, one crate each.
+7. The root default `oldest-772`.
 
 ## Options not chosen
 
