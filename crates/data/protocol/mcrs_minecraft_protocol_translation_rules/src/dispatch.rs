@@ -1,5 +1,3 @@
-use alloc::vec::Vec;
-
 use mcrs_minecraft_chunk::POSITION_BYTES;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Decode;
@@ -9,79 +7,16 @@ use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_translation_core::{
-    Edits, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState, TranslateError,
+    Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState, TranslateError,
     drop_unmapped, renumber,
 };
 
 use crate::chunk::{block_entity_nbt, block_entity_types};
+use crate::ctx::{Ctx, DownWalk, Handled};
 use crate::item_packets::{item_packet, item_route};
-use crate::stack::{StackRules, Stacks};
+use crate::stack::StackRules;
 use crate::text::Hovers;
 use crate::walk::walk;
-
-pub struct Ctx<'c, S> {
-    pub hop: &'c HopContext,
-    pub session: &'c mut SessionState,
-    pub state: &'c mut S,
-    pub out: Records<'c>,
-    target: Result<i32, TranslateError>,
-}
-
-pub struct DownWalk<'a, 'c> {
-    pub stacks: Stacks<'a>,
-    pub edits: &'a mut Edits,
-    pub scratch: &'a mut Vec<u8>,
-    pub out: &'a mut Records<'c>,
-}
-
-impl<'c, S> Ctx<'c, S> {
-    #[must_use]
-    pub fn new(
-        hop: &'c HopContext,
-        session: &'c mut SessionState,
-        state: &'c mut S,
-        out: Records<'c>,
-    ) -> Self {
-        Self {
-            hop,
-            session,
-            state,
-            out,
-            target: Err(TranslateError::Internal),
-        }
-    }
-
-    pub fn target(&self) -> Result<i32, TranslateError> {
-        self.target
-    }
-
-    pub fn down_walk(&mut self) -> DownWalk<'_, 'c> {
-        let session = &mut *self.session;
-        DownWalk {
-            stacks: Stacks::new(
-                &self.hop.down,
-                &session.writer_facts.get().holder_ids,
-                &mut session.counters.degraded,
-            ),
-            edits: &mut session.edits,
-            scratch: &mut session.scratch,
-            out: &mut self.out,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Handled {
-    Done,
-    Pass,
-}
-
-impl Handled {
-    #[must_use]
-    pub fn edited(changed: bool) -> Self {
-        if changed { Self::Done } else { Self::Pass }
-    }
-}
 
 pub fn block_entity_data(
     hop: &HopContext,

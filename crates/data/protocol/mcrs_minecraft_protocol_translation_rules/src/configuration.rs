@@ -12,7 +12,7 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_protocol_translation_core::{Domain, Frame, HopContext, Registry};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 
-use crate::dispatch::{Ctx, Handled};
+use crate::ctx::{Ctx, Handled};
 use crate::stack::record_holders;
 use crate::tag_join::TagJoin;
 
