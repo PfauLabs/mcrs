@@ -16,21 +16,20 @@ use crate::state::State;
 use mcrs_minecraft_environment_key::environment_attribute_keys::{
     ENVIRONMENT_ATTRIBUTE_777, EnvironmentAttribute,
 };
-use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DATA_COMPONENT_TYPE_777, DataComponentType,
-};
-use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_777;
+use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState, next_raw};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::decode_registry_data;
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, HoverItem, Hovers, KeySubstitute, KeyWalk, ListSounds, ObjectContent, Outcome,
-    RegistryEntry, SoundIdKey, SoundRule, apply_block_rules, child_mut,
+    RegistryEntry, SoundIdKey, SoundRule, apply_block_rules, child_mut, default_counted,
+    source_only_component,
 };
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
 
 pub(crate) static HOVERS: Hovers = Hovers {
+    layouts: LayoutPair::above(PROTOCOL_26_3),
     keys: &crate::data::KEY_SUBSTITUTES,
     item: hover_item,
     uuid: any_uuid,
@@ -275,7 +274,7 @@ fn rewrite_compound(compound: &mut NbtCompound, removed: &mut Removed) {
     compound.child_tags.retain(|(key, _)| {
         let counter = if source_only_attribute(key) {
             &mut removed.attributes
-        } else if source_only_component(key) {
+        } else if source_only_component(HOVERS.layouts, key.strip_prefix('!').unwrap_or(key)) {
             &mut removed.components
         } else {
             return true;
@@ -322,7 +321,7 @@ fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
         components
             .child_tags
             .iter()
-            .filter(|(key, _)| COMPONENT_DEFAULTS_777.counted(item, key))
+            .filter(|(key, _)| default_counted(HOVERS.layouts, item, key))
             .count()
     };
     let listed = counted(components);
@@ -332,11 +331,6 @@ fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
         *components = mapped;
     }
     u64::try_from(listed.saturating_sub(counted(components))).unwrap_or(u64::MAX)
-}
-
-fn source_only_component(key: &str) -> bool {
-    let key = key.strip_prefix('!').unwrap_or(key);
-    DataComponentType::read(key).is_some_and(|key| DATA_COMPONENT_TYPE_777.id(key).is_none())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

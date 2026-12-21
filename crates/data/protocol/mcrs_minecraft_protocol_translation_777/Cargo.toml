@@ -18,10 +18,10 @@ mcrs_minecraft_environment_key.workspace = true
 mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
-mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_keys.workspace = true
 mcrs_minecraft_particle_key.workspace = true
 mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_layout.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
@@ -32,7 +32,6 @@ mcrs_minecraft_resource.workspace = true
 mcrs_voxel.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_protocol_layout.workspace = true
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_protocol_translation = { workspace = true, features = ["oldest-777"] }

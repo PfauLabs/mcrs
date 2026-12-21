@@ -1,5 +1,6 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_6;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Schema, source_only_sound};
 
 use mcrs_minecraft_protocol_translation_rules::{
@@ -17,6 +18,7 @@ const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_6);
 static WALK: KeyWalk<()> = KeyWalk::flat(|(), key| substitute_key(&KEY_SUBSTITUTES, key), None);
 
 pub(crate) static HOVERS: Hovers = Hovers {
+    layouts: LayoutPair::above(PROTOCOL_1_21_6),
     keys: &KEY_SUBSTITUTES,
     item: hover_item,
     uuid: any_uuid,

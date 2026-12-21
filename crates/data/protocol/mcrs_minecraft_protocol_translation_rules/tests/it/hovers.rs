@@ -29,6 +29,7 @@ fn remove_components(_: &Hovers, item: &mut NbtCompound) -> HoverItem {
 
 fn hovers(item: fn(&Hovers, &mut NbtCompound) -> HoverItem) -> Hovers {
     Hovers {
+        layouts: None,
         keys: &KEYS,
         item,
         uuid: any_uuid,

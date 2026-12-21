@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
-    HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
+    Counting, HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
     apply_block_rules, child_mut, retain_counted,
 };
 use mcrs_minecraft_protocol_translation_rules::{source_only, substitute_key};
@@ -19,13 +19,12 @@ use mcrs_minecraft_attribute_key::attribute_keys::{ATTRIBUTE_775, ATTRIBUTE_776}
 use mcrs_minecraft_block_key::block_entity_type_keys::{
     BLOCK_ENTITY_TYPE_775, BLOCK_ENTITY_TYPE_776,
 };
-use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DATA_COMPONENT_TYPE_775, DATA_COMPONENT_TYPE_776,
-};
-use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_775;
 use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::{
     ENTITY_SUB_PREDICATE_TYPE_776, EntitySubPredicateType,
 };
+use mcrs_minecraft_protocol_layout::LayoutPair;
+use mcrs_minecraft_protocol_translation_rules::components_down as rules_components_down;
+use mcrs_minecraft_protocol_translation_rules::source_only_component;
 
 static WALK: KeyWalk<()> = KeyWalk::flat(
     |(), key| substitute_key(&KEY_SUBSTITUTES, key),
@@ -38,6 +37,7 @@ static WALK: KeyWalk<()> = KeyWalk::flat(
 );
 
 pub(crate) static HOVERS: Hovers = Hovers {
+    layouts: LayoutPair::above(PROTOCOL_26_1),
     keys: &KEY_SUBSTITUTES,
     item: hover_item,
     uuid: any_uuid,
@@ -57,7 +57,6 @@ const ALL_OF: &str = "minecraft:all_of";
 const DEFINITIONS: &str = "definitions";
 
 const PREDICATES: &str = "predicates";
-const REMOVED: char = '!';
 const ATTRIBUTE_MODIFIERS: &str = "minecraft:attribute_modifiers";
 const BLOCK_ENTITY_DATA: &str = "minecraft:block_entity_data";
 const ID: &str = "id";
@@ -118,8 +117,7 @@ pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
     for (name, child) in &mut compound.child_tags {
         match child {
             NbtTag::Compound(components) if name == COMPONENTS => {
-                dropped = dropped
-                    .saturating_add(components_down(components, |key| !key.starts_with(REMOVED)));
+                dropped = dropped.saturating_add(components_down(Counting::Present, components));
             }
             NbtTag::Compound(predicates) if name == PREDICATES => {
                 dropped = dropped.saturating_add(predicates_down(predicates));
@@ -140,31 +138,12 @@ fn hover_item(_: &Hovers, item: &mut NbtCompound) -> HoverItem {
 }
 
 fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
-    components_down(components, |key| COMPONENT_DEFAULTS_775.counted(item, key))
-        .saturating_add(compound_keys(components))
+    components_down(Counting::Defaults(item), components).saturating_add(compound_keys(components))
 }
 
-fn components_down(components: &mut NbtCompound, counted: impl Fn(&str) -> bool) -> u64 {
-    let mut dropped = 0u64;
-    components.child_tags.retain(|(key, value)| {
-        let kept = match key.strip_prefix(REMOVED) {
-            Some(removed) => !source_only(
-                DATA_COMPONENT_TYPE_776.names(),
-                DATA_COMPONENT_TYPE_775.names(),
-                removed,
-            ),
-            None => {
-                !source_only(
-                    DATA_COMPONENT_TYPE_776.names(),
-                    DATA_COMPONENT_TYPE_775.names(),
-                    key,
-                ) && !(key == BLOCK_ENTITY_DATA && source_only_block_entity(value))
-            }
-        };
-        if !kept && counted(key) {
-            dropped = dropped.saturating_add(1);
-        }
-        kept
+fn components_down(counting: Counting<'_>, components: &mut NbtCompound) -> u64 {
+    let mut dropped = rules_components_down(HOVERS.layouts, counting, components, |key, value| {
+        !(key == BLOCK_ENTITY_DATA && source_only_block_entity(value))
     });
     for (key, value) in &mut components.child_tags {
         if let NbtTag::List(modifiers) = value
@@ -180,11 +159,7 @@ fn components_down(components: &mut NbtCompound, counted: impl Fn(&str) -> bool)
 
 fn predicates_down(predicates: &mut NbtCompound) -> u64 {
     retain_counted(&mut predicates.child_tags, |(key, _)| {
-        !source_only(
-            DATA_COMPONENT_TYPE_776.names(),
-            DATA_COMPONENT_TYPE_775.names(),
-            key,
-        )
+        !source_only_component(HOVERS.layouts, key)
     })
 }
 

@@ -10,6 +10,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{WireNbt, WireString, split_wire_strings, without_nbt_budget};
 use mcrs_minecraft_protocol::wire::VarInt;
+use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Editor, Part, Schema, source_only_sound};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_text::field_name::{
@@ -61,6 +62,7 @@ pub struct AtlasSubstitute {
 }
 
 pub struct Hovers {
+    pub layouts: Option<LayoutPair>,
     pub keys: &'static [KeySubstitute],
     pub item: fn(&Hovers, &mut NbtCompound) -> HoverItem,
     pub uuid: fn(Option<&NbtTag>) -> bool,

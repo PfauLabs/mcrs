@@ -6,6 +6,7 @@ use mcrs_minecraft_item_shape::{
 use mcrs_minecraft_item_shape_codec::{Rejected, SavedSink, walk_saved};
 use mcrs_minecraft_protocol::PROTOCOL_1_21_9;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::{
     EntryChange, HoverItem, Hovers, ObjectContent, any_uuid, apply_block_rules, item_components,
@@ -14,9 +15,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 
 use crate::body::{self, ATLASES, WALK, components_down, predicates_down, substitute_atlas};
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
-use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DATA_COMPONENT_TYPE_773, DATA_COMPONENT_TYPE_774, DataComponentType,
-};
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema, names_773, names_774};
 
 const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_9);
@@ -25,6 +24,7 @@ const PREDICATES: &str = "predicates";
 const LOCK: &str = "minecraft:lock";
 
 pub(crate) static HOVERS: Hovers = Hovers {
+    layouts: LayoutPair::above(PROTOCOL_1_21_9),
     keys: &KEY_SUBSTITUTES,
     item: hover_item,
     uuid: any_uuid,
@@ -57,13 +57,19 @@ pub(crate) fn walk(
         lost: 0,
     };
     if hop == Direction::Down {
-        let mut proof = Proof::default();
+        let mut proof = Proof {
+            lost: 0,
+            source: hovers.layouts.map(|pair| pair.newer),
+        };
         walk_saved(SHAPES_774, node, tag, &KeyNames(names_774), &mut proof)?;
         sink.lost = proof.lost;
         sink.changed = proof.lost > 0;
         walk_saved(SHAPES_773, root, tag, &KeyNames(names_773), &mut sink)?;
     } else {
-        let mut up = Up::default();
+        let mut up = Up {
+            changed: false,
+            source: hovers.layouts.map(|pair| pair.newer),
+        };
         walk_saved(SHAPES_774, root, tag, &KeyNames(names_774), &mut up)?;
         sink.changed = up.changed;
     }
@@ -73,9 +79,9 @@ pub(crate) fn walk(
     })
 }
 
-#[derive(Default)]
 struct Proof {
     lost: u64,
+    source: Option<&'static Layouts>,
 }
 
 impl SavedSink for Proof {
@@ -83,7 +89,8 @@ impl SavedSink for Proof {
         let lock = matches!(
             key,
             Rejected::Value(ComponentType(id))
-                if DATA_COMPONENT_TYPE_774.key(u32::from(id)) == Some(DataComponentType::Lock)
+                if self.source.and_then(|layouts| layouts.component_type(u32::from(id)))
+                    == Some(DataComponentType::Lock)
         );
         if !lock {
             return Err(error);
@@ -97,6 +104,14 @@ struct Saved<'h> {
     hovers: &'h Hovers,
     changed: bool,
     lost: u64,
+}
+
+impl Saved<'_> {
+    fn target_component(&self, component: ComponentType) -> Option<DataComponentType> {
+        self.hovers
+            .layouts
+            .and_then(|pair| pair.older.component_type(u32::from(component.0)))
+    }
 }
 
 impl SavedSink for Saved<'_> {
@@ -125,9 +140,7 @@ impl SavedSink for Saved<'_> {
         component: ComponentType,
         value: &mut NbtTag,
     ) -> Result<(), ShapeError> {
-        if DATA_COMPONENT_TYPE_773.key(u32::from(component.0))
-            == Some(DataComponentType::Consumable)
-        {
+        if self.target_component(component) == Some(DataComponentType::Consumable) {
             self.changed |= body::animation(value);
         }
         Ok(())
@@ -137,7 +150,7 @@ impl SavedSink for Saved<'_> {
         let counted = match key {
             Rejected::Unknown | Rejected::Check(_) => true,
             Rejected::Value(ComponentType(id))
-                if DATA_COMPONENT_TYPE_773.key(u32::from(id)) == Some(DataComponentType::Lock) =>
+                if self.target_component(ComponentType(id)) == Some(DataComponentType::Lock) =>
             {
                 true
             }
@@ -150,9 +163,9 @@ impl SavedSink for Saved<'_> {
     }
 }
 
-#[derive(Default)]
 struct Up {
     changed: bool,
+    source: Option<&'static Layouts>,
 }
 
 impl SavedSink for Up {
@@ -161,7 +174,9 @@ impl SavedSink for Up {
         component: ComponentType,
         value: &mut NbtTag,
     ) -> Result<(), ShapeError> {
-        if DATA_COMPONENT_TYPE_774.key(u32::from(component.0))
+        if self
+            .source
+            .and_then(|layouts| layouts.component_type(u32::from(component.0)))
             == Some(DataComponentType::Consumable)
         {
             self.changed |= body::animation_up(value);
@@ -172,7 +187,9 @@ impl SavedSink for Up {
 
 pub(crate) fn compound_keys(hovers: &Hovers, compound: &mut NbtCompound) -> u64 {
     apply_block_rules(compound, &BLOCK_RULES);
-    let mut degraded = item_components(compound, components_down);
+    let mut degraded = item_components(compound, |item, components| {
+        components_down(hovers.layouts, item, components)
+    });
     compound.child_tags.retain_mut(|(name, child)| {
         if same_key(LOCK, name) {
             let lost = lock_down(hovers, child);
@@ -211,6 +228,7 @@ pub(crate) fn keys(hovers: &Hovers, tag: &mut NbtTag) -> u64 {
 
 fn hover_item(hovers: &Hovers, item: &mut NbtCompound) -> HoverItem {
     HoverItem::components(item, |id, components| {
-        components_down(id, components).saturating_add(compound_keys(hovers, components))
+        components_down(hovers.layouts, id, components)
+            .saturating_add(compound_keys(hovers, components))
     })
 }

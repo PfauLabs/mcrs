@@ -132,7 +132,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     }
 
     fn saved_walk(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        if saved::debug_stick_node(self.hop(), node) {
+        if saved::debug_stick_node(&HOVERS, self.hop(), node) {
             let mut tag = self.core.saved_tag(nbt)?;
             let walked = saved::debug_stick(self.hop(), &mut tag);
             return self.walked_saved(nbt, &tag, &walked);

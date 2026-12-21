@@ -13,9 +13,8 @@ use mcrs_minecraft_protocol_translation_rules::{
 use mcrs_minecraft_text::parse_hyphenated_uuid;
 
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES};
-use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DATA_COMPONENT_TYPE_772, DATA_COMPONENT_TYPE_773, DataComponentType,
-};
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema, names_772, names_773};
 
 const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_7);
@@ -24,6 +23,7 @@ const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];
 const UUID_INTS: usize = 4;
 
 pub(crate) static HOVERS: Hovers = Hovers {
+    layouts: LayoutPair::above(PROTOCOL_1_21_7),
     keys: &KEY_SUBSTITUTES,
     item: hover_item,
     uuid: int_or_hyphenated_uuid,
@@ -78,13 +78,16 @@ pub(crate) struct Walked {
     pub(crate) lost: u64,
 }
 
-pub(crate) fn debug_stick_node(hop: Direction, node: NodeId) -> bool {
+pub(crate) fn debug_stick_node(hovers: &Hovers, hop: Direction, node: NodeId) -> bool {
     let input = tables(hop).input;
-    let (order, component) = match hop {
-        Direction::Down => (&DATA_COMPONENT_TYPE_773, DataComponentType::DebugStickState),
-        Direction::Up => (&DATA_COMPONENT_TYPE_772, DataComponentType::DebugStickState),
+    let Some(pair) = hovers.layouts else {
+        return false;
     };
-    let Some(component) = order.id_u16(component) else {
+    let source = match hop {
+        Direction::Down => pair.newer,
+        Direction::Up => pair.older,
+    };
+    let Some(component) = source.component_id(DataComponentType::DebugStickState) else {
         return false;
     };
     let root = input.component_root(ComponentType(component));
@@ -170,6 +173,15 @@ impl<'h> Saved<'h> {
         }
     }
 
+    fn component_of(&self, side: Direction, id: u16) -> Option<DataComponentType> {
+        let pair = self.hovers.layouts?;
+        let layouts = match side {
+            Direction::Down => pair.older,
+            Direction::Up => pair.newer,
+        };
+        layouts.component_type(u32::from(id))
+    }
+
     fn lose(&mut self, count: u64) {
         self.lost = self.lost.saturating_add(count);
     }
@@ -213,7 +225,7 @@ impl SavedSink for Saved<'_> {
         component: ComponentType,
         value: &mut NbtTag,
     ) -> Result<(), ShapeError> {
-        let own = DATA_COMPONENT_TYPE_772.key(u32::from(component.0));
+        let own = self.component_of(Direction::Down, component.0);
         if self.hop == Direction::Down && own == Some(DataComponentType::Profile) {
             let removed = skin_patch(value);
             self.lose(u64::from(removed));
@@ -221,7 +233,7 @@ impl SavedSink for Saved<'_> {
         }
         let source = match self.hop {
             Direction::Down => own,
-            Direction::Up => DATA_COMPONENT_TYPE_773.key(u32::from(component.0)),
+            Direction::Up => self.component_of(Direction::Up, component.0),
         };
         if source == Some(DataComponentType::DebugStickState) {
             let walked = debug_stick(self.hop, value);
@@ -234,7 +246,7 @@ impl SavedSink for Saved<'_> {
     fn rejected(&mut self, key: Rejected, error: ShapeError) -> Result<(), ShapeError> {
         let counted = match (self.recovery, key) {
             (_, Rejected::Value(ComponentType(id)))
-                if DATA_COMPONENT_TYPE_772.key(u32::from(id)) == Some(DataComponentType::Lock) =>
+                if self.component_of(Direction::Down, id) == Some(DataComponentType::Lock) =>
             {
                 true
             }

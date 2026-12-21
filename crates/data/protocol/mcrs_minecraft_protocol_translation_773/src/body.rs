@@ -2,19 +2,20 @@ use alloc::string::{String, ToString};
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
-use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_773;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_9;
+use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Schema;
-use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, child_mut, retain_counted};
+use mcrs_minecraft_protocol_translation_rules::components_down as rules_components_down;
 use mcrs_minecraft_protocol_translation_rules::{
-    KeyWalk, ListSounds, SoundIdKey, SoundRule, same_key, source_only, substitute_key,
+    AtlasSubstitute, Counting, child_mut, retain_counted,
+};
+use mcrs_minecraft_protocol_translation_rules::{
+    KeyWalk, ListSounds, SoundIdKey, SoundRule, same_key, substitute_key,
 };
 
 use crate::data::KEY_SUBSTITUTES;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DATA_COMPONENT_PREDICATE_TYPE_773;
-use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DATA_COMPONENT_TYPE_773, DATA_COMPONENT_TYPE_774,
-};
+use mcrs_minecraft_item_component_key::data_component_type_keys::DATA_COMPONENT_TYPE_774;
 
 pub(crate) static ATLASES: [AtlasSubstitute; 1] = [AtlasSubstitute {
     atlas: "minecraft:items",
@@ -36,25 +37,23 @@ const ANIMATION: &str = "animation";
 const SPEAR_ANIMATIONS: [&str; 2] = ["trident", "spear"];
 const SPEAR: &str = "spear";
 const TRIDENT: &str = "trident";
-const REMOVED: char = '!';
 
-fn counted(item: &str, key: &str) -> bool {
-    COMPONENT_DEFAULTS_773.counted(item, key)
-}
-
-pub(crate) fn components_down(item: &str, components: &mut NbtCompound) -> u64 {
-    let mut degraded = 0u64;
-    components.child_tags.retain_mut(|(key, value)| {
-        let kept = !source_only_component(key.strip_prefix(REMOVED).unwrap_or(key));
-        if !kept && counted(item, key) {
-            degraded = degraded.saturating_add(1);
-        }
-        if kept && same_key(CONSUMABLE, key) {
-            animation(value);
-        }
-        kept
-    });
-    degraded
+pub(crate) fn components_down(
+    layouts: Option<LayoutPair>,
+    item: &str,
+    components: &mut NbtCompound,
+) -> u64 {
+    rules_components_down(
+        layouts,
+        Counting::Defaults(item),
+        components,
+        |key, value| {
+            if same_key(CONSUMABLE, key) {
+                animation(value);
+            }
+            true
+        },
+    )
 }
 
 pub(crate) fn animation(consumable: &mut NbtTag) -> bool {
@@ -91,14 +90,6 @@ pub(crate) fn predicates_down(predicates: &mut NbtCompound) -> u64 {
             .any(|known| same_key(known, key));
         predicate || !component
     })
-}
-
-fn source_only_component(key: &str) -> bool {
-    source_only(
-        DATA_COMPONENT_TYPE_774.names(),
-        DATA_COMPONENT_TYPE_773.names(),
-        key,
-    )
 }
 
 pub(crate) fn substitute_atlas(atlas: &mut String) {

@@ -411,6 +411,16 @@ const fn lookup(
 
 impl Layouts {
     #[must_use]
+    pub fn component_id(&self, component: DataComponentType) -> Option<u16> {
+        self.data_component_types?.id_u16(component)
+    }
+
+    #[must_use]
+    pub fn component_type(&self, id: u32) -> Option<DataComponentType> {
+        self.data_component_types?.key(id)
+    }
+
+    #[must_use]
     pub fn find(
         &self,
         state: ConnectionState,

@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
-    HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
+    Counting, HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
     apply_block_rules, item_components, retain_counted,
 };
 use mcrs_minecraft_protocol_translation_rules::{same_key, source_only, substitute_key};
@@ -23,10 +23,8 @@ use mcrs_minecraft_game_registries::test_environment_definition_type_keys::{
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::{
     DATA_COMPONENT_PREDICATE_TYPE_774, DATA_COMPONENT_PREDICATE_TYPE_775,
 };
-use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DATA_COMPONENT_TYPE_774, DATA_COMPONENT_TYPE_775,
-};
-use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_774;
+use mcrs_minecraft_protocol_layout::LayoutPair;
+use mcrs_minecraft_protocol_translation_rules::components_down as rules_components_down;
 
 static WALK: KeyWalk<()> = KeyWalk::flat(
     |(), key| substitute_key(&KEY_SUBSTITUTES, key),
@@ -39,6 +37,7 @@ static WALK: KeyWalk<()> = KeyWalk::flat(
 );
 
 pub(crate) static HOVERS: Hovers = Hovers {
+    layouts: LayoutPair::above(PROTOCOL_1_21_11),
     keys: &KEY_SUBSTITUTES,
     item: hover_item,
     uuid: any_uuid,
@@ -60,7 +59,6 @@ const ALL_OF: &str = "minecraft:all_of";
 const DEFINITIONS: &str = "definitions";
 
 const PREDICATES: &str = "predicates";
-const REMOVED: char = '!';
 const TAG: char = '#';
 
 struct EntrySet {
@@ -285,18 +283,12 @@ fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
 }
 
 fn components_down(item: &str, components: &mut NbtCompound) -> u64 {
-    let mut dropped = 0u64;
-    components.child_tags.retain(|(key, value)| {
-        let kept = match key.strip_prefix(REMOVED) {
-            Some(removed) => !source_only_component(removed),
-            None => !source_only_component(key) && !entry_list(key, value),
-        };
-        if !kept && COMPONENT_DEFAULTS_774.counted(item, key) {
-            dropped = dropped.saturating_add(1);
-        }
-        kept
-    });
-    dropped
+    rules_components_down(
+        HOVERS.layouts,
+        Counting::Defaults(item),
+        components,
+        |key, value| !entry_list(key, value),
+    )
 }
 
 fn entry_list(key: &str, value: &NbtTag) -> bool {
@@ -315,14 +307,6 @@ fn predicates_down(predicates: &mut NbtCompound) -> u64 {
     retain_counted(&mut predicates.child_tags, |(key, _)| {
         !source_only_predicate(key)
     })
-}
-
-fn source_only_component(key: &str) -> bool {
-    source_only(
-        DATA_COMPONENT_TYPE_775.names(),
-        DATA_COMPONENT_TYPE_774.names(),
-        key,
-    )
 }
 
 fn source_only_predicate(key: &str) -> bool {

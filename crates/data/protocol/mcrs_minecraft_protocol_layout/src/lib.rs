@@ -28,4 +28,5 @@ pub use layout::Visit;
 pub use layout::Visited;
 pub use layout::Walker;
 pub use layout::When;
+pub use select::LayoutPair;
 pub use select::layouts;

@@ -8,8 +8,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
-    HoverItem, Hovers, KeySubstitute, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
-    apply_block_rules, child_mut, retain_counted,
+    Counting, HoverItem, Hovers, KeySubstitute, KeyWalk, ListSounds, ObjectContent, SoundIdKey,
+    SoundRule, apply_block_rules, child_mut, components_down, retain_counted,
 };
 use mcrs_minecraft_protocol_translation_rules::{same_key, source_only};
 
@@ -17,15 +17,13 @@ use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 use mcrs_minecraft_environment_key::environment_attribute_keys::{
     ENVIRONMENT_ATTRIBUTE_776, ENVIRONMENT_ATTRIBUTE_777,
 };
-use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DATA_COMPONENT_TYPE_776, DATA_COMPONENT_TYPE_777,
-};
-use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_776;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
+use mcrs_minecraft_protocol_layout::LayoutPair;
 
 pub(crate) const DARKER_TRIM_ASSETS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];
 
 pub(crate) static HOVERS: Hovers = Hovers {
+    layouts: LayoutPair::above(PROTOCOL_26_2),
     keys: &KEY_SUBSTITUTES,
     item: hover_item,
     uuid: any_uuid,
@@ -355,29 +353,16 @@ fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
             *key = format!("{removed}{SWING_ANIMATION}");
         }
     }
-    let mut dropped = 0u64;
-    components.child_tags.retain(|(key, _)| {
-        let name = key.strip_prefix(REMOVED).unwrap_or(key);
-        if !source_only_component(name) {
-            return true;
-        }
-        if COMPONENT_DEFAULTS_776.counted(item, key) {
-            dropped = dropped.saturating_add(1);
-        }
-        false
-    });
+    let mut dropped = components_down(
+        HOVERS.layouts,
+        Counting::Defaults(item),
+        components,
+        |_, _| true,
+    );
     for (_, value) in &mut components.child_tags {
         dropped = dropped.saturating_add(keys(value, Preferred::Item));
     }
     dropped
-}
-
-fn source_only_component(key: &str) -> bool {
-    source_only(
-        DATA_COMPONENT_TYPE_777.names(),
-        DATA_COMPONENT_TYPE_776.names(),
-        key,
-    )
 }
 
 fn source_only_attribute(name: &str) -> bool {
