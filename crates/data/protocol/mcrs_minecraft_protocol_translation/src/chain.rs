@@ -77,7 +77,11 @@ pub fn down(
         state.player = Some(i32::decode(&mut &*body).map_err(|_| MALFORMED)?);
     }
     let start = records.len();
-    let written = if session_scope(route, &session.hops, phase, id) {
+    let scoped = session_scope(route, &session.hops, phase, id);
+    if !scoped {
+        session.shared.track_entities(phase, id, body)?;
+    }
+    let written = if scoped {
         (-1i32)
             .checked_sub(id)
             .filter(|mark| *mark != FACT_RECORD)
@@ -180,6 +184,7 @@ pub fn session_down(
         });
     }
     let source = (-1i32).checked_sub(id).ok_or(TranslateError::Internal)?;
+    session.shared.track_entities(phase, source, body)?;
     let start = records.len();
     let ran = chain(
         route,

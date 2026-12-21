@@ -168,7 +168,6 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::CONTAINER_SET_SLOT, clientbound::container),
     HookRow::play(source::CONTAINER_SET_DATA, clientbound::container),
     HookRow::play(source::CONTAINER_CLOSE, clientbound::container),
-    HookRow::play(source::REMOVE_ENTITIES, clientbound::remove_entities),
     HookRow::play(source::SET_ENTITY_DATA, |c, f| {
         clientbound::entity_data(c.hop, c.session, f.body, &mut c.out)
     }),

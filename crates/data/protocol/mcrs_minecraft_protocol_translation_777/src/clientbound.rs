@@ -66,7 +66,7 @@ pub(crate) fn add_entity_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let added = add_entity(
+    add_entity(
         &c.hop.down,
         &mut c.session.edits,
         target::ADD_ENTITY,
@@ -74,21 +74,7 @@ pub(crate) fn add_entity_packet(
         frame.body,
         &mut c.out,
     )?;
-    track_entity(c.session, (added.entity, added.kind))?;
     Ok(Handled::Done)
-}
-
-pub(crate) fn remove_entities(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let mut input = frame.body;
-    let count = VarInt::decode(&mut input)?.0;
-    for _ in 0..count {
-        let entity = VarInt::decode(&mut input)?.0;
-        c.session.entities.remove(&entity);
-    }
-    Ok(Handled::Pass)
 }
 
 pub(crate) fn login(
@@ -319,18 +305,6 @@ pub(crate) fn container(
     }
     c.session.count_drop();
     Ok(Handled::Done)
-}
-
-fn track_entity(
-    session: &mut SessionState,
-    (entity, kind): (i32, u32),
-) -> Result<(), TranslateError> {
-    if session.entities.contains_key(&entity) || session.entities.len() < session.entity_cap {
-        session.entities.insert(entity, kind);
-    } else {
-        session.counters.entity_cap_reached = session.counters.entity_cap_reached.saturating_add(1);
-    }
-    Ok(())
 }
 
 pub(crate) fn entity_data(

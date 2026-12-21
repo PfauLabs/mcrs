@@ -37,6 +37,9 @@ const NATIVE_LOGIN_FINISHED: i32 = login_clientbound::LOGIN_FINISHED;
 const NATIVE_FINISH_CONFIGURATION: i32 = configuration_clientbound::FINISH_CONFIGURATION;
 const NATIVE_START_CONFIGURATION: i32 = play_clientbound::START_CONFIGURATION;
 const NATIVE_LOGIN: i32 = play_clientbound::LOGIN;
+const NATIVE_ADD_ENTITY: i32 = play_clientbound::ADD_ENTITY;
+const NATIVE_REMOVE_ENTITIES: i32 = play_clientbound::REMOVE_ENTITIES;
+const ADD_ENTITY_UUID_BYTES: usize = 16;
 const NATIVE_LOGIN_ACKNOWLEDGED: i32 = login_serverbound::LOGIN_ACKNOWLEDGED;
 const NATIVE_FINISH_CONFIGURATION_ACKNOWLEDGED: i32 =
     configuration_serverbound::FINISH_CONFIGURATION;
@@ -192,6 +195,8 @@ pub struct Transitions {
     pub(crate) game: i32,
     pub(crate) reconfiguration: i32,
     pub(crate) login: Option<i32>,
+    pub(crate) add_entity: Option<i32>,
+    pub(crate) remove_entities: Option<i32>,
 }
 
 impl Transitions {
@@ -209,6 +214,8 @@ impl Transitions {
                 game: id(ConnectionState::Configuration, NATIVE_FINISH_CONFIGURATION)?,
                 reconfiguration: id(ConnectionState::Game, NATIVE_START_CONFIGURATION)?,
                 login: Some(id(ConnectionState::Game, NATIVE_LOGIN)?),
+                add_entity: Some(id(ConnectionState::Game, NATIVE_ADD_ENTITY)?),
+                remove_entities: Some(id(ConnectionState::Game, NATIVE_REMOVE_ENTITIES)?),
             },
             PacketSide::Serverbound => Self {
                 configuration: id(ConnectionState::Login, NATIVE_LOGIN_ACKNOWLEDGED)?,
@@ -218,6 +225,8 @@ impl Transitions {
                 )?,
                 reconfiguration: id(ConnectionState::Game, NATIVE_CONFIGURATION_ACKNOWLEDGED)?,
                 login: None,
+                add_entity: None,
+                remove_entities: None,
             },
         })
     }
@@ -348,6 +357,48 @@ impl SessionState {
             inbound_bodies: BytesMut::new(),
             counters: Counters::default(),
         })
+    }
+
+    pub fn track_entities(
+        &mut self,
+        phase: Phase,
+        id: i32,
+        body: &[u8],
+    ) -> Result<(), TranslateError> {
+        if phase != Phase::Game {
+            return Ok(());
+        }
+        if self.source_down.add_entity == Some(id) {
+            self.track_entity(body)
+        } else if self.source_down.remove_entities == Some(id) {
+            self.untrack_entities(body)
+        } else {
+            Ok(())
+        }
+    }
+
+    fn track_entity(&mut self, body: &[u8]) -> Result<(), TranslateError> {
+        let mut input = body;
+        let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+        input = input.get(ADD_ENTITY_UUID_BYTES..).ok_or(MALFORMED)?;
+        let kind = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+        let kind = u32::try_from(kind).map_err(|_| MALFORMED)?;
+        if self.entities.contains_key(&entity) || self.entities.len() < self.entity_cap {
+            self.entities.insert(entity, kind);
+        } else {
+            self.counters.entity_cap_reached = self.counters.entity_cap_reached.saturating_add(1);
+        }
+        Ok(())
+    }
+
+    fn untrack_entities(&mut self, body: &[u8]) -> Result<(), TranslateError> {
+        let mut input = body;
+        let count = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+        for _ in 0..count {
+            let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+            self.entities.remove(&entity);
+        }
+        Ok(())
     }
 
     pub fn leave_game(&mut self) {
