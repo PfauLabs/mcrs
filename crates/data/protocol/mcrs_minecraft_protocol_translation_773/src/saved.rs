@@ -1,8 +1,6 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
-use mcrs_minecraft_item_shape::{
-    KeyNames, NameTable, NodeId, SHAPES_773, SHAPES_774, ShapeError, ShapeTable,
-};
+use mcrs_minecraft_item_shape::{NameTable, NodeId, ShapeError};
 use mcrs_minecraft_item_shape_codec::{Rejected, SavedSink, walk_saved};
 use mcrs_minecraft_protocol::PROTOCOL_1_21_9;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -16,7 +14,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 use crate::body::{self, ATLASES, WALK, components_down, predicates_down, substitute_atlas};
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_protocol_translation_core::{Direction, Schema, names_773, names_774};
+use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 
 const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_9);
 const ATLAS: &str = "atlas";
@@ -37,16 +35,11 @@ pub(crate) struct Walked {
     pub(crate) lost: u64,
 }
 
-pub(crate) const fn tables(hop: Direction) -> (ShapeTable<'static>, ShapeTable<'static>) {
-    match hop {
-        Direction::Down => (SHAPES_774, SHAPES_773),
-        Direction::Up => (SHAPES_773, SHAPES_774),
-    }
-}
-
 pub(crate) fn walk(
     hovers: &Hovers,
     hop: Direction,
+    from: &Layouts,
+    to: &Layouts,
     node: NodeId,
     root: NodeId,
     tag: &mut NbtTag,
@@ -61,16 +54,16 @@ pub(crate) fn walk(
             lost: 0,
             source: hovers.layouts.map(|pair| pair.newer),
         };
-        walk_saved(SHAPES_774, node, tag, &KeyNames(names_774), &mut proof)?;
+        walk_saved(from.stacks, node, tag, from, &mut proof)?;
         sink.lost = proof.lost;
         sink.changed = proof.lost > 0;
-        walk_saved(SHAPES_773, root, tag, &KeyNames(names_773), &mut sink)?;
+        walk_saved(to.stacks, root, tag, to, &mut sink)?;
     } else {
         let mut up = Up {
             changed: false,
             source: hovers.layouts.map(|pair| pair.newer),
         };
-        walk_saved(SHAPES_774, root, tag, &KeyNames(names_774), &mut up)?;
+        walk_saved(to.stacks, root, tag, to, &mut up)?;
         sink.changed = up.changed;
     }
     Ok(Walked {
@@ -215,11 +208,20 @@ pub(crate) fn compound_keys(hovers: &Hovers, compound: &mut NbtCompound) -> u64 
 }
 
 fn lock_down(hovers: &Hovers, lock: &mut NbtTag) -> Option<u64> {
-    let node = SHAPES_774.root_node(ITEM_PREDICATE_ROOT)?;
-    let root = SHAPES_773.root_node(ITEM_PREDICATE_ROOT)?;
-    walk(hovers, Direction::Down, node, root, lock)
-        .ok()
-        .map(|walked| walked.lost)
+    let pair = hovers.layouts?;
+    let node = pair.newer.stacks.root_node(ITEM_PREDICATE_ROOT)?;
+    let root = pair.older.stacks.root_node(ITEM_PREDICATE_ROOT)?;
+    walk(
+        hovers,
+        Direction::Down,
+        pair.newer,
+        pair.older,
+        node,
+        root,
+        lock,
+    )
+    .ok()
+    .map(|walked| walked.lost)
 }
 
 pub(crate) fn keys(hovers: &Hovers, tag: &mut NbtTag) -> u64 {

@@ -232,13 +232,21 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        let (input, walk) = saved::tables(self.hop());
-        let Some((place, root)) = SavedPlace::of(input, walk, node) else {
+        let remaps = self.core.remaps();
+        let Some((place, root)) = SavedPlace::of(remaps.from.stacks, remaps.to.stacks, node) else {
             return Ok(());
         };
         let mut tag = self.core.saved_tag(nbt)?;
         match (
-            saved::walk(&saved::HOVERS, self.hop(), node, root, &mut tag),
+            saved::walk(
+                &saved::HOVERS,
+                self.hop(),
+                remaps.from,
+                remaps.to,
+                node,
+                root,
+                &mut tag,
+            ),
             place,
             self.hop(),
         ) {

@@ -151,17 +151,20 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     }
 
     fn saved_walk(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        if saved::debug_stick_node(&HOVERS, self.hop(), node) {
+        let remaps = self.core.remaps();
+        if saved::debug_stick_node(remaps.from, node) {
             let mut tag = self.core.saved_tag(nbt)?;
             let walked = saved::debug_stick(self.hop(), &mut tag);
             return self.walked_saved(nbt, &tag, &walked);
         }
-        let tables = saved::tables(self.hop());
-        let Some((place, root)) = SavedPlace::of(tables.input, tables.output, node) else {
+        let Some((place, root)) = SavedPlace::of(remaps.from.stacks, remaps.to.stacks, node) else {
             return Ok(());
         };
         let mut tag = self.core.saved_tag(nbt)?;
-        match (saved::walk(&HOVERS, self.hop(), root, &mut tag), place) {
+        match (
+            saved::walk(&HOVERS, self.hop(), remaps.to, root, &mut tag),
+            place,
+        ) {
             (Ok(walked), _) => self.walked_saved(nbt, &tag, &walked),
             (Err(_), SavedPlace::Lock) => self.core.remove_later(nbt.at),
             (Err(error), SavedPlace::Predicate) => Err(self.core.fail(TranslateError::from(error))),

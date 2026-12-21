@@ -37,6 +37,11 @@ pub(crate) static LAYOUTS_773: Layouts = Layouts {
     ),
     particle_types: Some(&mcrs_minecraft_particle_key::particle_type_keys::PARTICLE_TYPE_773),
     slot_displays: Some(&mcrs_minecraft_recipe_key::slot_display_keys::SLOT_DISPLAY_773),
+    attributes: Some(&mcrs_minecraft_attribute_key::attribute_keys::ATTRIBUTE_773),
+    consume_effect_types: Some(
+        &mcrs_minecraft_item_component_key::consume_effect_type_keys::CONSUME_EFFECT_TYPE_773,
+    ),
+    decorated_pot_patterns: Some(&crate::registry_ids::v773::decorated_pot_pattern::KEYS),
     default_patches: None,
     component_defaults: Some(&COMPONENT_DEFAULTS_773),
     tables: TABLES,

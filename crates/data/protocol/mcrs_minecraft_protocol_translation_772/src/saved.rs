@@ -2,9 +2,7 @@ use alloc::string::ToString;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_7;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_shape::{
-    KeyNames, NameTable, NodeId, SHAPES_772, SHAPES_773, Shape, ShapeError, ShapeTable,
-};
+use mcrs_minecraft_item_shape::{NameTable, NodeId, Shape, ShapeError};
 use mcrs_minecraft_item_shape_codec::{Rejected, SavedSink, walk_saved, walk_stack};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
@@ -14,8 +12,8 @@ use mcrs_minecraft_text::parse_hyphenated_uuid;
 
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_protocol_layout::LayoutPair;
-use mcrs_minecraft_protocol_translation_core::{Direction, Schema, names_772, names_773};
+use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
+use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 
 const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_7);
 const BLOCK: &str = "minecraft:block";
@@ -42,31 +40,6 @@ fn int_or_hyphenated_uuid(value: Option<&NbtTag>) -> bool {
     }
 }
 
-fn names(hop: Direction) -> KeyNames {
-    match hop {
-        Direction::Down => KeyNames(names_772),
-        Direction::Up => KeyNames(names_773),
-    }
-}
-
-pub(crate) struct Tables {
-    pub(crate) input: ShapeTable<'static>,
-    pub(crate) output: ShapeTable<'static>,
-}
-
-pub(crate) fn tables(hop: Direction) -> Tables {
-    match hop {
-        Direction::Down => Tables {
-            input: SHAPES_773,
-            output: SHAPES_772,
-        },
-        Direction::Up => Tables {
-            input: SHAPES_772,
-            output: SHAPES_773,
-        },
-    }
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Recovery {
     Lock,
@@ -78,16 +51,9 @@ pub(crate) struct Walked {
     pub(crate) lost: u64,
 }
 
-pub(crate) fn debug_stick_node(hovers: &Hovers, hop: Direction, node: NodeId) -> bool {
-    let input = tables(hop).input;
-    let Some(pair) = hovers.layouts else {
-        return false;
-    };
-    let source = match hop {
-        Direction::Down => pair.newer,
-        Direction::Up => pair.older,
-    };
-    let Some(component) = source.component_id(DataComponentType::DebugStickState) else {
+pub(crate) fn debug_stick_node(from: &Layouts, node: NodeId) -> bool {
+    let input = from.stacks;
+    let Some(component) = from.component_id(DataComponentType::DebugStickState) else {
         return false;
     };
     let root = input.component_root(ComponentType(component));
@@ -130,11 +96,12 @@ pub(crate) fn debug_stick(hop: Direction, state: &mut NbtTag) -> Walked {
 pub(crate) fn walk(
     hovers: &Hovers,
     hop: Direction,
+    to: &Layouts,
     node: NodeId,
     tag: &mut NbtTag,
 ) -> Result<Walked, ShapeError> {
     let mut sink = Saved::new(hovers, hop, Recovery::Lock);
-    walk_saved(tables(hop).output, node, tag, &names(hop), &mut sink)?;
+    walk_saved(to.stacks, node, tag, to, &mut sink)?;
     Ok(Walked {
         changed: sink.changed,
         lost: sink.lost,
@@ -142,9 +109,12 @@ pub(crate) fn walk(
 }
 
 fn hover_item(hovers: &Hovers, item: &mut NbtCompound) -> HoverItem {
+    let Some(older) = hovers.layouts.map(|pair| pair.older) else {
+        return HoverItem::Removed;
+    };
     let mut stack = NbtTag::Compound(core::mem::replace(item, NbtCompound::new()));
     let mut sink = Saved::new(hovers, Direction::Down, Recovery::Hover);
-    let walked = walk_stack(SHAPES_772, &mut stack, &names(Direction::Down), &mut sink);
+    let walked = walk_stack(older.stacks, &mut stack, older, &mut sink);
     if let NbtTag::Compound(walked) = stack {
         *item = walked;
     }

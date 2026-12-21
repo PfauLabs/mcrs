@@ -26,7 +26,6 @@ pub use holds::NoComponents;
 pub use holds::Typed;
 pub use holds::TypedWrite;
 pub use holds::Values;
-pub use name_lookup::KeyNames;
 pub use name_lookup::NameLookup;
 pub use name_lookup::NoNames;
 pub use name_lookup::is_air;

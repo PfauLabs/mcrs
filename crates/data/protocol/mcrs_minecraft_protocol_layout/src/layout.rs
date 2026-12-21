@@ -1,10 +1,14 @@
 use core::fmt;
 
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item_component_key::consume_effect_type_keys::ConsumeEffectType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_stack_wire::scan_wire;
@@ -21,6 +25,7 @@ use mcrs_minecraft_protocol::nbt;
 use mcrs_minecraft_protocol::table::PacketNames;
 use mcrs_minecraft_protocol::table::same_bytes;
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
+use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_static_registry::KeyOrder;
 
 use mcrs_minecraft_protocol_field::EntityDataTable;
@@ -271,12 +276,44 @@ pub struct Layouts {
     pub block_entity_types: Option<&'static KeyOrder<BlockEntityType>>,
     pub particle_types: Option<&'static KeyOrder<ParticleType>>,
     pub slot_displays: Option<&'static KeyOrder<SlotDisplayType>>,
+    pub attributes: Option<&'static KeyOrder<Attribute>>,
+    pub consume_effect_types: Option<&'static KeyOrder<ConsumeEffectType>>,
+    pub decorated_pot_patterns: Option<&'static [&'static str]>,
     pub default_patches: Option<&'static DefaultPatches>,
     pub component_defaults: Option<&'static DefaultHistory>,
     pub tables: &'static [PacketTable],
     pub index: PacketIndex,
     pub particles: Option<&'static OptionsTable>,
     pub level_particles_head: Option<usize>,
+}
+
+impl Layouts {
+    fn names(&self, table: NameTable) -> Option<&'static [&'static str]> {
+        match table {
+            NameTable::Attribute => self.attributes.map(KeyOrder::names),
+            NameTable::BlockEntityType => self.block_entity_types.map(KeyOrder::names),
+            NameTable::ConsumeEffectType => self.consume_effect_types.map(KeyOrder::names),
+            NameTable::DataComponentPredicateType => {
+                self.data_component_predicate_types.map(KeyOrder::names)
+            }
+            NameTable::DataComponentType => self.data_component_types.map(KeyOrder::names),
+            NameTable::DecoratedPotPattern => self.decorated_pot_patterns,
+            NameTable::EntityType => self.entity_types.map(KeyOrder::names),
+            _ => None,
+        }
+    }
+}
+
+impl NameLookup for Layouts {
+    fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        let at = self.names(table)?.iter().position(|key| name == *key)?;
+        u16::try_from(at).ok()
+    }
+
+    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        let key = self.names(table)?.get(usize::from(id))?;
+        ResourceLocation::read(key).ok()
+    }
 }
 
 const SLOTS: usize = 10;
