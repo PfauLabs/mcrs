@@ -4,7 +4,6 @@
     reason = "a benchmark with a broken setup stops"
 )]
 
-use mcrs_minecraft_fixtures::workspace_root;
 use std::hint::black_box;
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
@@ -40,7 +39,7 @@ impl QuerySource for PigInputs {
 }
 
 fn read(path: &str) -> String {
-    let pack = workspace_root().join("assets/mcrs/entity");
+    let pack = std::path::Path::new("../../../..").join("assets/mcrs/entity");
     std::fs::read_to_string(pack.join(path)).unwrap()
 }
 

@@ -39,15 +39,6 @@ use trigger::Trigger;
 
 const DEFAULT_BASE_REF: &str = "origin/main";
 
-#[cfg(test)]
-fn repository_root() -> std::path::PathBuf {
-    let manifest = std::env::var_os("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR");
-    Path::new(&manifest)
-        .parent()
-        .expect("the manifest directory has a parent")
-        .to_path_buf()
-}
-
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args == ["strip-comments"] {

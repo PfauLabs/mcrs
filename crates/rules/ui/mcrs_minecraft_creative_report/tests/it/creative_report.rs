@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::workspace_root;
 use std::fs;
 use std::sync::LazyLock;
 
@@ -28,7 +27,7 @@ const ITEMS_TABS: [&str; 11] = [
 const LISTS: [ListKind; 2] = [ListKind::TabList, ListKind::SearchList];
 
 static BYTES: LazyLock<Vec<u8>> = LazyLock::new(|| {
-    fs::read(workspace_root().join("assets/mcrs/reports/creative_tabs.json"))
+    fs::read(std::path::Path::new("../../../..").join("assets/mcrs/reports/creative_tabs.json"))
         .expect("the creative report is in the assets")
 });
 

@@ -653,7 +653,6 @@ fn cull_group<'pass>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_fixtures::{manifest_dir, workspace_root};
 
     use std::fmt::Write as _;
 
@@ -744,16 +743,16 @@ mod tests {
         let packages = [
             ShaderPackage {
                 name: "mcrs_minecraft_render_terrain",
-                directory: &manifest_dir().join("src"),
+                directory: std::path::Path::new("src"),
             },
             ShaderPackage {
                 name: "mcrs_minecraft_render_layout",
-                directory: &workspace_root()
+                directory: &std::path::Path::new("../../../..")
                     .join("crates/render/world/mcrs_minecraft_render_layout/src"),
             },
             ShaderPackage {
                 name: "mcrs_minecraft_render_format",
-                directory: &workspace_root()
+                directory: &std::path::Path::new("../../../..")
                     .join("crates/render/world/mcrs_minecraft_render_format/src"),
             },
         ];

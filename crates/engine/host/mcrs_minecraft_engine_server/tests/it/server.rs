@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::workspace_root;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -30,7 +29,12 @@ impl RunningServer {
         app.add_plugins((
             ServerCorePlugin {
                 owns_task_pools: false,
-                asset_path: Some(workspace_root().join("assets").display().to_string()),
+                asset_path: Some(
+                    std::path::Path::new("../../../..")
+                        .join("assets")
+                        .display()
+                        .to_string(),
+                ),
                 data_pack: DataPack::Directory(
                     mcrs_minecraft_client_jar::vanilla_dir()
                         .expect("the vanilla data pack is installed")

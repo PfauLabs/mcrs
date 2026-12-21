@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::workspace_root;
 use std::path::PathBuf;
 
 use mcrs_minecraft_datapack::{
@@ -23,7 +22,7 @@ pub fn rl(text: &str) -> ResourceLocationBuf {
 pub const META: &str = r#"{"pack":{"description":"x","min_format":122,"max_format":122}}"#;
 
 pub fn assets() -> PathBuf {
-    workspace_root().join("assets")
+    std::path::Path::new("../../../..").join("assets")
 }
 
 macro_rules! registries {

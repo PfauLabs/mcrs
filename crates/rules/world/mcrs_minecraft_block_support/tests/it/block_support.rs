@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::workspace_root;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -95,7 +94,7 @@ static WORLD: LazyLock<(BlockDefinitions, BlockSupport, Vec<SupportIssue>)> = La
             "conditions": [{"allowed_faces": ["up"], "block_filter": ["#minecraft:supports_vegetation"]}]}}),
         ),
     ]);
-    let directory = workspace_root().join("assets/mcrs/block_definition");
+    let directory = std::path::Path::new("../../../..").join("assets/mcrs/block_definition");
     let files = std::fs::read_dir(directory)
         .expect("the corpus")
         .map(|entry| entry.expect("a corpus file").path())

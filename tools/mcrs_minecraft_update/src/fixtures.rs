@@ -246,13 +246,13 @@ pub fn run_gradle(
 mod tests {
     use super::*;
     use crate::testing::scratch;
-    use mcrs_minecraft_fixtures::{entry, table, workspace_root};
+    use mcrs_minecraft_fixtures::{entry, table};
 
     const GENERATOR_FIXTURES: &str =
         "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/fixtures";
 
     fn repository() -> PathBuf {
-        workspace_root()
+        PathBuf::from("../..")
     }
 
     fn root_for(fixture: &Entry) -> PathBuf {

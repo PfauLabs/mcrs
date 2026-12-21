@@ -448,7 +448,6 @@ impl<T: Lookup + BlockLookup + TimeLookup> VanillaLookup for T {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_fixtures::workspace_root;
     use serde::Deserialize;
     use std::collections::BTreeMap;
 
@@ -484,7 +483,7 @@ mod tests {
     }
 
     fn reported() -> BTreeMap<String, i32> {
-        let path = workspace_root().join("assets/mcrs/reports/registries.json");
+        let path = std::path::Path::new("../../../..").join("assets/mcrs/reports/registries.json");
         let text = std::fs::read_to_string(path).unwrap();
         let registries: Registries = serde_json::from_str(&text).unwrap();
         registries

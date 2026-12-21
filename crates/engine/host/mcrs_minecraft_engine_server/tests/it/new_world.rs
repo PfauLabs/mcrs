@@ -6,7 +6,6 @@ use mcrs_minecraft_engine_server::{
     DataPack, DimensionWorldsPlugin, ServerCorePlugin, WorldOpenError,
 };
 use mcrs_minecraft_engine_shared::DefaultGameMode;
-use mcrs_minecraft_fixtures::workspace_root;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::nbt_compress::write_gzip_compound_tag_to_bytes;
@@ -28,7 +27,12 @@ fn started_in(mut app: App, worlds: DimensionWorldsPlugin) -> App {
     app.add_plugins((
         ServerCorePlugin {
             owns_task_pools: false,
-            asset_path: Some(workspace_root().join("assets").display().to_string()),
+            asset_path: Some(
+                std::path::Path::new("../../../..")
+                    .join("assets")
+                    .display()
+                    .to_string(),
+            ),
             data_pack: DataPack::Directory(
                 mcrs_minecraft_client_jar::vanilla_dir()
                     .expect("the vanilla data pack is installed")

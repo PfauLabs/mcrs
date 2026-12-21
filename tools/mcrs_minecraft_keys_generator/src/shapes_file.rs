@@ -1472,7 +1472,6 @@ fn string_bytes<E: de::Error>(text: &str, out: &mut Vec<u8>) -> Result<(), E> {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_fixtures::workspace_root;
     use std::fs;
 
     use serde::Deserialize;
@@ -1516,7 +1515,7 @@ mod tests {
     ];
 
     fn read(path: &str) -> String {
-        fs::read_to_string(workspace_root().join(path)).unwrap()
+        fs::read_to_string(std::path::Path::new("../..").join(path)).unwrap()
     }
 
     #[test]

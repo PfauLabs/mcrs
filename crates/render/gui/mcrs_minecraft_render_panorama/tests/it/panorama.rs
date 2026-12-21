@@ -1,5 +1,3 @@
-use mcrs_minecraft_fixtures::{manifest_dir, workspace_root};
-
 use mcrs_minecraft_render_fixtures::{ShaderPackage, ShaderSources, TestGpu};
 use mcrs_minecraft_render_panorama::CUBE_FACES;
 use naga::back::glsl;
@@ -46,11 +44,11 @@ fn panorama_wgsl() -> Result<String, wesl::Error> {
     let packages = [
         ShaderPackage {
             name: "mcrs_minecraft_render_panorama",
-            directory: &manifest_dir().join("src"),
+            directory: std::path::Path::new("src"),
         },
         ShaderPackage {
             name: "mcrs_minecraft_render_frame",
-            directory: &workspace_root()
+            directory: &std::path::Path::new("../../../..")
                 .join("crates/render/world/mcrs_minecraft_render_frame/src"),
         },
     ];

@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::manifest_dir;
 use std::fs;
 
 use glam::DVec3;
@@ -26,7 +25,7 @@ use mcrs_voxel::BlockPos;
 
 #[test]
 fn own_player_follows_the_recorded_client_ticks() {
-    let directory = manifest_dir().join("tests/fixtures/player");
+    let directory = std::path::Path::new("tests/fixtures/player");
     let mut paths: Vec<_> = fs::read_dir(&directory)
         .unwrap_or_else(|error| {
             panic!(

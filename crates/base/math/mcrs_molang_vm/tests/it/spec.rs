@@ -524,7 +524,7 @@ fn spec_rows(markdown: &str) -> Vec<SpecRow> {
 
 #[test]
 fn the_entity_query_table_equals_the_spec() {
-    let path = mcrs_molang_fixtures::workspace_root().join("docs/spec/molang-queries.md");
+    let path = std::path::Path::new("../../../..").join("docs/spec/molang-queries.md");
     let markdown = std::fs::read_to_string(&path)
         .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     let rows = spec_rows(&markdown);

@@ -6,12 +6,12 @@ use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_assets::packs::{PackLayering, PackRoots};
 use mcrs_minecraft_client_jar::vanilla_dir;
 use mcrs_minecraft_engine_registries::RegistryLoadPlugin;
-use mcrs_minecraft_registry_fixtures::{assets, workspace_root};
+use mcrs_minecraft_registry_fixtures::assets;
 use mcrs_minecraft_registry_load::RegistryAdditions;
 
 pub fn pack_roots() -> PackRoots {
     PackRoots {
-        assets: assets().to_string_lossy().into_owned(),
+        assets: assets().unwrap().to_string_lossy().into_owned(),
         vanilla: vanilla_dir()
             .expect("the vanilla data pack is installed")
             .to_owned(),
@@ -35,7 +35,7 @@ fn register_packs(app: &mut App) {
 }
 
 pub fn run_to_playing() -> App {
-    std::env::set_current_dir(workspace_root()).unwrap();
+    std::env::set_current_dir(std::path::Path::new("../../../..")).unwrap();
     let _ = tracing_subscriber::fmt()
         .with_ansi(false)
         .with_test_writer()

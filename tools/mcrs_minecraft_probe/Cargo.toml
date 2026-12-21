@@ -35,6 +35,3 @@ mcrs_voxel.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
-
-[dev-dependencies]
-mcrs_minecraft_fixtures.workspace = true

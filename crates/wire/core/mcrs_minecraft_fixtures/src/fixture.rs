@@ -147,11 +147,11 @@ pub fn table() -> &'static [Entry] {
 }
 
 pub fn entry(name: &str) -> Result<&'static Entry, FixtureError> {
-    Repository::workspace().entry(name)
+    Repository::workspace()?.entry(name)
 }
 
 fn try_fixture(name: &str) -> Result<Fixture, FixtureError> {
-    Repository::workspace().try_fixture(name)
+    Repository::workspace()?.try_fixture(name)
 }
 
 pub fn fixture(name: &str) -> Fixture {
@@ -171,8 +171,9 @@ impl<'a> Repository<'a> {
         }
     }
 
-    fn workspace() -> Repository<'static> {
-        Repository::at(crate::workspace_root(), table())
+    fn workspace() -> Result<Repository<'static>, FixtureError> {
+        let root = crate::workspace_root().ok_or(FixtureError::NoWorkspace)?;
+        Ok(Repository::at(root, table()))
     }
 
     pub(crate) fn manifest(&self) -> Result<Manifest, FixtureError> {

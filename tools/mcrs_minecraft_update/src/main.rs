@@ -117,9 +117,13 @@ fn main() {
     let result = match command(args).unwrap_or_else(|| usage()) {
         Invocation::Recapture(args) => recapture(&args),
         Invocation::Names => names_report(),
-        Invocation::CreativeTabs => write_creative_tabs(&workspace_root()),
-        Invocation::BlockEntities { check: false } => block_entity_assets::write(&workspace_root()),
-        Invocation::BlockEntities { check: true } => block_entity_assets::check(&workspace_root()),
+        Invocation::CreativeTabs => workspace().and_then(|root| write_creative_tabs(&root)),
+        Invocation::BlockEntities { check: false } => {
+            workspace().and_then(|root| block_entity_assets::write(&root))
+        }
+        Invocation::BlockEntities { check: true } => {
+            workspace().and_then(|root| block_entity_assets::check(&root))
+        }
         Invocation::Reports { id, out } => reports(&id, &out),
         Invocation::Translation(ids) => translation_tables(&ids),
         Invocation::TranslationRemap => translation_remap(),
@@ -129,6 +133,12 @@ fn main() {
         eprintln!("error: {error}");
         std::process::exit(1);
     }
+}
+
+fn workspace() -> Result<PathBuf, UpdateError> {
+    workspace_root().ok_or_else(|| {
+        UpdateError::Invalid("the working directory lies outside the workspace".to_owned())
+    })
 }
 
 fn command(args: Vec<String>) -> Option<Invocation> {
@@ -166,7 +176,7 @@ fn recapture_target(args: &[String]) -> Option<Recapture> {
 }
 
 fn recapture(target: &Recapture) -> Result<(), UpdateError> {
-    recapture_in(&workspace_root(), target)
+    recapture_in(&workspace()?, target)
 }
 
 fn recapture_in(root: &Path, target: &Recapture) -> Result<(), UpdateError> {
@@ -197,7 +207,7 @@ fn recapture_in(root: &Path, target: &Recapture) -> Result<(), UpdateError> {
 }
 
 fn reports(id: &str, out: &Path) -> Result<(), UpdateError> {
-    let jar = generator::fetch(&workspace_root(), id)?;
+    let jar = generator::fetch(&workspace()?, id)?;
     jar.generate_reports(out)?;
     println!(
         "{id}: protocol {}, jar SHA-1 {}, reports in {}",
@@ -209,7 +219,7 @@ fn reports(id: &str, out: &Path) -> Result<(), UpdateError> {
 }
 
 fn translation_tables(ids: &[String]) -> Result<(), UpdateError> {
-    let root = workspace_root();
+    let root = workspace()?;
     let mut jars: Vec<(String, generator::ServerJar)> = Vec::new();
     for id in ids {
         let jar = generator::fetch(&root, id)?;
@@ -250,7 +260,7 @@ fn translation_tables(ids: &[String]) -> Result<(), UpdateError> {
 }
 
 fn translation_remap() -> Result<(), UpdateError> {
-    let root = workspace_root();
+    let root = workspace()?;
     let outputs = translation_remap::generate(&root)?;
     for output in outputs {
         let path = root.join(&output.path);
@@ -261,7 +271,7 @@ fn translation_remap() -> Result<(), UpdateError> {
 }
 
 fn names_report() -> Result<(), UpdateError> {
-    let root = workspace_root();
+    let root = workspace()?;
     let descriptor = &RELEASE;
     let download = release::Download {
         url: descriptor.jar.url.to_owned(),
@@ -323,7 +333,7 @@ fn get(url: &str) -> Result<Vec<u8>, UpdateError> {
 
 fn run(options: &Options) -> Result<(), UpdateError> {
     let id = options.id.as_str();
-    let root = workspace_root();
+    let root = workspace()?;
     release::refuse_dirty(&status(&root)?, options.allow_dirty)?;
 
     let manifest = get(release::MANIFEST_URL)?;

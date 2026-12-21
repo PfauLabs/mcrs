@@ -281,13 +281,12 @@ fn bless_or_check(path: &std::path::Path, generated: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_fixtures::{manifest_dir, workspace_root};
 
     #[test]
     fn the_generated_field_header_matches_the_field_table() {
-        let root = manifest_dir();
+        let root = std::path::Path::new(".");
         bless_or_check(
-            &workspace_root().join(
+            &std::path::Path::new("../../../..").join(
                 "crates/render/world/mcrs_minecraft_render_layout/src/shaders/include/fields.wesl",
             ),
             &wgsl_fields(),

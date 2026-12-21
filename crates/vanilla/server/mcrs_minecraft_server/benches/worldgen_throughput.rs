@@ -5,7 +5,6 @@
     reason = "a benchmark has no caller to return an error to"
 )]
 
-use mcrs_minecraft_fixtures::workspace_root;
 use std::str::FromStr;
 use std::time::{Duration, Instant};
 
@@ -97,7 +96,12 @@ fn start(seed: u64) -> App {
         .with_max_level(tracing::Level::INFO)
         .try_init();
     let mut plugins = MinecraftServerPlugins::embedded();
-    plugins.core.asset_path = Some(workspace_root().join("assets").display().to_string());
+    plugins.core.asset_path = Some(
+        std::path::Path::new("../../../..")
+            .join("assets")
+            .display()
+            .to_string(),
+    );
     plugins.core.worlds = Placement::Inline;
     plugins.core.muxer = Placement::Inline;
     plugins.network.announce_on_lan = false;

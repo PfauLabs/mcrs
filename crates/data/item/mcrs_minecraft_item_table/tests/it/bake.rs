@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::workspace_root;
 use std::fs;
 use std::sync::LazyLock;
 
@@ -46,7 +45,7 @@ struct Corpus {
 
 static CORPUS: LazyLock<Corpus> = LazyLock::new(|| {
     let mut files: Vec<(String, Vec<u8>)> =
-        fs::read_dir(workspace_root().join("assets/mcrs/item_definition"))
+        fs::read_dir(std::path::Path::new("../../../..").join("assets/mcrs/item_definition"))
             .expect("the item definitions are in the assets")
             .map(|entry| {
                 let path = entry.expect("the directory entry is readable").path();

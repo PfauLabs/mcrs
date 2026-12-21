@@ -7,13 +7,7 @@ use std::io;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-fn workspace_root() -> PathBuf {
-    match std::env::var_os("MCRS_WORKSPACE_ROOT") {
-        Some(root) => PathBuf::from(root),
-        None => PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default())
-            .join("../../.."),
-    }
-}
+const WORKSPACE_ROOT: &str = "../../..";
 
 const WEB_ASSETS: [&str; 8] = [
     "minecraft/version.json",
@@ -35,7 +29,7 @@ fn main() -> io::Result<()> {
         return std::fs::write(&out, []);
     }
 
-    let assets = workspace_root().join("assets");
+    let assets = Path::new(WORKSPACE_ROOT).join("assets");
 
     let mut blob = Vec::new();
     let mut files = 0usize;

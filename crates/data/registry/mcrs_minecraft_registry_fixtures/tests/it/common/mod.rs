@@ -35,7 +35,7 @@ pub fn assert_no_mismatches(what: &str, mismatches: Vec<String>) {
 
 pub fn directory_packs() -> DirectoryPacks {
     DirectoryPacks::new(
-        assets(),
+        assets().unwrap(),
         vanilla_dir()
             .expect("the vanilla data pack is installed")
             .to_owned(),
@@ -76,7 +76,8 @@ impl WithFiles {
     }
 
     pub fn pack(mut self, root: &str) -> Self {
-        let metadata = std::fs::read(assets().join("mcrs/datapacks/beta/pack.mcmeta")).unwrap();
+        let metadata =
+            std::fs::read(assets().unwrap().join("mcrs/datapacks/beta/pack.mcmeta")).unwrap();
         if let Some(name) = root.strip_prefix("mcrs/datapacks/") {
             self.packs.push(name.to_owned());
         }

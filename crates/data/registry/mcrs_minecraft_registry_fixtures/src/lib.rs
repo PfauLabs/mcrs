@@ -12,8 +12,6 @@ mod test_registries;
 #[cfg(not(target_family = "wasm"))]
 pub use corpus_biomes::{Biomes, biome_id, biome_tags, biomes_of, corpus_biomes, corpus_climate};
 #[cfg(not(target_family = "wasm"))]
-pub use mcrs_minecraft_fixtures::workspace_root;
-#[cfg(not(target_family = "wasm"))]
 pub use registries_over::{biome_registry, preset_ids, registries_over, registry_numbered_as};
 #[cfg(not(target_family = "wasm"))]
 pub use registry_lookup::RegistryLookup;

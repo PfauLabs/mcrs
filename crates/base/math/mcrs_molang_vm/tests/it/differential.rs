@@ -225,7 +225,7 @@ struct Node {
 
 impl Node {
     fn start() -> Option<Self> {
-        let root = mcrs_molang_fixtures::workspace_root().canonicalize().ok()?;
+        let root = std::path::Path::new("../../../..").canonicalize().ok()?;
         let runner = root.join("tools/molang-diff/runner.mjs");
         let mut child = Command::new("node")
             .arg(runner)

@@ -7,7 +7,6 @@ use mcrs_minecraft_engine_dimension::DimSpawnQueue;
 use mcrs_minecraft_engine_server::DimensionWorldsPlugin;
 use mcrs_minecraft_environment::{WorldClock, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
-use mcrs_minecraft_fixtures::workspace_root;
 use mcrs_minecraft_light_engine::block_light::BlockLightRegistry;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -124,7 +123,12 @@ fn booted(worlds: DimensionWorldsPlugin) -> App {
         worlds,
         ..MinecraftServerPlugins::embedded()
     };
-    plugins.core.asset_path = Some(workspace_root().join("assets").display().to_string());
+    plugins.core.asset_path = Some(
+        std::path::Path::new("../../../..")
+            .join("assets")
+            .display()
+            .to_string(),
+    );
     plugins.network.announce_on_lan = false;
     let mut app = App::new();
     app.add_plugins(plugins);

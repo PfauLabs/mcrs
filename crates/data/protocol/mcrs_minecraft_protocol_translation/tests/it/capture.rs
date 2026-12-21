@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::{manifest_dir, workspace_root};
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
@@ -23,8 +22,10 @@ struct Record {
 }
 
 static CAPTURE: LazyLock<Vec<Record>> = LazyLock::new(|| {
-    let bytes =
-        std::fs::read(manifest_dir().join("tests/fixtures/778-empty-known-packs.cap")).unwrap();
+    let bytes = std::fs::read(std::path::Path::new(
+        "tests/fixtures/778-empty-known-packs.cap",
+    ))
+    .unwrap();
     let mut rest = bytes.strip_prefix(MAGIC).unwrap();
     let mut records = Vec::new();
     while !rest.is_empty() {
@@ -44,7 +45,7 @@ static CAPTURE: LazyLock<Vec<Record>> = LazyLock::new(|| {
 static TARGET_TABLES: LazyLock<BTreeMap<String, Vec<String>>> = LazyLock::new(|| {
     let path = format!(
         "{}/assets/mcrs/protocol_translation/776/packets.json",
-        workspace_root().display()
+        std::path::Path::new("../../../..").display()
     );
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 });

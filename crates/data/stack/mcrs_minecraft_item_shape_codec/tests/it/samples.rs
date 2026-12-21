@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::workspace_root;
 use std::collections::BTreeMap;
 use std::fs;
 
@@ -42,7 +41,9 @@ struct WireReads {
 }
 
 pub(crate) fn fixture<T: DeserializeOwned>(name: &str) -> T {
-    let path = workspace_root().join("docs/spec/fixtures").join(name);
+    let path = std::path::Path::new("../../../..")
+        .join("docs/spec/fixtures")
+        .join(name);
     serde_json::from_str(&fs::read_to_string(path).expect("the fixture exists"))
         .expect("the fixture has its schema")
 }

@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::manifest_dir;
 use std::path::PathBuf;
 use std::process::Command;
 use std::process::Output;
@@ -51,7 +50,7 @@ impl Drop for Sandbox {
 }
 
 pub fn fake_workdir() -> String {
-    manifest_dir()
+    std::path::Path::new(".")
         .join("tests/it/fake_workdir")
         .display()
         .to_string()

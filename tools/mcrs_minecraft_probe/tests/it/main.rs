@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::manifest_dir;
 use mcrs_minecraft_probe::redact_decode_error;
 use mcrs_minecraft_probe_trace::{
     KnownDifference, MenuEvent, MenuPacket, Observed, PacketKind, PacketObserved, ProbeHand,
@@ -11,7 +10,7 @@ use std::fs;
 
 #[test]
 fn every_scenario_loads_with_unique_step_ids() {
-    let directory = manifest_dir().join("scenarios");
+    let directory = std::path::Path::new("scenarios");
     for entry in fs::read_dir(&directory).unwrap() {
         let path = entry.unwrap().path();
         let scenario: Scenario = serde_json::from_str(&fs::read_to_string(&path).unwrap())
@@ -29,7 +28,7 @@ fn every_scenario_loads_with_unique_step_ids() {
 
 #[test]
 fn every_trace_loads_with_the_default_json_depth_limit() {
-    let directory = manifest_dir().join("traces");
+    let directory = std::path::Path::new("traces");
     for entry in fs::read_dir(&directory).unwrap() {
         let path = entry.unwrap().path();
         let text = fs::read_to_string(&path).unwrap();

@@ -15,7 +15,11 @@ const REPORTS: &str = "assets/mcrs/reports";
 const NAMES_FILE: &str = "names.json";
 
 fn main() {
-    if let Err(error) = write_keys(&workspace_root()) {
+    let Some(root) = workspace_root() else {
+        eprintln!("error: the working directory lies outside the workspace");
+        std::process::exit(1);
+    };
+    if let Err(error) = write_keys(&root) {
         eprintln!("error: {error}");
         std::process::exit(1);
     }

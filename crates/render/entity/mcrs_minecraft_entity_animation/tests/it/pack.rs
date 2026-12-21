@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::workspace_root;
 use std::path::PathBuf;
 
 use mcrs_minecraft_entity_animation::{ClipLibrary, Rig};
@@ -7,7 +6,7 @@ use mcrs_minecraft_entity_model::BakedGeometry;
 use mcrs_minecraft_pack_file::ClientEntityFile;
 
 pub fn entity_pack() -> PathBuf {
-    workspace_root().join("assets/mcrs/entity")
+    std::path::Path::new("../../../..").join("assets/mcrs/entity")
 }
 
 pub fn read(path: &str) -> String {

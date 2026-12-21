@@ -12,23 +12,14 @@
     reason = "the fields are written as they come, so the struct literal checks them"
 )]
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde_json::Value;
 
-fn workspace_root() -> PathBuf {
-    match std::env::var_os("MCRS_WORKSPACE_ROOT") {
-        Some(root) => PathBuf::from(root),
-        None => PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default())
-            .join("../../../.."),
-    }
-}
+const WORKSPACE_ROOT: &str = "../../../..";
 
 fn version_file() -> String {
-    workspace_root()
-        .join("assets/minecraft/version.json")
-        .display()
-        .to_string()
+    format!("{WORKSPACE_ROOT}/assets/minecraft/version.json")
 }
 
 fn literal(name: &str, value: &Value) -> String {

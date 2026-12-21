@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::{manifest_dir, workspace_root};
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_shape::{SHAPES_775, SHAPES_776};
@@ -63,7 +62,7 @@ fn hop() -> HopContext {
 }
 
 fn root() -> String {
-    workspace_root().display().to_string()
+    std::path::Path::new("../../../..").display().to_string()
 }
 
 fn assets<T: serde::de::DeserializeOwned>(protocol: i32, file: &str) -> T {
@@ -503,7 +502,10 @@ fn locate_framed<F: FnMut(u16)>(
 }
 
 fn play_clientbound(file: &str) -> Vec<(i32, Vec<u8>)> {
-    let path = format!("{}/tests/fixtures/{file}", manifest_dir().display());
+    let path = format!(
+        "{}/tests/fixtures/{file}",
+        std::path::Path::new(".").display()
+    );
     let bytes = std::fs::read(path).unwrap();
     let mut rest = bytes.strip_prefix(MAGIC).unwrap();
     let mut packets = Vec::new();

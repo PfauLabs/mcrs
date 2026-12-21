@@ -6,7 +6,9 @@ pub fn vanilla_dir() -> &'static Path {
 }
 
 pub fn assets_dir() -> PathBuf {
-    workspace_root().join("assets")
+    workspace_root()
+        .unwrap_or_else(|| panic!("the working directory lies inside the workspace"))
+        .join("assets")
 }
 
 pub fn corpus_path(relative: &str) -> PathBuf {

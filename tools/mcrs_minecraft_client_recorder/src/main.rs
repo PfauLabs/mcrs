@@ -63,7 +63,7 @@ fn main() -> anyhow::Result<()> {
         .ok()
         .map(|name| name.parse())
         .transpose()?;
-    let root = workspace_root();
+    let root = workspace_root().context("the working directory lies outside the workspace")?;
     let names = Names::load(&root)?;
     let mut scenario: Scenario = fs::read_to_string(scenario)
         .with_context(|| format!("could not read {scenario}"))?

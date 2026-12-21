@@ -164,7 +164,14 @@ impl ResourceSet {
         if !failures.is_empty() {
             return Err(PackLoadError::Corpus(failures));
         }
-        let root = mcrs_minecraft_fixtures::workspace_root().join("assets");
+        let Some(workspace) = mcrs_minecraft_fixtures::workspace_root() else {
+            return Err(PackLoadError::NoSource {
+                source: "workspace".to_owned(),
+                reason: "no ancestor of the working directory holds assets/minecraft/version.json"
+                    .to_owned(),
+            });
+        };
+        let root = workspace.join("assets");
         let mut layer = HashMap::new();
         for directory in BLOCK_ENTITY_DIRECTORIES {
             let mut pending = vec![root.join(directory)];

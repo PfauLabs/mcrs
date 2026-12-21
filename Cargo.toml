@@ -558,7 +558,6 @@ mcrs_minecraft_vanilla_mob_ai.workspace = true
 bevy_diagnostic = { version = "0.20.1", optional = true }
 
 [dev-dependencies]
-mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_client_connection.workspace = true
 mcrs_minecraft_engine_server = { workspace = true, features = ["world-access"] }

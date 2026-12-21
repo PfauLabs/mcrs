@@ -1,6 +1,5 @@
 #![cfg(test)]
 
-use mcrs_minecraft_fixtures::workspace_root;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -47,7 +46,7 @@ fn the_highest_extra_pack_decides_the_biomes_of_the_overworld() {
         let mut command = Command::new(env!("CARGO_BIN_EXE_mcrs_minecraft_worldgen_preview"));
         command
             .arg("--assets")
-            .arg(workspace_root().join("assets"))
+            .arg(std::path::Path::new("../..").join("assets"))
             .arg("--vanilla")
             .arg(vanilla_dir().expect("the vanilla data pack is installed"));
         for biome in biomes {
@@ -89,7 +88,7 @@ fn run_area(case: &str, extra: &[&str]) -> PathBuf {
     let _ = fs::remove_dir_all(&root);
     let output = Command::new(env!("CARGO_BIN_EXE_mcrs_minecraft_worldgen_preview"))
         .arg("--assets")
-        .arg(workspace_root().join("assets"))
+        .arg(std::path::Path::new("../..").join("assets"))
         .arg("--vanilla")
         .arg(vanilla_dir().expect("the vanilla data pack is installed"))
         .args(["--seed", "2", "--from", "0,0", "--to", "0,0"])

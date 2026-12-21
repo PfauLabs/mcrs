@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::workspace_root;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY;
@@ -26,7 +25,9 @@ use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_regist
 const VALUE_LEVEL: u32 = 3;
 
 fn files() -> Vec<(String, Vec<u8>)> {
-    let root = workspace_root().join("assets").join(CORPUS_DIRECTORY);
+    let root = std::path::Path::new("../../../..")
+        .join("assets")
+        .join(CORPUS_DIRECTORY);
     let mut files: Vec<_> = std::fs::read_dir(root)
         .unwrap()
         .map(|entry| entry.unwrap().path())

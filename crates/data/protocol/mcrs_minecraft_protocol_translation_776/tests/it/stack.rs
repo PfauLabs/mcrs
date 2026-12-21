@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::workspace_root;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_shape::{SHAPES_776, SHAPES_777};
@@ -1143,7 +1142,7 @@ fn be(bytes: &[u8]) -> usize {
 }
 
 fn collect(protocol: i32) -> Found {
-    let root = workspace_root().display().to_string();
+    let root = std::path::Path::new("../../../..").display().to_string();
     let names: BTreeMap<String, Vec<String>> = serde_json::from_slice(
         &std::fs::read(format!(
             "{root}/assets/mcrs/protocol_translation/{protocol}/packets.json"

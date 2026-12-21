@@ -15,7 +15,6 @@ use mcrs_minecraft_engine_login::configuration::{
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_registries::SyncedRegistries;
 use mcrs_minecraft_entity::damage_type::DamageType;
-use mcrs_minecraft_fixtures::workspace_root;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::KnownPack;
@@ -32,7 +31,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub(crate) fn assets() -> std::path::PathBuf {
-    workspace_root().join("assets")
+    std::path::Path::new("../../../..").join("assets")
 }
 
 fn served(root: &Path, local_pack: &str) -> (Registries, NetworkSnapshot) {

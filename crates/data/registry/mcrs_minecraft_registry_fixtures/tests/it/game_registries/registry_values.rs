@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::manifest_dir;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -17,7 +16,7 @@ const UNTYPED_COPIES: [&str; 6] = [
 ];
 
 fn crate_path(relative: &str) -> PathBuf {
-    manifest_dir().join(relative)
+    std::path::Path::new(".").join(relative)
 }
 
 fn read(relative: &str) -> String {

@@ -5,7 +5,6 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use mcrs_minecraft_client_options::ClientOptions;
-use mcrs_minecraft_registry_fixtures::workspace_root;
 
 const FRAME_TIMEOUT: Duration = Duration::from_secs(180);
 
@@ -36,7 +35,7 @@ impl McrsClient {
             }
         }
         command
-            .current_dir(workspace_root())
+            .current_dir(std::path::Path::new("../../.."))
             .env("MCRS_SERVER", format!("127.0.0.1:{port}"))
             .env("MCRS_USERNAME", "Capture")
             .env("MCRS_OPTIONS", &options_file)

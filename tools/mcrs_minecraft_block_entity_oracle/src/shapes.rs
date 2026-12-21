@@ -189,6 +189,7 @@ impl BlockShapes {
 
 pub fn block_properties(path: &str) -> Vec<(String, Vec<String>)> {
     let file = workspace_root()
+        .unwrap_or_else(|| panic!("the working directory lies outside the workspace"))
         .join("assets/mcrs/block_definition")
         .join(format!("{path}.json"));
     let bytes = std::fs::read(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()));

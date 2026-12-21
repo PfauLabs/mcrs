@@ -1,7 +1,5 @@
-use mcrs_minecraft_fixtures::{manifest_dir, workspace_root};
 use std::fmt::Write as _;
-use std::path::PathBuf;
-use std::sync::LazyLock;
+use std::path::Path;
 
 use bevy::shader::ShaderDefVal;
 use mcrs_minecraft_render::world_text_bindings::{WorldTextTexturesEntries, WorldTextViewEntries};
@@ -13,15 +11,13 @@ use naga::valid::{Capabilities, ValidationFlags, Validator};
 use wesl::CompileOptions;
 use wesl::syntax::{ModulePath, PathOrigin};
 
-static DIRECTORIES: LazyLock<[PathBuf; 5]> = LazyLock::new(|| {
-    [
-        manifest_dir().join("src"),
-        workspace_root().join("crates/render/world/mcrs_minecraft_render_layout/src"),
-        workspace_root().join("crates/render/world/mcrs_minecraft_render_frame/src"),
-        workspace_root().join("crates/render/world/mcrs_minecraft_render_format/src"),
-        workspace_root().join("crates/render/shader/mcrs_minecraft_light_render/src"),
-    ]
-});
+const DIRECTORIES: [&str; 5] = [
+    "src",
+    "../../../../crates/render/world/mcrs_minecraft_render_layout/src",
+    "../../../../crates/render/world/mcrs_minecraft_render_frame/src",
+    "../../../../crates/render/world/mcrs_minecraft_render_format/src",
+    "../../../../crates/render/shader/mcrs_minecraft_light_render/src",
+];
 
 pub(crate) fn packages() -> [ShaderPackage<'static>; 5] {
     let names = [
@@ -33,7 +29,7 @@ pub(crate) fn packages() -> [ShaderPackage<'static>; 5] {
     ];
     std::array::from_fn(|index| ShaderPackage {
         name: names[index],
-        directory: &DIRECTORIES[index],
+        directory: Path::new(DIRECTORIES[index]),
     })
 }
 

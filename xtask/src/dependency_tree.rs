@@ -218,7 +218,7 @@ mod tests {
 
     #[test]
     fn workspace_examples_obey_dependency_policies() {
-        let root = crate::repository_root();
+        let root = std::path::Path::new("..");
         check_examples(&root).unwrap();
     }
 

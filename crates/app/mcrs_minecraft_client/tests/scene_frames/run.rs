@@ -2,7 +2,6 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use mcrs_minecraft_fixtures::{Fixture, fixture};
-use mcrs_minecraft_registry_fixtures::workspace_root;
 use serde::Deserialize;
 
 use crate::client::McrsClient;
@@ -25,7 +24,7 @@ pub struct Paths {
 
 impl Paths {
     pub fn new() -> Self {
-        let root = workspace_root();
+        let root = std::path::Path::new("../../..");
         let target = Path::new(env!("CARGO_TARGET_TMPDIR"))
             .parent()
             .expect("the temporary directory of a test is inside the target directory")
@@ -159,8 +158,8 @@ fn server_jar(paths: &Paths) -> PathBuf {
     struct Release {
         id: String,
     }
-    let release =
-        workspace_root().join("crates/data/registry/mcrs_minecraft_client_jar/src/release.json");
+    let release = std::path::Path::new("../../..")
+        .join("crates/data/registry/mcrs_minecraft_client_jar/src/release.json");
     let text = std::fs::read_to_string(&release).expect("release.json is readable");
     let release: Release = serde_json::from_str(&text).expect("release.json names its version");
     let jar = paths

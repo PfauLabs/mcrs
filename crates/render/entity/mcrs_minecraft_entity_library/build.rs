@@ -10,18 +10,12 @@
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-fn workspace_root() -> PathBuf {
-    match std::env::var_os("MCRS_WORKSPACE_ROOT") {
-        Some(root) => PathBuf::from(root),
-        None => PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default())
-            .join("../../../.."),
-    }
-}
+const WORKSPACE_ROOT: &str = "../../../..";
 
 const FOLDERS: [&str; 4] = ["entity", "animations", "geometry", "render_controllers"];
 
 fn main() {
-    let root = workspace_root().join("assets/mcrs/entity");
+    let root = PathBuf::from(WORKSPACE_ROOT).join("assets/mcrs/entity");
     let mut files = Vec::new();
     for folder in FOLDERS {
         let directory = root.join(folder);
@@ -46,7 +40,7 @@ fn main() {
         writeln!(
             source,
             "    ({name:?}, include_str!({:?})),",
-            path.display().to_string()
+            path.canonicalize().unwrap().display().to_string()
         )
         .unwrap();
     }

@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::manifest_dir;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -412,7 +411,7 @@ fn check_chunk(body: &[u8]) {
 }
 
 static CAPTURE: LazyLock<Vec<u8>> =
-    LazyLock::new(|| std::fs::read(manifest_dir().join("tests/fixtures/chunks.cap")).unwrap());
+    LazyLock::new(|| std::fs::read(std::path::Path::new("tests/fixtures/chunks.cap")).unwrap());
 
 fn capture_chunks(protocol: u32, light_id: i32) -> Vec<Vec<u8>> {
     let mut rest = CAPTURE.strip_prefix(b"MCRSCAP\x01").unwrap();

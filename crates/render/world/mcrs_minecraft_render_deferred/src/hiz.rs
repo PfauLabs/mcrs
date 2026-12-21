@@ -237,7 +237,6 @@ fn pyramid(size: UVec2, device: &RenderDevice) -> (Texture, TextureView, Vec<Tex
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_fixtures::{manifest_dir, workspace_root};
 
     use mcrs_minecraft_render_fixtures::{ShaderPackage, ShaderSources};
     use naga::valid::{Capabilities, ValidationFlags, Validator};
@@ -251,11 +250,11 @@ mod tests {
         let packages = [
             ShaderPackage {
                 name: "mcrs_minecraft_render_deferred",
-                directory: &manifest_dir().join("src"),
+                directory: std::path::Path::new("src"),
             },
             ShaderPackage {
                 name: "mcrs_minecraft_render_layout",
-                directory: &workspace_root()
+                directory: &std::path::Path::new("../../../..")
                     .join("crates/render/world/mcrs_minecraft_render_layout/src"),
             },
         ];

@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::workspace_root;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
@@ -44,7 +43,7 @@ fn read_tree(root: &Path, directory: &str, files: &mut HashMap<String, Vec<u8>>)
 }
 
 fn models(blocks: &[BlockShapes]) -> LoadedBlockEntityModels {
-    let root = workspace_root().join("assets");
+    let root = std::path::Path::new("../../../..").join("assets");
     let mut files = HashMap::new();
     read_tree(&root, DATA_DIRECTORY, &mut files);
     read_tree(&root, GEOMETRY_DIRECTORY, &mut files);

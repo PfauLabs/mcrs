@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::workspace_root;
 use std::fs;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -93,7 +92,8 @@ struct SampleFile {
 }
 
 fn refused_fixture() -> Vec<Refused> {
-    let path = workspace_root().join("docs/spec/fixtures/item-component-samples.json");
+    let path =
+        std::path::Path::new("../../../..").join("docs/spec/fixtures/item-component-samples.json");
     let text = fs::read_to_string(path).expect("the samples fixture exists");
     let file: SampleFile = serde_json::from_str(&text).expect("the fixture has its schema");
     file.refused

@@ -27,7 +27,6 @@ mcrs_minecraft_move_report.workspace = true
 rustc-hash.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_fixtures.workspace = true
 criterion = { workspace = true }
 mcrs_minecraft_client_ticks.workspace = true
 mcrs_minecraft_physics_fixtures.workspace = true

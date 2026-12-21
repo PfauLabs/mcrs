@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_heightmap::{HeightmapPredicates, heightmap_predicates};
-use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries, workspace_root};
+use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
 use mcrs_minecraft_world_preset::chunk_generator::FlatChunkGenerator;
 use mcrs_minecraft_worldgen_flat::{FlatSettings, FlatSettingsError};
 use serde::Deserialize;
@@ -15,7 +15,7 @@ struct DimensionFile {
 }
 
 pub fn fixture_dir(pack: &str, namespace: &str) -> PathBuf {
-    workspace_root()
+    std::path::Path::new("../../../..")
         .join("docs/spec/fixtures/flat-generator")
         .join(pack)
         .join("data")

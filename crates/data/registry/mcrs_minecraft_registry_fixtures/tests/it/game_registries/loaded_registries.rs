@@ -54,7 +54,7 @@ struct ReportedEntry {
 #[test]
 fn the_loaded_static_registries_number_their_entries_as_the_report() {
     let report: BTreeMap<String, ReportedRegistry> = serde_json::from_slice(
-        &std::fs::read(assets().join("mcrs/reports/registries.json")).unwrap(),
+        &std::fs::read(assets().unwrap().join("mcrs/reports/registries.json")).unwrap(),
     )
     .unwrap();
     assert!(!report.is_empty());

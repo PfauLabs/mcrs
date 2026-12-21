@@ -15,6 +15,8 @@ static REPORT_NAMES: LazyLock<Result<ReportNames, ReportNamesError>> =
 
 #[derive(Debug, Error)]
 pub enum ReportNamesError {
+    #[error("no ancestor of the working directory holds assets/minecraft/version.json")]
+    NoWorkspace,
     #[error("registries.json is unusable: {0}")]
     Registries(ReportError),
     #[error("names.json is unusable: {0}")]
@@ -69,7 +71,9 @@ fn listed<'a>(
 
 impl ReportNames {
     fn read() -> Result<Self, ReportNamesError> {
-        let root = workspace_root().join("assets/mcrs/reports");
+        let root = workspace_root()
+            .ok_or(ReportNamesError::NoWorkspace)?
+            .join("assets/mcrs/reports");
         let report = registries::read(&root.join("registries.json"))
             .map_err(ReportNamesError::Registries)?;
         let names = Names::read(&root.join("names.json")).map_err(ReportNamesError::Names)?;

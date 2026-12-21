@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::manifest_dir;
 use std::fmt::Write;
 use std::mem;
 use std::path::Path;
@@ -810,7 +809,7 @@ fn bless_or_check(path: &Path, generated: &str) {
 
 #[test]
 fn the_generated_shared_types_bindings_and_wesl_match_the_layout_tables() {
-    let root = manifest_dir();
+    let root = std::path::Path::new(".");
     bless_or_check(&root.join("src/shared_types.rs"), &generate_shared_types());
     for owner in BINDING_OWNERS {
         bless_or_check(&root.join(owner.path), &generate_owner_bindings(owner));
@@ -1117,7 +1116,7 @@ fn wesl_resolve_file(rel: &str) -> String {
             let file_path = match &path.origin {
                 PathOrigin::Package(pkg) if pkg == "mcrs_minecraft_render_layout" => {
                     let tail: String = path.components.join("/");
-                    manifest_dir().join(format!("src/{tail}.wesl"))
+                    std::path::Path::new(".").join(format!("src/{tail}.wesl"))
                 }
                 _ => {
                     return Err(ResolveError::ModuleNotFound(

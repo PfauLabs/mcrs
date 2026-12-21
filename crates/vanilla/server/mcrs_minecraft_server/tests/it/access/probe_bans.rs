@@ -5,7 +5,6 @@ use bevy_ecs::message::MessageWriter;
 use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop};
 use mcrs_minecraft_engine_shared::{OpList, OpListEntry};
-use mcrs_minecraft_fixtures::workspace_root;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_probe_trace::{Host, KnownDifference, PlayerBan, Scenario, Trace};
 use mcrs_minecraft_profile::offline_player_uuid;
@@ -116,7 +115,7 @@ fn differences(
 
 #[test]
 fn the_ban_scenario_on_the_embedded_server_matches_the_vanilla_trace() {
-    let probe = workspace_root().join("tools/mcrs_minecraft_probe");
+    let probe = std::path::Path::new("../../../..").join("tools/mcrs_minecraft_probe");
     let scenario: Scenario =
         serde_json::from_slice(&fs::read(probe.join("scenarios/bans.json")).unwrap()).unwrap();
     let vanilla: Trace =

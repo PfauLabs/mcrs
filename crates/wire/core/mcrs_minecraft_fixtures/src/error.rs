@@ -1,5 +1,7 @@
 #[derive(Debug, thiserror::Error)]
 pub enum FixtureError {
+    #[error("no ancestor of the working directory holds assets/minecraft/version.json")]
+    NoWorkspace,
     #[error("unknown fixture {name}; known fixtures: {}", .known.join(", "))]
     Unknown { name: String, known: Vec<String> },
     #[error(

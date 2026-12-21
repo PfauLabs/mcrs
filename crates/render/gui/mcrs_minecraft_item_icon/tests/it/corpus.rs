@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::workspace_root;
 use std::fs;
 use std::sync::LazyLock;
 
@@ -36,8 +35,10 @@ pub static MODELS: LazyLock<ItemModels> = LazyLock::new(|| {
 pub static MESHES: LazyLock<IconMeshes> = LazyLock::new(|| IconMeshes::build(&MODELS));
 
 pub static SEARCH: LazyLock<Vec<ItemStack>> = LazyLock::new(|| {
-    let bytes = fs::read(workspace_root().join("assets/mcrs/reports/creative_tabs.json"))
-        .expect("the creative report is in the assets");
+    let bytes = fs::read(
+        std::path::Path::new("../../../..").join("assets/mcrs/reports/creative_tabs.json"),
+    )
+    .expect("the creative report is in the assets");
     let report = CreativeReport::read(&bytes).expect("the creative report is valid");
     let registries = test_registries();
     let vanilla = [ResourceLocation::read("minecraft:vanilla")

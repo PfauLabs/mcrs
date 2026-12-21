@@ -32,7 +32,7 @@ fn to_item(set: &Registries, hover: &ItemHover) -> Result<ItemValue, String> {
 #[test]
 fn every_item_with_its_default_components_survives_the_wire_form() {
     let set = test_registries();
-    let files = json_files(&assets().join(CORPUS_DIRECTORY));
+    let files = json_files(&assets().unwrap().join(CORPUS_DIRECTORY));
     assert!(files.len() > 1000, "{} files", files.len());
     for path in &files {
         let bytes = std::fs::read(path).unwrap();

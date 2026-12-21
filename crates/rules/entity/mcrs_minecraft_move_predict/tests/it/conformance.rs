@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::{manifest_dir, workspace_root};
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
@@ -33,8 +32,8 @@ use mcrs_voxel::BlockPos;
 
 fn honest() -> [PathBuf; 2] {
     [
-        manifest_dir().join("tests/fixtures/conformance"),
-        workspace_root()
+        PathBuf::from("tests/fixtures/conformance"),
+        std::path::Path::new("../../../..")
             .join("crates/rules/physics/mcrs_minecraft_player_tick/tests/fixtures/player"),
     ]
 }
@@ -89,7 +88,7 @@ fn a_vanilla_client_raises_no_flag() {
 fn each_recording_of_a_predicted_cheat_module_is_flagged() {
     let mut missed = Vec::new();
     for module in PREDICTED_CHEATS.iter().chain(&UNPREDICTED_CHEATS) {
-        let paths = recordings(&manifest_dir().join(format!("tests/fixtures/cheats/{module}")));
+        let paths = recordings(&PathBuf::from(format!("tests/fixtures/cheats/{module}")));
         if paths.is_empty() {
             println!("{module}: skipped, no recordings");
             continue;

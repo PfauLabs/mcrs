@@ -1,5 +1,4 @@
 use mcrs_minecraft_engine_server::ServerNetworkPlugin;
-use mcrs_minecraft_fixtures::manifest_dir;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use std::process::Command;
@@ -47,7 +46,7 @@ fn the_engine_server_links_no_world_generation_or_light_crate() {
             "--format",
             "{p}",
         ])
-        .current_dir(manifest_dir())
+        .current_dir(std::path::Path::new("."))
         .output()
         .expect("cargo tree runs");
     assert!(

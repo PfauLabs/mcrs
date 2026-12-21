@@ -2,7 +2,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
 use bevy_math::IVec3;
-use mcrs_minecraft_fixtures::workspace_root;
 use std::sync::Arc;
 
 use mcrs_minecraft_block::definition::{Blocks, build_block_definitions};
@@ -260,7 +259,7 @@ fn sup_veg_002_both_parts_of_a_sunflower_go_with_its_base() {
 }
 
 fn poppy_testing_all_directions() -> Blocks {
-    let directory = workspace_root().join("assets/mcrs/block_definition");
+    let directory = std::path::Path::new("../../../..").join("assets/mcrs/block_definition");
     let files = std::fs::read_dir(directory)
         .expect("the corpus")
         .map(|entry| entry.expect("a corpus file").path())

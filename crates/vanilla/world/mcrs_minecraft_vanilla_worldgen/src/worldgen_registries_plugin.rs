@@ -135,7 +135,6 @@ mod tests {
     use bevy_asset::io::memory::{Dir, MemoryAssetReader};
     use mcrs_minecraft_assets::packs::{PackLayering, layered_reader};
     use mcrs_minecraft_datapack::{DirectoryEntry, DirectoryPacks, PackSource, ReadError};
-    use mcrs_minecraft_fixtures::workspace_root;
 
     #[test]
     fn a_named_template_is_requested_when_any_pack_layer_holds_it() {
@@ -237,7 +236,7 @@ mod tests {
             element("example:missing")
         );
 
-        let assets = workspace_root().join("assets");
+        let assets = std::path::Path::new("../../../..").join("assets");
         let metadata = std::fs::read(assets.join("mcrs/datapacks/beta/pack.mcmeta")).unwrap();
         let source = WithExtraPack {
             base: DirectoryPacks::new(

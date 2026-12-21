@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::workspace_root;
 use std::fs;
 use std::io::Cursor;
 
@@ -113,7 +112,7 @@ fn saved_skip(saved: &[u8]) -> bool {
 
 #[test]
 fn each_reader_refuses_a_level_above_512_as_the_fixture_does() {
-    let path = workspace_root().join("docs/spec/fixtures/nbt-depth.json");
+    let path = std::path::Path::new("../../..").join("docs/spec/fixtures/nbt-depth.json");
     let fixture: Fixture = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
     let mut mismatches = Vec::new();
     for case in fixture.cases {

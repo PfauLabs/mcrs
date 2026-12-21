@@ -13,7 +13,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_profile.workspace = true
 anyhow.workspace = true
 mcrs_minecraft_command_tree.workspace = true

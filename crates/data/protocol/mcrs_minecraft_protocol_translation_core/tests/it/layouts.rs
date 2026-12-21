@@ -1,4 +1,3 @@
-use mcrs_minecraft_fixtures::manifest_dir;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
@@ -22,7 +21,10 @@ struct Decoded {
 }
 
 fn capture(protocol: i32) -> Vec<u8> {
-    let path = format!("{}/tests/fixtures/{protocol}.cap", manifest_dir().display());
+    let path = format!(
+        "{}/tests/fixtures/{protocol}.cap",
+        std::path::Path::new(".").display()
+    );
     std::fs::read(path).unwrap()
 }
 
