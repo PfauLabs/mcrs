@@ -7,12 +7,15 @@ use mcrs_minecraft_protocol::wire::MAX_NESTING;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::Edits;
+use mcrs_minecraft_protocol_translation_core::Frame;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Plans;
 use mcrs_minecraft_protocol_translation_core::Records;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 
+use crate::dispatch::Ctx;
+use crate::dispatch::Handled;
 use crate::stack::AdvancementPosition;
 use crate::stack::StackRules;
 use crate::stack::Stacks;
@@ -73,14 +76,35 @@ pub fn item_packet(
     })
 }
 
+pub fn creative_slot_packet<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    rules: &StackRules,
+    target: i32,
+) -> Result<Handled, TranslateError> {
+    let session = &mut *c.session;
+    let mut stacks = Stacks::new(&c.hop.up, &[], &mut session.counters.pruned)
+        .with_registry_keys(&session.reader_facts.get().registry_keys);
+    creative_slot(
+        rules,
+        &mut stacks,
+        &mut session.edits,
+        &mut session.scratch,
+        target,
+        frame.body,
+        &mut c.out,
+    )
+    .map(|()| Handled::Done)
+}
+
 pub fn creative_slot(
+    rules: &StackRules,
     stacks: &mut Stacks<'_>,
     edits: &mut Edits,
     scratch: &mut Vec<u8>,
     packet: i32,
     body: &[u8],
     out: &mut Records<'_>,
-    up: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
 ) -> Result<(), TranslateError> {
     let (slot, stack) = body.split_at_checked(SLOT_LEN).ok_or(MALFORMED)?;
     scratch.clear();
@@ -90,7 +114,7 @@ pub fn creative_slot(
     let start = out.buf.len();
     out.edit(edits, packet, scratch, |e| {
         e.bytes(SLOT_LEN)?;
-        up(stacks, e)?;
+        rules.up(stacks, e)?;
         if e.rest().is_empty() {
             Ok(())
         } else {
@@ -109,7 +133,7 @@ fn cursor_item(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    (rules.stack)(stacks, e)
+    rules.down(stacks, e)
 }
 
 fn player_inventory(
@@ -118,7 +142,7 @@ fn player_inventory(
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     e.read::<VarInt>()?;
-    (rules.stack)(stacks, e)
+    rules.down(stacks, e)
 }
 
 fn container_slot(
@@ -129,7 +153,7 @@ fn container_slot(
     e.read::<VarInt>()?;
     e.read::<VarInt>()?;
     e.bytes(SLOT_LEN)?;
-    (rules.stack)(stacks, e)
+    rules.down(stacks, e)
 }
 
 fn ghost_recipe(
@@ -160,7 +184,7 @@ pub fn advancements(
             let description = e.span(|e| e.read::<WireNbt>().map(drop))?;
             let description = (rules.text)(e, &description)?;
             stacks.count(title.saturating_add(description));
-            (rules.template)(stacks, e)?;
+            rules.template_down(stacks, e)?;
             e.read::<VarInt>()?;
             if e.read::<i32>()?.value() & ADVANCEMENT_BACKGROUND != 0 {
                 e.read::<&[u8]>()?;
@@ -214,7 +238,7 @@ pub fn equipment(
     e.read::<VarInt>()?;
     loop {
         let slot = *e.read::<u8>()?.value();
-        (rules.stack)(stacks, e)?;
+        rules.down(stacks, e)?;
         if slot & MORE_EQUIPMENT == 0 {
             return Ok(());
         }
@@ -230,9 +254,9 @@ pub fn container_content(
     e.read::<VarInt>()?;
     let slots = e.read::<VarInt>()?.value().0;
     for _ in 0..slots {
-        (rules.stack)(stacks, e)?;
+        rules.down(stacks, e)?;
     }
-    (rules.stack)(stacks, e)
+    rules.down(stacks, e)
 }
 
 pub fn merchant_offers(
@@ -245,7 +269,7 @@ pub fn merchant_offers(
     let offers = e.read::<VarInt>()?.value().0;
     for _ in 0..offers {
         cost(rules, stacks, e, scratch)?;
-        (rules.stack)(stacks, e)?;
+        rules.down(stacks, e)?;
         if *e.read::<u8>()?.value() != 0 {
             cost(rules, stacks, e, scratch)?;
         }
@@ -262,7 +286,7 @@ fn cost(
 ) -> Result<(), TranslateError> {
     e.map_var_int(&stacks.remaps().item)?;
     e.read::<VarInt>()?;
-    (rules.required)(stacks, e, scratch)
+    rules.required(stacks, e, scratch)
 }
 
 pub fn recipes(

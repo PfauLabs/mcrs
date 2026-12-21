@@ -123,11 +123,11 @@ impl<'a> Visit<'a> for Leaves<'_, 'a, '_, '_> {
             }
             Leaf::IdHolder(kind, _) => self.holder(kind, input)?,
             Leaf::Stack => {
-                (self.rules.stack)(&mut self.stacks, self.editor)?;
+                self.rules.down(&mut self.stacks, self.editor)?;
                 Visited::Read
             }
             Leaf::Template => {
-                (self.rules.template)(&mut self.stacks, self.editor)?;
+                self.rules.template_down(&mut self.stacks, self.editor)?;
                 Visited::Read
             }
             Leaf::EntityData(_) => return Err(Failed(TranslateError::Unsupported)),

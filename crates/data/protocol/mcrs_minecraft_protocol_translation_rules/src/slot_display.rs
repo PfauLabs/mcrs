@@ -50,7 +50,7 @@ pub fn slot_display(
         SlotDisplayType::Empty | SlotDisplayType::AnyFuel | SlotDisplayType::Tag => 0,
         SlotDisplayType::WithAnyPotion | SlotDisplayType::OnlyWithComponent => 1,
         SlotDisplayType::Item => return e.map_var_int(&stacks.remaps().item).map(drop),
-        SlotDisplayType::ItemStack => return (rules.template)(stacks, e),
+        SlotDisplayType::ItemStack => return rules.template_down(stacks, e),
         SlotDisplayType::Dyed | SlotDisplayType::SmithingTrim | SlotDisplayType::WithRemainder => 2,
         SlotDisplayType::Composite => e.read::<VarInt>()?.value().0,
     };
@@ -106,7 +106,7 @@ pub fn slot_display_774(
     match kind {
         SlotDisplayType::Empty | SlotDisplayType::AnyFuel => Ok(()),
         SlotDisplayType::Item => e.map_var_int(&stacks.remaps().item).map(drop),
-        SlotDisplayType::ItemStack => (rules.template)(stacks, e),
+        SlotDisplayType::ItemStack => rules.template_down(stacks, e),
         SlotDisplayType::Tag => e.read::<&[u8]>().map(drop),
         SlotDisplayType::SmithingTrim => {
             slot_display_774(rules, stacks, e, depth)?;

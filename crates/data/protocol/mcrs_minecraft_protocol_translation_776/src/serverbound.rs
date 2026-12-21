@@ -1,4 +1,3 @@
-use alloc::vec::Vec;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
@@ -15,13 +14,10 @@ use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_claim_with};
 
-use crate::stack;
 use crate::state::State;
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DATA_COMPONENT_TYPE_776, DATA_COMPONENT_TYPE_777, DataComponentType, MAP_COLOR_776,
-    SWING_ANIMATION_776,
+    DataComponentType, MAP_COLOR_776, SWING_ANIMATION_776,
 };
-use mcrs_minecraft_protocol_translation_rules::{Stacks, creative_slot};
 
 const ABSENT: u8 = 0;
 const PRESENT: u8 = 1;
@@ -77,22 +73,6 @@ pub(crate) fn sign_update_packet(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     sign_update(&mut c.session.edits, frame.body, &mut c.out).map(|()| Handled::Done)
-}
-
-pub(crate) fn creative_slot_packet(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let session = &mut *c.session;
-    let mut stacks = Stacks::new(&c.hop.up, &[], &mut session.counters.pruned);
-    let scratch = &mut session.scratch;
-    set_creative_mode_slot(
-        &mut stacks,
-        &mut session.edits,
-        scratch,
-        frame.body,
-        &mut c.out,
-    )
 }
 
 fn accept_teleportation(
@@ -192,31 +172,6 @@ fn sign_update(
     )
 }
 
-fn set_creative_mode_slot(
-    stacks: &mut Stacks<'_>,
-    edits: &mut Edits,
-    scratch: &mut Vec<u8>,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<Handled, TranslateError> {
-    let mut peek = body;
-    peek = peek.get(SLOT_LEN..).ok_or(MALFORMED)?;
-    let count = VarInt::decode(&mut peek).map_err(|_| MALFORMED)?.0;
-    if count < 0 {
-        return Err(MALFORMED);
-    }
-    if count == 0 {
-        return if peek.is_empty() {
-            Ok(Handled::Pass)
-        } else {
-            Err(MALFORMED)
-        };
-    }
-    let target = serverbound_v777::play_serverbound::SET_CREATIVE_MODE_SLOT;
-    creative_slot(stacks, edits, scratch, target, body, out, stack::up)?;
-    Ok(Handled::Done)
-}
-
 fn native_item(remaps: &Remaps, item: u32) -> Result<i32, TranslateError> {
     i32::try_from(remaps.item.map(item)?).map_err(|_| TranslateError::Internal)
 }
@@ -267,7 +222,7 @@ fn claim(
         _ => return Err(MALFORMED),
     }
     let extent = hashed_extent(&mut rest)?;
-    if !never_matches(extent)? {
+    if !never_matches(remaps, extent)? {
         return map_claim_with(e, remaps, |id| component(remaps, id));
     }
     let field = e.read_to(rest)?;
@@ -282,14 +237,14 @@ fn claim(
     Ok(())
 }
 
-fn never_matches(mut claim: &[u8]) -> Result<bool, TranslateError> {
+fn never_matches(remaps: &Remaps, mut claim: &[u8]) -> Result<bool, TranslateError> {
     VarInt::decode(&mut claim).map_err(|_| MALFORMED)?;
     VarInt::decode(&mut claim).map_err(|_| MALFORMED)?;
     let mut never = false;
     for _ in 0..entry_count(&mut claim)? {
         let component = VarInt::decode(&mut claim).map_err(|_| MALFORMED)?.0;
         claim = claim.get(4..).ok_or(MALFORMED)?;
-        never |= never_component(component);
+        never |= never_component(remaps, component);
     }
     for _ in 0..entry_count(&mut claim)? {
         let component = VarInt::decode(&mut claim).map_err(|_| MALFORMED)?.0;
@@ -298,13 +253,16 @@ fn never_matches(mut claim: &[u8]) -> Result<bool, TranslateError> {
     Ok(never)
 }
 
-fn never_component(id: i32) -> bool {
+fn never_component(remaps: &Remaps, id: i32) -> bool {
     let Ok(id) = u32::try_from(id) else {
         return false;
     };
     id == MAP_COLOR_776
         || matches!(
-            DATA_COMPONENT_TYPE_776.key(id),
+            remaps
+                .from
+                .data_component_types
+                .and_then(|order| order.key(id)),
             Some(
                 DataComponentType::Trim
                     | DataComponentType::ProvidesTrimMaterial
@@ -318,8 +276,10 @@ fn never_component(id: i32) -> bool {
 
 fn component(remaps: &Remaps, id: u32) -> Result<i32, TranslateError> {
     if id == SWING_ANIMATION_776 {
-        return DATA_COMPONENT_TYPE_777
-            .id(DataComponentType::AttackAnimation)
+        return remaps
+            .to
+            .data_component_types
+            .and_then(|order| order.id(DataComponentType::AttackAnimation))
             .and_then(|id| i32::try_from(id).ok())
             .ok_or(TranslateError::Internal);
     }

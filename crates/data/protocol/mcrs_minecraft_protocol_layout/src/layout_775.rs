@@ -1,9 +1,11 @@
+use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DATA_COMPONENT_PREDICATE_TYPE_775;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DATA_COMPONENT_TYPE_775;
 use mcrs_minecraft_item_shape::SHAPES_775;
 use mcrs_minecraft_protocol_field::ENTITY_DATA_775;
 
 use crate::layout::BYTE;
 use crate::layout::Layout;
+use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_775;
 use mcrs_minecraft_item_table::DEFAULT_PATCHES_775;
 
 use crate::layout::Layouts;
@@ -55,7 +57,9 @@ pub(crate) static LAYOUTS_775: Layouts = Layouts {
     stacks: SHAPES_775,
     entity_data: ENTITY_DATA_775,
     data_component_types: Some(&DATA_COMPONENT_TYPE_775),
+    data_component_predicate_types: Some(&DATA_COMPONENT_PREDICATE_TYPE_775),
     default_patches: Some(&DEFAULT_PATCHES_775),
+    component_defaults: Some(&COMPONENT_DEFAULTS_775),
     tables: TABLES,
     index: PacketIndex::new(&NAMES, &INDEX),
 };

@@ -5,6 +5,7 @@ use crate::data::FROM_NATIVE;
 use crate::data::Span;
 use crate::data::TO_NATIVE;
 use crate::data::UP;
+use crate::direction::Direction;
 use crate::schema::Schema;
 use crate::schema::{Domain, Registry};
 use crate::translate_error::TranslateError;
@@ -174,6 +175,15 @@ impl Remaps {
             potion: registry("minecraft:potion")?,
             command_argument_type: registry("minecraft:command_argument_type")?,
         })
+    }
+
+    #[must_use]
+    pub fn direction(&self) -> Direction {
+        if self.from.protocol > self.to.protocol {
+            Direction::Down
+        } else {
+            Direction::Up
+        }
     }
 
     pub fn registry(&self, name: &str) -> Result<Remap, TranslateError> {

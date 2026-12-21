@@ -1,4 +1,3 @@
-use alloc::vec::Vec;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
@@ -12,30 +11,26 @@ use mcrs_minecraft_item_shape::IdForm;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NodeId;
 use mcrs_minecraft_item_shape::Patch;
-use mcrs_minecraft_item_shape::SHAPES_777;
 use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
-use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
-use mcrs_minecraft_item_shape::shapes::SHAPES;
-use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_protocol_translation_core::Direction;
 
 use mcrs_minecraft_protocol_translation_core::Editor;
-use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::AdvancementPosition;
-use mcrs_minecraft_protocol_translation_rules::StackForm;
+use mcrs_minecraft_protocol_translation_rules::Count;
+use mcrs_minecraft_protocol_translation_rules::MissingComponent;
+use mcrs_minecraft_protocol_translation_rules::RemovalCut;
 use mcrs_minecraft_protocol_translation_rules::StackRules;
 use mcrs_minecraft_protocol_translation_rules::StackSplice;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::TagForm;
-use mcrs_minecraft_protocol_translation_rules::check_source;
+use mcrs_minecraft_protocol_translation_rules::mapped_component;
+use mcrs_minecraft_protocol_translation_rules::no_prelude;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
-use mcrs_minecraft_protocol_translation_rules::splice_required;
-use mcrs_minecraft_protocol_translation_rules::splice_stack;
 
 use crate::configuration::HOVERS;
 
@@ -45,11 +40,13 @@ const CONSUMABLE: ComponentType = ComponentType(DataComponentType::Consumable.id
 const EQUIPPABLE: ComponentType = ComponentType(DataComponentType::Equippable.id().number());
 
 pub(crate) static RULES: StackRules = StackRules {
-    stack: down,
-    template: template_down,
-    required,
+    patch,
+    prelude: no_prelude,
     slot_display,
-    component: |remaps, source| remaps.data_component_type.get(source),
+    component: mapped_component,
+    missing: MissingComponent::Drop,
+    droppable: &[],
+    removal_cut: RemovalCut::Counted,
     tags: TagForm::KeptHolderSet,
     advancement: AdvancementPosition::KeptAfterRequirements,
     text: |e, field| HOVERS.text(e, field),
@@ -59,58 +56,16 @@ pub(crate) fn down(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    check_source(stacks, editor)?;
-    walk(Direction::Down, StackForm::Stack, stacks, editor)
+    RULES.down(stacks, editor)
 }
 
-fn template_down(
-    stacks: &mut Stacks<'_>,
-    editor: &mut Editor<'_, '_>,
-) -> Result<(), TranslateError> {
-    walk(Direction::Down, StackForm::Template, stacks, editor)
-}
-
-pub(crate) fn up(
-    stacks: &mut Stacks<'_>,
-    editor: &mut Editor<'_, '_>,
-) -> Result<(), TranslateError> {
-    let stack = editor.span(|editor| walk(Direction::Up, StackForm::Stack, stacks, editor))?;
-    editor.check_stack(&stack, &stacks.remaps().to.stacks)
-}
-
-fn required(
-    stacks: &mut Stacks<'_>,
-    editor: &mut Editor<'_, '_>,
-    scratch: &mut Vec<u8>,
-) -> Result<(), TranslateError> {
-    splice_required(stacks, &SHAPES, editor, scratch, |core, input| {
-        SHAPES.patch(
-            input,
-            STACK_COMPONENTS_LEVEL,
-            &mut Splice::new(Direction::Down, core),
-        )
-    })
-}
-
-fn walk(
-    hop: Direction,
-    form: StackForm,
-    stacks: &mut Stacks<'_>,
-    editor: &mut Editor<'_, '_>,
-) -> Result<(), TranslateError> {
-    let mut rest = editor.rest();
-    let mut core = StackSplice::new(stacks, editor, rest);
-    splice_stack(&mut core, form, &mut rest, |core, input| {
-        shapes(hop).patch(input, STACK_COMPONENTS_LEVEL, &mut Splice::new(hop, core))
-    })?;
-    editor.read_to(rest).map(drop)
-}
-
-const fn shapes(hop: Direction) -> &'static ShapeTable<'static> {
-    match hop {
-        Direction::Down => &SHAPES,
-        Direction::Up => &SHAPES_777,
-    }
+fn patch<'a>(
+    core: &mut StackSplice<'_, 'a, '_>,
+    input: &mut &'a [u8],
+    level: u32,
+) -> Result<(), ShapeError> {
+    let shapes = &core.remaps().from.stacks;
+    shapes.patch(input, level, &mut Splice::new(core))
 }
 
 struct Splice<'s, 'c, 'a, 'e> {
@@ -120,7 +75,8 @@ struct Splice<'s, 'c, 'a, 'e> {
 }
 
 impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
-    fn new(hop: Direction, core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
+    fn new(core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
+        let hop = core.direction();
         let sounds = &core.remaps().sound_event;
         let older = match hop {
             Direction::Down => sounds.to(),
@@ -262,7 +218,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
 }
 
 impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
-    type Mark = Part<'a, ()>;
+    type Mark = Count<'a>;
 
     fn entry(
         &mut self,
@@ -275,21 +231,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
-        let Ok(source) = u32::try_from(raw) else {
-            return Ok(Patch::Keep(raw));
-        };
-        let components = &self.core.remaps().data_component_type;
-        let Some(target) = components.get(source) else {
-            return match self.hop {
-                Direction::Down => Ok(Patch::Drop(raw)),
-                Direction::Up => Err(self.core.fail(TranslateError::MissingMapping {
-                    domain: components.domain(),
-                    id: source,
-                })),
-            };
-        };
-        self.core.retarget(source, target, token)?;
-        Ok(Patch::Keep(raw))
+        self.core.retarget_component(raw, token)
     }
 
     fn takes(&self, component: ComponentType) -> bool {
@@ -314,23 +256,19 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         }
     }
 
-    fn hold(&mut self, count: Token<'a>) -> Result<Part<'a, ()>, ShapeError> {
+    fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
         self.core.hold(count)
     }
 
-    fn recount(&mut self, mark: Part<'a, ()>, count: u32) -> Result<(), ShapeError> {
-        self.core.recount(mark, count)
+    fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
+        self.core.recount(count, kept)
     }
 
-    fn cut(&mut self, from: &'a [u8], to: &'a [u8], _kind: Cut) -> Result<(), ShapeError> {
-        self.core.count(1);
-        self.core.remove(from, to)
+    fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
+        self.core.cut(from, to, kind)
     }
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        match self.hop {
-            Direction::Down => self.core.text(token, |e, field| HOVERS.text(e, field)),
-            Direction::Up => Ok(()),
-        }
+        self.core.text(token)
     }
 }

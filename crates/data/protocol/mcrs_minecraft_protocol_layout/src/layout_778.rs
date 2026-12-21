@@ -827,7 +827,9 @@ pub(crate) static LAYOUTS_778: Layouts = Layouts {
     stacks: SHAPES,
     entity_data: ENTITY_DATA_778,
     data_component_types: None,
+    data_component_predicate_types: None,
     default_patches: None,
+    component_defaults: None,
     tables: TABLES,
     index: PacketIndex::new(&NAMES, &INDEX),
 };

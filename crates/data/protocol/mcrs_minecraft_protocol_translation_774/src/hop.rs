@@ -2,11 +2,12 @@ use mcrs_minecraft_protocol::PROTOCOL_1_21_11;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v774::play_serverbound as older;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v775::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, PhaseHook, award_stats_merged, commands, container_click, decode_tags,
-    dropped, explode, level_particles, map_particle, no_after, no_claim, registry_data,
-    section_blocks_update, tags,
+    HookRow, Hooks, Hop, PhaseHook, award_stats_merged, commands, container_click,
+    creative_slot_packet, decode_tags, dropped, explode, level_particles, map_particle, no_after,
+    no_claim, registry_data, section_blocks_update, tags,
 };
 
 use crate::body::HOVERS;
@@ -88,5 +89,12 @@ const DOWN: &[HookRow<State>] = &[
 const UP: &[HookRow<State>] = &[
     HookRow::play(older::INTERACT, serverbound::interact_packet),
     HookRow::play(older::CONTAINER_CLICK, container_click),
-    HookRow::play(older::SET_CREATIVE_MODE_SLOT, stack::creative_slot_packet),
+    HookRow::play(older::SET_CREATIVE_MODE_SLOT, |c, f| {
+        creative_slot_packet(
+            c,
+            f,
+            &stack::RULES,
+            newer_serverbound::SET_CREATIVE_MODE_SLOT,
+        )
+    }),
 ];

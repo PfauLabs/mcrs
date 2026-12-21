@@ -4,7 +4,6 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::entity_data_index::AGE_LOCKED;
-use mcrs_minecraft_protocol_field::{ENTITY_DATA_774, ENTITY_DATA_775};
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
 use mcrs_minecraft_protocol_translation_rules::{
@@ -157,7 +156,11 @@ pub(crate) fn entity_data(
                 }
                 let serializer_field = e.read::<VarInt>()?;
                 let source = serializer_field.value().0;
-                let written = ENTITY_DATA_775.convert(source, &ENTITY_DATA_774);
+                let written = hop
+                    .down
+                    .from
+                    .entity_data
+                    .convert(source, &hop.down.to.entity_data);
                 if let Some(written) = written
                     && written != source
                 {

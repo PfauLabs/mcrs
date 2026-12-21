@@ -1,9 +1,11 @@
 use core::fmt;
 
+use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_stack_wire::scan_wire;
+use mcrs_minecraft_item_table::DefaultHistory;
 use mcrs_minecraft_item_table::DefaultPatches;
 use mcrs_minecraft_particle::OptionsTable;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -258,7 +260,9 @@ pub struct Layouts {
     pub stacks: ShapeTable<'static>,
     pub entity_data: EntityDataTable,
     pub data_component_types: Option<&'static KeyOrder<DataComponentType>>,
+    pub data_component_predicate_types: Option<&'static KeyOrder<DataComponentPredicateType>>,
     pub default_patches: Option<&'static DefaultPatches>,
+    pub component_defaults: Option<&'static DefaultHistory>,
     pub tables: &'static [PacketTable],
     pub index: PacketIndex,
     pub particles: Option<&'static OptionsTable>,

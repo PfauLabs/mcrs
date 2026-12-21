@@ -7,27 +7,21 @@ use mcrs_minecraft_item_shape::{
     WireCheck, WireSink,
 };
 use mcrs_minecraft_item_shape_codec::SavedPlace;
-use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire_below, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
-use mcrs_minecraft_protocol_serverbound::packet_ids::v773::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_core::{Editor, Frame, Malformed, Part, TranslateError};
+use mcrs_minecraft_protocol_translation_core::{Editor, Malformed, TranslateError};
 use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
-use mcrs_minecraft_protocol_translation_rules::check_source;
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::slot_display_774;
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
-    splice_stack,
+    AdvancementPosition, Count, MissingComponent, RemovalCut, StackRules, StackSplice, Stacks,
+    TagForm, item_packet, item_route, mapped_component, no_prelude,
 };
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
-use mcrs_minecraft_protocol_translation_rules::{creative_slot, item_packet, item_route};
 
 use crate::profile;
 use crate::saved::{self, HOVERS};
-use crate::state::State;
 use mcrs_minecraft_block_key::block_entity_type_keys::BLOCK_ENTITY_TYPE_773;
 use mcrs_minecraft_entity_type_key::entity_type_keys::ENTITY_TYPE_773;
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
@@ -42,11 +36,13 @@ const PARTIAL: bool = false;
 const OCCUPANT_NBT_DEPTH: u32 = 2;
 
 pub(crate) static RULES: StackRules = StackRules {
-    stack: down,
-    template: template_down,
-    required: required_down,
+    patch,
+    prelude: no_prelude,
     slot_display: slot_display_774,
-    component: |remaps, source| remaps.data_component_type.get(source),
+    component: mapped_component,
+    missing: MissingComponent::Drop,
+    droppable: &[],
+    removal_cut: RemovalCut::Counted,
     tags: TagForm::Name,
     advancement: AdvancementPosition::InDisplay,
     text: |e, field| HOVERS.text(e, field),
@@ -71,59 +67,21 @@ pub(crate) fn item_packets(
     item_packet(&RULES, route, &mut stacks, edits, scratch, body, out).map(|()| true)
 }
 
-pub(crate) fn creative_slot_packet(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let session = &mut *c.session;
-    let mut stacks = Stacks::new(&c.hop.up, &[], &mut session.counters.pruned);
-    let target = newer_serverbound::SET_CREATIVE_MODE_SLOT;
-    creative_slot(
-        &mut stacks,
-        &mut session.edits,
-        &mut session.scratch,
-        target,
-        frame.body,
-        &mut c.out,
-        up,
-    )?;
-    Ok(Handled::Done)
-}
-
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    check_source(stacks, editor)?;
-    translate(Direction::Down, StackForm::Stack, stacks, editor)
-}
-
-pub fn template_down(
-    stacks: &mut Stacks<'_>,
-    editor: &mut Editor<'_, '_>,
-) -> Result<(), TranslateError> {
-    translate(Direction::Down, StackForm::Template, stacks, editor)
-}
-
-pub fn up(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let stack = editor.span(|editor| translate(Direction::Up, StackForm::Stack, stacks, editor))?;
-    editor.check_stack(&stack, &stacks.remaps().to.stacks)
+    RULES.down(stacks, editor)
 }
 
 fn malformed() -> TranslateError {
     TranslateError::Malformed(Malformed::Stack)
 }
 
-fn required_down(
-    stacks: &mut Stacks<'_>,
-    editor: &mut Editor<'_, '_>,
-    scratch: &mut Vec<u8>,
-) -> Result<(), TranslateError> {
-    splice_required(stacks, &SHAPES_773, editor, scratch, |core, input| {
-        SHAPES_773.patch(
-            input,
-            STACK_COMPONENTS_LEVEL,
-            &mut Splice::new(Direction::Down, core),
-        )?;
-        core.settled()
-    })
+fn patch<'a>(
+    core: &mut StackSplice<'_, 'a, '_>,
+    input: &mut &'a [u8],
+    level: u32,
+) -> Result<(), ShapeError> {
+    let shapes = &core.remaps().from.stacks;
+    shapes.patch(input, level, &mut Splice { core })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -131,25 +89,6 @@ enum Special {
     TypedData(&'static [&'static str]),
     Bees,
     Profile,
-}
-
-fn translate(
-    hop: Direction,
-    form: StackForm,
-    stacks: &mut Stacks<'_>,
-    editor: &mut Editor<'_, '_>,
-) -> Result<(), TranslateError> {
-    let shapes = match hop {
-        Direction::Down => &SHAPES_773,
-        Direction::Up => &SHAPES_772,
-    };
-    let mut rest = editor.rest();
-    let mut core = StackSplice::new(stacks, editor, rest);
-    splice_stack(&mut core, form, &mut rest, |core, input| {
-        shapes.patch(input, STACK_COMPONENTS_LEVEL, &mut Splice::new(hop, core))?;
-        core.settled()
-    })?;
-    editor.read_to(rest).map(drop)
 }
 
 fn special(component: ComponentType) -> Option<Special> {
@@ -185,26 +124,25 @@ fn type_id(compound: &NbtCompound, keys: &[&str]) -> Option<i32> {
 
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
-    hop: Direction,
 }
 
-impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
-    fn new(hop: Direction, core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
-        Self { core, hop }
+impl<'a> Splice<'_, '_, 'a, '_> {
+    fn hop(&self) -> Direction {
+        self.core.direction()
     }
 
     fn saved_walk(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        if saved::debug_stick_node(self.hop, node) {
+        if saved::debug_stick_node(self.hop(), node) {
             let mut tag = self.core.saved_tag(nbt)?;
-            let walked = saved::debug_stick(self.hop, &mut tag);
+            let walked = saved::debug_stick(self.hop(), &mut tag);
             return self.walked_saved(nbt, &tag, &walked);
         }
-        let tables = saved::tables(self.hop);
+        let tables = saved::tables(self.hop());
         let Some((place, root)) = SavedPlace::of(tables.input, tables.output, node) else {
             return Ok(());
         };
         let mut tag = self.core.saved_tag(nbt)?;
-        match (saved::walk(&HOVERS, self.hop, root, &mut tag), place) {
+        match (saved::walk(&HOVERS, self.hop(), root, &mut tag), place) {
             (Ok(walked), _) => self.walked_saved(nbt, &tag, &walked),
             (Err(_), SavedPlace::Lock) => self.core.remove_later(nbt.at),
             (Err(error), SavedPlace::Predicate) => Err(self.core.fail(TranslateError::from(error))),
@@ -371,7 +309,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
 }
 
 impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
-    type Mark = Part<'a, ()>;
+    type Mark = Count<'a>;
 
     fn entry(
         &mut self,
@@ -384,22 +322,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
-        let Ok(source) = u32::try_from(raw) else {
-            return Ok(Patch::Keep(raw));
-        };
-        let components = &self.core.remaps().data_component_type;
-        let Some(target) = components.get(source) else {
-            if self.hop == Direction::Up {
-                return Err(self.core.fail(TranslateError::MissingMapping {
-                    domain: components.domain(),
-                    id: source,
-                }));
-            }
-            self.core.count(1);
-            return Ok(Patch::Drop(raw));
-        };
-        self.core.retarget(source, target, token)?;
-        Ok(Patch::Keep(raw))
+        self.core.retarget_component(raw, token)
     }
 
     fn takes(&self, component: ComponentType) -> bool {
@@ -414,7 +337,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
-        match (special(component), self.hop) {
+        match (special(component), self.hop()) {
             (Some(Special::TypedData(keys)), Direction::Down) => {
                 self.typed_down(keys, input, level)
             }
@@ -435,22 +358,19 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         self.saved_walk(node, nbt)
     }
 
-    fn hold(&mut self, count: Token<'a>) -> Result<Part<'a, ()>, ShapeError> {
+    fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
         self.core.hold(count)
     }
 
-    fn recount(&mut self, mark: Part<'a, ()>, kept: u32) -> Result<(), ShapeError> {
-        self.core.recount(mark, kept)
+    fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
+        self.core.recount(count, kept)
     }
 
-    fn cut(&mut self, from: &'a [u8], to: &'a [u8], _kind: Cut) -> Result<(), ShapeError> {
-        self.core.remove(from, to)
+    fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
+        self.core.cut(from, to, kind)
     }
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        match self.hop {
-            Direction::Down => self.core.text(token, |e, field| HOVERS.text(e, field)),
-            Direction::Up => Ok(()),
-        }
+        self.core.text(token)
     }
 }

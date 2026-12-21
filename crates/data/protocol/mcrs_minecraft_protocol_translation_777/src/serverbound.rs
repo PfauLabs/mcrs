@@ -37,13 +37,13 @@ pub(crate) fn creative_slot_packet(
     let mut discarded = 0u64;
     let mut stacks = Stacks::new(&c.hop.up, &[], &mut discarded);
     creative_slot(
+        &stack::RULES,
         &mut stacks,
         &mut c.session.edits,
         &mut c.session.scratch,
         serverbound_v778::play_serverbound::SET_CREATIVE_MODE_SLOT,
         frame.body,
         &mut c.out,
-        stack::up,
     )
     .map(|()| Handled::Done)
 }

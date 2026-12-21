@@ -5,11 +5,12 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v776::configuration_clientb
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v775 as serverbound_v775;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v775::play_serverbound as upward;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v776::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
     Handled, HookRow, Hooks, Hop, award_stats_merged, block_entity_data, commands, container_click,
-    decode_tags, dropped, explode, level_particles, no_after, no_before, no_claim, no_known_packs,
-    registry_data, tags,
+    creative_slot_packet, decode_tags, dropped, explode, level_particles, no_after, no_before,
+    no_claim, no_known_packs, registry_data, tags,
 };
 
 use crate::body;
@@ -123,5 +124,12 @@ const UP: &[HookRow<()>] = &[
         upward::DEBUG_SUBSCRIPTION_REQUEST,
         serverbound::debug_subscriptions,
     ),
-    HookRow::play(upward::SET_CREATIVE_MODE_SLOT, stack::creative_slot_packet),
+    HookRow::play(upward::SET_CREATIVE_MODE_SLOT, |c, f| {
+        creative_slot_packet(
+            c,
+            f,
+            &stack::RULES,
+            newer_serverbound::SET_CREATIVE_MODE_SLOT,
+        )
+    }),
 ];

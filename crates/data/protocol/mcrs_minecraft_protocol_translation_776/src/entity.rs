@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
-use mcrs_minecraft_protocol_field::{ENTITY_DATA_776, ENTITY_DATA_777, EntityDataKind};
+use mcrs_minecraft_protocol_field::{ENTITY_DATA_776, EntityDataKind};
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, HopContext, MALFORMED, Records, Remaps, SessionState, TranslateError,
 };
@@ -274,7 +274,7 @@ fn entity_data_value(
     e: &mut Editor<'_, '_>,
 ) -> Result<Option<u64>, TranslateError> {
     let serializer = e.read::<VarInt>()?.value().0;
-    if ENTITY_DATA_777.kind(serializer) == Some(EntityDataKind::DyeColor) {
+    if stacks.remaps().from.entity_data.kind(serializer) == Some(EntityDataKind::DyeColor) {
         e.read::<VarInt>()?;
         return Ok(None);
     }

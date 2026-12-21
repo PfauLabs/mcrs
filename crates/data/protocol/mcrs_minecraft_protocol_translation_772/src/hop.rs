@@ -4,10 +4,12 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as s
 use mcrs_minecraft_protocol_serverbound::packet_ids::v772::{
     configuration_serverbound as older_configuration, play_serverbound as older,
 };
+use mcrs_minecraft_protocol_serverbound::packet_ids::v773::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, award_stats_round_trip, commands, container_click, decode_tags, explode,
-    level_particles, no_after, no_before, no_claim, registry_data, section_blocks_update, tags,
+    HookRow, Hooks, Hop, award_stats_round_trip, commands, container_click, creative_slot_packet,
+    decode_tags, explode, level_particles, no_after, no_before, no_claim, registry_data,
+    section_blocks_update, tags,
 };
 
 use crate::saved::HOVERS;
@@ -103,5 +105,12 @@ const UP: &[HookRow<State>] = &[
     ),
     HookRow::play(older::DEBUG_SAMPLE_SUBSCRIPTION, serverbound::debug_sample),
     HookRow::play(older::CONTAINER_CLICK, container_click),
-    HookRow::play(older::SET_CREATIVE_MODE_SLOT, stack::creative_slot_packet),
+    HookRow::play(older::SET_CREATIVE_MODE_SLOT, |c, f| {
+        creative_slot_packet(
+            c,
+            f,
+            &stack::RULES,
+            newer_serverbound::SET_CREATIVE_MODE_SLOT,
+        )
+    }),
 ];
