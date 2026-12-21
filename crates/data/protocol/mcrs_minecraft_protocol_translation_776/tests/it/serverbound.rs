@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_translation::Hop;
 use mcrs_minecraft_protocol_translation_776::State;
 use mcrs_minecraft_protocol_translation_core::{
-    Counters, Frame, Malformed, Phase, Records, SessionState, Settings, TranslateError,
+    Counters, Frame, HopContext, Malformed, Phase, Records, SessionState, Settings, TranslateError,
 };
 
 use crate::driver::{Packet, hop_up, id, lengthed, unlengthed};
@@ -37,22 +37,25 @@ fn string(value: &str) -> Vec<u8> {
 }
 
 struct Inbound {
+    hop: HopContext,
     state: SessionState,
-    hop: State,
+    local: State,
 }
 
 impl Inbound {
     fn new() -> Self {
-        let mut state = Hop::V776.session(Settings::default()).unwrap().shared;
+        let session = Hop::V776.session(Settings::default()).unwrap();
+        let mut state = session.shared;
         state.phase = Phase::Game;
         Self {
+            hop: session.hops[1],
             state,
-            hop: State::default(),
+            local: State::default(),
         }
     }
 
     fn send(&mut self, id: i32, body: &[u8]) -> Result<Vec<Packet>, TranslateError> {
-        let hop = self.state.hops[1];
+        let hop = self.hop;
         let creative = id == serverbound_v776::play_serverbound::SET_CREATIVE_MODE_SLOT;
         let sent = if creative {
             lengthed(&SHAPES_776, body)
@@ -64,7 +67,7 @@ impl Inbound {
         let translated = hop_up(
             &hop,
             &mut self.state,
-            &mut self.hop,
+            &mut self.local,
             Phase::Game,
             Frame { id, body },
             Records { buf: &mut buf },

@@ -168,7 +168,7 @@ impl FrameTransform for Transform {
         match self {
             Self::Native => native,
             Self::Translated(_, session, _) => {
-                chain::disconnect(&mut session.shared, state, native)
+                chain::disconnect(&mut session.shared, &session.hops, state, native)
             }
         }
     }

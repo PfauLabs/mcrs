@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_rules::chunk_sections;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_sections};
 use mcrs_minecraft_protocol_translation_rules::{
-    block_entities, block_entity_data, block_entity_types, map_section_updates,
+    block_entities, block_entity_data, block_entity_types,
 };
 
 use crate::body;
@@ -32,21 +32,6 @@ pub(crate) fn block_entity(
         frame.body,
         &mut c.out,
     )
-}
-
-pub(crate) fn section_blocks_update(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let down = &c.hop.down;
-    c.out
-        .edit(
-            &mut c.session.edits,
-            clientbound_target::play_clientbound::SECTION_BLOCKS_UPDATE,
-            frame.body,
-            |e| map_section_updates(e, &down.block_state),
-        )
-        .map(|()| Handled::Done)
 }
 
 pub(crate) fn level_event_packet(

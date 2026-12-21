@@ -27,9 +27,7 @@ pub fn add_entity(
         let source = e.read::<VarInt>()?;
         let kind = u32::try_from(source.value().0).map_err(|_| MALFORMED)?;
         let mapped = down.entity_type.wire(kind)?;
-        if mapped != source.value().0 {
-            e.replace(&source, &VarInt(mapped))?;
-        }
+        e.replace_var_int(&source, mapped)?;
         e.bytes(head::POSITION_BYTES)?;
         let low = *e.read::<u8>()?.value();
         if low != 0 {

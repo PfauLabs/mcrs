@@ -24,17 +24,7 @@ pub fn hop_down(
     frame: Frame<'_>,
     out: Records<'_>,
 ) -> Result<Translated, TranslateError> {
-    rules::down(
-        &HOP,
-        &mut Ctx {
-            hop,
-            session,
-            state,
-            out,
-        },
-        phase,
-        frame,
-    )
+    rules::down(&HOP, &mut Ctx::new(hop, session, state, out), phase, frame)
 }
 
 pub fn hop_up(
@@ -45,17 +35,7 @@ pub fn hop_up(
     frame: Frame<'_>,
     out: Records<'_>,
 ) -> Result<Translated, TranslateError> {
-    rules::up(
-        &HOP,
-        &mut Ctx {
-            hop,
-            session,
-            state,
-            out,
-        },
-        phase,
-        frame,
-    )
+    rules::up(&HOP, &mut Ctx::new(hop, session, state, out), phase, frame)
 }
 
 pub fn id(protocol: i32, registry: &str, key: &str) -> i32 {

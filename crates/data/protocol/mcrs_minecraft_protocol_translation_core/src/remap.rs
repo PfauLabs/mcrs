@@ -175,4 +175,10 @@ impl Remaps {
             command_argument_type: registry("minecraft:command_argument_type")?,
         })
     }
+
+    pub fn registry(&self, name: &str) -> Result<Remap, TranslateError> {
+        let registry = Registry::named(name).ok_or(TranslateError::Internal)?;
+        Remap::new(self.item.from(), self.item.to(), Domain::Registry(registry))
+            .map_err(|_| TranslateError::Internal)
+    }
 }

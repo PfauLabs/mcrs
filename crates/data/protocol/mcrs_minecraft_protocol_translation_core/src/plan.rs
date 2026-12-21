@@ -8,6 +8,10 @@ use crate::schema::Schema;
 use crate::translate_error::Malformed;
 use crate::translate_error::TranslateError;
 
+pub fn renumber(plan: Option<Plan>, id: i32) -> Result<i32, TranslateError> {
+    plan.map_or(Ok(id), |plan| plan.renumber(id))
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Plan {
     packets: Remap,

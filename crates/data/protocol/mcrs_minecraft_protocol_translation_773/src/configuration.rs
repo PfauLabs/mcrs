@@ -3,16 +3,15 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, RegistryTags, TagGroup};
-use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_v773;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::configuration_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::Frame;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
+use mcrs_minecraft_protocol_translation_core::{Frame, Records, next_raw};
 use mcrs_minecraft_protocol_translation_rules::translate_registry;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Outcome, RegistryEntry};
-use mcrs_minecraft_protocol_translation_rules::{decode_registry_data, decode_tags, held_packets};
-use mcrs_minecraft_protocol_translation_rules::{hold, insert_packet, no_before, no_claim, tags};
+use mcrs_minecraft_protocol_translation_rules::{decode_registry_data, decode_tags};
+use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, no_claim, tags};
 
 use crate::biome;
 use crate::climate::Climate;
@@ -40,7 +39,10 @@ pub(crate) fn registry_data(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    hold(&mut c.state.held_registry_data, frame.body)?;
+    Records {
+        buf: &mut c.state.held_registry_data,
+    }
+    .raw(frame.body)?;
     Ok(Handled::Done)
 }
 
@@ -50,7 +52,7 @@ pub(crate) fn update_tags(
 ) -> Result<Handled, TranslateError> {
     let packet = decode_tags(frame.body)?;
     release(c, &packet.registries)?;
-    tags(c, target::UPDATE_TAGS, packet, &[], no_claim, biome_tags)
+    tags(c, packet, &[], no_claim, biome_tags)
 }
 
 pub(crate) fn finish_configuration(
@@ -69,22 +71,15 @@ pub(crate) fn play_update_tags(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let packet = decode_tags(frame.body)?;
-    tags(
-        c,
-        clientbound_v773::play_clientbound::UPDATE_TAGS,
-        packet,
-        &[],
-        no_claim,
-        biome_tags,
-    )
+    tags(c, decode_tags(frame.body)?, &[], no_claim, biome_tags)
 }
 
 fn release(c: &mut Ctx<'_, State>, tags: &[RegistryTags<'_>]) -> Result<(), TranslateError> {
     let held = core::mem::take(&mut c.state.held_registry_data);
     let mut packets = Vec::new();
-    for body in held_packets(&held) {
-        packets.push(decode_registry_data(body?)?);
+    let mut rest = held.as_slice();
+    while let Some(body) = next_raw(&mut rest)? {
+        packets.push(decode_registry_data(body)?);
     }
     let climates = climates(&packets)?;
     c.state.closer_water_fog.clear();

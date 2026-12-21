@@ -8,7 +8,6 @@ use mcrs_minecraft_protocol_translation_rules::Handled;
 use crate::stack;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
-use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound as source;
@@ -27,8 +26,6 @@ use mcrs_minecraft_protocol_translation_rules::{
 use crate::configuration::HOVERS;
 use crate::state::State;
 
-const INTENTIONALLY_EMPTY_777: i32 = 1119;
-
 const ZOMBIE_FAMILY: [EntityType; 5] = [
     EntityType::Zombie,
     EntityType::Husk,
@@ -42,14 +39,16 @@ const AIR_STATE: u32 = 0;
 
 pub(crate) fn lossy(
     c: &mut Ctx<'_, State>,
-    target: i32,
-    body: &[u8],
+    frame: Frame<'_>,
     rule: fn(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
 ) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
     let session = &mut *c.session;
     let mut stacks = Stacks::new(&c.hop.down, &[], &mut session.counters.degraded);
     c.out
-        .edit(&mut session.edits, target, body, |e| rule(&mut stacks, e))
+        .edit(&mut session.edits, target, frame.body, |e| {
+            rule(&mut stacks, e)
+        })
         .map(|()| Handled::Done)
 }
 
@@ -207,7 +206,7 @@ pub(crate) fn explosion(
     if sound_present {
         map_sound(stacks, e)?;
     } else {
-        e.insert(&sound_flag, &VarInt(INTENTIONALLY_EMPTY_777 + 1))?;
+        e.insert(&sound_flag, &empty_sound_holder(down)?)?;
     }
     let block_particles = e.read::<VarInt>()?.value().0;
     for _ in 0..block_particles {
@@ -240,10 +239,18 @@ pub(crate) fn knockback(
         e.insert(&at, &(KNOCKBACK_CENTER, 0.0f32, 0i32, 1u8))?;
         e.insert(&at, &knockback)?;
         empty_particle(&down, e, &at)?;
-        e.insert(&at, &(VarInt(INTENTIONALLY_EMPTY_777 + 1), VarInt(0), 0u8))
+        e.insert(&at, &(empty_sound_holder(&down)?, VarInt(0), 0u8))
     })?;
     session.count_emulation();
     Ok(Handled::Done)
+}
+
+fn empty_sound_holder(down: &Remaps) -> Result<VarInt, TranslateError> {
+    let empty = down.item.to().empty_sound();
+    let holder = empty
+        .and_then(|empty| empty.checked_add(1))
+        .and_then(|holder| i32::try_from(holder).ok());
+    holder.map(VarInt).ok_or(TranslateError::Internal)
 }
 
 fn empty_particle<'a, T>(
@@ -296,69 +303,6 @@ pub(crate) fn particle(
         }
         particle_options(stacks, e, id, stack::down)
     })
-}
-
-pub(crate) fn award_stats(
-    hop: &HopContext,
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<Handled, TranslateError> {
-    let (down, up) = (hop.down, hop.up);
-    let mut removed = 0u64;
-    out.edit(&mut session.edits, target::AWARD_STATS, body, |e| {
-        let entries = e.read::<VarInt>()?;
-        let mut count = 0u32;
-        for _ in 0..entries.value().0 {
-            let entry = e.span(|e| {
-                let stat_type = e.read::<VarInt>()?.value().0;
-                let read = e.read::<VarInt>()?;
-                let value = u32::try_from(read.value().0).map_err(|_| MALFORMED)?;
-                e.read::<VarInt>()?;
-                let kind = u16::try_from(stat_type)
-                    .ok()
-                    .and_then(StatType::from_protocol_id)
-                    .ok_or(MALFORMED)?;
-                let remaps = match kind {
-                    StatType::Mined => Some((down.block, up.block)),
-                    StatType::Crafted
-                    | StatType::Used
-                    | StatType::Broken
-                    | StatType::PickedUp
-                    | StatType::Dropped => Some((down.item, up.item)),
-                    StatType::Killed | StatType::KilledBy => {
-                        Some((down.entity_type, up.entity_type))
-                    }
-                    StatType::Custom => None,
-                };
-                let mapped = match remaps {
-                    None => Some(value),
-                    Some((down, up)) => down
-                        .get(value)
-                        .filter(|target| up.get(*target) == Some(value)),
-                };
-                if let Some(mapped) = mapped
-                    && mapped != value
-                {
-                    let mapped = i32::try_from(mapped).map_err(|_| TranslateError::Internal)?;
-                    e.replace(&read, &VarInt(mapped))?;
-                }
-                Ok(mapped.is_some())
-            })?;
-            if *entry.value() {
-                count = count.saturating_add(1);
-            } else {
-                removed = removed.saturating_add(1);
-                e.remove(&entry)?;
-            }
-        }
-        if !e.rest().is_empty() {
-            return Err(MALFORMED);
-        }
-        e.recount(&entries, count)
-    })?;
-    session.count_degraded(removed);
-    Ok(Handled::Done)
 }
 
 pub(crate) fn open_screen(

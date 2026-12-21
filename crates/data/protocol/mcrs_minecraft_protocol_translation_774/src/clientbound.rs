@@ -11,12 +11,9 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::DownWalk;
+use mcrs_minecraft_protocol_translation_rules::map_particle;
 use mcrs_minecraft_protocol_translation_rules::map_sound;
-use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, Handled, Stacks, add_entity, award_stats_merged, command_tree,
-};
-use mcrs_minecraft_protocol_translation_rules::{map_level_particles, map_particle};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks, add_entity};
 
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
@@ -57,43 +54,6 @@ pub(crate) fn game_event(
     Ok(Handled::Pass)
 }
 
-pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    let DownWalk {
-        mut stacks,
-        edits,
-        out,
-        ..
-    } = c.down_walk();
-    out.edit(edits, target::EXPLODE, frame.body, |e| {
-        explosion(&mut stacks, e)
-    })
-    .map(|()| Handled::Done)
-}
-
-pub(crate) fn award_stats(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let session = &mut *c.session;
-    award_stats_merged(
-        &c.hop.down,
-        &mut session.edits,
-        &mut session.scratch,
-        target::AWARD_STATS,
-        frame.body,
-        &mut c.out,
-        Some,
-    )
-    .map(|()| Handled::Done)
-}
-
-pub(crate) fn commands(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    command_tree(c.hop, c.session, target::COMMANDS, frame.body, &mut c.out).map(|()| Handled::Done)
-}
-
 pub(crate) fn add_entity_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
@@ -107,27 +67,6 @@ pub(crate) fn add_entity_packet(
             .ok_or(TranslateError::Internal)?,
         frame.body,
         &mut c.out,
-    )
-    .map(|()| Handled::Done)
-}
-
-pub(crate) fn level_particles(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let DownWalk {
-        mut stacks,
-        edits,
-        out,
-        ..
-    } = c.down_walk();
-    map_level_particles(
-        &mut stacks,
-        edits,
-        target::LEVEL_PARTICLES,
-        frame.body,
-        out,
-        |stacks, e| map_particle(stacks, e, stack::template_down),
     )
     .map(|()| Handled::Done)
 }
@@ -242,8 +181,10 @@ pub(crate) fn low_disk_space(
     Ok(Handled::Done)
 }
 
-fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let _down = stacks.remaps();
+pub(crate) fn explosion(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
     e.bytes(head::EXPLOSION_HEAD_BYTES)?;
     if *e.read::<u8>()?.value() != 0 {
         e.bytes(head::KNOCKBACK_BYTES)?;

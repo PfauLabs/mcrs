@@ -1,17 +1,13 @@
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777::command_argument_type::{
     CONTEXT_FLOAT_PROVIDER, CONTEXT_INT_PROVIDER, FEATURE, ITEM_SLOTS, RESOURCE, RESOURCE_KEY,
     RESOURCE_LOCATION, RESOURCE_OR_TAG, RESOURCE_OR_TAG_KEY, RESOURCE_SELECTOR, SLOT_SOURCE,
     STRING, SWING_ANIMATION,
 };
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, HopContext, MALFORMED, Part, Records, RegistryHold, SessionState, TranslateError,
+    Editor, HopContext, MALFORMED, Part, RegistryHold, SessionState, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::Handled;
-use mcrs_minecraft_protocol_translation_rules::{
-    NodeChecks, argument_id, argument_properties, command_nodes, suggestion_name,
-};
+use mcrs_minecraft_protocol_translation_rules::{argument_id, argument_properties};
 
 const CONFIGURED_FEATURE: &str = "minecraft:worldgen/configured_feature";
 
@@ -44,27 +40,7 @@ const WITHOUT_COUNTERPART: [&str; 2] = [
     "minecraft:worldgen/material_rule",
 ];
 
-pub(crate) fn down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<Handled, TranslateError> {
-    let mut edits = core::mem::take(&mut session.edits);
-    let state = &*session;
-    let written = out.edit(&mut edits, target::COMMANDS, body, |e| {
-        command_nodes(
-            e,
-            NodeChecks::Lenient,
-            |e| parser(hop, state, e),
-            suggestion_name,
-        )
-    });
-    session.edits = edits;
-    written.map(|()| Handled::Done)
-}
-
-fn parser(
+pub(crate) fn parser(
     hop: &HopContext,
     session: &SessionState,
     e: &mut Editor<'_, '_>,
@@ -123,18 +99,14 @@ fn properties<'a>(
             } else {
                 hop.down.command_argument_type.wire(key_form)?
             };
-            if target != field.value().0 {
-                e.replace(field, &VarInt(target))?;
-            }
+            e.replace_var_int(field, target)?;
             if renamed != name {
                 e.replace(&registry, &renamed.as_bytes())?;
             }
             Ok(())
         }
         _ => {
-            if mapped != field.value().0 {
-                e.replace(field, &VarInt(mapped))?;
-            }
+            e.replace_var_int(field, mapped)?;
             argument_properties(e, id)
         }
     }

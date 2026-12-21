@@ -9,7 +9,6 @@ mod configuration;
 mod data;
 mod entity;
 mod hop;
-mod serverbound;
 mod stack;
 
 pub use hop::HOP;

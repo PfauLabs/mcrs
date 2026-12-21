@@ -23,7 +23,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 
 use crate::entity::Subject;
-use crate::entity::{self, Spawn, velocity};
+use crate::entity::{self, Spawn};
 use crate::stack;
 use crate::state::{Npc, NpcHold, NpcPose, NpcSlot, Npcs, State};
 
@@ -197,7 +197,7 @@ fn npc(spawn: &Spawn) -> Npc {
         entity: spawn.entity,
         uuid: spawn.uuid,
         data: spawn.data,
-        velocity: velocity(spawn.motion),
+        velocity: spawn.motion.legacy_velocity(),
         pose: NpcPose {
             position: spawn.position,
             pitch: spawn.pitch,

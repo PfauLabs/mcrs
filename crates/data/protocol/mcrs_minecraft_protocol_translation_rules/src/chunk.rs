@@ -7,9 +7,11 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, Editor, HopContext, MALFORMED, Part, Registry, Remap, TranslateError,
+    Editor, Frame, HopContext, MALFORMED, Part, Remap, TranslateError,
 };
 use mcrs_voxel::SectionUpdate;
+
+use crate::{Ctx, Handled};
 
 const PROPERTIES: &str = "Properties";
 const NAME: &str = "Name";
@@ -163,7 +165,20 @@ fn translate_error(error: MapError<TranslateError>) -> TranslateError {
     }
 }
 
-pub fn map_section_updates(e: &mut Editor<'_, '_>, states: &Remap) -> Result<(), TranslateError> {
+pub fn section_blocks_update<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let states = &c.hop.down.block_state;
+    c.out
+        .edit(&mut c.session.edits, target, frame.body, |e| {
+            map_section_updates(e, states)
+        })
+        .map(|()| Handled::Done)
+}
+
+fn map_section_updates(e: &mut Editor<'_, '_>, states: &Remap) -> Result<(), TranslateError> {
     e.bytes(size_of::<i64>())?;
     let entries = e.length()?;
     for _ in 0..*entries.value() {
@@ -182,9 +197,7 @@ const BLOCK_ENTITY_TYPE: &str = "minecraft:block_entity_type";
 const END_TAG: u8 = 0;
 
 pub fn block_entity_types(hop: &HopContext) -> Result<Remap, TranslateError> {
-    Registry::named(BLOCK_ENTITY_TYPE)
-        .and_then(|registry| Remap::new(hop.newer, hop.older, Domain::Registry(registry)).ok())
-        .ok_or(TranslateError::Internal)
+    hop.down.registry(BLOCK_ENTITY_TYPE)
 }
 
 pub fn block_entities<'a>(

@@ -1,12 +1,12 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_11;
-use mcrs_minecraft_protocol_clientbound::packet_ids::v774::configuration_clientbound as configuration_target;
-use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v774::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, PhaseHook, decode_tags, dropped, no_after, no_claim, registry_data, tags,
+    HookRow, Hooks, Hop, PhaseHook, award_stats_merged, commands, container_click, decode_tags,
+    dropped, explode, level_particles, map_particle, no_after, no_claim, registry_data,
+    section_blocks_update, tags,
 };
 
 use crate::body::HOVERS;
@@ -37,25 +37,15 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::new(
         Phase::Configuration,
         configuration_source::REGISTRY_DATA,
-        |c, f| {
-            registry_data(
-                c,
-                f,
-                configuration_target::REGISTRY_DATA,
-                configuration::before,
-                configuration::entry,
-            )
-        },
+        |c, f| registry_data(c, f, configuration::before, configuration::entry),
     ),
     HookRow::new(
         Phase::Configuration,
         configuration_source::UPDATE_TAGS,
         |c, f| {
-            let packet = decode_tags(f.body)?;
             tags(
                 c,
-                configuration_target::UPDATE_TAGS,
-                packet,
+                decode_tags(f.body)?,
                 &configuration::ADDED_TAGS,
                 no_claim,
                 no_after,
@@ -63,11 +53,9 @@ const DOWN: &[HookRow<State>] = &[
         },
     ),
     HookRow::play(source::UPDATE_TAGS, |c, f| {
-        let packet = decode_tags(f.body)?;
         tags(
             c,
-            target::UPDATE_TAGS,
-            packet,
+            decode_tags(f.body)?,
             &configuration::ADDED_TAGS,
             no_claim,
             no_after,
@@ -81,18 +69,24 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::LOW_DISK_SPACE_WARNING, clientbound::low_disk_space),
     HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk_packet),
     HookRow::play(source::BLOCK_ENTITY_DATA, chunk::block_entity_data),
-    HookRow::play(source::SECTION_BLOCKS_UPDATE, chunk::section_blocks_update),
+    HookRow::play(source::SECTION_BLOCKS_UPDATE, section_blocks_update),
     HookRow::play(source::LEVEL_EVENT, chunk::level_event_packet),
-    HookRow::play(source::EXPLODE, clientbound::explode),
-    HookRow::play(source::AWARD_STATS, clientbound::award_stats),
-    HookRow::play(source::COMMANDS, clientbound::commands),
+    HookRow::play(source::EXPLODE, |c, f| {
+        explode(c, f, clientbound::explosion)
+    }),
+    HookRow::play(source::AWARD_STATS, award_stats_merged),
+    HookRow::play(source::COMMANDS, commands),
     HookRow::play(source::ADD_ENTITY, clientbound::add_entity_packet),
     HookRow::play(source::SET_ENTITY_DATA, entity::entity_data),
-    HookRow::play(source::LEVEL_PARTICLES, clientbound::level_particles),
+    HookRow::play(source::LEVEL_PARTICLES, |c, f| {
+        level_particles(c, f, |stacks, e| {
+            map_particle(stacks, e, stack::template_down)
+        })
+    }),
 ];
 
 const UP: &[HookRow<State>] = &[
     HookRow::play(older::INTERACT, serverbound::interact_packet),
-    HookRow::play(older::CONTAINER_CLICK, serverbound::container_click_packet),
+    HookRow::play(older::CONTAINER_CLICK, container_click),
     HookRow::play(older::SET_CREATIVE_MODE_SLOT, stack::creative_slot_packet),
 ];

@@ -11,7 +11,6 @@ use mcrs_minecraft_protocol_translation_core::{
     Edits, Frame, HopContext, MALFORMED, Records, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::chunk_sections;
-use mcrs_minecraft_protocol_translation_rules::map_section_updates;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, block_entity_counted};
 use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_sections};
 
@@ -58,21 +57,6 @@ pub(crate) fn block_entity_data(
             },
         )
         .map(Handled::edited)
-}
-
-pub(crate) fn section_blocks_update(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let down = &c.hop.down;
-    c.out
-        .edit(
-            &mut c.session.edits,
-            clientbound_target::play_clientbound::SECTION_BLOCKS_UPDATE,
-            frame.body,
-            |e| map_section_updates(e, &down.block_state),
-        )
-        .map(|()| Handled::Done)
 }
 
 pub(crate) fn level_event_packet(

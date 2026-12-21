@@ -9,33 +9,37 @@ use mcrs_minecraft_protocol_translation_core::registry_ids::v776::command_argume
     RESOURCE_SELECTOR,
 };
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, HopContext, MALFORMED, Part, Records, RegistryHold, SessionState, TranslateError,
+    Editor, Frame, HopContext, MALFORMED, Part, RegistryHold, SessionState, TranslateError,
 };
 use mcrs_minecraft_text::RawText;
+
+use crate::{Ctx, Handled};
 
 pub fn argument_id(id: u32) -> Result<VarInt, TranslateError> {
     i32::try_from(id).map(VarInt).map_err(|_| MALFORMED)
 }
 
-pub fn command_tree(
-    hop: &HopContext,
-    session: &mut SessionState,
-    target: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
+pub fn commands<S>(c: &mut Ctx<'_, S>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
+    command_tree(c, frame, NodeChecks::Lenient, parser, suggestion_name)
+}
+
+pub fn command_tree<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    checks: NodeChecks,
+    parser: fn(&HopContext, &SessionState, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
+    suggestions: fn(&mut Editor<'_, '_>) -> Result<(), TranslateError>,
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let hop = c.hop;
+    let session = &mut *c.session;
     let mut edits = core::mem::take(&mut session.edits);
     let state = &*session;
-    let written = out.edit(&mut edits, target, body, |e| {
-        command_nodes(
-            e,
-            NodeChecks::Lenient,
-            |e| parser(hop, state, e),
-            suggestion_name,
-        )
+    let written = c.out.edit(&mut edits, target, frame.body, |e| {
+        command_nodes(e, checks, |e| parser(hop, state, e), suggestions)
     });
     session.edits = edits;
-    written
+    written.map(|()| Handled::Done)
 }
 
 fn parser(
@@ -67,9 +71,7 @@ fn parser(
         };
     }
     let mapped = hop.down.command_argument_type.wire(written)?;
-    if mapped != field.value().0 {
-        e.replace(&field, &VarInt(mapped))?;
-    }
+    e.replace_var_int(&field, mapped)?;
     if is_resource {
         return e.read::<&[u8]>().map(drop);
     }

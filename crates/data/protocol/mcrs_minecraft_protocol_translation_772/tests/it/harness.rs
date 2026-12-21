@@ -41,12 +41,12 @@ impl Session {
     ) -> Result<Translated, TranslateError> {
         rules::down(
             &HOP,
-            &mut Ctx {
-                hop: &self.hop,
-                session: &mut self.state,
-                state: &mut self.hop_state,
-                out: Records { buf },
-            },
+            &mut Ctx::new(
+                &self.hop,
+                &mut self.state,
+                &mut self.hop_state,
+                Records { buf },
+            ),
             phase,
             frame,
         )
@@ -60,12 +60,12 @@ impl Session {
     ) -> Result<Translated, TranslateError> {
         rules::up(
             &HOP,
-            &mut Ctx {
-                hop: &self.hop,
-                session: &mut self.state,
-                state: &mut self.hop_state,
-                out: Records { buf },
-            },
+            &mut Ctx::new(
+                &self.hop,
+                &mut self.state,
+                &mut self.hop_state,
+                Records { buf },
+            ),
             phase,
             frame,
         )
@@ -130,12 +130,12 @@ impl Session {
 
     pub fn level_end(&mut self) -> Packets {
         let mut buf = Vec::new();
-        level_end(&mut Ctx {
-            hop: &self.hop,
-            session: &mut self.state,
-            state: &mut self.hop_state,
-            out: Records { buf: &mut buf },
-        })
+        level_end(&mut Ctx::new(
+            &self.hop,
+            &mut self.state,
+            &mut self.hop_state,
+            Records { buf: &mut buf },
+        ))
         .unwrap();
         self.packets(Translated::Written, Phase::Game, 0, &[], &buf, true)
     }

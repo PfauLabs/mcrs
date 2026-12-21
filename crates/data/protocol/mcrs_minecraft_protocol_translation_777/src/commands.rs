@@ -3,13 +3,10 @@ use alloc::string::ToString;
 use mcrs_minecraft_command_tree::ArgumentForm;
 use mcrs_minecraft_keys::command_suggestion_type as suggestion;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, HopContext, MALFORMED, Records, RegistryHold, SessionState, TranslateError,
+    Editor, HopContext, MALFORMED, RegistryHold, SessionState, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::{
-    ArgumentValue, NodeChecks, argument_value, command_nodes,
-};
+use mcrs_minecraft_protocol_translation_rules::{ArgumentValue, argument_value};
 use mcrs_minecraft_resource::ResourceLocation;
 
 use mcrs_minecraft_protocol_translation_core::registry_ids::v777::command_argument_type as older;
@@ -32,32 +29,7 @@ const WITHOUT_PROPERTIES: [u32; 8] = [
     newer::SLOT_SOURCE,
 ];
 
-pub(crate) fn down(
-    hop: &HopContext,
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    let mut edits = core::mem::take(&mut session.edits);
-    let state = &*session;
-    let written = out.edit(
-        &mut edits,
-        clientbound_v777::play_clientbound::COMMANDS,
-        body,
-        |e| {
-            command_nodes(
-                e,
-                NodeChecks::Strict,
-                |e| parser(hop, state, e),
-                suggestions,
-            )
-        },
-    );
-    session.edits = edits;
-    written
-}
-
-fn parser(
+pub(crate) fn parser(
     hop: &HopContext,
     session: &SessionState,
     e: &mut Editor<'_, '_>,
@@ -120,18 +92,14 @@ fn parser(
                 return e.replace(&whole, &VarInt(location));
             }
         };
-        if target != id {
-            e.replace(&field, &VarInt(target))?;
-        }
+        e.replace_var_int(&field, target)?;
         if !canonical {
             e.replace(&name, &location)?;
         }
         return Ok(());
     }
     let target = remap.wire(source)?;
-    if target != id {
-        e.replace(&field, &VarInt(target))?;
-    }
+    e.replace_var_int(&field, target)?;
     match value {
         ArgumentValue::Range { flags, .. } | ArgumentValue::Flags(flags) => {
             let bits = *flags.value();
@@ -145,7 +113,7 @@ fn parser(
     }
 }
 
-fn suggestions(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+pub(crate) fn suggestions(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     let whole = e.span(|e| {
         let id = e.read::<VarInt>()?;
         let key = usize::try_from(id.value().0)

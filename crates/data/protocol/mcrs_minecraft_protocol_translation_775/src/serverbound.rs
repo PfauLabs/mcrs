@@ -2,7 +2,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, container_click};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 
 const SUBSCRIPTIONS: usize = 16;
 
@@ -70,20 +70,6 @@ pub(crate) fn debug_subscriptions(
             )?;
             ids.iter().try_for_each(|id| e.insert(&here, &VarInt(*id)))
         },
-    )
-    .map(|()| Handled::Done)
-}
-
-pub(crate) fn container_click_packet(
-    c: &mut Ctx<'_, ()>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    container_click(
-        &c.hop.up,
-        &mut c.session.edits,
-        serverbound_v776::play_serverbound::CONTAINER_CLICK,
-        frame.body,
-        &mut c.out,
     )
     .map(|()| Handled::Done)
 }

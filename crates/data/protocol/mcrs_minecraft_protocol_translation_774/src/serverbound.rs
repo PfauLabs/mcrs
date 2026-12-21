@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v775 as serverbound_v775;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, MALFORMED, Records, SessionState, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, container_click};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 
 use crate::state::{InteractAt, State};
 
@@ -20,20 +20,6 @@ pub(crate) fn clear_interact_at(
         c.state.interact_at = None;
     }
     Ok(Handled::Pass)
-}
-
-pub(crate) fn container_click_packet(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    container_click(
-        &c.hop.up,
-        &mut c.session.edits,
-        serverbound_v775::play_serverbound::CONTAINER_CLICK,
-        frame.body,
-        &mut c.out,
-    )
-    .map(|()| Handled::Done)
 }
 
 pub(crate) fn interact_packet(

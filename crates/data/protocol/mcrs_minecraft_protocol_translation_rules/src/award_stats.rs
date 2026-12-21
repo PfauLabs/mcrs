@@ -1,11 +1,8 @@
-use alloc::vec::Vec;
-
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_translation_core::{
-    Domain, Edits, HopContext, MALFORMED, Records, Registry, Remap, Remaps, SessionState,
-    TranslateError,
-};
+use mcrs_minecraft_protocol_translation_core::{Edits, Frame, MALFORMED, Records, TranslateError};
+
+use crate::{Ctx, Handled};
 
 const CUSTOM_STAT: &str = "minecraft:custom_stat";
 
@@ -36,32 +33,30 @@ impl Stat {
     }
 }
 
-pub fn award_stats_round_trip(
-    hop: &HopContext,
-    session: &mut SessionState,
-    target: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    let registry = Registry::named(CUSTOM_STAT).ok_or(TranslateError::Internal)?;
-    let custom = Remap::new(hop.newer, hop.older, Domain::Registry(registry))
-        .map_err(|_| TranslateError::Internal)?;
-    let custom_up = Remap::new(hop.older, hop.newer, Domain::Registry(registry))
-        .map_err(|_| TranslateError::Internal)?;
+pub fn award_stats_round_trip<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let hop = c.hop;
+    let session = &mut *c.session;
+    let out = &mut c.out;
     let (down, up) = (&hop.down, &hop.up);
-    let mut input = body;
+    let custom = down.registry(CUSTOM_STAT)?;
+    let custom_up = up.registry(CUSTOM_STAT)?;
+    let mut input = frame.body;
     let entries = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     session.scratch.clear();
     let mut removed = 0u64;
     for _ in 0..entries {
-        let kind = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-        let value = u32::try_from(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0)
-            .map_err(|_| MALFORMED)?;
-        let amount = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-        let stat_type = u16::try_from(kind)
-            .ok()
-            .and_then(StatType::from_protocol_id)
-            .ok_or(MALFORMED)?;
+        let (
+            stat_type,
+            Stat {
+                kind,
+                id: value,
+                amount,
+            },
+        ) = next_stat(&mut input)?;
         let (to, back) = match stat_type {
             StatType::Mined => (&down.block, &up.block),
             StatType::Crafted
@@ -92,30 +87,38 @@ pub fn award_stats_round_trip(
         out,
     )?;
     session.count_degraded(removed);
-    Ok(())
+    Ok(Handled::Done)
 }
 
-pub fn award_stats_merged(
-    down: &Remaps,
-    edits: &mut Edits,
-    scratch: &mut Vec<u8>,
-    target: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
+pub fn award_stats_merged<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    award_stats_merged_with(c, frame, Some)
+}
+
+pub fn award_stats_merged_with<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
     custom: impl Fn(u32) -> Option<u32>,
-) -> Result<(), TranslateError> {
-    let mut input = body;
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let down = &c.hop.down;
+    let session = &mut *c.session;
+    let (edits, scratch) = (&mut session.edits, &mut session.scratch);
+    let out = &mut c.out;
+    let mut input = frame.body;
     let entries = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     scratch.clear();
     for _ in 0..entries {
-        let kind = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-        let value = u32::try_from(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0)
-            .map_err(|_| MALFORMED)?;
-        let amount = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-        let stat_type = u16::try_from(kind)
-            .ok()
-            .and_then(StatType::from_protocol_id)
-            .ok_or(MALFORMED)?;
+        let (
+            stat_type,
+            Stat {
+                kind,
+                id: value,
+                amount,
+            },
+        ) = next_stat(&mut input)?;
         let mapped = match stat_type {
             StatType::Mined => down.block.get(value),
             StatType::Crafted
@@ -150,7 +153,20 @@ pub fn award_stats_merged(
         records.len(),
         records.iter().map(Stat::from_bytes),
         out,
-    )
+    )?;
+    Ok(Handled::Done)
+}
+
+fn next_stat(input: &mut &[u8]) -> Result<(StatType, Stat), TranslateError> {
+    let kind = VarInt::decode(input).map_err(|_| MALFORMED)?.0;
+    let id =
+        u32::try_from(VarInt::decode(input).map_err(|_| MALFORMED)?.0).map_err(|_| MALFORMED)?;
+    let amount = VarInt::decode(input).map_err(|_| MALFORMED)?.0;
+    let stat_type = u16::try_from(kind)
+        .ok()
+        .and_then(StatType::from_protocol_id)
+        .ok_or(MALFORMED)?;
+    Ok((stat_type, Stat { kind, id, amount }))
 }
 
 fn write_stats(

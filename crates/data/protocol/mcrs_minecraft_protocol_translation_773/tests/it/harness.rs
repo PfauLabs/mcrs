@@ -41,12 +41,12 @@ impl Session {
     ) -> Result<Translated, TranslateError> {
         rules::down(
             &HOP,
-            &mut Ctx {
-                hop: &self.hop,
-                session: &mut self.state,
-                state: &mut self.hop_state,
-                out: Records { buf },
-            },
+            &mut Ctx::new(
+                &self.hop,
+                &mut self.state,
+                &mut self.hop_state,
+                Records { buf },
+            ),
             phase,
             frame,
         )
@@ -60,12 +60,12 @@ impl Session {
     ) -> Result<Translated, TranslateError> {
         rules::up(
             &HOP,
-            &mut Ctx {
-                hop: &self.hop,
-                session: &mut self.state,
-                state: &mut self.hop_state,
-                out: Records { buf },
-            },
+            &mut Ctx::new(
+                &self.hop,
+                &mut self.state,
+                &mut self.hop_state,
+                Records { buf },
+            ),
             phase,
             frame,
         )

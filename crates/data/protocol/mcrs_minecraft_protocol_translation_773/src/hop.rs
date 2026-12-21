@@ -3,7 +3,10 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v774::configuration_clientb
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v773::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::Phase;
-use mcrs_minecraft_protocol_translation_rules::{HookRow, Hooks, Hop};
+use mcrs_minecraft_protocol_translation_rules::{
+    HookRow, Hooks, Hop, award_stats_round_trip, commands, container_click, explode,
+    level_particles, map_particle,
+};
 
 use crate::saved::HOVERS;
 use crate::state::State;
@@ -67,10 +70,14 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::REMOVE_ENTITIES, entity::remove_entities),
     HookRow::play(source::SET_TIME, entity::set_time),
     HookRow::play(source::ENTITY_EVENT, entity::entity_event),
-    HookRow::play(source::EXPLODE, clientbound::explode),
-    HookRow::play(source::AWARD_STATS, clientbound::award_stats),
-    HookRow::play(source::COMMANDS, clientbound::commands),
-    HookRow::play(source::LEVEL_PARTICLES, clientbound::level_particles),
+    HookRow::play(source::EXPLODE, |c, f| {
+        explode(c, f, clientbound::explosion)
+    }),
+    HookRow::play(source::AWARD_STATS, award_stats_round_trip),
+    HookRow::play(source::COMMANDS, commands),
+    HookRow::play(source::LEVEL_PARTICLES, |c, f| {
+        level_particles(c, f, |stacks, e| map_particle(stacks, e, stack::down))
+    }),
     HookRow::play(source::INITIALIZE_BORDER, clientbound::initialize_border),
     HookRow::play(source::SET_BORDER_LERP_SIZE, clientbound::border_lerp_size),
     HookRow::play(
@@ -80,6 +87,6 @@ const DOWN: &[HookRow<State>] = &[
 ];
 
 const UP: &[HookRow<State>] = &[
-    HookRow::play(older::CONTAINER_CLICK, stack::container_click),
+    HookRow::play(older::CONTAINER_CLICK, container_click),
     HookRow::play(older::SET_CREATIVE_MODE_SLOT, stack::creative_slot_packet),
 ];

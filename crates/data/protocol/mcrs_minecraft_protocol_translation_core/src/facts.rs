@@ -6,11 +6,10 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::{Decode, Encode, Error, VarInt};
 
+use crate::records::seal;
 use crate::translate_error::TranslateError;
 
 pub const FACT_RECORD: i32 = i32::MIN;
-
-const LENGTH: usize = 4;
 
 #[derive(Clone, Debug, Default)]
 pub struct Tracked<T> {
@@ -42,9 +41,12 @@ impl<T> Tracked<T> {
         self.published = self.version;
         Some(&self.value)
     }
+}
 
-    fn replace(&mut self, value: T) {
-        self.value = value;
+impl<T: for<'a> Decode<'a>> Tracked<T> {
+    pub fn read(&mut self, body: &[u8]) -> Result<(), TranslateError> {
+        self.value = decoded(body)?;
+        Ok(())
     }
 }
 
@@ -83,16 +85,11 @@ impl Tracked<WriterFacts> {
             .encode((&mut *records).writer())
             .and_then(|()| facts.encode((&mut *records).writer()))
             .map_err(|_| TranslateError::Internal)
-            .and_then(|()| seal(records, start));
+            .and_then(|()| seal(records.get_mut(start..).ok_or(TranslateError::Internal)?));
         if written.is_err() {
             records.truncate(start);
         }
         written
-    }
-
-    pub fn read(&mut self, body: &[u8]) -> Result<(), TranslateError> {
-        self.replace(decoded(body)?);
-        Ok(())
     }
 }
 
@@ -107,11 +104,6 @@ impl Tracked<ReaderFacts> {
                 .map_err(|_| TranslateError::Internal),
         )
     }
-
-    pub fn read(&mut self, body: &[u8]) -> Result<(), TranslateError> {
-        self.replace(decoded(body)?);
-        Ok(())
-    }
 }
 
 fn decoded<T: for<'a> Decode<'a>>(body: &[u8]) -> Result<T, TranslateError> {
@@ -121,17 +113,6 @@ fn decoded<T: for<'a> Decode<'a>>(body: &[u8]) -> Result<T, TranslateError> {
         return Err(TranslateError::Internal);
     }
     Ok(value)
-}
-
-fn seal(records: &mut BytesMut, start: usize) -> Result<(), TranslateError> {
-    let (length, packet) = records
-        .get_mut(start..)
-        .and_then(|record| record.split_first_chunk_mut::<LENGTH>())
-        .ok_or(TranslateError::Internal)?;
-    *length = u32::try_from(packet.len())
-        .map_err(|_| TranslateError::Internal)?
-        .to_be_bytes();
-    Ok(())
 }
 
 const HOLDER_ID_RANGE: &str = "a holder id is out of the VarInt range";

@@ -1,12 +1,11 @@
 use mcrs_minecraft_protocol::PROTOCOL_26_2;
-use mcrs_minecraft_protocol_clientbound::packet_ids::v776::configuration_clientbound as configuration_target;
-use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776::play_serverbound as upward;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, PhaseHook, decode_tags, dropped, no_after, registry_data, tags,
+    HookRow, Hooks, Hop, NodeChecks, PhaseHook, command_tree, decode_tags, dropped, no_after,
+    registry_data, section_blocks_update, suggestion_name, tags,
 };
 
 use crate::body::HOVERS;
@@ -39,30 +38,12 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::new(
         Phase::Configuration,
         configuration_source::REGISTRY_DATA,
-        |c, f| {
-            registry_data(
-                c,
-                f,
-                configuration_target::REGISTRY_DATA,
-                configuration::before,
-                configuration::entry,
-            )
-        },
+        |c, f| registry_data(c, f, configuration::before, configuration::entry),
     ),
     HookRow::new(
         Phase::Configuration,
         configuration_source::UPDATE_TAGS,
-        |c, f| {
-            let packet = decode_tags(f.body)?;
-            tags(
-                c,
-                configuration_target::UPDATE_TAGS,
-                packet,
-                &[],
-                configuration::claim,
-                no_after,
-            )
-        },
+        |c, f| tags(c, decode_tags(f.body)?, &[], configuration::claim, no_after),
     ),
     HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk_packet),
     HookRow::play(source::LIGHT_UPDATE, chunk::light_update),
@@ -105,36 +86,23 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::LEVEL_EVENT, |c, f| {
         clientbound::level_event(&c.hop.down, c.session, f.body, &mut c.out)
     }),
-    HookRow::play(
-        source::SECTION_BLOCKS_UPDATE,
-        clientbound::section_blocks_update,
-    ),
+    HookRow::play(source::SECTION_BLOCKS_UPDATE, section_blocks_update),
     HookRow::play(source::PLAYER_CHAT, |c, f| {
         clientbound::player_chat(c.session, f.body, &mut c.out)
     }),
     HookRow::play(source::COMMANDS, |c, f| {
-        commands::down(c.hop, c.session, f.body, &mut c.out)
+        command_tree(c, f, NodeChecks::Lenient, commands::parser, suggestion_name)
     }),
     HookRow::play(source::DEBUG_BLOCK_VALUE, dropped),
     HookRow::play(source::DEBUG_CHUNK_VALUE, dropped),
     HookRow::play(source::DEBUG_ENTITY_VALUE, dropped),
     HookRow::play(source::DEBUG_EVENT, dropped),
-    HookRow::play(source::AWARD_STATS, |c, f| {
-        clientbound::award_stats(c.hop, c.session, f.body, &mut c.out)
-    }),
+    HookRow::play(source::AWARD_STATS, clientbound::award_stats),
     HookRow::play(source::MAP_ITEM_DATA, |c, f| {
         clientbound::map_item_data(c.hop, c.session, f.body, &mut c.out)
     }),
     HookRow::play(source::UPDATE_TAGS, |c, f| {
-        let packet = decode_tags(f.body)?;
-        tags(
-            c,
-            target::UPDATE_TAGS,
-            packet,
-            &[],
-            configuration::claim,
-            no_after,
-        )
+        tags(c, decode_tags(f.body)?, &[], configuration::claim, no_after)
     }),
 ];
 
@@ -150,7 +118,7 @@ const UP: &[HookRow<State>] = &[
     HookRow::play(upward::INTERACT, serverbound::used),
     HookRow::play(upward::PLAYER_ACTION, serverbound::player_action),
     HookRow::play(upward::SIGN_UPDATE, serverbound::sign_update_packet),
-    HookRow::play(upward::CONTAINER_CLICK, serverbound::container_click_packet),
+    HookRow::play(upward::CONTAINER_CLICK, serverbound::container_click),
     HookRow::play(
         upward::SET_CREATIVE_MODE_SLOT,
         serverbound::creative_slot_packet,

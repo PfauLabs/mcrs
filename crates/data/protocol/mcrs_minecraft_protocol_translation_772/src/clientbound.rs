@@ -7,49 +7,12 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as t
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Frame, MALFORMED, Records, SessionState, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::DownWalk;
-use mcrs_minecraft_protocol_translation_rules::award_stats_round_trip;
-use mcrs_minecraft_protocol_translation_rules::command_tree;
 use mcrs_minecraft_protocol_translation_rules::map_sound;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
 
-use crate::entity::{self, velocity};
+use crate::entity;
 use crate::npc::TEAM;
 use crate::state::{PlayerRotation, State};
-
-pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    let DownWalk {
-        mut stacks,
-        edits,
-        out,
-        ..
-    } = c.down_walk();
-    out.edit(edits, target::EXPLODE, frame.body, |e| {
-        explosion(&mut stacks, e)
-    })?;
-    Ok(Handled::Done)
-}
-
-pub(crate) fn award_stats(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    award_stats_round_trip(
-        c.hop,
-        c.session,
-        target::AWARD_STATS,
-        frame.body,
-        &mut c.out,
-    )
-    .map(|()| Handled::Done)
-}
-
-pub(crate) fn commands(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    command_tree(c.hop, c.session, target::COMMANDS, frame.body, &mut c.out).map(|()| Handled::Done)
-}
 
 pub(crate) fn player_team(
     c: &mut Ctx<'_, State>,
@@ -59,20 +22,6 @@ pub(crate) fn player_team(
         return Ok(Handled::Pass);
     }
     c.session.count_drop();
-    Ok(Handled::Done)
-}
-
-pub(crate) fn level_particles_packet(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let DownWalk {
-        mut stacks,
-        edits,
-        out,
-        ..
-    } = c.down_walk();
-    entity::level_particles(&mut stacks, edits, frame.body, out)?;
     Ok(Handled::Done)
 }
 
@@ -131,7 +80,7 @@ pub(crate) fn entity_motion(
             |e| {
                 e.read::<VarInt>()?;
                 let motion = e.read::<LpVec3>()?;
-                e.replace(&motion, &velocity(*motion.value()))?;
+                e.replace(&motion, &motion.value().legacy_velocity())?;
                 if e.rest().is_empty() {
                     Ok(())
                 } else {
@@ -147,8 +96,10 @@ fn team_name(body: &[u8]) -> Result<&str, TranslateError> {
     <&str>::decode(&mut input).map_err(|_| MALFORMED)
 }
 
-fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let _down = stacks.remaps();
+pub(crate) fn explosion(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
     e.bytes(head::EXPLOSION_CENTER_BYTES)?;
     let size = e.bytes(head::EXPLOSION_SIZE_BYTES)?;
     e.remove(&size)?;

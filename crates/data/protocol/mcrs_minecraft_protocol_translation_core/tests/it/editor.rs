@@ -185,11 +185,9 @@ fn entry<'a>(e: &mut Editor<'a, '_>, value: usize) -> Result<Part<'a, ()>, Trans
     e.between(at, e.rest())
 }
 
-fn drop_entry(e: &mut Editor<'_, '_>, value: usize, written: &[u8]) -> Result<(), TranslateError> {
+fn drop_entry(e: &mut Editor<'_, '_>, value: usize) -> Result<(), TranslateError> {
     let field = entry(e, value)?;
-    let collapsed = e.collapse(&field)?;
-    assert_eq!(collapsed.output(), written);
-    let field = collapsed.field();
+    let field = e.collapse(&field)?;
     e.remove(&field)
 }
 
@@ -200,7 +198,7 @@ fn a_removal_absorbs_a_collapsed_entry() {
             "a removal absorbs the type id and the inner edits of a collapsed entry",
             |e| {
                 e.bytes(2)?;
-                drop_entry(e, 3, &[0x77, 3, 0xEE, 5])
+                drop_entry(e, 3)
             },
             Ok(vec![0, 1, 6, 7, 8, 9]),
         ),
@@ -208,7 +206,7 @@ fn a_removal_absorbs_a_collapsed_entry() {
             "a removal absorbs the type id of an entry with an empty value",
             |e| {
                 e.bytes(2)?;
-                drop_entry(e, 0, &[0x77])
+                drop_entry(e, 0)
             },
             Ok(vec![0, 1, 3, 4, 5, 6, 7, 8, 9]),
         ),
@@ -217,8 +215,7 @@ fn a_removal_absorbs_a_collapsed_entry() {
             |e| {
                 e.bytes(2)?;
                 let field = entry(e, 3)?;
-                let collapsed = e.collapse(&field)?;
-                assert_eq!(collapsed.output(), [0x77, 3, 0xEE, 5]);
+                e.collapse(&field)?;
                 let tail = take(e, 1)?;
                 e.replace(&tail, &raw(&[0xAA]))
             },
@@ -230,9 +227,7 @@ fn a_removal_absorbs_a_collapsed_entry() {
                 let head = take(e, 1)?;
                 e.replace(&head, &raw(&[0xAA]))?;
                 let field = take(e, 2)?;
-                let collapsed = e.collapse(&field)?;
-                assert_eq!(collapsed.output(), [1, 2]);
-                let field = collapsed.field();
+                let field = e.collapse(&field)?;
                 e.remove(&field)
             },
             Ok(vec![0xAA, 3, 4, 5, 6, 7, 8, 9]),
@@ -245,9 +240,8 @@ fn a_removal_absorbs_a_collapsed_entry() {
                 let rest = take(e, 9)?;
                 e.replace_source(&rest, &[10, 11, 12, 13, 14], |source| {
                     let empty = source.here();
-                    let collapsed = source.collapse(&empty)?;
-                    assert!(collapsed.output().is_empty());
-                    drop_entry(source, 3, &[0x77, 11, 0xEE, 13])
+                    source.collapse(&empty)?;
+                    drop_entry(source, 3)
                 })
             },
             Ok(vec![0xAA, 14]),

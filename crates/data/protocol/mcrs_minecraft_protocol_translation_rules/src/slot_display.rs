@@ -36,9 +36,7 @@ pub fn slot_display(
             return Ok(());
         };
         let mapped = i32::try_from(mapped).map_err(|_| TranslateError::Internal)?;
-        if mapped != component.value().0 {
-            e.replace(&component, &VarInt(mapped))?;
-        }
+        e.replace_var_int(&component, mapped)?;
         return Ok(());
     }
     if kind == SlotDisplayType::Tag {

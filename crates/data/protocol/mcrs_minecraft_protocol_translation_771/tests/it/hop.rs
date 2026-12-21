@@ -59,12 +59,12 @@ impl Run {
         let mut buf = Vec::new();
         let translated = rules::down(
             &HOP,
-            &mut Ctx {
-                hop: &self.hop,
-                session: &mut self.session,
-                state: &mut (),
-                out: Records { buf: &mut buf },
-            },
+            &mut Ctx::new(
+                &self.hop,
+                &mut self.session,
+                &mut (),
+                Records { buf: &mut buf },
+            ),
             phase,
             Frame { id, body },
         )
@@ -77,12 +77,12 @@ impl Run {
         let mut buf = Vec::new();
         rules::up(
             &HOP,
-            &mut Ctx {
-                hop: &self.hop,
-                session: &mut self.session,
-                state: &mut (),
-                out: Records { buf: &mut buf },
-            },
+            &mut Ctx::new(
+                &self.hop,
+                &mut self.session,
+                &mut (),
+                Records { buf: &mut buf },
+            ),
             phase,
             Frame { id, body },
         )

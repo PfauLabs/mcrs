@@ -1,28 +1,13 @@
 use mcrs_minecraft_protocol_clientbound::head;
-use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::DownWalk;
-use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, Handled, Stacks, award_stats_merged, map_level_particles, map_particle, map_sound,
-};
+use mcrs_minecraft_protocol_translation_core::{Editor, MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::{Stacks, map_particle, map_sound};
 
 use crate::stack;
 
-pub(crate) fn explode(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    let DownWalk {
-        mut stacks,
-        edits,
-        out,
-        ..
-    } = c.down_walk();
-    out.edit(edits, target::EXPLODE, frame.body, |e| {
-        explosion(&mut stacks, e)
-    })
-    .map(|()| Handled::Done)
-}
-
-fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let _down = stacks.remaps();
+pub(crate) fn explosion(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
     e.bytes(head::EXPLOSION_CENTER_BYTES)?;
     if *e.read::<u8>()?.value() != 0 {
         e.bytes(head::KNOCKBACK_BYTES)?;
@@ -33,42 +18,4 @@ fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), Tran
         return Err(MALFORMED);
     }
     Ok(())
-}
-
-pub(crate) fn level_particles(
-    c: &mut Ctx<'_, ()>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let DownWalk {
-        mut stacks,
-        edits,
-        out,
-        ..
-    } = c.down_walk();
-    map_level_particles(
-        &mut stacks,
-        edits,
-        target::LEVEL_PARTICLES,
-        frame.body,
-        out,
-        |stacks, e| map_particle(stacks, e, stack::down),
-    )
-    .map(|()| Handled::Done)
-}
-
-pub(crate) fn award_stats(
-    c: &mut Ctx<'_, ()>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let session = &mut *c.session;
-    award_stats_merged(
-        &c.hop.down,
-        &mut session.edits,
-        &mut session.scratch,
-        target::AWARD_STATS,
-        frame.body,
-        &mut c.out,
-        Some,
-    )
-    .map(|()| Handled::Done)
 }

@@ -10,9 +10,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Edits, Frame, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::chunk_sections;
-use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, Handled, block_entities, block_entity_types, map_section_updates,
-};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, block_entities, block_entity_types};
 use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_sections};
 
 use crate::block_entity;
@@ -88,18 +86,12 @@ pub(crate) fn block_update(
 }
 
 pub(crate) fn section_blocks_update(
-    hop: &HopContext,
-    edits: &mut Edits,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    out.edit(
-        edits,
-        clientbound_target::play_clientbound::SECTION_BLOCKS_UPDATE,
-        body,
-        |e| map_section_updates(e, &hop.down.block_state),
-    )?;
-    let mut input = body;
+    c: &mut Ctx<'_, ()>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    mcrs_minecraft_protocol_translation_rules::section_blocks_update(c, frame)?;
+    let (edits, out) = (&mut c.session.edits, &mut c.out);
+    let mut input = frame.body;
     let section = SectionPos::decode(&mut input).map_err(|_| MALFORMED)?;
     let entries = usize::try_from(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0)
         .map_err(|_| MALFORMED)?;
@@ -111,7 +103,7 @@ pub(crate) fn section_blocks_update(
         }
         block_entity::bed_data(edits, out, section.block_at(update.local))?;
     }
-    Ok(())
+    Ok(Handled::Done)
 }
 
 pub(crate) fn block_event(

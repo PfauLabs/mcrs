@@ -3,11 +3,9 @@ use mcrs_minecraft_protocol_clientbound::head;
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::DownWalk;
-use mcrs_minecraft_protocol_translation_rules::command_tree;
+use mcrs_minecraft_protocol_translation_rules::map_particle;
 use mcrs_minecraft_protocol_translation_rules::map_sound;
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks, award_stats_round_trip};
-use mcrs_minecraft_protocol_translation_rules::{map_level_particles, map_particle};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
 
 use crate::stack;
 use crate::state::State;
@@ -17,61 +15,6 @@ const BORDER_HEAD: usize = 32;
 const BORDER_SIZES: usize = 16;
 const MILLISECONDS_PER_TICK: i64 = 50;
 const TICKS_PER_SECOND: i32 = 20;
-
-pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    let DownWalk {
-        mut stacks,
-        edits,
-        out,
-        ..
-    } = c.down_walk();
-    out.edit(edits, target::EXPLODE, frame.body, |e| {
-        explosion(&mut stacks, e)
-    })
-    .map(|()| Handled::Done)
-}
-
-pub(crate) fn award_stats(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    award_stats_round_trip(
-        c.hop,
-        c.session,
-        target::AWARD_STATS,
-        frame.body,
-        &mut c.out,
-    )
-    .map(|()| Handled::Done)
-}
-
-pub(crate) fn commands(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    command_tree(c.hop, c.session, target::COMMANDS, frame.body, &mut c.out).map(|()| Handled::Done)
-}
-
-pub(crate) fn level_particles(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let DownWalk {
-        mut stacks,
-        edits,
-        out,
-        ..
-    } = c.down_walk();
-    map_level_particles(
-        &mut stacks,
-        edits,
-        target::LEVEL_PARTICLES,
-        frame.body,
-        out,
-        |stacks, e| map_particle(stacks, e, stack::down),
-    )
-    .map(|()| Handled::Done)
-}
 
 pub(crate) fn initialize_border(
     c: &mut Ctx<'_, State>,
@@ -149,8 +92,10 @@ fn warning_time(e: &mut Editor<'_, '_>) -> Result<bool, TranslateError> {
     Ok(ticks.checked_rem_euclid(TICKS_PER_SECOND) != Some(0))
 }
 
-fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let _down = stacks.remaps();
+pub(crate) fn explosion(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
     e.bytes(head::EXPLOSION_HEAD_BYTES)?;
     if *e.read::<u8>()?.value() != 0 {
         e.bytes(head::KNOCKBACK_BYTES)?;

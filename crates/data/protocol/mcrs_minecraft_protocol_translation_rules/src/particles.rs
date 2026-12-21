@@ -1,10 +1,10 @@
 use crate::stack::Stacks;
+use crate::{Ctx, DownWalk, Handled};
 use mcrs_minecraft_particle::{OptionsForm, skip_options};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, MALFORMED, Part, SoundHolder, TranslateError, sound_holder,
+    Editor, Frame, MALFORMED, Part, SoundHolder, TranslateError, sound_holder,
 };
-use mcrs_minecraft_protocol_translation_core::{Edits, Records};
 
 pub fn particle_options(
     stacks: &mut Stacks<'_>,
@@ -50,33 +50,52 @@ pub fn map_particle_with(
     let field = e.read::<VarInt>()?;
     let id = u32::try_from(field.value().0).map_err(|_| MALFORMED)?;
     let mapped = stacks.remaps().particle_type.wire(id)?;
-    if mapped != field.value().0 {
-        e.replace(&field, &VarInt(mapped))?;
-    }
+    e.replace_var_int(&field, mapped)?;
     options(stacks, e, id)
 }
 
-pub fn map_level_particles(
-    stacks: &mut Stacks<'_>,
-    edits: &mut Edits,
-    target: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
+pub fn level_particles<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
     particle: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
-) -> Result<(), TranslateError> {
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let DownWalk {
+        mut stacks,
+        edits,
+        out,
+        ..
+    } = c.down_walk();
     let head = stacks
         .remaps()
         .from
         .level_particles_head
         .ok_or(TranslateError::Internal)?;
-    out.edit(edits, target, body, |e| {
+    out.edit(edits, target, frame.body, |e| {
         e.bytes(head)?;
-        particle(stacks, e)?;
+        particle(&mut stacks, e)?;
         if !e.rest().is_empty() {
             return Err(MALFORMED);
         }
         Ok(())
-    })
+    })?;
+    Ok(Handled::Done)
+}
+
+pub fn explode<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    explosion: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let DownWalk {
+        mut stacks,
+        edits,
+        out,
+        ..
+    } = c.down_walk();
+    out.edit(edits, target, frame.body, |e| explosion(&mut stacks, e))?;
+    Ok(Handled::Done)
 }
 
 pub fn map_sound(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {

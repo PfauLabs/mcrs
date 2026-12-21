@@ -41,12 +41,12 @@ impl Session {
     ) -> Result<Translated, TranslateError> {
         rules::up(
             &HOP,
-            &mut Ctx {
-                hop: &self.hop,
-                session: &mut self.state,
-                state: &mut self.hop_state,
-                out: Records { buf },
-            },
+            &mut Ctx::new(
+                &self.hop,
+                &mut self.state,
+                &mut self.hop_state,
+                Records { buf },
+            ),
             phase,
             frame,
         )
@@ -56,12 +56,12 @@ impl Session {
         let mut buf = Vec::new();
         let translated = rules::down(
             &HOP,
-            &mut Ctx {
-                hop: &self.hop,
-                session: &mut self.state,
-                state: &mut self.hop_state,
-                out: Records { buf: &mut buf },
-            },
+            &mut Ctx::new(
+                &self.hop,
+                &mut self.state,
+                &mut self.hop_state,
+                Records { buf: &mut buf },
+            ),
             phase,
             Frame { id, body },
         )

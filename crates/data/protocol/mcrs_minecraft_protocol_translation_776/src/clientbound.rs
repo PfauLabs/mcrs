@@ -3,17 +3,15 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::level_event;
 use mcrs_minecraft_protocol_translation_rules::Handled;
+use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::Frame;
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, Editor, Edits, HopContext, MALFORMED, Records, Registry, Remap, Remaps, SessionState,
-    TranslateError,
+    Editor, Edits, HopContext, MALFORMED, Records, Remaps, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::Ctx;
-use mcrs_minecraft_protocol_translation_rules::{
-    award_stats_merged, map_section_updates, map_sound,
-};
+use mcrs_minecraft_protocol_translation_rules::{award_stats_merged_with, map_sound};
 
 use crate::body::HOVERS;
 use crate::chunk::bit_set;
@@ -81,21 +79,6 @@ pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handle
         .edit(&mut session.edits, target::EXPLODE, body, |e| {
             explosion(hop, &mut stacks, *play_sound, e)
         })
-        .map(|()| Handled::Done)
-}
-
-pub(crate) fn section_blocks_update(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let down = &c.hop.down;
-    c.out
-        .edit(
-            &mut c.session.edits,
-            target::SECTION_BLOCKS_UPDATE,
-            frame.body,
-            |e| map_section_updates(e, &down.block_state),
-        )
         .map(|()| Handled::Done)
 }
 
@@ -190,7 +173,7 @@ pub(crate) fn level_event(
         return Ok(Handled::Done);
     }
     if event == level_event::WAX_ON {
-        let [x, y, z] = block_center(i64::from_be_bytes(position));
+        let at = BlockPos::decode(&mut position.as_slice()).map_err(|_| MALFORMED)?;
         particle::burst(
             out,
             &mut session.edits,
@@ -198,7 +181,7 @@ pub(crate) fn level_event(
                 particle: PARTICLE_TYPE_776
                     .id(ParticleType::WaxOn)
                     .ok_or(TranslateError::Internal)?,
-                at: [x, y, z],
+                at: [at.x, at.y, at.z].map(|axis| f64::from(axis) + 0.5),
                 spread: [WAX_SPREAD; 3],
                 speed: 0.0,
                 count: WAX_COUNT,
@@ -222,13 +205,6 @@ pub(crate) fn level_event(
         Ok(())
     })?;
     Ok(Handled::Done)
-}
-
-fn block_center(position: i64) -> [f64; 3] {
-    let x = position >> 38;
-    let y = (position << 52) >> 52;
-    let z = (position << 26) >> 38;
-    [x, y, z].map(|axis| axis as f64 + 0.5)
 }
 
 fn explosion(
@@ -276,31 +252,18 @@ pub(crate) fn player_chat(
 }
 
 pub(crate) fn award_stats(
-    hop: &HopContext,
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let custom = Registry::named(CUSTOM_STAT).ok_or(TranslateError::Internal)?;
-    let custom = Remap::new(hop.newer, hop.older, Domain::Registry(custom))
-        .map_err(|_| TranslateError::Internal)?;
-    award_stats_merged(
-        &hop.down,
-        &mut session.edits,
-        &mut session.scratch,
-        target::AWARD_STATS,
-        body,
-        out,
-        |value| {
-            let value = if CUSTOM_STAT_777.key(value) == Some(CustomStat::SleepInStrawBed) {
-                CUSTOM_STAT_777.id(CustomStat::SleepInBed).unwrap_or(value)
-            } else {
-                value
-            };
-            custom.get(value)
-        },
-    )?;
-    Ok(Handled::Done)
+    let custom = c.hop.down.registry(CUSTOM_STAT)?;
+    award_stats_merged_with(c, frame, |value| {
+        let value = if CUSTOM_STAT_777.key(value) == Some(CustomStat::SleepInStrawBed) {
+            CUSTOM_STAT_777.id(CustomStat::SleepInBed).unwrap_or(value)
+        } else {
+            value
+        };
+        custom.get(value)
+    })
 }
 
 pub(crate) fn map_item_data(
@@ -309,9 +272,7 @@ pub(crate) fn map_item_data(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
-    let decoration = Registry::named(MAP_DECORATION_TYPE).ok_or(TranslateError::Internal)?;
-    let decoration = Remap::new(hop.newer, hop.older, Domain::Registry(decoration))
-        .map_err(|_| TranslateError::Internal)?;
+    let decoration = hop.down.registry(MAP_DECORATION_TYPE)?;
     let mut degraded = 0u64;
     out.edit(&mut session.edits, target::MAP_ITEM_DATA, body, |e| {
         degraded = HOVERS.map_item_data(e, |e| e.map_var_int(&decoration).map(drop))?;

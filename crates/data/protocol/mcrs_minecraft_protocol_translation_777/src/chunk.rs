@@ -16,9 +16,7 @@ use mcrs_voxel::BlockPos;
 use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::{Dimensions, Editor, Frame, SessionState};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, SectionCounts, map_section_updates, map_sections_with,
-};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, SectionCounts, map_sections_with};
 
 use crate::state::State;
 
@@ -73,20 +71,6 @@ pub(crate) fn chunks_biomes_packet(
         clientbound_v777::play_clientbound::CHUNKS_BIOMES,
         frame.body,
         |e| chunks_biomes(e, biomes, sections, containers, cache),
-    )?;
-    Ok(Handled::Done)
-}
-
-pub(crate) fn section_blocks_update(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let states = &c.hop.down.block_state;
-    c.out.edit(
-        &mut c.session.edits,
-        clientbound_v777::play_clientbound::SECTION_BLOCKS_UPDATE,
-        frame.body,
-        |e| map_section_updates(e, states),
     )?;
     Ok(Handled::Done)
 }

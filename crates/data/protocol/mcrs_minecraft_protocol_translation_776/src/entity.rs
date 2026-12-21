@@ -184,9 +184,7 @@ pub(crate) fn add_entity(
         } else {
             down.entity_type.wire(kind)?
         };
-        if mapped != source.value().0 {
-            e.replace(&source, &VarInt(mapped))?;
-        }
+        e.replace_var_int(&source, mapped)?;
         e.bytes(head::POSITION_BYTES)?;
         let low = *e.read::<u8>()?.value();
         if low != 0 {

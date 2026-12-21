@@ -3,14 +3,9 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::WireNbt;
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::{
-    Domain, Editor, Frame, MALFORMED, Registry, Remap, TranslateError,
-};
-use mcrs_minecraft_protocol_translation_rules::DownWalk;
+use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::map_sound;
-use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, Handled, Stacks, add_entity, award_stats_merged, command_tree,
-};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks, add_entity};
 
 use crate::body::HOVERS;
 use crate::particle;
@@ -38,19 +33,6 @@ pub(crate) fn respawn(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled, 
     Ok(Handled::Pass)
 }
 
-pub(crate) fn explode(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    let DownWalk {
-        mut stacks,
-        edits,
-        out,
-        ..
-    } = c.down_walk();
-    out.edit(edits, target::EXPLODE, frame.body, |e| {
-        explosion(&mut stacks, e)
-    })
-    .map(|()| Handled::Done)
-}
-
 pub(crate) fn player_team(
     c: &mut Ctx<'_, ()>,
     frame: Frame<'_>,
@@ -67,27 +49,6 @@ pub(crate) fn player_team(
     )?;
     c.session.count_degraded(degraded);
     Ok(Handled::Done)
-}
-
-pub(crate) fn award_stats(
-    c: &mut Ctx<'_, ()>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let session = &mut *c.session;
-    award_stats_merged(
-        &c.hop.down,
-        &mut session.edits,
-        &mut session.scratch,
-        target::AWARD_STATS,
-        frame.body,
-        &mut c.out,
-        Some,
-    )
-    .map(|()| Handled::Done)
-}
-
-pub(crate) fn commands(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    command_tree(c.hop, c.session, target::COMMANDS, frame.body, &mut c.out).map(|()| Handled::Done)
 }
 
 pub(crate) fn add_entity_packet(
@@ -107,21 +68,10 @@ pub(crate) fn add_entity_packet(
     .map(|()| Handled::Done)
 }
 
-pub(crate) fn level_particles(
-    c: &mut Ctx<'_, ()>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let DownWalk {
-        mut stacks,
-        edits,
-        out,
-        ..
-    } = c.down_walk();
-    particle::level_particles(&mut stacks, edits, frame.body, out).map(|()| Handled::Done)
-}
-
-fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let _down = stacks.remaps();
+pub(crate) fn explosion(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
     e.bytes(32)?;
     if *e.read::<u8>()?.value() != 0 {
         e.bytes(24)?;
@@ -180,9 +130,7 @@ pub(crate) fn update_attributes(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let (hop, session, out, body) = (c.hop, &mut *c.session, &mut c.out, frame.body);
-    let registry = Registry::named(ATTRIBUTE).ok_or(TranslateError::Internal)?;
-    let attribute = Remap::new(hop.newer, hop.older, Domain::Registry(registry))
-        .map_err(|_| TranslateError::Internal)?;
+    let attribute = hop.down.registry(ATTRIBUTE)?;
     let start = out.buf.len();
     let mut removed = 0u64;
     let mut kept = 0u32;
@@ -196,9 +144,7 @@ pub(crate) fn update_attributes(
                 let mapped = attribute.get(id);
                 if let Some(mapped) = mapped {
                     let mapped = i32::try_from(mapped).map_err(|_| TranslateError::Internal)?;
-                    if mapped != field.value().0 {
-                        e.replace(&field, &VarInt(mapped))?;
-                    }
+                    e.replace_var_int(&field, mapped)?;
                 }
                 e.bytes(8)?;
                 let modifiers = e.read::<VarInt>()?.value().0;

@@ -168,6 +168,22 @@ impl HopContext {
             plans: Plans::new(newer, older)?,
         })
     }
+
+    #[must_use]
+    pub fn route(source: Schema, target: Schema) -> Option<Vec<Self>> {
+        let route: Vec<Schema> = Schema::all()
+            .rev()
+            .filter(|schema| target <= *schema && *schema <= source)
+            .collect();
+        let hops = route
+            .windows(2)
+            .map(|pair| match pair {
+                [newer, older] => Self::new(*newer, *older),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>()?;
+        (!hops.is_empty()).then_some(hops)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -295,7 +311,6 @@ pub enum RegistryHold {
 pub struct SessionState {
     pub hashed_seed: Option<i64>,
     pub entity_cap: usize,
-    pub hops: Vec<HopContext>,
     pub source_down: Transitions,
     pub target_down: Transitions,
     pub target_up: Transitions,
@@ -307,7 +322,6 @@ pub struct SessionState {
     pub scratch: Vec<u8>,
     pub writer_facts: Tracked<WriterFacts>,
     pub synced_registries: HashMap<i32, HashSet<String>>,
-    pub chain: [Vec<u8>; 2],
     pub edits: Edits,
     pub inbound_bodies: BytesMut,
     pub counters: Counters,
@@ -316,24 +330,9 @@ pub struct SessionState {
 impl SessionState {
     #[must_use]
     pub fn new(settings: Settings, source: Schema, target: Schema) -> Option<Self> {
-        let route: Vec<Schema> = Schema::all()
-            .rev()
-            .filter(|schema| target <= *schema && *schema <= source)
-            .collect();
-        let hops = route
-            .windows(2)
-            .map(|pair| match pair {
-                [newer, older] => HopContext::new(*newer, *older),
-                _ => None,
-            })
-            .collect::<Option<Vec<_>>>()?;
-        if hops.is_empty() {
-            return None;
-        }
         Some(Self {
             hashed_seed: settings.hashed_seed,
             entity_cap: settings.entity_cap,
-            hops,
             source_down: Transitions::new(source, PacketSide::Clientbound)?,
             target_down: Transitions::new(target, PacketSide::Clientbound)?,
             target_up: Transitions::new(target, PacketSide::Serverbound)?,
@@ -345,7 +344,6 @@ impl SessionState {
             scratch: Vec::new(),
             writer_facts: Tracked::default(),
             synced_registries: HashMap::new(),
-            chain: [Vec::new(), Vec::new()],
             edits: Edits::default(),
             inbound_bodies: BytesMut::new(),
             counters: Counters::default(),

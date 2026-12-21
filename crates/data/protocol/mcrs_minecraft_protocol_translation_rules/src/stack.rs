@@ -37,42 +37,42 @@ use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::entry;
 
 #[derive(Clone, Copy, Debug)]
-pub struct Defaults<M> {
+pub struct Defaults<'a> {
     rows: &'static [DefaultPatch],
     patches: Option<&'static DefaultPatches>,
-    header: Header<M>,
+    header: Header<'a>,
     mentioned: u128,
 }
 
 #[derive(Clone, Copy, Debug)]
-enum Header<M> {
+enum Header<'a> {
     Unseen,
-    Values(M),
-    Held(Counts<M>),
+    Values(Part<'a, ()>),
+    Held(Counts<'a>),
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Counts<M> {
-    values: M,
-    removals: M,
+struct Counts<'a> {
+    values: Part<'a, ()>,
+    removals: Part<'a, ()>,
     kept: Option<u32>,
     removed: Option<u32>,
 }
 
 #[derive(Clone, Copy)]
-struct Pending<M> {
-    counts: Counts<M>,
+struct Pending<'a> {
+    counts: Counts<'a>,
     sets: u32,
     removals: u32,
 }
 
-impl<M: Copy + PartialEq> Default for Defaults<M> {
+impl Default for Defaults<'_> {
     fn default() -> Self {
         Self::of(None, None)
     }
 }
 
-impl<M: Copy + PartialEq> Defaults<M> {
+impl<'a> Defaults<'a> {
     #[must_use]
     pub(crate) fn of(from: Option<&'static DefaultPatches>, item: Option<u32>) -> Self {
         let rows = from
@@ -92,7 +92,7 @@ impl<M: Copy + PartialEq> Defaults<M> {
         }
     }
 
-    pub(crate) fn hold(&mut self, count: M) {
+    pub(crate) fn hold(&mut self, count: Part<'a, ()>) {
         self.header = match self.header {
             Header::Unseen => Header::Values(count),
             Header::Values(values) => Header::Held(Counts {
@@ -106,7 +106,7 @@ impl<M: Copy + PartialEq> Defaults<M> {
     }
 
     #[must_use]
-    pub(crate) fn recount(&mut self, mark: M, count: u32) -> bool {
+    pub(crate) fn recount(&mut self, mark: Part<'a, ()>, count: u32) -> bool {
         let Header::Held(counts) = &mut self.header else {
             return false;
         };
@@ -124,7 +124,7 @@ impl<M: Copy + PartialEq> Defaults<M> {
     fn rows<'h>(
         &self,
         holders: &'h [HolderId],
-    ) -> impl Iterator<Item = (u16, Option<u32>)> + use<'h, M> {
+    ) -> impl Iterator<Item = (u16, Option<u32>)> + use<'h> {
         let (rows, mentioned, patches) = (self.rows, self.mentioned, self.patches);
         rows.iter().filter_map(move |row| {
             let component = patches?.component_id(row.component)?;
@@ -147,19 +147,20 @@ impl<M: Copy + PartialEq> Defaults<M> {
         })
     }
 
-    fn pending(&mut self, holders: &[HolderId]) -> Result<Option<Pending<M>>, TranslateError> {
+    fn pending(&mut self, holders: &[HolderId]) -> Result<Option<Pending<'a>>, TranslateError> {
         let Header::Held(counts) = self.header else {
             return Ok(None);
         };
         self.header = Header::Unseen;
-        let sets = self
-            .rows(holders)
-            .filter(|(_, value)| value.is_some())
-            .count();
-        let removals = self
-            .rows(holders)
-            .filter(|(_, value)| value.is_none())
-            .count();
+        let (sets, removals) =
+            self.rows(holders)
+                .fold((0usize, 0usize), |(sets, removals), (_, value)| {
+                    if value.is_some() {
+                        (sets.saturating_add(1), removals)
+                    } else {
+                        (sets, removals.saturating_add(1))
+                    }
+                });
         let recounted = counts.kept.is_some() || counts.removed.is_some();
         if sets == 0 && removals == 0 && !recounted {
             return Ok(None);
@@ -170,9 +171,7 @@ impl<M: Copy + PartialEq> Defaults<M> {
             removals: u32::try_from(removals).map_err(|_| TranslateError::Internal)?,
         }))
     }
-}
 
-impl<'a> Defaults<Part<'a, ()>> {
     pub(crate) fn close(
         &mut self,
         editor: &mut Editor<'a, '_>,
@@ -250,7 +249,7 @@ pub enum StackForm {
     Template,
 }
 
-pub fn record_holders(
+pub(crate) fn record_holders(
     session: &mut SessionState,
     hop: &HopContext,
     registry: &str,
@@ -396,7 +395,7 @@ pub struct StackSplice<'c, 'a, 'e> {
     defaults_source: Option<&'static DefaultPatches>,
     source: &'a [u8],
     item: Option<u32>,
-    defaults: Defaults<Part<'a, ()>>,
+    defaults: Defaults<'a>,
     removal: Option<&'a [u8]>,
 }
 
@@ -465,7 +464,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
     pub(crate) fn remove_entry(&mut self, at: &'a [u8], rest: &'a [u8]) -> Result<(), ShapeError> {
         let entry = self.field(at, rest)?;
         let field = match self.editor.collapse(&entry) {
-            Ok(collapsed) => collapsed.field(),
+            Ok(field) => field,
             Err(error) => return Err(self.fail(error)),
         };
         let removed = self.editor.remove(&field);

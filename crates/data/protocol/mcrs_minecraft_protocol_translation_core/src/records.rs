@@ -112,15 +112,17 @@ impl Records<'_> {
     }
 
     fn seal(&mut self, start: usize) -> Result<(), TranslateError> {
-        let (length, packet) = self
-            .buf
-            .get_mut(start..)
-            .and_then(|record| record.split_first_chunk_mut::<LENGTH>())
-            .ok_or(TranslateError::Internal)?;
-        let packet = u32::try_from(packet.len()).map_err(|_| TranslateError::Internal)?;
-        *length = packet.to_be_bytes();
-        Ok(())
+        seal(self.buf.get_mut(start..).ok_or(TranslateError::Internal)?)
     }
+}
+
+pub(crate) fn seal(record: &mut [u8]) -> Result<(), TranslateError> {
+    let (length, packet) = record
+        .split_first_chunk_mut::<LENGTH>()
+        .ok_or(TranslateError::Internal)?;
+    let packet = u32::try_from(packet.len()).map_err(|_| TranslateError::Internal)?;
+    *length = packet.to_be_bytes();
+    Ok(())
 }
 
 pub fn put_record(buf: &mut impl BufMut, id: i32, body: &[u8]) -> Result<(), TranslateError> {
@@ -138,6 +140,14 @@ pub fn put_record(buf: &mut impl BufMut, id: i32, body: &[u8]) -> Result<(), Tra
 }
 
 pub fn next_record<'a>(rest: &mut &'a [u8]) -> Result<Option<Frame<'a>>, TranslateError> {
+    let Some(packet) = next_raw(rest)? else {
+        return Ok(None);
+    };
+    let frame = split_id(packet).map_err(|_| TranslateError::Internal)?;
+    Ok(Some(frame))
+}
+
+pub fn next_raw<'a>(rest: &mut &'a [u8]) -> Result<Option<&'a [u8]>, TranslateError> {
     if rest.is_empty() {
         return Ok(None);
     }
@@ -150,8 +160,7 @@ pub fn next_record<'a>(rest: &mut &'a [u8]) -> Result<Option<Frame<'a>>, Transla
         .split_at_checked(length)
         .ok_or(TranslateError::Internal)?;
     *rest = tail;
-    let frame = split_id(packet).map_err(|_| TranslateError::Internal)?;
-    Ok(Some(frame))
+    Ok(Some(packet))
 }
 
 pub fn split_id(packet: &[u8]) -> Result<Frame<'_>, TranslateError> {

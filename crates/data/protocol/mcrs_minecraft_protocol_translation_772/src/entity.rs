@@ -15,11 +15,11 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as t
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_field::{ENTITY_DATA_772, ENTITY_DATA_773, EntityDataKind};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
+    Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
-    Walks, entity_type, map_entity_value, map_level_particles, map_particle_with, particle_options,
+    Walks, entity_type, map_entity_value, map_particle_with, particle_options,
 };
 
 use crate::profile;
@@ -62,10 +62,6 @@ enum Entry {
     Removed,
 }
 
-pub(crate) fn velocity(motion: LpVec3) -> [i16; 3] {
-    motion.legacy_velocity()
-}
-
 pub(crate) fn spawn(body: &[u8]) -> Result<Spawn, TranslateError> {
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
@@ -105,9 +101,7 @@ pub(crate) fn add_entity(
         let source = e.read::<VarInt>()?;
         let kind = u32::try_from(source.value().0).map_err(|_| MALFORMED)?;
         let mapped = down.entity_type.wire(kind)?;
-        if mapped != source.value().0 {
-            e.replace(&source, &VarInt(mapped))?;
-        }
+        e.replace_var_int(&source, mapped)?;
         e.bytes(head::POSITION_BYTES)?;
         let motion = e.read::<LpVec3>()?;
         e.remove(&motion)?;
@@ -118,7 +112,7 @@ pub(crate) fn add_entity(
             e.read::<VarInt>()?;
         }
         let end = e.here();
-        e.insert(&end, &velocity(*motion.value()))?;
+        e.insert(&end, &motion.value().legacy_velocity())?;
         if e.rest().is_empty() {
             Ok(())
         } else {
@@ -333,15 +327,6 @@ fn mapped_value(
             particle,
         },
     )
-}
-
-pub(crate) fn level_particles(
-    stacks: &mut Stacks<'_>,
-    edits: &mut Edits,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    map_level_particles(stacks, edits, target::LEVEL_PARTICLES, body, out, particle)
 }
 
 pub(crate) fn particle(

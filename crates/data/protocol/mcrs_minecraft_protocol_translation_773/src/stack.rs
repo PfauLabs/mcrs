@@ -57,20 +57,6 @@ pub(crate) static RULES: StackRules = StackRules {
     text: |e, field| saved::HOVERS.text(e, field),
 };
 
-pub(crate) fn container_click(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    mcrs_minecraft_protocol_translation_rules::container_click(
-        &c.hop.up,
-        &mut c.session.edits,
-        newer_serverbound::CONTAINER_CLICK,
-        frame.body,
-        &mut c.out,
-    )
-    .map(|()| Handled::Done)
-}
-
 pub(crate) fn creative_slot_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,

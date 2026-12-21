@@ -1,4 +1,4 @@
-use alloc::string::ToString;
+use alloc::string::{String, ToString};
 
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_resource::rl;
@@ -68,12 +68,14 @@ pub(crate) fn before(
     c: &mut Ctx<'_, State>,
     packet: &ClientboundRegistryData<'_>,
 ) -> Result<(), TranslateError> {
-    let registry = packet.registry.to_string();
-    if registry == WORLD_CLOCK {
+    if packet.registry == WORLD_CLOCK {
         c.session.writer_facts.edit().clock = session_clock(&packet.entries);
     }
-    if KEYED_REGISTRIES.contains(&registry.as_str()) {
-        record_keys(c.session, &registry, &packet.entries);
+    if KEYED_REGISTRIES
+        .iter()
+        .any(|keyed| packet.registry == *keyed)
+    {
+        record_keys(c.session, packet.registry.to_string(), &packet.entries);
     }
     Ok(())
 }
@@ -96,11 +98,11 @@ fn session_clock(entries: &[Entry<'_>]) -> i32 {
         .unwrap_or_default()
 }
 
-fn record_keys(session: &mut SessionState, registry: &str, entries: &[Entry<'_>]) {
+fn record_keys(session: &mut SessionState, registry: String, entries: &[Entry<'_>]) {
     let registry_keys = &mut session.reader_facts.edit().registry_keys;
     registry_keys.retain(|keys| keys.registry != registry);
     registry_keys.push(RegistryKeys {
-        registry: registry.to_string(),
+        registry,
         keys: entries.iter().map(|entry| entry.id.to_string()).collect(),
     });
 }

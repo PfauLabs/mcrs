@@ -1,10 +1,8 @@
 use mcrs_minecraft_protocol::EndpointProfile;
-use mcrs_minecraft_protocol_translation_core::{Schema, SessionState, Settings};
+use mcrs_minecraft_protocol_translation_core::{HopContext, Schema, SessionState, Settings};
 
 use crate::chain::HopRules;
 use crate::session::Session;
-#[cfg(feature = "oldest-777")]
-use mcrs_minecraft_protocol::frame::Translated;
 #[cfg(feature = "oldest-771")]
 use mcrs_minecraft_protocol_translation_771 as hop771;
 #[cfg(feature = "oldest-772")]
@@ -20,9 +18,9 @@ use mcrs_minecraft_protocol_translation_776 as hop776;
 #[cfg(feature = "oldest-777")]
 use mcrs_minecraft_protocol_translation_777 as hop777;
 #[cfg(feature = "oldest-777")]
-use mcrs_minecraft_protocol_translation_core::{Frame, HopContext, Phase, Records, TranslateError};
-#[cfg(feature = "oldest-777")]
 use mcrs_minecraft_protocol_translation_rules as rules;
+#[cfg(feature = "oldest-777")]
+use mcrs_minecraft_protocol_translation_rules::Ctx;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -63,156 +61,165 @@ const COMPILED: &[Hop] = &[
 #[cfg(feature = "oldest-777")]
 const RULES_777: HopRules = HopRules {
     profile: || EndpointProfile::of(hop777::HOP.protocol),
-    down: down_777,
-    up: |hop, session, phase, frame, out| {
-        rules::up(&hop777::HOP, &mut session.v777(hop, out), phase, frame)
+    down: |hop, shared, states, phase, frame, out| {
+        rules::down(
+            &hop777::HOP,
+            &mut Ctx::new(hop, shared, &mut states.v777, out),
+            phase,
+            frame,
+        )
+    },
+    up: |hop, shared, states, phase, frame, out| {
+        rules::up(
+            &hop777::HOP,
+            &mut Ctx::new(hop, shared, &mut states.v777, out),
+            phase,
+            frame,
+        )
     },
     session_scope: |phase, id| hop777::HOP.is_session(phase, id),
     level_end: None,
 };
 
-#[cfg(feature = "oldest-777")]
-fn down_777(
-    hop: &HopContext,
-    session: &mut Session,
-    phase: Phase,
-    frame: Frame<'_>,
-    out: Records<'_>,
-) -> Result<Translated, TranslateError> {
-    rules::down(&hop777::HOP, &mut session.v777(hop, out), phase, frame)
-}
-
 #[cfg(feature = "oldest-776")]
 const RULES_776: HopRules = HopRules {
     profile: || EndpointProfile::of(hop776::HOP.protocol),
-    down: down_776,
-    up: |hop, session, phase, frame, out| {
-        rules::up(&hop776::HOP, &mut session.v776(hop, out), phase, frame)
+    down: |hop, shared, states, phase, frame, out| {
+        rules::down(
+            &hop776::HOP,
+            &mut Ctx::new(hop, shared, &mut states.v776, out),
+            phase,
+            frame,
+        )
+    },
+    up: |hop, shared, states, phase, frame, out| {
+        rules::up(
+            &hop776::HOP,
+            &mut Ctx::new(hop, shared, &mut states.v776, out),
+            phase,
+            frame,
+        )
     },
     session_scope: |phase, id| hop776::HOP.is_session(phase, id),
     level_end: None,
 };
 
-#[cfg(feature = "oldest-776")]
-fn down_776(
-    hop: &HopContext,
-    session: &mut Session,
-    phase: Phase,
-    frame: Frame<'_>,
-    out: Records<'_>,
-) -> Result<Translated, TranslateError> {
-    rules::down(&hop776::HOP, &mut session.v776(hop, out), phase, frame)
-}
-
 #[cfg(feature = "oldest-775")]
 const RULES_775: HopRules = HopRules {
     profile: || EndpointProfile::of(hop775::HOP.protocol),
-    down: down_775,
-    up: |hop, session, phase, frame, out| {
-        rules::up(&hop775::HOP, &mut session.v775(hop, out), phase, frame)
+    down: |hop, shared, _, phase, frame, out| {
+        rules::down(
+            &hop775::HOP,
+            &mut Ctx::new(hop, shared, &mut (), out),
+            phase,
+            frame,
+        )
+    },
+    up: |hop, shared, _, phase, frame, out| {
+        rules::up(
+            &hop775::HOP,
+            &mut Ctx::new(hop, shared, &mut (), out),
+            phase,
+            frame,
+        )
     },
     session_scope: |phase, id| hop775::HOP.is_session(phase, id),
     level_end: None,
 };
 
-#[cfg(feature = "oldest-775")]
-fn down_775(
-    hop: &HopContext,
-    session: &mut Session,
-    phase: Phase,
-    frame: Frame<'_>,
-    out: Records<'_>,
-) -> Result<Translated, TranslateError> {
-    rules::down(&hop775::HOP, &mut session.v775(hop, out), phase, frame)
-}
-
 #[cfg(feature = "oldest-774")]
 const RULES_774: HopRules = HopRules {
     profile: || EndpointProfile::of(hop774::HOP.protocol),
-    down: down_774,
-    up: |hop, session, phase, frame, out| {
-        rules::up(&hop774::HOP, &mut session.v774(hop, out), phase, frame)
+    down: |hop, shared, states, phase, frame, out| {
+        rules::down(
+            &hop774::HOP,
+            &mut Ctx::new(hop, shared, &mut states.v774, out),
+            phase,
+            frame,
+        )
+    },
+    up: |hop, shared, states, phase, frame, out| {
+        rules::up(
+            &hop774::HOP,
+            &mut Ctx::new(hop, shared, &mut states.v774, out),
+            phase,
+            frame,
+        )
     },
     session_scope: |phase, id| hop774::HOP.is_session(phase, id),
     level_end: None,
 };
 
-#[cfg(feature = "oldest-774")]
-fn down_774(
-    hop: &HopContext,
-    session: &mut Session,
-    phase: Phase,
-    frame: Frame<'_>,
-    out: Records<'_>,
-) -> Result<Translated, TranslateError> {
-    rules::down(&hop774::HOP, &mut session.v774(hop, out), phase, frame)
-}
-
 #[cfg(feature = "oldest-773")]
 const RULES_773: HopRules = HopRules {
     profile: || EndpointProfile::of(hop773::HOP.protocol),
-    down: down_773,
-    up: |hop, session, phase, frame, out| {
-        rules::up(&hop773::HOP, &mut session.v773(hop, out), phase, frame)
+    down: |hop, shared, states, phase, frame, out| {
+        rules::down(
+            &hop773::HOP,
+            &mut Ctx::new(hop, shared, &mut states.v773, out),
+            phase,
+            frame,
+        )
+    },
+    up: |hop, shared, states, phase, frame, out| {
+        rules::up(
+            &hop773::HOP,
+            &mut Ctx::new(hop, shared, &mut states.v773, out),
+            phase,
+            frame,
+        )
     },
     session_scope: |phase, id| hop773::HOP.is_session(phase, id),
     level_end: None,
 };
 
-#[cfg(feature = "oldest-773")]
-fn down_773(
-    hop: &HopContext,
-    session: &mut Session,
-    phase: Phase,
-    frame: Frame<'_>,
-    out: Records<'_>,
-) -> Result<Translated, TranslateError> {
-    rules::down(&hop773::HOP, &mut session.v773(hop, out), phase, frame)
-}
-
 #[cfg(feature = "oldest-772")]
 const RULES_772: HopRules = HopRules {
     profile: || EndpointProfile::of(hop772::HOP.protocol),
-    down: down_772,
-    up: |hop, session, phase, frame, out| {
-        rules::up(&hop772::HOP, &mut session.v772(hop, out), phase, frame)
+    down: |hop, shared, states, phase, frame, out| {
+        rules::down(
+            &hop772::HOP,
+            &mut Ctx::new(hop, shared, &mut states.v772, out),
+            phase,
+            frame,
+        )
+    },
+    up: |hop, shared, states, phase, frame, out| {
+        rules::up(
+            &hop772::HOP,
+            &mut Ctx::new(hop, shared, &mut states.v772, out),
+            phase,
+            frame,
+        )
     },
     session_scope: |phase, id| hop772::HOP.is_session(phase, id),
-    level_end: Some(|hop, session, out| hop772::level_end(&mut session.v772(hop, out))),
+    level_end: Some(|hop, shared, states, out| {
+        hop772::level_end(&mut Ctx::new(hop, shared, &mut states.v772, out))
+    }),
 };
-
-#[cfg(feature = "oldest-772")]
-fn down_772(
-    hop: &HopContext,
-    session: &mut Session,
-    phase: Phase,
-    frame: Frame<'_>,
-    out: Records<'_>,
-) -> Result<Translated, TranslateError> {
-    rules::down(&hop772::HOP, &mut session.v772(hop, out), phase, frame)
-}
 
 #[cfg(feature = "oldest-771")]
 const RULES_771: HopRules = HopRules {
     profile: || EndpointProfile::of(hop771::HOP.protocol),
-    down: down_771,
-    up: |hop, session, phase, frame, out| {
-        rules::up(&hop771::HOP, &mut session.v771(hop, out), phase, frame)
+    down: |hop, shared, _, phase, frame, out| {
+        rules::down(
+            &hop771::HOP,
+            &mut Ctx::new(hop, shared, &mut (), out),
+            phase,
+            frame,
+        )
+    },
+    up: |hop, shared, _, phase, frame, out| {
+        rules::up(
+            &hop771::HOP,
+            &mut Ctx::new(hop, shared, &mut (), out),
+            phase,
+            frame,
+        )
     },
     session_scope: |phase, id| hop771::HOP.is_session(phase, id),
     level_end: None,
 };
-
-#[cfg(feature = "oldest-771")]
-fn down_771(
-    hop: &HopContext,
-    session: &mut Session,
-    phase: Phase,
-    frame: Frame<'_>,
-    out: Records<'_>,
-) -> Result<Translated, TranslateError> {
-    rules::down(&hop771::HOP, &mut session.v771(hop, out), phase, frame)
-}
 
 const ROUTE: &[HopRules] = &[
     #[cfg(feature = "oldest-777")]
@@ -262,7 +269,8 @@ impl Hop {
     #[must_use]
     pub fn session(self, settings: Settings) -> Option<Session> {
         let target = Schema::of(self.profile()?.protocol())?;
+        let hops = HopContext::route(Schema::native(), target)?;
         let state = SessionState::new(settings, Schema::native(), target)?;
-        (state.hops.len() == self.route().len()).then(|| Session::new(state))
+        (hops.len() == self.route().len()).then(|| Session::new(state, hops))
     }
 }

@@ -189,12 +189,7 @@ fn every_stack_carrying_packet_of_a_26_3_session_decodes_by_the_26_2_layout() {
         }
         let mut buf = Vec::new();
         let frame = Frame { id, body: packet };
-        let ctx = &mut Ctx {
-            hop: &hop,
-            session: &mut state,
-            state: &mut hop_state,
-            out: Records { buf: &mut buf },
-        };
+        let ctx = &mut Ctx::new(&hop, &mut state, &mut hop_state, Records { buf: &mut buf });
         let result = rules::down(&HOP, ctx, Phase::Game, frame);
         assert!(matches!(result, Ok(Translated::Written)), "{name}");
         assert_eq!(state.counters.dropped, 0, "{name}");

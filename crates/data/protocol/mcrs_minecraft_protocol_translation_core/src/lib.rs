@@ -16,7 +16,6 @@ mod translate_error;
 
 pub use data::registry_ids;
 pub use direction::Direction;
-pub use editor::Collapsed;
 pub use editor::Editor;
 pub use editor::Edits;
 pub use editor::Part;
@@ -30,7 +29,9 @@ pub use facts::WriterFacts;
 pub use frame::Frame;
 pub use key_names::{names_772, names_773, names_774};
 pub use plan::Plan;
+pub use plan::renumber;
 pub use records::Records;
+pub use records::next_raw;
 pub use records::next_record;
 pub use records::put_record;
 pub use records::split_id;

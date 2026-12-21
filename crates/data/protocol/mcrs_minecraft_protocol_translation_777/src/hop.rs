@@ -8,7 +8,8 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v777::play_serverbound as u
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, PhaseHook, decode_tags, dropped, no_claim, no_known_packs, tags,
+    HookRow, Hooks, Hop, NodeChecks, PhaseHook, award_stats_round_trip, command_tree, decode_tags,
+    dropped, no_claim, no_known_packs, section_blocks_update, tags,
 };
 
 use crate::configuration::HOVERS;
@@ -60,11 +61,9 @@ const DOWN: &[HookRow<State>] = &[
         Phase::Configuration,
         configuration_source::UPDATE_TAGS,
         |c, f| {
-            let packet = decode_tags(f.body)?;
             tags(
                 c,
-                configuration_target::UPDATE_TAGS,
-                packet,
+                decode_tags(f.body)?,
                 &[],
                 no_claim,
                 configuration::derive,
@@ -98,21 +97,25 @@ const DOWN: &[HookRow<State>] = &[
     }),
     HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk_packet),
     HookRow::play(source::CHUNKS_BIOMES, chunk::chunks_biomes_packet),
-    HookRow::play(source::SECTION_BLOCKS_UPDATE, chunk::section_blocks_update),
+    HookRow::play(source::SECTION_BLOCKS_UPDATE, section_blocks_update),
     HookRow::play(source::LEVEL_EVENT, chunk::level_event_packet),
     HookRow::play(source::UPDATE_TAGS, |c, f| {
-        let packet = decode_tags(f.body)?;
         tags(
             c,
-            target::UPDATE_TAGS,
-            packet,
+            decode_tags(f.body)?,
             &[],
             no_claim,
             configuration::derive,
         )
     }),
     HookRow::play(source::COMMANDS, |c, f| {
-        commands::down(c.hop, c.session, f.body, &mut c.out).map(|()| Handled::Done)
+        command_tree(
+            c,
+            f,
+            NodeChecks::Strict,
+            commands::parser,
+            commands::suggestions,
+        )
     }),
     HookRow::play(source::ENTITY_POSITION_SYNC, |c, f| {
         clientbound::position_sync(&mut c.session.edits, f.body, &mut c.out)
@@ -134,17 +137,15 @@ const DOWN: &[HookRow<State>] = &[
         )
     }),
     HookRow::play(source::EXPLODE, |c, f| {
-        clientbound::lossy(c, target::EXPLODE, f.body, clientbound::explosion)
+        clientbound::lossy(c, f, clientbound::explosion)
     }),
     HookRow::play(source::TRANSFER, |c, f| {
         configuration::transfer(c.session, target::TRANSFER, f.body, &mut c.out)
     }),
     HookRow::play(source::LEVEL_PARTICLES, |c, f| {
-        clientbound::lossy(c, target::LEVEL_PARTICLES, f.body, clientbound::particle)
+        clientbound::lossy(c, f, clientbound::particle)
     }),
-    HookRow::play(source::AWARD_STATS, |c, f| {
-        clientbound::award_stats(c.hop, c.session, f.body, &mut c.out)
-    }),
+    HookRow::play(source::AWARD_STATS, award_stats_round_trip),
     HookRow::play(source::DEBUG_BLOCK_VALUE, dropped),
     HookRow::play(source::DEBUG_CHUNK_VALUE, dropped),
     HookRow::play(source::DEBUG_ENTITY_VALUE, dropped),

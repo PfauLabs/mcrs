@@ -114,24 +114,6 @@ pub struct Editor<'a, 'e> {
     failure: Option<TranslateError>,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct Collapsed<'a, 'r> {
-    field: Part<'a, ()>,
-    output: &'r [u8],
-}
-
-impl<'a, 'r> Collapsed<'a, 'r> {
-    #[must_use]
-    pub fn field(&self) -> Part<'a, ()> {
-        self.field
-    }
-
-    #[must_use]
-    pub fn output(&self) -> &'r [u8] {
-        self.output
-    }
-}
-
 impl<'a, 'e> Editor<'a, 'e> {
     #[must_use]
     pub fn new(input: &'a [u8], edits: &'e mut Edits) -> Self {
@@ -261,13 +243,23 @@ impl<'a, 'e> Editor<'a, 'e> {
         Ok(())
     }
 
+    pub fn replace_var_int<T>(
+        &mut self,
+        field: &Part<'a, T>,
+        value: i32,
+    ) -> Result<(), TranslateError> {
+        let mut old = field.bytes;
+        if VarInt::decode(&mut old).is_ok_and(|old| old.0 == value) {
+            return Ok(());
+        }
+        self.replace(field, &VarInt(value))
+    }
+
     pub fn map_var_int(&mut self, remap: &Remap) -> Result<u32, TranslateError> {
         let id = self.read::<VarInt>()?;
         let source = u32::try_from(id.value.0).map_err(|_| MALFORMED)?;
         let target = remap.wire(source)?;
-        if target != id.value.0 {
-            self.replace(&id, &VarInt(target))?;
-        }
+        self.replace_var_int(&id, target)?;
         u32::try_from(target).map_err(|_| TranslateError::Internal)
     }
 
@@ -275,10 +267,7 @@ impl<'a, 'e> Editor<'a, 'e> {
         let source = self.read::<VarInt>()?;
         let state = u32::try_from(source.value.0).map_err(|_| MALFORMED)?;
         let mapped = if state == 0 { 0 } else { states.wire(state)? };
-        if mapped != source.value.0 {
-            self.replace(&source, &VarInt(mapped))?;
-        }
-        Ok(())
+        self.replace_var_int(&source, mapped)
     }
 
     pub fn holder_set(&mut self, remap: &Remap) -> Result<(), TranslateError> {
@@ -299,16 +288,8 @@ impl<'a, 'e> Editor<'a, 'e> {
     }
 
     pub fn recount<T>(&mut self, count: &Part<'a, T>, value: u32) -> Result<(), TranslateError> {
-        let mut old = count.bytes;
-        let unchanged = VarInt::decode(&mut old)
-            .ok()
-            .and_then(|old| u32::try_from(old.0).ok())
-            == Some(value);
-        if unchanged {
-            return Ok(());
-        }
         let value = i32::try_from(value).map_err(|_| TranslateError::Internal)?;
-        self.replace(count, &VarInt(value))
+        self.replace_var_int(count, value)
     }
 
     pub fn check_stack<T>(
@@ -359,10 +340,7 @@ impl<'a, 'e> Editor<'a, 'e> {
         Ok(value)
     }
 
-    pub fn collapse<T>(
-        &mut self,
-        field: &Part<'a, T>,
-    ) -> Result<Collapsed<'a, '_>, TranslateError> {
+    pub fn collapse<T>(&mut self, field: &Part<'a, T>) -> Result<Part<'a, ()>, TranslateError> {
         let end = self.owned(field)?;
         let start = field.start;
         let Edits {
@@ -387,14 +365,11 @@ impl<'a, 'e> Editor<'a, 'e> {
         }
         if run == list.len() {
             let scope = Scope::empty(run);
-            return Ok(Collapsed {
-                field: Part {
-                    value: (),
-                    bytes: field.bytes,
-                    start,
-                    scope,
-                },
-                output: field.bytes,
+            return Ok(Part {
+                value: (),
+                bytes: field.bytes,
+                start,
+                scope,
             });
         }
         let from = bytes.len();
@@ -403,22 +378,14 @@ impl<'a, 'e> Editor<'a, 'e> {
         apply(input, start, inner, run, |piece| write_piece(bytes, piece))?;
         list.truncate(run);
         self.push(start, end, from, Scope::empty(run));
-        let output = self
-            .edits
-            .bytes
-            .get(from..)
-            .ok_or(TranslateError::Internal)?;
-        Ok(Collapsed {
-            field: Part {
-                value: (),
-                bytes: field.bytes,
-                start,
-                scope: Scope {
-                    from: run,
-                    to: run.saturating_add(1),
-                },
+        Ok(Part {
+            value: (),
+            bytes: field.bytes,
+            start,
+            scope: Scope {
+                from: run,
+                to: run.saturating_add(1),
             },
-            output,
         })
     }
 

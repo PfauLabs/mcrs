@@ -18,12 +18,10 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_core::Domain;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::Frame;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Part;
-use mcrs_minecraft_protocol_translation_core::Registry;
 use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::check_source;
@@ -175,11 +173,8 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     }
 
     fn registry(&mut self, name: &str) -> Result<Remap, ShapeError> {
-        let items = self.core.remaps().item;
-        let remap = Registry::named(name).and_then(|registry| {
-            Remap::new(items.from(), items.to(), Domain::Registry(registry)).ok()
-        });
-        remap.ok_or_else(|| self.core.fail(TranslateError::Internal))
+        let remap = self.core.remaps().registry(name);
+        remap.map_err(|error| self.core.fail(error))
     }
 
     fn special(&self, component: ComponentType) -> Option<Special> {

@@ -127,12 +127,12 @@ pub fn translate_registry<S>(
 pub fn registry_data<S>(
     c: &mut Ctx<'_, S>,
     frame: Frame<'_>,
-    target: i32,
     before: impl FnOnce(&mut Ctx<'_, S>, &ClientboundRegistryData<'_>) -> Result<(), TranslateError>,
     entry: impl FnMut(&mut Ctx<'_, S>, RegistryEntry<'_>) -> Result<(), TranslateError>,
 ) -> Result<Handled, TranslateError> {
     let mut packet = decode_registry_data(frame.body)?;
     if translate_registry(c, &mut packet, before, entry)? == Outcome::Translated {
+        let target = c.target()?;
         insert_packet(c, target, &packet)?;
     }
     Ok(Handled::Done)
@@ -155,7 +155,6 @@ fn tag_remap(hop: &HopContext, name: &str) -> Result<TagRemap, TranslateError> {
 
 pub fn tags<'b, S>(
     c: &mut Ctx<'_, S>,
-    target: i32,
     packet: ClientboundUpdateTags<'b>,
     added: &[AddedTag],
     mut claim: impl FnMut(
@@ -200,44 +199,7 @@ pub fn tags<'b, S>(
         after(c, &name, &mut group.tags)?;
         registries.push(group);
     }
+    let target = c.target()?;
     insert_packet(c, target, &ClientboundUpdateTags { registries })?;
     Ok(Handled::Done)
-}
-
-pub fn hold(held: &mut Vec<u8>, packet: &[u8]) -> Result<(), TranslateError> {
-    let length = u32::try_from(packet.len()).map_err(|_| TranslateError::Internal)?;
-    held.extend_from_slice(&length.to_be_bytes());
-    held.extend_from_slice(packet);
-    Ok(())
-}
-
-pub struct HeldPackets<'a> {
-    rest: &'a [u8],
-}
-
-pub fn held_packets(held: &[u8]) -> HeldPackets<'_> {
-    HeldPackets { rest: held }
-}
-
-impl<'a> Iterator for HeldPackets<'a> {
-    type Item = Result<&'a [u8], TranslateError>;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        if self.rest.is_empty() {
-            return None;
-        }
-        let rest = core::mem::take(&mut self.rest);
-        let packet = rest
-            .split_first_chunk::<4>()
-            .and_then(|(length, tail)| {
-                let length = usize::try_from(u32::from_be_bytes(*length)).ok()?;
-                let (packet, tail) = tail.split_at_checked(length)?;
-                Some((packet, tail))
-            })
-            .ok_or(TranslateError::Internal);
-        Some(packet.map(|(packet, tail)| {
-            self.rest = tail;
-            packet
-        }))
-    }
 }

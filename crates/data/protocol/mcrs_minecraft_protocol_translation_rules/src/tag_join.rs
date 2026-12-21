@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_core::{Domain, Schema};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 
 #[derive(Clone, Copy, Debug)]
-pub struct TagJoin {
+pub(crate) struct TagJoin {
     down: Remap,
     up: Remap,
     len: usize,

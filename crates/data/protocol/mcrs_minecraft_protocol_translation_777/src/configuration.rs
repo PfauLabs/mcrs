@@ -21,14 +21,14 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_777, DataComponentType,
 };
 use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_777;
-use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState};
+use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState, next_raw};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
+use mcrs_minecraft_protocol_translation_rules::decode_registry_data;
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, HoverItem, Hovers, KeySubstitute, ObjectContent, Outcome, RegistryEntry,
     apply_block_rules, child_mut, direct_sound,
 };
-use mcrs_minecraft_protocol_translation_rules::{decode_registry_data, held_packets, hold};
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
 
 pub(crate) static HOVERS: Hovers = Hovers {
@@ -203,7 +203,10 @@ pub(crate) fn registry_data(c: &mut Ctx<'_, State>, body: &[u8]) -> Result<(), T
         c.out.raw(&bytes)?;
         return release(&mut c.state.held, Some(pair.variant), &mut c.out);
     }
-    hold(&mut c.state.held, &bytes)
+    Records {
+        buf: &mut c.state.held,
+    }
+    .raw(&bytes)
 }
 
 fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), TranslateError> {
@@ -226,12 +229,12 @@ fn release(
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let held = core::mem::take(pending);
-    for packet in held_packets(&held) {
-        let packet = packet?;
+    let mut rest = held.as_slice();
+    while let Some(packet) = next_raw(&mut rest)? {
         if only.is_none_or(|name| held_registry(packet) == Some(name)) {
             out.raw(packet)?;
         } else {
-            hold(pending, packet)?;
+            Records { buf: pending }.raw(packet)?;
         }
     }
     Ok(())

@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_translation_core::{
     Edits, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState, TranslateError,
-    drop_unmapped,
+    drop_unmapped, renumber,
 };
 
 use crate::chunk::{block_entity_nbt, block_entity_types};
@@ -24,6 +24,7 @@ pub struct Ctx<'c, S> {
     pub session: &'c mut SessionState,
     pub state: &'c mut S,
     pub out: Records<'c>,
+    target: Result<i32, TranslateError>,
 }
 
 pub struct DownWalk<'a, 'c> {
@@ -34,6 +35,26 @@ pub struct DownWalk<'a, 'c> {
 }
 
 impl<'c, S> Ctx<'c, S> {
+    #[must_use]
+    pub fn new(
+        hop: &'c HopContext,
+        session: &'c mut SessionState,
+        state: &'c mut S,
+        out: Records<'c>,
+    ) -> Self {
+        Self {
+            hop,
+            session,
+            state,
+            out,
+            target: Err(TranslateError::Internal),
+        }
+    }
+
+    pub fn target(&self) -> Result<i32, TranslateError> {
+        self.target
+    }
+
     pub fn down_walk(&mut self) -> DownWalk<'_, 'c> {
         let session = &mut *self.session;
         DownWalk {
@@ -172,19 +193,24 @@ impl<S> Hooks<S> {
         &self,
         ctx: &mut Ctx<'_, S>,
         phase: Phase,
+        plan: Option<Plan>,
         frame: Frame<'_>,
     ) -> Result<Handled, TranslateError> {
-        if let Some(row) = self.phases.iter().find(|row| row.phase == phase)
-            && (row.hook)(ctx, frame)? == Handled::Done
-        {
-            return Ok(Handled::Done);
+        if let Some(row) = self.phases.iter().find(|row| row.phase == phase) {
+            ctx.target = renumber(plan, frame.id);
+            if (row.hook)(ctx, frame)? == Handled::Done {
+                return Ok(Handled::Done);
+            }
         }
         match self
             .packets
             .iter()
             .find(|row| row.phase == phase && row.id == frame.id)
         {
-            Some(row) => (row.hook)(ctx, frame),
+            Some(row) => {
+                ctx.target = renumber(plan, frame.id);
+                (row.hook)(ctx, frame)
+            }
             None => Ok(Handled::Pass),
         }
     }
@@ -224,13 +250,13 @@ pub fn down<S>(
     frame: Frame<'_>,
 ) -> Result<Translated, TranslateError> {
     let start = ctx.out.buf.len();
-    if hop.down.run(ctx, phase, frame)? == Handled::Done
+    let plan = ctx.hop.plans.down(phase);
+    if hop.down.run(ctx, phase, plan, frame)? == Handled::Done
         || items(hop, ctx, phase, frame)? == Handled::Done
         || leaves(hop, ctx, phase, frame)? == Handled::Done
     {
         return Ok(Translated::Written);
     }
-    let plan = ctx.hop.plans.down(phase);
     finish(ctx, plan, start, frame)
 }
 
@@ -241,10 +267,10 @@ pub fn up<S>(
     frame: Frame<'_>,
 ) -> Result<Translated, TranslateError> {
     let start = ctx.out.buf.len();
-    if hop.up.run(ctx, phase, frame)? == Handled::Done {
+    let plan = ctx.hop.plans.up(phase);
+    if hop.up.run(ctx, phase, plan, frame)? == Handled::Done {
         return Ok(Translated::Written);
     }
-    let plan = ctx.hop.plans.up(phase);
     finish(ctx, plan, start, frame)
 }
 
@@ -302,25 +328,20 @@ fn leaves<S>(
         return Ok(Handled::Pass);
     };
     let plan = ctx.hop.plans.down(phase);
-    let Ok(target) = plan.map_or(Ok(frame.id), |plan| plan.renumber(frame.id)) else {
+    let Ok(target) = renumber(plan, frame.id) else {
         return Ok(Handled::Pass);
     };
     let DownWalk {
         stacks, edits, out, ..
     } = ctx.down_walk();
-    let start = out.buf.len();
-    let mut degraded = None;
-    out.edit(edits, target, frame.body, |e| {
-        let count = walk(layouts, &packet.layout, hop.hovers, hop.stacks, stacks, e)?;
-        if e.changed() {
-            degraded = Some(count);
-        }
+    let mut degraded = 0;
+    let changed = out.edit_changed(edits, target, frame.body, |e| {
+        degraded = walk(layouts, &packet.layout, hop.hovers, hop.stacks, stacks, e)?;
         Ok(())
     })?;
-    let Some(degraded) = degraded else {
-        out.buf.truncate(start);
+    if !changed {
         return Ok(Handled::Pass);
-    };
+    }
     ctx.session.count_degraded(degraded);
     Ok(Handled::Done)
 }
@@ -334,7 +355,7 @@ fn finish<S>(
     if ctx.out.buf.len() == start {
         return Ok(drop_unmapped(ctx.session, plan, frame.id));
     }
-    let target = plan.map_or(Ok(frame.id), |plan| plan.renumber(frame.id))?;
+    let target = renumber(plan, frame.id)?;
     ctx.out.copy(target, frame.body)?;
     Ok(Translated::Written)
 }

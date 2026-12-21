@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol_serverbound::action_id::{
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, Frame, HopContext, MALFORMED, Records, Remaps, SessionState, TranslateError,
+    Editor, Edits, Frame, MALFORMED, Records, Remaps, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_protocol_translation_rules::Handled;
@@ -77,13 +77,6 @@ pub(crate) fn sign_update_packet(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     sign_update(&mut c.session.edits, frame.body, &mut c.out).map(|()| Handled::Done)
-}
-
-pub(crate) fn container_click_packet(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    container_click(c.hop, c.session, frame.body, &mut c.out).map(|()| Handled::Done)
 }
 
 pub(crate) fn creative_slot_packet(
@@ -228,19 +221,16 @@ fn native_item(remaps: &Remaps, item: u32) -> Result<i32, TranslateError> {
     i32::try_from(remaps.item.map(item)?).map_err(|_| TranslateError::Internal)
 }
 
-fn container_click(
-    hop: &HopContext,
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    let remaps = &hop.up;
+pub(crate) fn container_click(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let remaps = &c.hop.up;
+    let session = &mut *c.session;
     let resynced = &mut session.counters.resynced;
-    out.edit(
-        &mut session.edits,
-        serverbound_v777::play_serverbound::CONTAINER_CLICK,
-        body,
-        |e| {
+    c.out
+        .edit(&mut session.edits, target, frame.body, |e| {
             e.read::<VarInt>()?;
             e.read::<VarInt>()?;
             e.bytes(CLICK_SLOT_LEN)?;
@@ -259,8 +249,8 @@ fn container_click(
             } else {
                 Err(MALFORMED)
             }
-        },
-    )
+        })
+        .map(|()| Handled::Done)
 }
 
 fn claim(

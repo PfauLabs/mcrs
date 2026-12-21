@@ -2,9 +2,10 @@ use mcrs_minecraft_item_stack_wire::MAX_HASHED_ENTRIES;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 
-use mcrs_minecraft_protocol_translation_core::Editor;
+use mcrs_minecraft_protocol_translation_core::{Editor, Frame};
+
+use crate::{Ctx, Handled};
 use mcrs_minecraft_protocol_translation_core::Remaps;
-use mcrs_minecraft_protocol_translation_core::{Edits, Records};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, Malformed, TranslateError};
 
 const ABSENT: u8 = 0;
@@ -69,38 +70,34 @@ fn map_component(
     let id = e.read::<VarInt>()?;
     let source = u32::try_from(id.value().0).map_err(|_| MALFORMED)?;
     let target = component(source)?;
-    if target != id.value().0 {
-        e.replace(&id, &VarInt(target))?;
-    }
+    e.replace_var_int(&id, target)?;
     Ok(())
 }
 
-pub fn container_click(
-    remaps: &Remaps,
-    edits: &mut Edits,
-    target: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
+pub fn container_click<S>(c: &mut Ctx<'_, S>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let remaps = &c.hop.up;
     let component = |id| remaps.data_component_type.wire(id);
-    out.edit(edits, target, body, |e| {
-        e.read::<VarInt>()?;
-        e.read::<VarInt>()?;
-        e.bytes(CLICK_SLOT_LEN)?;
-        e.read::<VarInt>()?;
-        let changed = e.read::<VarInt>()?.value().0;
-        if changed < 0 {
-            return Err(MALFORMED);
-        }
-        for _ in 0..changed {
-            e.bytes(SLOT_LEN)?;
+    c.out
+        .edit(&mut c.session.edits, target, frame.body, |e| {
+            e.read::<VarInt>()?;
+            e.read::<VarInt>()?;
+            e.bytes(CLICK_SLOT_LEN)?;
+            e.read::<VarInt>()?;
+            let changed = e.read::<VarInt>()?.value().0;
+            if changed < 0 {
+                return Err(MALFORMED);
+            }
+            for _ in 0..changed {
+                e.bytes(SLOT_LEN)?;
+                map_claim_with(e, remaps, component)?;
+            }
             map_claim_with(e, remaps, component)?;
-        }
-        map_claim_with(e, remaps, component)?;
-        if e.rest().is_empty() {
-            Ok(())
-        } else {
-            Err(MALFORMED)
-        }
-    })
+            if e.rest().is_empty() {
+                Ok(())
+            } else {
+                Err(MALFORMED)
+            }
+        })
+        .map(|()| Handled::Done)
 }

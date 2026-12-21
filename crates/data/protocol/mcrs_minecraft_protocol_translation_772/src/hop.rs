@@ -1,6 +1,4 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_7;
-use mcrs_minecraft_protocol_clientbound::packet_ids::v772::configuration_clientbound as configuration_target;
-use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v772::{
@@ -8,12 +6,13 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v772::{
 };
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, decode_tags, no_after, no_before, no_claim, registry_data, tags,
+    HookRow, Hooks, Hop, award_stats_round_trip, commands, container_click, decode_tags, explode,
+    level_particles, no_after, no_before, no_claim, registry_data, section_blocks_update, tags,
 };
 
 use crate::saved::HOVERS;
 use crate::state::State;
-use crate::{chunk, clientbound, configuration, npc, serverbound, stack};
+use crate::{chunk, clientbound, configuration, entity, npc, serverbound, stack};
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_7,
@@ -48,30 +47,12 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::new(
         Phase::Configuration,
         configuration_source::REGISTRY_DATA,
-        |c, f| {
-            registry_data(
-                c,
-                f,
-                configuration_target::REGISTRY_DATA,
-                no_before,
-                configuration::entry,
-            )
-        },
+        |c, f| registry_data(c, f, no_before, configuration::entry),
     ),
     HookRow::new(
         Phase::Configuration,
         configuration_source::UPDATE_TAGS,
-        |c, f| {
-            let packet = decode_tags(f.body)?;
-            tags(
-                c,
-                configuration_target::UPDATE_TAGS,
-                packet,
-                &[],
-                no_claim,
-                no_after,
-            )
-        },
+        |c, f| tags(c, decode_tags(f.body)?, &[], no_claim, no_after),
     ),
     HookRow::new(
         Phase::Configuration,
@@ -79,18 +60,21 @@ const DOWN: &[HookRow<State>] = &[
         configuration::conduct,
     ),
     HookRow::play(source::UPDATE_TAGS, |c, f| {
-        let packet = decode_tags(f.body)?;
-        tags(c, target::UPDATE_TAGS, packet, &[], no_claim, no_after)
+        tags(c, decode_tags(f.body)?, &[], no_claim, no_after)
     }),
     HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk_packet),
     HookRow::play(source::BLOCK_ENTITY_DATA, chunk::block_entity),
-    HookRow::play(source::SECTION_BLOCKS_UPDATE, chunk::section_blocks_update),
+    HookRow::play(source::SECTION_BLOCKS_UPDATE, section_blocks_update),
     HookRow::play(source::LEVEL_EVENT, chunk::level_event_packet),
-    HookRow::play(source::EXPLODE, clientbound::explode),
-    HookRow::play(source::AWARD_STATS, clientbound::award_stats),
-    HookRow::play(source::COMMANDS, clientbound::commands),
+    HookRow::play(source::EXPLODE, |c, f| {
+        explode(c, f, clientbound::explosion)
+    }),
+    HookRow::play(source::AWARD_STATS, award_stats_round_trip),
+    HookRow::play(source::COMMANDS, commands),
     HookRow::play(source::SET_PLAYER_TEAM, clientbound::player_team),
-    HookRow::play(source::LEVEL_PARTICLES, clientbound::level_particles_packet),
+    HookRow::play(source::LEVEL_PARTICLES, |c, f| {
+        level_particles(c, f, entity::particle)
+    }),
     HookRow::play(source::PLAYER_POSITION, clientbound::player_position_packet),
     HookRow::play(source::PLAYER_ROTATION, clientbound::player_rotation_packet),
     HookRow::play(
@@ -118,6 +102,6 @@ const UP: &[HookRow<State>] = &[
         serverbound::click,
     ),
     HookRow::play(older::DEBUG_SAMPLE_SUBSCRIPTION, serverbound::debug_sample),
-    HookRow::play(older::CONTAINER_CLICK, serverbound::click_container),
+    HookRow::play(older::CONTAINER_CLICK, container_click),
     HookRow::play(older::SET_CREATIVE_MODE_SLOT, stack::creative_slot_packet),
 ];

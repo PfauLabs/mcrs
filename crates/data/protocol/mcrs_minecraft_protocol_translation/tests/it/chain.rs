@@ -3,16 +3,17 @@ use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
-use mcrs_minecraft_protocol_translation::{Hop, HopRules, Session, down};
+use mcrs_minecraft_protocol_translation::{Hop, HopRules, HopStates, down};
 use mcrs_minecraft_protocol_translation_core::{
-    Frame, HopContext, Phase, Records, Schema, Settings, TranslateError,
+    Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
 
 use crate::pipeline::{PLAYER, Pipeline, ZOMBIE, packet, var_int};
 
 fn split(
     _: &HopContext,
-    _: &mut Session,
+    _: &mut SessionState,
+    _: &mut HopStates,
     phase: Phase,
     frame: Frame<'_>,
     mut out: Records<'_>,
@@ -41,12 +42,13 @@ fn no_profile() -> Option<&'static EndpointProfile> {
 
 fn emulate(
     _: &HopContext,
-    session: &mut Session,
+    shared: &mut SessionState,
+    _: &mut HopStates,
     _: Phase,
     _: Frame<'_>,
     _: Records<'_>,
 ) -> Result<Translated, TranslateError> {
-    session.shared.count_emulation();
+    shared.count_emulation();
     Ok(Translated::Unchanged)
 }
 
@@ -141,7 +143,7 @@ fn a_packet_without_an_id_in_the_oldest_schema_is_a_counted_drop() {
 fn each_hop_of_a_chain_reads_every_frame_that_the_hop_before_it_wrote() {
     let single = Hop::V777.session(Settings::default()).unwrap();
     let mut chained = single.clone();
-    chained.shared.hops.insert(
+    chained.hops.insert(
         0,
         HopContext::new(Schema::native(), Schema::native()).unwrap(),
     );
