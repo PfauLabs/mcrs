@@ -36,7 +36,8 @@ pub(crate) fn parser(
     let Some(written) = resource_argument(session.registry_hold(hop.older, name), kind) else {
         let registry = e.read::<&[u8]>()?;
         e.remove(&registry)?;
-        return e.replace(&field, &argument_id(RESOURCE_LOCATION)?);
+        let mapped = hop.down.command_argument_type.wire(RESOURCE_LOCATION)?;
+        return e.replace_var_int(&field, mapped);
     };
     let mapped = hop.down.command_argument_type.wire(written.id())?;
     e.replace_var_int(&field, mapped)?;

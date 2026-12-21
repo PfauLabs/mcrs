@@ -131,10 +131,10 @@ pub fn section_blocks_update<S>(
     let target = c.target()?;
     let states = &c.hop.down.block_state;
     c.out
-        .edit(&mut c.session.edits, target, frame.body, |e| {
+        .edit_changed(&mut c.session.edits, target, frame.body, |e| {
             map_section_updates(e, states)
         })
-        .map(|()| Handled::Done)
+        .map(Handled::edited)
 }
 
 pub fn level_event<S>(
@@ -174,15 +174,15 @@ pub fn level_particles<S>(
         .from
         .level_particles_head
         .ok_or(TranslateError::Internal)?;
-    out.edit(edits, target, frame.body, |e| {
+    out.edit_changed(edits, target, frame.body, |e| {
         e.bytes(head)?;
         particle(&mut stacks, e)?;
         if !e.rest().is_empty() {
             return Err(MALFORMED);
         }
         Ok(())
-    })?;
-    Ok(Handled::Done)
+    })
+    .map(Handled::edited)
 }
 
 pub fn explode<S>(
@@ -197,8 +197,8 @@ pub fn explode<S>(
         out,
         ..
     } = c.down_walk();
-    out.edit(edits, target, frame.body, |e| explosion(&mut stacks, e))?;
-    Ok(Handled::Done)
+    out.edit_changed(edits, target, frame.body, |e| explosion(&mut stacks, e))
+        .map(Handled::edited)
 }
 
 pub fn creative_slot_packet<S>(
@@ -271,13 +271,14 @@ pub fn block_entity_data_counted<S>(
 const MAX_KNOWN_PACKS: usize = 64;
 
 pub fn no_known_packs<S>(c: &mut Ctx<'_, S>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
     let (session, out) = (&mut *c.session, &mut c.out);
     let mut input = frame.body;
     let answer = ServerboundSelectKnownPacks::decode(&mut input).map_err(|_| MALFORMED)?;
     if !input.is_empty() || answer.known_packs.len() > MAX_KNOWN_PACKS {
         return Err(MALFORMED);
     }
-    out.edit(&mut session.edits, frame.id, &[], |e| {
+    out.edit(&mut session.edits, target, &[], |e| {
         let here = e.here();
         e.insert(&here, &VarInt(0))
     })?;

@@ -125,7 +125,7 @@ impl Hovers {
         let Some(mapped) = self.map_nbt(text.bytes(), Self::walk)? else {
             return Ok(0);
         };
-        e.replace(text, &mapped.tag)?;
+        e.replace_changed(text, &mapped.tag)?;
         Ok(mapped.dropped)
     }
 
@@ -173,7 +173,7 @@ impl Hovers {
         let Some(mapped) = mapped else {
             return Ok(0);
         };
-        e.replace(&dialog, &mapped.tag)?;
+        e.replace_changed(&dialog, &mapped.tag)?;
         Ok(mapped.dropped)
     }
 

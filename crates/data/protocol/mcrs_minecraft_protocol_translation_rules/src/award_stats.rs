@@ -92,7 +92,8 @@ pub fn award_stats_merged<S>(
     c: &mut Ctx<'_, S>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    award_stats_merged_with(c, frame, Some)
+    let custom = c.hop.down.custom_stat.ok_or(TranslateError::Internal)?;
+    award_stats_merged_with(c, frame, |value| custom.get(value))
 }
 
 pub fn award_stats_merged_with<S>(
@@ -108,6 +109,7 @@ pub fn award_stats_merged_with<S>(
     let mut input = frame.body;
     let entries = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     scratch.clear();
+    let mut removed = 0u64;
     for _ in 0..entries {
         let (
             stat_type,
@@ -127,7 +129,10 @@ pub fn award_stats_merged_with<S>(
             StatType::Killed | StatType::KilledBy => down.entity_type.get(value),
             StatType::Custom => custom(value),
         };
-        let Some(id) = mapped else { continue };
+        let Some(id) = mapped else {
+            removed = removed.saturating_add(1);
+            continue;
+        };
         let (records, _) = scratch.as_chunks_mut::<STAT_BYTES>();
         match records.iter_mut().find(|record| {
             let stat = Stat::from_bytes(record);
@@ -152,6 +157,7 @@ pub fn award_stats_merged_with<S>(
         records.iter().map(Stat::from_bytes),
         out,
     )?;
+    session.count_degraded(removed);
     Ok(Handled::Done)
 }
 

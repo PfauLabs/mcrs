@@ -157,15 +157,15 @@ impl<'a> Defaults<'a> {
         let mut sets = 0u32;
         let mut removals = 0u32;
         for (component, value) in self.rows(holders) {
-            if let Some(value) = value {
-                let value = i32::try_from(value).map_err(|_| TranslateError::Internal)?;
-                editor.insert(&counts.removals, &VarInt(i32::from(component)))?;
-                editor.insert(&counts.removals, &VarInt(value))?;
-                sets = sets.checked_add(1).ok_or(TranslateError::Internal)?;
-            } else {
-                editor.insert(end, &VarInt(i32::from(component)))?;
-                removals = removals.checked_add(1).ok_or(TranslateError::Internal)?;
-            }
+            let Some(value) = value else { continue };
+            let value = i32::try_from(value).map_err(|_| TranslateError::Internal)?;
+            editor.insert(&counts.removals, &VarInt(i32::from(component)))?;
+            editor.insert(&counts.removals, &VarInt(value))?;
+            sets = sets.checked_add(1).ok_or(TranslateError::Internal)?;
+        }
+        for (component, _) in self.rows(holders).filter(|(_, value)| value.is_none()) {
+            editor.insert(end, &VarInt(i32::from(component)))?;
+            removals = removals.checked_add(1).ok_or(TranslateError::Internal)?;
         }
         let recounted = counts.kept.is_some() || counts.removed.is_some();
         if sets == 0 && removals == 0 && !recounted {
@@ -694,7 +694,9 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let mut compound = without_nbt_budget(|| NbtCompound::decode(&mut &*span))
             .map_err(|_| self.fail(malformed()))?;
         rewrite(&mut compound);
-        self.replace(at, input, &compound).map(drop)
+        let field = self.field(at, input)?;
+        let replaced = self.editor.replace_changed(&field, &compound);
+        replaced.map_err(|error| self.fail(error))
     }
 
     pub fn saved_tag(&mut self, nbt: Token<'a>) -> Result<NbtTag, ShapeError> {

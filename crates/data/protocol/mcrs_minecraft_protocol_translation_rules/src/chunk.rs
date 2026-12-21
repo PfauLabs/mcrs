@@ -399,7 +399,7 @@ pub fn map_chunk_sections<'a>(
     scratch.clear();
     map_sections(data.value(), scratch, states, counts)?;
     let len = i32::try_from(scratch.len()).map_err(|_| MALFORMED)?;
-    e.replace(&data, &(VarInt(len), RawBytes(scratch)))?;
+    e.replace_changed(&data, &(VarInt(len), RawBytes(scratch)))?;
     Ok(*data.value())
 }
 

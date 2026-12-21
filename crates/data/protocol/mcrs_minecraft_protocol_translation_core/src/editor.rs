@@ -613,7 +613,7 @@ pub fn entry<'a>(
         .between(token.at, token.rest)
         .map_err(|error| editor.stash(error))?;
     let replaced = if table == NameTable::SoundEvent && form == IdForm::Holder {
-        sound_holder(&remap, source).and_then(|holder| editor.replace(&field, &holder))
+        sound_holder(&remap, source).and_then(|holder| editor.replace_changed(&field, &holder))
     } else {
         let target = remap.map(source).map_err(|error| editor.stash(error))?;
         if target == source {

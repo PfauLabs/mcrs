@@ -41,6 +41,9 @@ impl Drop for Transform {
         let Self::Translated(hop, session, Some(role)) = self else {
             return;
         };
+        if session.shared.counters == Counters::default() {
+            return;
+        }
         let Counters {
             translated,
             dropped,

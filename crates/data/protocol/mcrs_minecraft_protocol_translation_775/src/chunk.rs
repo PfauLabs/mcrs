@@ -80,8 +80,13 @@ pub(crate) fn section_blocks_update(
     c: &mut Ctx<'_, ()>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    mcrs_minecraft_protocol_translation_rules::section_blocks_update(c, frame)?;
+    let start = c.out.buf.len();
+    let handled = mcrs_minecraft_protocol_translation_rules::section_blocks_update(c, frame)?;
+    if handled == Handled::Pass {
+        c.out.copy(c.target()?, frame.body)?;
+    }
     let (edits, out) = (&mut c.session.edits, &mut c.out);
+    let mut beds = false;
     let mut input = frame.body;
     let bed = block_entity::bed_type(c.hop)?;
     let section = SectionPos::decode(&mut input).map_err(|_| MALFORMED)?;
@@ -94,6 +99,11 @@ pub(crate) fn section_blocks_update(
             continue;
         }
         block_entity::bed_data(bed, edits, out, section.block_at(update.local))?;
+        beds = true;
+    }
+    if handled == Handled::Pass && !beds {
+        out.buf.truncate(start);
+        return Ok(Handled::Pass);
     }
     Ok(Handled::Done)
 }

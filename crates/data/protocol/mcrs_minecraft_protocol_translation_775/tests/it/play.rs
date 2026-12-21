@@ -906,17 +906,9 @@ fn configuration_rows() -> [LayoutRow; 3] {
 
 #[test]
 fn a_hover_maps_its_item_and_entity_keys_by_field() {
-    let system = |text: &NbtTag| {
-        (
-            clientbound_v776::play_clientbound::SYSTEM_CHAT,
-            chat(text),
-            vec![(clientbound_v775::play_clientbound::SYSTEM_CHAT, chat(text))],
-        )
-    };
     let bucket = |id: &str, components: &[&str]| chat(&item(id, components));
     let rarity = ["minecraft:rarity"];
     let content = ["minecraft:sulfur_cube_content", "minecraft:rarity"];
-    let kept = system(&item("minecraft:stone", &rarity));
     let mut cases = vec![
         (
             "an item key without a 26.1 entry takes its substitute",
@@ -949,10 +941,10 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
             lost(0, 0),
         ),
         (
-            "a known item key stays",
+            "a known item key passes the frame",
             clientbound_v776::play_clientbound::SYSTEM_CHAT,
-            kept.1,
-            kept.2,
+            bucket("minecraft:stone", &rarity),
+            Vec::new(),
             lost(0, 0),
         ),
         (
