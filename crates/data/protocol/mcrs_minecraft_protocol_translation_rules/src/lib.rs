@@ -82,6 +82,7 @@ pub use dispatch::creative_slot_packet;
 pub use dispatch::down;
 pub use dispatch::dropped;
 pub use dispatch::explode;
+pub use dispatch::hidden_window;
 pub use dispatch::level_event;
 pub use dispatch::level_particles;
 pub use dispatch::no_known_packs;

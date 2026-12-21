@@ -17,7 +17,7 @@ use crate::chunk::{
     LevelEvents, block_entity_counted, block_entity_nbt, block_entity_types, map_section_updates,
 };
 use crate::command_tree::{NodeChecks, command_nodes, parser, suggestion_name};
-use crate::item_packets::{creative_slot, item_packet, item_route};
+use crate::item_packets::{HiddenWindows, WindowEnd, creative_slot, item_packet, item_route};
 use crate::stack::{StackRules, Stacks};
 use crate::text::Hovers;
 use crate::walk::walk;
@@ -84,6 +84,19 @@ impl Handled {
     pub fn edited(changed: bool) -> Self {
         if changed { Self::Done } else { Self::Pass }
     }
+}
+
+pub fn hidden_window(
+    windows: &mut HiddenWindows,
+    session: &mut SessionState,
+    body: &[u8],
+    end: WindowEnd,
+) -> Result<Handled, TranslateError> {
+    if !windows.swallows(body, end)? {
+        return Ok(Handled::Pass);
+    }
+    session.count_drop();
+    Ok(Handled::Done)
 }
 
 pub fn commands<S>(c: &mut Ctx<'_, S>, frame: Frame<'_>) -> Result<Handled, TranslateError> {

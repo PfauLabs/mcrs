@@ -11,11 +11,9 @@ use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Plans;
 use mcrs_minecraft_protocol_translation_core::Records;
-use mcrs_minecraft_protocol_translation_core::SessionState;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 
-use crate::dispatch::Handled;
 use crate::stack::AdvancementPosition;
 use crate::stack::StackRules;
 use crate::stack::Stacks;
@@ -367,20 +365,14 @@ impl HiddenWindows {
         self.windows.retain(|hidden| *hidden != window);
     }
 
-    pub fn filter(
-        &mut self,
-        session: &mut SessionState,
-        body: &[u8],
-        end: WindowEnd,
-    ) -> Result<Handled, TranslateError> {
+    pub(crate) fn swallows(&mut self, body: &[u8], end: WindowEnd) -> Result<bool, TranslateError> {
         let window = VarInt::decode(&mut &*body).map_err(|_| MALFORMED)?.0;
         if !self.windows.contains(&window) {
-            return Ok(Handled::Pass);
+            return Ok(false);
         }
         if end == WindowEnd::Closes {
             self.show(window);
         }
-        session.count_drop();
-        Ok(Handled::Done)
+        Ok(true)
     }
 }

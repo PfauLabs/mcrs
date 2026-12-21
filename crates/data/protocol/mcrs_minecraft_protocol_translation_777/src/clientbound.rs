@@ -17,8 +17,8 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, DataEntry, DataPacket, OptionsLoss, Walks, WindowEnd, add_entity, entity_ref, login_head,
-    map_entity_data, map_entity_value, map_particle, map_sound,
+    Ctx, DataEntry, DataPacket, OptionsLoss, Walks, WindowEnd, add_entity, entity_ref,
+    hidden_window, login_head, map_entity_data, map_entity_value, map_particle, map_sound,
 };
 
 use crate::configuration::HOVERS;
@@ -288,7 +288,7 @@ pub(crate) fn container(
     } else {
         WindowEnd::Stays
     };
-    c.state.jukebox_windows.filter(c.session, frame.body, end)
+    hidden_window(&mut c.state.jukebox_windows, c.session, frame.body, end)
 }
 
 pub(crate) fn entity_data(

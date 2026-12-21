@@ -11,7 +11,8 @@ use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, Remaps,
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, DataEnd, DataEntry, DataPacket, EntityRef, Handled, OptionsLoss, Walks, WindowEnd,
-    add_entity, entity_ref, entity_type, map_entity_data, map_entity_value, map_particle,
+    add_entity, entity_ref, entity_type, hidden_window, map_entity_data, map_entity_value,
+    map_particle,
 };
 
 use crate::saved::HOVERS;
@@ -312,7 +313,5 @@ pub(crate) fn container(
     } else {
         WindowEnd::Stays
     };
-    c.state
-        .hidden_mount_screen
-        .filter(c.session, frame.body, end)
+    hidden_window(&mut c.state.hidden_mount_screen, c.session, frame.body, end)
 }
