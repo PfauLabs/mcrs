@@ -9,31 +9,7 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_protocol_translation_rules::{argument_id, argument_properties};
 
-const CONFIGURED_FEATURE: &str = "minecraft:worldgen/configured_feature";
-
-const RENAMED: [(&str, &str); 6] = [
-    ("minecraft:worldgen/feature", CONFIGURED_FEATURE),
-    (
-        "minecraft:worldgen/carver",
-        "minecraft:worldgen/configured_carver",
-    ),
-    (
-        "minecraft:worldgen/carver_type",
-        "minecraft:worldgen/carver",
-    ),
-    (
-        "minecraft:worldgen/feature_type",
-        "minecraft:worldgen/feature",
-    ),
-    (
-        "minecraft:worldgen/material_condition_type",
-        "minecraft:worldgen/material_condition",
-    ),
-    (
-        "minecraft:worldgen/material_rule_type",
-        "minecraft:worldgen/material_rule",
-    ),
-];
+use crate::configuration::{CONFIGURED_FEATURE, renamed_registry};
 
 const WITHOUT_COUNTERPART: [&str; 2] = [
     "minecraft:worldgen/material_condition",
@@ -80,10 +56,7 @@ fn properties<'a>(
                 e.remove(&registry)?;
                 return e.replace(field, &argument_id(RESOURCE_LOCATION)?);
             }
-            let renamed = RENAMED
-                .iter()
-                .find_map(|(from, to)| (*from == name).then_some(*to))
-                .unwrap_or(name);
+            let renamed = renamed_registry(name).unwrap_or(name);
             let hold = session.registry_hold(hop.older, renamed);
             let key_form = match (hold, id) {
                 (RegistryHold::Absent, _) | (RegistryHold::InVersion, RESOURCE_SELECTOR) => {

@@ -201,6 +201,103 @@ pub mod v776 {
             "minecraft:blank",
         ];
     }
+    pub mod worldgen_carver {
+        pub const KEYS: [&str; 3] = [
+            "minecraft:cave",
+            "minecraft:nether_cave",
+            "minecraft:canyon",
+        ];
+    }
+    pub mod worldgen_feature {
+        pub const KEYS: [&str; 63] = [
+            "minecraft:no_op",
+            "minecraft:tree",
+            "minecraft:fallen_tree",
+            "minecraft:block_pile",
+            "minecraft:spring_feature",
+            "minecraft:chorus_plant",
+            "minecraft:replace_single_block",
+            "minecraft:void_start_platform",
+            "minecraft:desert_well",
+            "minecraft:fossil",
+            "minecraft:huge_red_mushroom",
+            "minecraft:huge_brown_mushroom",
+            "minecraft:spike",
+            "minecraft:glowstone_blob",
+            "minecraft:freeze_top_layer",
+            "minecraft:vines",
+            "minecraft:block_column",
+            "minecraft:vegetation_patch",
+            "minecraft:waterlogged_vegetation_patch",
+            "minecraft:root_system",
+            "minecraft:multiface_growth",
+            "minecraft:underwater_magma",
+            "minecraft:monster_room",
+            "minecraft:blue_ice",
+            "minecraft:iceberg",
+            "minecraft:block_blob",
+            "minecraft:disk",
+            "minecraft:lake",
+            "minecraft:ore",
+            "minecraft:end_platform",
+            "minecraft:end_spike",
+            "minecraft:end_island",
+            "minecraft:end_gateway",
+            "minecraft:seagrass",
+            "minecraft:kelp",
+            "minecraft:coral_tree",
+            "minecraft:coral_mushroom",
+            "minecraft:coral_claw",
+            "minecraft:sea_pickle",
+            "minecraft:simple_block",
+            "minecraft:bamboo",
+            "minecraft:huge_fungus",
+            "minecraft:nether_forest_vegetation",
+            "minecraft:weeping_vines",
+            "minecraft:twisting_vines",
+            "minecraft:basalt_columns",
+            "minecraft:delta_feature",
+            "minecraft:netherrack_replace_blobs",
+            "minecraft:fill_layer",
+            "minecraft:bonus_chest",
+            "minecraft:basalt_pillar",
+            "minecraft:scattered_ore",
+            "minecraft:random_selector",
+            "minecraft:weighted_random_selector",
+            "minecraft:simple_random_selector",
+            "minecraft:random_boolean_selector",
+            "minecraft:sequence",
+            "minecraft:template",
+            "minecraft:geode",
+            "minecraft:speleothem_cluster",
+            "minecraft:large_dripstone",
+            "minecraft:speleothem",
+            "minecraft:sculk_patch",
+        ];
+    }
+    pub mod worldgen_material_condition {
+        pub const KEYS: [&str; 11] = [
+            "minecraft:biome",
+            "minecraft:noise_threshold",
+            "minecraft:vertical_gradient",
+            "minecraft:y_above",
+            "minecraft:water",
+            "minecraft:temperature",
+            "minecraft:steep",
+            "minecraft:not",
+            "minecraft:hole",
+            "minecraft:above_preliminary_surface",
+            "minecraft:stone_depth",
+        ];
+    }
+    pub mod worldgen_material_rule {
+        pub const KEYS: [&str; 4] = [
+            "minecraft:bandlands",
+            "minecraft:block",
+            "minecraft:sequence",
+            "minecraft:condition",
+        ];
+    }
     pub static NEW_ENTITY_BLOCKS: [u32; 1] = [999];
 }
 pub mod v777 {
@@ -267,6 +364,95 @@ pub mod v777 {
         pub const FEATURE: u32 = 59;
         pub const SWING_ANIMATION: u32 = 60;
         pub const UUID: u32 = 61;
+    }
+    pub mod worldgen_carver_type {
+        pub const KEYS: [&str; 2] = ["minecraft:cave", "minecraft:canyon"];
+    }
+    pub mod worldgen_feature_type {
+        pub const KEYS: [&str; 58] = [
+            "minecraft:bamboo",
+            "minecraft:block_blob",
+            "minecraft:block_column",
+            "minecraft:block_pile",
+            "minecraft:blue_ice",
+            "minecraft:bonus_chest",
+            "minecraft:chorus_plant",
+            "minecraft:coral_claw",
+            "minecraft:coral_tree",
+            "minecraft:delta_feature",
+            "minecraft:disk",
+            "minecraft:end_gateway",
+            "minecraft:end_island",
+            "minecraft:end_platform",
+            "minecraft:end_podium",
+            "minecraft:end_spike",
+            "minecraft:fallen_tree",
+            "minecraft:fill_layer",
+            "minecraft:fossil",
+            "minecraft:freeze_top_layer",
+            "minecraft:geode",
+            "minecraft:huge_brown_mushroom",
+            "minecraft:huge_fungus",
+            "minecraft:huge_red_mushroom",
+            "minecraft:iceberg",
+            "minecraft:lake",
+            "minecraft:large_dripstone",
+            "minecraft:monster_room",
+            "minecraft:multiface_growth",
+            "minecraft:netherrack_replace_blobs",
+            "minecraft:no_op",
+            "minecraft:ore",
+            "minecraft:overlay",
+            "minecraft:projected_random_patchy_square",
+            "minecraft:random_boolean_selector",
+            "minecraft:random_neighbor_spread",
+            "minecraft:random_selector",
+            "minecraft:replace_single_block",
+            "minecraft:root_system",
+            "minecraft:scattered_ore",
+            "minecraft:sculk_patch",
+            "minecraft:sequence",
+            "minecraft:simple_block",
+            "minecraft:simple_random_selector",
+            "minecraft:single_block_pillar",
+            "minecraft:speleothem",
+            "minecraft:speleothem_cluster",
+            "minecraft:spike",
+            "minecraft:spring_feature",
+            "minecraft:stepped_column_cluster",
+            "minecraft:template",
+            "minecraft:tree",
+            "minecraft:underwater_magma",
+            "minecraft:vegetation_patch",
+            "minecraft:vines",
+            "minecraft:void_start_platform",
+            "minecraft:waterlogged_vegetation_patch",
+            "minecraft:weighted_random_selector",
+        ];
+    }
+    pub mod worldgen_material_condition_type {
+        pub const KEYS: [&str; 11] = [
+            "minecraft:biome",
+            "minecraft:noise_threshold",
+            "minecraft:vertical_gradient",
+            "minecraft:y_above",
+            "minecraft:water",
+            "minecraft:temperature",
+            "minecraft:steep",
+            "minecraft:not",
+            "minecraft:hole",
+            "minecraft:above_preliminary_surface",
+            "minecraft:stone_depth",
+        ];
+    }
+    pub mod worldgen_material_rule_type {
+        pub const KEYS: [&str; 5] = [
+            "minecraft:block",
+            "minecraft:bandlands",
+            "minecraft:sequence",
+            "minecraft:condition",
+            "minecraft:ore_vein",
+        ];
     }
     pub static NEW_ENTITY_BLOCKS: [u32; 0] = [];
 }

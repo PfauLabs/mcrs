@@ -87,7 +87,7 @@ const fn id_registry(registry: &'static str, emit: Emit, protocols: &'static [i3
     }
 }
 
-const ID_REGISTRIES: [IdRegistry; 3] = [
+const ID_REGISTRIES: [IdRegistry; 11] = [
     id_registry(
         "minecraft:command_argument_type",
         Emit::Constants,
@@ -99,6 +99,18 @@ const ID_REGISTRIES: [IdRegistry; 3] = [
         Emit::Keys,
         &[772, 773, 774, 776],
     ),
+    id_registry("minecraft:worldgen/carver", Emit::Keys, &[776]),
+    id_registry("minecraft:worldgen/carver_type", Emit::Keys, &[777]),
+    id_registry("minecraft:worldgen/feature", Emit::Keys, &[776]),
+    id_registry("minecraft:worldgen/feature_type", Emit::Keys, &[777]),
+    id_registry("minecraft:worldgen/material_condition", Emit::Keys, &[776]),
+    id_registry(
+        "minecraft:worldgen/material_condition_type",
+        Emit::Keys,
+        &[777],
+    ),
+    id_registry("minecraft:worldgen/material_rule", Emit::Keys, &[776]),
+    id_registry("minecraft:worldgen/material_rule_type", Emit::Keys, &[777]),
 ];
 
 fn module_name(registry: &str) -> String {

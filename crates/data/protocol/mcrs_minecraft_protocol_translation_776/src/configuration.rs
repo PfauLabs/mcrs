@@ -4,7 +4,7 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol::configuration::{RegistryTags, TagGroup};
-use mcrs_minecraft_resource::{ResourceLocation, rl};
+use mcrs_minecraft_resource::ResourceLocation;
 
 use mcrs_minecraft_protocol_translation_core::SessionState;
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
@@ -13,20 +13,23 @@ use mcrs_minecraft_protocol_translation_rules::{Ctx, RegistryEntry};
 use crate::body;
 use crate::state::State;
 use mcrs_minecraft_protocol_layout::registry_ids::v776 as older;
-use mcrs_minecraft_worldgen_carver::carver_type_keys::{CARVER_TYPE_776, CARVER_TYPE_777};
-use mcrs_minecraft_worldgen_feature::feature_type_keys::{FEATURE_TYPE_776, FEATURE_TYPE_777};
-use mcrs_minecraft_worldgen_surface::material_condition_type_keys::{
-    MATERIAL_CONDITION_TYPE_776, MATERIAL_CONDITION_TYPE_777,
-};
-use mcrs_minecraft_worldgen_surface::material_rule_type_keys::{
-    MATERIAL_RULE_TYPE_776, MATERIAL_RULE_TYPE_777,
-};
+use mcrs_minecraft_protocol_layout::registry_ids::v777 as newer;
 
 const DECORATED_POT_PATTERN: &str = "minecraft:decorated_pot_pattern";
 
+pub(crate) const CONFIGURED_FEATURE: &str = "minecraft:worldgen/configured_feature";
+
+const CONFIGURED: [(&str, &str); 2] = [
+    ("minecraft:worldgen/feature", CONFIGURED_FEATURE),
+    (
+        "minecraft:worldgen/carver",
+        "minecraft:worldgen/configured_carver",
+    ),
+];
+
 struct Renamed {
     source: &'static str,
-    target: ResourceLocation<'static>,
+    target: &'static str,
     source_keys: &'static [&'static str],
     target_keys: &'static [&'static str],
 }
@@ -34,29 +37,41 @@ struct Renamed {
 static RENAMED_REGISTRIES: [Renamed; 4] = [
     Renamed {
         source: "minecraft:worldgen/carver_type",
-        target: rl!("minecraft:worldgen/carver"),
-        source_keys: CARVER_TYPE_777.names(),
-        target_keys: CARVER_TYPE_776.names(),
+        target: "minecraft:worldgen/carver",
+        source_keys: &newer::worldgen_carver_type::KEYS,
+        target_keys: &older::worldgen_carver::KEYS,
     },
     Renamed {
         source: "minecraft:worldgen/feature_type",
-        target: rl!("minecraft:worldgen/feature"),
-        source_keys: FEATURE_TYPE_777.names(),
-        target_keys: FEATURE_TYPE_776.names(),
+        target: "minecraft:worldgen/feature",
+        source_keys: &newer::worldgen_feature_type::KEYS,
+        target_keys: &older::worldgen_feature::KEYS,
     },
     Renamed {
         source: "minecraft:worldgen/material_condition_type",
-        target: rl!("minecraft:worldgen/material_condition"),
-        source_keys: MATERIAL_CONDITION_TYPE_777.names(),
-        target_keys: MATERIAL_CONDITION_TYPE_776.names(),
+        target: "minecraft:worldgen/material_condition",
+        source_keys: &newer::worldgen_material_condition_type::KEYS,
+        target_keys: &older::worldgen_material_condition::KEYS,
     },
     Renamed {
         source: "minecraft:worldgen/material_rule_type",
-        target: rl!("minecraft:worldgen/material_rule"),
-        source_keys: MATERIAL_RULE_TYPE_777.names(),
-        target_keys: MATERIAL_RULE_TYPE_776.names(),
+        target: "minecraft:worldgen/material_rule",
+        source_keys: &newer::worldgen_material_rule_type::KEYS,
+        target_keys: &older::worldgen_material_rule::KEYS,
     },
 ];
+
+pub(crate) fn renamed_registry(name: &str) -> Option<&'static str> {
+    CONFIGURED
+        .iter()
+        .copied()
+        .chain(
+            RENAMED_REGISTRIES
+                .iter()
+                .map(|row| (row.source, row.target)),
+        )
+        .find_map(|(source, target)| (source == name).then_some(target))
+}
 
 fn record_pot_patterns(patterns: &mut Vec<Option<u16>>, entries: &[Entry<'_>]) {
     patterns.clear();
@@ -121,7 +136,7 @@ pub(crate) fn claim<'b>(
         });
     }
     Ok(Some(RegistryTags {
-        registry: renamed.target,
+        registry: ResourceLocation::read(renamed.target).map_err(|_| TranslateError::Internal)?,
         tags,
     }))
 }
