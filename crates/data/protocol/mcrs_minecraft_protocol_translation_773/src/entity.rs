@@ -4,15 +4,16 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::{
 use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as source;
+use mcrs_minecraft_protocol_field::EntityDataKind;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::entity_data_index::{
     BABY, BEE_ANGER_END_774, WOLF_ANGER_END_774,
 };
-use mcrs_minecraft_protocol_field::{ENTITY_DATA_773, ENTITY_DATA_774, EntityDataKind};
-use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
+use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, Remaps, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
-    Walks, add_entity, entity_type, map_entity_value, map_particle,
+    Ctx, DataEnd, DataEntry, DataPacket, EntityRef, Handled, Walks, add_entity, entity_ref,
+    entity_type, map_entity_data, map_entity_value, map_particle,
 };
 
 use crate::saved::HOVERS;
@@ -84,7 +85,13 @@ pub(crate) fn set_time(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let (session, state, out, body) = (&mut *c.session, &mut *c.state, &mut c.out, frame.body);
+    let (down, session, state, out, body) = (
+        &c.hop.down,
+        &mut *c.session,
+        &mut *c.state,
+        &mut c.out,
+        frame.body,
+    );
     let mut input = body;
     state.game_time = i64::decode(&mut input).map_err(|_| MALFORMED)?;
     let game_time = state.game_time;
@@ -98,7 +105,9 @@ pub(crate) fn set_time(
         }
         written = out.edit(&mut session.edits, target::SET_ENTITY_DATA, &[], |e| {
             let here = e.here();
-            let int = ENTITY_DATA_773
+            let int = down
+                .to
+                .entity_data
                 .id(EntityDataKind::VarInt)
                 .ok_or(TranslateError::Internal)?;
             e.insert(
@@ -116,12 +125,6 @@ pub(crate) fn set_time(
     Ok(Handled::Done)
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Entry {
-    Kept,
-    Removed,
-}
-
 fn kept_index(kind: Option<EntityType>, index: u8) -> bool {
     match kind {
         Some(kind) if SQUID_SUBSTITUTES.contains(&kind) => index <= BABY,
@@ -137,10 +140,10 @@ fn anger_index(kind: Option<EntityType>, index: u8) -> bool {
     })
 }
 
-fn written_serializer(serializer: i32) -> Option<i32> {
-    match ENTITY_DATA_774.kind(serializer)? {
-        EntityDataKind::HumanoidArm => ENTITY_DATA_773.id(EntityDataKind::Byte),
-        kind => ENTITY_DATA_773.id(kind),
+fn written_serializer(down: &Remaps, serializer: i32) -> Option<i32> {
+    match down.from.entity_data.kind(serializer)? {
+        EntityDataKind::HumanoidArm => down.to.entity_data.id(EntityDataKind::Byte),
+        kind => down.to.entity_data.id(kind),
     }
 }
 
@@ -163,94 +166,66 @@ pub(crate) fn entity_data(
         &mut c.out,
         frame.body,
     );
-    let mut input = body;
-    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let kind = entity_type(session, entity)?;
+    let EntityRef { entity, kind } = entity_ref(session, body)?;
     let game_time = state.game_time;
-    let mut degraded = 0u64;
-    let mut untyped_high = false;
     let mut angers = [None::<Anger>; 2];
-    let mut stacks = Stacks::new(
-        &hop.down,
-        &session.writer_facts.get().holder_ids,
-        &mut degraded,
-    );
-    let start = out.buf.len();
-    let mut seen = 0usize;
-    let mut kept = 0usize;
-    let mut lost = 0u64;
-    out.edit(&mut session.edits, target::SET_ENTITY_DATA, body, |e| {
-        e.read::<VarInt>()?;
-        loop {
-            let entry = e.span(|e| {
-                let index = *e.read::<u8>()?.value();
-                if index == METADATA_END {
-                    return Ok(None);
-                }
-                if kind.is_none() && index >= BABY {
-                    untyped_high = true;
-                    return Ok(None);
-                }
-                seen = seen.saturating_add(1);
-                let serializer_field = e.read::<VarInt>()?;
-                let source = serializer_field.value().0;
-                let source_kind = ENTITY_DATA_774.kind(source).ok_or(MALFORMED)?;
-                let written = written_serializer(source);
-                if let Some(written) = written
-                    && written != source
-                {
-                    e.replace(&serializer_field, &VarInt(written))?;
-                }
-                if anger_index(kind, index) && source_kind == EntityDataKind::VarLong {
-                    let int = ENTITY_DATA_773
-                        .id(EntityDataKind::VarInt)
-                        .ok_or(TranslateError::Internal)?;
-                    e.replace(&serializer_field, &VarInt(int))?;
-                    let end = e.read::<VarLong>()?;
-                    let left = remaining(end.value().0, game_time);
-                    e.replace(&end, &VarInt(left))?;
-                    record(
-                        &mut angers,
-                        Anger {
-                            entity,
-                            index,
-                            end: if left > 0 { end.value().0 } else { 0 },
-                        },
-                    );
-                    return Ok(Some(Entry::Kept));
-                }
-                if source_kind == EntityDataKind::HumanoidArm {
-                    let arm = e.read::<VarInt>()?;
-                    let arm_id = u8::try_from(arm.value().0).map_err(|_| MALFORMED)?;
-                    e.replace(&arm, &arm_id)?;
-                    return Ok(Some(Entry::Kept));
-                }
-                let value_lost = mapped_value(&mut stacks, e, source)?;
-                lost = lost.saturating_add(value_lost);
-                if !kept_index(kind, index) {
-                    return Ok(Some(Entry::Removed));
-                }
-                if written.is_none() {
-                    lost = lost.saturating_add(1);
-                    return Ok(Some(Entry::Removed));
-                }
-                Ok(Some(Entry::Kept))
-            })?;
-            match *entry.value() {
-                None => return Ok(()),
-                Some(Entry::Removed) => e.remove(&entry)?,
-                Some(Entry::Kept) => kept = kept.saturating_add(1),
-            }
+    let packet = DataPacket {
+        target: target::SET_ENTITY_DATA,
+        body,
+        untyped_from: kind.is_none().then_some(BABY),
+    };
+    let end = map_entity_data(hop, session, out, packet, |stacks, e, field| {
+        let index = *field.value();
+        let serializer_field = e.read::<VarInt>()?;
+        let source = serializer_field.value().0;
+        let down = stacks.remaps();
+        let source_kind = down.from.entity_data.kind(source).ok_or(MALFORMED)?;
+        let written = written_serializer(down, source);
+        if let Some(written) = written
+            && written != source
+        {
+            e.replace(&serializer_field, &VarInt(written))?;
         }
+        if anger_index(kind, index) && source_kind == EntityDataKind::VarLong {
+            let int = down
+                .to
+                .entity_data
+                .id(EntityDataKind::VarInt)
+                .ok_or(TranslateError::Internal)?;
+            e.replace(&serializer_field, &VarInt(int))?;
+            let end = e.read::<VarLong>()?;
+            let left = remaining(end.value().0, game_time);
+            e.replace(&end, &VarInt(left))?;
+            record(
+                &mut angers,
+                Anger {
+                    entity,
+                    index,
+                    end: if left > 0 { end.value().0 } else { 0 },
+                },
+            );
+            return Ok(DataEntry::Kept);
+        }
+        if source_kind == EntityDataKind::HumanoidArm {
+            let arm = e.read::<VarInt>()?;
+            let arm_id = u8::try_from(arm.value().0).map_err(|_| MALFORMED)?;
+            e.replace(&arm, &arm_id)?;
+            return Ok(DataEntry::Kept);
+        }
+        let lost = mapped_value(stacks, e, source)?;
+        stacks.count(lost);
+        if !kept_index(kind, index) {
+            return Ok(DataEntry::Removed);
+        }
+        if written.is_none() {
+            stacks.count(1);
+            return Ok(DataEntry::Removed);
+        }
+        Ok(DataEntry::Kept)
     })?;
-    stacks.count(lost);
-    if untyped_high || (seen > 0 && kept == 0) {
-        out.buf.truncate(start);
-        session.count_drop();
-        return Ok(Handled::Done);
+    if end == DataEnd::Written {
+        update_angers(state, angers);
     }
-    session.count_degraded(degraded);
-    update_angers(state, angers);
     Ok(Handled::Done)
 }
 

@@ -2,6 +2,7 @@ use core::fmt;
 
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_stack_wire::scan_wire;
@@ -259,6 +260,7 @@ pub struct Layouts {
     pub base: Option<&'static Layouts>,
     pub stacks: ShapeTable<'static>,
     pub entity_data: EntityDataTable,
+    pub items: Option<&'static KeyOrder<Item>>,
     pub data_component_types: Option<&'static KeyOrder<DataComponentType>>,
     pub data_component_predicate_types: Option<&'static KeyOrder<DataComponentPredicateType>>,
     pub default_patches: Option<&'static DefaultPatches>,

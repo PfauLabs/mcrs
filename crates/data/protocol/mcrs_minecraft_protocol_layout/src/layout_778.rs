@@ -826,6 +826,7 @@ pub(crate) static LAYOUTS_778: Layouts = Layouts {
     base: None,
     stacks: SHAPES,
     entity_data: ENTITY_DATA_778,
+    items: None,
     data_component_types: None,
     data_component_predicate_types: None,
     default_patches: None,

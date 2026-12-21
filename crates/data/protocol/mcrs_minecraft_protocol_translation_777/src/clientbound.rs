@@ -1,7 +1,6 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::ByteAngle;
-use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use crate::stack;
@@ -18,8 +17,8 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, Walks, add_entity, entity_type, map_entity_value, map_particle_with, map_sound,
-    particle_options,
+    Ctx, DataEntry, DataPacket, Walks, add_entity, entity_ref, map_entity_data, map_entity_value,
+    map_particle_with, map_sound, particle_options,
 };
 
 use crate::configuration::HOVERS;
@@ -353,59 +352,33 @@ pub(crate) fn entity_data(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
-    let mut input = body;
-    let entity = VarInt::decode(&mut input)?.0;
-    let kind = entity_type(session, entity)?;
+    let kind = entity_ref(session, body)?.kind;
     let zombie = kind.is_some_and(|kind| ZOMBIE_FAMILY.contains(&kind));
-    let start = out.buf.len();
-    let mut dropped = false;
-    let mut degraded = 0u64;
-    let mut stacks = Stacks::new(&hop.down, &[], &mut degraded);
-    out.edit(&mut session.edits, target::SET_ENTITY_DATA, body, |e| {
-        e.read::<VarInt>()?;
-        let mut untyped_index = false;
-        let mut kept = 0usize;
-        let mut seen = 0usize;
-        loop {
-            let index = *e.rest().first().ok_or(MALFORMED)?;
-            if index == METADATA_END {
-                e.bytes(1)?;
-                break;
+    let packet = DataPacket {
+        target: target::SET_ENTITY_DATA,
+        body,
+        untyped_from: kind.is_none().then_some(ZOMBIE_FROSTBITE_CONVERSION_777),
+    };
+    map_entity_data(hop, session, out, packet, |stacks, e, field| {
+        let index = *field.value();
+        if zombie && index == ZOMBIE_FROSTBITE_CONVERSION_777 {
+            let mut probe = e.rest();
+            VarInt::decode(&mut probe)?;
+            if probe.first().is_some_and(|value| *value != 0) {
+                stacks.count(1);
             }
-            seen = seen.saturating_add(1);
-            untyped_index |= kind.is_none() && index >= ZOMBIE_FROSTBITE_CONVERSION_777;
-            if zombie && index == ZOMBIE_FROSTBITE_CONVERSION_777 {
-                let mut probe = e.rest().get(1..).unwrap_or_default();
-                VarInt::decode(&mut probe)?;
-                if probe.first().is_some_and(|value| *value != 0) {
-                    stacks.count(1);
-                }
-                let mut discarded = 0u64;
-                let mut removed = Stacks::new(stacks.remaps(), &[], &mut discarded);
-                let entry = e.span(|e| {
-                    e.bytes(1)?;
-                    data_value(&mut removed, e).map(drop)
-                })?;
-                e.remove(&entry)?;
-                continue;
-            }
-            kept = kept.saturating_add(1);
-            let read = e.bytes(1)?;
-            if zombie && index > ZOMBIE_FROSTBITE_CONVERSION_777 {
-                e.replace(&read, &(index - 1))?;
-            }
-            let lost = data_value(&mut stacks, e)?;
-            stacks.count(lost);
+            let mut discarded = 0u64;
+            let mut removed = Stacks::new(stacks.remaps(), &[], &mut discarded);
+            data_value(&mut removed, e)?;
+            return Ok(DataEntry::Removed);
         }
-        dropped = untyped_index || (seen > 0 && kept == 0);
-        Ok(())
+        if zombie && index > ZOMBIE_FROSTBITE_CONVERSION_777 {
+            e.replace(field, &(index - 1))?;
+        }
+        let lost = data_value(stacks, e)?;
+        stacks.count(lost);
+        Ok(DataEntry::Kept)
     })?;
-    if dropped {
-        out.buf.truncate(start);
-        session.count_drop();
-    } else {
-        session.count_degraded(degraded);
-    }
     Ok(Handled::Done)
 }
 

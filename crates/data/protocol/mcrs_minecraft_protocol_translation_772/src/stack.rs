@@ -24,9 +24,7 @@ use crate::profile;
 use crate::saved::{self, HOVERS};
 use mcrs_minecraft_block_key::block_entity_type_keys::BLOCK_ENTITY_TYPE_773;
 use mcrs_minecraft_entity_type_key::entity_type_keys::ENTITY_TYPE_773;
-use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DATA_COMPONENT_TYPE_773, DataComponentType,
-};
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 
 const NBT_COMPOUND: u8 = 10;
 const ID: &str = "id";
@@ -91,8 +89,8 @@ enum Special {
     Profile,
 }
 
-fn special(component: ComponentType) -> Option<Special> {
-    match DATA_COMPONENT_TYPE_773.key(u32::from(component.0))? {
+fn special(core: &StackSplice<'_, '_, '_>, component: ComponentType) -> Option<Special> {
+    match core.component_key(component)? {
         DataComponentType::EntityData => Some(Special::TypedData(ENTITY_TYPE_773.names())),
         DataComponentType::BlockEntityData => {
             Some(Special::TypedData(BLOCK_ENTITY_TYPE_773.names()))
@@ -259,8 +257,10 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     }
 
     fn profile_id(&mut self) -> Result<u16, ShapeError> {
-        DATA_COMPONENT_TYPE_773
-            .id_u16(DataComponentType::Profile)
+        self.core
+            .remaps()
+            .from
+            .profile()
             .ok_or_else(|| self.core.fail(TranslateError::Internal))
     }
 
@@ -326,7 +326,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn takes(&self, component: ComponentType) -> bool {
-        special(component).is_some()
+        special(self.core, component).is_some()
     }
 
     fn value(
@@ -337,7 +337,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
-        match (special(component), self.hop()) {
+        match (special(self.core, component), self.hop()) {
             (Some(Special::TypedData(keys)), Direction::Down) => {
                 self.typed_down(keys, input, level)
             }

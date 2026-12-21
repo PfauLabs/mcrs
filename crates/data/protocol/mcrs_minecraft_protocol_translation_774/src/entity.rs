@@ -1,13 +1,11 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as target;
-use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::entity_data_index::AGE_LOCKED;
-use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
+use mcrs_minecraft_protocol_translation_core::{Frame, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{
-    Walks, entity_type, map_entity_value, map_particle,
+    Ctx, DataEntry, DataPacket, Handled, Walks, entity_ref, map_entity_data, map_entity_value,
+    map_particle,
 };
 
 use crate::body::HOVERS;
@@ -117,85 +115,51 @@ pub(crate) fn entity_data(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let (hop, session, out, body) = (c.hop, &mut *c.session, &mut c.out, frame.body);
-    let mut input = body;
-    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let kind = entity_type(session, entity)?;
-    let mut degraded = 0u64;
-    let mut untyped_high = false;
-    let mut stacks = Stacks::new(
-        &hop.down,
-        &session.writer_facts.get().holder_ids,
-        &mut degraded,
-    );
-    let start = out.buf.len();
-    let mut seen = 0usize;
-    let mut kept = 0usize;
-    let mut lost = 0u64;
-    out.edit(&mut session.edits, target::SET_ENTITY_DATA, body, |e| {
-        e.read::<VarInt>()?;
-        loop {
-            let entry = e.span(|e| {
-                let index_field = e.read::<u8>()?;
-                let raw = *index_field.value();
-                if raw == METADATA_END {
-                    return Ok(None);
-                }
-                let mapped = match kind {
-                    Some(kind) => index(kind, raw),
-                    None if raw >= AGE_LOCKED => {
-                        untyped_high = true;
-                        return Ok(None);
-                    }
-                    None => Index::Kept(raw),
-                };
-                seen = seen.saturating_add(1);
-                if let Index::Kept(mapped) = mapped
-                    && mapped != raw
-                {
-                    e.replace(&index_field, &mapped)?;
-                }
-                let serializer_field = e.read::<VarInt>()?;
-                let source = serializer_field.value().0;
-                let written = hop
-                    .down
-                    .from
-                    .entity_data
-                    .convert(source, &hop.down.to.entity_data);
-                if let Some(written) = written
-                    && written != source
-                {
-                    e.replace(&serializer_field, &VarInt(written))?;
-                }
-                let value_lost = map_entity_value(
-                    &mut stacks,
-                    e,
-                    source,
-                    &HOVERS,
-                    Walks {
-                        stack: stack::down,
-                        particle: |stacks, e| map_particle(stacks, e, stack::template_down),
-                    },
-                )?;
-                lost = lost.saturating_add(value_lost);
-                if written.is_none() && mapped != Index::Removed {
-                    lost = lost.saturating_add(1);
-                    return Ok(Some(Index::Removed));
-                }
-                Ok(Some(mapped))
-            })?;
-            match *entry.value() {
-                None => return Ok(()),
-                Some(Index::Removed) => e.remove(&entry)?,
-                Some(Index::Kept(_)) => kept = kept.saturating_add(1),
-            }
+    let kind = entity_ref(session, body)?.kind;
+    let packet = DataPacket {
+        target: target::SET_ENTITY_DATA,
+        body,
+        untyped_from: kind.is_none().then_some(AGE_LOCKED),
+    };
+    map_entity_data(hop, session, out, packet, |stacks, e, field| {
+        let raw = *field.value();
+        let mapped = kind.map_or(Index::Kept(raw), |kind| index(kind, raw));
+        if let Index::Kept(mapped) = mapped
+            && mapped != raw
+        {
+            e.replace(field, &mapped)?;
         }
+        let serializer_field = e.read::<VarInt>()?;
+        let source = serializer_field.value().0;
+        let written = stacks
+            .remaps()
+            .from
+            .entity_data
+            .convert(source, &stacks.remaps().to.entity_data);
+        if let Some(written) = written
+            && written != source
+        {
+            e.replace(&serializer_field, &VarInt(written))?;
+        }
+        let lost = map_entity_value(
+            stacks,
+            e,
+            source,
+            &HOVERS,
+            Walks {
+                stack: stack::down,
+                particle: |stacks, e| map_particle(stacks, e, stack::template_down),
+            },
+        )?;
+        stacks.count(lost);
+        if written.is_none() && mapped != Index::Removed {
+            stacks.count(1);
+            return Ok(DataEntry::Removed);
+        }
+        Ok(match mapped {
+            Index::Removed => DataEntry::Removed,
+            Index::Kept(_) => DataEntry::Kept,
+        })
     })?;
-    stacks.count(lost);
-    if untyped_high || (seen > 0 && kept == 0) {
-        out.buf.truncate(start);
-        session.count_drop();
-    } else {
-        session.count_degraded(degraded);
-    }
     Ok(Handled::Done)
 }

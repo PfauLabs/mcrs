@@ -1,13 +1,13 @@
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as target;
-use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::entity_data_index::{
     CUBE_REMOVED_776, CUBE_SIZE_775, CUBE_SIZE_776,
 };
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
-use mcrs_minecraft_protocol_translation_rules::{Walks, entity_type, map_entity_value};
+use mcrs_minecraft_protocol_translation_rules::{
+    Ctx, DataEntry, DataPacket, Handled, Walks, entity_ref, entity_type, map_entity_data,
+    map_entity_value,
+};
 
 use crate::body::HOVERS;
 use crate::particle::particle;
@@ -27,67 +27,36 @@ pub(crate) fn entity_data(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let (hop, session, out, body) = (c.hop, &mut *c.session, &mut c.out, frame.body);
-    let mut input = body;
-    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let kind = entity_type(session, entity)?;
+    let kind = entity_ref(session, body)?.kind;
     let cube = kind.is_some_and(|kind| CUBE_MOBS.contains(&kind));
-    let mut degraded = 0u64;
-    let mut untyped_high = false;
-    let mut stacks = Stacks::new(
-        &hop.down,
-        &session.writer_facts.get().holder_ids,
-        &mut degraded,
-    );
-    let start = out.buf.len();
-    let mut seen = 0usize;
-    let mut kept = 0usize;
-    out.edit(&mut session.edits, target::SET_ENTITY_DATA, body, |e| {
-        e.read::<VarInt>()?;
-        loop {
-            let entry = e.span(|e| {
-                let index_field = e.read::<u8>()?;
-                let index = *index_field.value();
-                if index == METADATA_END {
-                    return Ok(None);
-                }
-                if kind.is_none() && index >= CUBE_SIZE_775 {
-                    untyped_high = true;
-                    return Ok(None);
-                }
-                seen = seen.saturating_add(1);
-                if cube && index == CUBE_SIZE_776 {
-                    e.replace(&index_field, &CUBE_SIZE_775)?;
-                }
-                let serializer = e.read::<VarInt>()?.value().0;
-                let lost = map_entity_value(
-                    &mut stacks,
-                    e,
-                    serializer,
-                    &HOVERS,
-                    Walks {
-                        stack: stack::down,
-                        particle,
-                    },
-                )?;
-                stacks.count(lost);
-                Ok(Some(index))
-            })?;
-            let Some(index) = *entry.value() else {
-                return Ok(());
-            };
-            if cube && CUBE_REMOVED_776.contains(&index) {
-                e.remove(&entry)?;
-            } else {
-                kept = kept.saturating_add(1);
-            }
+    let packet = DataPacket {
+        target: target::SET_ENTITY_DATA,
+        body,
+        untyped_from: kind.is_none().then_some(CUBE_SIZE_775),
+    };
+    map_entity_data(hop, session, out, packet, |stacks, e, field| {
+        let index = *field.value();
+        if cube && index == CUBE_SIZE_776 {
+            e.replace(field, &CUBE_SIZE_775)?;
+        }
+        let serializer = e.read::<VarInt>()?.value().0;
+        let lost = map_entity_value(
+            stacks,
+            e,
+            serializer,
+            &HOVERS,
+            Walks {
+                stack: stack::down,
+                particle,
+            },
+        )?;
+        stacks.count(lost);
+        if cube && CUBE_REMOVED_776.contains(&index) {
+            Ok(DataEntry::Removed)
+        } else {
+            Ok(DataEntry::Kept)
         }
     })?;
-    if untyped_high || (seen > 0 && kept == 0) {
-        out.buf.truncate(start);
-        session.count_drop();
-    } else {
-        session.count_degraded(degraded);
-    }
     Ok(Handled::Done)
 }
 

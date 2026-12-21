@@ -1,13 +1,15 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol_clientbound::head;
+use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::{EntityDataTable, EntityDataValue, IdValue};
 
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, MALFORMED, Records, Remaps, SessionState, TranslateError,
+    Editor, Edits, HopContext, MALFORMED, Part, Records, Remaps, SessionState, TranslateError,
 };
 
 use crate::stack::{StackWalk, Stacks};
@@ -70,6 +72,114 @@ pub fn entity_type(
     EntityType::from_protocol_id(native)
         .map(Some)
         .ok_or(TranslateError::Internal)
+}
+
+pub struct EntityRef {
+    pub entity: i32,
+    pub kind: Option<EntityType>,
+}
+
+pub fn entity_ref(session: &SessionState, body: &[u8]) -> Result<EntityRef, TranslateError> {
+    let mut input = body;
+    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    Ok(EntityRef {
+        entity,
+        kind: entity_type(session, entity)?,
+    })
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum DataEntry {
+    Kept,
+    Removed,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum DataEnd {
+    Written,
+    Dropped,
+}
+
+#[derive(Clone, Copy)]
+pub struct DataPacket<'b> {
+    pub target: i32,
+    pub body: &'b [u8],
+    pub untyped_from: Option<u8>,
+}
+
+pub fn map_entity_data(
+    hop: &HopContext,
+    session: &mut SessionState,
+    out: &mut Records<'_>,
+    packet: DataPacket<'_>,
+    entry: impl for<'a> FnMut(
+        &mut Stacks<'_>,
+        &mut Editor<'a, '_>,
+        &Part<'a, u8>,
+    ) -> Result<DataEntry, TranslateError>,
+) -> Result<DataEnd, TranslateError> {
+    map_entity_data_with(hop, session, out, packet, entry, |_, _| {})
+}
+
+pub fn map_entity_data_with(
+    hop: &HopContext,
+    session: &mut SessionState,
+    out: &mut Records<'_>,
+    packet: DataPacket<'_>,
+    mut entry: impl for<'a> FnMut(
+        &mut Stacks<'_>,
+        &mut Editor<'a, '_>,
+        &Part<'a, u8>,
+    ) -> Result<DataEntry, TranslateError>,
+    mut kept_entry: impl FnMut(u8, &[u8]),
+) -> Result<DataEnd, TranslateError> {
+    let mut degraded = 0u64;
+    let mut stacks = Stacks::new(
+        &hop.down,
+        &session.writer_facts.get().holder_ids,
+        &mut degraded,
+    );
+    let start = out.buf.len();
+    let mut untyped_high = false;
+    let mut seen = 0usize;
+    let mut kept = 0usize;
+    out.edit(&mut session.edits, packet.target, packet.body, |e| {
+        e.read::<VarInt>()?;
+        loop {
+            let span = e.span(|e| {
+                let index_field = e.read::<u8>()?;
+                let index = *index_field.value();
+                if index == METADATA_END {
+                    return Ok(None);
+                }
+                if packet.untyped_from.is_some_and(|from| index >= from) {
+                    untyped_high = true;
+                    return Ok(None);
+                }
+                seen = seen.saturating_add(1);
+                let outcome = entry(&mut stacks, e, &index_field)?;
+                Ok(Some((index, outcome)))
+            })?;
+            let Some((index, outcome)) = *span.value() else {
+                return Ok(());
+            };
+            match outcome {
+                DataEntry::Removed => e.remove(&span)?,
+                DataEntry::Kept => {
+                    kept = kept.saturating_add(1);
+                    kept_entry(index, span.bytes());
+                }
+            }
+        }
+    })?;
+    if untyped_high || (seen > 0 && kept == 0) {
+        out.buf.truncate(start);
+        session.count_drop();
+        Ok(DataEnd::Dropped)
+    } else {
+        session.count_degraded(degraded);
+        Ok(DataEnd::Written)
+    }
 }
 
 #[derive(Clone, Copy)]

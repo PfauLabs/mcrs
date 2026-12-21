@@ -1,5 +1,6 @@
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DATA_COMPONENT_PREDICATE_TYPE_775;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DATA_COMPONENT_TYPE_775;
+use mcrs_minecraft_item_key::item_keys::ITEM_775;
 use mcrs_minecraft_item_shape::SHAPES_775;
 use mcrs_minecraft_protocol_field::ENTITY_DATA_775;
 
@@ -56,6 +57,7 @@ pub(crate) static LAYOUTS_775: Layouts = Layouts {
     base: Some(&LAYOUTS_776),
     stacks: SHAPES_775,
     entity_data: ENTITY_DATA_775,
+    items: Some(&ITEM_775),
     data_component_types: Some(&DATA_COMPONENT_TYPE_775),
     data_component_predicate_types: Some(&DATA_COMPONENT_PREDICATE_TYPE_775),
     default_patches: Some(&DEFAULT_PATCHES_775),

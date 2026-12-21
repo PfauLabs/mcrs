@@ -1,7 +1,6 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol_clientbound::head;
-use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::entity_data_index::{
     COPPER_GOLEM_WEATHERING_773, ITEM_DISPLAY_CONTEXT_773, IndexMove, MANNEQUIN_DESCRIPTION_773,
     MANNEQUIN_IMMOVABLE_773, MANNEQUIN_MOVES_772, MANNEQUIN_PROFILE_773, MOB_FLAGS,
@@ -12,14 +11,15 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::{ENTITY_TYPE_773, EntityTy
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as target;
+use mcrs_minecraft_protocol_field::EntityDataKind;
 use mcrs_minecraft_protocol_field::LpVec3;
-use mcrs_minecraft_protocol_field::{ENTITY_DATA_772, ENTITY_DATA_773, EntityDataKind};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
+    Editor, HopContext, MALFORMED, Records, Remaps, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
-    Walks, entity_type, map_entity_value, map_particle_with, particle_options,
+    DataEntry, DataPacket, Walks, entity_ref, map_entity_data_with, map_entity_value,
+    map_particle_with, particle_options,
 };
 
 use crate::profile;
@@ -54,12 +54,6 @@ pub(crate) struct Spawn {
 pub(crate) struct NpcData {
     pub(crate) properties: Option<Vec<u8>>,
     pub(crate) values: Vec<NpcValue>,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Entry {
-    Kept,
-    Removed,
 }
 
 pub(crate) fn spawn(body: &[u8]) -> Result<Spawn, TranslateError> {
@@ -121,12 +115,13 @@ pub(crate) fn add_entity(
     })
 }
 
-fn written_serializer(kind: EntityDataKind) -> Option<i32> {
+fn written_serializer(down: &Remaps, kind: EntityDataKind) -> Option<i32> {
     match kind {
-        EntityDataKind::PaintingVariant => {
-            ENTITY_DATA_772.id(EntityDataKind::InlinePaintingVariant)
-        }
-        kind => ENTITY_DATA_772.id(kind),
+        EntityDataKind::PaintingVariant => down
+            .to
+            .entity_data
+            .id(EntityDataKind::InlinePaintingVariant),
+        kind => down.to.entity_data.id(kind),
     }
 }
 
@@ -160,100 +155,74 @@ pub(crate) fn entity_data(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<NpcData, TranslateError> {
-    let mut input = body;
-    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let kind = match entity_type(session, entity)? {
+    let kind = match entity_ref(session, body)?.kind {
         Some(EntityType::Mannequin) if subject == Subject::Entity => None,
         kind => kind,
     };
-    let mut degraded = 0u64;
-    let mut untyped_high = false;
     let mut data = NpcData::default();
-    let mut stacks = Stacks::new(
-        &hop.down,
-        &session.writer_facts.get().holder_ids,
-        &mut degraded,
-    );
-    let start = out.buf.len();
-    let mut seen = 0usize;
-    let mut kept = 0usize;
-    let mut lost = 0u64;
-    out.edit(&mut session.edits, target::SET_ENTITY_DATA, body, |e| {
-        e.read::<VarInt>()?;
-        loop {
-            let mut source_index = METADATA_END;
-            let entry = e.span(|e| {
-                let index_field = e.read::<u8>()?;
-                let index = *index_field.value();
-                if index == METADATA_END {
-                    return Ok(None);
-                }
-                if kind.is_none() && index >= MOB_FLAGS {
-                    untyped_high = true;
-                    return Ok(None);
-                }
-                source_index = index;
-                seen = seen.saturating_add(1);
-                let serializer_field = e.read::<VarInt>()?;
-                let source = serializer_field.value().0;
-                let source_kind = ENTITY_DATA_773.kind(source).ok_or(MALFORMED)?;
-                let Some(written) =
-                    written_serializer(source_kind).filter(|_| !removed(kind, index))
-                else {
-                    lost =
-                        lost.saturating_add(removed_loss(kind, index, source_kind, e, &mut data)?);
-                    mapped_value(&mut stacks, e, source)?;
-                    return Ok(Some(Entry::Removed));
-                };
-                let written_index = moved_index(kind, index);
-                if written_index != index {
-                    e.replace(&index_field, &written_index)?;
-                }
-                if kind == Some(EntityType::Player)
-                    && matches!(index, PLAYER_LEFT_SHOULDER_773 | PLAYER_RIGHT_SHOULDER_773)
-                    && source_kind == EntityDataKind::OptionalUnsignedInt
-                {
-                    let compound = ENTITY_DATA_772
-                        .id(EntityDataKind::Compound)
-                        .ok_or(TranslateError::Internal)?;
-                    e.replace(&serializer_field, &VarInt(compound))?;
-                    let value = e.read::<VarInt>()?;
-                    let compound = parrot(value.value().0)?;
-                    e.replace(&value, &compound)?;
-                    return Ok(Some(Entry::Kept));
-                }
-                if written != source {
-                    e.replace(&serializer_field, &VarInt(written))?;
-                }
-                if kind == Some(EntityType::ItemDisplay)
-                    && index == ITEM_DISPLAY_CONTEXT_773
-                    && source_kind == EntityDataKind::Byte
-                {
-                    lost = lost.saturating_add(shelf_loss(e)?);
-                    return Ok(Some(Entry::Kept));
-                }
-                lost = lost.saturating_add(mapped_value(&mut stacks, e, source)?);
-                Ok(Some(Entry::Kept))
-            })?;
-            match *entry.value() {
-                None => return Ok(()),
-                Some(Entry::Removed) => e.remove(&entry)?,
-                Some(Entry::Kept) => {
-                    kept = kept.saturating_add(1);
-                    if subject == Subject::Npc {
-                        keep(&mut data.values, source_index, entry.bytes());
-                    }
-                }
+    let packet = DataPacket {
+        target: target::SET_ENTITY_DATA,
+        body,
+        untyped_from: kind.is_none().then_some(MOB_FLAGS),
+    };
+    map_entity_data_with(
+        hop,
+        session,
+        out,
+        packet,
+        |stacks, e, index_field| {
+            let index = *index_field.value();
+            let down = stacks.remaps();
+            let serializer_field = e.read::<VarInt>()?;
+            let source = serializer_field.value().0;
+            let source_kind = down.from.entity_data.kind(source).ok_or(MALFORMED)?;
+            let Some(written) =
+                written_serializer(down, source_kind).filter(|_| !removed(kind, index))
+            else {
+                let lost = removed_loss(kind, index, source_kind, e, &mut data.properties)?;
+                stacks.count(lost);
+                mapped_value(stacks, e, source)?;
+                return Ok(DataEntry::Removed);
+            };
+            let written_index = moved_index(kind, index);
+            if written_index != index {
+                e.replace(index_field, &written_index)?;
             }
-        }
-    })?;
-    stacks.count(lost);
-    if untyped_high || (seen > 0 && kept == 0) {
-        out.buf.truncate(start);
-        session.count_drop();
-        return Ok(data);
-    }
-    session.count_degraded(degraded);
+            if kind == Some(EntityType::Player)
+                && matches!(index, PLAYER_LEFT_SHOULDER_773 | PLAYER_RIGHT_SHOULDER_773)
+                && source_kind == EntityDataKind::OptionalUnsignedInt
+            {
+                let compound = down
+                    .to
+                    .entity_data
+                    .id(EntityDataKind::Compound)
+                    .ok_or(TranslateError::Internal)?;
+                e.replace(&serializer_field, &VarInt(compound))?;
+                let value = e.read::<VarInt>()?;
+                let compound = parrot(value.value().0)?;
+                e.replace(&value, &compound)?;
+                return Ok(DataEntry::Kept);
+            }
+            if written != source {
+                e.replace(&serializer_field, &VarInt(written))?;
+            }
+            if kind == Some(EntityType::ItemDisplay)
+                && index == ITEM_DISPLAY_CONTEXT_773
+                && source_kind == EntityDataKind::Byte
+            {
+                stacks.count(shelf_loss(e)?);
+                return Ok(DataEntry::Kept);
+            }
+            let lost = mapped_value(stacks, e, source)?;
+            stacks.count(lost);
+            Ok(DataEntry::Kept)
+        },
+        |index, entry| {
+            if subject == Subject::Npc {
+                keep(&mut data.values, index, entry);
+            }
+        },
+    )?;
     Ok(data)
 }
 
@@ -279,7 +248,7 @@ fn removed_loss(
     index: u8,
     source: EntityDataKind,
     e: &Editor<'_, '_>,
-    data: &mut NpcData,
+    properties: &mut Option<Vec<u8>>,
 ) -> Result<u64, TranslateError> {
     let profile = source == EntityDataKind::ResolvableProfile;
     if kind != Some(EntityType::Mannequin) {
@@ -290,7 +259,7 @@ fn removed_loss(
         MANNEQUIN_PROFILE_773 if profile => {
             let mut probe = e.rest();
             let read = profile::read_773(&mut probe)?;
-            data.properties = Some(read.properties.to_vec());
+            *properties = Some(read.properties.to_vec());
             Ok(0)
         }
         MANNEQUIN_IMMOVABLE_773 => Ok(u64::from(first == Some(TRUE))),
