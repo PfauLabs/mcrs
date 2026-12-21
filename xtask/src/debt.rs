@@ -10,8 +10,8 @@ use syn::punctuated::Punctuated;
 use syn::visit::{self, Visit};
 use syn::{Attribute, Meta, Token};
 
-pub const KORSAI_VERSION: &str = "0.9.7";
-const KORSAI_SHA256: &str = "16442c9216d0da8e6b3df1d47df84087d75a79b12ab8cbb40cf406bd0b66ba5e";
+pub const KORSAI_VERSION: &str = "0.13.0";
+const KORSAI_SHA256: &str = "bd7835952e27107e00d446c310126f3b04a7abcf5b4759bf5566f4867332be1e";
 const KORSAI_BASELINE_PATH: &str = ".korsai-baseline.json";
 const EXPECTATIONS_PATH: &str = ".lint-expectations";
 const COMMAND: &str = "cargo run -p xtask -- lint-baseline";
