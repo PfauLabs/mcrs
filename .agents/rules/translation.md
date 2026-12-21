@@ -1,0 +1,29 @@
+---
+paths:
+  - "crates/data/protocol/mcrs_minecraft_protocol_translation*/**"
+  - "crates/data/protocol/mcrs_minecraft_protocol_layout/**"
+  - "tools/mcrs_minecraft_translation_generator/**"
+---
+
+# Protocol translation hops
+
+A hop is the difference between two protocols. The data of one protocol, and the steps that
+all hops share, live once.
+
+- **A fact of one protocol is a field of `Layouts`.** Shape tables, the entity data table, the
+  data component types, the default patches and the particle table are examples. A hop reads
+  the fact from `stacks.remaps()` (`from` or `to`) or from its hop context. A hop never names a
+  `*_77x` constant for such a fact, and a rules function never takes it as a parameter.
+- **The second copy of a step moves it to the rules crate.** When two hops need the same step,
+  the change that adds the second copy moves the step to
+  `mcrs_minecraft_protocol_translation_rules` and migrates the first hop. A hop keeps only what
+  differs between its two protocols.
+- **Generated data decides, not a hand list.** A list of keys, registries or sounds that only one
+  side has comes from the generated tables (`data_registries`, key orders, source-only rows). A
+  hand-written list that the generated data can derive is a defect. A protocol number written
+  as a floor or a start in the generator is a defect too; derive it from the schemas.
+- **A lossy step reports its loss.** A function that maps a value and can degrade it counts the
+  degradation through `Stacks` or returns it. A function that returns `()` after a lossy
+  conversion hides the loss from the counters.
+- **A rewrite that changes nothing passes the frame.** Replace a field only when its bytes
+  change, and return `Handled::Pass` when the editor made no edit.

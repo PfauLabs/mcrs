@@ -259,6 +259,8 @@ See the skill `rust-style`.
   find in code you touch in the same change.
 - Commit messages are plain, domain-focused Conventional Commits. No task name
   and no private planning id in code, tests, comments or commits.
+- A lint finding points at a design problem one level up. Do not split a
+  function to satisfy `too_many_lines`; ask why the code is long, and fix that.
 
 ## Testing
 
