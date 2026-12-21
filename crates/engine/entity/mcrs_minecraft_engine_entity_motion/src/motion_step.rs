@@ -109,7 +109,6 @@ pub trait BlockPass {
     fn run<W: CollisionWorld + Sync>(self, blocks: &W, tables: &Tables);
 }
 
-const STILL_INPUT: f64 = 1.0e-7;
 const VIEWER_LAG: u32 = 1;
 
 #[derive(QueryData)]
@@ -438,8 +437,7 @@ fn step<W: CollisionWorld>(
     let counting =
         liveness == Liveness::Dying || timers.is_some_and(|timers| timers.state().is_counting());
     let looked = rotations(orientation.state());
-    let steered = steering
-        .is_some_and(|steering| steering.input.length_squared() >= STILL_INPUT || steering.jump);
+    let steered = steering.is_some_and(|steering| !steering.is_still());
     if steered || counting || reread {
         awaken(rest.reborrow());
     }
@@ -448,9 +446,7 @@ fn step<W: CollisionWorld>(
     let Some(cache) = pass.drift.section_cache(start.position, held) else {
         pass.drift.stay(entity, rest.reborrow(), wake, external);
         if id.is_some() {
-            outcome
-                .map_unchanged(|outcome| &mut outcome.path)
-                .set_if_neq(MovePath::at(start.position));
+            pin_path(outcome, start.position);
         }
         return;
     };
@@ -512,16 +508,14 @@ fn advance<W: CollisionWorld>(
     if let Some(expiry) = removed(at) {
         pass.drift.expired.push(expiry);
         if at.own.is_some() {
-            outcome
-                .map_unchanged(|outcome| &mut outcome.path)
-                .set_if_neq(MovePath::at(at.start.position));
+            pin_path(outcome, at.start.position);
         }
         return;
     }
     if let Some(steering) = at.steering {
         face(orientation.reborrow(), steering);
     }
-    let gait_before = gait_bits(gait.state());
+    let gait_before = *gait.state();
     let rest_before = *rest.state();
     let mut path = outcome.path;
     let mut lent = Lent {
@@ -535,10 +529,10 @@ fn advance<W: CollisionWorld>(
     if !same_bits(&at.start, body.state()) {
         body.set_changed();
     }
-    if gait_bits(gait.state()) != gait_before {
+    if !gait.state().same_bits(&gait_before) {
         gait.set_changed();
     }
-    if !same_rest(&rest_before, rest.state()) {
+    if !rest.state().same_bits(&rest_before) {
         rest.set_changed();
     }
     outcome.set_if_neq(StepOutcome {
@@ -592,7 +586,7 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
     };
     let kernel = tick_entity(view, pass.side, moving, wake, actions, scratch);
     actions.clear();
-    if !same_rest(&rest_before, rest.state()) {
+    if !rest.state().same_bits(&rest_before) {
         rest.set_changed();
     }
     age.advance();
@@ -622,28 +616,16 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
     }
 }
 
+fn pin_path(outcome: Mut<'_, StepOutcome>, position: DVec3) {
+    outcome
+        .map_unchanged(|outcome| &mut outcome.path)
+        .set_if_neq(MovePath::at(position));
+}
+
 fn awaken(mut rest: Mut<'_, Rest>) {
     if *rest.state() != RestState::Awake {
         *rest.step() = RestState::Awake;
     }
-}
-
-fn same_rest(before: &RestState, after: &RestState) -> bool {
-    match (before, after) {
-        (RestState::Awake, RestState::Awake) => true,
-        (RestState::Candidate(before), RestState::Candidate(after))
-        | (RestState::Resting(before), RestState::Resting(after)) => same_bits(before, after),
-        _ => false,
-    }
-}
-
-fn gait_bits(gait: &GaitState) -> (u8, bool, u32, u8) {
-    (
-        gait.jump_delay,
-        gait.in_powder_snow,
-        gait.stable_head_yaw.to_bits(),
-        gait.stable_count,
-    )
 }
 
 fn face(orientation: Mut<'_, Orientation>, steering: &Steering) {
@@ -658,10 +640,7 @@ fn face(orientation: Mut<'_, Orientation>, steering: &Steering) {
 }
 
 fn set_orientation(mut orientation: Mut<'_, Orientation>, next: OrientationState) {
-    let bits = |state: &OrientationState| {
-        [state.yaw, state.pitch, state.head_yaw, state.body_yaw].map(f32::to_bits)
-    };
-    if bits(orientation.state()) != bits(&next) {
+    if !orientation.state().same_bits(&next) {
         *orientation.step() = next;
     }
 }
@@ -744,22 +723,13 @@ fn turn(at: &Stepping<'_>, lent: &mut Lent<'_, '_>, head_yaw_limit: f32) {
     let end = lent.body.position;
     let moved = DVec2::new(end.x - at.start.position.x, end.z - at.start.position.z);
     let mut orientation = *lent.orientation.state();
-    let before = (turn_bits(&orientation, lent.gait), lent.gait.stable_count);
+    let before = (orientation, *lent.gait);
     turn_body(moved, head_yaw_limit, &mut orientation, lent.gait);
-    if (turn_bits(&orientation, lent.gait), lent.gait.stable_count) == before {
+    if orientation.same_bits(&before.0) && lent.gait.same_bits(&before.1) {
         return;
     }
     set_orientation(lent.orientation.reborrow(), orientation);
     *lent.rest = RestState::Awake;
-}
-
-fn turn_bits(orientation: &OrientationState, gait: &GaitState) -> [u32; 3] {
-    [
-        orientation.head_yaw,
-        orientation.body_yaw,
-        gait.stable_head_yaw,
-    ]
-    .map(f32::to_bits)
 }
 
 fn push<W>(

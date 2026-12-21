@@ -240,10 +240,7 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
         } else {
             GridFlags::PUSHABLE
         };
-        let scale = attributes
-            .instances()
-            .value(Attribute::Scale)
-            .unwrap_or(Attribute::Scale.definition().default);
+        let scale = attributes.instances().value_or_default(Attribute::Scale);
         grid_row(
             *key,
             body.state(),

@@ -8,6 +8,18 @@ pub enum RestState {
     Resting(BodyState),
 }
 
+impl RestState {
+    #[must_use]
+    pub fn same_bits(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Awake, Self::Awake) => true,
+            (Self::Candidate(before), Self::Candidate(after))
+            | (Self::Resting(before), Self::Resting(after)) => same_bits(before, after),
+            _ => false,
+        }
+    }
+}
+
 #[must_use]
 pub fn same_bits(a: &BodyState, b: &BodyState) -> bool {
     let bits = |body: &BodyState| {

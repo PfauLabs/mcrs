@@ -172,10 +172,7 @@ fn the_grid_that_the_pass_keeps_equals_a_rebuild() {
                 } else {
                     GridFlags::PUSHABLE
                 };
-                let scale = attributes
-                    .instances()
-                    .value(Attribute::Scale)
-                    .unwrap_or(Attribute::Scale.definition().default);
+                let scale = attributes.instances().value_or_default(Attribute::Scale);
                 grid_row(
                     *key,
                     body.state(),

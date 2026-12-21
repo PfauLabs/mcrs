@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, Attributes};
 use mcrs_minecraft_entity_key::RequestRun;
 
-use crate::health::{Dying, Health, HitRecord, HurtTimers, follow_health};
+use crate::health::{Dying, Health, HealthParts, HealthSnapshot, HurtTimers, follow_health};
 use crate::health::{TimerList, TimerWork};
 
 #[derive(Message, Clone, Copy, Debug, PartialEq)]
@@ -76,17 +76,7 @@ pub enum HealthWrite {
     SetAbsorption { absorption: f32 },
 }
 
-type Targets<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static mut Health,
-        &'static mut HurtTimers,
-        &'static mut HitRecord,
-        Option<&'static Dying>,
-        Option<&'static Player>,
-    ),
->;
+type Targets<'w, 's> = Query<'w, 's, HealthParts>;
 
 pub(crate) fn apply_health_requests(
     mut messages: ResMut<Messages<HealthRequest>>,
@@ -96,42 +86,40 @@ pub(crate) fn apply_health_requests(
     mut commands: Commands,
 ) {
     for (target, group) in run.groups(messages.drain(), |request| request.target) {
-        let Ok((mut health, mut timers, mut record, dying, player)) = targets.get_mut(target)
-        else {
+        let Ok(mut parts) = targets.get_mut(target) else {
             continue;
         };
-        let mut next_health = *health.state();
-        let mut next_timers = *timers.state();
-        let mut next_record = *record.state();
+        let mut next = parts.load();
         let mut reset = false;
         for request in group {
             match request.write {
                 HealthWrite::Reset { max_health } => {
                     reset = true;
-                    next_health = HealthState::new(max_health);
-                    next_timers = HurtTimersState::default();
-                    next_record = HitRecordState::default();
+                    next = HealthSnapshot {
+                        health: HealthState::new(max_health),
+                        timers: HurtTimersState::default(),
+                        record: HitRecordState::default(),
+                    };
                 }
-                HealthWrite::Set { health } => next_health.health = health,
+                HealthWrite::Set { health } => next.health.health = health,
                 HealthWrite::Received { health } => {
-                    next_timers.follow_received_health(next_health.health, health);
-                    next_health.health = health;
+                    next.timers
+                        .follow_received_health(next.health.health, health);
+                    next.health.health = health;
                 }
-                HealthWrite::SetDamageCooldown { ticks } => next_timers.damage_cooldown = ticks,
-                HealthWrite::SetAbsorption { absorption } => next_health.absorption = absorption,
+                HealthWrite::SetDamageCooldown { ticks } => next.timers.damage_cooldown = ticks,
+                HealthWrite::SetAbsorption { absorption } => next.health.absorption = absorption,
             }
         }
-        health.set_if_neq(Health::new(next_health));
-        timers.set_if_neq(HurtTimers::new(next_timers));
-        record.set_if_neq(HitRecord::new(next_record));
+        parts.store(&next);
         follow_health(
             commands.reborrow(),
             &mut work,
             target,
-            TimerList::of(player),
-            &next_health,
-            &next_timers,
-            dying.filter(|_| !reset || next_health.has_health()),
+            TimerList::of(parts.player),
+            &next.health,
+            &next.timers,
+            parts.dying.filter(|_| !reset || next.health.has_health()),
         );
     }
 }

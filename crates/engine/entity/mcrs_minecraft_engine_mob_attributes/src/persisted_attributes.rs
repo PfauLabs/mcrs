@@ -1,14 +1,14 @@
+use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_attribute_key::{AttributeBases, ModifierOperation};
 use mcrs_minecraft_engine_shared::PersistedForm;
 use mcrs_minecraft_entity_attribute::{
     AttributeInstances, AttributeSet, InstanceModifier, ModifierKind, SavedAttributes,
 };
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::attributes::Attributes;
+use crate::mob_attributes_plugin::PLAYER_BASES;
 
 #[derive(Serialize, Deserialize)]
 #[serde(transparent)]
@@ -20,13 +20,8 @@ impl PersistedForm<Attributes> for SavedPlayerAttributes {
     }
 
     fn into_value(self) -> Result<Attributes, String> {
-        Ok(Attributes::new(self.0.into_instances(player_bases()?)))
+        Ok(Attributes::new(self.0.into_instances(PLAYER_BASES)))
     }
-}
-
-fn player_bases() -> Result<AttributeBases, String> {
-    mcrs_minecraft_entity::attribute_bases(EntityType::Player)
-        .ok_or_else(|| "the type `player` has no attribute bases".to_owned())
 }
 
 #[derive(Serialize, Deserialize)]
@@ -46,13 +41,7 @@ struct CarriedModifier {
     id: ResourceLocationBuf,
     amount_bits: u64,
     operation: ModifierOperation,
-    kind: CarriedKind,
-}
-
-#[derive(Clone, Copy, Serialize, Deserialize)]
-enum CarriedKind {
-    Permanent,
-    Transient,
+    kind: ModifierKind,
 }
 
 impl PersistedForm<Attributes> for CarriedPlayerAttributes {
@@ -71,7 +60,7 @@ impl PersistedForm<Attributes> for CarriedPlayerAttributes {
     }
 
     fn into_value(self) -> Result<Attributes, String> {
-        let bases = player_bases()?;
+        let bases = PLAYER_BASES;
         let mut set = AttributeSet::new();
         for instance in self.instances {
             let _ = set
@@ -82,15 +71,11 @@ impl PersistedForm<Attributes> for CarriedPlayerAttributes {
                 )
                 .map_err(|error| format!("{:?}: {error}", instance.attribute))?;
             for modifier in instance.modifiers {
-                let kind = match modifier.kind {
-                    CarriedKind::Permanent => ModifierKind::Permanent,
-                    CarriedKind::Transient => ModifierKind::Transient,
-                };
                 let modifier = InstanceModifier::new(
                     modifier.id,
                     f64::from_bits(modifier.amount_bits),
                     modifier.operation,
-                    kind,
+                    modifier.kind,
                 );
                 set.add_modifier(bases, instance.attribute, modifier)
                     .map_err(|error| format!("{:?}: {error}", instance.attribute))?;
@@ -105,9 +90,6 @@ fn carried_modifier(modifier: &InstanceModifier) -> CarriedModifier {
         id: modifier.id().to_buf(),
         amount_bits: modifier.amount().to_bits(),
         operation: modifier.operation(),
-        kind: match modifier.kind() {
-            ModifierKind::Permanent => CarriedKind::Permanent,
-            ModifierKind::Transient => CarriedKind::Transient,
-        },
+        kind: modifier.kind(),
     }
 }

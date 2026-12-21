@@ -3,11 +3,11 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::Has;
 use bevy_ecs::prelude::With;
 use bevy_ecs::prelude::Without;
+use bevy_ecs::query::QueryData;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::Single;
-use bevy_ecs::world::Mut;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HitRecord;
@@ -42,38 +42,23 @@ use crate::ai_players::Players;
 use crate::sensed::Sensed;
 use crate::sight_blocks::SightBlocks;
 
-type Thinkers<'w, 's, A> = Query<
-    'w,
-    's,
-    (
-        (&'static MotionId, &'static EntityType),
-        (
-            &'static EntityUuid,
-            &'static Body,
-            Option<&'static Orientation>,
-            &'static Age,
-        ),
-        &'static Attributes,
-        Has<Dying>,
-        Option<&'static HitRecord>,
-        Has<MotionHold>,
-        &'static mut AiMemory,
-        &'static mut Steering,
-        &'static mut MobAiState<A>,
-    ),
->;
-
-type Thinker<'a, A> = (
-    (&'a MotionId, &'a EntityType),
-    (&'a EntityUuid, &'a Body, Option<&'a Orientation>, &'a Age),
-    &'a Attributes,
-    bool,
-    Option<&'a HitRecord>,
-    bool,
-    Mut<'a, AiMemory>,
-    Mut<'a, Steering>,
-    Mut<'a, MobAiState<A>>,
-);
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct Thinker<A: Send + Sync + 'static> {
+    id: &'static MotionId,
+    entity_type: &'static EntityType,
+    key: &'static EntityUuid,
+    body: &'static Body,
+    orientation: Option<&'static Orientation>,
+    age: &'static Age,
+    attributes: &'static Attributes,
+    dying: Has<Dying>,
+    hits: Option<&'static HitRecord>,
+    held: Has<MotionHold>,
+    memory: &'static mut AiMemory,
+    steering: &'static mut Steering,
+    mob_ai: &'static mut MobAiState<A>,
+}
 
 struct ThinkPass<'a, A: 'static> {
     tick: u64,
@@ -110,7 +95,7 @@ pub(crate) fn think_mobs<A>(
     tables: Res<PhysicsTables>,
     players: Players,
     panic_causes: Res<AiPanicCauses<A>>,
-    mut thinkers: Thinkers<A>,
+    mut thinkers: Query<Thinker<A>>,
     mut last_pass: Local<Option<u64>>,
 ) where
     A: MobAi + Send + Sync + 'static,
@@ -150,39 +135,43 @@ impl<A> ThinkPass<'_, A>
 where
     A: MobAi + Send + Sync + 'static,
 {
-    fn think(&self, thinker: Thinker<'_, A>) {
-        let (
-            (id, &entity_type),
-            (key, moved, orientation, age),
+    fn think(&self, thinker: ThinkerItem<'_, '_, A>) {
+        let ThinkerItem {
+            id,
+            entity_type,
+            key,
+            body,
+            orientation,
+            age,
             attributes,
             dying,
             hits,
             held,
-            body,
+            memory,
             mut steering,
             mob_ai,
-        ) = thinker;
-        let Some(kind) = EntityTypeData::of(entity_type) else {
+        } = thinker;
+        let Some(kind) = EntityTypeData::of(*entity_type) else {
             return;
         };
         let sensed = Sensed {
             id: id.0,
             key: *key,
             kind,
-            body: moved.state(),
+            body: body.state(),
             orientation: orientation.map(Orientation::state),
             attributes: attributes.instances(),
             dying,
             hits: hits.map(HitRecord::state),
         };
-        let step = if takes_step(&self.sections, moved.state().position, held) {
+        let step = if takes_step(&self.sections, body.state().position, held) {
             AiStep::Run {
                 tick_count: u64::from(age.get()).saturating_add(1),
             }
         } else {
             AiStep::Skip
         };
-        let memory = body.into_inner();
+        let memory = memory.into_inner();
         let observed = memory.observe(
             self.panic_causes,
             &self.players,

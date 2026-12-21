@@ -1,4 +1,3 @@
-use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::query::{Or, With};
@@ -17,7 +16,7 @@ use mcrs_minecraft_damage::HitGate;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_damage::HitResult;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_tick::TickState;
@@ -30,7 +29,7 @@ use crate::Damaged;
 use crate::Died;
 use crate::PendingHits;
 use crate::bake_damage_types::ImmunityTable;
-use crate::health::{Dying, Health, HitRecord, HurtTimers, follow_health};
+use crate::health::{HealthParts, HealthSnapshot, follow_health};
 use crate::health::{TimerList, TimerWork};
 use crate::pending_hits::CommandHits;
 
@@ -42,18 +41,7 @@ pub(crate) struct HitOrder {
     index: usize,
 }
 
-type Targets<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static mut Health,
-        &'static mut HurtTimers,
-        &'static mut HitRecord,
-        Option<&'static Dying>,
-        Option<&'static Player>,
-    ),
-    Or<(With<StepOutcome>, With<Transform>)>,
->;
+type Targets<'w, 's> = Query<'w, 's, HealthParts, Or<(With<StepOutcome>, With<Transform>)>>;
 
 #[derive(SystemParam)]
 pub struct Defences<'w, 's> {
@@ -224,13 +212,14 @@ impl HitApply<'_, '_> {
                 continue;
             }
             let target = request.target.entity;
-            let Ok((mut health, mut timers, mut record, dying, player)) = targets.get_mut(target)
-            else {
+            let Ok(mut parts) = targets.get_mut(target) else {
                 continue;
             };
-            let mut next_health = *health.state();
-            let mut next_timers = *timers.state();
-            let mut next_record = *record.state();
+            let HealthSnapshot {
+                health: mut next_health,
+                timers: mut next_timers,
+                record: mut next_record,
+            } = parts.load();
             let target_defences = defences.of(target);
             let result = mcrs_minecraft_damage::hurt(
                 &mut next_health,
@@ -247,9 +236,11 @@ impl HitApply<'_, '_> {
                     next_record.accept(tick, request.hit.source.damage_type);
                 }
             }
-            health.set_if_neq(Health::new(next_health));
-            timers.set_if_neq(HurtTimers::new(next_timers));
-            record.set_if_neq(HitRecord::new(next_record));
+            parts.store(&HealthSnapshot {
+                health: next_health,
+                timers: next_timers,
+                record: next_record,
+            });
             if report.outcome == HitOutcome::Rejected {
                 continue;
             }
@@ -257,10 +248,10 @@ impl HitApply<'_, '_> {
                 commands.reborrow(),
                 &mut work,
                 request.target.entity,
-                TimerList::of(player),
+                TimerList::of(parts.player),
                 &next_health,
                 &next_timers,
-                dying,
+                parts.dying,
             );
             let source = request.hit.source;
             damaged.write(Damaged {

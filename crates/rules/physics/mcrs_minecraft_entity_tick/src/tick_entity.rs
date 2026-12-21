@@ -41,6 +41,7 @@ use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
 
 const DRAG: f32 = 0.98;
@@ -106,10 +107,7 @@ pub fn tick_entity<W: CollisionWorld, B: BodyView>(
 }
 
 fn is_idle(living: &LivingMoving<'_>) -> bool {
-    living.gait.jump_delay == 0
-        && living
-            .steering
-            .is_none_or(|steering| steering.input.length_squared() < 1.0e-7 && !steering.jump)
+    living.gait.jump_delay == 0 && living.steering.is_none_or(Steering::is_still)
 }
 
 fn tick_living<W: CollisionWorld, B: BodyView>(

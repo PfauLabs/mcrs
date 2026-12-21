@@ -38,8 +38,7 @@ pub fn player_max_health(attributes: Option<&Attributes>) -> f32 {
     }
 }
 
-#[must_use]
-pub fn type_max_health(entity_type: EntityType) -> f32 {
+fn type_max_health(entity_type: EntityType) -> f32 {
     mcrs_minecraft_entity::attribute_bases(entity_type)
         .map_or(0.0, |bases| max_health(&AttributeInstances::new(bases)))
 }

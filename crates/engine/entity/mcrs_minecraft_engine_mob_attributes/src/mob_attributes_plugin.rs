@@ -68,7 +68,7 @@ fn player_attributes() -> Attributes {
     Attributes::new(AttributeInstances::new(PLAYER_BASES))
 }
 
-const PLAYER_BASES: AttributeBases =
+pub(crate) const PLAYER_BASES: AttributeBases =
     match mcrs_minecraft_entity::attribute_bases(EntityType::Player) {
         Some(bases) => bases,
         None => AttributeBases::new(&[], &[]),

@@ -212,10 +212,9 @@ pub fn spawn_server_body(
     entity_type: EntityType,
     start: impl Into<BodyStart>,
 ) -> Result<(), BodyStartError> {
-    let start = start.into();
-    start.kind().check(entity_type)?;
+    spawn_body(entity.reborrow(), entity_type, start)?;
     entity.insert((key, entity_type));
-    spawn_body(entity, entity_type, start)
+    Ok(())
 }
 
 pub fn spawn_body(

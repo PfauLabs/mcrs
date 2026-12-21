@@ -17,9 +17,7 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::{GameTime, count_game_tick};
-use mcrs_minecraft_engine_damage::{
-    Dying, HitTarget, InitialHealth, PendingHits, spawn_health, type_max_health,
-};
+use mcrs_minecraft_engine_damage::{Dying, HitTarget, InitialHealth, PendingHits, spawn_health};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
@@ -69,6 +67,7 @@ use mcrs_minecraft_volume::SectionBlocksMut;
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 use crate::floor::FLOOR;
+use crate::type_max_health::type_max_health;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;

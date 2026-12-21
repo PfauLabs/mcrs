@@ -9,6 +9,8 @@ pub struct MoveInput {
     pub forward: f32,
 }
 
+const STILL_INPUT: f64 = 1.0e-7;
+
 #[derive(Clone, Copy, Debug, Default)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 pub struct Steering {
@@ -43,6 +45,11 @@ pub enum TravelState {
 }
 
 impl Steering {
+    #[must_use]
+    pub fn is_still(&self) -> bool {
+        self.input.length_squared() < STILL_INPUT && !self.jump
+    }
+
     pub fn decay(&mut self) {
         self.input.sideways *= INPUT_DECAY;
         self.input.forward *= INPUT_DECAY;

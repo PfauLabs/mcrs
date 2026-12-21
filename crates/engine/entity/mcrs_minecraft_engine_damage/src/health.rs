@@ -1,6 +1,8 @@
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::HookContext;
+use bevy_ecs::query::QueryData;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::world::DeferredWorld;
@@ -111,16 +113,16 @@ pub(crate) fn follow_health(
     timers: &HurtTimersState,
     dying: Option<&Dying>,
 ) {
-    match (health.has_health(), dying) {
-        (true, Some(_)) => {
+    match dying_change(health.has_health(), dying.is_some()) {
+        DyingChange::Remove => {
             commands.entity(target).remove::<Dying>();
         }
-        (false, None) => {
+        DyingChange::Insert => {
             commands
                 .entity(target)
                 .insert(Dying::new(DyingState::default(), DyingCause::Death));
         }
-        (true, None) | (false, Some(_)) => {}
+        DyingChange::Keep => {}
     }
     if needs_timer_work(health, timers) {
         work.add(target, list);
@@ -134,20 +136,68 @@ fn follow_inserted_health(mut world: DeferredWorld, context: HookContext) {
     let Some(health) = entity.get::<Health>() else {
         return;
     };
-    match (health.has_health(), entity.contains::<Dying>()) {
-        (true, true) => {
+    match dying_change(health.has_health(), entity.contains::<Dying>()) {
+        DyingChange::Remove => {
             world
                 .commands()
                 .entity(context.entity)
                 .try_remove::<Dying>();
         }
-        (false, false) => {
+        DyingChange::Insert => {
             world
                 .commands()
                 .entity(context.entity)
                 .try_insert(Dying::new(DyingState::default(), DyingCause::NoHealth));
         }
-        (true, false) | (false, true) => {}
+        DyingChange::Keep => {}
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DyingChange {
+    Remove,
+    Insert,
+    Keep,
+}
+
+const fn dying_change(has_health: bool, dying: bool) -> DyingChange {
+    match (has_health, dying) {
+        (true, true) => DyingChange::Remove,
+        (false, false) => DyingChange::Insert,
+        (true, false) | (false, true) => DyingChange::Keep,
+    }
+}
+
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct HealthParts {
+    health: &'static mut Health,
+    timers: &'static mut HurtTimers,
+    record: &'static mut HitRecord,
+    pub(crate) dying: Option<&'static Dying>,
+    pub(crate) player: Option<&'static Player>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct HealthSnapshot {
+    pub(crate) health: HealthState,
+    pub(crate) timers: HurtTimersState,
+    pub(crate) record: HitRecordState,
+}
+
+impl HealthPartsItem<'_, '_> {
+    pub(crate) fn load(&self) -> HealthSnapshot {
+        HealthSnapshot {
+            health: *self.health.state(),
+            timers: *self.timers.state(),
+            record: *self.record.state(),
+        }
+    }
+
+    pub(crate) fn store(&mut self, next: &HealthSnapshot) {
+        self.health.set_if_neq(Health::new(next.health));
+        self.timers.set_if_neq(HurtTimers::new(next.timers));
+        self.record.set_if_neq(HitRecord::new(next.record));
     }
 }
 

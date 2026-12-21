@@ -128,7 +128,7 @@ impl AiMemory {
             body: BodyData {
                 width: sensed.kind.width,
                 eye_height: sensed.kind.eye_height,
-                step_height: sensed.attribute(Attribute::StepHeight) as f32,
+                step_height: sensed.attributes.value_or_default(Attribute::StepHeight) as f32,
                 head_yaw_limit: mob.head_yaw_limit,
             },
             flags: if on_ground {
@@ -138,7 +138,7 @@ impl AiMemory {
             },
             sideways: steering.input.sideways,
             speed: steering.speed,
-            movement_speed: sensed.attribute(Attribute::MovementSpeed),
+            movement_speed: sensed.attributes.value_or_default(Attribute::MovementSpeed),
             feet_block_top: world.feet_top(BlockPos::from(position)),
         };
         let defaults = LookDefaults {

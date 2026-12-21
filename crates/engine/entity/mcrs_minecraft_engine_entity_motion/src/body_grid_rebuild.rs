@@ -62,10 +62,7 @@ pub(crate) fn rebuild_body_grid(
             let Some(motion) = motion_row(entity_type) else {
                 return;
             };
-            let scale = attributes
-                .instances()
-                .value(Attribute::Scale)
-                .unwrap_or(Attribute::Scale.definition().default);
+            let scale = attributes.instances().value_or_default(Attribute::Scale);
             let flags = living_flags(liveness(dying));
             let row = grid_row(
                 *key,

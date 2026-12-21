@@ -1,4 +1,3 @@
-use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::HitRecordState;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
@@ -22,11 +21,5 @@ pub(crate) struct Sensed<'a> {
 impl Sensed<'_> {
     pub(crate) fn is_alive(&self) -> bool {
         !self.dying
-    }
-
-    pub(crate) fn attribute(&self, attribute: Attribute) -> f64 {
-        self.attributes
-            .value(attribute)
-            .unwrap_or(attribute.definition().default)
     }
 }
