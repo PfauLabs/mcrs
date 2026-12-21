@@ -90,6 +90,7 @@ pub use item_packets::ItemRoute;
 pub use item_packets::creative_slot;
 pub use item_packets::item_packet;
 pub use item_packets::item_route;
+pub use particles::map_explosion;
 pub use particles::map_particle;
 pub use particles::map_particle_with;
 pub use particles::map_sound;

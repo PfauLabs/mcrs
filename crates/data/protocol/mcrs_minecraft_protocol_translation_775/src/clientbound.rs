@@ -4,7 +4,7 @@ use mcrs_minecraft_protocol::nbt::WireNbt;
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::map_sound;
+use mcrs_minecraft_protocol_translation_rules::map_explosion;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks, add_entity};
 
 use crate::body::HOVERS;
@@ -72,22 +72,7 @@ pub(crate) fn explosion(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    e.bytes(32)?;
-    if *e.read::<u8>()?.value() != 0 {
-        e.bytes(24)?;
-    }
-    particle::particle(stacks, e)?;
-    map_sound(stacks, e)?;
-    let block_particles = e.read::<VarInt>()?.value().0;
-    for _ in 0..block_particles {
-        particle::particle(stacks, e)?;
-        e.bytes(8)?;
-        e.read::<VarInt>()?;
-    }
-    if !e.rest().is_empty() {
-        return Err(MALFORMED);
-    }
-    Ok(())
+    map_explosion(stacks, e, particle::particle)
 }
 
 fn team(e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {

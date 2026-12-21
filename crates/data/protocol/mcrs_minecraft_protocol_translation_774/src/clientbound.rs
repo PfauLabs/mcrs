@@ -1,7 +1,6 @@
 use alloc::string::ToString;
 use alloc::vec;
 use mcrs_minecraft_environment::ClockTime;
-use mcrs_minecraft_protocol_clientbound::head;
 use mcrs_minecraft_text::field_name::EXTRA;
 
 use mcrs_minecraft_protocol::Decode;
@@ -11,8 +10,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::map_explosion;
 use mcrs_minecraft_protocol_translation_rules::map_particle;
-use mcrs_minecraft_protocol_translation_rules::map_sound;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks, add_entity};
 
 use mcrs_minecraft_game_mode::GameMode;
@@ -23,7 +22,6 @@ use crate::state::{ClockState, State};
 use mcrs_minecraft_entity_type_key::entity_type_keys::{ENTITY_TYPE_775, EntityType};
 
 const LOGIN_FLAGS: usize = 3;
-const BLOCK_PARTICLE_FACTORS: usize = 8;
 
 const TEXT: &str = "text";
 const TRANSLATE: &str = "translate";
@@ -185,20 +183,7 @@ pub(crate) fn explosion(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    e.bytes(head::EXPLOSION_HEAD_BYTES)?;
-    if *e.read::<u8>()?.value() != 0 {
-        e.bytes(head::KNOCKBACK_BYTES)?;
-    }
-    map_particle(stacks, e, stack::template_down)?;
-    map_sound(stacks, e)?;
-    let block_particles = e.read::<VarInt>()?.value().0;
-    for _ in 0..block_particles {
-        map_particle(stacks, e, stack::template_down)?;
-        e.bytes(BLOCK_PARTICLE_FACTORS)?;
-        e.read::<VarInt>()?;
-    }
-    if !e.rest().is_empty() {
-        return Err(MALFORMED);
-    }
-    Ok(())
+    map_explosion(stacks, e, |stacks, e| {
+        map_particle(stacks, e, stack::template_down)
+    })
 }

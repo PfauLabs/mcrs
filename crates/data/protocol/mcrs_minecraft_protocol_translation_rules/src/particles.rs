@@ -1,6 +1,7 @@
 use crate::stack::Stacks;
 use mcrs_minecraft_particle::{OptionsForm, skip_options};
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_clientbound::head;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, MALFORMED, Part, SoundHolder, TranslateError, sound_holder,
 };
@@ -79,4 +80,29 @@ pub(crate) fn replace_holder<'a>(
         e.replace(holder, &mapped)?;
     }
     Ok(matches!(mapped, SoundHolder::Direct(_)))
+}
+
+const BLOCK_PARTICLE_FACTOR_BYTES: usize = 2 * size_of::<f32>();
+
+pub fn map_explosion(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+    particle: impl Fn(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
+) -> Result<(), TranslateError> {
+    e.bytes(head::EXPLOSION_HEAD_BYTES)?;
+    if *e.read::<u8>()?.value() != 0 {
+        e.bytes(head::KNOCKBACK_BYTES)?;
+    }
+    particle(stacks, e)?;
+    map_sound(stacks, e)?;
+    let block_particles = e.read::<VarInt>()?.value().0;
+    for _ in 0..block_particles {
+        particle(stacks, e)?;
+        e.bytes(BLOCK_PARTICLE_FACTOR_BYTES)?;
+        e.read::<VarInt>()?;
+    }
+    if !e.rest().is_empty() {
+        return Err(MALFORMED);
+    }
+    Ok(())
 }

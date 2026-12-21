@@ -1,16 +1,14 @@
 use mcrs_minecraft_protocol::{VarInt, VarLong};
-use mcrs_minecraft_protocol_clientbound::head;
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_core::{Editor, Frame, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::map_explosion;
 use mcrs_minecraft_protocol_translation_rules::map_particle;
-use mcrs_minecraft_protocol_translation_rules::map_sound;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
 
 use crate::stack;
 use crate::state::State;
 
-const BLOCK_PARTICLE_FACTORS: usize = 8;
 const BORDER_HEAD: usize = 32;
 const BORDER_SIZES: usize = 16;
 const MILLISECONDS_PER_TICK: i64 = 50;
@@ -96,20 +94,5 @@ pub(crate) fn explosion(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    e.bytes(head::EXPLOSION_HEAD_BYTES)?;
-    if *e.read::<u8>()?.value() != 0 {
-        e.bytes(head::KNOCKBACK_BYTES)?;
-    }
-    map_particle(stacks, e, stack::down)?;
-    map_sound(stacks, e)?;
-    let block_particles = e.read::<VarInt>()?.value().0;
-    for _ in 0..block_particles {
-        map_particle(stacks, e, stack::down)?;
-        e.bytes(BLOCK_PARTICLE_FACTORS)?;
-        e.read::<VarInt>()?;
-    }
-    if !e.rest().is_empty() {
-        return Err(MALFORMED);
-    }
-    Ok(())
+    map_explosion(stacks, e, |stacks, e| map_particle(stacks, e, stack::down))
 }
