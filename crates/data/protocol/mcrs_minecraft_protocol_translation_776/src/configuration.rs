@@ -73,6 +73,11 @@ pub(crate) fn renamed_registry(name: &str) -> Option<&'static str> {
         .find_map(|(source, target)| (source == name).then_some(target))
 }
 
+pub(crate) fn without_counterpart(name: &str) -> bool {
+    CONFIGURED.iter().all(|(source, _)| *source != name)
+        && RENAMED_REGISTRIES.iter().any(|row| row.target == name)
+}
+
 fn record_pot_patterns(patterns: &mut Vec<Option<u16>>, entries: &[Entry<'_>]) {
     patterns.clear();
     for entry in entries {

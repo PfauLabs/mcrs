@@ -10,12 +10,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     ResourceKind, argument_id, argument_properties, resource_argument,
 };
 
-use crate::configuration::{CONFIGURED_FEATURE, renamed_registry};
-
-const WITHOUT_COUNTERPART: [&str; 2] = [
-    "minecraft:worldgen/material_condition",
-    "minecraft:worldgen/material_rule",
-];
+use crate::configuration::{CONFIGURED_FEATURE, renamed_registry, without_counterpart};
 
 pub(crate) fn parser(
     hop: &HopContext,
@@ -55,7 +50,7 @@ fn properties<'a>(
     };
     let registry = e.read::<&[u8]>()?;
     let name = core::str::from_utf8(registry.value()).map_err(|_| MALFORMED)?;
-    if WITHOUT_COUNTERPART.contains(&name) {
+    if without_counterpart(name) {
         e.remove(&registry)?;
         return e.replace(field, &argument_id(RESOURCE_LOCATION)?);
     }
