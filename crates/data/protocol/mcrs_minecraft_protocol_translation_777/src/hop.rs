@@ -64,9 +64,8 @@ const DOWN: &[HookRow<State>] = &[
             tags(
                 c,
                 decode_tags(f.body)?,
-                &[],
+                &configuration::ADDED_TAGS,
                 no_claim,
-                configuration::derive,
             )
         },
     ),
@@ -103,9 +102,8 @@ const DOWN: &[HookRow<State>] = &[
         tags(
             c,
             decode_tags(f.body)?,
-            &[],
+            &configuration::ADDED_TAGS,
             no_claim,
-            configuration::derive,
         )
     }),
     HookRow::play(source::COMMANDS, |c, f| {

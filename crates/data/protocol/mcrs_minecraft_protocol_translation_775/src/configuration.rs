@@ -8,7 +8,7 @@ use crate::body;
 pub(crate) const ADDED_TAGS: [AddedTag; 1] = [AddedTag {
     registry: "minecraft:block",
     name: rl!("minecraft:concrete_powder"),
-    source: "minecraft:concrete_powders",
+    sources: &["minecraft:concrete_powders"],
 }];
 
 pub(crate) fn entry(c: &mut Ctx<'_, ()>, entry: RegistryEntry<'_>) -> Result<(), TranslateError> {

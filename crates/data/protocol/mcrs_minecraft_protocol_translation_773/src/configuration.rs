@@ -2,7 +2,9 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, RegistryTags, TagGroup};
+use mcrs_minecraft_protocol::configuration::{
+    ClientboundRegistryData, ClientboundUpdateTags, RegistryTags, TagGroup,
+};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::configuration_clientbound as target;
@@ -11,7 +13,7 @@ use mcrs_minecraft_protocol_translation_core::{Frame, Records, next_raw};
 use mcrs_minecraft_protocol_translation_rules::translate_registry;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Outcome, RegistryEntry};
 use mcrs_minecraft_protocol_translation_rules::{decode_registry_data, decode_tags};
-use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, no_claim, tags};
+use mcrs_minecraft_protocol_translation_rules::{insert_packet, map_tags, no_before, no_claim};
 
 use crate::biome;
 use crate::climate::Climate;
@@ -52,7 +54,7 @@ pub(crate) fn update_tags(
 ) -> Result<Handled, TranslateError> {
     let packet = decode_tags(frame.body)?;
     release(c, &packet.registries)?;
-    tags(c, packet, &[], no_claim, biome_tags)
+    biome_tags(c, packet)
 }
 
 pub(crate) fn finish_configuration(
@@ -71,7 +73,7 @@ pub(crate) fn play_update_tags(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    tags(c, decode_tags(frame.body)?, &[], no_claim, biome_tags)
+    biome_tags(c, decode_tags(frame.body)?)
 }
 
 fn release(c: &mut Ctx<'_, State>, tags: &[RegistryTags<'_>]) -> Result<(), TranslateError> {
@@ -172,19 +174,25 @@ fn biome_climate<'c>(
 
 fn biome_tags(
     c: &mut Ctx<'_, State>,
-    name: &str,
-    groups: &mut Vec<TagGroup<'_>>,
-) -> Result<(), TranslateError> {
-    if name == BIOME {
+    packet: ClientboundUpdateTags<'_>,
+) -> Result<Handled, TranslateError> {
+    let mut packet = map_tags(c, packet, &[], no_claim)?;
+    for group in packet
+        .registries
+        .iter_mut()
+        .filter(|group| group.registry == BIOME)
+    {
         for (name, ids) in [
             (HAS_CLOSER_WATER_FOG, &c.state.closer_water_fog),
             (PLAYS_UNDERWATER_MUSIC, &c.state.underwater_music),
         ] {
-            groups.push(TagGroup {
+            group.tags.push(TagGroup {
                 name,
                 entries: ids.iter().copied().map(VarInt).collect(),
             });
         }
     }
-    Ok(())
+    let target = c.target()?;
+    insert_packet(c, target, &packet)?;
+    Ok(Handled::Done)
 }

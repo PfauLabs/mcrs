@@ -25,42 +25,42 @@ pub(crate) const ADDED_TAGS: [AddedTag; 8] = [
     AddedTag {
         registry: BLOCK,
         name: rl!("minecraft:bamboo_plantable_on"),
-        source: "minecraft:supports_bamboo",
+        sources: &["minecraft:supports_bamboo"],
     },
     AddedTag {
         registry: BLOCK,
         name: rl!("minecraft:big_dripleaf_placeable"),
-        source: "minecraft:supports_big_dripleaf",
+        sources: &["minecraft:supports_big_dripleaf"],
     },
     AddedTag {
         registry: BLOCK,
         name: rl!("minecraft:dry_vegetation_may_place_on"),
-        source: "minecraft:supports_dry_vegetation",
+        sources: &["minecraft:supports_dry_vegetation"],
     },
     AddedTag {
         registry: BLOCK,
         name: rl!("minecraft:mushroom_grow_block"),
-        source: "minecraft:overrides_mushroom_light_requirement",
+        sources: &["minecraft:overrides_mushroom_light_requirement"],
     },
     AddedTag {
         registry: BLOCK,
         name: rl!("minecraft:small_dripleaf_placeable"),
-        source: "minecraft:supports_small_dripleaf",
+        sources: &["minecraft:supports_small_dripleaf"],
     },
     AddedTag {
         registry: BLOCK,
         name: rl!("minecraft:snow_layer_can_survive_on"),
-        source: "minecraft:support_override_snow_layer",
+        sources: &["minecraft:support_override_snow_layer"],
     },
     AddedTag {
         registry: BLOCK,
         name: rl!("minecraft:snow_layer_cannot_survive_on"),
-        source: "minecraft:cannot_support_snow_layer",
+        sources: &["minecraft:cannot_support_snow_layer"],
     },
     AddedTag {
         registry: ITEM,
         name: rl!("minecraft:dyeable"),
-        source: "minecraft:cauldron_can_remove_dye",
+        sources: &["minecraft:cauldron_can_remove_dye"],
     },
 ];
 

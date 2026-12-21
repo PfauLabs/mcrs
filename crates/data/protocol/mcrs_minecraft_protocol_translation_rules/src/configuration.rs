@@ -19,7 +19,7 @@ use crate::tag_join::TagJoin;
 pub struct AddedTag {
     pub registry: &'static str,
     pub name: ResourceLocation<'static>,
-    pub source: &'static str,
+    pub sources: &'static [&'static str],
 }
 
 pub struct RegistryEntry<'a> {
@@ -83,14 +83,6 @@ pub fn no_claim<'b, S>(
     _: &RegistryTags<'b>,
 ) -> Result<Option<RegistryTags<'b>>, TranslateError> {
     Ok(None)
-}
-
-pub fn no_after<S>(
-    _: &mut Ctx<'_, S>,
-    _: &str,
-    _: &mut Vec<TagGroup<'_>>,
-) -> Result<(), TranslateError> {
-    Ok(())
 }
 
 fn source_only(hop: &HopContext, name: &str) -> bool {
@@ -157,12 +149,26 @@ pub fn tags<'b, S>(
     c: &mut Ctx<'_, S>,
     packet: ClientboundUpdateTags<'b>,
     added: &[AddedTag],
+    claim: impl FnMut(
+        &mut Ctx<'_, S>,
+        &RegistryTags<'b>,
+    ) -> Result<Option<RegistryTags<'b>>, TranslateError>,
+) -> Result<Handled, TranslateError> {
+    let packet = map_tags(c, packet, added, claim)?;
+    let target = c.target()?;
+    insert_packet(c, target, &packet)?;
+    Ok(Handled::Done)
+}
+
+pub fn map_tags<'b, S>(
+    c: &mut Ctx<'_, S>,
+    packet: ClientboundUpdateTags<'b>,
+    added: &[AddedTag],
     mut claim: impl FnMut(
         &mut Ctx<'_, S>,
         &RegistryTags<'b>,
     ) -> Result<Option<RegistryTags<'b>>, TranslateError>,
-    mut after: impl FnMut(&mut Ctx<'_, S>, &str, &mut Vec<TagGroup<'b>>) -> Result<(), TranslateError>,
-) -> Result<Handled, TranslateError> {
+) -> Result<ClientboundUpdateTags<'b>, TranslateError> {
     let mut registries = Vec::with_capacity(packet.registries.len());
     let mut seen = Vec::new();
     for mut group in packet.registries {
@@ -184,22 +190,31 @@ pub fn tags<'b, S>(
             }
         }
         for row in added.iter().filter(|row| row.registry == name) {
-            let entries = group
-                .tags
-                .iter()
-                .find(|tag| tag.name == row.source)
-                .map(|tag| tag.entries.clone());
-            if let Some(entries) = entries {
-                group.tags.push(TagGroup {
-                    name: row.name,
-                    entries,
-                });
+            if group.tags.iter().any(|tag| tag.name == row.name) {
+                continue;
             }
+            let mut sources = row
+                .sources
+                .iter()
+                .map(|source| group.tags.iter().find(|tag| tag.name == *source));
+            let Some(Some(first)) = sources.next() else {
+                continue;
+            };
+            let Some(rest) = sources.collect::<Option<Vec<&TagGroup<'_>>>>() else {
+                continue;
+            };
+            let entries = first
+                .entries
+                .iter()
+                .filter(|entry| rest.iter().all(|tag| tag.entries.contains(entry)))
+                .copied()
+                .collect();
+            group.tags.push(TagGroup {
+                name: row.name,
+                entries,
+            });
         }
-        after(c, &name, &mut group.tags)?;
         registries.push(group);
     }
-    let target = c.target()?;
-    insert_packet(c, target, &ClientboundUpdateTags { registries })?;
-    Ok(Handled::Done)
+    Ok(ClientboundUpdateTags { registries })
 }

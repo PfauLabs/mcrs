@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v773::play_serverbound as n
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
     HookRow, Hooks, Hop, award_stats_round_trip, commands, container_click, creative_slot_packet,
-    decode_tags, explode, level_particles, no_after, no_before, no_claim, registry_data,
+    decode_tags, explode, level_particles, no_before, no_claim, registry_data,
     section_blocks_update, tags,
 };
 
@@ -54,7 +54,7 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::new(
         Phase::Configuration,
         configuration_source::UPDATE_TAGS,
-        |c, f| tags(c, decode_tags(f.body)?, &[], no_claim, no_after),
+        |c, f| tags(c, decode_tags(f.body)?, &[], no_claim),
     ),
     HookRow::new(
         Phase::Configuration,
@@ -62,7 +62,7 @@ const DOWN: &[HookRow<State>] = &[
         configuration::conduct,
     ),
     HookRow::play(source::UPDATE_TAGS, |c, f| {
-        tags(c, decode_tags(f.body)?, &[], no_claim, no_after)
+        tags(c, decode_tags(f.body)?, &[], no_claim)
     }),
     HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk_packet),
     HookRow::play(source::BLOCK_ENTITY_DATA, chunk::block_entity),

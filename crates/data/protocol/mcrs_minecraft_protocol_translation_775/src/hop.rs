@@ -9,8 +9,8 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v776::play_serverbound as n
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
     Handled, HookRow, Hooks, Hop, award_stats_merged, block_entity_data, commands, container_click,
-    creative_slot_packet, decode_tags, dropped, explode, level_particles, no_after, no_before,
-    no_claim, no_known_packs, registry_data, tags,
+    creative_slot_packet, decode_tags, dropped, explode, level_particles, no_before, no_claim,
+    no_known_packs, registry_data, tags,
 };
 
 use crate::body;
@@ -57,7 +57,6 @@ const DOWN: &[HookRow<()>] = &[
                 decode_tags(f.body)?,
                 &configuration::ADDED_TAGS,
                 no_claim,
-                no_after,
             )
         },
     ),
@@ -107,7 +106,6 @@ const DOWN: &[HookRow<()>] = &[
             decode_tags(f.body)?,
             &configuration::ADDED_TAGS,
             no_claim,
-            no_after,
         )
     }),
 ];

@@ -55,7 +55,7 @@ pub use configuration::RegistryEntry;
 pub use configuration::decode_registry_data;
 pub use configuration::decode_tags;
 pub use configuration::insert_packet;
-pub use configuration::no_after;
+pub use configuration::map_tags;
 pub use configuration::no_before;
 pub use configuration::no_claim;
 pub use configuration::registry_data;

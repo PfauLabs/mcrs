@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
     HookRow, Hooks, Hop, PhaseHook, award_stats_merged, block_entity_data_counted, commands,
     container_click, creative_slot_packet, decode_tags, dropped, explode, level_particles,
-    map_particle, no_after, no_claim, registry_data, section_blocks_update, tags,
+    map_particle, no_claim, registry_data, section_blocks_update, tags,
 };
 
 use crate::body::{self, HOVERS};
@@ -49,7 +49,6 @@ const DOWN: &[HookRow<State>] = &[
                 decode_tags(f.body)?,
                 &configuration::ADDED_TAGS,
                 no_claim,
-                no_after,
             )
         },
     ),
@@ -59,7 +58,6 @@ const DOWN: &[HookRow<State>] = &[
             decode_tags(f.body)?,
             &configuration::ADDED_TAGS,
             no_claim,
-            no_after,
         )
     }),
     HookRow::play(source::LOGIN, clientbound::login),

@@ -5,12 +5,11 @@ use mcrs_minecraft_protocol::PROTOCOL_26_3;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation_core::Schema;
-use mcrs_minecraft_protocol_translation_rules::Handled;
+use mcrs_minecraft_protocol_translation_rules::{AddedTag, Handled};
 
-use mcrs_minecraft_protocol::configuration::TagGroup;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_resource::{ResourceLocation, rl};
+use mcrs_minecraft_resource::rl;
 
 use crate::state::State;
 
@@ -144,19 +143,16 @@ const FLOWING_FLUIDS: [FluidFlow; 2] = [
     },
 ];
 
-struct DerivedTag {
-    name: ResourceLocation<'static>,
-    all_of: &'static [&'static str],
-}
-
-const ENTITY_TYPE_TAGS: [DerivedTag; 2] = [
-    DerivedTag {
+pub(crate) const ADDED_TAGS: [AddedTag; 2] = [
+    AddedTag {
+        registry: ENTITY_TYPE,
         name: rl!("minecraft:freeze_immune_entity_types"),
-        all_of: &["minecraft:immune_to_freezing"],
+        sources: &["minecraft:immune_to_freezing"],
     },
-    DerivedTag {
+    AddedTag {
+        registry: ENTITY_TYPE,
         name: rl!("minecraft:ignores_poison_and_regen"),
-        all_of: &[
+        sources: &[
             "minecraft:immune_to_poison",
             "minecraft:immune_to_regeneration",
         ],
@@ -427,46 +423,6 @@ fn fill_fields(compound: &mut NbtCompound, fields: &[&str]) {
         if compound.get(field).is_none() {
             compound.put_string(field, EMPTY_SOUND.to_string());
         }
-    }
-}
-
-pub(crate) fn derive(
-    _: &mut Ctx<'_, State>,
-    name: &str,
-    tags: &mut Vec<TagGroup<'_>>,
-) -> Result<(), TranslateError> {
-    if name == ENTITY_TYPE {
-        derive_tags(tags);
-    }
-    Ok(())
-}
-
-fn derive_tags(tags: &mut Vec<TagGroup<'_>>) {
-    for derived in &ENTITY_TYPE_TAGS {
-        if tags.iter().any(|tag| tag.name == derived.name) {
-            continue;
-        }
-        let mut sources = derived
-            .all_of
-            .iter()
-            .map(|name| tags.iter().find(|tag| tag.name == *name));
-        let Some(Some(first)) = sources.next() else {
-            continue;
-        };
-        let rest: Option<Vec<&TagGroup<'_>>> = sources.collect();
-        let Some(rest) = rest else {
-            continue;
-        };
-        let entries = first
-            .entries
-            .iter()
-            .filter(|entry| rest.iter().all(|tag| tag.entries.contains(entry)))
-            .copied()
-            .collect();
-        tags.push(TagGroup {
-            name: derived.name,
-            entries,
-        });
     }
 }
 
