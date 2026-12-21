@@ -11,7 +11,6 @@ use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::nbt::WireNbt;
 
 use crate::remap::Remap;
 use crate::remap::Remaps;
@@ -263,28 +262,12 @@ impl<'a, 'e> Editor<'a, 'e> {
         u32::try_from(target).map_err(|_| TranslateError::Internal)
     }
 
-    pub fn map_optional_block_state(&mut self, states: &Remap) -> Result<(), TranslateError> {
-        let source = self.read::<VarInt>()?;
-        let state = u32::try_from(source.value.0).map_err(|_| MALFORMED)?;
-        let mapped = if state == 0 { 0 } else { states.wire(state)? };
-        self.replace_var_int(&source, mapped)
-    }
-
     pub fn holder_set(&mut self, remap: &Remap) -> Result<(), TranslateError> {
         match self.read::<VarInt>()?.value.0 {
             0 => self.read::<&[u8]>().map(drop),
             listed if listed < 0 => Err(MALFORMED),
             listed => (1..listed).try_for_each(|_| self.map_var_int(remap).map(drop)),
         }
-    }
-
-    pub fn trim_pattern_holder(&mut self) -> Result<(), TranslateError> {
-        if self.read::<VarInt>()?.value.0 == 0 {
-            self.read::<&[u8]>()?;
-            self.read::<WireNbt>()?;
-            self.bytes(1)?;
-        }
-        Ok(())
     }
 
     pub fn recount<T>(&mut self, count: &Part<'a, T>, value: u32) -> Result<(), TranslateError> {

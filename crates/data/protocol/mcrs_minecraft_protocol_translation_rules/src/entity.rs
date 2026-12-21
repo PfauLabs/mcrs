@@ -9,7 +9,8 @@ use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::{EntityDataTable, EntityDataValue, IdValue};
 
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, HopContext, MALFORMED, Part, Records, Remaps, SessionState, TranslateError,
+    Editor, Edits, HopContext, MALFORMED, Part, Records, Remap, Remaps, SessionState,
+    TranslateError,
 };
 
 use crate::stack::{StackWalk, Stacks};
@@ -229,10 +230,17 @@ pub fn map_entity_value(
                 e.read_to(rest).map(drop)
             }
             IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
-            IdValue::OptionalBlockState => e.map_optional_block_state(&down.block_state),
+            IdValue::OptionalBlockState => map_optional_block_state(e, &down.block_state),
             IdValue::Particle => (walks.particle)(stacks, e),
         },
     )
+}
+
+fn map_optional_block_state(e: &mut Editor<'_, '_>, states: &Remap) -> Result<(), TranslateError> {
+    let source = e.read::<VarInt>()?;
+    let state = u32::try_from(source.value().0).map_err(|_| MALFORMED)?;
+    let mapped = if state == 0 { 0 } else { states.wire(state)? };
+    e.replace_var_int(&source, mapped)
 }
 
 fn entity_value<'a>(
