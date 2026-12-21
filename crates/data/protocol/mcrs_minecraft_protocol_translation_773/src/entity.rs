@@ -47,13 +47,11 @@ pub(crate) fn add_entity_packet(
         &c.hop.down,
         &mut c.session.edits,
         target::ADD_ENTITY,
-        ENTITY_TYPE_774
-            .id(EntityType::FallingBlock)
-            .ok_or(TranslateError::Internal)?,
+        |_| None,
         frame.body,
         &mut c.out,
     )
-    .map(|()| Handled::Done)
+    .map(|_| Handled::Done)
 }
 
 pub(crate) fn remove_entities(

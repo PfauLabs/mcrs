@@ -11,9 +11,9 @@ use std::process::{Command, Stdio};
 use crate::error::TranslationError;
 use crate::remap::{
     BLOCK, Generated, ITEM, PACKET_TABLES, Result, Schema, VersionFile, attach_substitutes,
-    bed_states, block_rules, check_hop_complete, empty_sounds, flowing_fluids, invalid, key_index,
-    key_renames, key_substitutes, packet_ids, read_json, read_schema, source_only_entity_blocks,
-    source_only_sounds,
+    bed_states, block_rules, check_hop_complete, empty_sounds, falling_blocks, flowing_fluids,
+    invalid, key_index, key_renames, key_substitutes, packet_ids, read_json, read_schema,
+    source_only_entity_blocks, source_only_sounds,
 };
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -875,7 +875,8 @@ fn tables_source(
          pub(crate) static TO_NATIVE: [[Option<Span>; SCHEMA_COUNT]; DOMAINS] = [\n{}];\n\
          pub(crate) static FROM_NATIVE: [[Option<Span>; SCHEMA_COUNT]; DOMAINS] = [\n{}];\n\
          pub(crate) static ENTRIES: &[u8] = include_bytes!(\"{REMAP_BIN_FROM_GENERATED}\");\n\
-         pub(crate) static EMPTY_SOUND: [Option<u32>; SCHEMA_COUNT] = [{}];\n",
+         pub(crate) static EMPTY_SOUND: [Option<u32>; SCHEMA_COUNT] = [{}];\n\
+         pub(crate) static FALLING_BLOCK: [Option<u32>; SCHEMA_COUNT] = [{}];\n",
         registries.len(),
         out.sizes,
         out.up,
@@ -883,6 +884,7 @@ fn tables_source(
         out.to_native,
         out.from_native,
         empty_sounds(schemas),
+        falling_blocks(schemas),
     )
 }
 

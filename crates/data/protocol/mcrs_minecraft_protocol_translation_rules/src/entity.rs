@@ -13,20 +13,31 @@ use mcrs_minecraft_protocol_translation_core::{
 use crate::stack::{StackWalk, Stacks};
 use crate::text::Hovers;
 
+pub struct AddedEntity {
+    pub entity: i32,
+    pub kind: u32,
+}
+
 pub fn add_entity(
     down: &Remaps,
     edits: &mut Edits,
     target: i32,
-    falling_block: u32,
+    substitute: impl FnOnce(u32) -> Option<i32>,
     body: &[u8],
     out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
+) -> Result<AddedEntity, TranslateError> {
+    let falling_block = down.entity_type.from().falling_block();
+    let mut added = AddedEntity { entity: 0, kind: 0 };
     out.edit(edits, target, body, |e| {
-        e.read::<VarInt>()?;
+        added.entity = e.read::<VarInt>()?.value().0;
         e.bytes(16)?;
         let source = e.read::<VarInt>()?;
         let kind = u32::try_from(source.value().0).map_err(|_| MALFORMED)?;
-        let mapped = down.entity_type.wire(kind)?;
+        added.kind = kind;
+        let mapped = match substitute(kind) {
+            Some(mapped) => mapped,
+            None => down.entity_type.wire(kind)?,
+        };
         e.replace_var_int(&source, mapped)?;
         e.bytes(head::POSITION_BYTES)?;
         let low = *e.read::<u8>()?.value();
@@ -37,11 +48,12 @@ pub fn add_entity(
             }
         }
         e.bytes(3)?;
-        if kind == falling_block {
+        if Some(kind) == falling_block {
             e.map_var_int(&down.block_state)?;
         }
         Ok(())
-    })
+    })?;
+    Ok(added)
 }
 
 pub fn entity_type(

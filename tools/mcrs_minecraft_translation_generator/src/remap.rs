@@ -874,17 +874,25 @@ fn read_renames(path: &Path, older: &Schema, newer: &Schema) -> Result<Renames> 
 }
 
 pub(crate) fn empty_sounds(schemas: &[Schema]) -> String {
+    key_ids(
+        schemas,
+        "minecraft:sound_event",
+        "minecraft:intentionally_empty",
+    )
+}
+
+pub(crate) fn falling_blocks(schemas: &[Schema]) -> String {
+    key_ids(schemas, "minecraft:entity_type", "minecraft:falling_block")
+}
+
+fn key_ids(schemas: &[Schema], domain: &str, key: &str) -> String {
     let ids: Vec<String> = schemas
         .iter()
         .map(|schema| {
             schema
                 .domains
-                .get("minecraft:sound_event")
-                .and_then(|names| {
-                    names
-                        .iter()
-                        .position(|name| name == "minecraft:intentionally_empty")
-                })
+                .get(domain)
+                .and_then(|names| names.iter().position(|name| name == key))
                 .map_or_else(|| "None".to_owned(), |id| format!("Some({id})"))
         })
         .collect();

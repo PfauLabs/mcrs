@@ -13973,6 +13973,16 @@ pub(crate) static EMPTY_SOUND: [Option<u32>; SCHEMA_COUNT] = [
     Some(1119),
     None,
 ];
+pub(crate) static FALLING_BLOCK: [Option<u32>; SCHEMA_COUNT] = [
+    Some(49),
+    Some(49),
+    Some(50),
+    Some(51),
+    Some(51),
+    Some(51),
+    Some(52),
+    Some(52),
+];
 pub(crate) struct SourceOnlySound {
     pub(crate) from: usize,
     pub(crate) id: u32,

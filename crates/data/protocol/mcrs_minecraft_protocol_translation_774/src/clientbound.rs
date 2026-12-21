@@ -19,7 +19,6 @@ use mcrs_minecraft_protocol_clientbound::GameEventKind;
 
 use crate::stack;
 use crate::state::{ClockState, State};
-use mcrs_minecraft_entity_type_key::entity_type_keys::{ENTITY_TYPE_775, EntityType};
 
 const LOGIN_FLAGS: usize = 3;
 
@@ -60,13 +59,11 @@ pub(crate) fn add_entity_packet(
         &c.hop.down,
         &mut c.session.edits,
         target::ADD_ENTITY,
-        ENTITY_TYPE_775
-            .id(EntityType::FallingBlock)
-            .ok_or(TranslateError::Internal)?,
+        |_| None,
         frame.body,
         &mut c.out,
     )
-    .map(|()| Handled::Done)
+    .map(|_| Handled::Done)
 }
 
 fn is_spectator(game_mode: u8) -> bool {

@@ -9,7 +9,6 @@ use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks, add_entity
 
 use crate::body::HOVERS;
 use crate::particle;
-use mcrs_minecraft_entity_type_key::entity_type_keys::{ENTITY_TYPE_776, EntityType};
 
 const ATTRIBUTE: &str = "minecraft:attribute";
 const TEAM_ADD: u8 = 0;
@@ -59,13 +58,11 @@ pub(crate) fn add_entity_packet(
         &c.hop.down,
         &mut c.session.edits,
         target::ADD_ENTITY,
-        ENTITY_TYPE_776
-            .id(EntityType::FallingBlock)
-            .ok_or(TranslateError::Internal)?,
+        |_| None,
         frame.body,
         &mut c.out,
     )
-    .map(|()| Handled::Done)
+    .map(|_| Handled::Done)
 }
 
 pub(crate) fn explosion(

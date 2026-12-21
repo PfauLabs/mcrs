@@ -1,6 +1,5 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::head;
 use mcrs_minecraft_protocol_field::ByteAngle;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_translation_rules::Handled;
@@ -68,20 +67,15 @@ pub(crate) fn add_entity_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let body = frame.body;
-    let mut input = body;
-    let entity = VarInt::decode(&mut input)?.0;
-    input = input.get(head::UUID_BYTES..).ok_or(MALFORMED)?;
-    let kind = u32::try_from(VarInt::decode(&mut input)?.0).map_err(|_| MALFORMED)?;
-    add_entity(
+    let added = add_entity(
         &c.hop.down,
         &mut c.session.edits,
         target::ADD_ENTITY,
-        u32::from(EntityType::FallingBlock.id().number()),
-        body,
+        |_| None,
+        frame.body,
         &mut c.out,
     )?;
-    track_entity(c.session, (entity, kind))?;
+    track_entity(c.session, (added.entity, added.kind))?;
     Ok(Handled::Done)
 }
 

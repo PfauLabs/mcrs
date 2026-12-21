@@ -4,7 +4,6 @@ use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::PacketSide;
 
 use crate::data::DOMAIN_LENS;
-use crate::data::EMPTY_SOUND;
 use crate::data::FLOWING_FLUIDS;
 use crate::data::NATIVE;
 use crate::data::REGISTRY_NAMES;
@@ -12,6 +11,7 @@ use crate::data::SCHEMA_COUNT;
 use crate::data::SCHEMA_ROWS;
 use crate::data::SOURCE_ONLY_SOUNDS;
 use crate::data::SchemaRow;
+use crate::data::{EMPTY_SOUND, FALLING_BLOCK};
 
 #[derive(Clone, Copy)]
 pub struct Schema(&'static SchemaRow);
@@ -64,6 +64,11 @@ impl Schema {
     #[must_use]
     pub fn empty_sound(self) -> Option<u32> {
         EMPTY_SOUND.get(self.index()).copied().flatten()
+    }
+
+    #[must_use]
+    pub fn falling_block(self) -> Option<u32> {
+        FALLING_BLOCK.get(self.index()).copied().flatten()
     }
 
     #[must_use]

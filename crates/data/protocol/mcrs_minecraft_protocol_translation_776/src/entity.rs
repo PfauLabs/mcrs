@@ -169,56 +169,29 @@ pub(crate) fn add_entity(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
-    let mut entity = 0;
-    out.edit(edits, target::ADD_ENTITY, body, |e| {
-        entity = e.read::<VarInt>()?.value().0;
-        e.bytes(16)?;
-        let source = e.read::<VarInt>()?;
-        let kind = u32::try_from(source.value().0).map_err(|_| MALFORMED)?;
-        let key = ENTITY_TYPE_777.key(kind);
-        let mapped = if key == Some(EntityType::Cushion) {
-            ENTITY_TYPE_776
-                .id(EntityType::Interaction)
-                .and_then(|id| i32::try_from(id).ok())
-                .ok_or(TranslateError::Internal)?
-        } else {
-            down.entity_type.wire(kind)?
-        };
-        e.replace_var_int(&source, mapped)?;
-        e.bytes(head::POSITION_BYTES)?;
-        let low = *e.read::<u8>()?.value();
-        if low != 0 {
-            e.bytes(5)?;
-            if low & 4 != 0 {
-                e.read::<VarInt>()?;
-            }
-        }
-        e.bytes(3)?;
-        if key == Some(EntityType::FallingBlock) {
-            e.map_var_int(&down.block_state)?;
-        }
-        Ok(())
-    })?;
-    if is_cushion(body)? {
+    let interaction = ENTITY_TYPE_776
+        .id(EntityType::Interaction)
+        .and_then(|id| i32::try_from(id).ok());
+    let added = mcrs_minecraft_protocol_translation_rules::add_entity(
+        down,
+        edits,
+        target::ADD_ENTITY,
+        |kind| interaction.filter(|_| ENTITY_TYPE_777.key(kind) == Some(EntityType::Cushion)),
+        body,
+        out,
+    )?;
+    if ENTITY_TYPE_777.key(added.kind) == Some(EntityType::Cushion) {
         out.edit(edits, target::SET_ENTITY_DATA, &[], |e| {
             let here = e.here();
             let width = cushion_value(CUSHION_WIDTH_INDEX, EntityDataKind::Float)?;
             let height = cushion_value(CUSHION_HEIGHT_INDEX, EntityDataKind::Float)?;
             let response = cushion_value(CUSHION_RESPONSE_INDEX, EntityDataKind::Boolean)?;
-            e.insert(&here, &(VarInt(entity), width, CUSHION_WIDTH))?;
+            e.insert(&here, &(VarInt(added.entity), width, CUSHION_WIDTH))?;
             e.insert(&here, &(height, CUSHION_HEIGHT))?;
             e.insert(&here, &(response, 1u8, METADATA_END))
         })?;
     }
     Ok(Handled::Done)
-}
-
-fn is_cushion(body: &[u8]) -> Result<bool, TranslateError> {
-    let mut input = body;
-    VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
-    input = input.get(16..).ok_or(MALFORMED)?;
-    let kind = u32::try_from(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0);
-    Ok(kind.ok().and_then(|kind| ENTITY_TYPE_777.key(kind)) == Some(EntityType::Cushion))
 }
 
 fn cushion_value(index: u8, kind: EntityDataKind) -> Result<(u8, VarInt), TranslateError> {
