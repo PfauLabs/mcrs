@@ -8,7 +8,7 @@ use mcrs_minecraft_item_shape::{
 use mcrs_minecraft_item_shape_codec::{Rejected, SavedSink, walk_saved, walk_stack};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
-    EntryChange, HoverItem, Hovers, ObjectContent, full_key, substitute_entry,
+    EntryChange, HoverItem, Hovers, ObjectContent, full_key, retain_counted, substitute_entry,
 };
 use mcrs_minecraft_text::parse_hyphenated_uuid;
 
@@ -97,9 +97,8 @@ pub(crate) fn debug_stick(hop: Direction, state: &mut NbtTag) -> Walked {
             lost: 0,
         };
     };
-    let listed = state.child_tags.len();
     let mut renamed = false;
-    state.child_tags.retain_mut(|(key, _)| {
+    let lost = retain_counted(&mut state.child_tags, |(key, _)| {
         let full = full_key(key);
         let rename = KEY_RENAMES
             .iter()
@@ -118,7 +117,6 @@ pub(crate) fn debug_stick(hop: Direction, state: &mut NbtTag) -> Walked {
                 .iter()
                 .any(|row| row.registry == BLOCK && row.key == full)
     });
-    let lost = u64::try_from(listed.saturating_sub(state.child_tags.len())).unwrap_or(u64::MAX);
     Walked {
         changed: renamed || lost > 0,
         lost,

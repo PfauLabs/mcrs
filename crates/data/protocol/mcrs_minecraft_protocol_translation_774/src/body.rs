@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
-    HoverItem, Hovers, ObjectContent, apply_block_rules, child_mut, direct_sound,
+    HoverItem, Hovers, ObjectContent, apply_block_rules, child_mut, direct_sound, retain_counted,
 };
 use mcrs_minecraft_protocol_translation_rules::{same_key, source_only, substitute_key};
 
@@ -234,11 +234,10 @@ fn attributes(tag: &mut NbtTag) -> u64 {
                 if let NbtTag::Compound(map) = child
                     && name == ATTRIBUTES
                 {
-                    let listed = map.child_tags.len();
-                    map.child_tags
-                        .retain(|(key, _)| !source_only_attribute(key));
-                    let removed = listed.saturating_sub(map.child_tags.len());
-                    pruned = pruned.saturating_add(u64::try_from(removed).unwrap_or(u64::MAX));
+                    pruned = pruned
+                        .saturating_add(retain_counted(&mut map.child_tags, |(key, _)| {
+                            !source_only_attribute(key)
+                        }));
                 }
                 pruned = pruned.saturating_add(attributes(child));
             }
@@ -346,11 +345,9 @@ fn entry_list(key: &str, value: &NbtTag) -> bool {
 }
 
 fn predicates_down(predicates: &mut NbtCompound) -> u64 {
-    let listed = predicates.child_tags.len();
-    predicates
-        .child_tags
-        .retain(|(key, _)| !source_only_predicate(key));
-    u64::try_from(listed.saturating_sub(predicates.child_tags.len())).unwrap_or(u64::MAX)
+    retain_counted(&mut predicates.child_tags, |(key, _)| {
+        !source_only_predicate(key)
+    })
 }
 
 fn source_only_component(key: &str) -> bool {

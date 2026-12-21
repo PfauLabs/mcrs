@@ -45,6 +45,12 @@ pub fn child_mut<'a>(compound: &'a mut NbtCompound, name: &str) -> Option<&'a mu
         .map(|(_, tag)| tag)
 }
 
+pub fn retain_counted<T>(items: &mut Vec<T>, keep: impl FnMut(&mut T) -> bool) -> u64 {
+    let listed = items.len();
+    items.retain_mut(keep);
+    u64::try_from(listed.saturating_sub(items.len())).unwrap_or(u64::MAX)
+}
+
 pub fn apply_block_rules(compound: &mut NbtCompound, rules: &[BlockRule]) {
     let Some(NbtTag::String(name)) = compound.get(NAME) else {
         return;

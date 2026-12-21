@@ -9,6 +9,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
     HoverItem, Hovers, KeySubstitute, ObjectContent, apply_block_rules, child_mut, direct_sound,
+    retain_counted,
 };
 use mcrs_minecraft_protocol_translation_rules::{same_key, source_only};
 
@@ -141,11 +142,9 @@ fn biome(body: &mut NbtTag) -> u64 {
     let Some(NbtTag::Compound(attributes)) = child_mut(root, "attributes") else {
         return 0;
     };
-    let listed = attributes.child_tags.len();
-    attributes
-        .child_tags
-        .retain(|(name, _)| !source_only_attribute(name));
-    let pruned = listed.saturating_sub(attributes.child_tags.len());
+    let pruned = retain_counted(&mut attributes.child_tags, |(name, _)| {
+        !source_only_attribute(name)
+    });
     for (_, value) in &mut attributes.child_tags {
         let NbtTag::Compound(modifier) = value else {
             continue;
@@ -157,7 +156,7 @@ fn biome(body: &mut NbtTag) -> u64 {
             *value = argument;
         }
     }
-    u64::try_from(pruned).unwrap_or(u64::MAX)
+    pruned
 }
 
 fn enchantment(tag: &mut NbtTag) {

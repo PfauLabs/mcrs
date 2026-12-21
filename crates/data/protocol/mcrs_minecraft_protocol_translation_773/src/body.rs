@@ -4,7 +4,7 @@ use mcrs_minecraft_text::field_name::COMPONENTS;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_773;
-use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, child_mut};
+use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, child_mut, retain_counted};
 use mcrs_minecraft_protocol_translation_rules::{Nested, same_key, source_only, substitute_key};
 
 use crate::data::KEY_SUBSTITUTES;
@@ -88,8 +88,7 @@ fn rename_animation(consumable: &mut NbtTag, names: &[&str], renamed: &str) -> b
 }
 
 pub(crate) fn predicates_down(predicates: &mut NbtCompound) -> u64 {
-    let listed = predicates.child_tags.len();
-    predicates.child_tags.retain(|(key, _)| {
+    retain_counted(&mut predicates.child_tags, |(key, _)| {
         let predicate = DATA_COMPONENT_PREDICATE_TYPE_773
             .names()
             .iter()
@@ -99,8 +98,7 @@ pub(crate) fn predicates_down(predicates: &mut NbtCompound) -> u64 {
             .iter()
             .any(|known| same_key(known, key));
         predicate || !component
-    });
-    u64::try_from(listed.saturating_sub(predicates.child_tags.len())).unwrap_or(u64::MAX)
+    })
 }
 
 fn source_only_component(key: &str) -> bool {

@@ -35,6 +35,7 @@ pub use chunk::chunk_sections;
 pub use chunk::copy_biomes;
 pub use chunk::map_sections;
 pub use chunk::map_sections_with;
+pub use chunk::retain_counted;
 pub use command_tree::ArgumentValue;
 pub use command_tree::NodeChecks;
 pub use command_tree::argument_id;
