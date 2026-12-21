@@ -35,7 +35,7 @@ fn register_packs(app: &mut App) {
 }
 
 pub fn run_to_playing() -> App {
-    std::env::set_current_dir(std::path::Path::new("../../../..")).unwrap();
+    std::env::set_current_dir(std::fs::canonicalize("../../../..").unwrap()).unwrap();
     let _ = tracing_subscriber::fmt()
         .with_ansi(false)
         .with_test_writer()

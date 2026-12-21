@@ -25,7 +25,8 @@ use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_regist
 const VALUE_LEVEL: u32 = 3;
 
 fn files() -> Vec<(String, Vec<u8>)> {
-    let root = std::path::Path::new("../../../..")
+    let root = std::fs::canonicalize("../../../..")
+        .unwrap()
         .join("assets")
         .join(CORPUS_DIRECTORY);
     let mut files: Vec<_> = std::fs::read_dir(root)

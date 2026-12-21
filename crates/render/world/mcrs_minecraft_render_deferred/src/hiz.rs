@@ -254,7 +254,8 @@ mod tests {
             },
             ShaderPackage {
                 name: "mcrs_minecraft_render_layout",
-                directory: &std::path::Path::new("../../../..")
+                directory: &std::fs::canonicalize("../../../..")
+                    .unwrap()
                     .join("crates/render/world/mcrs_minecraft_render_layout/src"),
             },
         ];

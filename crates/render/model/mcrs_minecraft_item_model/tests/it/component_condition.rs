@@ -209,8 +209,9 @@ fn expected_true_for(condition: &ExperimentCondition) -> Vec<&str> {
 }
 
 fn experiment() -> Experiment {
-    let path =
-        std::path::Path::new("../../../..").join("docs/spec/fixtures/item-model-component.json");
+    let path = std::fs::canonicalize("../../../..")
+        .unwrap()
+        .join("docs/spec/fixtures/item-model-component.json");
     serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
 }
 

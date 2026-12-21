@@ -312,7 +312,7 @@ mod tests {
 
     #[test]
     fn the_marked_paths_are_the_ones_gitattributes_and_coderabbit_mark() {
-        let root = std::path::Path::new("..");
+        let root = std::fs::canonicalize("..").unwrap();
         let attributes = std::fs::read_to_string(root.join(".gitattributes")).unwrap();
         let coderabbit = std::fs::read_to_string(root.join(".coderabbit.yaml")).unwrap();
         for glob in MARKED {

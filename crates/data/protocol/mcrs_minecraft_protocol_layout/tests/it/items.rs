@@ -67,7 +67,7 @@ struct Decoded {
 pub(crate) fn read_json(protocol: i32, file: &str) -> BTreeMap<String, Vec<String>> {
     let path = format!(
         "{}/assets/mcrs/protocol_translation/{protocol}/{file}",
-        std::path::Path::new("../../../..").display()
+        std::fs::canonicalize("../../../..").unwrap().display()
     );
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 }

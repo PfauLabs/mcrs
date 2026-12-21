@@ -11,7 +11,9 @@ use mcrs_minecraft_falling_block::PackConcretePairs;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_voxel::BlockStateId;
 pub static DEFINITIONS: LazyLock<BlockDefinitions> = LazyLock::new(|| {
-    let directory = std::path::Path::new("../../../..").join("assets/mcrs/block_definition");
+    let directory = std::fs::canonicalize("../../../..")
+        .unwrap()
+        .join("assets/mcrs/block_definition");
     let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(directory)
         .unwrap()
         .map(|entry| entry.unwrap().path())
@@ -30,7 +32,8 @@ pub static DEFINITIONS: LazyLock<BlockDefinitions> = LazyLock::new(|| {
 });
 
 pub static DEFAULT_PAIRS: LazyLock<ConcretePairsFile> = LazyLock::new(|| {
-    let path = std::path::Path::new("../../../..")
+    let path = std::fs::canonicalize("../../../..")
+        .unwrap()
         .join("assets/mcrs/datapacks/mcrs")
         .join(mcrs_minecraft_falling_block::CONCRETE_PAIRS_PATH);
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()

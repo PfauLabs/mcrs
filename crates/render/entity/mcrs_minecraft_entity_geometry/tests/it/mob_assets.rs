@@ -215,7 +215,7 @@ fn generate() -> BTreeMap<PathBuf, String> {
 }
 
 fn assets() -> PathBuf {
-    std::path::Path::new("../../../..").join("assets")
+    std::fs::canonicalize("../../../..").unwrap().join("assets")
 }
 
 fn checked_in() -> Vec<PathBuf> {

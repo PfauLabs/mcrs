@@ -218,8 +218,8 @@ mod tests {
 
     #[test]
     fn workspace_examples_obey_dependency_policies() {
-        let root = std::path::Path::new("..");
-        check_examples(root).unwrap();
+        let root = std::fs::canonicalize("..").unwrap();
+        check_examples(&root).unwrap();
     }
 
     #[test]

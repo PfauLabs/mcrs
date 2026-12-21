@@ -92,8 +92,9 @@ struct SampleFile {
 }
 
 fn refused_fixture() -> Vec<Refused> {
-    let path =
-        std::path::Path::new("../../../..").join("docs/spec/fixtures/item-component-samples.json");
+    let path = std::fs::canonicalize("../../../..")
+        .unwrap()
+        .join("docs/spec/fixtures/item-component-samples.json");
     let text = fs::read_to_string(path).expect("the samples fixture exists");
     let file: SampleFile = serde_json::from_str(&text).expect("the fixture has its schema");
     file.refused

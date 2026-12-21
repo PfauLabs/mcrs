@@ -144,7 +144,9 @@ static HUGE_LEVEL_REGISTRIES: LazyLock<Registries> = LazyLock::new(|| {
 
 static STORED: LazyLock<CreativeReport> = LazyLock::new(|| {
     let bytes = fs::read(
-        std::path::Path::new("../../../..").join("assets/mcrs/reports/creative_tabs.json"),
+        std::fs::canonicalize("../../../..")
+            .unwrap()
+            .join("assets/mcrs/reports/creative_tabs.json"),
     )
     .expect("the creative report is in the assets");
     CreativeReport::read(&bytes).expect("the stored creative report is valid")

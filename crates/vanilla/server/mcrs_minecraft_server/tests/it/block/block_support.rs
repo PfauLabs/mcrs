@@ -259,7 +259,9 @@ fn sup_veg_002_both_parts_of_a_sunflower_go_with_its_base() {
 }
 
 fn poppy_testing_all_directions() -> Blocks {
-    let directory = std::path::Path::new("../../../..").join("assets/mcrs/block_definition");
+    let directory = std::fs::canonicalize("../../../..")
+        .unwrap()
+        .join("assets/mcrs/block_definition");
     let files = std::fs::read_dir(directory)
         .expect("the corpus")
         .map(|entry| entry.expect("a corpus file").path())

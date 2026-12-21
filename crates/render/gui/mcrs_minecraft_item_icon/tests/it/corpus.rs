@@ -36,7 +36,9 @@ pub static MESHES: LazyLock<IconMeshes> = LazyLock::new(|| IconMeshes::build(&MO
 
 pub static SEARCH: LazyLock<Vec<ItemStack>> = LazyLock::new(|| {
     let bytes = fs::read(
-        std::path::Path::new("../../../..").join("assets/mcrs/reports/creative_tabs.json"),
+        std::fs::canonicalize("../../../..")
+            .unwrap()
+            .join("assets/mcrs/reports/creative_tabs.json"),
     )
     .expect("the creative report is in the assets");
     let report = CreativeReport::read(&bytes).expect("the creative report is valid");

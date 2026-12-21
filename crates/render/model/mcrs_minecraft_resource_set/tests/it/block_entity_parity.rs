@@ -43,7 +43,7 @@ fn read_tree(root: &Path, directory: &str, files: &mut HashMap<String, Vec<u8>>)
 }
 
 fn models(blocks: &[BlockShapes]) -> LoadedBlockEntityModels {
-    let root = std::path::Path::new("../../../..").join("assets");
+    let root = std::fs::canonicalize("../../../..").unwrap().join("assets");
     let mut files = HashMap::new();
     read_tree(&root, DATA_DIRECTORY, &mut files);
     read_tree(&root, GEOMETRY_DIRECTORY, &mut files);

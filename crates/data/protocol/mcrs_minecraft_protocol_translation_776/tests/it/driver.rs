@@ -12,7 +12,7 @@ pub type Packet = (i32, Vec<u8>);
 pub fn id(protocol: i32, registry: &str, key: &str) -> i32 {
     let path = format!(
         "{}/assets/mcrs/protocol_translation/{protocol}/registries.json",
-        std::path::Path::new("../../../..").display()
+        std::fs::canonicalize("../../../..").unwrap().display()
     );
     let registries: BTreeMap<String, Vec<String>> =
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();

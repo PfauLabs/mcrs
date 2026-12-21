@@ -456,7 +456,7 @@ mod tests {
 
     #[test]
     fn the_checked_in_block_entity_files_are_what_the_generator_writes() {
-        let root = std::path::Path::new("../..");
-        check(root).expect("the block entity files are current");
+        let root = std::fs::canonicalize("../..").unwrap();
+        check(&root).expect("the block entity files are current");
     }
 }

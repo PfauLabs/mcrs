@@ -27,8 +27,12 @@ const ITEMS_TABS: [&str; 11] = [
 const LISTS: [ListKind; 2] = [ListKind::TabList, ListKind::SearchList];
 
 static BYTES: LazyLock<Vec<u8>> = LazyLock::new(|| {
-    fs::read(std::path::Path::new("../../../..").join("assets/mcrs/reports/creative_tabs.json"))
-        .expect("the creative report is in the assets")
+    fs::read(
+        std::fs::canonicalize("../../../..")
+            .unwrap()
+            .join("assets/mcrs/reports/creative_tabs.json"),
+    )
+    .expect("the creative report is in the assets")
 });
 
 static STORED: LazyLock<CreativeReport> =

@@ -54,7 +54,7 @@ use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 static PAIRS: LazyLock<ConcretePairsFile> = LazyLock::new(|| {
     let path = format!(
         "{}/assets/mcrs/datapacks/mcrs/{CONCRETE_PAIRS_PATH}",
-        std::path::Path::new("../../../..").display()
+        std::fs::canonicalize("../../../..").unwrap().display()
     );
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 });

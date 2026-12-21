@@ -62,7 +62,10 @@ fn hop() -> HopContext {
 }
 
 fn root() -> String {
-    std::path::Path::new("../../../..").display().to_string()
+    std::fs::canonicalize("../../../..")
+        .unwrap()
+        .display()
+        .to_string()
 }
 
 fn assets<T: serde::de::DeserializeOwned>(protocol: i32, file: &str) -> T {

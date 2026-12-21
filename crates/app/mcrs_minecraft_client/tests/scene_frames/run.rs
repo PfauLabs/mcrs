@@ -24,7 +24,7 @@ pub struct Paths {
 
 impl Paths {
     pub fn new() -> Self {
-        let root = std::path::Path::new("../../..");
+        let root = std::fs::canonicalize("../../..").unwrap();
         let target = Path::new(env!("CARGO_TARGET_TMPDIR"))
             .parent()
             .expect("the temporary directory of a test is inside the target directory")
@@ -158,7 +158,8 @@ fn server_jar(paths: &Paths) -> PathBuf {
     struct Release {
         id: String,
     }
-    let release = std::path::Path::new("../../..")
+    let release = std::fs::canonicalize("../../..")
+        .unwrap()
         .join("crates/data/registry/mcrs_minecraft_client_jar/src/release.json");
     let text = std::fs::read_to_string(&release).expect("release.json is readable");
     let release: Release = serde_json::from_str(&text).expect("release.json names its version");

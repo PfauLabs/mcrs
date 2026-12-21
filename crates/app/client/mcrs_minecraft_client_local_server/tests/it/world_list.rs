@@ -72,7 +72,8 @@ fn new_world(name: &str, game_mode: NewWorldMode) -> NewWorld {
 
 fn server() -> LocalServerPlugin {
     LocalServerPlugin {
-        asset_path: std::path::Path::new("../../../..")
+        asset_path: std::fs::canonicalize("../../../..")
+            .unwrap()
             .join("assets")
             .display()
             .to_string(),

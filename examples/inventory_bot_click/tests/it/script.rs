@@ -36,7 +36,12 @@ fn the_bot_script_ends_with_the_expected_slots_and_no_correction() {
     std::fs::remove_dir_all(&folder).ok();
     let vanilla =
         mcrs_minecraft_client_jar::vanilla_dir().expect("the vanilla data pack is installed");
-    let mut app = bot(vanilla);
+    let assets = std::fs::canonicalize("../..")
+        .unwrap()
+        .join("assets")
+        .display()
+        .to_string();
+    let mut app = bot(vanilla, &assets);
     open(&mut app, &folder);
     update_until(&mut app, joined);
     update_until(&mut app, |app| {
@@ -81,24 +86,18 @@ fn the_bot_script_ends_with_the_expected_slots_and_no_correction() {
     std::fs::remove_dir_all(&folder).ok();
 }
 
-fn bot(vanilla: &Path) -> App {
+fn bot(vanilla: &Path, assets: &str) -> App {
     let mut app = App::new();
     app.add_plugins((
         HeadlessClientPlugin {
             packs: PackRoots {
-                assets: std::path::Path::new("../..")
-                    .join("assets")
-                    .display()
-                    .to_string(),
+                assets: assets.to_owned(),
                 vanilla: vanilla.to_owned(),
             },
         },
         ClickScriptPlugin,
         LocalServerPlugin {
-            asset_path: std::path::Path::new("../..")
-                .join("assets")
-                .display()
-                .to_string(),
+            asset_path: assets.to_owned(),
             data_pack: vanilla.to_owned(),
             ops_file: None,
             username: "Bot".to_owned(),

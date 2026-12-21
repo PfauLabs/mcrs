@@ -131,7 +131,7 @@ const PROTOCOL_CONTROL: [&str; 7] = [
 static HOPS: LazyLock<Vec<Hop>> = LazyLock::new(|| {
     let directory = format!(
         "{}/assets/mcrs/protocol_translation/manifest/hops",
-        std::path::Path::new("../../../..").display()
+        std::fs::canonicalize("../../../..").unwrap().display()
     );
     let mut hops: Vec<Hop> = std::fs::read_dir(directory)
         .unwrap()

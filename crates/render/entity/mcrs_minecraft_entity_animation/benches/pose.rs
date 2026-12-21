@@ -39,7 +39,9 @@ impl QuerySource for PigInputs {
 }
 
 fn read(path: &str) -> String {
-    let pack = std::path::Path::new("../../../..").join("assets/mcrs/entity");
+    let pack = std::fs::canonicalize("../../../..")
+        .unwrap()
+        .join("assets/mcrs/entity");
     std::fs::read_to_string(pack.join(path)).unwrap()
 }
 

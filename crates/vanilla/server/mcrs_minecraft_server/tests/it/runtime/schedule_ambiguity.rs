@@ -81,7 +81,8 @@ fn no_simulation_schedule_has_an_unordered_conflicting_pair() {
     let mut app = App::new();
     let mut plugins = MinecraftServerPlugins::embedded();
     plugins.core.asset_path = Some(
-        std::path::Path::new("../../../..")
+        std::fs::canonicalize("../../../..")
+            .unwrap()
             .join("assets")
             .display()
             .to_string(),

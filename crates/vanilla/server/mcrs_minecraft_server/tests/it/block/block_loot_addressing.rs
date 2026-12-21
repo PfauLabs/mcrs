@@ -48,7 +48,7 @@ mod exhaustive {
     #[test]
     fn every_interned_table_names_an_asset_that_exists() {
         let blocks = block_definitions();
-        let assets = std::path::Path::new("../../../..").join("assets");
+        let assets = std::fs::canonicalize("../../../..").unwrap().join("assets");
         let mut missing = Vec::new();
         for index in 0..blocks.loot_table_count() {
             let table = blocks

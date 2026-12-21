@@ -50,8 +50,8 @@ impl Drop for Sandbox {
 }
 
 pub fn fake_workdir() -> String {
-    std::path::Path::new(".")
-        .join("tests/it/fake_workdir")
+    std::fs::canonicalize("tests/it/fake_workdir")
+        .unwrap()
         .display()
         .to_string()
 }

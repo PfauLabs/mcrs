@@ -144,8 +144,8 @@ mod tests {
 
     #[test]
     fn xtask_declares_no_dependency_on_a_workspace_crate() {
-        let repo = std::path::Path::new("..");
-        let workspace = Workspace::load(repo).unwrap();
+        let repo = std::fs::canonicalize("..").unwrap();
+        let workspace = Workspace::load(&repo).unwrap();
         let xtask = workspace
             .packages
             .iter()

@@ -45,7 +45,7 @@ static CAPTURE: LazyLock<Vec<Record>> = LazyLock::new(|| {
 static TARGET_TABLES: LazyLock<BTreeMap<String, Vec<String>>> = LazyLock::new(|| {
     let path = format!(
         "{}/assets/mcrs/protocol_translation/776/packets.json",
-        std::path::Path::new("../../../..").display()
+        std::fs::canonicalize("../../../..").unwrap().display()
     );
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 });

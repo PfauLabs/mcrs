@@ -10,7 +10,9 @@ use mcrs_minecraft_registries::Tags;
 pub fn definitions() -> &'static BlockDefinitions {
     static DEFINITIONS: OnceLock<BlockDefinitions> = OnceLock::new();
     DEFINITIONS.get_or_init(|| {
-        let directory = std::path::Path::new("../../../..").join("assets/mcrs/block_definition");
+        let directory = std::fs::canonicalize("../../../..")
+            .unwrap()
+            .join("assets/mcrs/block_definition");
         let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(directory)
             .unwrap()
             .map(|entry| entry.unwrap().path())

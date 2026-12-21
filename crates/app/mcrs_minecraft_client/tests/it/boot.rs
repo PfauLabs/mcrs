@@ -25,7 +25,8 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 pub fn boot(extra: impl FnOnce(&mut App)) -> App {
-    let assets = std::path::Path::new("../../..")
+    let assets = std::fs::canonicalize("../../..")
+        .unwrap()
         .join("assets")
         .display()
         .to_string();

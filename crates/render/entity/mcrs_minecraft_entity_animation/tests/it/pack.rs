@@ -6,7 +6,9 @@ use mcrs_minecraft_entity_model::BakedGeometry;
 use mcrs_minecraft_pack_file::ClientEntityFile;
 
 pub fn entity_pack() -> PathBuf {
-    std::path::Path::new("../../../..").join("assets/mcrs/entity")
+    std::fs::canonicalize("../../../..")
+        .unwrap()
+        .join("assets/mcrs/entity")
 }
 
 pub fn read(path: &str) -> String {

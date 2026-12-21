@@ -1515,7 +1515,7 @@ mod tests {
     ];
 
     fn read(path: &str) -> String {
-        fs::read_to_string(std::path::Path::new("../..").join(path)).unwrap()
+        fs::read_to_string(std::fs::canonicalize("../..").unwrap().join(path)).unwrap()
     }
 
     #[test]

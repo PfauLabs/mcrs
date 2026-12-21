@@ -22,7 +22,7 @@ pub fn rl(text: &str) -> ResourceLocationBuf {
 pub const META: &str = r#"{"pack":{"description":"x","min_format":122,"max_format":122}}"#;
 
 pub fn assets() -> PathBuf {
-    std::path::Path::new("../../../..").join("assets")
+    std::fs::canonicalize("../../../..").unwrap().join("assets")
 }
 
 macro_rules! registries {

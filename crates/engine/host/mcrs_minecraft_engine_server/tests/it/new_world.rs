@@ -28,7 +28,8 @@ fn started_in(mut app: App, worlds: DimensionWorldsPlugin) -> App {
         ServerCorePlugin {
             owns_task_pools: false,
             asset_path: Some(
-                std::path::Path::new("../../../..")
+                std::fs::canonicalize("../../../..")
+                    .unwrap()
                     .join("assets")
                     .display()
                     .to_string(),

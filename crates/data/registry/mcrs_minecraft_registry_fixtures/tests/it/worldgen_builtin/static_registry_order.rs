@@ -15,7 +15,9 @@ struct EntryReport {
 
 #[test]
 fn reported_static_registries_are_declared_in_protocol_id_order() {
-    let path = std::path::Path::new("../../../..").join("assets/mcrs/reports/registries.json");
+    let path = std::fs::canonicalize("../../../..")
+        .unwrap()
+        .join("assets/mcrs/reports/registries.json");
     let text = std::fs::read_to_string(&path)
         .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     let report: BTreeMap<String, RegistryReport> = serde_json::from_str(&text).unwrap();

@@ -1142,7 +1142,10 @@ fn be(bytes: &[u8]) -> usize {
 }
 
 fn collect(protocol: i32) -> Found {
-    let root = std::path::Path::new("../../../..").display().to_string();
+    let root = std::fs::canonicalize("../../../..")
+        .unwrap()
+        .display()
+        .to_string();
     let names: BTreeMap<String, Vec<String>> = serde_json::from_slice(
         &std::fs::read(format!(
             "{root}/assets/mcrs/protocol_translation/{protocol}/packets.json"

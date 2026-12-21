@@ -41,7 +41,8 @@ struct WireReads {
 }
 
 pub(crate) fn fixture<T: DeserializeOwned>(name: &str) -> T {
-    let path = std::path::Path::new("../../../..")
+    let path = std::fs::canonicalize("../../../..")
+        .unwrap()
         .join("docs/spec/fixtures")
         .join(name);
     serde_json::from_str(&fs::read_to_string(path).expect("the fixture exists"))

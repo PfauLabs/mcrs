@@ -35,7 +35,7 @@ impl McrsClient {
             }
         }
         command
-            .current_dir(std::path::Path::new("../../.."))
+            .current_dir(std::fs::canonicalize("../../..").unwrap())
             .env("MCRS_SERVER", format!("127.0.0.1:{port}"))
             .env("MCRS_USERNAME", "Capture")
             .env("MCRS_OPTIONS", &options_file)

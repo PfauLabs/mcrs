@@ -96,12 +96,9 @@ fn start(seed: u64) -> App {
         .with_max_level(tracing::Level::INFO)
         .try_init();
     let mut plugins = MinecraftServerPlugins::embedded();
-    plugins.core.asset_path = Some(
-        std::path::Path::new("../../../..")
-            .join("assets")
-            .display()
-            .to_string(),
-    );
+    plugins.core.asset_path = std::fs::canonicalize("../../../..")
+        .ok()
+        .map(|root| root.join("assets").display().to_string());
     plugins.core.worlds = Placement::Inline;
     plugins.core.muxer = Placement::Inline;
     plugins.network.announce_on_lan = false;

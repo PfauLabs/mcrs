@@ -84,7 +84,7 @@ fn malformed() -> Result<Vec<Packet>, TranslateError> {
 fn names(protocol: i32) -> Vec<String> {
     let path = format!(
         "{}/assets/mcrs/protocol_translation/{protocol}/packets.json",
-        std::path::Path::new("../../../..").display()
+        std::fs::canonicalize("../../../..").unwrap().display()
     );
     let tables: BTreeMap<String, Vec<String>> =
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();

@@ -44,15 +44,18 @@ struct Corpus {
 }
 
 static CORPUS: LazyLock<Corpus> = LazyLock::new(|| {
-    let mut files: Vec<(String, Vec<u8>)> =
-        fs::read_dir(std::path::Path::new("../../../..").join("assets/mcrs/item_definition"))
-            .expect("the item definitions are in the assets")
-            .map(|entry| {
-                let path = entry.expect("the directory entry is readable").path();
-                let bytes = fs::read(&path).expect("the definition is readable");
-                (path.display().to_string(), bytes)
-            })
-            .collect();
+    let mut files: Vec<(String, Vec<u8>)> = fs::read_dir(
+        std::fs::canonicalize("../../../..")
+            .unwrap()
+            .join("assets/mcrs/item_definition"),
+    )
+    .expect("the item definitions are in the assets")
+    .map(|entry| {
+        let path = entry.expect("the directory entry is readable").path();
+        let bytes = fs::read(&path).expect("the definition is readable");
+        (path.display().to_string(), bytes)
+    })
+    .collect();
     files.sort();
     let baked = bake(
         files

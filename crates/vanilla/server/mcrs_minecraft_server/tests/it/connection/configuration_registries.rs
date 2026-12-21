@@ -31,7 +31,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub(crate) fn assets() -> std::path::PathBuf {
-    std::path::Path::new("../../../..").join("assets")
+    std::fs::canonicalize("../../../..").unwrap().join("assets")
 }
 
 fn served(root: &Path, local_pack: &str) -> (Registries, NetworkSnapshot) {

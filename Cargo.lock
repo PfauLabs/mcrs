@@ -11035,6 +11035,7 @@ dependencies = [
  "mcrs_minecraft_environment",
  "mcrs_minecraft_environment_key",
  "mcrs_minecraft_falling_block",
+ "mcrs_minecraft_fixtures",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_game_rule_key",
  "mcrs_minecraft_heightmap",

@@ -36,7 +36,11 @@ fn inv_sav_001_prints_the_stacks_the_selected_slot_and_the_kept_equipment_keys()
 
     let output = Command::new(env!("CARGO_BIN_EXE_mcrs_minecraft_inventory_save_viewer"))
         .arg(&path)
-        .arg(std::path::Path::new("../..").join("assets/mcrs/item_definition"))
+        .arg(
+            std::fs::canonicalize("../..")
+                .unwrap()
+                .join("assets/mcrs/item_definition"),
+        )
         .output()
         .unwrap();
     fs::remove_file(&path).unwrap();

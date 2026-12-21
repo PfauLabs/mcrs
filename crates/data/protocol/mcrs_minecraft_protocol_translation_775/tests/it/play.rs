@@ -33,7 +33,7 @@ const BLOCK_UPDATES: [&str; 2] = ["minecraft:block_update", "minecraft:section_b
 fn json<T: serde::de::DeserializeOwned>(protocol: i32, file: &str) -> T {
     let path = format!(
         "{}/assets/mcrs/protocol_translation/{protocol}/{file}",
-        std::path::Path::new("../../../..").display()
+        std::fs::canonicalize("../../../..").unwrap().display()
     );
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 }

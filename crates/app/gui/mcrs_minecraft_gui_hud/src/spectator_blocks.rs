@@ -188,7 +188,9 @@ mod tests {
             .map(|block| block.as_static_str())
             .collect();
         let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(
-            std::path::Path::new("../../../..").join("assets/mcrs/block_definition"),
+            std::fs::canonicalize("../../../..")
+                .unwrap()
+                .join("assets/mcrs/block_definition"),
         )
         .unwrap()
         .map(|entry| entry.unwrap().path())

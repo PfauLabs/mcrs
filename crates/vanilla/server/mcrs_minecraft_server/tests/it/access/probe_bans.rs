@@ -115,7 +115,9 @@ fn differences(
 
 #[test]
 fn the_ban_scenario_on_the_embedded_server_matches_the_vanilla_trace() {
-    let probe = std::path::Path::new("../../../..").join("tools/mcrs_minecraft_probe");
+    let probe = std::fs::canonicalize("../../../..")
+        .unwrap()
+        .join("tools/mcrs_minecraft_probe");
     let scenario: Scenario =
         serde_json::from_slice(&fs::read(probe.join("scenarios/bans.json")).unwrap()).unwrap();
     let vanilla: Trace =

@@ -13,7 +13,8 @@ fn server_app(world: PathBuf) -> Result<App, &'static str> {
         ServerCorePlugin {
             owns_task_pools: false,
             asset_path: Some(
-                std::path::Path::new("../../../..")
+                std::fs::canonicalize("../../../..")
+                    .unwrap()
                     .join("assets")
                     .display()
                     .to_string(),

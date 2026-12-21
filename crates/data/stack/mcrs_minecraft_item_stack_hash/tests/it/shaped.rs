@@ -59,7 +59,7 @@ pub(crate) struct Sample {
 }
 
 pub(crate) fn workspace(path: &str) -> std::path::PathBuf {
-    std::path::Path::new("../../../..").join(path)
+    std::fs::canonicalize("../../../..").unwrap().join(path)
 }
 
 pub(crate) fn names() -> &'static ReportNames {

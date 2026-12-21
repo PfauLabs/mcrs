@@ -52,7 +52,8 @@ use mcrs_minecraft_vanilla_light::LightingPlugin;
 
 pub fn add_assets(app: &mut App) {
     let roots = mcrs_minecraft_assets::packs::PackRoots {
-        assets: std::path::Path::new("../../../..")
+        assets: std::fs::canonicalize("../../../..")
+            .unwrap()
             .join("assets")
             .display()
             .to_string(),
