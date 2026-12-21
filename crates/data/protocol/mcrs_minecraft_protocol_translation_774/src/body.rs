@@ -11,16 +11,10 @@ use mcrs_minecraft_protocol_translation_rules::{
     Counting, HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
     apply_block_rules, item_components, retain_counted,
 };
-use mcrs_minecraft_protocol_translation_rules::{same_key, source_only, substitute_key};
+use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_in, substitute_key};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
-use mcrs_minecraft_environment_key::environment_attribute_keys::{
-    ENVIRONMENT_ATTRIBUTE_774, ENVIRONMENT_ATTRIBUTE_775,
-};
-use mcrs_minecraft_game_registries::test_environment_definition_type_keys::{
-    TEST_ENVIRONMENT_DEFINITION_TYPE_774, TEST_ENVIRONMENT_DEFINITION_TYPE_775,
-};
-use mcrs_minecraft_protocol_layout::LayoutPair;
+use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
 use mcrs_minecraft_protocol_translation_rules::components_down as rules_components_down;
 
 static WALK: KeyWalk<()> = KeyWalk::flat(
@@ -307,30 +301,17 @@ fn predicates_down(predicates: &mut NbtCompound) -> u64 {
 }
 
 fn source_only_predicate(key: &str) -> bool {
-    let Some(pair) = HOVERS.layouts else {
-        return false;
-    };
-    let (Some(newer), Some(older)) = (
-        pair.newer.data_component_predicate_types,
-        pair.older.data_component_predicate_types,
-    ) else {
-        return false;
-    };
-    source_only(newer.names(), older.names(), key)
+    source_only_in(HOVERS.layouts, KeyTable::DataComponentPredicateType, key)
 }
 
 fn source_only_attribute(name: &str) -> bool {
-    source_only(
-        ENVIRONMENT_ATTRIBUTE_775.names(),
-        ENVIRONMENT_ATTRIBUTE_774.names(),
-        name,
-    )
+    source_only_in(HOVERS.layouts, KeyTable::EnvironmentAttribute, name)
 }
 
 fn source_only_test_environment(name: &str) -> bool {
-    source_only(
-        TEST_ENVIRONMENT_DEFINITION_TYPE_775.names(),
-        TEST_ENVIRONMENT_DEFINITION_TYPE_774.names(),
+    source_only_in(
+        HOVERS.layouts,
+        KeyTable::TestEnvironmentDefinitionType,
         name,
     )
 }

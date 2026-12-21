@@ -13,9 +13,7 @@ use mcrs_minecraft_resource::rl;
 
 use crate::state::State;
 
-use mcrs_minecraft_environment_key::environment_attribute_keys::{
-    ENVIRONMENT_ATTRIBUTE_777, EnvironmentAttribute,
-};
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState, next_raw};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
@@ -421,5 +419,11 @@ fn fill_fields(compound: &mut NbtCompound, fields: &[&str]) {
 }
 
 fn source_only_attribute(name: &str) -> bool {
-    EnvironmentAttribute::read(name).is_some_and(|key| ENVIRONMENT_ATTRIBUTE_777.id(key).is_none())
+    let Some(older) = HOVERS
+        .layouts
+        .and_then(|pair| pair.older.environment_attributes)
+    else {
+        return false;
+    };
+    EnvironmentAttribute::read(name).is_some_and(|key| older.id(key).is_none())
 }

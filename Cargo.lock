@@ -10408,7 +10408,10 @@ version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block_key",
+ "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_entity_type_key",
+ "mcrs_minecraft_environment_key",
+ "mcrs_minecraft_game_registries",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_item_shape",
@@ -10416,6 +10419,7 @@ dependencies = [
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_particle",
  "mcrs_minecraft_particle_key",
+ "mcrs_minecraft_predicate_key",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
@@ -10524,7 +10528,6 @@ version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_dimension",
- "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_environment_attribute",
  "mcrs_minecraft_environment_key",
@@ -10556,9 +10559,7 @@ dependencies = [
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_environment",
- "mcrs_minecraft_environment_key",
  "mcrs_minecraft_game_mode",
- "mcrs_minecraft_game_registries",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
@@ -10582,7 +10583,6 @@ dependencies = [
 name = "mcrs_minecraft_protocol_translation_775"
 version = "0.5.8"
 dependencies = [
- "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_item_component_key",
@@ -10613,7 +10613,6 @@ version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_entity_type_key",
- "mcrs_minecraft_environment_key",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_key",

@@ -12,14 +12,11 @@ use mcrs_minecraft_protocol_translation_rules::{
     Counting, HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
     apply_block_rules, child_mut, retain_counted,
 };
-use mcrs_minecraft_protocol_translation_rules::{source_only, substitute_key};
+use mcrs_minecraft_protocol_translation_rules::{source_only_in, substitute_key};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
-use mcrs_minecraft_attribute_key::attribute_keys::{ATTRIBUTE_775, ATTRIBUTE_776};
-use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::{
-    ENTITY_SUB_PREDICATE_TYPE_776, EntitySubPredicateType,
-};
-use mcrs_minecraft_protocol_layout::LayoutPair;
+use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::EntitySubPredicateType;
+use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
 use mcrs_minecraft_protocol_translation_rules::components_down as rules_components_down;
 use mcrs_minecraft_protocol_translation_rules::source_only_component;
 
@@ -161,21 +158,22 @@ fn predicates_down(predicates: &mut NbtCompound) -> u64 {
 }
 
 fn source_only_block_entity(data: &NbtTag) -> bool {
-    let Some(pair) = HOVERS.layouts else {
-        return false;
-    };
-    let (Some(newer), Some(older)) = (pair.newer.block_entity_types, pair.older.block_entity_types)
-    else {
-        return false;
-    };
     matches!(data, NbtTag::Compound(data) if data.get_string(ID).is_some_and(|id| {
-        source_only(newer.names(), older.names(), id)
+        source_only_in(
+            HOVERS.layouts,
+            KeyTable::BlockEntityType,
+            id,
+        )
     }))
 }
 
 fn source_only_attribute(modifier: &NbtTag) -> bool {
     matches!(modifier, NbtTag::Compound(modifier) if modifier.get_string(TYPE).is_some_and(|kind| {
-        source_only(ATTRIBUTE_776.names(), ATTRIBUTE_775.names(), kind)
+        source_only_in(
+            HOVERS.layouts,
+            KeyTable::Attribute,
+            kind,
+        )
     }))
 }
 
@@ -184,7 +182,12 @@ fn part_index(key: &str) -> Option<usize> {
         return None;
     }
     let part = EntitySubPredicateType::read(key)?;
-    ENTITY_SUB_PREDICATE_TYPE_776.id_u16(part).map(usize::from)
+    HOVERS
+        .layouts?
+        .newer
+        .entity_sub_predicate_types?
+        .id_u16(part)
+        .map(usize::from)
 }
 
 fn is_entity_predicate(compound: &NbtCompound) -> bool {

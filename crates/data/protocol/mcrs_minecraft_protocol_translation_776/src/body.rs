@@ -11,14 +11,11 @@ use mcrs_minecraft_protocol_translation_rules::{
     Counting, HoverItem, Hovers, KeySubstitute, KeyWalk, ListSounds, ObjectContent, SoundIdKey,
     SoundRule, apply_block_rules, child_mut, components_down, retain_counted,
 };
-use mcrs_minecraft_protocol_translation_rules::{same_key, source_only};
+use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_in};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
-use mcrs_minecraft_environment_key::environment_attribute_keys::{
-    ENVIRONMENT_ATTRIBUTE_776, ENVIRONMENT_ATTRIBUTE_777,
-};
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
-use mcrs_minecraft_protocol_layout::LayoutPair;
+use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
 
 pub(crate) const DARKER_TRIM_ASSETS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];
 
@@ -366,9 +363,5 @@ fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
 }
 
 fn source_only_attribute(name: &str) -> bool {
-    source_only(
-        ENVIRONMENT_ATTRIBUTE_777.names(),
-        ENVIRONMENT_ATTRIBUTE_776.names(),
-        name,
-    )
+    source_only_in(HOVERS.layouts, KeyTable::EnvironmentAttribute, name)
 }

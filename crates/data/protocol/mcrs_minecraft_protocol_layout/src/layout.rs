@@ -2,7 +2,14 @@ use core::fmt;
 
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
+use mcrs_minecraft_enchantment_key::enchantment_entity_effect_type_keys::EnchantmentEntityEffectType;
+use mcrs_minecraft_enchantment_key::enchantment_level_based_value_type_keys::EnchantmentLevelBasedValueType;
+use mcrs_minecraft_enchantment_key::enchantment_location_based_effect_type_keys::EnchantmentLocationBasedEffectType;
+use mcrs_minecraft_enchantment_key::enchantment_value_effect_type_keys::EnchantmentValueEffectType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
+use mcrs_minecraft_game_registries::test_environment_definition_type_keys::TestEnvironmentDefinitionType;
 use mcrs_minecraft_item_component_key::consume_effect_type_keys::ConsumeEffectType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -16,6 +23,8 @@ use mcrs_minecraft_item_table::DefaultHistory;
 use mcrs_minecraft_item_table::DefaultPatches;
 use mcrs_minecraft_particle::OptionsTable;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
+use mcrs_minecraft_predicate_key::custom_stat_keys::CustomStat;
+use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::EntitySubPredicateType;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::PacketSide;
@@ -277,6 +286,18 @@ pub struct Layouts {
     pub particle_types: Option<&'static KeyOrder<ParticleType>>,
     pub slot_displays: Option<&'static KeyOrder<SlotDisplayType>>,
     pub attributes: Option<&'static KeyOrder<Attribute>>,
+    pub environment_attributes: Option<&'static KeyOrder<EnvironmentAttribute>>,
+    pub test_environment_definition_types: Option<&'static KeyOrder<TestEnvironmentDefinitionType>>,
+    pub entity_sub_predicate_types: Option<&'static KeyOrder<EntitySubPredicateType>>,
+    pub custom_stats: Option<&'static KeyOrder<CustomStat>>,
+    pub enchantment_effect_component_types:
+        Option<&'static KeyOrder<EnchantmentEffectComponentType>>,
+    pub enchantment_entity_effect_types: Option<&'static KeyOrder<EnchantmentEntityEffectType>>,
+    pub enchantment_level_based_value_types:
+        Option<&'static KeyOrder<EnchantmentLevelBasedValueType>>,
+    pub enchantment_location_based_effect_types:
+        Option<&'static KeyOrder<EnchantmentLocationBasedEffectType>>,
+    pub enchantment_value_effect_types: Option<&'static KeyOrder<EnchantmentValueEffectType>>,
     pub consume_effect_types: Option<&'static KeyOrder<ConsumeEffectType>>,
     pub decorated_pot_patterns: Option<&'static [&'static str]>,
     pub default_patches: Option<&'static DefaultPatches>,
@@ -287,7 +308,51 @@ pub struct Layouts {
     pub level_particles_head: Option<usize>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeyTable {
+    Attribute,
+    BlockEntityType,
+    DataComponentPredicateType,
+    EnchantmentEffectComponentType,
+    EnchantmentEntityEffectType,
+    EnchantmentLevelBasedValueType,
+    EnchantmentLocationBasedEffectType,
+    EnchantmentValueEffectType,
+    EnvironmentAttribute,
+    TestEnvironmentDefinitionType,
+}
+
 impl Layouts {
+    #[must_use]
+    pub fn keys(&self, table: KeyTable) -> Option<&'static [&'static str]> {
+        match table {
+            KeyTable::Attribute => self.attributes.map(KeyOrder::names),
+            KeyTable::BlockEntityType => self.block_entity_types.map(KeyOrder::names),
+            KeyTable::DataComponentPredicateType => {
+                self.data_component_predicate_types.map(KeyOrder::names)
+            }
+            KeyTable::EnchantmentEffectComponentType => {
+                self.enchantment_effect_component_types.map(KeyOrder::names)
+            }
+            KeyTable::EnchantmentEntityEffectType => {
+                self.enchantment_entity_effect_types.map(KeyOrder::names)
+            }
+            KeyTable::EnchantmentLevelBasedValueType => self
+                .enchantment_level_based_value_types
+                .map(KeyOrder::names),
+            KeyTable::EnchantmentLocationBasedEffectType => self
+                .enchantment_location_based_effect_types
+                .map(KeyOrder::names),
+            KeyTable::EnchantmentValueEffectType => {
+                self.enchantment_value_effect_types.map(KeyOrder::names)
+            }
+            KeyTable::EnvironmentAttribute => self.environment_attributes.map(KeyOrder::names),
+            KeyTable::TestEnvironmentDefinitionType => {
+                self.test_environment_definition_types.map(KeyOrder::names)
+            }
+        }
+    }
+
     fn names(&self, table: NameTable) -> Option<&'static [&'static str]> {
         match table {
             NameTable::Attribute => self.attributes.map(KeyOrder::names),

@@ -15,6 +15,7 @@ mod select;
 pub use layout::DirectBits;
 pub use layout::FlagWidth;
 pub use layout::IdKind;
+pub use layout::KeyTable;
 pub use layout::Layout;
 pub use layout::LayoutError;
 pub use layout::Layouts;
