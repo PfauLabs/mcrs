@@ -1,18 +1,13 @@
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol_clientbound::level_event;
 
-use mcrs_minecraft_chunk::{
-    BLOCK_ENTITY_HEADER_BYTES, NON_AIR_COUNT_BYTES, POSITION_BYTES, SECTION_COUNTS_BYTES,
-};
-use mcrs_minecraft_protocol::RawBytes;
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_chunk::{NON_AIR_COUNT_BYTES, POSITION_BYTES, SECTION_COUNTS_BYTES};
 
 use mcrs_minecraft_protocol_translation_core::{
     Edits, Frame, HopContext, MALFORMED, Records, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::chunk_sections;
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, block_entity_counted};
-use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_sections};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, block_entities_counted};
+use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_chunk_sections};
 
 use crate::body;
 use crate::state::State;
@@ -39,26 +34,6 @@ pub(crate) fn level_chunk_packet(
     .map(|()| Handled::Done)
 }
 
-pub(crate) fn block_entity_data(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let session = &mut *c.session;
-    let degraded = &mut session.counters.degraded;
-    c.out
-        .edit_changed(
-            &mut session.edits,
-            clientbound_target::play_clientbound::BLOCK_ENTITY_DATA,
-            frame.body,
-            |e| {
-                e.bytes(POSITION_BYTES)?;
-                e.read::<VarInt>()?;
-                block_entity_counted(e, degraded, body::keys)
-            },
-        )
-        .map(Handled::edited)
-}
-
 pub(crate) fn level_event_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
@@ -79,17 +54,8 @@ fn level_chunk(
         clientbound_target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         body,
         |e| {
-            let data = chunk_sections(e)?;
-            scratch.clear();
-            map_sections(data.value(), scratch, &hop.down.block_state, SECTIONS)?;
-            let len = i32::try_from(scratch.len()).map_err(|_| MALFORMED)?;
-            e.replace(&data, &(VarInt(len), RawBytes(scratch)))?;
-            for _ in 0..*e.length()?.value() {
-                e.bytes(BLOCK_ENTITY_HEADER_BYTES)?;
-                e.read::<VarInt>()?;
-                block_entity_counted(e, degraded, body::keys)?;
-            }
-            Ok(())
+            map_chunk_sections(e, scratch, &hop.down.block_state, SECTIONS)?;
+            block_entities_counted(e, degraded, body::keys)
         },
     )
 }

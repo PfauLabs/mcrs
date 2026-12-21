@@ -9,9 +9,8 @@ use mcrs_voxel::{SectionPos, SectionUpdate};
 use mcrs_minecraft_protocol_translation_core::{
     Edits, Frame, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::chunk_sections;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, block_entities, block_entity_types};
-use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_sections};
+use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_chunk_sections};
 
 use crate::block_entity;
 use crate::body;
@@ -34,19 +33,14 @@ pub(crate) fn level_chunk(
         .level_min_y
         .ok_or(TranslateError::Internal)?;
     let types = block_entity_types(hop)?;
-    let mut scratch = core::mem::take(&mut session.scratch);
+    let scratch = &mut session.scratch;
     let degraded = &mut session.counters.degraded;
-    let written = out.edit(
+    out.edit(
         &mut session.edits,
         clientbound_target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         body,
         |e| {
-            let data = chunk_sections(e)?;
-            scratch.clear();
-            map_sections(data.value(), &mut scratch, &hop.down.block_state, SECTIONS)?;
-            let len = i32::try_from(scratch.len()).map_err(|_| MALFORMED)?;
-            e.replace(&data, &(VarInt(len), RawBytes(&scratch)))?;
-            let sections = *data.value();
+            let sections = map_chunk_sections(e, scratch, &hop.down.block_state, SECTIONS)?;
             block_entities(
                 e,
                 &types,
@@ -55,9 +49,7 @@ pub(crate) fn level_chunk(
                 degraded,
             )
         },
-    );
-    session.scratch = scratch;
-    written
+    )
 }
 
 pub(crate) fn block_update(

@@ -13,7 +13,9 @@ use mcrs_minecraft_protocol_translation_core::{
     TranslateError, drop_unmapped, renumber,
 };
 
-use crate::chunk::{block_entity_nbt, block_entity_types, map_section_updates};
+use crate::chunk::{
+    block_entity_counted, block_entity_nbt, block_entity_types, map_section_updates,
+};
 use crate::item_packets::{item_packet, item_route};
 use crate::stack::{StackRules, Stacks};
 use crate::text::Hovers;
@@ -164,6 +166,23 @@ pub fn block_entity_data(
         Ok(())
     })
     .map(Handled::edited)
+}
+
+pub fn block_entity_data_counted<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    keys: fn(&mut NbtTag) -> u64,
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let session = &mut *c.session;
+    let degraded = &mut session.counters.degraded;
+    c.out
+        .edit_changed(&mut session.edits, target, frame.body, |e| {
+            e.bytes(POSITION_BYTES)?;
+            e.read::<VarInt>()?;
+            block_entity_counted(e, degraded, keys)
+        })
+        .map(Handled::edited)
 }
 
 const MAX_KNOWN_PACKS: usize = 64;

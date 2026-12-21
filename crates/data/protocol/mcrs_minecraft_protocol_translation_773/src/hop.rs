@@ -4,12 +4,13 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as s
 use mcrs_minecraft_protocol_serverbound::packet_ids::v773::play_serverbound as older;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v774::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::Phase;
+use mcrs_minecraft_protocol_translation_rules::block_entity_data_counted;
 use mcrs_minecraft_protocol_translation_rules::{
     HookRow, Hooks, Hop, award_stats_round_trip, commands, container_click, creative_slot_packet,
     explode, level_particles, map_particle,
 };
 
-use crate::saved::HOVERS;
+use crate::saved::{self, HOVERS};
 use crate::state::State;
 use crate::{chunk, clientbound, configuration, entity, stack};
 
@@ -65,7 +66,9 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::CONTAINER_SET_DATA, entity::container),
     HookRow::play(source::CONTAINER_SET_SLOT, entity::container),
     HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk),
-    HookRow::play(source::BLOCK_ENTITY_DATA, chunk::block_entity_data),
+    HookRow::play(source::BLOCK_ENTITY_DATA, |c, f| {
+        block_entity_data_counted(c, f, |tag| saved::keys(&saved::HOVERS, tag))
+    }),
     HookRow::play(source::ADD_ENTITY, entity::add_entity_packet),
     HookRow::play(source::SET_ENTITY_DATA, entity::entity_data),
     HookRow::play(source::REMOVE_ENTITIES, entity::remove_entities),

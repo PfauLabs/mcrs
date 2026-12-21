@@ -5,12 +5,12 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v774::play_serverbound as o
 use mcrs_minecraft_protocol_serverbound::packet_ids::v775::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, PhaseHook, award_stats_merged, commands, container_click,
-    creative_slot_packet, decode_tags, dropped, explode, level_particles, map_particle, no_after,
-    no_claim, registry_data, section_blocks_update, tags,
+    HookRow, Hooks, Hop, PhaseHook, award_stats_merged, block_entity_data_counted, commands,
+    container_click, creative_slot_packet, decode_tags, dropped, explode, level_particles,
+    map_particle, no_after, no_claim, registry_data, section_blocks_update, tags,
 };
 
-use crate::body::HOVERS;
+use crate::body::{self, HOVERS};
 use crate::state::State;
 use crate::{chunk, clientbound, configuration, entity, serverbound, stack};
 
@@ -69,7 +69,9 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::GAME_RULE_VALUES, dropped),
     HookRow::play(source::LOW_DISK_SPACE_WARNING, clientbound::low_disk_space),
     HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk_packet),
-    HookRow::play(source::BLOCK_ENTITY_DATA, chunk::block_entity_data),
+    HookRow::play(source::BLOCK_ENTITY_DATA, |c, f| {
+        block_entity_data_counted(c, f, body::keys)
+    }),
     HookRow::play(source::SECTION_BLOCKS_UPDATE, section_blocks_update),
     HookRow::play(source::LEVEL_EVENT, chunk::level_event_packet),
     HookRow::play(source::EXPLODE, |c, f| {

@@ -2,10 +2,10 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{BLOCK_ENTITY_HEADER_BYTES, DirectWidth, MapError, WireContainer};
-use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_protocol::{RawBytes, VarLong};
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, Part, Remap, TranslateError,
 };
@@ -250,6 +250,33 @@ pub fn block_entity_counted(
 ) -> Result<(), TranslateError> {
     *degraded = degraded.saturating_add(block_entity_nbt(e, keys)?);
     Ok(())
+}
+
+pub fn block_entities_counted(
+    e: &mut Editor<'_, '_>,
+    degraded: &mut u64,
+    keys: fn(&mut NbtTag) -> u64,
+) -> Result<(), TranslateError> {
+    for _ in 0..*e.length()?.value() {
+        e.bytes(BLOCK_ENTITY_HEADER_BYTES)?;
+        e.read::<VarInt>()?;
+        block_entity_counted(e, degraded, keys)?;
+    }
+    Ok(())
+}
+
+pub fn map_chunk_sections<'a>(
+    e: &mut Editor<'a, '_>,
+    scratch: &mut Vec<u8>,
+    states: &Remap,
+    counts: SectionCounts,
+) -> Result<&'a [u8], TranslateError> {
+    let data = chunk_sections(e)?;
+    scratch.clear();
+    map_sections(data.value(), scratch, states, counts)?;
+    let len = i32::try_from(scratch.len()).map_err(|_| MALFORMED)?;
+    e.replace(&data, &(VarInt(len), RawBytes(scratch)))?;
+    Ok(*data.value())
 }
 
 pub(crate) fn block_entity_nbt(
