@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{WireNbt, WireString, split_wire_strings, without_nbt_budget};
 use mcrs_minecraft_protocol::wire::VarInt;
-use mcrs_minecraft_protocol_layout::LayoutPair;
+use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
 use mcrs_minecraft_protocol_translation_core::{Editor, Part, Schema, source_only_sound};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_text::field_name::{
@@ -642,6 +642,17 @@ impl<H: Copy> KeyWalk<H> {
 #[must_use]
 pub fn same_key(known: &str, key: &str) -> bool {
     known.strip_prefix(NAMESPACE).unwrap_or(known) == key.strip_prefix(NAMESPACE).unwrap_or(key)
+}
+
+#[must_use]
+pub fn source_only_in(layouts: Option<LayoutPair>, table: KeyTable, key: &str) -> bool {
+    let Some(pair) = layouts else {
+        return false;
+    };
+    let (Some(newer), Some(older)) = (pair.newer.keys(table), pair.older.keys(table)) else {
+        return false;
+    };
+    source_only(newer, older, key)
 }
 
 pub fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {

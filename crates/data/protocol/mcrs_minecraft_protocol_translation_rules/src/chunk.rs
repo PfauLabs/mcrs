@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol::{RawBytes, VarLong};
-use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
+use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, Part, Remap, TranslateError,
 };
@@ -90,17 +90,6 @@ pub fn source_only_component(layouts: Option<LayoutPair>, key: &str) -> bool {
         .data_component_types
         .is_none_or(|order| order.id(component).is_some());
     older_lacks && newer_has
-}
-
-#[must_use]
-pub fn source_only_in(layouts: Option<LayoutPair>, table: KeyTable, key: &str) -> bool {
-    let Some(pair) = layouts else {
-        return false;
-    };
-    let (Some(newer), Some(older)) = (pair.newer.keys(table), pair.older.keys(table)) else {
-        return false;
-    };
-    crate::source_only(newer, older, key)
 }
 
 #[must_use]
