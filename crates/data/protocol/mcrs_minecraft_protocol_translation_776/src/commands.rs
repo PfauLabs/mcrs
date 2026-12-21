@@ -1,13 +1,14 @@
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_layout::registry_ids::v777::command_argument_type::{
-    CONTEXT_FLOAT_PROVIDER, CONTEXT_INT_PROVIDER, FEATURE, ITEM_SLOTS, RESOURCE, RESOURCE_KEY,
-    RESOURCE_LOCATION, RESOURCE_OR_TAG, RESOURCE_OR_TAG_KEY, RESOURCE_SELECTOR, SLOT_SOURCE,
-    STRING, SWING_ANIMATION,
+    CONTEXT_FLOAT_PROVIDER, CONTEXT_INT_PROVIDER, FEATURE, ITEM_SLOTS, RESOURCE_KEY,
+    RESOURCE_LOCATION, SLOT_SOURCE, STRING, SWING_ANIMATION,
 };
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, HopContext, MALFORMED, Part, RegistryHold, SessionState, TranslateError,
+    Editor, HopContext, MALFORMED, Part, SessionState, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::{argument_id, argument_properties};
+use mcrs_minecraft_protocol_translation_rules::{
+    ResourceKind, argument_id, argument_properties, resource_argument,
+};
 
 use crate::configuration::{CONFIGURED_FEATURE, renamed_registry};
 
@@ -48,39 +49,30 @@ fn properties<'a>(
     e: &mut Editor<'a, '_>,
 ) -> Result<(), TranslateError> {
     let id = u32::try_from(field.value().0).map_err(|_| MALFORMED)?;
-    match id {
-        RESOURCE_OR_TAG | RESOURCE_OR_TAG_KEY | RESOURCE | RESOURCE_KEY | RESOURCE_SELECTOR => {
-            let registry = e.read::<&[u8]>()?;
-            let name = core::str::from_utf8(registry.value()).map_err(|_| MALFORMED)?;
-            if WITHOUT_COUNTERPART.contains(&name) {
-                e.remove(&registry)?;
-                return e.replace(field, &argument_id(RESOURCE_LOCATION)?);
-            }
-            let renamed = renamed_registry(name).unwrap_or(name);
-            let hold = session.registry_hold(hop.older, renamed);
-            let key_form = match (hold, id) {
-                (RegistryHold::Absent, _) | (RegistryHold::InVersion, RESOURCE_SELECTOR) => {
-                    e.remove(&registry)?;
-                    return e.replace(field, &argument_id(RESOURCE_LOCATION)?);
-                }
-                (RegistryHold::InVersion, RESOURCE) => RESOURCE_KEY,
-                (RegistryHold::InVersion, RESOURCE_OR_TAG) => RESOURCE_OR_TAG_KEY,
-                _ => id,
-            };
-            let target = if key_form == id {
-                mapped
-            } else {
-                hop.down.command_argument_type.wire(key_form)?
-            };
-            e.replace_var_int(field, target)?;
-            if renamed != name {
-                e.replace(&registry, &renamed.as_bytes())?;
-            }
-            Ok(())
-        }
-        _ => {
-            e.replace_var_int(field, mapped)?;
-            argument_properties(e, id)
-        }
+    let Some(kind) = ResourceKind::of(id) else {
+        e.replace_var_int(field, mapped)?;
+        return argument_properties(e, id);
+    };
+    let registry = e.read::<&[u8]>()?;
+    let name = core::str::from_utf8(registry.value()).map_err(|_| MALFORMED)?;
+    if WITHOUT_COUNTERPART.contains(&name) {
+        e.remove(&registry)?;
+        return e.replace(field, &argument_id(RESOURCE_LOCATION)?);
     }
+    let renamed = renamed_registry(name).unwrap_or(name);
+    let hold = session.registry_hold(hop.older, renamed);
+    let Some(written) = resource_argument(hold, kind) else {
+        e.remove(&registry)?;
+        return e.replace(field, &argument_id(RESOURCE_LOCATION)?);
+    };
+    let target = if written == kind {
+        mapped
+    } else {
+        hop.down.command_argument_type.wire(written.id())?
+    };
+    e.replace_var_int(field, target)?;
+    if renamed != name {
+        e.replace(&registry, &renamed.as_bytes())?;
+    }
+    Ok(())
 }

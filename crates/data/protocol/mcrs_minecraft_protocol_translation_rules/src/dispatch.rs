@@ -16,6 +16,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use crate::chunk::{
     block_entity_counted, block_entity_nbt, block_entity_types, map_section_updates,
 };
+use crate::command_tree::{NodeChecks, command_nodes, parser, suggestion_name};
 use crate::item_packets::{creative_slot, item_packet, item_route};
 use crate::stack::{StackRules, Stacks};
 use crate::text::Hovers;
@@ -83,6 +84,29 @@ impl Handled {
     pub fn edited(changed: bool) -> Self {
         if changed { Self::Done } else { Self::Pass }
     }
+}
+
+pub fn commands<S>(c: &mut Ctx<'_, S>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
+    command_tree(c, frame, NodeChecks::Lenient, parser, suggestion_name)
+}
+
+pub fn command_tree<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    checks: NodeChecks,
+    parser: fn(&HopContext, &SessionState, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
+    suggestions: fn(&mut Editor<'_, '_>) -> Result<(), TranslateError>,
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let hop = c.hop;
+    let session = &mut *c.session;
+    let mut edits = core::mem::take(&mut session.edits);
+    let state = &*session;
+    let written = c.out.edit(&mut edits, target, frame.body, |e| {
+        command_nodes(e, checks, |e| parser(hop, state, e), suggestions)
+    });
+    session.edits = edits;
+    written.map(|()| Handled::Done)
 }
 
 pub fn section_blocks_update<S>(

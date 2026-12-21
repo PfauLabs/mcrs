@@ -1,15 +1,16 @@
 use alloc::string::ToString;
 
-use mcrs_minecraft_command_tree::ArgumentForm;
+use mcrs_minecraft_command_tree::{ArgumentForm, COMMAND_ARGUMENTS_777};
 use mcrs_minecraft_keys::command_suggestion_type as suggestion;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, HopContext, MALFORMED, RegistryHold, SessionState, TranslateError,
+    Editor, HopContext, MALFORMED, SessionState, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::{ArgumentValue, argument_value};
+use mcrs_minecraft_protocol_translation_rules::{
+    ArgumentValue, ResourceKind, argument_value, resource_argument,
+};
 use mcrs_minecraft_resource::ResourceLocation;
 
-use mcrs_minecraft_protocol_layout::registry_ids::v777::command_argument_type as older;
 use mcrs_minecraft_protocol_layout::registry_ids::v778::command_argument_type as newer;
 
 const STRING_WORD: i32 = 0;
@@ -17,17 +18,6 @@ const STRING_QUOTED: i32 = 1;
 const STRING_GREEDY: i32 = 2;
 
 const BOUND_FLAGS: u8 = 0x03;
-
-const WITHOUT_PROPERTIES: [u32; 8] = [
-    newer::VEC2,
-    newer::VEC3,
-    newer::LOOT_TABLE,
-    newer::LOOT_PREDICATE,
-    newer::LOOT_MODIFIER,
-    newer::CONTEXT_FLOAT_PROVIDER,
-    newer::CONTEXT_INT_PROVIDER,
-    newer::SLOT_SOURCE,
-];
 
 pub(crate) fn parser(
     hop: &HopContext,
@@ -41,9 +31,9 @@ pub(crate) fn parser(
             .and_then(ArgumentForm::native)
             .ok_or(MALFORMED)?;
         let value = argument_value(e, form)?;
-        Ok((field, value))
+        Ok((field, value, form))
     })?;
-    let (field, value) = *whole.value();
+    let (field, value, form) = *whole.value();
     let id = field.value().0;
     let source = u32::try_from(id).map_err(|_| MALFORMED)?;
     let remap = &hop.down.command_argument_type;
@@ -66,9 +56,6 @@ pub(crate) fn parser(
         };
         return e.replace(&whole, &(VarInt(remap.wire(source)?), minimum));
     }
-    if WITHOUT_PROPERTIES.contains(&source) {
-        return e.replace(&whole, &VarInt(remap.wire(source)?));
-    }
     if let ArgumentValue::Registry(name) = value {
         let location = ResourceLocation::read(name.value()).map_err(|_| MALFORMED)?;
         let canonical = location.len() == name.value().len();
@@ -77,17 +64,15 @@ pub(crate) fn parser(
         } else {
             session.registry_hold(hop.older, &location.to_string())
         };
-        let key_form = match source {
-            newer::RESOURCE => Some(older::RESOURCE_KEY),
-            newer::RESOURCE_OR_TAG => Some(older::RESOURCE_OR_TAG_KEY),
-            _ => None,
+        let kind = match source {
+            newer::RESOURCE => ResourceKind::Resource,
+            newer::RESOURCE_OR_TAG => ResourceKind::OrTag,
+            _ => ResourceKind::Selector,
         };
-        let target = match (hold, key_form) {
-            (RegistryHold::Held, _) => remap.wire(source)?,
-            (RegistryHold::InVersion, Some(target)) => {
-                i32::try_from(target).map_err(|_| MALFORMED)?
-            }
-            _ => {
+        let target = match resource_argument(hold, kind) {
+            Some(written) if written == kind => remap.wire(source)?,
+            Some(written) => i32::try_from(written.id()).map_err(|_| MALFORMED)?,
+            None => {
                 let location = remap.wire(newer::RESOURCE_LOCATION)?;
                 return e.replace(&whole, &VarInt(location));
             }
@@ -97,6 +82,12 @@ pub(crate) fn parser(
             e.replace(&name, &location)?;
         }
         return Ok(());
+    }
+    let target_form = u32::try_from(remap.wire(source)?)
+        .ok()
+        .and_then(|target| COMMAND_ARGUMENTS_777.form(target));
+    if form != ArgumentForm::Plain && target_form == Some(ArgumentForm::Plain) {
+        return e.replace(&whole, &VarInt(remap.wire(source)?));
     }
     let target = remap.wire(source)?;
     e.replace_var_int(&field, target)?;

@@ -8,74 +8,92 @@ use mcrs_minecraft_protocol_layout::registry_ids::v776::command_argument_type::{
     RESOURCE, RESOURCE_KEY, RESOURCE_LOCATION, RESOURCE_OR_TAG, RESOURCE_OR_TAG_KEY,
     RESOURCE_SELECTOR,
 };
+use mcrs_minecraft_protocol_layout::registry_ids::v777::command_argument_type as older;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Frame, HopContext, MALFORMED, Part, RegistryHold, SessionState, TranslateError,
+    Editor, HopContext, MALFORMED, Part, RegistryHold, SessionState, TranslateError,
 };
 use mcrs_minecraft_text::RawText;
-
-use crate::{Ctx, Handled};
 
 pub fn argument_id(id: u32) -> Result<VarInt, TranslateError> {
     i32::try_from(id).map(VarInt).map_err(|_| MALFORMED)
 }
 
-pub fn commands<S>(c: &mut Ctx<'_, S>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    command_tree(c, frame, NodeChecks::Lenient, parser, suggestion_name)
-}
-
-pub fn command_tree<S>(
-    c: &mut Ctx<'_, S>,
-    frame: Frame<'_>,
-    checks: NodeChecks,
-    parser: fn(&HopContext, &SessionState, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
-    suggestions: fn(&mut Editor<'_, '_>) -> Result<(), TranslateError>,
-) -> Result<Handled, TranslateError> {
-    let target = c.target()?;
-    let hop = c.hop;
-    let session = &mut *c.session;
-    let mut edits = core::mem::take(&mut session.edits);
-    let state = &*session;
-    let written = c.out.edit(&mut edits, target, frame.body, |e| {
-        command_nodes(e, checks, |e| parser(hop, state, e), suggestions)
-    });
-    session.edits = edits;
-    written.map(|()| Handled::Done)
-}
-
-fn parser(
+pub(crate) fn parser(
     hop: &HopContext,
     session: &SessionState,
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     let field = e.read::<VarInt>()?;
     let id = u32::try_from(field.value().0).map_err(|_| MALFORMED)?;
-    let is_resource = matches!(
-        id,
-        RESOURCE_OR_TAG | RESOURCE_OR_TAG_KEY | RESOURCE | RESOURCE_KEY | RESOURCE_SELECTOR
-    );
-    let mut written = id;
-    if is_resource {
-        let mut rest = e.rest();
-        let registry = <&[u8]>::decode(&mut rest).map_err(|_| MALFORMED)?;
-        let name = core::str::from_utf8(registry).map_err(|_| MALFORMED)?;
-        written = match (session.registry_hold(hop.older, name), id) {
-            (RegistryHold::Held, id) => id,
-            (RegistryHold::InVersion, RESOURCE) => RESOURCE_KEY,
-            (RegistryHold::InVersion, RESOURCE_OR_TAG) => RESOURCE_OR_TAG_KEY,
-            (RegistryHold::InVersion, RESOURCE_KEY | RESOURCE_OR_TAG_KEY) => id,
-            (RegistryHold::InVersion, _) | (RegistryHold::Absent, _) => {
-                let registry = e.read::<&[u8]>()?;
-                e.remove(&registry)?;
-                return e.replace(&field, &argument_id(RESOURCE_LOCATION)?);
-            }
-        };
-    }
-    let mapped = hop.down.command_argument_type.wire(written)?;
+    let Some(kind) = ResourceKind::of(id) else {
+        let mapped = hop.down.command_argument_type.wire(id)?;
+        e.replace_var_int(&field, mapped)?;
+        return argument_properties(e, id);
+    };
+    let mut rest = e.rest();
+    let registry = <&[u8]>::decode(&mut rest).map_err(|_| MALFORMED)?;
+    let name = core::str::from_utf8(registry).map_err(|_| MALFORMED)?;
+    let Some(written) = resource_argument(session.registry_hold(hop.older, name), kind) else {
+        let registry = e.read::<&[u8]>()?;
+        e.remove(&registry)?;
+        return e.replace(&field, &argument_id(RESOURCE_LOCATION)?);
+    };
+    let mapped = hop.down.command_argument_type.wire(written.id())?;
     e.replace_var_int(&field, mapped)?;
-    if is_resource {
-        return e.read::<&[u8]>().map(drop);
+    e.read::<&[u8]>().map(drop)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResourceKind {
+    Resource,
+    ResourceKey,
+    OrTag,
+    OrTagKey,
+    Selector,
+}
+
+const _: () = {
+    assert!(older::RESOURCE == RESOURCE);
+    assert!(older::RESOURCE_KEY == RESOURCE_KEY);
+    assert!(older::RESOURCE_OR_TAG == RESOURCE_OR_TAG);
+    assert!(older::RESOURCE_OR_TAG_KEY == RESOURCE_OR_TAG_KEY);
+    assert!(older::RESOURCE_SELECTOR == RESOURCE_SELECTOR);
+};
+
+impl ResourceKind {
+    #[must_use]
+    pub fn of(id: u32) -> Option<Self> {
+        match id {
+            RESOURCE => Some(Self::Resource),
+            RESOURCE_KEY => Some(Self::ResourceKey),
+            RESOURCE_OR_TAG => Some(Self::OrTag),
+            RESOURCE_OR_TAG_KEY => Some(Self::OrTagKey),
+            RESOURCE_SELECTOR => Some(Self::Selector),
+            _ => None,
+        }
     }
-    argument_properties(e, id)
+
+    #[must_use]
+    pub const fn id(self) -> u32 {
+        match self {
+            Self::Resource => RESOURCE,
+            Self::ResourceKey => RESOURCE_KEY,
+            Self::OrTag => RESOURCE_OR_TAG,
+            Self::OrTagKey => RESOURCE_OR_TAG_KEY,
+            Self::Selector => RESOURCE_SELECTOR,
+        }
+    }
+}
+
+#[must_use]
+pub fn resource_argument(hold: RegistryHold, kind: ResourceKind) -> Option<ResourceKind> {
+    match (hold, kind) {
+        (RegistryHold::Held, kind) => Some(kind),
+        (RegistryHold::InVersion, ResourceKind::Resource) => Some(ResourceKind::ResourceKey),
+        (RegistryHold::InVersion, ResourceKind::OrTag) => Some(ResourceKind::OrTagKey),
+        (RegistryHold::InVersion, ResourceKind::ResourceKey | ResourceKind::OrTagKey) => Some(kind),
+        (RegistryHold::InVersion, ResourceKind::Selector) | (RegistryHold::Absent, _) => None,
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
