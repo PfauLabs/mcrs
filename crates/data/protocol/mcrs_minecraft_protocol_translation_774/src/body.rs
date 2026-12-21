@@ -3,14 +3,13 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_11;
 use mcrs_minecraft_protocol_translation_core::Schema;
-use mcrs_minecraft_text::field_name::COMPONENTS;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
     HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
-    apply_block_rules, child_mut, retain_counted,
+    apply_block_rules, item_components, retain_counted,
 };
 use mcrs_minecraft_protocol_translation_rules::{same_key, source_only, substitute_key};
 
@@ -62,7 +61,6 @@ const DEFINITIONS: &str = "definitions";
 
 const PREDICATES: &str = "predicates";
 const REMOVED: char = '!';
-const ID: &str = "id";
 const TAG: char = '#';
 
 struct EntrySet {
@@ -262,7 +260,7 @@ fn attributes(tag: &mut NbtTag) -> u64 {
 
 pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
     apply_block_rules(compound, &BLOCK_RULES);
-    let mut dropped = item_components(compound);
+    let mut dropped = item_components(compound, components_down);
     for (name, child) in &mut compound.child_tags {
         if let NbtTag::Compound(predicates) = child
             && name == PREDICATES
@@ -284,18 +282,6 @@ fn hover_item(_: &Hovers, item: &mut NbtCompound) -> HoverItem {
 
 fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
     components_down(item, components).saturating_add(compound_keys(components))
-}
-
-fn item_components(compound: &mut NbtCompound) -> u64 {
-    let Some(NbtTag::Compound(components)) = child_mut(compound, COMPONENTS) else {
-        return 0;
-    };
-    let mut components = core::mem::replace(components, NbtCompound::new());
-    let dropped = components_down(compound.get_string(ID).unwrap_or_default(), &mut components);
-    if let Some(slot) = child_mut(compound, COMPONENTS) {
-        *slot = NbtTag::Compound(components);
-    }
-    dropped
 }
 
 fn components_down(item: &str, components: &mut NbtCompound) -> u64 {

@@ -8,12 +8,11 @@ use mcrs_minecraft_protocol::PROTOCOL_1_21_9;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::{
-    EntryChange, HoverItem, Hovers, ObjectContent, any_uuid, apply_block_rules, substitute_entry,
+    EntryChange, HoverItem, Hovers, ObjectContent, any_uuid, apply_block_rules, item_components,
+    substitute_entry,
 };
 
-use crate::body::{
-    self, ATLASES, WALK, components_down, item_components, predicates_down, substitute_atlas,
-};
+use crate::body::{self, ATLASES, WALK, components_down, predicates_down, substitute_atlas};
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_773, DATA_COMPONENT_TYPE_774, DataComponentType,
@@ -173,7 +172,7 @@ impl SavedSink for Up {
 
 pub(crate) fn compound_keys(hovers: &Hovers, compound: &mut NbtCompound) -> u64 {
     apply_block_rules(compound, &BLOCK_RULES);
-    let mut degraded = item_components(compound);
+    let mut degraded = item_components(compound, components_down);
     compound.child_tags.retain_mut(|(name, child)| {
         if same_key(LOCK, name) {
             let lost = lock_down(hovers, child);

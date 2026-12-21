@@ -9,6 +9,7 @@ use mcrs_minecraft_protocol::{RawBytes, VarLong};
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, Part, Remap, TranslateError,
 };
+use mcrs_minecraft_text::field_name::COMPONENTS;
 use mcrs_voxel::SectionUpdate;
 
 const PROPERTIES: &str = "Properties";
@@ -43,6 +44,67 @@ pub fn child_mut<'a>(compound: &'a mut NbtCompound, name: &str) -> Option<&'a mu
         .iter_mut()
         .find(|(key, _)| key == name)
         .map(|(_, tag)| tag)
+}
+
+pub fn item_components(
+    item: &mut NbtCompound,
+    down: impl FnOnce(&str, &mut NbtCompound) -> u64,
+) -> u64 {
+    let Some(NbtTag::Compound(components)) = child_mut(item, COMPONENTS) else {
+        return 0;
+    };
+    let mut components = core::mem::replace(components, NbtCompound::new());
+    let degraded = down(
+        item.get_string(ITEM_ID).unwrap_or_default(),
+        &mut components,
+    );
+    if let Some(slot) = child_mut(item, COMPONENTS) {
+        *slot = NbtTag::Compound(components);
+    }
+    degraded
+}
+
+pub fn drop_effects(
+    body: &mut NbtTag,
+    component: impl Fn(&str) -> bool,
+    field: &str,
+    source_only: impl Fn(&str) -> bool,
+) -> u64 {
+    let NbtTag::Compound(root) = body else {
+        return 0;
+    };
+    let Some(NbtTag::Compound(effects)) = child_mut(root, EFFECTS) else {
+        return 0;
+    };
+    let mut removed = 0u64;
+    effects.child_tags.retain_mut(|(name, value)| {
+        if component(name) {
+            removed = removed.saturating_add(1);
+            return false;
+        }
+        if let NbtTag::List(parts) = value {
+            let lost = retain_counted(parts, |part| !marked(part, field, &source_only));
+            removed = removed.saturating_add(lost);
+            return true;
+        }
+        if marked(value, field, &source_only) {
+            removed = removed.saturating_add(1);
+            return false;
+        }
+        true
+    });
+    removed
+}
+
+fn marked(tag: &NbtTag, field: &str, source_only: &impl Fn(&str) -> bool) -> bool {
+    match tag {
+        NbtTag::Compound(compound) => compound.child_tags.iter().any(|(name, child)| {
+            let hit = name == field && matches!(child, NbtTag::String(value) if source_only(value));
+            hit || marked(child, field, source_only)
+        }),
+        NbtTag::List(list) => list.iter().any(|child| marked(child, field, source_only)),
+        _ => false,
+    }
 }
 
 pub fn retain_counted<T>(items: &mut Vec<T>, keep: impl FnMut(&mut T) -> bool) -> u64 {
@@ -189,6 +251,8 @@ pub(crate) fn map_section_updates(
 
 const BLOCK_ENTITY_TYPE: &str = "minecraft:block_entity_type";
 const END_TAG: u8 = 0;
+const ITEM_ID: &str = "id";
+const EFFECTS: &str = "effects";
 
 pub fn block_entity_types(hop: &HopContext) -> Result<Remap, TranslateError> {
     hop.down.registry(BLOCK_ENTITY_TYPE)

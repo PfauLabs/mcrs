@@ -1,5 +1,4 @@
 use alloc::string::{String, ToString};
-use mcrs_minecraft_text::field_name::COMPONENTS;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
@@ -38,19 +37,6 @@ const SPEAR_ANIMATIONS: [&str; 2] = ["trident", "spear"];
 const SPEAR: &str = "spear";
 const TRIDENT: &str = "trident";
 const REMOVED: char = '!';
-const ID: &str = "id";
-
-pub(crate) fn item_components(compound: &mut NbtCompound) -> u64 {
-    let Some(NbtTag::Compound(components)) = child_mut(compound, COMPONENTS) else {
-        return 0;
-    };
-    let mut components = core::mem::replace(components, NbtCompound::new());
-    let degraded = components_down(compound.get_string(ID).unwrap_or_default(), &mut components);
-    if let Some(slot) = child_mut(compound, COMPONENTS) {
-        *slot = NbtTag::Compound(components);
-    }
-    degraded
-}
 
 fn counted(item: &str, key: &str) -> bool {
     COMPONENT_DEFAULTS_773.counted(item, key)

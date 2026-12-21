@@ -34,6 +34,8 @@ pub use chunk::block_entity_types;
 pub use chunk::child_mut;
 pub use chunk::chunk_sections;
 pub use chunk::copy_biomes;
+pub use chunk::drop_effects;
+pub use chunk::item_components;
 pub use chunk::map_chunk_sections;
 pub use chunk::map_sections;
 pub use chunk::map_sections_with;
