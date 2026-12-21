@@ -67,8 +67,14 @@ fn third_party_launcher_jars(id: &str, installed: &str) -> Vec<PathBuf> {
         "PrismLauncher/libraries/com/mojang/minecraft/{id}/minecraft-{id}-client.jar"
     ))];
     for settings in ["tlauncher-2.0.properties", "legacy.properties"] {
-        let Ok(text) = fs::read_to_string(support.join("tlauncher").join(settings)) else {
-            continue;
+        let path = support.join("tlauncher").join(settings);
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) if error.kind() == ErrorKind::NotFound => continue,
+            Err(error) => {
+                tracing::warn!(path = %path.display(), %error, "cannot read the launcher settings");
+                continue;
+            }
         };
         paths.extend(
             text.lines()
