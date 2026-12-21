@@ -1,6 +1,6 @@
 use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_protocol_layout::registry_ids::v773::debug_subscription::DEDICATED_SERVER_TICK_TIME;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v773 as serverbound_v773;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v773::debug_subscription::DEDICATED_SERVER_TICK_TIME;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 

@@ -4,7 +4,7 @@ use mcrs_minecraft_command_tree::{
 };
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v776::command_argument_type::{
+use mcrs_minecraft_protocol_layout::registry_ids::v776::command_argument_type::{
     RESOURCE, RESOURCE_KEY, RESOURCE_LOCATION, RESOURCE_OR_TAG, RESOURCE_OR_TAG_KEY,
     RESOURCE_SELECTOR,
 };

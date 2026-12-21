@@ -61,7 +61,7 @@ pub const PACKET_IDS_CLIENTBOUND: &str =
 pub const PACKET_IDS_SERVERBOUND: &str =
     "crates/data/protocol/mcrs_minecraft_protocol_serverbound/generated/packet_ids.rs";
 pub const REGISTRY_IDS: &str =
-    "crates/data/protocol/mcrs_minecraft_protocol_translation_core/generated/registry_ids.rs";
+    "crates/data/protocol/mcrs_minecraft_protocol_layout/generated/registry_ids.rs";
 const HOP_CRATES: &str = "crates/data/protocol";
 pub const ENDPOINT_RELEASES: &str =
     "crates/wire/mcrs_minecraft_protocol/generated/endpoint_releases.rs";

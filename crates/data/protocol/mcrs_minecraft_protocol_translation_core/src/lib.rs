@@ -14,7 +14,6 @@ mod session;
 mod sound_holder;
 mod translate_error;
 
-pub use data::registry_ids;
 pub use direction::Direction;
 pub use editor::Editor;
 pub use editor::Edits;

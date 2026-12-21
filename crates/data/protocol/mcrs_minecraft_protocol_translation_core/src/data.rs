@@ -22,7 +22,3 @@ impl Span {
 }
 
 include!("../generated/tables.rs");
-
-pub mod registry_ids {
-    include!("../generated/registry_ids.rs");
-}

@@ -9,6 +9,7 @@ mod layout_775;
 mod layout_776;
 mod layout_777;
 mod layout_778;
+pub mod registry_ids;
 mod select;
 
 pub use layout::DirectBits;

@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol_translation_rules::{Ctx, RegistryEntry};
 
 use crate::body;
 use crate::state::State;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v776 as older;
+use mcrs_minecraft_protocol_layout::registry_ids::v776 as older;
 use mcrs_minecraft_worldgen_carver::carver_type_keys::{CARVER_TYPE_776, CARVER_TYPE_777};
 use mcrs_minecraft_worldgen_feature::feature_type_keys::{FEATURE_TYPE_776, FEATURE_TYPE_777};
 use mcrs_minecraft_worldgen_surface::material_condition_type_keys::{

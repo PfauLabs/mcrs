@@ -15,7 +15,7 @@ use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_chunk_section
 use crate::block_entity;
 use crate::body;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_target;
-use mcrs_minecraft_protocol_translation_core::registry_ids::v776::NEW_ENTITY_BLOCKS;
+use mcrs_minecraft_protocol_layout::registry_ids::v776::NEW_ENTITY_BLOCKS;
 
 const SECTIONS: SectionCounts = SectionCounts {
     read: SECTION_COUNTS_BYTES,

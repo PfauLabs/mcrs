@@ -17,7 +17,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::{
 };
 use mcrs_minecraft_item_shape::NameTable;
 
-use crate::registry_ids;
+use mcrs_minecraft_protocol_layout::registry_ids;
 
 #[must_use]
 pub fn names_772(table: NameTable) -> Option<&'static [&'static str]> {
