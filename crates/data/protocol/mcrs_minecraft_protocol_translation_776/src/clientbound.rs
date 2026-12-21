@@ -13,7 +13,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, LevelEvents, level_event as rules_level_event,
 };
-use mcrs_minecraft_protocol_translation_rules::{award_stats_merged_with, map_sound};
+use mcrs_minecraft_protocol_translation_rules::{award_stats_merged_with, login_head, map_sound};
 
 use crate::body::HOVERS;
 use crate::chunk::bit_set;
@@ -82,18 +82,6 @@ pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handle
             explosion(hop, &mut stacks, *play_sound, e)
         })
         .map(|()| Handled::Done)
-}
-
-fn login_head(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    e.bytes(5)?;
-    let dimensions = e.read::<VarInt>()?.value().0;
-    for _ in 0..dimensions {
-        e.read::<&[u8]>()?;
-    }
-    for _ in 0..3 {
-        e.read::<VarInt>()?;
-    }
-    e.bytes(3).map(drop)
 }
 
 fn spawn_info(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {

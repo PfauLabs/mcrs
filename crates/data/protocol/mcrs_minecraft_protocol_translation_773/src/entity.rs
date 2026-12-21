@@ -10,8 +10,8 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, Remaps, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, DataEnd, DataEntry, DataPacket, EntityRef, Handled, OptionsLoss, Walks, add_entity,
-    entity_ref, entity_type, map_entity_data, map_entity_value, map_particle,
+    Ctx, DataEnd, DataEntry, DataPacket, EntityRef, Handled, OptionsLoss, Walks, WindowEnd,
+    add_entity, entity_ref, entity_type, map_entity_data, map_entity_value, map_particle,
 };
 
 use crate::saved::HOVERS;
@@ -273,7 +273,7 @@ const HORSE_FAMILY: [EntityType; 8] = [
 ];
 
 pub(crate) fn open_screen(c: &mut Ctx<'_, State>, _: Frame<'_>) -> Result<Handled, TranslateError> {
-    c.state.hidden_mount_screen = None;
+    c.state.hidden_mount_screen.clear();
     Ok(Handled::Pass)
 }
 
@@ -281,7 +281,7 @@ pub(crate) fn mount_screen_open(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    c.state.hidden_mount_screen = None;
+    c.state.hidden_mount_screen.clear();
     let mut input = frame.body;
     let container = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
@@ -298,7 +298,7 @@ pub(crate) fn mount_screen_open(
         c.out.copy(target::HORSE_SCREEN_OPEN, frame.body)?;
         return Ok(Handled::Done);
     }
-    c.state.hidden_mount_screen = Some(container);
+    c.state.hidden_mount_screen.hide(container);
     c.session.count_drop();
     Ok(Handled::Done)
 }
@@ -307,14 +307,12 @@ pub(crate) fn container(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let mut input = frame.body;
-    let container = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    if c.state.hidden_mount_screen != Some(container) {
-        return Ok(Handled::Pass);
-    }
-    if frame.id == source::CONTAINER_CLOSE {
-        c.state.hidden_mount_screen = None;
-    }
-    c.session.count_drop();
-    Ok(Handled::Done)
+    let end = if frame.id == source::CONTAINER_CLOSE {
+        WindowEnd::Closes
+    } else {
+        WindowEnd::Stays
+    };
+    c.state
+        .hidden_mount_screen
+        .filter(c.session, frame.body, end)
 }

@@ -1,5 +1,6 @@
 use alloc::vec::Vec;
 use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
+use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::WireNbt;
@@ -10,9 +11,11 @@ use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Plans;
 use mcrs_minecraft_protocol_translation_core::Records;
+use mcrs_minecraft_protocol_translation_core::SessionState;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 
+use crate::dispatch::Handled;
 use crate::stack::AdvancementPosition;
 use crate::stack::StackRules;
 use crate::stack::Stacks;
@@ -336,4 +339,48 @@ pub fn recipe_display(
         e.bytes(4)?;
     }
     Ok(())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowEnd {
+    Stays,
+    Closes,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct HiddenWindows {
+    windows: Vec<i32>,
+}
+
+impl HiddenWindows {
+    pub fn clear(&mut self) {
+        self.windows.clear();
+    }
+
+    pub fn hide(&mut self, window: i32) {
+        if !self.windows.contains(&window) {
+            self.windows.push(window);
+        }
+    }
+
+    pub fn show(&mut self, window: i32) {
+        self.windows.retain(|hidden| *hidden != window);
+    }
+
+    pub fn filter(
+        &mut self,
+        session: &mut SessionState,
+        body: &[u8],
+        end: WindowEnd,
+    ) -> Result<Handled, TranslateError> {
+        let window = VarInt::decode(&mut &*body).map_err(|_| MALFORMED)?.0;
+        if !self.windows.contains(&window) {
+            return Ok(Handled::Pass);
+        }
+        if end == WindowEnd::Closes {
+            self.show(window);
+        }
+        session.count_drop();
+        Ok(Handled::Done)
+    }
 }

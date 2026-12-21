@@ -17,8 +17,8 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, DataEntry, DataPacket, OptionsLoss, Walks, add_entity, entity_ref, map_entity_data,
-    map_entity_value, map_particle, map_sound,
+    Ctx, DataEntry, DataPacket, OptionsLoss, Walks, WindowEnd, add_entity, entity_ref, login_head,
+    map_entity_data, map_entity_value, map_particle, map_sound,
 };
 
 use crate::configuration::HOVERS;
@@ -84,15 +84,7 @@ pub(crate) fn login(
 ) -> Result<Handled, TranslateError> {
     let seed = session.hashed_seed.unwrap_or(0);
     out.edit(&mut session.edits, target::LOGIN, body, |e| {
-        e.bytes(5)?;
-        let dimensions = e.read::<VarInt>()?.value().0;
-        for _ in 0..dimensions {
-            e.read::<&[u8]>()?;
-        }
-        for _ in 0..3 {
-            e.read::<VarInt>()?;
-        }
-        e.bytes(3)?;
+        login_head(e)?;
         spawn_info(seed, e)
     })
     .map(|()| Handled::Done)
@@ -275,19 +267,15 @@ pub(crate) fn open_screen(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let body = frame.body;
-    let mut input = body;
+    let mut input = frame.body;
     let window = VarInt::decode(&mut input)?.0;
     let menu = u32::try_from(VarInt::decode(&mut input)?.0).map_err(|_| MALFORMED)?;
-    let windows = &mut c.state.jukebox_windows;
     if c.hop.down.menu.get(menu).is_none() {
-        if !windows.contains(&window) {
-            windows.push(window);
-        }
+        c.state.jukebox_windows.hide(window);
         c.session.count_drop();
         return Ok(Handled::Done);
     }
-    windows.retain(|open| *open != window);
+    c.state.jukebox_windows.show(window);
     Ok(Handled::Pass)
 }
 
@@ -295,16 +283,12 @@ pub(crate) fn container(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let window = VarInt::decode(&mut &frame.body[..])?.0;
-    let windows = &mut c.state.jukebox_windows;
-    if !windows.contains(&window) {
-        return Ok(Handled::Pass);
-    }
-    if frame.id == source::CONTAINER_CLOSE {
-        windows.retain(|open| *open != window);
-    }
-    c.session.count_drop();
-    Ok(Handled::Done)
+    let end = if frame.id == source::CONTAINER_CLOSE {
+        WindowEnd::Closes
+    } else {
+        WindowEnd::Stays
+    };
+    c.state.jukebox_windows.filter(c.session, frame.body, end)
 }
 
 pub(crate) fn entity_data(

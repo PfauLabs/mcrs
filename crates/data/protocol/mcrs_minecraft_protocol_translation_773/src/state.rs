@@ -1,5 +1,7 @@
 use alloc::vec::Vec;
 
+use mcrs_minecraft_protocol_translation_rules::HiddenWindows;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Anger {
     pub(crate) entity: i32,
@@ -11,7 +13,7 @@ pub(crate) struct Anger {
 pub struct State {
     pub(crate) game_time: i64,
     pub(crate) angers: Vec<Anger>,
-    pub(crate) hidden_mount_screen: Option<i32>,
+    pub(crate) hidden_mount_screen: HiddenWindows,
     pub(crate) held_registry_data: Vec<u8>,
     pub(crate) closer_water_fog: Vec<i32>,
     pub(crate) underwater_music: Vec<i32>,
@@ -21,6 +23,6 @@ impl State {
     pub fn leave_game(&mut self) {
         self.game_time = 0;
         self.angers.clear();
-        self.hidden_mount_screen = None;
+        self.hidden_mount_screen.clear();
     }
 }
