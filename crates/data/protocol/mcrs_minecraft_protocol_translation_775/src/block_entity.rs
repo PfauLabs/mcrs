@@ -7,13 +7,29 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, MALFORMED, Part, Records, TranslateError,
+    Editor, Edits, HopContext, MALFORMED, Part, Records, TranslateError,
 };
 
 use crate::data::BED_STATES;
-use mcrs_minecraft_block_key::block_entity_type_keys::BED_775;
 
 const END_TAG: u8 = 0;
+const BED: &str = "minecraft:bed";
+
+pub(crate) fn bed_type(hop: &HopContext) -> Result<VarInt, TranslateError> {
+    let names = hop
+        .down
+        .to
+        .block_entity_types
+        .ok_or(TranslateError::Internal)?
+        .names();
+    let at = names
+        .iter()
+        .position(|name| *name == BED)
+        .ok_or(TranslateError::Internal)?;
+    i32::try_from(at)
+        .map(VarInt)
+        .map_err(|_| TranslateError::Internal)
+}
 
 pub(crate) fn is_bed(state: u32) -> bool {
     BED_STATES.iter().any(|range| {
@@ -24,6 +40,7 @@ pub(crate) fn is_bed(state: u32) -> bool {
 }
 
 pub(crate) fn bed_entries<'a>(
+    bed: VarInt,
     data: &[u8],
     min_y: i32,
     e: &mut Editor<'a, '_>,
@@ -33,7 +50,6 @@ pub(crate) fn bed_entries<'a>(
     let mut cells = [0u16; Blocks::ENTRY_COUNT];
     let mut count = 0usize;
     let mut base = min_y;
-    let bed = VarInt(i32::try_from(BED_775).map_err(|_| TranslateError::Internal)?);
     while !input.is_empty() {
         input = input.get(SECTION_COUNTS_BYTES..).ok_or(MALFORMED)?;
         let container = WireContainer::read::<Blocks>(&mut input, DirectWidth::Declared)
@@ -65,11 +81,11 @@ pub(crate) fn bed_entries<'a>(
 }
 
 pub(crate) fn bed_data(
+    bed: VarInt,
     edits: &mut Edits,
     out: &mut Records<'_>,
     position: BlockPos,
 ) -> Result<(), TranslateError> {
-    let bed = VarInt(i32::try_from(BED_775).map_err(|_| TranslateError::Internal)?);
     out.edit(
         edits,
         clientbound_v775::play_clientbound::BLOCK_ENTITY_DATA,

@@ -33,6 +33,7 @@ pub(crate) fn level_chunk(
         .level_min_y
         .ok_or(TranslateError::Internal)?;
     let types = block_entity_types(hop)?;
+    let bed = block_entity::bed_type(hop)?;
     let scratch = &mut session.scratch;
     let degraded = &mut session.counters.degraded;
     out.edit(
@@ -45,7 +46,7 @@ pub(crate) fn level_chunk(
                 e,
                 &types,
                 body::keys,
-                |e, count| block_entity::bed_entries(sections, min_y, e, count),
+                |e, count| block_entity::bed_entries(bed, sections, min_y, e, count),
                 degraded,
             )
         },
@@ -72,7 +73,7 @@ pub(crate) fn block_update(
     )?;
     if block_entity::is_bed(state) {
         let position = mcrs_voxel::BlockPos::decode(&mut head).map_err(|_| MALFORMED)?;
-        block_entity::bed_data(edits, out, position)?;
+        block_entity::bed_data(block_entity::bed_type(hop)?, edits, out, position)?;
     }
     Ok(())
 }
@@ -84,6 +85,7 @@ pub(crate) fn section_blocks_update(
     mcrs_minecraft_protocol_translation_rules::section_blocks_update(c, frame)?;
     let (edits, out) = (&mut c.session.edits, &mut c.out);
     let mut input = frame.body;
+    let bed = block_entity::bed_type(c.hop)?;
     let section = SectionPos::decode(&mut input).map_err(|_| MALFORMED)?;
     let entries = usize::try_from(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0)
         .map_err(|_| MALFORMED)?;
@@ -93,7 +95,7 @@ pub(crate) fn section_blocks_update(
         if !block_entity::is_bed(update.state) {
             continue;
         }
-        block_entity::bed_data(edits, out, section.block_at(update.local))?;
+        block_entity::bed_data(bed, edits, out, section.block_at(update.local))?;
     }
     Ok(Handled::Done)
 }
