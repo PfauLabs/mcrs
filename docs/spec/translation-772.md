@@ -602,6 +602,8 @@ Confidence: high.
 
 - **Observer:** the client of 772.
 - **Behavior:** the update tags packet of the down hop has no registry that 772 does not have.
+- **Unknown registry:** the down hop keeps a registry that neither version names. It sends the
+  tags of that registry with no change, and it adds to no counter.
 - **Behavior:** each tag of each other registry keeps its name. Each entry maps by a join by key.
   The down hop removes an entry with a source-only key. It does not put the substitute in the tag.
 - **Order:** the entries of a tag keep their order. A repeated id stays once, at its first place.

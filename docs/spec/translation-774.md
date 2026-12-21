@@ -391,6 +391,8 @@ has the textures at the 1.21.11 paths. Kind: wire. Confidence: medium.
 - **Observer:** the 1.21.11 client.
 - **Behavior:** the update tags packet of the down hop has no registry that 1.21.11 does not have.
   These registries are the five registries of TR774-CFG-002.
+- **Unknown registry:** the down hop keeps a registry that neither version names. It sends the
+  tags of that registry with no change, and it adds to no counter.
 - **Behavior:** each tag of each other registry keeps its name. Each entry maps by a join by key.
   The down hop removes an entry with a source-only key, as TR777-CFG-005 states.
 - **Tags that only 1.21.11 has:** the down hop adds these tags. Each tag has the entries of the

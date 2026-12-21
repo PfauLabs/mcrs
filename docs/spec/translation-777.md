@@ -473,6 +473,8 @@ nearest 26.3 form with the same meaning for the client. Kind: wire. Confidence: 
   `minecraft:block_sound_set`, `minecraft:dispense_behavior`,
   `minecraft:command_suggestion_type`, `minecraft:dispense_behavior_type` and
   `minecraft:rule_test_type`.
+- **Unknown registry:** the down hop keeps a registry that neither version names. It sends the
+  tags of that registry with no change, and it adds to no counter.
 - **Behavior:** each tag of each other registry keeps its name. Each entry maps by a join by key.
   The down hop removes an entry with a source-only key. It does not put the substitute in the
   tag. Then each 26.3 block keeps the tags that 26.4 gives to the same block.

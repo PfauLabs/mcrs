@@ -722,6 +722,8 @@ wire. Confidence: high.
 - **Behavior:** the update tags packet of the down hop has no registry that 773 does not have.
   These are the registries of TR773-CFG-002 with no form in 773 and the static registries of
   TR773-GEN-003 with no form in 773.
+- **Unknown registry:** the down hop keeps a registry that neither version names. It sends the
+  tags of that registry with no change, and it adds to no counter.
 - **Behavior:** each tag of each other registry keeps its name. Each entry maps by a join by key.
   The down hop removes an entry when the client of 773 does not know its key. Such an entry is
   an entry of a static registry that has a substitute, for example a block or an item that only
