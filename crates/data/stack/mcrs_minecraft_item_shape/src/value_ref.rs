@@ -22,6 +22,7 @@ use crate::shape::Word;
 use crate::shape_error::ShapeError;
 use crate::shape_table::ShapeTable;
 use crate::tape::TextTape;
+use crate::tape::read_array;
 use crate::tape::read_byte;
 use crate::tape::read_bytes;
 use crate::tape::read_var_int;
@@ -1475,11 +1476,7 @@ impl<'t> ValueSplit<'t> {
     }
 
     pub fn fixed<const N: usize>(self, input: &mut &[u8]) -> Result<[u8; N], ShapeError> {
-        let (bytes, rest) = input
-            .split_first_chunk::<N>()
-            .ok_or(ShapeError::UnexpectedEnd)?;
-        *input = rest;
-        Ok(*bytes)
+        read_array(input)
     }
 
     fn bytes(self, input: &mut &[u8], count: usize) -> Result<(), ShapeError> {

@@ -1055,6 +1055,14 @@ pub(crate) fn read_byte(input: &mut &[u8]) -> Result<u8, ShapeError> {
     Ok(*byte)
 }
 
+pub(crate) fn read_array<const N: usize>(input: &mut &[u8]) -> Result<[u8; N], ShapeError> {
+    let (bytes, rest) = input
+        .split_first_chunk::<N>()
+        .ok_or(ShapeError::UnexpectedEnd)?;
+    *input = rest;
+    Ok(*bytes)
+}
+
 pub(crate) fn read_bytes<'a>(input: &mut &'a [u8], count: usize) -> Result<&'a [u8], ShapeError> {
     let (bytes, rest) = input
         .split_at_checked(count)

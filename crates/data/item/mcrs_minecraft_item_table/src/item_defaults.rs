@@ -91,16 +91,10 @@ impl DefaultHistory {
     #[must_use]
     pub fn has(&self, item: u32, component: u32) -> bool {
         let item = self.items.and_then(|order| order.key(item));
-        let component = self.components.and_then(|order| {
-            order.key(component).or_else(|| {
-                let name = order.name(component)?;
-                self.renamed
-                    .iter()
-                    .find_map(|(renamed, key)| (*renamed == name).then_some(*key))
-            })
-        });
-        item.zip(component)
-            .is_some_and(|(item, component)| ComponentDefaults::has(self.rows, component, item))
+        let component = self
+            .components
+            .and_then(|order| self.component_at(order, component));
+        self.listed(item, component)
     }
 
     #[must_use]
@@ -108,10 +102,25 @@ impl DefaultHistory {
         let Some(removed) = key.strip_prefix(REMOVED) else {
             return true;
         };
-        let item = self.item_named(item);
-        let component = self.component_named(removed);
+        self.listed(self.item_named(item), self.component_named(removed))
+    }
+
+    fn listed(&self, item: Option<Item>, component: Option<DataComponentType>) -> bool {
         item.zip(component)
             .is_some_and(|(item, component)| ComponentDefaults::has(self.rows, component, item))
+    }
+
+    fn component_at(
+        &self,
+        order: &KeyOrder<DataComponentType>,
+        id: u32,
+    ) -> Option<DataComponentType> {
+        order.key(id).or_else(|| {
+            let name = order.name(id)?;
+            self.renamed
+                .iter()
+                .find_map(|(renamed, key)| (*renamed == name).then_some(*key))
+        })
     }
 
     fn item_named(&self, name: &str) -> Option<Item> {
@@ -125,14 +134,7 @@ impl DefaultHistory {
     fn component_named(&self, name: &str) -> Option<DataComponentType> {
         let name = namespaced(name);
         match self.components {
-            Some(order) => {
-                let id = order.id_of(&name)?;
-                order.key(id).or_else(|| {
-                    self.renamed
-                        .iter()
-                        .find_map(|(renamed, key)| (*renamed == name).then_some(*key))
-                })
-            }
+            Some(order) => self.component_at(order, order.id_of(&name)?),
             None => DataComponentType::read(&name),
         }
     }

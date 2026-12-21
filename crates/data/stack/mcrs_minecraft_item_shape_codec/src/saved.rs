@@ -37,15 +37,16 @@ use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::Write;
 
-const ID: &str = "id";
-const COUNT: &str = "count";
-const COMPONENTS: &str = "components";
-const SLOT: &str = "slot";
-const ITEM: &str = "item";
-const MIN: &str = "min";
-const MAX: &str = "max";
-const TAG_MARKER: &str = "#";
-const REMOVAL_MARKER: &str = "!";
+use crate::stack_key::COMPONENTS;
+use crate::stack_key::COUNT;
+use crate::stack_key::ID;
+use crate::stack_key::ITEM;
+use crate::stack_key::MAX;
+use crate::stack_key::MIN;
+use crate::stack_key::REMOVAL_MARKER;
+use crate::stack_key::SLOT;
+use crate::stack_key::TAG_MARKER;
+
 const NO_SAVED_FORM: &str = "the value has no saved form";
 
 pub struct Saved<'a, L> {
@@ -703,7 +704,7 @@ impl<'a, L: NameLookup> Value<'a, L> {
                 let id = walk.var_int(input).map_err(S::Error::custom)?;
                 let name = walk.tag_name(table, id).map_err(S::Error::custom)?;
                 Named {
-                    marker: TAG_MARKER,
+                    marker: Some(TAG_MARKER),
                     name,
                 }
                 .serialize(serializer)
@@ -838,19 +839,22 @@ impl Serialize for NetworkNbt<'_> {
 }
 
 struct Named<'a> {
-    marker: &'static str,
+    marker: Option<char>,
     name: ResourceLocation<'a>,
 }
 
 impl<'a> Named<'a> {
     fn plain(name: ResourceLocation<'a>) -> Self {
-        Self { marker: "", name }
+        Self { marker: None, name }
     }
 }
 
 impl Serialize for Named<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_str(&format_args!("{}{}", self.marker, self.name))
+        match self.marker {
+            Some(marker) => serializer.collect_str(&format_args!("{marker}{}", self.name)),
+            None => serializer.collect_str(&self.name),
+        }
     }
 }
 

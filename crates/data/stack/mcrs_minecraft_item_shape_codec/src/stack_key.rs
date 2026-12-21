@@ -1,10 +1,12 @@
 pub(crate) const ID: &str = "id";
-const COUNT: &str = "count";
-const COMPONENTS: &str = "components";
-const SLOT: &str = "slot";
-const ITEM: &str = "item";
-const MIN: &str = "min";
-const MAX: &str = "max";
+pub(crate) const COUNT: &str = "count";
+pub(crate) const COMPONENTS: &str = "components";
+pub(crate) const SLOT: &str = "slot";
+pub(crate) const ITEM: &str = "item";
+pub(crate) const MIN: &str = "min";
+pub(crate) const MAX: &str = "max";
+pub(crate) const TAG_MARKER: char = '#';
+pub(crate) const REMOVAL_MARKER: char = '!';
 
 #[derive(Clone, Copy)]
 pub(crate) enum StackKey {

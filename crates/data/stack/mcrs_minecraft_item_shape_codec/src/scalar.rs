@@ -1,3 +1,5 @@
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+
 #[derive(Clone, Copy)]
 pub(crate) enum Scalar<'s> {
     Bool(bool),
@@ -8,6 +10,18 @@ pub(crate) enum Scalar<'s> {
 }
 
 impl<'s> Scalar<'s> {
+    pub(crate) fn of_tag(tag: &NbtTag) -> Option<Self> {
+        match tag {
+            NbtTag::Byte(value) => Some(Self::Int(i64::from(*value))),
+            NbtTag::Short(value) => Some(Self::Int(i64::from(*value))),
+            NbtTag::Int(value) => Some(Self::Int(i64::from(*value))),
+            NbtTag::Long(value) => Some(Self::Int(*value)),
+            NbtTag::Float(value) => Some(Self::Float(f64::from(*value))),
+            NbtTag::Double(value) => Some(Self::Float(*value)),
+            _ => None,
+        }
+    }
+
     pub(crate) fn boolean(self) -> Option<bool> {
         match self {
             Self::Bool(value) => Some(value),

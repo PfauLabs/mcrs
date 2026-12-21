@@ -1,5 +1,6 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::CharRange;
 use mcrs_minecraft_item_shape::RootId;
 use mcrs_minecraft_item_shape::shapes::WRITTEN_BOOK_PAGE_ROOT;
 use mcrs_minecraft_text::Text;
@@ -29,4 +30,16 @@ pub(crate) fn has_pages(root: RootId) -> bool {
             == RootId::Component(ComponentType(
                 DataComponentType::WrittenBookContent.id().number(),
             ))
+}
+
+pub(crate) fn string_fits(text: &str, max: u32, chars: Option<CharRange>) -> bool {
+    u32::try_from(text.encode_utf16().count()).is_ok_and(|length| length <= max)
+        && chars.is_none_or(|range| {
+            text.encode_utf16()
+                .all(|unit| (range.first..=range.last).contains(&u32::from(unit)))
+        })
+}
+
+pub(crate) fn count_fits(count: usize, min: u32, max: u32) -> bool {
+    u32::try_from(count).is_ok_and(|count| (min..=max).contains(&count))
 }
