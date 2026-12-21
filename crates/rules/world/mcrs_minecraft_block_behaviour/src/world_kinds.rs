@@ -47,10 +47,9 @@ struct WireSide {
 impl WireLayout {
     fn of(entry: &BlockEntry) -> Option<Self> {
         let side = |name: &str| {
-            let index = entry.properties.index_of(name)?;
-            let (property, later) = entry.properties.0.get(index..)?.split_first()?;
+            let (property, stride) = entry.digit(name)?;
             Some(WireSide {
-                stride: later.iter().map(|p| p.values.len() as u16).product(),
+                stride,
                 values: u16::try_from(property.values.len()).ok()?,
                 none: u16::try_from(property.values.iter().position(|v| v.renders_to("none"))?)
                     .ok()?,

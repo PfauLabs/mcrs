@@ -402,20 +402,8 @@ impl<'a> PackedWords<'a> {
                 expected: self.entry_count,
             });
         }
-        let per_long = self.bits.entries_per_long().get();
-        let bits = self.bits.get();
-        let mask = (1u64 << bits) - 1;
-        for (cells, word) in cells
-            .chunks_mut(per_long)
-            .zip(self.bytes.as_chunks::<8>().0)
-        {
-            let mut word = u64::from_be_bytes(*word);
-            for cell in cells {
-                *cell = (word & mask) as u16;
-                word >>= bits;
-            }
-        }
-        Ok(())
+        PackedArray::unpack_be_bytes(self.bits, self.bytes, cells)
+            .map_err(ContainerError::DataLength)
     }
 
     fn write_mapped<E>(

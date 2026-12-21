@@ -56,7 +56,7 @@ fn due_after(now: GameTick, delay: i32) -> GameTick {
     GameTick(now.0.saturating_add(i64::from(delay)))
 }
 
-pub(crate) struct Cx<'a, K: Kinds, V, F, B, O> {
+pub(crate) struct Cx<'a, K: Kinds, V, F, B> {
     pub(crate) shard: &'a mut BlockShard<K>,
     pub(crate) block_ticks: &'a mut TickQueue<K::Block>,
     pub(crate) fluid_ticks: &'a mut TickQueue<K::Fluid>,
@@ -64,7 +64,6 @@ pub(crate) struct Cx<'a, K: Kinds, V, F, B, O> {
     pub(crate) out: &'a mut StepOutput<K>,
     pub(crate) facts: &'a F,
     pub(crate) behaviour: &'a B,
-    pub(crate) bodies: &'a O,
     pub(crate) config: &'a KernelConfig,
     pub(crate) now: GameTick,
     pub(crate) chain_order: ChainOrder,
@@ -79,7 +78,7 @@ pub(crate) struct TileCx<'a, K: Kinds> {
     pub(crate) overflowed: bool,
 }
 
-impl<'a, K, V, F, B, O> Cx<'a, K, V, F, B, O>
+impl<'a, K, V, F, B> Cx<'a, K, V, F, B>
 where
     K: Kinds,
     V: SimulationVolume,
@@ -89,7 +88,7 @@ where
         state: StepState<'a, K>,
         volume: &'a mut V,
         out: &'a mut StepOutput<K>,
-        env: &Env<'a, F, B, P, O>,
+        env: &Env<'a, F, B, P>,
         now: GameTick,
     ) -> Self {
         let StepState {
@@ -105,7 +104,6 @@ where
             out,
             facts: env.facts,
             behaviour: env.behaviour,
-            bodies: env.bodies,
             config: env.config,
             now,
             chain_order: env.policy.chain_order(),
@@ -281,26 +279,24 @@ where
     }
 }
 
-impl<K, V, F, B, O> StepBlocks for Cx<'_, K, V, F, B, O>
+impl<K, V, F, B> StepBlocks for Cx<'_, K, V, F, B>
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
 {
     fn state(&mut self, pos: BlockPos) -> Result<BlockStateId, Unavailable> {
         self.state(pos)
     }
 }
 
-impl<K, V, F, B, O> StepWrites for Cx<'_, K, V, F, B, O>
+impl<K, V, F, B> StepWrites for Cx<'_, K, V, F, B>
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
 {
     fn set(
         &mut self,
@@ -313,13 +309,12 @@ where
     }
 }
 
-impl<K, V, F, B, O> StepSchedule<K> for Cx<'_, K, V, F, B, O>
+impl<K, V, F, B> StepSchedule<K> for Cx<'_, K, V, F, B>
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
 {
     fn now(&self) -> GameTick {
         self.now
@@ -358,13 +353,12 @@ where
     }
 }
 
-impl<K, V, F, B, O> StepUpdates<K> for Cx<'_, K, V, F, B, O>
+impl<K, V, F, B> StepUpdates<K> for Cx<'_, K, V, F, B>
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
 {
     fn update_neighbours(&mut self, pos: BlockPos, source: K::Block, skip: Option<Direction>) {
         self.offer(UpdateRequest::Around {
@@ -397,13 +391,12 @@ where
     }
 }
 
-impl<K, V, F, B, O> Cx<'_, K, V, F, B, O>
+impl<K, V, F, B> Cx<'_, K, V, F, B>
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
 {
     pub(crate) fn set(
         &mut self,
@@ -551,9 +544,10 @@ where
         clicked: BlockPos,
         limit: u16,
         write: Option<&PlaceWrite>,
+        bodies: &impl BodyView,
     ) {
         let (pos, result) = match write {
-            Some(write) => self.resolve_place(clicked, limit, write),
+            Some(write) => self.resolve_place(clicked, limit, write, bodies),
             None => (clicked, WriteResult::Refused(WriteRefusal::NotPlaceable)),
         };
         if matches!(result, WriteResult::Refused(_)) {
@@ -567,6 +561,7 @@ where
         clicked: BlockPos,
         limit: u16,
         write: &PlaceWrite,
+        bodies: &impl BodyView,
     ) -> (BlockPos, WriteResult) {
         let behaviour = self.behaviour;
         let placement = match behaviour.place(&write.request, |at| self.state(at)) {
@@ -574,15 +569,13 @@ where
             Err(refusal) => return (clicked, WriteResult::Refused(refusal)),
         };
         let target = placement.target;
-        let refusal = match self.volume.access(SectionPos::from(target)) {
-            Access::Write if self.obstructed(target, placement.state, write) => {
+        let access = self.volume.access(SectionPos::from(target));
+        let refusal =
+            if access == Access::Write && self.obstructed(target, placement.state, write, bodies) {
                 Some(WriteRefusal::Obstructed)
-            }
-            Access::Write => None,
-            Access::Outside => Some(WriteRefusal::OutsideWorld),
-            Access::Read | Access::Foreign => Some(WriteRefusal::NotWritable),
-            Access::Unloaded => Some(WriteRefusal::Unloaded),
-        };
+            } else {
+                access.check_write().err().map(WriteRefusal::from)
+            };
         if let Some(refusal) = refusal {
             return (target, WriteResult::Refused(refusal));
         }
@@ -593,13 +586,17 @@ where
     fn written(&mut self, pos: BlockPos, changed: bool) -> WriteResult {
         match self.state(pos) {
             Ok(state) => WriteResult::Written { state, changed },
-            Err(Unavailable::Unloaded) => WriteResult::Refused(WriteRefusal::Unloaded),
-            Err(Unavailable::Outside) => WriteResult::Refused(WriteRefusal::OutsideWorld),
-            Err(Unavailable::Foreign) => WriteResult::Refused(WriteRefusal::NotWritable),
+            Err(unavailable) => WriteResult::Refused(unavailable.into()),
         }
     }
 
-    fn obstructed(&mut self, pos: BlockPos, state: BlockStateId, write: &PlaceWrite) -> bool {
+    fn obstructed(
+        &mut self,
+        pos: BlockPos,
+        state: BlockStateId,
+        write: &PlaceWrite,
+        bodies: &impl BodyView,
+    ) -> bool {
         let shape = self.facts.collision_boxes(state);
         let origin = pos.as_dvec3();
         let placed = |bounds: &ShapeBox| {
@@ -617,7 +614,7 @@ where
         if write.bounds.intersects(&reach) {
             occupants.push(write.bounds);
         }
-        self.bodies.occupants(reach, write.placer, occupants);
+        bodies.occupants(reach, write.placer, occupants);
         let obstructed = occupants.iter().any(|body| {
             shape
                 .iter()

@@ -43,6 +43,54 @@ enum Facing {
 struct BlockRow {
     first: usize,
     facing: Facing,
+    strides: Strides,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Strides {
+    half: usize,
+    axis: usize,
+    facing: usize,
+    water: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Factors {
+    half: bool,
+    axis: bool,
+    facing: bool,
+    water: bool,
+}
+
+impl Factors {
+    fn of(entry: &BlockEntry) -> Self {
+        let has = |name: &str| entry.properties.index_of(name).is_some();
+        Self {
+            half: has_value(entry, "type", "double") || has_value(entry, "shape", "inner_left"),
+            axis: has("axis"),
+            facing: has("facing"),
+            water: has("waterlogged"),
+        }
+    }
+
+    fn counts(self) -> [usize; 4] {
+        [
+            if self.half { HALVES.len() } else { 1 },
+            if self.axis { AXES.len() } else { 1 },
+            if self.facing { FACINGS.len() } else { 1 },
+            if self.water { WATER.len() } else { 1 },
+        ]
+    }
+
+    fn strides(self) -> Strides {
+        let [_, axis, facing, water] = self.counts();
+        Strides {
+            half: if self.half { axis * facing * water } else { 0 },
+            axis: if self.axis { facing * water } else { 0 },
+            facing: if self.facing { water } else { 0 },
+            water: usize::from(self.water),
+        }
+    }
 }
 
 const HALVES: [&str; 2] = ["bottom", "top"];
@@ -87,10 +135,12 @@ impl BlockPlacing {
                     return None;
                 }
                 let first = placed.len();
-                placed.extend(choices(entry));
+                let factors = Factors::of(entry);
+                placed.extend(choices(entry, factors));
                 Some(BlockRow {
                     first,
                     facing: facing_of(block, entry),
+                    strides: factors.strides(),
                 })
             })
             .collect();
@@ -127,7 +177,11 @@ impl BlockPlacing {
         let facing = facing(row.facing, request);
         let facing = FACINGS.iter().position(|known| *known == facing)?;
         let water = usize::from(self.row(replaced)?.water_source);
-        let choice = ((half * AXES.len() + axis) * FACINGS.len() + facing) * WATER.len() + water;
+        let strides = row.strides;
+        let choice = half * strides.half
+            + axis * strides.axis
+            + facing * strides.facing
+            + water * strides.water;
         self.placed.get(row.first.checked_add(choice)?).copied()
     }
 }
@@ -171,13 +225,14 @@ fn water_source(definitions: &BlockDefinitions, state: BlockStateId) -> bool {
         .is_some_and(|fluid| fluid.source && fluid.fluid == Fluid::Water.id())
 }
 
-fn choices(entry: &BlockEntry) -> impl Iterator<Item = BlockStateId> + '_ {
+fn choices(entry: &BlockEntry, factors: Factors) -> impl Iterator<Item = BlockStateId> + '_ {
     let doubles = has_value(entry, "type", "double");
     let stairs = has_value(entry, "shape", "inner_left");
-    HALVES.into_iter().flat_map(move |half| {
-        AXES.into_iter().flat_map(move |axis| {
-            FACINGS.into_iter().flat_map(move |facing| {
-                WATER.into_iter().map(move |water| {
+    let [halves, axes, facings, waters] = factors.counts();
+    HALVES.into_iter().take(halves).flat_map(move |half| {
+        AXES.into_iter().take(axes).flat_map(move |axis| {
+            FACINGS.into_iter().take(facings).flat_map(move |facing| {
+                WATER.into_iter().take(waters).map(move |water| {
                     [
                         ("type", doubles.then_some(half)),
                         ("half", stairs.then_some(half)),

@@ -827,7 +827,6 @@ impl Runner {
             behaviour: &self.behaviour,
             policy,
             config: &self.config,
-            bodies: &self.bodies,
         };
         let at = StepAt {
             now: GameTick(now),
@@ -845,6 +844,7 @@ impl Runner {
             PhaseInput {
                 inbound,
                 places: &self.places,
+                bodies: &self.bodies,
             },
             out,
         )

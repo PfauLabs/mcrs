@@ -391,7 +391,7 @@ mod carpet_tests {
         for base in [false, true] {
             for code in 0..81 {
                 let sides = [code / 27, code / 9 % 3, code / 3 % 3, code % 3]
-                    .map(|digit| [SideHeight::None, SideHeight::Low, SideHeight::Tall][digit]);
+                    .map(|digit| SideHeight::from_digit(digit).unwrap_or_default());
                 let shape = CarpetShape { base, sides };
                 let id = VoxelId(CARPET_BASE + shape.index() as u16);
                 by_shape[shape.index()] = id;

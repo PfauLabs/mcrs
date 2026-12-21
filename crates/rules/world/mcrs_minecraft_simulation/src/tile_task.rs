@@ -1,7 +1,6 @@
 use core::cell::Cell;
 use core::mem;
 use core::ops::Range;
-use mcrs_minecraft_collision_query::BodyView;
 
 use crate::SimulationVolume;
 use crate::cx::{Cx, TileCx, bump};
@@ -11,6 +10,7 @@ use crate::region::{Region, colour};
 use crate::shard::{BlockShard, Env, StepState};
 use crate::step::apply;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
+use mcrs_minecraft_collision_query::NoBodies;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{
     GameTick, RandomHit, RandomPicks, RandomTickTable, RandomTicks, block_tile,
@@ -70,19 +70,18 @@ impl<K: Kinds> TileTask<K> {
         }
     }
 
-    pub(crate) fn run<V, F, B, P, O>(
+    pub(crate) fn run<V, F, B, P>(
         &mut self,
         world: &V,
         base: &BlockShard<K>,
         base_block_ticks: &TickQueue<K::Block>,
-        env: &Env<'_, F, B, P, O>,
+        env: &Env<'_, F, B, P>,
         picks: RandomPicks<'_>,
         now: GameTick,
     ) where
         V: SimulationVolume,
         F: BlockFacts<K>,
         B: BlockBehaviour<K>,
-        O: BodyView,
         P: OrderingPolicy,
     {
         self.shard.chain.reset();
@@ -111,11 +110,11 @@ impl<K: Kinds> TileTask<K> {
         }
     }
 
-    pub(crate) fn commit<V, F, B, P, O>(
+    pub(crate) fn commit<V, F, B, P>(
         &mut self,
         state: StepState<'_, K>,
         volume: &mut V,
-        env: &Env<'_, F, B, P, O>,
+        env: &Env<'_, F, B, P>,
         out: &mut StepOutput<K>,
         now: GameTick,
         reruns: &mut Vec<usize>,
@@ -123,7 +122,6 @@ impl<K: Kinds> TileTask<K> {
         V: SimulationVolume,
         F: BlockFacts<K>,
         B: BlockBehaviour<K>,
-        O: BodyView,
         P: OrderingPolicy,
     {
         for write in &self.out.writes {
@@ -139,15 +137,15 @@ impl<K: Kinds> TileTask<K> {
         let mut cx = Cx::new(state, volume, out, env, now);
         for mut message in self.out.outbound.drain(..) {
             message.stamp = cx.shard.clock.stamp(now);
-            apply(&mut cx, message, &[]);
+            apply(&mut cx, message, &[], &NoBodies);
         }
         self.out.clear();
         reruns.append(&mut self.reruns);
     }
 }
 
-pub(crate) fn random_hit<K, V, F, B, O>(
-    cx: &mut Cx<'_, K, V, F, B, O>,
+pub(crate) fn random_hit<K, V, F, B>(
+    cx: &mut Cx<'_, K, V, F, B>,
     index: usize,
     picks: RandomPicks<'_>,
     reruns: &mut Vec<usize>,
@@ -156,7 +154,6 @@ pub(crate) fn random_hit<K, V, F, B, O>(
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
 {
     let Some(hit) = picks.hits.get(index) else {
         return;
@@ -173,13 +170,12 @@ pub(crate) fn random_hit<K, V, F, B, O>(
     }
 }
 
-fn undo<K, V, F, B, O>(cx: &mut Cx<'_, K, V, F, B, O>, mark: OutputMark)
+fn undo<K, V, F, B>(cx: &mut Cx<'_, K, V, F, B>, mark: OutputMark)
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
 {
     while cx.out.writes.len() > mark.writes
         && let Some(write) = cx.out.writes.pop()
@@ -192,8 +188,8 @@ where
     cx.shard.chain.reset();
 }
 
-pub(crate) fn random_pick<K, V, F, B, O>(
-    cx: &mut Cx<'_, K, V, F, B, O>,
+pub(crate) fn random_pick<K, V, F, B>(
+    cx: &mut Cx<'_, K, V, F, B>,
     at: BlockPos,
     random: &mut LegacyRandom,
     table: &RandomTickTable,
@@ -202,7 +198,6 @@ pub(crate) fn random_pick<K, V, F, B, O>(
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
 {
     let Ok(state) = cx.volume.block(at) else {
         return;

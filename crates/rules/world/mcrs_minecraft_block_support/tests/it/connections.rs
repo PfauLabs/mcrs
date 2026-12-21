@@ -168,7 +168,6 @@ impl World {
             behaviour: &RULES.1,
             policy: &SemanticOrder,
             config: &self.config,
-            bodies: &NoBodies,
         };
         let mut out = StepOutput::default();
         let stepped = step(
@@ -183,7 +182,11 @@ impl World {
             },
             &mut self.host,
             &env,
-            PhaseInput { inbound, places },
+            PhaseInput {
+                inbound,
+                places,
+                bodies: &NoBodies,
+            },
             &mut out,
         );
         assert!(stepped.is_ok(), "the volume owns each section: {stepped:?}");

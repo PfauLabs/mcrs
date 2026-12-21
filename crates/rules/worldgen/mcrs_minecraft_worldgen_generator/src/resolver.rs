@@ -102,9 +102,8 @@ fn mossy_carpet_states(resolver: &Resolver<'_>) -> Compiled<Option<MossyCarpetSt
     let mut by_shape = [VoxelId::default(); SHAPE_COUNT];
     let mut by_state = FxHashMap::default();
     for index in 0..SHAPE_COUNT {
-        let side = |place: u32| {
-            [SideHeight::None, SideHeight::Low, SideHeight::Tall][index / 3usize.pow(place) % 3]
-        };
+        let side =
+            |place: u32| SideHeight::from_digit(index / 3usize.pow(place) % 3).unwrap_or_default();
         let base = index >= SHAPE_COUNT / 2;
         let shape = CarpetShape {
             base,

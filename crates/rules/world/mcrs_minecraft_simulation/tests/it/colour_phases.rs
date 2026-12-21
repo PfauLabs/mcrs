@@ -4,7 +4,6 @@ use crate::probe::{
 use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, StepBlocks, StepSchedule, StepUpdates, StepWrites,
 };
-use mcrs_minecraft_collision_query::NoBodies;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{
     BlockUpdateFlags, Footprints, GameTick, RandomHit, RandomPicks, RandomTickTable, RandomTicks,
@@ -160,7 +159,6 @@ fn run<S: Spread>(spread: &S, batches: impl Fn(Vec<RandomHit>) -> Vec<Vec<Random
         behaviour: &rules,
         policy: &SemanticOrder,
         config: &config,
-        bodies: &NoBodies,
     };
     let mut shard = BlockShard::new();
     let mut block_queue = TickQueue::new();

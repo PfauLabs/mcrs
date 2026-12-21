@@ -122,16 +122,29 @@ impl<'a> PackedArray<'a> {
             bits.get()
         );
         check_len(bits, words, out.len())?;
-        let per_long = bits.entries_per_long().get();
-        let bits = bits.get();
-        let mask = (1u64 << bits) - 1;
-        for (cells, &word) in out.chunks_mut(per_long).zip(words) {
-            let mut word = word as u64;
-            for cell in cells {
-                *cell = (word & mask) as u16;
-                word >>= bits;
-            }
+        unpack_lanes(bits, words.iter().map(|&word| word as u64), out);
+        Ok(())
+    }
+
+    pub fn unpack_be_bytes(bits: Bits, bytes: &[u8], out: &mut [u16]) -> Result<(), DataLength> {
+        debug_assert!(
+            bits.get() <= 16,
+            "an entry that is read as u16 is 1 to 16 bits wide, not {}",
+            bits.get()
+        );
+        let (words, tail) = bytes.as_chunks::<8>();
+        let expected = Self::packed_len(bits, out.len());
+        if !tail.is_empty() || words.len() != expected {
+            return Err(DataLength {
+                found: words.len(),
+                expected,
+            });
         }
+        unpack_lanes(
+            bits,
+            words.iter().map(|word| u64::from_be_bytes(*word)),
+            out,
+        );
         Ok(())
     }
 
@@ -220,6 +233,18 @@ impl<'a> PackedArray<'a> {
             word >>= bits;
             lane as usize >= limit
         })
+    }
+}
+
+fn unpack_lanes(bits: Bits, words: impl Iterator<Item = u64>, out: &mut [u16]) {
+    let per_long = bits.entries_per_long().get();
+    let bits = bits.get();
+    let mask = (1u64 << bits) - 1;
+    for (cells, mut word) in out.chunks_mut(per_long).zip(words) {
+        for cell in cells {
+            *cell = (word & mask) as u16;
+            word >>= bits;
+        }
     }
 }
 

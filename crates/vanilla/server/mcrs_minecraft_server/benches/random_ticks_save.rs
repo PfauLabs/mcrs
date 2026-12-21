@@ -4,7 +4,6 @@
     reason = "a bench reports a failure by panicking"
 )]
 
-use mcrs_minecraft_collision_query::NoBodies;
 use std::cell::RefCell;
 use std::hint::black_box;
 use std::path::{Path, PathBuf};
@@ -609,7 +608,6 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
             behaviour: &behaviour,
             policy: &SemanticOrder,
             config: &config,
-            bodies: &NoBodies,
         };
         let steps = now;
         let step = |spread: &Timed| {

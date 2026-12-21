@@ -2,7 +2,6 @@ use crate::probe::{A, AIR, B, C, Host, ProbeFacts, ProbeKinds, STATES, at, draw_
 use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, StepBlocks, StepSchedule, StepUpdates, StepWrites,
 };
-use mcrs_minecraft_collision_query::NoBodies;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{
     BlockUpdateFlags, Footprints, GameTick, RandomPicks, RandomTickTable, RandomTicks, Serial,
@@ -73,7 +72,6 @@ fn run(
         behaviour: rules,
         policy: &SemanticOrder,
         config: &config,
-        bodies: &NoBodies,
     };
     let mut shard = BlockShard::new();
     let mut block_queue = TickQueue::new();
@@ -297,7 +295,6 @@ fn precipitation_hits_of_a_column_do_not_depend_on_other_tiles() {
             behaviour: &rules,
             policy: &SemanticOrder,
             config: &config,
-            bodies: &NoBodies,
         };
         let table = RandomTickTable::default();
         let mut shard = BlockShard::new();

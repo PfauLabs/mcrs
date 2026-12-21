@@ -458,7 +458,6 @@ fn run_block_simulation<B, D>(
         behaviour: rules,
         policy: &VanillaOrder,
         config: &config,
-        bodies: &blockers,
     };
     let phases = [
         (Phase::BlockTicks, inbound.as_slice(), places.as_slice()),
@@ -518,6 +517,7 @@ fn run_block_simulation<B, D>(
         let input = PhaseInput {
             inbound: messages,
             places: place_writes,
+            bodies: &blockers,
         };
         let at = StepAt { now, phase };
         if let Err(error) = mcrs_minecraft_simulation::step(

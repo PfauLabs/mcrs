@@ -353,7 +353,6 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
         behaviour: rules,
         policy: &SemanticOrder,
         config: &config,
-        bodies: &NoBodies,
     };
     let mut shard = BlockShard::new();
     let mut block_queue = TickQueue::new();
@@ -422,6 +421,7 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
         PhaseInput {
             inbound: &[],
             places: &[],
+            bodies: &NoBodies,
         },
         &mut delivered,
     )

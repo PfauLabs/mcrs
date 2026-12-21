@@ -9,6 +9,18 @@ pub enum SideHeight {
 }
 
 impl SideHeight {
+    pub const ALL: [SideHeight; 3] = [SideHeight::None, SideHeight::Low, SideHeight::Tall];
+
+    #[must_use]
+    pub const fn digit(self) -> u8 {
+        self as u8
+    }
+
+    #[must_use]
+    pub fn from_digit(digit: usize) -> Option<SideHeight> {
+        Self::ALL.get(digit).copied()
+    }
+
     const fn name(self) -> &'static str {
         match self {
             SideHeight::None => "none",
@@ -24,7 +36,7 @@ impl SideHeight {
 
     #[must_use]
     pub fn from_property_value(value: &PropertyValue) -> Option<SideHeight> {
-        [SideHeight::None, SideHeight::Low, SideHeight::Tall]
+        Self::ALL
             .into_iter()
             .find(|side| value.renders_to(side.name()))
     }

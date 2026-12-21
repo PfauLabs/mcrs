@@ -118,7 +118,7 @@ impl BlockSupport {
     #[must_use]
     pub fn inert(definitions: &BlockDefinitions) -> Self {
         Self {
-            subjects: vec![None; definitions.state_count()].into_boxed_slice(),
+            subjects: Box::default(),
             programs: Vec::new(),
             sets: Vec::new(),
             air: definitions.default_state_of(Block::Air.id()),

@@ -24,25 +24,6 @@ const LID_REGIONS: [Rect; 5] = [
     [7.0, 7.0, 9.0, 16.0],
     [0.0, 7.0, 9.0, 9.0],
 ];
-const PANES: [Block; 17] = [
-    Block::GlassPane,
-    Block::WhiteStainedGlassPane,
-    Block::OrangeStainedGlassPane,
-    Block::MagentaStainedGlassPane,
-    Block::LightBlueStainedGlassPane,
-    Block::YellowStainedGlassPane,
-    Block::LimeStainedGlassPane,
-    Block::PinkStainedGlassPane,
-    Block::GrayStainedGlassPane,
-    Block::LightGrayStainedGlassPane,
-    Block::CyanStainedGlassPane,
-    Block::PurpleStainedGlassPane,
-    Block::BlueStainedGlassPane,
-    Block::BrownStainedGlassPane,
-    Block::GreenStainedGlassPane,
-    Block::RedStainedGlassPane,
-    Block::BlackStainedGlassPane,
-];
 const EXCEPTED: [Block; 5] = [
     Block::Barrier,
     Block::CarvedPumpkin,
@@ -91,7 +72,6 @@ const WALL_RADIX: u8 = 3;
 const WALL_SIDES_TOTAL: u8 = 81;
 const WALL_STATES: u8 = WALL_SIDES_TOTAL * 2;
 const POW3: [u8; 4] = [1, 3, 9, 27];
-const HEIGHTS: [SideHeight; 3] = [SideHeight::None, SideHeight::Low, SideHeight::Tall];
 const LINE_NS: u8 = 0b0101;
 const LINE_EW: u8 = 0b1010;
 const LINE_ALL: u8 = 0b1111;
@@ -131,12 +111,24 @@ enum SubjectKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Subject {
+struct Kit {
     kind: SubjectKind,
-    value: u8,
-    offset: u32,
     sides: [PropertySet; 4],
     extra: PropertySet,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct StateSubject {
+    kit: u16,
+    value: u8,
+    offset: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Subject {
+    kit: Kit,
+    value: u8,
+    offset: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -221,10 +213,11 @@ impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BlockConnections {
     neighbours: Box<[Bits]>,
-    subjects: Box<[Option<Subject>]>,
+    subjects: Box<[Option<StateSubject>]>,
+    kits: Vec<Kit>,
     states: Vec<BlockStateId>,
 }
 
@@ -233,23 +226,13 @@ impl SupportAndConnections {
     pub fn inert(definitions: &BlockDefinitions) -> Self {
         Self {
             support: BlockSupport::inert(definitions),
-            connections: BlockConnections::inert(definitions),
+            connections: BlockConnections::default(),
             placing: BlockPlacing::bake(definitions),
         }
     }
 }
 
 impl BlockConnections {
-    #[must_use]
-    pub fn inert(definitions: &BlockDefinitions) -> Self {
-        let count = definitions.state_count();
-        Self {
-            neighbours: vec![Bits::empty(); count].into_boxed_slice(),
-            subjects: vec![None; count].into_boxed_slice(),
-            states: Vec::new(),
-        }
-    }
-
     pub fn bake(definitions: &BlockDefinitions, registries: &Registries) -> Self {
         let block_bits = bake_block_bits(definitions, registries);
         let count = definitions.state_count();
@@ -257,6 +240,7 @@ impl BlockConnections {
         let mut subjects = vec![None; count].into_boxed_slice();
         let mut shapes = ShapeMasks::default();
         let mut states = Vec::new();
+        let mut kits = Vec::new();
         let mut offsets = vec![None; count];
 
         for entry in definitions.blocks() {
@@ -281,13 +265,14 @@ impl BlockConnections {
                     bake_subject(entry, state, flags, neighbour, &mut states, &mut offsets),
                     subjects.get_mut(state.index()),
                 ) {
-                    *slot = Some(subject);
+                    *slot = intern_kit(&mut kits, subject);
                 }
             }
         }
         Self {
             neighbours,
             subjects,
+            kits,
             states,
         }
     }
@@ -318,7 +303,7 @@ impl BlockConnections {
     ) -> Option<BlockStateId> {
         let subject = self.subject(state)?;
         let mut kept = DirectionSet::all();
-        match subject.kind {
+        match subject.kit.kind {
             SubjectKind::Wall if from != Direction::Down => kept.remove(from),
             SubjectKind::GateX if from.axis() == Axis::Z => {}
             SubjectKind::GateZ if from.axis() == Axis::X => {}
@@ -356,14 +341,15 @@ impl BlockConnections {
                 Bits::default()
             }
         };
-        let code = match subject.kind {
+        let kind = subject.kit.kind;
+        let code = match kind {
             SubjectKind::WoodenFence | SubjectKind::OtherFence | SubjectKind::PaneOrBars => {
                 let mut mask = subject.value;
                 for (i, dir) in Direction::HORIZONTAL.into_iter().enumerate() {
                     if !kept.contains(dir) {
                         let bit = 1u8 << i;
                         let n = neighbour(at + dir.normal());
-                        mask = if connects(subject.kind, n, dir) {
+                        mask = if connects(kind, n, dir) {
                             mask | bit
                         } else {
                             mask & !bit
@@ -378,7 +364,7 @@ impl BlockConnections {
                 for (i, dir) in Direction::HORIZONTAL.into_iter().enumerate() {
                     if !kept.contains(dir) {
                         let n = neighbour(at + dir.normal());
-                        let height = if connects(subject.kind, n, dir) {
+                        let height = if connects(kind, n, dir) {
                             SideHeight::Low
                         } else {
                             SideHeight::None
@@ -394,7 +380,7 @@ impl BlockConnections {
                 set_wall_up(code, wall_up(code, above))
             }
             SubjectKind::GateX | SubjectKind::GateZ => {
-                let sides = if matches!(subject.kind, SubjectKind::GateZ) {
+                let sides = if matches!(kind, SubjectKind::GateZ) {
                     [Direction::West, Direction::East]
                 } else {
                     [Direction::North, Direction::South]
@@ -411,7 +397,12 @@ impl BlockConnections {
     }
 
     fn subject(&self, state: BlockStateId) -> Option<Subject> {
-        self.subjects.get(state.index()).copied().flatten()
+        let row = self.subjects.get(state.index()).copied().flatten()?;
+        Some(Subject {
+            kit: *self.kits.get(usize::from(row.kit))?,
+            value: row.value,
+            offset: row.offset,
+        })
     }
 
     fn neighbour(&self, state: BlockStateId) -> Bits {
@@ -441,14 +432,25 @@ fn bake_block_bits(definitions: &BlockDefinitions, registries: &Registries) -> V
             }
         }
     }
-    for (blocks, flag) in [(&PANES[..], Bits::PANE), (&EXCEPTED[..], Bits::EXCEPT)] {
-        for block in blocks {
-            if let Some(slot) = bits.get_mut(usize::from(block.id().number())) {
-                slot.insert(flag);
-            }
+    for block in &EXCEPTED {
+        if let Some(slot) = bits.get_mut(usize::from(block.id().number())) {
+            slot.insert(Bits::EXCEPT);
+        }
+    }
+    for (slot, entry) in bits.iter_mut().zip(definitions.blocks()) {
+        if !slot.intersects(Bits::FENCE | Bits::BARS | Bits::WALL) && is_pane_shaped(entry) {
+            slot.insert(Bits::PANE);
         }
     }
     bits
+}
+
+fn is_pane_shaped(entry: &BlockEntry) -> bool {
+    const PANE_PROPERTIES: [&str; 5] = ["north", "east", "south", "west", "waterlogged"];
+    entry.properties.0.len() == PANE_PROPERTIES.len()
+        && PANE_PROPERTIES
+            .iter()
+            .all(|name| entry.properties.index_of(name).is_some())
 }
 
 fn normalize_block_flags(mut flags: Bits) -> Bits {
@@ -581,11 +583,13 @@ fn bake_subject(
             SubjectKind::GateZ
         };
         Some(Subject {
-            kind,
+            kit: Kit {
+                kind,
+                sides: [PropertySet::EMPTY; 4],
+                extra: property_bit(entry, "in_wall"),
+            },
             value: u8::from(in_wall),
             offset,
-            sides: [PropertySet::EMPTY; 4],
-            extra: property_bit(entry, "in_wall"),
         })
     } else {
         None
@@ -604,8 +608,22 @@ fn side_bits(entry: &BlockEntry) -> [PropertySet; 4] {
     Direction::HORIZONTAL.map(|dir| property_bit(entry, dir.name()))
 }
 
+fn intern_kit(kits: &mut Vec<Kit>, subject: Subject) -> Option<StateSubject> {
+    let kit = if let Some(index) = kits.iter().position(|known| *known == subject.kit) {
+        index
+    } else {
+        kits.push(subject.kit);
+        kits.len() - 1
+    };
+    Some(StateSubject {
+        kit: u16::try_from(kit).ok()?,
+        value: subject.value,
+        offset: subject.offset,
+    })
+}
+
 fn keep_listed(subject: Subject, code: u8, listed: PropertySet) -> u8 {
-    match subject.kind {
+    match subject.kit.kind {
         SubjectKind::WoodenFence | SubjectKind::OtherFence | SubjectKind::PaneOrBars => {
             let own = listed_sides(subject, listed);
             (code & !own) | (subject.value & own)
@@ -617,13 +635,13 @@ fn keep_listed(subject: Subject, code: u8, listed: PropertySet) -> u8 {
                 .fold(code, |code, i| {
                     set_wall_side(code, i, wall_side(subject.value, i))
                 });
-            if listed.intersects(subject.extra) {
+            if listed.intersects(subject.kit.extra) {
                 code = set_wall_up(code, subject.value >= WALL_SIDES_TOTAL);
             }
             code
         }
         SubjectKind::GateX | SubjectKind::GateZ => {
-            if listed.intersects(subject.extra) {
+            if listed.intersects(subject.kit.extra) {
                 subject.value
             } else {
                 code
@@ -634,6 +652,7 @@ fn keep_listed(subject: Subject, code: u8, listed: PropertySet) -> u8 {
 
 fn listed_sides(subject: Subject, listed: PropertySet) -> u8 {
     subject
+        .kit
         .sides
         .iter()
         .enumerate()
@@ -687,25 +706,15 @@ fn wall_up(code: u8, above: Bits) -> bool {
 
 fn wall_side(code: u8, i: usize) -> SideHeight {
     POW3.get(i).map_or(SideHeight::None, |pow| {
-        HEIGHTS
-            .get(usize::from(((code % WALL_SIDES_TOTAL) / pow) % WALL_RADIX))
-            .copied()
+        SideHeight::from_digit(usize::from(((code % WALL_SIDES_TOTAL) / pow) % WALL_RADIX))
             .unwrap_or_default()
     })
 }
 
-fn height_digit(height: SideHeight) -> u8 {
-    HEIGHTS
-        .iter()
-        .position(|candidate| *candidate == height)
-        .and_then(|digit| u8::try_from(digit).ok())
-        .unwrap_or_default()
-}
-
 fn set_wall_side(code: u8, i: usize, v: SideHeight) -> u8 {
     POW3.get(i).map_or(code, |pow| {
-        code.wrapping_sub(height_digit(wall_side(code, i)).wrapping_mul(*pow))
-            .wrapping_add(height_digit(v).wrapping_mul(*pow))
+        code.wrapping_sub(wall_side(code, i).digit().wrapping_mul(*pow))
+            .wrapping_add(v.digit().wrapping_mul(*pow))
     })
 }
 
@@ -765,11 +774,13 @@ fn bake_side(
         Some(())
     })?;
     Some(Subject {
-        kind,
+        kit: Kit {
+            kind,
+            sides: side_bits(entry),
+            extra: PropertySet::EMPTY,
+        },
         value: mask,
         offset,
-        sides: side_bits(entry),
-        extra: PropertySet::EMPTY,
     })
 }
 
@@ -799,10 +810,12 @@ fn bake_wall(
         Some(())
     })?;
     Some(Subject {
-        kind: SubjectKind::Wall,
+        kit: Kit {
+            kind: SubjectKind::Wall,
+            sides: side_bits(entry),
+            extra: property_bit(entry, "up"),
+        },
         value: code,
         offset,
-        sides: side_bits(entry),
-        extra: property_bit(entry, "up"),
     })
 }

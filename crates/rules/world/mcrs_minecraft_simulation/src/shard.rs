@@ -96,16 +96,16 @@ pub struct StepAt {
     pub phase: Phase,
 }
 
-pub struct Env<'a, F, B, P, O> {
+pub struct Env<'a, F, B, P> {
     pub partition: ShardId,
     pub facts: &'a F,
     pub behaviour: &'a B,
     pub policy: &'a P,
     pub config: &'a KernelConfig,
-    pub bodies: &'a O,
 }
 
-pub struct PhaseInput<'a, K: Kinds> {
+pub struct PhaseInput<'a, K: Kinds, O> {
     pub inbound: &'a [Message<K>],
     pub places: &'a [PlaceWrite],
+    pub bodies: &'a O,
 }

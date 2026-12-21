@@ -43,8 +43,8 @@ pub fn step<K, V, F, B, P, O>(
     state: StepState<'_, K>,
     at: StepAt,
     volume: &mut V,
-    env: &Env<'_, F, B, P, O>,
-    input: PhaseInput<'_, K>,
+    env: &Env<'_, F, B, P>,
+    input: PhaseInput<'_, K, O>,
     out: &mut StepOutput<K>,
 ) -> Result<(), StepError>
 where
@@ -72,7 +72,7 @@ fn is_update<K: Kinds>(message: &Message<K>) -> bool {
     matches!(message.body, MessageBody::Update(_))
 }
 
-fn ingress<K, V, F, B, O>(cx: &mut Cx<'_, K, V, F, B, O>, input: PhaseInput<'_, K>)
+fn ingress<K, V, F, B, O>(cx: &mut Cx<'_, K, V, F, B>, input: PhaseInput<'_, K, O>)
 where
     K: Kinds,
     V: SimulationVolume,
@@ -83,7 +83,7 @@ where
     let mut rest = input.inbound;
     while let Some((first, tail)) = rest.split_first() {
         if !is_update(first) {
-            apply(cx, *first, input.places);
+            apply(cx, *first, input.places, input.bodies);
             rest = tail;
             continue;
         }
@@ -97,13 +97,12 @@ where
     cx.run_follow_ups(None);
 }
 
-fn block_phase<K, V, F, B, P, O>(cx: &mut Cx<'_, K, V, F, B, O>, policy: &P)
+fn block_phase<K, V, F, B, P>(cx: &mut Cx<'_, K, V, F, B>, policy: &P)
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
     P: OrderingPolicy,
 {
     let mut collected = take(&mut cx.shard.collected_blocks);
@@ -128,13 +127,12 @@ where
     cx.shard.collected_blocks = collected;
 }
 
-fn fluid_phase<K, V, F, B, P, O>(cx: &mut Cx<'_, K, V, F, B, O>, policy: &P)
+fn fluid_phase<K, V, F, B, P>(cx: &mut Cx<'_, K, V, F, B>, policy: &P)
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
     P: OrderingPolicy,
 {
     let mut collected = take(&mut cx.shard.collected_fluids);
@@ -154,13 +152,12 @@ where
     cx.shard.collected_fluids = collected;
 }
 
-fn event_phase<K, V, F, B, O>(cx: &mut Cx<'_, K, V, F, B, O>)
+fn event_phase<K, V, F, B>(cx: &mut Cx<'_, K, V, F, B>)
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
 {
     loop {
         let volume = &*cx.volume;
@@ -185,9 +182,10 @@ where
 }
 
 pub(crate) fn apply<K, V, F, B, O>(
-    cx: &mut Cx<'_, K, V, F, B, O>,
+    cx: &mut Cx<'_, K, V, F, B>,
     message: Message<K>,
     places: &[PlaceWrite],
+    bodies: &O,
 ) where
     K: Kinds,
     V: SimulationVolume,
@@ -215,7 +213,7 @@ pub(crate) fn apply<K, V, F, B, O>(
             let write = usize::try_from(index)
                 .ok()
                 .and_then(|index| places.get(index));
-            cx.place(id, clicked, limit, write);
+            cx.place(id, clicked, limit, write, bodies);
         }
         MessageBody::BlockTick {
             pos,
@@ -268,15 +266,12 @@ pub(crate) fn apply<K, V, F, B, O>(
     }
 }
 
-pub(crate) fn run_block_tick<K, V, F, B, O>(
-    cx: &mut Cx<'_, K, V, F, B, O>,
-    tick: Collected<K::Block>,
-) where
+pub(crate) fn run_block_tick<K, V, F, B>(cx: &mut Cx<'_, K, V, F, B>, tick: Collected<K::Block>)
+where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
 {
     cx.shard.ticking.remove(&(tick.pos, tick.kind));
     let behaviour = cx.behaviour;
@@ -287,15 +282,12 @@ pub(crate) fn run_block_tick<K, V, F, B, O>(
     }
 }
 
-pub(crate) fn run_fluid_tick<K, V, F, B, O>(
-    cx: &mut Cx<'_, K, V, F, B, O>,
-    tick: Collected<K::Fluid>,
-) where
+pub(crate) fn run_fluid_tick<K, V, F, B>(cx: &mut Cx<'_, K, V, F, B>, tick: Collected<K::Fluid>)
+where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
 {
     let behaviour = cx.behaviour;
     if let Ok(state) = cx.state(tick.pos)
@@ -305,13 +297,12 @@ pub(crate) fn run_fluid_tick<K, V, F, B, O>(
     }
 }
 
-pub(crate) fn deliver<K, V, F, B, O>(cx: &mut Cx<'_, K, V, F, B, O>, event: BlockEvent<K::Block>)
+pub(crate) fn deliver<K, V, F, B>(cx: &mut Cx<'_, K, V, F, B>, event: BlockEvent<K::Block>)
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
 {
     let behaviour = cx.behaviour;
     if let Ok(state) = cx.state(event.pos)
