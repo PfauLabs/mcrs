@@ -160,6 +160,14 @@ pub fn tags<'b, S>(
     Ok(Handled::Done)
 }
 
+pub fn update_tags<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    added: &[AddedTag],
+) -> Result<Handled, TranslateError> {
+    tags(c, decode_tags(frame.body)?, added, no_claim)
+}
+
 pub fn map_tags<'b, S>(
     c: &mut Ctx<'_, S>,
     packet: ClientboundUpdateTags<'b>,

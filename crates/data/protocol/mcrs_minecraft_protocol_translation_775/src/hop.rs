@@ -10,8 +10,8 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v776::play_serverbound as n
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
     Handled, HookRow, Hooks, Hop, LevelEvents, award_stats_merged, block_entity_data, commands,
-    container_click, creative_slot_packet, decode_tags, dropped, explode, level_event,
-    level_particles, no_before, no_claim, no_known_packs, registry_data, tags,
+    container_click, creative_slot_packet, dropped, explode, level_event, level_particles,
+    no_before, no_known_packs, registry_data, update_tags,
 };
 
 use crate::body;
@@ -52,14 +52,7 @@ const DOWN: &[HookRow<()>] = &[
     HookRow::new(
         Phase::Configuration,
         configuration_source::UPDATE_TAGS,
-        |c, f| {
-            tags(
-                c,
-                decode_tags(f.body)?,
-                &configuration::ADDED_TAGS,
-                no_claim,
-            )
-        },
+        |c, f| update_tags(c, f, &configuration::ADDED_TAGS),
     ),
     HookRow::play(source::LOGIN, clientbound::login),
     HookRow::play(source::RESPAWN, clientbound::respawn),
@@ -110,12 +103,7 @@ const DOWN: &[HookRow<()>] = &[
     HookRow::play(source::DEBUG_ENTITY_VALUE, dropped),
     HookRow::play(source::DEBUG_EVENT, dropped),
     HookRow::play(source::UPDATE_TAGS, |c, f| {
-        tags(
-            c,
-            decode_tags(f.body)?,
-            &configuration::ADDED_TAGS,
-            no_claim,
-        )
+        update_tags(c, f, &configuration::ADDED_TAGS)
     }),
 ];
 

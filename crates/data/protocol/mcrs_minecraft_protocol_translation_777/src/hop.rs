@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{
     HookRow, Hooks, Hop, LevelEvents, NodeChecks, PhaseHook, award_stats_round_trip, command_tree,
-    decode_tags, dropped, level_event, no_claim, no_known_packs, section_blocks_update, tags,
+    dropped, level_event, no_known_packs, section_blocks_update, update_tags,
 };
 
 use crate::configuration::HOVERS;
@@ -61,14 +61,7 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::new(
         Phase::Configuration,
         configuration_source::UPDATE_TAGS,
-        |c, f| {
-            tags(
-                c,
-                decode_tags(f.body)?,
-                &configuration::ADDED_TAGS,
-                no_claim,
-            )
-        },
+        |c, f| update_tags(c, f, &configuration::ADDED_TAGS),
     ),
     HookRow::new(
         Phase::Configuration,
@@ -110,12 +103,7 @@ const DOWN: &[HookRow<State>] = &[
         )
     }),
     HookRow::play(source::UPDATE_TAGS, |c, f| {
-        tags(
-            c,
-            decode_tags(f.body)?,
-            &configuration::ADDED_TAGS,
-            no_claim,
-        )
+        update_tags(c, f, &configuration::ADDED_TAGS)
     }),
     HookRow::play(source::COMMANDS, |c, f| {
         command_tree(
