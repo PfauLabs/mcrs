@@ -29,8 +29,7 @@ use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_scene::sprite;
 use mcrs_minecraft_gui_scene::{
-    DEBUG_MODIFIER, DebugChord, DebugChordKeys, DebugChordPlugin, DebugChordPressed,
-    DebugChordSystems,
+    DEBUG_MODIFIER, DebugChord, DebugChordKeys, DebugChordPressed, DebugChordSystems,
 };
 use mcrs_minecraft_gui_screen::Backdrop;
 use mcrs_minecraft_gui_screen::ScreenEntry;
@@ -112,9 +111,6 @@ pub struct GameModeSwitcherPlugin;
 
 impl Plugin for GameModeSwitcherPlugin {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<DebugChordPlugin>() {
-            app.add_plugins(DebugChordPlugin);
-        }
         let mut keys = app.world_mut().get_resource_or_init::<DebugChordKeys>();
         keys.register(SWITCH);
         keys.register(SPECTATE);
@@ -346,7 +342,7 @@ mod tests {
     use bevy::window::CursorGrabMode;
     use mcrs_minecraft_gui_debug::DebugOverlayPlugin;
     use mcrs_minecraft_gui_fixtures::gui_test_app::{drained, hold, release};
-    use mcrs_minecraft_gui_scene::DebugOverlay;
+    use mcrs_minecraft_gui_scene::{DebugChordPlugin, DebugOverlay};
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
 
     fn key_app(permission: u8) -> App {
@@ -354,6 +350,7 @@ mod tests {
         app.add_plugins((
             InputPlugin,
             GuiScreenPlugin,
+            DebugChordPlugin,
             GameModeSwitcherPlugin,
             DebugOverlayPlugin,
         ))

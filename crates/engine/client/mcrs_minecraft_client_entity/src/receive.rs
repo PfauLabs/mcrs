@@ -119,11 +119,10 @@ fn on_add_entity(
             }
             _ => {}
         },
-        Some(Err(error)) => {
-            tracing::warn!(%error, "the entity follows the server motion");
-            spawned.insert(TrackedVelocity::new(velocity));
-        }
-        None => {
+        unsimulated => {
+            if let Some(Err(error)) = unsimulated {
+                tracing::warn!(%error, "the entity follows the server motion");
+            }
             spawned.insert(TrackedVelocity::new(velocity));
         }
     }

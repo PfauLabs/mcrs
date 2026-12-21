@@ -3,7 +3,7 @@ use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_gui_fixtures::gui_test_app::menu_app;
 use mcrs_minecraft_gui_menu_draw::MenuDrawPlugin;
 use mcrs_minecraft_gui_render::{BackdropLayer, project_backdrop};
-use mcrs_minecraft_gui_scene::{GuiLayer, GuiPhase, GuiQuad};
+use mcrs_minecraft_gui_scene::{DebugChordPlugin, GuiLayer, GuiPhase, GuiQuad};
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_render_panorama::PanoramaView;
 
@@ -22,7 +22,7 @@ pub(crate) enum Stacked {
 
 pub(crate) fn in_world_app() -> App {
     let mut app = menu_app();
-    app.add_plugins((MenuDrawPlugin, PausePlugin));
+    app.add_plugins((MenuDrawPlugin, DebugChordPlugin, PausePlugin));
     app.world_mut().spawn(LocalPlayer);
     app.update();
     app

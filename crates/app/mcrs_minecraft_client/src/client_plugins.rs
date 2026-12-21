@@ -18,6 +18,7 @@ impl PluginGroup for ClientPlugins {
                 gui_scale: self.0.gui_scale(),
             })
             .add(mcrs_minecraft_client_camera::CameraPlugin)
+            .add(mcrs_minecraft_gui_scene::DebugChordPlugin)
             .add(mcrs_minecraft_gui_debug::DebugScreenPlugin {
                 stats_interval: self.0.stats_interval(),
                 always_time_passes: self.0.always_time_passes(),

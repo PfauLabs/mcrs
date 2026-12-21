@@ -3,8 +3,8 @@ use bevy::prelude::*;
 use mcrs_minecraft_client_chat::{ClearChat, DebugFeedback};
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_gui_scene::{
-    DEBUG_MODIFIER, DebugChord, DebugChordKeys, DebugChordPlugin, DebugChordPressed,
-    DebugChordSystems, DebugModifier, DebugOverlay,
+    DEBUG_MODIFIER, DebugChord, DebugChordKeys, DebugChordPressed, DebugChordSystems,
+    DebugModifier, DebugOverlay,
 };
 
 const RELOAD_CHUNKS: KeyCode = KeyCode::KeyA;
@@ -19,9 +19,6 @@ pub struct DebugOverlayPlugin;
 
 impl Plugin for DebugOverlayPlugin {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<DebugChordPlugin>() {
-            app.add_plugins(DebugChordPlugin);
-        }
         let mut keys = app.world_mut().get_resource_or_init::<DebugChordKeys>();
         for key in [
             RELOAD_CHUNKS,
@@ -127,10 +124,11 @@ mod tests {
     use bevy::input::InputPlugin;
     use bevy::input::keyboard::Key;
     use mcrs_minecraft_gui_fixtures::gui_test_app::{drained, hold, release};
+    use mcrs_minecraft_gui_scene::DebugChordPlugin;
 
     fn key_app() -> App {
         let mut app = App::new();
-        app.add_plugins((InputPlugin, DebugOverlayPlugin))
+        app.add_plugins((InputPlugin, DebugChordPlugin, DebugOverlayPlugin))
             .init_resource::<ClientOptions>();
         app
     }
