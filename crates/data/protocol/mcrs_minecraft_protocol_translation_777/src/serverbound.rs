@@ -10,18 +10,16 @@ use mcrs_minecraft_protocol_translation_rules::Handled;
 use crate::stack;
 use crate::state::State;
 use mcrs_minecraft_protocol_translation_core::Remaps;
-use mcrs_minecraft_protocol_translation_core::{Counters, Editor, Edits, Frame, Records};
+use mcrs_minecraft_protocol_translation_core::{Edits, Frame, Records};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_protocol_translation_rules::{Stacks, creative_slot};
-use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_claim_with};
+use mcrs_minecraft_protocol_translation_rules::{container_click_with, entry_count};
 
 const UNSAFE_VALUES: [u16; 2] = [
     DataComponentType::Consumable.id().number(),
     DataComponentType::Equippable.id().number(),
 ];
-
-const PRESENT: u8 = 1;
 
 pub(crate) fn player_action(
     c: &mut Ctx<'_, State>,
@@ -52,16 +50,9 @@ pub(crate) fn container_click_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let remaps = &c.hop.up;
-    let counters = &mut c.session.counters;
-    c.out
-        .edit(
-            &mut c.session.edits,
-            serverbound_v778::play_serverbound::CONTAINER_CLICK,
-            frame.body,
-            |e| container_click(remaps, counters, e),
-        )
-        .map(|()| Handled::Done)
+    container_click_with(c, frame, has_unsafe_value, |remaps, id| {
+        remaps.data_component_type.wire(id)
+    })
 }
 
 fn swap_action(
@@ -85,53 +76,6 @@ fn swap_action(
         },
     )?;
     Ok(Handled::Done)
-}
-
-fn container_click(
-    remaps: &Remaps,
-    counters: &mut Counters,
-    e: &mut Editor<'_, '_>,
-) -> Result<(), TranslateError> {
-    e.read::<VarInt>()?;
-    e.read::<VarInt>()?;
-    e.bytes(3)?;
-    e.read::<VarInt>()?;
-    let changed = e.read::<VarInt>()?.value().0;
-    if changed < 0 {
-        return Err(MALFORMED);
-    }
-    for _ in 0..changed {
-        e.bytes(2)?;
-        hashed_claim(counters, remaps, e)?;
-    }
-    hashed_claim(counters, remaps, e)
-}
-
-fn hashed_claim(
-    counters: &mut Counters,
-    remaps: &Remaps,
-    e: &mut Editor<'_, '_>,
-) -> Result<(), TranslateError> {
-    let mut rest = e.rest();
-    if u8::decode(&mut rest).map_err(|_| MALFORMED)? != PRESENT {
-        return map_claim_with(e, remaps, |id| remaps.data_component_type.wire(id));
-    }
-    let claim = hashed_extent(&mut rest)?;
-    if !has_unsafe_value(remaps, claim)? {
-        return map_claim_with(e, remaps, |id| remaps.data_component_type.wire(id));
-    }
-    e.bytes(1)?;
-    let field = e.read_to(rest)?;
-    let never = VarInt(never_match_item(remaps, claim)?);
-    e.replace(&field, &(never, VarInt(0), VarInt(0), VarInt(0)))?;
-    counters.resynced = counters.resynced.saturating_add(1);
-    Ok(())
-}
-
-fn never_match_item(remaps: &Remaps, mut claim: &[u8]) -> Result<i32, TranslateError> {
-    let item = u32::try_from(VarInt::decode(&mut claim)?.0).map_err(|_| MALFORMED)?;
-    let native = remaps.item.map(item)?;
-    i32::try_from(native).map_err(|_| TranslateError::Internal)
 }
 
 fn has_unsafe_value(remaps: &Remaps, mut claim: &[u8]) -> Result<bool, TranslateError> {

@@ -75,11 +75,26 @@ fn map_component(
 }
 
 pub fn container_click<S>(c: &mut Ctx<'_, S>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
+    container_click_with(
+        c,
+        frame,
+        |_, _| Ok(false),
+        |remaps, id| remaps.data_component_type.wire(id),
+    )
+}
+
+pub fn container_click_with<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    never_matches: impl Fn(&Remaps, &[u8]) -> Result<bool, TranslateError>,
+    component: impl Fn(&Remaps, u32) -> Result<i32, TranslateError>,
+) -> Result<Handled, TranslateError> {
     let target = c.target()?;
     let remaps = &c.hop.up;
-    let component = |id| remaps.data_component_type.wire(id);
+    let session = &mut *c.session;
+    let resynced = &mut session.counters.resynced;
     c.out
-        .edit(&mut c.session.edits, target, frame.body, |e| {
+        .edit(&mut session.edits, target, frame.body, |e| {
             e.read::<VarInt>()?;
             e.read::<VarInt>()?;
             e.bytes(CLICK_SLOT_LEN)?;
@@ -90,9 +105,9 @@ pub fn container_click<S>(c: &mut Ctx<'_, S>, frame: Frame<'_>) -> Result<Handle
             }
             for _ in 0..changed {
                 e.bytes(SLOT_LEN)?;
-                map_claim_with(e, remaps, component)?;
+                claim(resynced, remaps, e, &never_matches, &component)?;
             }
-            map_claim_with(e, remaps, component)?;
+            claim(resynced, remaps, e, &never_matches, &component)?;
             if e.rest().is_empty() {
                 Ok(())
             } else {
@@ -100,4 +115,31 @@ pub fn container_click<S>(c: &mut Ctx<'_, S>, frame: Frame<'_>) -> Result<Handle
             }
         })
         .map(|()| Handled::Done)
+}
+
+fn claim(
+    resynced: &mut u64,
+    remaps: &Remaps,
+    e: &mut Editor<'_, '_>,
+    never_matches: &impl Fn(&Remaps, &[u8]) -> Result<bool, TranslateError>,
+    component: &impl Fn(&Remaps, u32) -> Result<i32, TranslateError>,
+) -> Result<(), TranslateError> {
+    let mut rest = e.rest();
+    if rest.first() == Some(&PRESENT) {
+        rest = rest.get(1..).ok_or(MALFORMED)?;
+        let extent = hashed_extent(&mut rest)?;
+        if never_matches(remaps, extent)? {
+            let mut item = extent;
+            let item = u32::try_from(VarInt::decode(&mut item).map_err(|_| MALFORMED)?.0)
+                .map_err(|_| MALFORMED)?;
+            let item =
+                i32::try_from(remaps.item.map(item)?).map_err(|_| TranslateError::Internal)?;
+            let field = e.read_to(rest)?;
+            let empty = (VarInt(0), VarInt(0), VarInt(0));
+            e.replace(&field, &(VarInt(PRESENT.into()), VarInt(item), empty))?;
+            *resynced = resynced.saturating_add(1);
+            return Ok(());
+        }
+    }
+    map_claim_with(e, remaps, |id| component(remaps, id))
 }

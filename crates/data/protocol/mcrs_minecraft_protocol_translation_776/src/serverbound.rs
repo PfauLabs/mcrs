@@ -8,25 +8,21 @@ use mcrs_minecraft_protocol_serverbound::action_id::{
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, Frame, MALFORMED, Records, Remaps, TranslateError,
+    Edits, Frame, MALFORMED, Records, Remaps, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_protocol_translation_rules::Handled;
-use mcrs_minecraft_protocol_translation_rules::{entry_count, hashed_extent, map_claim_with};
+use mcrs_minecraft_protocol_translation_rules::{container_click_with, entry_count};
 
 use crate::state::State;
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DataComponentType, MAP_COLOR_776, SWING_ANIMATION_776,
 };
 
-const ABSENT: u8 = 0;
-const PRESENT: u8 = 1;
 const SWING_WINDOW_TICKS: u8 = 3;
 const SIGN_LINES: usize = 4;
 const MOVE_BODY_LEN: usize = 33;
 const POSITION_LEN: usize = 8;
-const SLOT_LEN: usize = 2;
-const CLICK_SLOT_LEN: usize = 3;
 
 pub(crate) fn pending_teleport(
     c: &mut Ctx<'_, State>,
@@ -172,69 +168,11 @@ fn sign_update(
     )
 }
 
-fn native_item(remaps: &Remaps, item: u32) -> Result<i32, TranslateError> {
-    i32::try_from(remaps.item.map(item)?).map_err(|_| TranslateError::Internal)
-}
-
 pub(crate) fn container_click(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let target = c.target()?;
-    let remaps = &c.hop.up;
-    let session = &mut *c.session;
-    let resynced = &mut session.counters.resynced;
-    c.out
-        .edit(&mut session.edits, target, frame.body, |e| {
-            e.read::<VarInt>()?;
-            e.read::<VarInt>()?;
-            e.bytes(CLICK_SLOT_LEN)?;
-            e.read::<VarInt>()?;
-            let changed = e.read::<VarInt>()?.value().0;
-            if changed < 0 {
-                return Err(MALFORMED);
-            }
-            for _ in 0..changed {
-                e.bytes(SLOT_LEN)?;
-                claim(resynced, remaps, e)?;
-            }
-            claim(resynced, remaps, e)?;
-            if e.rest().is_empty() {
-                Ok(())
-            } else {
-                Err(MALFORMED)
-            }
-        })
-        .map(|()| Handled::Done)
-}
-
-fn claim(
-    resynced: &mut u64,
-    remaps: &Remaps,
-    e: &mut Editor<'_, '_>,
-) -> Result<(), TranslateError> {
-    let mut rest = e.rest();
-    let (present, after) = rest.split_first().ok_or(MALFORMED)?;
-    rest = after;
-    match *present {
-        ABSENT => return e.read::<u8>().map(drop),
-        PRESENT => {}
-        _ => return Err(MALFORMED),
-    }
-    let extent = hashed_extent(&mut rest)?;
-    if !never_matches(remaps, extent)? {
-        return map_claim_with(e, remaps, |id| component(remaps, id));
-    }
-    let field = e.read_to(rest)?;
-    let mut extent = extent;
-    let item = u32::try_from(VarInt::decode(&mut extent).map_err(|_| MALFORMED)?.0)
-        .map_err(|_| MALFORMED)?;
-    let present = VarInt(PRESENT.into());
-    let item = VarInt(native_item(remaps, item)?);
-    let empty = (VarInt(0), VarInt(0), VarInt(0));
-    e.replace(&field, &(present, item, empty))?;
-    *resynced = resynced.saturating_add(1);
-    Ok(())
+    container_click_with(c, frame, never_matches, component)
 }
 
 fn never_matches(remaps: &Remaps, mut claim: &[u8]) -> Result<bool, TranslateError> {

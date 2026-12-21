@@ -83,6 +83,7 @@ pub use entity::add_entity;
 pub use entity::entity_type;
 pub use entity::map_entity_value;
 pub use hashed::container_click;
+pub use hashed::container_click_with;
 pub use hashed::entry_count;
 pub use hashed::hashed_extent;
 pub use hashed::map_claim_with;
