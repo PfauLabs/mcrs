@@ -1,11 +1,8 @@
 use alloc::vec::Vec;
-use mcrs_minecraft_protocol_clientbound::level_event;
 
-use mcrs_minecraft_chunk::{NON_AIR_COUNT_BYTES, POSITION_BYTES, SECTION_COUNTS_BYTES};
+use mcrs_minecraft_chunk::{NON_AIR_COUNT_BYTES, SECTION_COUNTS_BYTES};
 
-use mcrs_minecraft_protocol_translation_core::{
-    Edits, Frame, HopContext, MALFORMED, Records, TranslateError,
-};
+use mcrs_minecraft_protocol_translation_core::{Edits, Frame, HopContext, Records, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, block_entities_counted};
 use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_chunk_sections};
 
@@ -34,13 +31,6 @@ pub(crate) fn level_chunk_packet(
     .map(|()| Handled::Done)
 }
 
-pub(crate) fn level_event_packet(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    level_event(c.hop, &mut c.session.edits, frame.body, &mut c.out).map(|()| Handled::Done)
-}
-
 fn level_chunk(
     hop: &HopContext,
     edits: &mut Edits,
@@ -56,34 +46,6 @@ fn level_chunk(
         |e| {
             map_chunk_sections(e, scratch, &hop.down.block_state, SECTIONS)?;
             block_entities_counted(e, degraded, body::keys)
-        },
-    )
-}
-
-fn level_event(
-    hop: &HopContext,
-    edits: &mut Edits,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    out.edit(
-        edits,
-        clientbound_target::play_clientbound::LEVEL_EVENT,
-        body,
-        |e| {
-            let event = *e.read::<i32>()?.value();
-            e.bytes(POSITION_BYTES)?;
-            let data = e.read::<i32>()?;
-            if !level_event::BLOCK_STATE_777.contains(&event) {
-                return Ok(());
-            }
-            let state = u32::try_from(*data.value()).map_err(|_| MALFORMED)?;
-            let mapped = i32::try_from(hop.down.block_state.map(state)?)
-                .map_err(|_| TranslateError::Internal)?;
-            if mapped != *data.value() {
-                e.replace(&data, &mapped)?;
-            }
-            Ok(())
         },
     )
 }

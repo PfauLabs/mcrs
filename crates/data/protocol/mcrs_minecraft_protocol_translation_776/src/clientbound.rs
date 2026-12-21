@@ -8,9 +8,11 @@ use mcrs_voxel::BlockPos;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::Frame;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, HopContext, MALFORMED, Records, Remaps, SessionState, TranslateError,
+    Editor, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::Ctx;
+use mcrs_minecraft_protocol_translation_rules::{
+    Ctx, LevelEvents, level_event as rules_level_event,
+};
 use mcrs_minecraft_protocol_translation_rules::{award_stats_merged_with, map_sound};
 
 use crate::body::HOVERS;
@@ -159,53 +161,40 @@ fn animation(
 }
 
 pub(crate) fn level_event(
-    down: &Remaps,
-    session: &mut SessionState,
-    body: &[u8],
-    out: &mut Records<'_>,
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let mut input = body;
+    let mut input = frame.body;
     let event = i32::decode(&mut input).map_err(|_| MALFORMED)?;
-    let position = <[u8; 8]>::decode(&mut input).map_err(|_| MALFORMED)?;
-    let data = i32::decode(&mut input).map_err(|_| MALFORMED)?;
-    if level_event::ADDED_777.contains(&event) {
-        session.count_drop();
-        return Ok(Handled::Done);
-    }
-    if event == level_event::WAX_ON {
-        let at = BlockPos::decode(&mut position.as_slice()).map_err(|_| MALFORMED)?;
-        particle::burst(
-            out,
-            &mut session.edits,
-            particle::Burst {
-                particle: down
-                    .to
-                    .particle_types
-                    .and_then(|types| types.id(ParticleType::WaxOn))
-                    .ok_or(TranslateError::Internal)?,
-                at: [at.x, at.y, at.z].map(|axis| f64::from(axis) + 0.5),
-                spread: [WAX_SPREAD; 3],
-                speed: 0.0,
-                count: WAX_COUNT,
+    if event != level_event::WAX_ON {
+        return rules_level_event(
+            c,
+            frame,
+            LevelEvents {
+                renames: &[],
+                dropped: &level_event::ADDED_777,
+                block_state: &level_event::BLOCK_STATE_777,
             },
-        )?;
-        return Ok(Handled::Done);
+        );
     }
-    let data = if level_event::BLOCK_STATE_777.contains(&event) {
-        let state = u32::try_from(data).map_err(|_| MALFORMED)?;
-        i32::try_from(down.block_state.map(state)?).map_err(|_| TranslateError::Internal)?
-    } else {
-        data
-    };
-    out.edit(&mut session.edits, target::LEVEL_EVENT, body, |e| {
-        e.bytes(size_of::<i32>())?;
-        e.bytes(position.len())?;
-        let source = e.read::<i32>()?;
-        if *source.value() != data {
-            e.replace(&source, &data)?;
-        }
-        Ok(())
-    })?;
+    let at = BlockPos::decode(&mut input).map_err(|_| MALFORMED)?;
+    particle::burst(
+        &mut c.out,
+        &mut c.session.edits,
+        particle::Burst {
+            particle: c
+                .hop
+                .down
+                .to
+                .particle_types
+                .and_then(|types| types.id(ParticleType::WaxOn))
+                .ok_or(TranslateError::Internal)?,
+            at: [at.x, at.y, at.z].map(|axis| f64::from(axis) + 0.5),
+            spread: [WAX_SPREAD; 3],
+            speed: 0.0,
+            count: WAX_COUNT,
+        },
+    )?;
     Ok(Handled::Done)
 }
 

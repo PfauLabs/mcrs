@@ -1,4 +1,5 @@
 use mcrs_minecraft_protocol::PROTOCOL_26_1;
+use mcrs_minecraft_protocol_clientbound::level_event;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::configuration_clientbound as configuration_source;
@@ -8,9 +9,9 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v775::play_serverbound as u
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
-    Handled, HookRow, Hooks, Hop, award_stats_merged, block_entity_data, commands, container_click,
-    creative_slot_packet, decode_tags, dropped, explode, level_particles, no_before, no_claim,
-    no_known_packs, registry_data, tags,
+    Handled, HookRow, Hooks, Hop, LevelEvents, award_stats_merged, block_entity_data, commands,
+    container_click, creative_slot_packet, decode_tags, dropped, explode, level_event,
+    level_particles, no_before, no_claim, no_known_packs, registry_data, tags,
 };
 
 use crate::body;
@@ -81,7 +82,15 @@ const DOWN: &[HookRow<()>] = &[
     HookRow::play(source::SECTION_BLOCKS_UPDATE, chunk::section_blocks_update),
     HookRow::play(source::BLOCK_EVENT, chunk::block_event),
     HookRow::play(source::LEVEL_EVENT, |c, f| {
-        chunk::level_event(c.hop, &mut c.session.edits, f.body, &mut c.out).map(|()| Handled::Done)
+        level_event(
+            c,
+            f,
+            LevelEvents {
+                renames: &level_event::RENAMED_776,
+                dropped: &[],
+                block_state: &level_event::BLOCK_STATE_777,
+            },
+        )
     }),
     HookRow::play(source::EXPLODE, |c, f| {
         explode(c, f, clientbound::explosion)

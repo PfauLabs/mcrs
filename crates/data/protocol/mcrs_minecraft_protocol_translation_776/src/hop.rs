@@ -84,9 +84,7 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::ANIMATE, |c, f| {
         clientbound::animate(c.session, f.body, &mut c.out)
     }),
-    HookRow::play(source::LEVEL_EVENT, |c, f| {
-        clientbound::level_event(&c.hop.down, c.session, f.body, &mut c.out)
-    }),
+    HookRow::play(source::LEVEL_EVENT, clientbound::level_event),
     HookRow::play(source::SECTION_BLOCKS_UPDATE, section_blocks_update),
     HookRow::play(source::PLAYER_CHAT, |c, f| {
         clientbound::player_chat(c.session, f.body, &mut c.out)

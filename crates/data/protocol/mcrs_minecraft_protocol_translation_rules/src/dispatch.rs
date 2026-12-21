@@ -14,7 +14,7 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 
 use crate::chunk::{
-    block_entity_counted, block_entity_nbt, block_entity_types, map_section_updates,
+    LevelEvents, block_entity_counted, block_entity_nbt, block_entity_types, map_section_updates,
 };
 use crate::command_tree::{NodeChecks, command_nodes, parser, suggestion_name};
 use crate::item_packets::{creative_slot, item_packet, item_route};
@@ -120,6 +120,26 @@ pub fn section_blocks_update<S>(
             map_section_updates(e, states)
         })
         .map(|()| Handled::Done)
+}
+
+pub fn level_event<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    events: LevelEvents<'_>,
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let mut input = frame.body;
+    let event = i32::decode(&mut input).map_err(|_| MALFORMED)?;
+    if events.dropped.contains(&event) {
+        c.session.count_drop();
+        return Ok(Handled::Done);
+    }
+    let states = &c.hop.down.block_state;
+    c.out
+        .edit_changed(&mut c.session.edits, target, frame.body, |e| {
+            events.edit(e, states)
+        })
+        .map(Handled::edited)
 }
 
 pub fn level_particles<S>(

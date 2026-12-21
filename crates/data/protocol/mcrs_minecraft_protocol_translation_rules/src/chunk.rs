@@ -1,7 +1,9 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
-use mcrs_minecraft_chunk::{BLOCK_ENTITY_HEADER_BYTES, DirectWidth, MapError, WireContainer};
+use mcrs_minecraft_chunk::{
+    BLOCK_ENTITY_HEADER_BYTES, DirectWidth, MapError, POSITION_BYTES, WireContainer,
+};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire, without_nbt_budget};
@@ -500,5 +502,34 @@ mod tests {
             apply_rule(&mut compound, &RULE);
             assert_eq!(properties(&compound), expected, "{input:?}");
         }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct LevelEvents<'a> {
+    pub renames: &'a [(i32, i32)],
+    pub dropped: &'a [i32],
+    pub block_state: &'a [i32],
+}
+
+impl LevelEvents<'_> {
+    pub(crate) fn edit(
+        &self,
+        e: &mut Editor<'_, '_>,
+        states: &Remap,
+    ) -> Result<(), TranslateError> {
+        let event = e.read::<i32>()?;
+        e.bytes(POSITION_BYTES)?;
+        let data = e.read::<i32>()?;
+        let source = *event.value();
+        if let Some((_, target)) = self.renames.iter().find(|(from, _)| *from == source) {
+            e.replace_changed(&event, target)?;
+        }
+        if self.block_state.contains(&source) {
+            let state = u32::try_from(*data.value()).map_err(|_| MALFORMED)?;
+            let mapped = i32::try_from(states.map(state)?).map_err(|_| TranslateError::Internal)?;
+            e.replace_changed(&data, &mapped)?;
+        }
+        Ok(())
     }
 }

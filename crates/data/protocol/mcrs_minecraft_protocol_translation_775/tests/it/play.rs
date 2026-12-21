@@ -15,12 +15,11 @@ use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::capture::{Record, records, split};
 
-const TRANSLATED: [&str; 10] = [
+const TRANSLATED: [&str; 9] = [
     "minecraft:add_entity",
     "minecraft:block_event",
     "minecraft:commands",
     "minecraft:explode",
-    "minecraft:level_event",
     "minecraft:level_particles",
     "minecraft:login",
     "minecraft:set_player_team",

@@ -1,7 +1,5 @@
 use mcrs_minecraft_chunk::{BLOCK_EVENT_HEAD, POSITION_BYTES, SECTION_COUNTS_BYTES};
-use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::level_event;
 
 use mcrs_minecraft_protocol::{Decode, VarLong};
 use mcrs_voxel::{SectionPos, SectionUpdate};
@@ -122,36 +120,4 @@ pub(crate) fn block_event(
         },
     )?;
     Ok(Handled::Done)
-}
-
-pub(crate) fn level_event(
-    hop: &HopContext,
-    edits: &mut Edits,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    let mut input = body;
-    let event = i32::decode(&mut input).map_err(|_| MALFORMED)?;
-    let (position, mut input) = input.split_at_checked(POSITION_BYTES).ok_or(MALFORMED)?;
-    let data = i32::decode(&mut input).map_err(|_| MALFORMED)?;
-    let mapped = if event == level_event::SULFUR_SPIKE_LANDS {
-        level_event::POINTED_DRIPSTONE_LANDS
-    } else {
-        event
-    };
-    let data = if level_event::BLOCK_STATE_777.contains(&event) {
-        let state = u32::try_from(data).map_err(|_| MALFORMED)?;
-        i32::try_from(hop.down.block_state.map(state)?).map_err(|_| TranslateError::Internal)?
-    } else {
-        data
-    };
-    out.edit(
-        edits,
-        clientbound_target::play_clientbound::LEVEL_EVENT,
-        &[],
-        |e| {
-            let here = e.here();
-            e.insert(&here, &(mapped, RawBytes(position), data, RawBytes(input)))
-        },
-    )
 }

@@ -1,4 +1,5 @@
 use mcrs_minecraft_protocol::PROTOCOL_26_3;
+use mcrs_minecraft_protocol_clientbound::level_event;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777::configuration_clientbound as configuration_target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::configuration_clientbound as configuration_source;
@@ -8,8 +9,8 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v777::play_serverbound as u
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, NodeChecks, PhaseHook, award_stats_round_trip, command_tree, decode_tags,
-    dropped, no_claim, no_known_packs, section_blocks_update, tags,
+    HookRow, Hooks, Hop, LevelEvents, NodeChecks, PhaseHook, award_stats_round_trip, command_tree,
+    decode_tags, dropped, level_event, no_claim, no_known_packs, section_blocks_update, tags,
 };
 
 use crate::configuration::HOVERS;
@@ -97,7 +98,17 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk_packet),
     HookRow::play(source::CHUNKS_BIOMES, chunk::chunks_biomes_packet),
     HookRow::play(source::SECTION_BLOCKS_UPDATE, section_blocks_update),
-    HookRow::play(source::LEVEL_EVENT, chunk::level_event_packet),
+    HookRow::play(source::LEVEL_EVENT, |c, f| {
+        level_event(
+            c,
+            f,
+            LevelEvents {
+                renames: &level_event::RENAMED_778,
+                dropped: &[],
+                block_state: &level_event::BLOCK_STATE_778,
+            },
+        )
+    }),
     HookRow::play(source::UPDATE_TAGS, |c, f| {
         tags(
             c,

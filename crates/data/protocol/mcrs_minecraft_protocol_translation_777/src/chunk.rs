@@ -1,5 +1,4 @@
 use alloc::vec::Vec;
-use mcrs_minecraft_protocol_clientbound::level_event;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
@@ -23,8 +22,6 @@ use crate::state::State;
 const CELLS: usize = Blocks::ENTRY_COUNT;
 
 const QUARTS: usize = NoiseBiomes::ENTRY_COUNT;
-
-const LEVEL_EVENTS: [(i32, i32); 4] = [(1055, 1045), (1056, 1040), (1057, 1041), (1058, 1041)];
 
 pub(crate) fn configure(dimensions: &mut Dimensions, body: &[u8]) -> Result<(), TranslateError> {
     dimensions.read_dimension_types(body)?;
@@ -71,20 +68,6 @@ pub(crate) fn chunks_biomes_packet(
         clientbound_v777::play_clientbound::CHUNKS_BIOMES,
         frame.body,
         |e| chunks_biomes(e, biomes, sections, containers, cache),
-    )?;
-    Ok(Handled::Done)
-}
-
-pub(crate) fn level_event_packet(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let states = &c.hop.down.block_state;
-    c.out.edit(
-        &mut c.session.edits,
-        clientbound_v777::play_clientbound::LEVEL_EVENT,
-        frame.body,
-        |e| level_event(e, states),
     )?;
     Ok(Handled::Done)
 }
@@ -275,26 +258,4 @@ fn quart_biome(
         }
     }
     cell(2, 2, 2)
-}
-
-fn level_event(e: &mut Editor<'_, '_>, states: &Remap) -> Result<(), TranslateError> {
-    let event = e.read::<i32>()?;
-    e.bytes(8)?;
-    let data = e.read::<i32>()?;
-    let source = *event.value();
-    let target = LEVEL_EVENTS
-        .iter()
-        .find(|(from, _)| *from == source)
-        .map_or(source, |(_, target)| *target);
-    if target != source {
-        e.replace(&event, &target)?;
-    }
-    if level_event::BLOCK_STATE_778.contains(&source) {
-        let state = u32::try_from(*data.value()).map_err(|_| MALFORMED)?;
-        let mapped = i32::try_from(states.map(state)?).map_err(|_| TranslateError::Internal)?;
-        if mapped != *data.value() {
-            e.replace(&data, &mapped)?;
-        }
-    }
-    Ok(())
 }
