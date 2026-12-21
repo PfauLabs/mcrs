@@ -1,3 +1,4 @@
+use mcrs_minecraft_fixtures::workspace_root;
 use std::fs;
 use std::ops::RangeInclusive;
 use std::sync::LazyLock;
@@ -20,11 +21,6 @@ use mcrs_minecraft_registry_fixtures::{
 };
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-
-const STORED_REPORT: &str = concat!(
-    env!("MCRS_WORKSPACE_ROOT"),
-    "/assets/mcrs/reports/creative_tabs.json"
-);
 
 const REPORT: &str = r#"{
   "item_features": { "minecraft:cyan_wool": ["minecraft:vanilla", "minecraft:trade_rebalance"] },
@@ -148,7 +144,8 @@ static HUGE_LEVEL_REGISTRIES: LazyLock<Registries> = LazyLock::new(|| {
 });
 
 static STORED: LazyLock<CreativeReport> = LazyLock::new(|| {
-    let bytes = fs::read(STORED_REPORT).expect("the creative report is in the assets");
+    let bytes = fs::read(workspace_root().join("assets/mcrs/reports/creative_tabs.json"))
+        .expect("the creative report is in the assets");
     CreativeReport::read(&bytes).expect("the stored creative report is valid")
 });
 

@@ -38,10 +38,7 @@ impl SoundPlayed {
             .context("the sound packet has an inline sound event")?;
         static SOUND_EVENTS: LazyLock<Result<Vec<ResourceLocationBuf>, String>> =
             LazyLock::new(|| {
-                let report = include_bytes!(concat!(
-                    env!("CARGO_MANIFEST_DIR"),
-                    "/../../assets/mcrs/reports/registries.json"
-                ));
+                let report = include_bytes!("../../../assets/mcrs/reports/registries.json");
                 reported_names(report, SOUND_EVENT.location()).map_err(|error| error.to_string())
             });
         let sounds = SOUND_EVENTS

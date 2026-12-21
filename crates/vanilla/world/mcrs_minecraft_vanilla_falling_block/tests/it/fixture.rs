@@ -1,3 +1,4 @@
+use mcrs_minecraft_fixtures::workspace_root;
 use std::sync::LazyLock;
 
 use bevy_app::App;
@@ -54,7 +55,7 @@ use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 static PAIRS: LazyLock<ConcretePairsFile> = LazyLock::new(|| {
     let path = format!(
         "{}/assets/mcrs/datapacks/mcrs/{CONCRETE_PAIRS_PATH}",
-        env!("MCRS_WORKSPACE_ROOT")
+        workspace_root().display()
     );
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 });

@@ -45,14 +45,8 @@ use crate::received::{received, received_tags};
 use crate::session::session_boundary;
 
 const REPORTS: Reports<'static> = Reports {
-    datapack: include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../../../assets/mcrs/reports/datapack.json"
-    )),
-    registries: include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../../../assets/mcrs/reports/registries.json"
-    )),
+    datapack: include_bytes!("../../../../../assets/mcrs/reports/datapack.json"),
+    registries: include_bytes!("../../../../../assets/mcrs/reports/registries.json"),
 };
 
 #[derive(Resource)]

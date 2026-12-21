@@ -7,13 +7,11 @@ use bevy_ecs::system::System;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
+use mcrs_minecraft_fixtures::workspace_root;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions};
-
-const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets");
-
 fn is_bevy_state_system(graph: &ScheduleGraph, key: SystemKey) -> bool {
     graph.systems.get(key).is_some_and(|system| {
         let name = system.name().to_string();
@@ -83,7 +81,7 @@ fn ambiguous_schedules(app: &str, world: &mut World) -> Vec<String> {
 fn no_simulation_schedule_has_an_unordered_conflicting_pair() {
     let mut app = App::new();
     let mut plugins = MinecraftServerPlugins::embedded();
-    plugins.core.asset_path = Some(ASSETS.to_owned());
+    plugins.core.asset_path = Some(workspace_root().join("assets").display().to_string());
     plugins.network.announce_on_lan = false;
     plugins.worlds.dimensions = Some(Dimensions::from([(
         ResourceKeyBuf::from_location("mcrs:ambiguity".parse().expect("a valid identifier")),

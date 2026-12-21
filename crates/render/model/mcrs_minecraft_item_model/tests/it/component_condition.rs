@@ -1,5 +1,5 @@
+use mcrs_minecraft_fixtures::workspace_root;
 use std::fs;
-use std::path::Path;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_item_model::item_model_asset::ClientItem;
@@ -210,8 +210,7 @@ fn expected_true_for(condition: &ExperimentCondition) -> Vec<&str> {
 }
 
 fn experiment() -> Experiment {
-    let path =
-        Path::new(env!("MCRS_WORKSPACE_ROOT")).join("docs/spec/fixtures/item-model-component.json");
+    let path = workspace_root().join("docs/spec/fixtures/item-model-component.json");
     serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
 }
 

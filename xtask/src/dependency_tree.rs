@@ -218,8 +218,8 @@ mod tests {
 
     #[test]
     fn workspace_examples_obey_dependency_policies() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-        check_examples(root).unwrap();
+        let root = crate::repository_root();
+        check_examples(&root).unwrap();
     }
 
     #[test]

@@ -14,6 +14,7 @@ use mcrs_minecraft_client_session::{
     JoinedGame, PendingTeleports, PlayerViewPlugin,
 };
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
+use mcrs_minecraft_fixtures::manifest_dir;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::RegistryValue;
@@ -74,7 +75,7 @@ pub fn joining_client(server: SocketAddr, view_distance: u8) -> App {
 }
 
 fn add_client_registries(client: &mut App) {
-    let assets = concat!(env!("CARGO_MANIFEST_DIR"), "/assets").to_owned();
+    let assets = manifest_dir().join("assets").display().to_string();
     client
         .add_plugins(TaskPoolPlugin::default())
         .register_asset_source(

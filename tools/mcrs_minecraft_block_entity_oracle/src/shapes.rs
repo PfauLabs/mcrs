@@ -1,4 +1,4 @@
-use std::path::Path;
+use mcrs_minecraft_fixtures::workspace_root;
 
 use glam::{DMat3, DMat4, DVec3};
 use mcrs_minecraft_block::block_schema::BlockDefinitionFile;
@@ -188,7 +188,7 @@ impl BlockShapes {
 }
 
 pub fn block_properties(path: &str) -> Vec<(String, Vec<String>)> {
-    let file = Path::new(env!("MCRS_WORKSPACE_ROOT"))
+    let file = workspace_root()
         .join("assets/mcrs/block_definition")
         .join(format!("{path}.json"));
     let bytes = std::fs::read(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()));

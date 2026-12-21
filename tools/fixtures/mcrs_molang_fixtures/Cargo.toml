@@ -13,5 +13,6 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_fixtures.workspace = true
 mcrs_molang.workspace = true
 proptest.workspace = true

@@ -1,7 +1,6 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
-use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 use mcrs_molang::{
@@ -226,7 +225,7 @@ struct Node {
 
 impl Node {
     fn start() -> Option<Self> {
-        let root = Path::new(env!("MCRS_WORKSPACE_ROOT")).canonicalize().ok()?;
+        let root = mcrs_molang_fixtures::workspace_root().canonicalize().ok()?;
         let runner = root.join("tools/molang-diff/runner.mjs");
         let mut child = Command::new("node")
             .arg(runner)

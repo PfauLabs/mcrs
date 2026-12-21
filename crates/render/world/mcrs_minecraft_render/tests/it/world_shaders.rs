@@ -1,5 +1,7 @@
+use mcrs_minecraft_fixtures::{manifest_dir, workspace_root};
 use std::fmt::Write as _;
-use std::path::Path;
+use std::path::PathBuf;
+use std::sync::LazyLock;
 
 use bevy::shader::ShaderDefVal;
 use mcrs_minecraft_render::world_text_bindings::{WorldTextTexturesEntries, WorldTextViewEntries};
@@ -11,41 +13,28 @@ use naga::valid::{Capabilities, ValidationFlags, Validator};
 use wesl::CompileOptions;
 use wesl::syntax::{ModulePath, PathOrigin};
 
-pub(crate) fn packages() -> [ShaderPackage<'static>; 5] {
+static DIRECTORIES: LazyLock<[PathBuf; 5]> = LazyLock::new(|| {
     [
-        ShaderPackage {
-            name: "mcrs_minecraft_render",
-            directory: Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")),
-        },
-        ShaderPackage {
-            name: "mcrs_minecraft_render_layout",
-            directory: Path::new(concat!(
-                env!("MCRS_WORKSPACE_ROOT"),
-                "/crates/render/world/mcrs_minecraft_render_layout/src"
-            )),
-        },
-        ShaderPackage {
-            name: "mcrs_minecraft_render_frame",
-            directory: Path::new(concat!(
-                env!("MCRS_WORKSPACE_ROOT"),
-                "/crates/render/world/mcrs_minecraft_render_frame/src"
-            )),
-        },
-        ShaderPackage {
-            name: "mcrs_minecraft_render_format",
-            directory: Path::new(concat!(
-                env!("MCRS_WORKSPACE_ROOT"),
-                "/crates/render/world/mcrs_minecraft_render_format/src"
-            )),
-        },
-        ShaderPackage {
-            name: "mcrs_minecraft_light_render",
-            directory: Path::new(concat!(
-                env!("MCRS_WORKSPACE_ROOT"),
-                "/crates/render/shader/mcrs_minecraft_light_render/src"
-            )),
-        },
+        manifest_dir().join("src"),
+        workspace_root().join("crates/render/world/mcrs_minecraft_render_layout/src"),
+        workspace_root().join("crates/render/world/mcrs_minecraft_render_frame/src"),
+        workspace_root().join("crates/render/world/mcrs_minecraft_render_format/src"),
+        workspace_root().join("crates/render/shader/mcrs_minecraft_light_render/src"),
     ]
+});
+
+pub(crate) fn packages() -> [ShaderPackage<'static>; 5] {
+    let names = [
+        "mcrs_minecraft_render",
+        "mcrs_minecraft_render_layout",
+        "mcrs_minecraft_render_frame",
+        "mcrs_minecraft_render_format",
+        "mcrs_minecraft_light_render",
+    ];
+    std::array::from_fn(|index| ShaderPackage {
+        name: names[index],
+        directory: &DIRECTORIES[index],
+    })
 }
 
 pub(crate) fn wgsl(shader: &str, defs: Vec<ShaderDefVal>) -> String {

@@ -1,3 +1,4 @@
+use mcrs_minecraft_fixtures::workspace_root;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -7,15 +8,12 @@ use mcrs_minecraft_engine_server::{
     ServerThreadError, WorldOpenError,
 };
 use mcrs_minecraft_engine_shared::Weather;
-
-const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets");
-
 fn server_app(world: PathBuf) -> Result<App, &'static str> {
     let mut app = App::new();
     app.add_plugins((
         ServerCorePlugin {
             owns_task_pools: false,
-            asset_path: Some(ASSETS.to_owned()),
+            asset_path: Some(workspace_root().join("assets").display().to_string()),
             data_pack: DataPack::Directory(
                 mcrs_minecraft_client_jar::vanilla_dir()
                     .expect("the vanilla data pack is installed")

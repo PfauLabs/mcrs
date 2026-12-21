@@ -7,6 +7,7 @@
 use mcrs_minecraft_datapack::{
     KnownPack, PackFiles, PackSource, RootPacks, SelectedStack, read_vanilla,
 };
+use mcrs_minecraft_fixtures::workspace_root;
 use mcrs_minecraft_registries::{
     Diagnostics, Namer, Origin, Registries, RegistriesBuilder, Resolve,
 };
@@ -166,10 +167,6 @@ pub fn registries_declaring(
         |diagnostics| panic!("the declarations do not load:\n{diagnostics}"),
         |(registries, _)| registries,
     )
-}
-
-pub fn workspace_root() -> PathBuf {
-    PathBuf::from(env!("MCRS_WORKSPACE_ROOT"))
 }
 
 pub fn assets() -> PathBuf {

@@ -1,3 +1,4 @@
+use mcrs_minecraft_fixtures::workspace_root;
 use std::sync::OnceLock;
 
 use mcrs_minecraft_block::definition::BlockDefinitions;
@@ -10,7 +11,7 @@ use mcrs_minecraft_registries::Tags;
 pub fn definitions() -> &'static BlockDefinitions {
     static DEFINITIONS: OnceLock<BlockDefinitions> = OnceLock::new();
     DEFINITIONS.get_or_init(|| {
-        let directory = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/mcrs/block_definition");
+        let directory = workspace_root().join("assets/mcrs/block_definition");
         let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(directory)
             .unwrap()
             .map(|entry| entry.unwrap().path())

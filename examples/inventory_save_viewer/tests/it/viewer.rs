@@ -1,3 +1,4 @@
+use mcrs_minecraft_fixtures::workspace_root;
 use std::env;
 use std::fs;
 use std::process;
@@ -6,9 +7,6 @@ use std::process::Command;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::nbt_compress::write_gzip_compound_tag_to_bytes;
-
-const ITEM_DEFINITIONS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/mcrs/item_definition");
-
 fn saved(name: &str, count: i32) -> NbtCompound {
     let mut saved = NbtCompound::new();
     saved.put("id", NbtTag::String(format!("minecraft:{name}")));
@@ -39,7 +37,7 @@ fn inv_sav_001_prints_the_stacks_the_selected_slot_and_the_kept_equipment_keys()
 
     let output = Command::new(env!("CARGO_BIN_EXE_mcrs_minecraft_inventory_save_viewer"))
         .arg(&path)
-        .arg(ITEM_DEFINITIONS)
+        .arg(workspace_root().join("assets/mcrs/item_definition"))
         .output()
         .unwrap();
     fs::remove_file(&path).unwrap();

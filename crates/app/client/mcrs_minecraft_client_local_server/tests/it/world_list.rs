@@ -1,3 +1,4 @@
+use mcrs_minecraft_fixtures::workspace_root;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -72,7 +73,7 @@ fn new_world(name: &str, game_mode: NewWorldMode) -> NewWorld {
 
 fn server() -> LocalServerPlugin {
     LocalServerPlugin {
-        asset_path: concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets").to_owned(),
+        asset_path: workspace_root().join("assets").display().to_string(),
         data_pack: mcrs_minecraft_client_jar::vanilla_dir()
             .expect("the vanilla data pack is installed")
             .to_owned(),

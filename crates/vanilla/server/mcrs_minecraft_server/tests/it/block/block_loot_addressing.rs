@@ -1,4 +1,5 @@
 use crate::support::block_definitions;
+use mcrs_minecraft_fixtures::workspace_root;
 
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_datapack::VANILLA_ROOT;
@@ -48,7 +49,7 @@ mod exhaustive {
     #[test]
     fn every_interned_table_names_an_asset_that_exists() {
         let blocks = block_definitions();
-        let assets = std::path::Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets");
+        let assets = workspace_root().join("assets");
         let mut missing = Vec::new();
         for index in 0..blocks.loot_table_count() {
             let table = blocks

@@ -1,3 +1,4 @@
+use mcrs_minecraft_fixtures::manifest_dir;
 use std::path::PathBuf;
 use std::process::Command;
 use std::process::Output;
@@ -50,7 +51,10 @@ impl Drop for Sandbox {
 }
 
 pub fn fake_workdir() -> String {
-    concat!(env!("CARGO_MANIFEST_DIR"), "/tests/it/fake_workdir").to_owned()
+    manifest_dir()
+        .join("tests/it/fake_workdir")
+        .display()
+        .to_string()
 }
 
 pub fn alive(pid: u64) -> bool {

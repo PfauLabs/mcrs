@@ -12,6 +12,7 @@
     expect(clippy::disallowed_macros, reason = "test input is written as JSON")
 )]
 
+use mcrs_minecraft_fixtures::workspace_root;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -402,10 +403,6 @@ fn generate_keys(root: &Path) -> Result<(), UpdateError> {
 
 fn launcher_dir() -> Result<PathBuf, UpdateError> {
     official_dir().ok_or(UpdateError::NoLauncherDir)
-}
-
-fn workspace_root() -> PathBuf {
-    PathBuf::from(env!("MCRS_WORKSPACE_ROOT"))
 }
 
 fn with_gradle_output(

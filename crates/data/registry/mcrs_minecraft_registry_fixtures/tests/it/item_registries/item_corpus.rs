@@ -1,3 +1,4 @@
+use mcrs_minecraft_fixtures::workspace_root;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY;
@@ -25,7 +26,7 @@ use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_regist
 const VALUE_LEVEL: u32 = 3;
 
 fn files() -> Vec<(String, Vec<u8>)> {
-    let root = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/").to_owned() + CORPUS_DIRECTORY;
+    let root = workspace_root().join("assets").join(CORPUS_DIRECTORY);
     let mut files: Vec<_> = std::fs::read_dir(root)
         .unwrap()
         .map(|entry| entry.unwrap().path())
@@ -89,12 +90,10 @@ struct ReportedEntry {
 }
 
 fn reported_items() -> Vec<String> {
-    let mut report: BTreeMap<String, ReportedRegistry> =
-        serde_json::from_slice(include_bytes!(concat!(
-            env!("MCRS_WORKSPACE_ROOT"),
-            "/assets/mcrs/reports/registries.json"
-        )))
-        .unwrap();
+    let mut report: BTreeMap<String, ReportedRegistry> = serde_json::from_slice(include_bytes!(
+        "../../../../../../../assets/mcrs/reports/registries.json"
+    ))
+    .unwrap();
     let items = report
         .remove("minecraft:item")
         .expect("the registries report has an item registry");

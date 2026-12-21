@@ -1,3 +1,4 @@
+use mcrs_minecraft_fixtures::workspace_root;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
@@ -33,7 +34,7 @@ const BLOCK_UPDATES: [&str; 2] = ["minecraft:block_update", "minecraft:section_b
 fn json<T: serde::de::DeserializeOwned>(protocol: i32, file: &str) -> T {
     let path = format!(
         "{}/assets/mcrs/protocol_translation/{protocol}/{file}",
-        env!("MCRS_WORKSPACE_ROOT")
+        workspace_root().display()
     );
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 }

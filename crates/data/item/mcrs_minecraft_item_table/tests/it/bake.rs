@@ -1,5 +1,5 @@
+use mcrs_minecraft_fixtures::workspace_root;
 use std::fs;
-use std::path::Path;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_enchantment::Enchantments;
@@ -35,8 +35,6 @@ use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_resource::ResourceLocation;
 
 const ITEMS: u16 = 1686;
-const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/mcrs");
-
 fn names() -> &'static ReportNames {
     report_names().expect("the report names load")
 }
@@ -47,14 +45,15 @@ struct Corpus {
 }
 
 static CORPUS: LazyLock<Corpus> = LazyLock::new(|| {
-    let mut files: Vec<(String, Vec<u8>)> = fs::read_dir(Path::new(ASSETS).join("item_definition"))
-        .expect("the item definitions are in the assets")
-        .map(|entry| {
-            let path = entry.expect("the directory entry is readable").path();
-            let bytes = fs::read(&path).expect("the definition is readable");
-            (path.display().to_string(), bytes)
-        })
-        .collect();
+    let mut files: Vec<(String, Vec<u8>)> =
+        fs::read_dir(workspace_root().join("assets/mcrs/item_definition"))
+            .expect("the item definitions are in the assets")
+            .map(|entry| {
+                let path = entry.expect("the directory entry is readable").path();
+                let bytes = fs::read(&path).expect("the definition is readable");
+                (path.display().to_string(), bytes)
+            })
+            .collect();
     files.sort();
     let baked = bake(
         files

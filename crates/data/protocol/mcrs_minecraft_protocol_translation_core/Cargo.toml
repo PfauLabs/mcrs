@@ -19,6 +19,7 @@ mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_text.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_protocol_layout.workspace = true
 mcrs_test_alloc.workspace = true

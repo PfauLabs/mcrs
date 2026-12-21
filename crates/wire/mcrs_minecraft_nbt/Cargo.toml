@@ -19,4 +19,5 @@ mcrs_minecraft_wire.workspace = true
 cesu8 = "1.1"
 
 [dev-dependencies]
+mcrs_minecraft_fixtures.workspace = true
 serde_json.workspace = true

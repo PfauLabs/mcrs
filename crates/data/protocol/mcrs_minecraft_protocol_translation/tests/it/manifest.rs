@@ -1,3 +1,4 @@
+use mcrs_minecraft_fixtures::workspace_root;
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
@@ -131,7 +132,7 @@ const PROTOCOL_CONTROL: [&str; 7] = [
 static HOPS: LazyLock<Vec<Hop>> = LazyLock::new(|| {
     let directory = format!(
         "{}/assets/mcrs/protocol_translation/manifest/hops",
-        env!("MCRS_WORKSPACE_ROOT")
+        workspace_root().display()
     );
     let mut hops: Vec<Hop> = std::fs::read_dir(directory)
         .unwrap()

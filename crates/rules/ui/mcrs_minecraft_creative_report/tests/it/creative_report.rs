@@ -1,3 +1,4 @@
+use mcrs_minecraft_fixtures::workspace_root;
 use std::fs;
 use std::sync::LazyLock;
 
@@ -9,11 +10,6 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource::ResourceLocation;
-
-const REPORT: &str = concat!(
-    env!("MCRS_WORKSPACE_ROOT"),
-    "/assets/mcrs/reports/creative_tabs.json"
-);
 
 const ITEMS_TABS: [&str; 11] = [
     "minecraft:building_blocks",
@@ -31,8 +27,10 @@ const ITEMS_TABS: [&str; 11] = [
 
 const LISTS: [ListKind; 2] = [ListKind::TabList, ListKind::SearchList];
 
-static BYTES: LazyLock<Vec<u8>> =
-    LazyLock::new(|| fs::read(REPORT).expect("the creative report is in the assets"));
+static BYTES: LazyLock<Vec<u8>> = LazyLock::new(|| {
+    fs::read(workspace_root().join("assets/mcrs/reports/creative_tabs.json"))
+        .expect("the creative report is in the assets")
+});
 
 static STORED: LazyLock<CreativeReport> =
     LazyLock::new(|| CreativeReport::read(&BYTES).expect("the stored creative report is valid"));

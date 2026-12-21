@@ -144,8 +144,8 @@ mod tests {
 
     #[test]
     fn xtask_declares_no_dependency_on_a_workspace_crate() {
-        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-        let workspace = Workspace::load(repo).unwrap();
+        let repo = crate::repository_root();
+        let workspace = Workspace::load(&repo).unwrap();
         let xtask = workspace
             .packages
             .iter()

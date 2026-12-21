@@ -2,10 +2,8 @@ use bevy::log::error;
 use bevy::prelude::Resource;
 use mcrs_minecraft_creative_report::CreativeReport;
 
-const CREATIVE_REPORT: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../../../assets/mcrs/reports/creative_tabs.json"
-));
+const CREATIVE_REPORT: &[u8] =
+    include_bytes!("../../../../../assets/mcrs/reports/creative_tabs.json");
 
 #[derive(Resource, Debug)]
 pub struct LoadedCreativeReport(pub Option<CreativeReport>);

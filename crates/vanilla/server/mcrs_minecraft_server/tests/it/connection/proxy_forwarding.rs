@@ -1,5 +1,5 @@
 use crate::connection::client_join::StopOnDrop;
-use crate::connection::configuration_registries::ASSETS;
+use crate::connection::configuration_registries::assets;
 use bevy_app::{App, AppExit, PluginGroup, Update};
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::query::Changed;
@@ -57,7 +57,7 @@ pub(crate) fn forwarded_properties() -> Vec<Property> {
 #[test]
 fn fwd_use_003_a_proxy_logs_a_player_in_under_the_forwarded_profile_and_address() {
     let mut plugins = MinecraftServerPlugins::embedded();
-    plugins.core.asset_path = Some(ASSETS.to_owned());
+    plugins.core.asset_path = Some(assets().display().to_string());
     plugins.network.announce_on_lan = false;
     plugins.network.forwarding = Some(ForwardingSecret::new(SECRET).unwrap());
     let mut app = App::new();

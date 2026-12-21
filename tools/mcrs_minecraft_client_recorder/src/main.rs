@@ -11,6 +11,7 @@ mod tee;
 #[cfg(test)]
 mod tests;
 
+use mcrs_minecraft_fixtures::workspace_root;
 use std::env;
 use std::fs;
 use std::io;
@@ -62,8 +63,8 @@ fn main() -> anyhow::Result<()> {
         .ok()
         .map(|name| name.parse())
         .transpose()?;
-    let root = Path::new(env!("MCRS_WORKSPACE_ROOT"));
-    let names = Names::load(root)?;
+    let root = workspace_root();
+    let names = Names::load(&root)?;
     let mut scenario: Scenario = fs::read_to_string(scenario)
         .with_context(|| format!("could not read {scenario}"))?
         .parse()?;

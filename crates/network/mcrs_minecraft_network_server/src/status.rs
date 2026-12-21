@@ -10,10 +10,7 @@ use rand::seq::SliceRandom;
 use serde::Serialize;
 use tokio::sync::watch;
 
-const SERVER_ICON: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../../assets/mcrs/server-icon.png"
-));
+const SERVER_ICON: &[u8] = include_bytes!("../../../../assets/mcrs/server-icon.png");
 
 #[must_use]
 pub fn default_favicon() -> String {

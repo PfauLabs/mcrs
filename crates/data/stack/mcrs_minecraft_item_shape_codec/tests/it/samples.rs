@@ -1,6 +1,6 @@
+use mcrs_minecraft_fixtures::workspace_root;
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
 
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -42,9 +42,7 @@ struct WireReads {
 }
 
 pub(crate) fn fixture<T: DeserializeOwned>(name: &str) -> T {
-    let path = Path::new(env!("MCRS_WORKSPACE_ROOT"))
-        .join("docs/spec/fixtures")
-        .join(name);
+    let path = workspace_root().join("docs/spec/fixtures").join(name);
     serde_json::from_str(&fs::read_to_string(path).expect("the fixture exists"))
         .expect("the fixture has its schema")
 }

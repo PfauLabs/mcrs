@@ -16,14 +16,8 @@ pub fn registries_over(leading: &[&str]) -> anyhow::Result<Registries> {
     use mcrs_minecraft_registry_receive::Received;
 
     const REPORTS: Reports<'static> = Reports {
-        datapack: include_bytes!(concat!(
-            env!("MCRS_WORKSPACE_ROOT"),
-            "/assets/mcrs/reports/datapack.json"
-        )),
-        registries: include_bytes!(concat!(
-            env!("MCRS_WORKSPACE_ROOT"),
-            "/assets/mcrs/reports/registries.json"
-        )),
+        datapack: include_bytes!("../../../../../assets/mcrs/reports/datapack.json"),
+        registries: include_bytes!("../../../../../assets/mcrs/reports/registries.json"),
     };
     static SENT: OnceLock<Received> = OnceLock::new();
     static OVER: OnceLock<Mutex<HashMap<Vec<String>, Registries>>> = OnceLock::new();

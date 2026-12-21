@@ -180,25 +180,24 @@ fn state_role(entry: &BlockEntry, state: BlockStateId, role: BlockRole) -> Spect
 mod tests {
     use mcrs_minecraft_block::definition::build_block_definitions;
     use mcrs_minecraft_block_key::block_keys::Block;
+    use mcrs_minecraft_fixtures::workspace_root;
 
     use super::*;
-
-    const CORPUS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/mcrs/block_definition");
-
     fn definitions() -> BlockDefinitions {
         let names: Vec<&str> = Block::ALL
             .iter()
             .map(|block| block.as_static_str())
             .collect();
-        let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(CORPUS)
-            .unwrap()
-            .map(|entry| entry.unwrap().path())
-            .filter(|path| {
-                path.extension()
-                    .is_some_and(|extension| extension == "json")
-            })
-            .map(|path| (path.display().to_string(), std::fs::read(&path).unwrap()))
-            .collect();
+        let mut files: Vec<(String, Vec<u8>)> =
+            std::fs::read_dir(workspace_root().join("assets/mcrs/block_definition"))
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .filter(|path| {
+                    path.extension()
+                        .is_some_and(|extension| extension == "json")
+                })
+                .map(|path| (path.display().to_string(), std::fs::read(&path).unwrap()))
+                .collect();
         files.sort();
         build_block_definitions(&names, files).unwrap().0
     }

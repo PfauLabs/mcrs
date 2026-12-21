@@ -19,3 +19,4 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_fixtures.workspace = true

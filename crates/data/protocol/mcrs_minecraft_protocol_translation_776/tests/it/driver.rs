@@ -1,3 +1,4 @@
+use mcrs_minecraft_fixtures::workspace_root;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_protocol::bytes::BytesMut;
@@ -12,7 +13,7 @@ pub type Packet = (i32, Vec<u8>);
 pub fn id(protocol: i32, registry: &str, key: &str) -> i32 {
     let path = format!(
         "{}/assets/mcrs/protocol_translation/{protocol}/registries.json",
-        env!("MCRS_WORKSPACE_ROOT")
+        workspace_root().display()
     );
     let registries: BTreeMap<String, Vec<String>> =
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();

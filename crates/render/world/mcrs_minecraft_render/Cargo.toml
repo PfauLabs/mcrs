@@ -31,6 +31,7 @@ bitflags = "2"
 wgpu = { version = "30", default-features = false }
 
 [dev-dependencies]
+mcrs_minecraft_fixtures.workspace = true
 naga = { workspace = true, features = ["wgsl-in", "glsl-out"] }
 mcrs_minecraft_render_fixtures.workspace = true
 wesl.workspace = true

@@ -1,4 +1,4 @@
-use crate::connection::configuration_registries::ASSETS;
+use crate::connection::configuration_registries::assets;
 use bevy_app::{App, AppExit, PluginGroup, Update};
 use bevy_ecs::message::MessageWriter;
 use mcrs_minecraft_core::VERSION;
@@ -28,7 +28,7 @@ impl Drop for StopOnDrop {
 #[test]
 fn a_client_without_an_app_joins_the_embedded_server_offline() {
     let mut plugins = MinecraftServerPlugins::embedded();
-    plugins.core.asset_path = Some(ASSETS.to_owned());
+    plugins.core.asset_path = Some(assets().display().to_string());
     plugins.network.announce_on_lan = false;
     let mut app = App::new();
     app.add_plugins(

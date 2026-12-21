@@ -8,6 +8,7 @@ use mcrs_minecraft_client_session::{ClientRegistriesPlugin, asset_source};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_environment::environment::DimensionAttributes;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_fixtures::workspace_root;
 use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
 use mcrs_minecraft_network::join::Configuration;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -25,7 +26,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 pub fn boot(extra: impl FnOnce(&mut App)) -> App {
-    let assets = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets").to_owned();
+    let assets = workspace_root().join("assets").display().to_string();
 
     let mut app = App::new();
     app.add_plugins(TaskPoolPlugin {

@@ -13,6 +13,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_fixtures.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_block.workspace = true
 serde.workspace = true

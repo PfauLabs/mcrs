@@ -15,6 +15,7 @@ use mcrs_minecraft_client_local_server::test_support::round_trip;
 use mcrs_minecraft_client_local_server::test_support::update_until;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_slots::Slots;
+use mcrs_minecraft_fixtures::workspace_root;
 use mcrs_minecraft_inventory_bot_click::ClickScript;
 use mcrs_minecraft_inventory_bot_click::ClickScriptPlugin;
 use mcrs_minecraft_inventory_bot_click::HeadlessClientPlugin;
@@ -26,8 +27,6 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_save::SaveLock;
 use mcrs_minecraft_server_settings::ServerSettings;
 use std::path::Path;
-
-const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets");
 const FIRST_HOTBAR_ENTRY: u16 = 36;
 const ENTRIES: std::ops::RangeInclusive<u16> = 9..=45;
 const STONE: &str = "minecraft:stone";
@@ -88,13 +87,13 @@ fn bot(vanilla: &Path) -> App {
     app.add_plugins((
         HeadlessClientPlugin {
             packs: PackRoots {
-                assets: ASSETS.to_owned(),
+                assets: workspace_root().join("assets").display().to_string(),
                 vanilla: vanilla.to_owned(),
             },
         },
         ClickScriptPlugin,
         LocalServerPlugin {
-            asset_path: ASSETS.to_owned(),
+            asset_path: workspace_root().join("assets").display().to_string(),
             data_pack: vanilla.to_owned(),
             ops_file: None,
             username: "Bot".to_owned(),

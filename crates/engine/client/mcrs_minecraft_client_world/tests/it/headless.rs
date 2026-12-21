@@ -1,3 +1,4 @@
+use mcrs_minecraft_fixtures::manifest_dir;
 use std::process::Command;
 
 #[test]
@@ -18,7 +19,7 @@ fn the_client_world_links_no_window_or_renderer() {
             "--format",
             "{p}",
         ])
-        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .current_dir(manifest_dir())
         .output()
         .unwrap();
     assert!(

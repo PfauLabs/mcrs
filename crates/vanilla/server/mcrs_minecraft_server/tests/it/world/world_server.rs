@@ -24,7 +24,7 @@ use mcrs_minecraft_vanilla_light::{ColdLightLink, LightLink};
 use mcrs_minecraft_vanilla_worldgen_noise::WorldGeneration;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
-use crate::connection::configuration_registries::ASSETS;
+use crate::connection::configuration_registries::assets;
 
 pub const OVERWORLD: &str = "minecraft:overworld";
 
@@ -49,7 +49,7 @@ impl Default for WorldServer {
 impl WorldServer {
     pub fn start(self) -> App {
         let mut plugins = MinecraftServerPlugins::embedded();
-        plugins.core.asset_path = Some(ASSETS.to_owned());
+        plugins.core.asset_path = Some(assets().display().to_string());
         plugins.core.worlds = self.worlds;
         plugins.core.muxer = Placement::Inline;
         plugins.network.announce_on_lan = false;

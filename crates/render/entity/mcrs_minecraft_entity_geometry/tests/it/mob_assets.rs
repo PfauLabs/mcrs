@@ -1,3 +1,4 @@
+use mcrs_minecraft_fixtures::workspace_root;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -215,7 +216,7 @@ fn generate() -> BTreeMap<PathBuf, String> {
 }
 
 fn assets() -> PathBuf {
-    Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets")
+    workspace_root().join("assets")
 }
 
 fn checked_in() -> Vec<PathBuf> {

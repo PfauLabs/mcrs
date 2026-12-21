@@ -22,6 +22,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
 bytemuck = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
+mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_render_fixtures.workspace = true
 naga = { workspace = true, features = ["wgsl-in", "glsl-out"] }
 wesl.workspace = true

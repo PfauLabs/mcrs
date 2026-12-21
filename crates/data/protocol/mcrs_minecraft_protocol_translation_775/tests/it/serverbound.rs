@@ -1,3 +1,4 @@
+use mcrs_minecraft_fixtures::{manifest_dir, workspace_root};
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_protocol::frame::Translated;
@@ -87,7 +88,7 @@ fn string(text: &str) -> Vec<u8> {
 fn names(protocol: i32) -> Vec<String> {
     let path = format!(
         "{}/assets/mcrs/protocol_translation/{protocol}/packets.json",
-        env!("MCRS_WORKSPACE_ROOT")
+        workspace_root().display()
     );
     let tables: BTreeMap<String, Vec<String>> =
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
@@ -102,11 +103,7 @@ fn be(bytes: &[u8]) -> usize {
 
 #[test]
 fn every_serverbound_record_of_the_capture_goes_up_and_decodes_by_the_26_2_table() {
-    let bytes = std::fs::read(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/775.serverbound.cap"
-    ))
-    .unwrap();
+    let bytes = std::fs::read(manifest_dir().join("tests/fixtures/775.serverbound.cap")).unwrap();
     let (older, newer) = (names(775), names(776));
     let mut inbound = Inbound::new();
     let mut walker = Walker::new(LAYOUTS_778.stacks, |_| {});

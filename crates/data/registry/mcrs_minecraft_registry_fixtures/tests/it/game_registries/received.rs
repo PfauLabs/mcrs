@@ -9,14 +9,8 @@ use mcrs_minecraft_registry_fixtures::{
 };
 
 const REPORTS: Reports<'static> = Reports {
-    datapack: include_bytes!(concat!(
-        env!("MCRS_WORKSPACE_ROOT"),
-        "/assets/mcrs/reports/datapack.json"
-    )),
-    registries: include_bytes!(concat!(
-        env!("MCRS_WORKSPACE_ROOT"),
-        "/assets/mcrs/reports/registries.json"
-    )),
+    datapack: include_bytes!("../../../../../../../assets/mcrs/reports/datapack.json"),
+    registries: include_bytes!("../../../../../../../assets/mcrs/reports/registries.json"),
 };
 
 type Contents = BTreeMap<String, (Vec<String>, Vec<(String, Vec<u16>)>)>;

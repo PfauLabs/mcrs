@@ -14,3 +14,6 @@ workspace = true
 mcrs_voxel.workspace = true
 bytemuck = { version = "1", features = ["derive"] }
 mcrs_minecraft_core.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_fixtures.workspace = true

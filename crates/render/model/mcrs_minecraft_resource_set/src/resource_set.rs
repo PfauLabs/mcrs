@@ -164,7 +164,7 @@ impl ResourceSet {
         if !failures.is_empty() {
             return Err(PackLoadError::Corpus(failures));
         }
-        let root = Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets");
+        let root = mcrs_minecraft_fixtures::workspace_root().join("assets");
         let mut layer = HashMap::new();
         for directory in BLOCK_ENTITY_DIRECTORIES {
             let mut pending = vec![root.join(directory)];

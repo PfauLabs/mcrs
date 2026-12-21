@@ -3,6 +3,7 @@
     reason = "test support reports a failure by panicking"
 )]
 
+use mcrs_minecraft_fixtures::workspace_root;
 use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
@@ -85,7 +86,7 @@ fn loaded_corpus() -> &'static ((Blocks, Items), ItemTable) {
 }
 
 pub fn read_json_directory(directory: &str) -> Vec<(String, Vec<u8>)> {
-    let root = Path::new(concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets")).join(directory);
+    let root = workspace_root().join("assets").join(directory);
     let mut names: Vec<OsString> = fs::read_dir(&root)
         .expect("the corpus directory is readable")
         .map(|entry| {

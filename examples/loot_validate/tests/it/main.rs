@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use mcrs_minecraft_fixtures::workspace_root;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -33,7 +34,7 @@ fn run(root: &Path) -> Output {
     Command::new(env!("CARGO_BIN_EXE_mcrs_minecraft_loot_validate"))
         .arg(root)
         .arg(vanilla_dir().expect("the vanilla data pack is installed"))
-        .arg(Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets"))
+        .arg(workspace_root().join("assets"))
         .output()
         .expect("the validator runs")
 }
