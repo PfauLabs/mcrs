@@ -17,8 +17,8 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, DataEntry, DataPacket, Walks, add_entity, entity_ref, map_entity_data, map_entity_value,
-    map_particle_with, map_sound, particle_options,
+    Ctx, DataEntry, DataPacket, OptionsLoss, Walks, add_entity, entity_ref, map_entity_data,
+    map_entity_value, map_particle, map_sound,
 };
 
 use crate::configuration::HOVERS;
@@ -282,20 +282,7 @@ pub(crate) fn particle(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    map_particle_with(stacks, e, |stacks, e, id| {
-        let kind = u16::try_from(id)
-            .ok()
-            .and_then(ParticleType::from_protocol_id)
-            .ok_or(MALFORMED)?;
-        if matches!(
-            kind,
-            ParticleType::CurrentDown | ParticleType::BubbleColumnUp
-        ) {
-            let removed = e.span(|e| particle_options(stacks, e, id, stack::down))?;
-            return e.remove(&removed);
-        }
-        particle_options(stacks, e, id, stack::down)
-    })
+    map_particle(stacks, e, stack::down, OptionsLoss::Silent)
 }
 
 pub(crate) fn open_screen(

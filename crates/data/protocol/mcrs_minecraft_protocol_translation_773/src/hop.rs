@@ -6,8 +6,8 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v774::play_serverbound as n
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::block_entity_data_counted;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, award_stats_round_trip, commands, container_click, creative_slot_packet,
-    explode, level_particles, map_particle,
+    HookRow, Hooks, Hop, OptionsLoss, award_stats_round_trip, commands, container_click,
+    creative_slot_packet, explode, level_particles, map_particle,
 };
 
 use crate::saved::{self, HOVERS};
@@ -80,7 +80,9 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::AWARD_STATS, award_stats_round_trip),
     HookRow::play(source::COMMANDS, commands),
     HookRow::play(source::LEVEL_PARTICLES, |c, f| {
-        level_particles(c, f, |stacks, e| map_particle(stacks, e, stack::down))
+        level_particles(c, f, |stacks, e| {
+            map_particle(stacks, e, stack::down, OptionsLoss::Counted)
+        })
     }),
     HookRow::play(source::INITIALIZE_BORDER, clientbound::initialize_border),
     HookRow::play(source::SET_BORDER_LERP_SIZE, clientbound::border_lerp_size),

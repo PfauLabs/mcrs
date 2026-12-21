@@ -4,8 +4,8 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as t
 use mcrs_minecraft_protocol_field::entity_data_index::AGE_LOCKED;
 use mcrs_minecraft_protocol_translation_core::{Frame, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, DataEntry, DataPacket, Handled, Walks, entity_ref, map_entity_data, map_entity_value,
-    map_particle,
+    Ctx, DataEntry, DataPacket, Handled, OptionsLoss, Walks, entity_ref, map_entity_data,
+    map_entity_value, map_particle,
 };
 
 use crate::body::HOVERS;
@@ -148,7 +148,9 @@ pub(crate) fn entity_data(
             &HOVERS,
             Walks {
                 stack: stack::down,
-                particle: |stacks, e| map_particle(stacks, e, stack::template_down),
+                particle: |stacks, e| {
+                    map_particle(stacks, e, stack::template_down, OptionsLoss::Counted)
+                },
             },
         )?;
         stacks.count(lost);

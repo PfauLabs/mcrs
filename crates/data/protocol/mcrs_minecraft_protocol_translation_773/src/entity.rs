@@ -10,8 +10,8 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, Remaps, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, DataEnd, DataEntry, DataPacket, EntityRef, Handled, Walks, add_entity, entity_ref,
-    entity_type, map_entity_data, map_entity_value, map_particle,
+    Ctx, DataEnd, DataEntry, DataPacket, EntityRef, Handled, OptionsLoss, Walks, add_entity,
+    entity_ref, entity_type, map_entity_data, map_entity_value, map_particle,
 };
 
 use crate::saved::HOVERS;
@@ -250,7 +250,7 @@ fn mapped_value(
         &HOVERS,
         Walks {
             stack: stack::down,
-            particle: |stacks, e| map_particle(stacks, e, stack::down),
+            particle: |stacks, e| map_particle(stacks, e, stack::down, OptionsLoss::Counted),
         },
     )
 }

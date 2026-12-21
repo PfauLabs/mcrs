@@ -7,9 +7,9 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v771::play_serverbound as o
 use mcrs_minecraft_protocol_serverbound::packet_ids::v772::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
-    Handled, HookRow, Hooks, Hop, award_stats_merged, block_entity_data, container_click,
-    creative_slot_packet, decode_tags, explode, level_particles, map_particle, no_before, no_claim,
-    no_known_packs, registry_data, tags,
+    Handled, HookRow, Hooks, Hop, OptionsLoss, award_stats_merged, block_entity_data,
+    container_click, creative_slot_packet, decode_tags, explode, level_particles, map_particle,
+    no_before, no_claim, no_known_packs, registry_data, tags,
 };
 
 use crate::body;
@@ -66,7 +66,9 @@ const DOWN: &[HookRow<()>] = &[
     HookRow::play(source::AWARD_STATS, award_stats_merged),
     HookRow::play(source::SET_ENTITY_DATA, entity::entity_data),
     HookRow::play(source::LEVEL_PARTICLES, |c, f| {
-        level_particles(c, f, |stacks, e| map_particle(stacks, e, stack::down))
+        level_particles(c, f, |stacks, e| {
+            map_particle(stacks, e, stack::down, OptionsLoss::Counted)
+        })
     }),
 ];
 

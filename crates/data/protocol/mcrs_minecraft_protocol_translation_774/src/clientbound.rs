@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as t
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::map_explosion;
 use mcrs_minecraft_protocol_translation_rules::map_particle;
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks, add_entity};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, OptionsLoss, Stacks, add_entity};
 
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
@@ -181,6 +181,6 @@ pub(crate) fn explosion(
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     map_explosion(stacks, e, |stacks, e| {
-        map_particle(stacks, e, stack::template_down)
+        map_particle(stacks, e, stack::template_down, OptionsLoss::Counted)
     })
 }

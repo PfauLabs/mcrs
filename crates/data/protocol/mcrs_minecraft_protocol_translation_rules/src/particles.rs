@@ -1,25 +1,71 @@
 use crate::stack::Stacks;
 use mcrs_minecraft_particle::{OptionsForm, skip_options};
+use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::head;
+use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, MALFORMED, Part, SoundHolder, TranslateError, sound_holder,
 };
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OptionsLoss {
+    Counted,
+    Silent,
+}
+
+fn key_of(layouts: &Layouts, id: u32) -> Option<ParticleType> {
+    match layouts.particle_types {
+        Some(order) => order.key(id),
+        None => u16::try_from(id)
+            .ok()
+            .and_then(ParticleType::from_protocol_id),
+    }
+}
+
+fn id_of(layouts: &Layouts, key: ParticleType) -> Option<u32> {
+    match layouts.particle_types {
+        Some(order) => order.id(key),
+        None => u32::try_from(key.id().index()).ok(),
+    }
+}
+
+fn options_lost(from: &Layouts, to: &Layouts, id: u32) -> Result<bool, TranslateError> {
+    let table = to.particles.ok_or(TranslateError::Internal)?;
+    let target = key_of(from, id).and_then(|key| id_of(to, key));
+    Ok(target.is_none_or(|target| table.form(target).is_none()))
+}
 
 pub fn particle_options(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
     id: u32,
     stack: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
+    loss: OptionsLoss,
 ) -> Result<(), TranslateError> {
-    let table = stacks
-        .remaps()
-        .from
-        .particles
-        .ok_or(TranslateError::Internal)?;
+    let remaps = stacks.remaps();
+    let (from, to) = (remaps.from, remaps.to);
+    let table = from.particles.ok_or(TranslateError::Internal)?;
     let Some(form) = table.form(id) else {
         return Ok(());
     };
+    if !options_lost(from, to, id)? {
+        return read_options(stacks, e, form, stack);
+    }
+    let options = e.span(|e| read_options(stacks, e, form, stack))?;
+    e.remove(&options)?;
+    if loss == OptionsLoss::Counted {
+        stacks.count(1);
+    }
+    Ok(())
+}
+
+fn read_options(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+    form: OptionsForm,
+    stack: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
+) -> Result<(), TranslateError> {
     match form {
         OptionsForm::BlockState => e.map_var_int(&stacks.remaps().block_state).map(drop),
         OptionsForm::Stack => stack(stacks, e),
@@ -36,9 +82,10 @@ pub fn map_particle(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
     stack: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
+    loss: OptionsLoss,
 ) -> Result<(), TranslateError> {
     map_particle_with(stacks, e, |stacks, e, id| {
-        particle_options(stacks, e, id, stack)
+        particle_options(stacks, e, id, stack, loss)
     })
 }
 

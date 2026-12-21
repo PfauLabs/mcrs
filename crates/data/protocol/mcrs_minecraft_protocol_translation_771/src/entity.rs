@@ -1,7 +1,7 @@
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Frame, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::{Ctx, DataEntry, DataPacket, Handled};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, DataEntry, DataPacket, Handled, OptionsLoss};
 use mcrs_minecraft_protocol_translation_rules::{
     Walks, map_entity_data, map_entity_value, map_particle,
 };
@@ -28,7 +28,7 @@ pub(crate) fn entity_data(
             &HOVERS,
             Walks {
                 stack: stack::down,
-                particle: |stacks, e| map_particle(stacks, e, stack::down),
+                particle: |stacks, e| map_particle(stacks, e, stack::down, OptionsLoss::Counted),
             },
         )?;
         stacks.count(lost);

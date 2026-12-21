@@ -16,7 +16,7 @@ use crate::body::POPLAR_LEAVES;
 use crate::stack;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
-use mcrs_minecraft_protocol_translation_rules::particle_options;
+use mcrs_minecraft_protocol_translation_rules::{OptionsLoss, map_particle};
 
 const BURST_LIMIT: usize = 64;
 const MODE_RANDOM_SPEED: i32 = 2;
@@ -156,23 +156,23 @@ pub(crate) fn particle(
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     let down = stacks.remaps();
-    let read = e.read::<VarInt>()?;
-    let id = u32::try_from(read.value().0).map_err(|_| MALFORMED)?;
     let (Some(older), Some(newer)) = (down.to.particle_types, down.from.particle_types) else {
         return Err(TranslateError::Internal);
     };
+    let mut peek = e.rest();
+    let id = u32::try_from(VarInt::decode(&mut peek)?.0).map_err(|_| MALFORMED)?;
     let key = newer.key(id);
     let Some(leaves) = POPLAR_LEAVES
         .iter()
         .find(|leaves| key == Some(leaves.particle))
     else {
-        e.replace(&read, &VarInt(down.particle_type.wire(id)?))?;
-        return particle_options(stacks, e, id, stack::down);
+        return map_particle(stacks, e, stack::down, OptionsLoss::Counted);
     };
     let tinted = older
         .id(ParticleType::TintedLeaves)
         .and_then(|id| i32::try_from(id).ok())
         .ok_or(TranslateError::Internal)?;
+    let read = e.read::<VarInt>()?;
     e.replace(&read, &VarInt(tinted))?;
     e.insert(&read, &RawBytes(&leaves.color.to_be_bytes()))
 }
