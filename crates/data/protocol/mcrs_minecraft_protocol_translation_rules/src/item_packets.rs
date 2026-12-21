@@ -74,6 +74,16 @@ pub fn item_packet(
     })
 }
 
+pub(crate) fn clears_creative_slot(body: &[u8]) -> Result<bool, TranslateError> {
+    let mut stack = body.get(SLOT_LEN..).ok_or(MALFORMED)?;
+    match VarInt::decode(&mut stack).map_err(|_| MALFORMED)?.0 {
+        0 if stack.is_empty() => Ok(true),
+        0 => Err(MALFORMED),
+        count if count < 0 => Err(MALFORMED),
+        _ => Ok(false),
+    }
+}
+
 pub fn creative_slot(
     rules: &StackRules,
     stacks: &mut Stacks<'_>,

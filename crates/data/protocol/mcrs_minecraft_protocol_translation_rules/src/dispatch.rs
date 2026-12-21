@@ -17,7 +17,9 @@ use crate::chunk::{
     LevelEvents, block_entity_counted, block_entity_nbt, block_entity_types, map_section_updates,
 };
 use crate::command_tree::{NodeChecks, command_nodes, parser, suggestion_name};
-use crate::item_packets::{HiddenWindows, WindowEnd, creative_slot, item_packet, item_route};
+use crate::item_packets::{
+    HiddenWindows, WindowEnd, clears_creative_slot, creative_slot, item_packet, item_route,
+};
 use crate::stack::{StackRules, Stacks};
 use crate::text::Hovers;
 use crate::walk::walk;
@@ -205,6 +207,9 @@ pub fn creative_slot_packet<S>(
     rules: &StackRules,
     target: i32,
 ) -> Result<Handled, TranslateError> {
+    if clears_creative_slot(frame.body)? {
+        return Ok(Handled::Pass);
+    }
     let session = &mut *c.session;
     let mut stacks = Stacks::new(&c.hop.up, &[], &mut session.counters.pruned)
         .with_registry_keys(&session.reader_facts.get().registry_keys);
