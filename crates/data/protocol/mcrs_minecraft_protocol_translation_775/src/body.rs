@@ -2,14 +2,15 @@ use alloc::format;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol::PROTOCOL_26_1;
-use mcrs_minecraft_protocol_translation_core::source_only_sound;
+use mcrs_minecraft_protocol_translation_core::Schema;
 use mcrs_minecraft_text::field_name::COMPONENTS;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
-    HoverItem, Hovers, ObjectContent, apply_block_rules, child_mut, direct_sound, retain_counted,
+    HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
+    apply_block_rules, child_mut, retain_counted,
 };
 use mcrs_minecraft_protocol_translation_rules::{source_only, substitute_key};
 
@@ -25,6 +26,16 @@ use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_775;
 use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::{
     ENTITY_SUB_PREDICATE_TYPE_776, EntitySubPredicateType,
 };
+
+static WALK: KeyWalk<()> = KeyWalk::flat(
+    |(), key| substitute_key(&KEY_SUBSTITUTES, key),
+    SoundRule::of(
+        Schema::of(PROTOCOL_26_1),
+        0,
+        ListSounds::AnyDirectsAll,
+        SoundIdKey::Skip,
+    ),
+);
 
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &KEY_SUBSTITUTES,
@@ -45,7 +56,6 @@ const DIFFICULTY: &str = "minecraft:difficulty";
 const ALL_OF: &str = "minecraft:all_of";
 const DEFINITIONS: &str = "definitions";
 
-const SOUND_ID: &str = "sound_id";
 const PREDICATES: &str = "predicates";
 const REMOVED: char = '!';
 const ATTRIBUTE_MODIFIERS: &str = "minecraft:attribute_modifiers";
@@ -116,49 +126,13 @@ pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
             }
             _ => {}
         }
-        let nested = match child {
-            NbtTag::String(_) if name == SOUND_ID => 0,
-            NbtTag::String(key) if source_only_sound(PROTOCOL_26_1, key) => {
-                *child = direct_sound(core::mem::take(key));
-                0
-            }
-            NbtTag::String(key) => {
-                substitute_key(&KEY_SUBSTITUTES, key);
-                0
-            }
-            _ => keys(child),
-        };
-        dropped = dropped.saturating_add(nested);
+        dropped = dropped.saturating_add(WALK.child(name, child, &mut compound_keys));
     }
     dropped
 }
 
 pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
-    match tag {
-        NbtTag::Compound(compound) => compound_keys(compound),
-        NbtTag::List(list) => {
-            let direct = list
-                .iter()
-                .any(|child| matches!(child, NbtTag::String(key) if source_only_sound(PROTOCOL_26_1, key)));
-            let mut dropped = 0u64;
-            for child in list {
-                match child {
-                    NbtTag::String(key) if direct => {
-                        substitute_key(&KEY_SUBSTITUTES, key);
-                        *child = direct_sound(core::mem::take(key));
-                    }
-                    NbtTag::String(key) => substitute_key(&KEY_SUBSTITUTES, key),
-                    _ => dropped = dropped.saturating_add(keys(child)),
-                }
-            }
-            dropped
-        }
-        NbtTag::String(key) => {
-            substitute_key(&KEY_SUBSTITUTES, key);
-            0
-        }
-        _ => 0,
-    }
+    WALK.tag(tag, (), &mut compound_keys)
 }
 
 fn hover_item(_: &Hovers, item: &mut NbtCompound) -> HoverItem {

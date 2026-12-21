@@ -1,15 +1,15 @@
 use alloc::format;
 use alloc::string::{String, ToString};
 use mcrs_minecraft_protocol::PROTOCOL_26_2;
-use mcrs_minecraft_protocol_translation_core::source_only_sound;
+use mcrs_minecraft_protocol_translation_core::Schema;
 use mcrs_minecraft_text::field_name::COMPONENTS;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
-    HoverItem, Hovers, KeySubstitute, ObjectContent, apply_block_rules, child_mut, direct_sound,
-    retain_counted,
+    HoverItem, Hovers, KeySubstitute, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
+    apply_block_rules, child_mut, retain_counted,
 };
 use mcrs_minecraft_protocol_translation_rules::{same_key, source_only};
 
@@ -246,56 +246,39 @@ pub(crate) fn block_state(mut source: NbtCompound) -> NbtCompound {
     state
 }
 
+static WALK: KeyWalk<Preferred> = KeyWalk {
+    keys: substitute,
+    hint: preferred,
+    list_hint: |hint| hint,
+    sound: SoundRule::of(
+        Schema::of(PROTOCOL_26_2),
+        0,
+        ListSounds::AnyDirectsAll,
+        SoundIdKey::Substitute,
+    ),
+};
+
 pub(crate) fn keys(tag: &mut NbtTag, hint: Preferred) -> u64 {
+    WALK.tag(tag, hint, &mut compound_keys)
+}
+
+fn compound_keys(compound: &mut NbtCompound) -> u64 {
+    poplar_leaves(compound);
+    apply_block_rules(compound, &BLOCK_RULES);
+    let item = compound
+        .get(COMPONENTS)
+        .and(compound.get_string(ID))
+        .map(ToString::to_string)
+        .unwrap_or_default();
     let mut dropped = 0u64;
-    match tag {
-        NbtTag::Compound(compound) => {
-            poplar_leaves(compound);
-            apply_block_rules(compound, &BLOCK_RULES);
-            let item = compound
-                .get(COMPONENTS)
-                .and(compound.get_string(ID))
-                .map(ToString::to_string)
-                .unwrap_or_default();
-            for (name, child) in &mut compound.child_tags {
-                let lost = match child {
-                    NbtTag::String(key)
-                        if name != "sound_id" && source_only_sound(PROTOCOL_26_2, key) =>
-                    {
-                        *child = direct_sound(core::mem::take(key));
-                        0
-                    }
-                    NbtTag::String(key) => {
-                        substitute(preferred(name), key);
-                        0
-                    }
-                    NbtTag::Compound(components) if name == COMPONENTS => {
-                        hover_components(&item, components)
-                    }
-                    _ => keys(child, preferred(name)),
-                };
-                dropped = dropped.saturating_add(lost);
+    for (name, child) in &mut compound.child_tags {
+        let lost = match child {
+            NbtTag::Compound(components) if name == COMPONENTS => {
+                hover_components(&item, components)
             }
-        }
-        NbtTag::List(list) => {
-            let direct = list.iter().any(|child| match child {
-                NbtTag::String(key) => source_only_sound(PROTOCOL_26_2, key),
-                _ => false,
-            });
-            for child in list {
-                match child {
-                    NbtTag::String(key) => {
-                        substitute(hint, key);
-                        if direct {
-                            *child = direct_sound(core::mem::take(key));
-                        }
-                    }
-                    _ => dropped = dropped.saturating_add(keys(child, hint)),
-                }
-            }
-        }
-        NbtTag::String(key) => substitute(hint, key),
-        _ => {}
+            _ => WALK.child(name, child, &mut compound_keys),
+        };
+        dropped = dropped.saturating_add(lost);
     }
     dropped
 }

@@ -16,8 +16,9 @@ use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES};
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_772, DATA_COMPONENT_TYPE_773, DataComponentType,
 };
-use mcrs_minecraft_protocol_translation_core::{Direction, names_772, names_773};
+use mcrs_minecraft_protocol_translation_core::{Direction, Schema, names_772, names_773};
 
+const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_7);
 const BLOCK: &str = "minecraft:block";
 const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];
 const UUID_INTS: usize = 4;
@@ -177,7 +178,7 @@ impl<'h> Saved<'h> {
 impl SavedSink for Saved<'_> {
     fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
         if self.hop == Direction::Down {
-            let change = substitute_entry(table, name, &KEY_SUBSTITUTES, PROTOCOL_1_21_7);
+            let change = substitute_entry(table, name, &KEY_SUBSTITUTES, OLDER);
             self.changed |= change != EntryChange::Kept;
             return Ok(());
         }

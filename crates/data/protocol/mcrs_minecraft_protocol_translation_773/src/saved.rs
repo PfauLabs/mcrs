@@ -6,22 +6,21 @@ use mcrs_minecraft_item_shape::{
 use mcrs_minecraft_item_shape_codec::{Rejected, SavedSink, walk_saved};
 use mcrs_minecraft_protocol::PROTOCOL_1_21_9;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol_translation_core::source_only_sound;
+use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::{
     EntryChange, HoverItem, Hovers, ObjectContent, any_uuid, apply_block_rules, substitute_entry,
 };
-use mcrs_minecraft_protocol_translation_rules::{Nested, same_key};
 
 use crate::body::{
-    self, ATLASES, components_down, item_components, predicates_down, string, substitute_atlas,
+    self, ATLASES, WALK, components_down, item_components, predicates_down, substitute_atlas,
 };
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_773, DATA_COMPONENT_TYPE_774, DataComponentType,
 };
-use mcrs_minecraft_protocol_translation_core::{Direction, names_773, names_774};
+use mcrs_minecraft_protocol_translation_core::{Direction, Schema, names_773, names_774};
 
-const SOUND_ID: &str = "sound_id";
+const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_9);
 const ATLAS: &str = "atlas";
 const PREDICATES: &str = "predicates";
 const LOCK: &str = "minecraft:lock";
@@ -103,7 +102,7 @@ struct Saved<'h> {
 
 impl SavedSink for Saved<'_> {
     fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
-        match substitute_entry(table, name, &KEY_SUBSTITUTES, PROTOCOL_1_21_9) {
+        match substitute_entry(table, name, &KEY_SUBSTITUTES, OLDER) {
             EntryChange::Kept => {}
             EntryChange::Substituted => self.changed = true,
             EntryChange::Direct => {
@@ -186,19 +185,14 @@ pub(crate) fn compound_keys(hovers: &Hovers, compound: &mut NbtCompound) -> u64 
         {
             degraded = degraded.saturating_add(predicates_down(predicates));
         }
-        let nested = match child {
-            NbtTag::String(_) if name == SOUND_ID => Nested::from(0),
-            NbtTag::String(atlas) if name == ATLAS => {
-                substitute_atlas(atlas);
-                Nested::from(0)
-            }
-            NbtTag::String(key) => string(key, source_only_sound(PROTOCOL_1_21_9, key)),
-            _ => Nested::from(keys(hovers, child)),
-        };
-        if let Some(direct) = nested.direct {
-            *child = direct;
+        if let NbtTag::String(atlas) = child
+            && name == ATLAS
+        {
+            substitute_atlas(atlas);
+            return true;
         }
-        degraded = degraded.saturating_add(nested.degraded);
+        degraded = degraded
+            .saturating_add(WALK.child(name, child, &mut |inner| compound_keys(hovers, inner)));
         true
     });
     degraded
@@ -213,31 +207,7 @@ fn lock_down(hovers: &Hovers, lock: &mut NbtTag) -> Option<u64> {
 }
 
 pub(crate) fn keys(hovers: &Hovers, tag: &mut NbtTag) -> u64 {
-    match tag {
-        NbtTag::Compound(compound) => compound_keys(hovers, compound),
-        NbtTag::List(list) => list.iter_mut().fold(0u64, |degraded, child| {
-            let nested = match child {
-                NbtTag::String(key) => {
-                    let sound = source_only_sound(PROTOCOL_1_21_9, key);
-                    string(key, sound)
-                }
-                _ => Nested::from(keys(hovers, child)),
-            };
-            if let Some(direct) = nested.direct {
-                *child = direct;
-            }
-            degraded.saturating_add(nested.degraded)
-        }),
-        NbtTag::String(key) => {
-            let sound = source_only_sound(PROTOCOL_1_21_9, key);
-            let nested = string(key, sound);
-            if let Some(direct) = nested.direct {
-                *tag = direct;
-            }
-            nested.degraded
-        }
-        _ => 0,
-    }
+    WALK.tag(tag, (), &mut |compound| compound_keys(hovers, compound))
 }
 
 fn hover_item(hovers: &Hovers, item: &mut NbtCompound) -> HoverItem {

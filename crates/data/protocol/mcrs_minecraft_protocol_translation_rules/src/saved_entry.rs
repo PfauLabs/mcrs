@@ -3,7 +3,7 @@ use alloc::string::{String, ToString};
 
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol_translation_core::source_only_sound;
+use mcrs_minecraft_protocol_translation_core::{Schema, source_only_sound};
 
 use crate::text::{KeySubstitute, direct_sound};
 
@@ -21,13 +21,14 @@ pub fn substitute_entry(
     table: NameTable,
     name: &mut NbtTag,
     keys: &[KeySubstitute],
-    target: i32,
+    older: Option<Schema>,
 ) -> EntryChange {
     let NbtTag::String(key) = name else {
         return EntryChange::Kept;
     };
     let full = full_key(key);
-    if table == NameTable::SoundEvent && source_only_sound(target, &full) {
+    if table == NameTable::SoundEvent && older.is_some_and(|older| source_only_sound(older, &full))
+    {
         *name = direct_sound(full);
         return EntryChange::Direct;
     }

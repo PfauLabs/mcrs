@@ -18,11 +18,15 @@ pub struct Schema(&'static SchemaRow);
 
 impl Schema {
     #[must_use]
-    pub fn of(protocol: i32) -> Option<Self> {
-        SCHEMA_ROWS
-            .iter()
-            .find(|row| row.protocol == protocol)
-            .map(Self)
+    pub const fn of(protocol: i32) -> Option<Self> {
+        let mut rows: &'static [SchemaRow] = &SCHEMA_ROWS;
+        while let [row, rest @ ..] = rows {
+            if row.protocol == protocol {
+                return Some(Self(row));
+            }
+            rows = rest;
+        }
+        None
     }
 
     #[must_use]

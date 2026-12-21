@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{WireNbt, WireString, split_wire_strings, without_nbt_budget};
 use mcrs_minecraft_protocol::wire::VarInt;
-use mcrs_minecraft_protocol_translation_core::{Editor, Part};
+use mcrs_minecraft_protocol_translation_core::{Editor, Part, Schema, source_only_sound};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_text::field_name::{
     ACTION, ATLAS, CLICK_EVENT, COMPONENTS, EXTRA, HAT, HOVER_EVENT, ID, KEYBIND, NAME, NBT,
@@ -487,27 +487,153 @@ pub fn literal_object(text: &mut NbtCompound) -> bool {
     true
 }
 
-pub struct Nested {
-    pub degraded: u64,
-    pub direct: Option<NbtTag>,
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ListSounds {
+    PerString,
+    AnyDirectsAll,
+    Skip,
 }
 
-impl From<u64> for Nested {
-    fn from(degraded: u64) -> Self {
-        Self {
-            degraded,
-            direct: None,
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum SoundIdKey {
+    Skip,
+    Substitute,
+}
+
+#[derive(Clone, Copy)]
+pub struct SoundRule {
+    pub older: Schema,
+    pub degraded: u64,
+    pub lists: ListSounds,
+    pub sound_id: SoundIdKey,
+}
+
+impl SoundRule {
+    #[must_use]
+    pub const fn of(
+        older: Option<Schema>,
+        degraded: u64,
+        lists: ListSounds,
+        sound_id: SoundIdKey,
+    ) -> Option<Self> {
+        match older {
+            Some(older) => Some(Self {
+                older,
+                degraded,
+                lists,
+                sound_id,
+            }),
+            None => None,
         }
     }
 }
 
-impl Nested {
+pub struct KeyWalk<H: Copy> {
+    pub keys: fn(H, &mut String),
+    pub hint: fn(&str) -> H,
+    pub list_hint: fn(H) -> H,
+    pub sound: Option<SoundRule>,
+}
+
+impl KeyWalk<()> {
     #[must_use]
-    pub fn sound(key: &mut String, degraded: u64) -> Self {
+    pub const fn flat(keys: fn((), &mut String), sound: Option<SoundRule>) -> Self {
         Self {
-            degraded,
-            direct: Some(direct_sound(core::mem::take(key))),
+            keys,
+            hint: |_| (),
+            list_hint: |hint| hint,
+            sound,
         }
+    }
+}
+
+impl<H: Copy> KeyWalk<H> {
+    fn source_only(&self, key: &str) -> bool {
+        self.sound
+            .is_some_and(|rule| source_only_sound(rule.older, key))
+    }
+
+    pub fn tag(
+        &self,
+        tag: &mut NbtTag,
+        hint: H,
+        compound: &mut impl FnMut(&mut NbtCompound) -> u64,
+    ) -> u64 {
+        match tag {
+            NbtTag::Compound(inner) => compound(inner),
+            NbtTag::List(list) => self.list(list, hint, compound),
+            NbtTag::String(key) => {
+                let degraded = match self.sound {
+                    Some(rule)
+                        if rule.lists == ListSounds::PerString
+                            && source_only_sound(rule.older, key) =>
+                    {
+                        *tag = direct_sound(core::mem::take(key));
+                        return rule.degraded;
+                    }
+                    _ => 0,
+                };
+                (self.keys)(hint, key);
+                degraded
+            }
+            _ => 0,
+        }
+    }
+
+    pub fn child(
+        &self,
+        name: &str,
+        child: &mut NbtTag,
+        compound: &mut impl FnMut(&mut NbtCompound) -> u64,
+    ) -> u64 {
+        let hint = (self.hint)(name);
+        let NbtTag::String(key) = child else {
+            return self.tag(child, hint, compound);
+        };
+        let Some(rule) = self.sound else {
+            (self.keys)(hint, key);
+            return 0;
+        };
+        if name == SOUND_ID {
+            if rule.sound_id == SoundIdKey::Substitute {
+                (self.keys)(hint, key);
+            }
+            return 0;
+        }
+        if source_only_sound(rule.older, key) {
+            *child = direct_sound(core::mem::take(key));
+            return rule.degraded;
+        }
+        (self.keys)(hint, key);
+        0
+    }
+
+    fn list(
+        &self,
+        list: &mut [NbtTag],
+        hint: H,
+        compound: &mut impl FnMut(&mut NbtCompound) -> u64,
+    ) -> u64 {
+        let hint = (self.list_hint)(hint);
+        let direct = self.sound.is_some_and(|rule| {
+            rule.lists == ListSounds::AnyDirectsAll
+                && list
+                    .iter()
+                    .any(|child| matches!(child, NbtTag::String(key) if self.source_only(key)))
+        });
+        let mut degraded = 0u64;
+        for child in list {
+            let lost = match child {
+                NbtTag::String(key) if direct => {
+                    (self.keys)(hint, key);
+                    *child = direct_sound(core::mem::take(key));
+                    0
+                }
+                _ => self.tag(child, hint, compound),
+            };
+            degraded = degraded.saturating_add(lost);
+        }
+        degraded
     }
 }
 

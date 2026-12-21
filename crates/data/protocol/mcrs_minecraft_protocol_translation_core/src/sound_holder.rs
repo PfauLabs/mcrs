@@ -30,8 +30,8 @@ impl Encode for SoundHolder {
 }
 
 #[must_use]
-pub fn source_only_sound(target: i32, key: &str) -> bool {
-    let Some(from) = Schema::of(target).and_then(|schema| schema.index().checked_add(1)) else {
+pub fn source_only_sound(older: Schema, key: &str) -> bool {
+    let Some(from) = older.index().checked_add(1) else {
         return false;
     };
     SOURCE_ONLY_SOUNDS

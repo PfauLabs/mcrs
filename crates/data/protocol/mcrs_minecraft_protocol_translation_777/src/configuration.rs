@@ -4,7 +4,7 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::PROTOCOL_26_3;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
-use mcrs_minecraft_protocol_translation_core::source_only_sound;
+use mcrs_minecraft_protocol_translation_core::Schema;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_protocol::configuration::TagGroup;
@@ -26,8 +26,8 @@ use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::decode_registry_data;
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, HoverItem, Hovers, KeySubstitute, ObjectContent, Outcome, RegistryEntry,
-    apply_block_rules, child_mut, direct_sound,
+    Ctx, HoverItem, Hovers, KeySubstitute, KeyWalk, ListSounds, ObjectContent, Outcome,
+    RegistryEntry, SoundIdKey, SoundRule, apply_block_rules, child_mut,
 };
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
 
@@ -44,8 +44,6 @@ const TYPE: &str = "type";
 const PARTICLE_TYPE: &str = "minecraft:particle_type";
 
 const EMPTY_SOUND: &str = "minecraft:intentionally_empty";
-
-const SOUND_ID: &str = "sound_id";
 
 const ENTITY_TYPE: &str = "minecraft:entity_type";
 
@@ -252,61 +250,50 @@ struct Removed {
     components: u64,
 }
 
+static WALK: KeyWalk<KeyField> = KeyWalk {
+    keys: substitute,
+    hint: |name| {
+        if name == TYPE {
+            KeyField::Particle
+        } else {
+            KeyField::Other
+        }
+    },
+    list_hint: |_| KeyField::Other,
+    sound: SoundRule::of(
+        Schema::of(PROTOCOL_26_3),
+        0,
+        ListSounds::AnyDirectsAll,
+        SoundIdKey::Skip,
+    ),
+};
+
 fn rewrite(tag: &mut NbtTag, removed: &mut Removed) {
-    match tag {
-        NbtTag::Compound(compound) => {
-            compound.child_tags.retain(|(key, _)| {
-                let counter = if source_only_attribute(key) {
-                    &mut removed.attributes
-                } else if source_only_component(key) {
-                    &mut removed.components
-                } else {
-                    return true;
-                };
-                *counter = counter.saturating_add(1);
-                false
-            });
-            fluid_predicate(compound);
-            apply_block_rules(compound, &crate::data::BLOCK_RULES);
-            for (name, child) in &mut compound.child_tags {
-                match child {
-                    NbtTag::String(key)
-                        if name != SOUND_ID && source_only_sound(PROTOCOL_26_3, key) =>
-                    {
-                        *child = direct_sound(core::mem::take(key));
-                    }
-                    NbtTag::String(key) if name != SOUND_ID => substitute(
-                        if name == TYPE {
-                            KeyField::Particle
-                        } else {
-                            KeyField::Other
-                        },
-                        key,
-                    ),
-                    NbtTag::String(_) => {}
-                    _ => rewrite(child, removed),
-                }
-            }
-        }
-        NbtTag::List(list) => {
-            let direct = list.iter().any(|child| match child {
-                NbtTag::String(key) => source_only_sound(PROTOCOL_26_3, key),
-                _ => false,
-            });
-            for child in list {
-                match child {
-                    NbtTag::String(key) => {
-                        substitute(KeyField::Other, key);
-                        if direct {
-                            *child = direct_sound(core::mem::take(key));
-                        }
-                    }
-                    _ => rewrite(child, removed),
-                }
-            }
-        }
-        NbtTag::String(key) => substitute(KeyField::Other, key),
-        _ => {}
+    WALK.tag(tag, KeyField::Other, &mut |compound| {
+        rewrite_compound(compound, removed);
+        0
+    });
+}
+
+fn rewrite_compound(compound: &mut NbtCompound, removed: &mut Removed) {
+    compound.child_tags.retain(|(key, _)| {
+        let counter = if source_only_attribute(key) {
+            &mut removed.attributes
+        } else if source_only_component(key) {
+            &mut removed.components
+        } else {
+            return true;
+        };
+        *counter = counter.saturating_add(1);
+        false
+    });
+    fluid_predicate(compound);
+    apply_block_rules(compound, &crate::data::BLOCK_RULES);
+    for (name, child) in &mut compound.child_tags {
+        WALK.child(name, child, &mut |inner| {
+            rewrite_compound(inner, removed);
+            0
+        });
     }
 }
 

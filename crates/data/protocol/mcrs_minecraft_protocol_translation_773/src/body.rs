@@ -4,8 +4,12 @@ use mcrs_minecraft_text::field_name::COMPONENTS;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_773;
+use mcrs_minecraft_protocol::PROTOCOL_1_21_9;
+use mcrs_minecraft_protocol_translation_core::Schema;
 use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, child_mut, retain_counted};
-use mcrs_minecraft_protocol_translation_rules::{Nested, same_key, source_only, substitute_key};
+use mcrs_minecraft_protocol_translation_rules::{
+    KeyWalk, ListSounds, SoundIdKey, SoundRule, same_key, source_only, substitute_key,
+};
 
 use crate::data::KEY_SUBSTITUTES;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DATA_COMPONENT_PREDICATE_TYPE_773;
@@ -18,6 +22,16 @@ pub(crate) static ATLASES: [AtlasSubstitute; 1] = [AtlasSubstitute {
     substitute: "minecraft:blocks",
 }];
 
+pub(crate) static WALK: KeyWalk<()> = KeyWalk::flat(
+    |(), key| substitute_key(&KEY_SUBSTITUTES, key),
+    SoundRule::of(
+        Schema::of(PROTOCOL_1_21_9),
+        1,
+        ListSounds::PerString,
+        SoundIdKey::Skip,
+    ),
+);
+
 const CONSUMABLE: &str = "minecraft:consumable";
 const ANIMATION: &str = "animation";
 const SPEAR_ANIMATIONS: [&str; 2] = ["trident", "spear"];
@@ -25,14 +39,6 @@ const SPEAR: &str = "spear";
 const TRIDENT: &str = "trident";
 const REMOVED: char = '!';
 const ID: &str = "id";
-
-pub(crate) fn string(key: &mut String, sound: bool) -> Nested {
-    if sound {
-        return Nested::sound(key, 1);
-    }
-    substitute_key(&KEY_SUBSTITUTES, key);
-    Nested::from(0)
-}
 
 pub(crate) fn item_components(compound: &mut NbtCompound) -> u64 {
     let Some(NbtTag::Compound(components)) = child_mut(compound, COMPONENTS) else {
