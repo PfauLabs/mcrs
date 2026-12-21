@@ -10406,12 +10406,15 @@ dependencies = [
 name = "mcrs_minecraft_protocol_layout"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_block_key",
+ "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_particle",
+ "mcrs_minecraft_particle_key",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
@@ -10419,6 +10422,7 @@ dependencies = [
  "mcrs_minecraft_protocol_translation_776",
  "mcrs_minecraft_protocol_translation_core",
  "mcrs_minecraft_protocol_translation_rules",
+ "mcrs_minecraft_recipe_key",
  "mcrs_minecraft_static_registry",
  "serde_json",
 ]

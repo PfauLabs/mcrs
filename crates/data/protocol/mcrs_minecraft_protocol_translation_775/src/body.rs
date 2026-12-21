@@ -16,9 +16,6 @@ use mcrs_minecraft_protocol_translation_rules::{source_only, substitute_key};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 use mcrs_minecraft_attribute_key::attribute_keys::{ATTRIBUTE_775, ATTRIBUTE_776};
-use mcrs_minecraft_block_key::block_entity_type_keys::{
-    BLOCK_ENTITY_TYPE_775, BLOCK_ENTITY_TYPE_776,
-};
 use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::{
     ENTITY_SUB_PREDICATE_TYPE_776, EntitySubPredicateType,
 };
@@ -164,8 +161,15 @@ fn predicates_down(predicates: &mut NbtCompound) -> u64 {
 }
 
 fn source_only_block_entity(data: &NbtTag) -> bool {
+    let Some(pair) = HOVERS.layouts else {
+        return false;
+    };
+    let (Some(newer), Some(older)) = (pair.newer.block_entity_types, pair.older.block_entity_types)
+    else {
+        return false;
+    };
     matches!(data, NbtTag::Compound(data) if data.get_string(ID).is_some_and(|id| {
-        source_only(BLOCK_ENTITY_TYPE_776.names(), BLOCK_ENTITY_TYPE_775.names(), id)
+        source_only(newer.names(), older.names(), id)
     }))
 }
 

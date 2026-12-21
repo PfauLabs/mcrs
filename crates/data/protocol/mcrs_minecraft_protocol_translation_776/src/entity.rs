@@ -20,9 +20,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 use crate::body::HOVERS;
 use crate::particle::particle;
 use crate::stack;
-use mcrs_minecraft_entity_type_key::entity_type_keys::{
-    ENTITY_TYPE_776, ENTITY_TYPE_777, EntityType,
-};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 const CUSHION_WIDTH: f32 = 1.0;
 const CUSHION_HEIGHT: f32 = 0.25;
@@ -170,18 +168,21 @@ pub(crate) fn add_entity(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
-    let interaction = ENTITY_TYPE_776
+    let (Some(older), Some(newer)) = (down.to.entity_types, down.from.entity_types) else {
+        return Err(TranslateError::Internal);
+    };
+    let interaction = older
         .id(EntityType::Interaction)
         .and_then(|id| i32::try_from(id).ok());
     let added = mcrs_minecraft_protocol_translation_rules::add_entity(
         down,
         edits,
         target::ADD_ENTITY,
-        |kind| interaction.filter(|_| ENTITY_TYPE_777.key(kind) == Some(EntityType::Cushion)),
+        |kind| interaction.filter(|_| newer.key(kind) == Some(EntityType::Cushion)),
         body,
         out,
     )?;
-    if ENTITY_TYPE_777.key(added.kind) == Some(EntityType::Cushion) {
+    if newer.key(added.kind) == Some(EntityType::Cushion) {
         out.edit(edits, target::SET_ENTITY_DATA, &[], |e| {
             let here = e.here();
             let width = cushion_value(down, CUSHION_WIDTH_INDEX, EntityDataKind::Float)?;

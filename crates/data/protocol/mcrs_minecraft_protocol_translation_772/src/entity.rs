@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
     PLAYER_LEFT_SHOULDER_773, PLAYER_MOVES_772, PLAYER_RIGHT_SHOULDER_773,
 };
 
-use mcrs_minecraft_entity_type_key::entity_type_keys::{ENTITY_TYPE_773, EntityType};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as target;
@@ -26,7 +26,7 @@ use crate::profile;
 use crate::saved::HOVERS;
 use crate::stack;
 use crate::state::NpcValue;
-use mcrs_minecraft_particle_key::particle_type_keys::{PARTICLE_TYPE_773, ParticleType};
+use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 
 const ANGLES: usize = 3;
 const ON_SHELF: u8 = 9;
@@ -89,6 +89,7 @@ pub(crate) fn add_entity(
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let down = &hop.down;
+    let falling_block = down.entity_type.from().falling_block();
     out.edit(&mut session.edits, target::ADD_ENTITY, body, |e| {
         e.read::<VarInt>()?;
         e.bytes(head::UUID_BYTES)?;
@@ -100,7 +101,7 @@ pub(crate) fn add_entity(
         let motion = e.read::<LpVec3>()?;
         e.remove(&motion)?;
         e.bytes(ANGLES)?;
-        if ENTITY_TYPE_773.key(kind) == Some(EntityType::FallingBlock) {
+        if Some(kind) == falling_block {
             e.map_var_int(&down.block_state)?;
         } else {
             e.read::<VarInt>()?;
@@ -306,7 +307,12 @@ pub(crate) fn particle(
 }
 
 fn options(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>, id: u32) -> Result<(), TranslateError> {
-    match PARTICLE_TYPE_773.key(id) {
+    let newer = stacks
+        .remaps()
+        .from
+        .particle_types
+        .ok_or(TranslateError::Internal)?;
+    match newer.key(id) {
         Some(
             ParticleType::DragonBreath
             | ParticleType::Flash

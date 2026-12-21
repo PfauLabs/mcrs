@@ -17,7 +17,7 @@ use crate::body::HOVERS;
 use crate::chunk::bit_set;
 use crate::particle;
 use crate::state::State;
-use mcrs_minecraft_particle_key::particle_type_keys::{PARTICLE_TYPE_776, ParticleType};
+use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_predicate_key::custom_stat_keys::{CUSTOM_STAT_777, CustomStat};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 
@@ -178,8 +178,10 @@ pub(crate) fn level_event(
             out,
             &mut session.edits,
             particle::Burst {
-                particle: PARTICLE_TYPE_776
-                    .id(ParticleType::WaxOn)
+                particle: down
+                    .to
+                    .particle_types
+                    .and_then(|types| types.id(ParticleType::WaxOn))
                     .ok_or(TranslateError::Internal)?,
                 at: [at.x, at.y, at.z].map(|axis| f64::from(axis) + 0.5),
                 spread: [WAX_SPREAD; 3],

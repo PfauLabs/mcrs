@@ -199,7 +199,7 @@ pub(crate) fn compound_keys(hovers: &Hovers, compound: &mut NbtCompound) -> u64 
         if let NbtTag::Compound(predicates) = child
             && name == PREDICATES
         {
-            degraded = degraded.saturating_add(predicates_down(predicates));
+            degraded = degraded.saturating_add(predicates_down(hovers.layouts, predicates));
         }
         if let NbtTag::String(atlas) = child
             && name == ATLAS

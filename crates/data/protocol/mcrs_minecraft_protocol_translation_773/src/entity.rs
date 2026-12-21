@@ -1,6 +1,4 @@
-use mcrs_minecraft_entity_type_key::entity_type_keys::{
-    ENTITY_TYPE_773, ENTITY_TYPE_774, EntityType,
-};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::{Decode, VarInt, VarLong};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as source;
@@ -288,10 +286,14 @@ pub(crate) fn mount_screen_open(
     let container = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
     let entity = i32::decode(&mut input).map_err(|_| MALFORMED)?;
+    let (Some(newer), Some(older)) = (c.hop.down.from.entity_types, c.hop.down.to.entity_types)
+    else {
+        return Err(TranslateError::Internal);
+    };
     let mount = entity_type(c.session, entity)?
-        .and_then(|key| ENTITY_TYPE_774.id(key))
+        .and_then(|key| newer.id(key))
         .and_then(|kind| c.hop.down.entity_type.get(kind))
-        .and_then(|kind| ENTITY_TYPE_773.key(kind));
+        .and_then(|kind| older.key(kind));
     if mount.is_none_or(|mount| HORSE_FAMILY.contains(&mount)) {
         c.out.copy(target::HORSE_SCREEN_OPEN, frame.body)?;
         return Ok(Handled::Done);

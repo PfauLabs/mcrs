@@ -3,7 +3,7 @@ use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{map_particle_with, particle_options};
 
 use crate::stack;
-use mcrs_minecraft_particle_key::particle_type_keys::{PARTICLE_TYPE_776, ParticleType};
+use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 
 pub(crate) fn particle(
     stacks: &mut Stacks<'_>,
@@ -13,7 +13,12 @@ pub(crate) fn particle(
 }
 
 fn options(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>, id: u32) -> Result<(), TranslateError> {
-    match PARTICLE_TYPE_776.key(id) {
+    let newer = stacks
+        .remaps()
+        .from
+        .particle_types
+        .ok_or(TranslateError::Internal)?;
+    match newer.key(id) {
         Some(
             ParticleType::Geyser
             | ParticleType::GeyserPlume

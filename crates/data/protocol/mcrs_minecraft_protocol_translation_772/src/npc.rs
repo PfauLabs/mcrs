@@ -3,10 +3,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 
-use mcrs_minecraft_entity_type_key::entity_type_keys::{
-    ENTITY_TYPE_772, ENTITY_TYPE_773, EntityType,
-};
-use mcrs_minecraft_item_shape::SHAPES_773;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
@@ -56,8 +53,8 @@ fn session_down(
     frame: Frame<'_>,
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    if releases_before(npcs, frame)? {
-        release(state, npcs, out)?;
+    if releases_before(hop, npcs, frame)? {
+        release(hop, state, npcs, out)?;
     }
     let start = out.buf.len();
     let ends = ends_hold(npcs, frame)?;
@@ -69,7 +66,7 @@ fn session_down(
     hold.records.extend_from_slice(written);
     out.buf.truncate(start);
     if ends {
-        release(state, npcs, out)?;
+        release(hop, state, npcs, out)?;
     }
     Ok(())
 }
@@ -100,17 +97,23 @@ fn removed_entities(body: &[u8]) -> Result<impl Iterator<Item = i32> + '_, Trans
     Ok((0..count).filter_map(move |_| VarInt::decode(&mut entities).ok().map(|entity| entity.0)))
 }
 
-fn releases_before(npcs: &Npcs, frame: Frame<'_>) -> Result<bool, TranslateError> {
+fn is_mannequin(hop: &HopContext, kind: u32) -> Result<bool, TranslateError> {
+    let types = hop.down.from.entity_types.ok_or(TranslateError::Internal)?;
+    Ok(types.key(kind) == Some(EntityType::Mannequin))
+}
+
+fn releases_before(
+    hop: &HopContext,
+    npcs: &Npcs,
+    frame: Frame<'_>,
+) -> Result<bool, TranslateError> {
     let Some(hold) = npcs.hold.as_ref() else {
         return Ok(false);
     };
     match frame.id {
         source::ADD_ENTITY => {
             let spawn = entity::spawn(frame.body)?;
-            Ok(
-                ENTITY_TYPE_773.key(spawn.kind) == Some(EntityType::Mannequin)
-                    || spawn.entity == hold.entity,
-            )
+            Ok(is_mannequin(hop, spawn.kind)? || spawn.entity == hold.entity)
         }
         source::REMOVE_ENTITIES => {
             Ok(removed_entities(frame.body)?.any(|entity| entity == hold.entity))
@@ -142,7 +145,7 @@ fn handle(
         source::REMOVE_ENTITIES => remove_entities(hop, state, npcs, frame, out),
         source::SET_ENTITY_DATA => entity_data(hop, state, npcs, frame.body, out),
         source::SET_EQUIPMENT => {
-            store_equipment(npcs, frame.body)?;
+            store_equipment(hop, npcs, frame.body)?;
             entity_down(hop, state, frame, out)
         }
         source::BUNDLE_DELIMITER => {
@@ -167,7 +170,7 @@ fn add_entity(
     if let Some(old) = npcs.forget(spawn.entity) {
         remove(state, &[old], out)?;
     }
-    if ENTITY_TYPE_773.key(spawn.kind) != Some(EntityType::Mannequin) {
+    if !is_mannequin(hop, spawn.kind)? {
         return entity::add_entity(hop, state, body, out);
     }
     if !state.entities.contains_key(&spawn.entity) {
@@ -189,7 +192,7 @@ fn add_entity(
         });
         return Ok(());
     }
-    spawn_npc(state, npcs, spawn.entity, out)
+    spawn_npc(hop, state, npcs, spawn.entity, out)
 }
 
 fn npc(spawn: &Spawn) -> Npc {
@@ -304,7 +307,7 @@ fn respawn(
         e.insert(&here, &(ONE, VarInt(entity)))
     })?;
     info_remove(state, &[uuid], out)?;
-    spawn_npc(state, npcs, entity, out)?;
+    spawn_npc(hop, state, npcs, entity, out)?;
     let counters = state.counters;
     if has_values {
         entity::entity_data(hop, state, Subject::Npc, &data, out)?;
@@ -325,6 +328,7 @@ fn respawn(
 }
 
 fn release(
+    hop: &HopContext,
     state: &mut SessionState,
     npcs: &mut Npcs,
     out: &mut Records<'_>,
@@ -333,7 +337,7 @@ fn release(
         return Ok(());
     };
     if npcs.get(hold.entity).is_some_and(|npc| !npc.spawned) {
-        spawn_npc(state, npcs, hold.entity, out)?;
+        spawn_npc(hop, state, npcs, hold.entity, out)?;
     }
     out.buf.extend_from_slice(&hold.records);
     Ok(())
@@ -344,6 +348,7 @@ fn name(entity: i32) -> String {
 }
 
 fn spawn_npc(
+    hop: &HopContext,
     state: &mut SessionState,
     npcs: &mut Npcs,
     entity: i32,
@@ -392,8 +397,11 @@ fn spawn_npc(
         })?;
     }
     let pose = npc.pose;
-    let player = ENTITY_TYPE_772
-        .id(EntityType::Player)
+    let player = hop
+        .down
+        .to
+        .entity_types
+        .and_then(|types| types.id(EntityType::Player))
         .ok_or(TranslateError::Internal)?;
     out.edit(&mut state.edits, target::ADD_ENTITY, &[], |e| {
         let here = e.here();
@@ -450,7 +458,7 @@ fn team_names(
     })
 }
 
-fn store_equipment(npcs: &mut Npcs, body: &[u8]) -> Result<(), TranslateError> {
+fn store_equipment(hop: &HopContext, npcs: &mut Npcs, body: &[u8]) -> Result<(), TranslateError> {
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     let Some(npc) = npcs.get_mut(entity) else {
@@ -459,8 +467,13 @@ fn store_equipment(npcs: &mut Npcs, body: &[u8]) -> Result<(), TranslateError> {
     loop {
         let slot = u8::decode(&mut input).map_err(|_| MALFORMED)?;
         let stack = input;
-        scan_wire(&SHAPES_773, &mut input, &mut |_, _| {}, &mut |_| {})
-            .map_err(TranslateError::from)?;
+        scan_wire(
+            &hop.down.from.stacks,
+            &mut input,
+            &mut |_, _| {},
+            &mut |_| {},
+        )
+        .map_err(TranslateError::from)?;
         let len = stack
             .len()
             .checked_sub(input.len())

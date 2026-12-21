@@ -1,5 +1,7 @@
 use core::fmt;
 
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -9,6 +11,7 @@ use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_item_table::DefaultHistory;
 use mcrs_minecraft_item_table::DefaultPatches;
 use mcrs_minecraft_particle::OptionsTable;
+use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::PacketSide;
@@ -17,6 +20,7 @@ use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt;
 use mcrs_minecraft_protocol::table::PacketNames;
 use mcrs_minecraft_protocol::table::same_bytes;
+use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 use mcrs_minecraft_static_registry::KeyOrder;
 
 use mcrs_minecraft_protocol_field::EntityDataTable;
@@ -263,6 +267,10 @@ pub struct Layouts {
     pub items: Option<&'static KeyOrder<Item>>,
     pub data_component_types: Option<&'static KeyOrder<DataComponentType>>,
     pub data_component_predicate_types: Option<&'static KeyOrder<DataComponentPredicateType>>,
+    pub entity_types: Option<&'static KeyOrder<EntityType>>,
+    pub block_entity_types: Option<&'static KeyOrder<BlockEntityType>>,
+    pub particle_types: Option<&'static KeyOrder<ParticleType>>,
+    pub slot_displays: Option<&'static KeyOrder<SlotDisplayType>>,
     pub default_patches: Option<&'static DefaultPatches>,
     pub component_defaults: Option<&'static DefaultHistory>,
     pub tables: &'static [PacketTable],

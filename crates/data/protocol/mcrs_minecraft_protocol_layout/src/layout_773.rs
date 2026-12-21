@@ -31,6 +31,12 @@ pub(crate) static LAYOUTS_773: Layouts = Layouts {
     items: Some(&ITEM_773),
     data_component_types: Some(&DATA_COMPONENT_TYPE_773),
     data_component_predicate_types: Some(&DATA_COMPONENT_PREDICATE_TYPE_773),
+    entity_types: Some(&mcrs_minecraft_entity_type_key::entity_type_keys::ENTITY_TYPE_773),
+    block_entity_types: Some(
+        &mcrs_minecraft_block_key::block_entity_type_keys::BLOCK_ENTITY_TYPE_773,
+    ),
+    particle_types: Some(&mcrs_minecraft_particle_key::particle_type_keys::PARTICLE_TYPE_773),
+    slot_displays: Some(&mcrs_minecraft_recipe_key::slot_display_keys::SLOT_DISPLAY_773),
     default_patches: None,
     component_defaults: Some(&COMPONENT_DEFAULTS_773),
     tables: TABLES,

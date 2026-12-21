@@ -21,13 +21,14 @@ use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Malformed;
+use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, Component, Count, MissingComponent, RemovalCut, StackForm, StackRules,
     StackSplice, Stacks, TagForm, mapped_component,
 };
-use mcrs_minecraft_recipe_key::slot_display_keys::{SLOT_DISPLAY_774, SlotDisplayType};
+use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 
 use crate::body;
 
@@ -565,7 +566,7 @@ fn slot_display(
         }
         _ => {}
     }
-    let written = slot_display_id_774(kind).ok_or(MALFORMED)?;
+    let written = slot_display_id(stacks.remaps(), kind).ok_or(MALFORMED)?;
     e.replace(&kind_field, &written)?;
     match kind {
         SlotDisplayType::Item => e.map_var_int(&stacks.remaps().item).map(drop),
@@ -587,13 +588,13 @@ fn slot_display(
     }
 }
 
-fn slot_display_id_774(kind: SlotDisplayType) -> Option<VarInt> {
-    let id = SLOT_DISPLAY_774.id(kind)?;
+fn slot_display_id(remaps: &Remaps, kind: SlotDisplayType) -> Option<VarInt> {
+    let id = remaps.to.slot_displays?.id(kind)?;
     i32::try_from(id).ok().map(VarInt)
 }
 
-fn older(kind: SlotDisplayType) -> Result<VarInt, TranslateError> {
-    slot_display_id_774(kind).ok_or(TranslateError::Internal)
+fn older(remaps: &Remaps, kind: SlotDisplayType) -> Result<VarInt, TranslateError> {
+    slot_display_id(remaps, kind).ok_or(TranslateError::Internal)
 }
 
 fn potions(
@@ -635,9 +636,12 @@ fn potions(
         .and_then(|id| i32::try_from(id).ok())
         .ok_or(TranslateError::Internal)?;
     e.remove(&display)?;
-    e.insert(&at, &(older(SlotDisplayType::Composite)?, VarInt(potions)))?;
+    e.insert(
+        &at,
+        &(older(remaps, SlotDisplayType::Composite)?, VarInt(potions)),
+    )?;
     let stack = [
-        older(SlotDisplayType::ItemStack)?,
+        older(remaps, SlotDisplayType::ItemStack)?,
         ONE,
         VarInt(item),
         ONE,

@@ -20,9 +20,6 @@ use mcrs_minecraft_environment_key::environment_attribute_keys::{
 use mcrs_minecraft_game_registries::test_environment_definition_type_keys::{
     TEST_ENVIRONMENT_DEFINITION_TYPE_774, TEST_ENVIRONMENT_DEFINITION_TYPE_775,
 };
-use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::{
-    DATA_COMPONENT_PREDICATE_TYPE_774, DATA_COMPONENT_PREDICATE_TYPE_775,
-};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_rules::components_down as rules_components_down;
 
@@ -310,11 +307,16 @@ fn predicates_down(predicates: &mut NbtCompound) -> u64 {
 }
 
 fn source_only_predicate(key: &str) -> bool {
-    source_only(
-        DATA_COMPONENT_PREDICATE_TYPE_775.names(),
-        DATA_COMPONENT_PREDICATE_TYPE_774.names(),
-        key,
-    )
+    let Some(pair) = HOVERS.layouts else {
+        return false;
+    };
+    let (Some(newer), Some(older)) = (
+        pair.newer.data_component_predicate_types,
+        pair.older.data_component_predicate_types,
+    ) else {
+        return false;
+    };
+    source_only(newer.names(), older.names(), key)
 }
 
 fn source_only_attribute(name: &str) -> bool {

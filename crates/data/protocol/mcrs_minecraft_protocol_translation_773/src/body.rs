@@ -14,8 +14,6 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::data::KEY_SUBSTITUTES;
-use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DATA_COMPONENT_PREDICATE_TYPE_773;
-use mcrs_minecraft_item_component_key::data_component_type_keys::DATA_COMPONENT_TYPE_774;
 
 pub(crate) static ATLASES: [AtlasSubstitute; 1] = [AtlasSubstitute {
     atlas: "minecraft:items",
@@ -78,16 +76,19 @@ fn rename_animation(consumable: &mut NbtTag, names: &[&str], renamed: &str) -> b
     changed
 }
 
-pub(crate) fn predicates_down(predicates: &mut NbtCompound) -> u64 {
+pub(crate) fn predicates_down(layouts: Option<LayoutPair>, predicates: &mut NbtCompound) -> u64 {
+    let Some(pair) = layouts else {
+        return 0;
+    };
+    let (Some(older), Some(newer)) = (
+        pair.older.data_component_predicate_types,
+        pair.newer.data_component_types,
+    ) else {
+        return 0;
+    };
     retain_counted(&mut predicates.child_tags, |(key, _)| {
-        let predicate = DATA_COMPONENT_PREDICATE_TYPE_773
-            .names()
-            .iter()
-            .any(|known| same_key(known, key));
-        let component = DATA_COMPONENT_TYPE_774
-            .names()
-            .iter()
-            .any(|known| same_key(known, key));
+        let predicate = older.names().iter().any(|known| same_key(known, key));
+        let component = newer.names().iter().any(|known| same_key(known, key));
         predicate || !component
     })
 }
