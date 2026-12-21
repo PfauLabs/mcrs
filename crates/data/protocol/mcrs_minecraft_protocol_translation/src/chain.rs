@@ -45,8 +45,8 @@ enum Side {
 }
 
 #[derive(Clone, Copy)]
-enum Ran {
-    Frame(i32),
+enum Ran<'a> {
+    Frame(Frame<'a>),
     Records(Side),
 }
 
@@ -79,8 +79,10 @@ pub fn down(
     } else {
         let ran = chain(route, session, Pass::Down, phase, Frame { id, body });
         ran.and_then(|ran| match ran {
-            Ran::Frame(target) if target == id => Ok(Translated::Unchanged),
-            Ran::Frame(target) => put_record(records, target, body).map(|()| Translated::Written),
+            Ran::Frame(Frame { id: target, .. }) if target == id => Ok(Translated::Unchanged),
+            Ran::Frame(Frame { id: target, .. }) => {
+                put_record(records, target, body).map(|()| Translated::Written)
+            }
             Ran::Records(side) => {
                 records.extend_from_slice(buffer(&session.shared.chain, side));
                 Ok(Translated::Written)
@@ -179,7 +181,7 @@ pub fn session_down(
         Frame { id: source, body },
     );
     let written = ran.and_then(|ran| match ran {
-        Ran::Frame(target) => put_record(records, target, body),
+        Ran::Frame(Frame { id: target, .. }) => put_record(records, target, body),
         Ran::Records(side) => {
             records.extend_from_slice(buffer(&session.shared.chain, side));
             Ok(())
@@ -231,7 +233,6 @@ fn end_level_records(
             Pass::SessionDown,
             Phase::Game,
             Ran::Records(Side::First),
-            &[],
             buffers,
         )?;
         let Ran::Records(side) = ran else {
@@ -258,8 +259,8 @@ pub fn up(
         body: &frame.body,
     };
     match chain(route, session, Pass::Up, phase, body)? {
-        Ran::Frame(target) if target == frame.id => Ok(Translated::Unchanged),
-        Ran::Frame(target) => {
+        Ran::Frame(Frame { id: target, .. }) if target == frame.id => Ok(Translated::Unchanged),
+        Ran::Frame(Frame { id: target, .. }) => {
             out.push(PacketFrame {
                 id: target,
                 body: frame.body.clone(),
@@ -325,56 +326,46 @@ fn session_scope(route: &[HopRules], hops: &[HopContext], phase: Phase, id: i32)
     false
 }
 
-fn chain(
+fn chain<'f>(
     route: &[HopRules],
     session: &mut Session,
     pass: Pass,
     phase: Phase,
-    frame: Frame<'_>,
-) -> Result<Ran, TranslateError> {
+    frame: Frame<'f>,
+) -> Result<Ran<'f>, TranslateError> {
     if route.len() != session.shared.hops.len() {
         return Err(TranslateError::Internal);
     }
     let hops = core::mem::take(&mut session.shared.hops);
     let mut buffers = core::mem::take(&mut session.shared.chain);
     let steps = route.iter().zip(&hops);
-    let start = Ran::Frame(frame.id);
+    let start = Ran::Frame(frame);
     let ran = if pass == Pass::Up {
-        run(
-            steps.rev(),
-            session,
-            pass,
-            phase,
-            start,
-            frame.body,
-            &mut buffers,
-        )
+        run(steps.rev(), session, pass, phase, start, &mut buffers)
     } else {
-        run(steps, session, pass, phase, start, frame.body, &mut buffers)
+        run(steps, session, pass, phase, start, &mut buffers)
     };
     session.shared.hops = hops;
     session.shared.chain = buffers;
     ran
 }
 
-fn run<'a>(
+fn run<'a, 'f>(
     steps: impl Iterator<Item = (&'a HopRules, &'a HopContext)>,
     session: &mut Session,
     pass: Pass,
     phase: Phase,
-    start: Ran,
-    body: &[u8],
+    start: Ran<'f>,
     buffers: &mut [Vec<u8>; 2],
-) -> Result<Ran, TranslateError> {
+) -> Result<Ran<'f>, TranslateError> {
     let mut held = start;
     for (rules, hop) in steps {
         held = match held {
-            Ran::Frame(id) => {
+            Ran::Frame(frame) => {
                 let [out, _] = &mut *buffers;
                 out.clear();
-                let frame = Frame { id, body };
                 match step(rules, hop, session, pass, phase, frame, out)? {
-                    Step::Renumbered(id) => Ran::Frame(id),
+                    Step::Renumbered(id) => Ran::Frame(Frame { id, ..frame }),
                     Step::Written => Ran::Records(Side::First),
                 }
             }
