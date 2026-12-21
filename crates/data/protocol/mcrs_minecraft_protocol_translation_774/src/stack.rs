@@ -24,6 +24,8 @@ use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::same_key;
+use mcrs_minecraft_protocol_translation_rules::source_slot_display;
+use mcrs_minecraft_protocol_translation_rules::trim_pattern_holder;
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, Component, Count, MissingComponent, RemovalCut, StackForm, StackRules,
     StackSplice, Stacks, TagForm, mapped_component,
@@ -526,11 +528,7 @@ fn slot_display(
         .checked_sub(1)
         .ok_or(TranslateError::Budget(BudgetKind::Nesting))?;
     let mut peek = e.rest();
-    let native = |id: i32| {
-        u16::try_from(id)
-            .ok()
-            .and_then(SlotDisplayType::from_protocol_id)
-    };
+    let native = |id: i32| source_slot_display(stacks.remaps(), id);
     let kind = native(VarInt::decode(&mut peek).map_err(|_| MALFORMED)?.0).ok_or(MALFORMED)?;
     if kind == SlotDisplayType::WithAnyPotion {
         let inner = native(VarInt::decode(&mut peek).map_err(|_| MALFORMED)?.0);
@@ -575,7 +573,7 @@ fn slot_display(
         SlotDisplayType::SmithingTrim => {
             slot_display(rules, stacks, e, depth)?;
             slot_display(rules, stacks, e, depth)?;
-            e.trim_pattern_holder()
+            trim_pattern_holder(e)
         }
         SlotDisplayType::WithRemainder => {
             slot_display(rules, stacks, e, depth)?;

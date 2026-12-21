@@ -1,15 +1,27 @@
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol_translation_core::BudgetKind;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_recipe_key::slot_display_keys::{SLOT_DISPLAY_774, SlotDisplayType};
+use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 
 use crate::stack::StackRules;
 use crate::stack::Stacks;
 use crate::stack::TagForm;
+
+#[must_use]
+pub fn source_slot_display(remaps: &Remaps, id: i32) -> Option<SlotDisplayType> {
+    let id = u32::try_from(id).ok()?;
+    match remaps.from.slot_displays {
+        Some(order) => order.key(id),
+        None => u16::try_from(id)
+            .ok()
+            .and_then(SlotDisplayType::from_protocol_id),
+    }
+}
 
 pub fn slot_display(
     rules: &StackRules,
@@ -21,10 +33,7 @@ pub fn slot_display(
         .checked_sub(1)
         .ok_or(TranslateError::Budget(BudgetKind::Nesting))?;
     let kind_field = e.read::<VarInt>()?;
-    let kind = u16::try_from(kind_field.value().0)
-        .ok()
-        .and_then(SlotDisplayType::from_protocol_id)
-        .ok_or(MALFORMED)?;
+    let kind = source_slot_display(stacks.remaps(), kind_field.value().0).ok_or(MALFORMED)?;
     if kind == SlotDisplayType::OnlyWithComponent {
         slot_display(rules, stacks, e, depth)?;
         let component = e.read::<VarInt>()?;
@@ -58,9 +67,18 @@ pub fn slot_display(
         slot_display(rules, stacks, e, depth)?;
     }
     match kind {
-        SlotDisplayType::SmithingTrim => e.trim_pattern_holder(),
+        SlotDisplayType::SmithingTrim => trim_pattern_holder(e),
         _ => Ok(()),
     }
+}
+
+pub fn trim_pattern_holder(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    if e.read::<VarInt>()?.value().0 == 0 {
+        e.read::<&[u8]>()?;
+        e.read::<WireNbt>()?;
+        e.bytes(1)?;
+    }
+    Ok(())
 }
 
 fn tag_display<'a>(
@@ -88,39 +106,4 @@ fn tag_display<'a>(
         e.map_var_int(&down.item)?;
     }
     Ok(())
-}
-
-pub fn slot_display_774(
-    rules: &StackRules,
-    stacks: &mut Stacks<'_>,
-    e: &mut Editor<'_, '_>,
-    depth: u32,
-) -> Result<(), TranslateError> {
-    let depth = depth
-        .checked_sub(1)
-        .ok_or(TranslateError::Budget(BudgetKind::Nesting))?;
-    let kind = u32::try_from(e.read::<VarInt>()?.value().0)
-        .ok()
-        .and_then(|id| SLOT_DISPLAY_774.key(id))
-        .ok_or(MALFORMED)?;
-    match kind {
-        SlotDisplayType::Empty | SlotDisplayType::AnyFuel => Ok(()),
-        SlotDisplayType::Item => e.map_var_int(&stacks.remaps().item).map(drop),
-        SlotDisplayType::ItemStack => rules.template_down(stacks, e),
-        SlotDisplayType::Tag => e.read::<&[u8]>().map(drop),
-        SlotDisplayType::SmithingTrim => {
-            slot_display_774(rules, stacks, e, depth)?;
-            slot_display_774(rules, stacks, e, depth)?;
-            e.trim_pattern_holder()
-        }
-        SlotDisplayType::WithRemainder => {
-            slot_display_774(rules, stacks, e, depth)?;
-            slot_display_774(rules, stacks, e, depth)
-        }
-        SlotDisplayType::Composite => {
-            let listed = e.read::<VarInt>()?.value().0;
-            (0..listed).try_for_each(|_| slot_display_774(rules, stacks, e, depth))
-        }
-        _ => Err(MALFORMED),
-    }
 }

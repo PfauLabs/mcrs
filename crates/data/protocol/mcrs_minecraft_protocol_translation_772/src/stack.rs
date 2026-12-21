@@ -14,7 +14,7 @@ use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::{Editor, Malformed, TranslateError};
 use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
 use mcrs_minecraft_protocol_translation_rules::same_key;
-use mcrs_minecraft_protocol_translation_rules::slot_display_774;
+use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, Count, MissingComponent, RemovalCut, StackRules, StackSplice, Stacks,
     TagForm, item_packet, item_route, mapped_component, no_prelude,
@@ -34,7 +34,7 @@ const OCCUPANT_NBT_DEPTH: u32 = 2;
 pub(crate) static RULES: StackRules = StackRules {
     patch,
     prelude: no_prelude,
-    slot_display: slot_display_774,
+    slot_display,
     component: mapped_component,
     missing: MissingComponent::Drop,
     droppable: &[],

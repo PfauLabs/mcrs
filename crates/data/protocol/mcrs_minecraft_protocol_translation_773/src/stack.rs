@@ -17,7 +17,7 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_rules::slot_display_774;
+use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, Count, MissingComponent, RemovalCut, StackRules, StackSplice, Stacks,
     TagForm, mapped_component, no_prelude,
@@ -35,7 +35,7 @@ const OLDER_SPEAR: i32 = 5;
 pub(crate) static RULES: StackRules = StackRules {
     patch,
     prelude: no_prelude,
-    slot_display: slot_display_774,
+    slot_display,
     component: mapped_component,
     missing: MissingComponent::DropMarked,
     droppable: &[],
