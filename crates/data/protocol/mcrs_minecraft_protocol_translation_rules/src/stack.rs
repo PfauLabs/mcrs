@@ -63,13 +63,6 @@ struct Counts<'a> {
     removed: Option<u32>,
 }
 
-#[derive(Clone, Copy)]
-struct Pending<'a> {
-    counts: Counts<'a>,
-    sets: u32,
-    removals: u32,
-}
-
 impl Default for Defaults<'_> {
     fn default() -> Self {
         Self::of(None, None)
@@ -151,56 +144,32 @@ impl<'a> Defaults<'a> {
         })
     }
 
-    fn pending(&mut self, holders: &[HolderId]) -> Result<Option<Pending<'a>>, TranslateError> {
-        let Header::Held(counts) = self.header else {
-            return Ok(None);
-        };
-        self.header = Header::Unseen;
-        let (sets, removals) =
-            self.rows(holders)
-                .fold((0usize, 0usize), |(sets, removals), (_, value)| {
-                    if value.is_some() {
-                        (sets.saturating_add(1), removals)
-                    } else {
-                        (sets, removals.saturating_add(1))
-                    }
-                });
-        let recounted = counts.kept.is_some() || counts.removed.is_some();
-        if sets == 0 && removals == 0 && !recounted {
-            return Ok(None);
-        }
-        Ok(Some(Pending {
-            counts,
-            sets: u32::try_from(sets).map_err(|_| TranslateError::Internal)?,
-            removals: u32::try_from(removals).map_err(|_| TranslateError::Internal)?,
-        }))
-    }
-
     pub(crate) fn close(
         &mut self,
         editor: &mut Editor<'a, '_>,
         holders: &[HolderId],
         end: &Part<'a, ()>,
     ) -> Result<(), TranslateError> {
-        let Some(Pending {
-            counts,
-            sets,
-            removals,
-        }) = self.pending(holders)?
-        else {
+        let Header::Held(counts) = self.header else {
             return Ok(());
         };
+        self.header = Header::Unseen;
+        let mut sets = 0u32;
+        let mut removals = 0u32;
         for (component, value) in self.rows(holders) {
             if let Some(value) = value {
                 let value = i32::try_from(value).map_err(|_| TranslateError::Internal)?;
                 editor.insert(&counts.removals, &VarInt(i32::from(component)))?;
                 editor.insert(&counts.removals, &VarInt(value))?;
+                sets = sets.checked_add(1).ok_or(TranslateError::Internal)?;
+            } else {
+                editor.insert(end, &VarInt(i32::from(component)))?;
+                removals = removals.checked_add(1).ok_or(TranslateError::Internal)?;
             }
         }
-        for (component, value) in self.rows(holders) {
-            if value.is_none() {
-                editor.insert(end, &VarInt(i32::from(component)))?;
-            }
+        let recounted = counts.kept.is_some() || counts.removed.is_some();
+        if sets == 0 && removals == 0 && !recounted {
+            return Ok(());
         }
         let removed = counts.removed.unwrap_or(0).saturating_add(removals);
         editor.recount(&counts.removals, removed)?;
