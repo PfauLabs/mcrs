@@ -11641,6 +11641,7 @@ dependencies = [
 name = "mcrs_minecraft_translation_generator"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_fixtures",
  "mcrs_minecraft_keys_generator",
  "serde",
  "serde_json",

@@ -19,7 +19,7 @@ pub fn var_int(value: i32) -> Vec<u8> {
 pub fn registry_id(protocol: i32, registry: &str, key: &str) -> i32 {
     let path = format!(
         "{}/assets/mcrs/protocol_translation/{protocol}/registries.json",
-        env!("MCRS_WORKSPACE_ROOT")
+        std::fs::canonicalize("../../../..").unwrap().display()
     );
     let registries: std::collections::BTreeMap<String, Vec<String>> =
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();

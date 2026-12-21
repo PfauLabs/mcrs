@@ -172,7 +172,7 @@ static OLDEST_MANIFESTS: LazyLock<[Manifest; 2]> = LazyLock::new(|| {
     ["renames", "substitutes"].map(|kind| {
         let path = format!(
             "{}/assets/mcrs/protocol_translation/manifest/{kind}/{}-{}.json",
-            env!("MCRS_WORKSPACE_ROOT"),
+            std::fs::canonicalize("../../../..").unwrap().display(),
             oldest.protocol(),
             next.protocol()
         );

@@ -274,7 +274,7 @@ fn a_container_click_maps_its_item_and_component_ids() {
 fn an_unknown_serverbound_id_is_malformed() {
     let path = format!(
         "{}/assets/mcrs/protocol_translation/774/packets.json",
-        env!("MCRS_WORKSPACE_ROOT")
+        std::fs::canonicalize("../../../..").unwrap().display()
     );
     let mut packets: BTreeMap<String, Vec<String>> =
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();

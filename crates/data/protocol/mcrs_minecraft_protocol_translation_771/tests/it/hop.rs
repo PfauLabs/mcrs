@@ -216,7 +216,7 @@ const LEVEL_PARTICLES_HEAD: usize = 46;
 fn newer_id(registry: &str, key: &str) -> i32 {
     let path = format!(
         "{}/assets/mcrs/protocol_translation/772/registries.json",
-        env!("MCRS_WORKSPACE_ROOT")
+        std::fs::canonicalize("../../../..").unwrap().display()
     );
     let registries: BTreeMap<String, Vec<String>> =
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();

@@ -25,7 +25,10 @@ const HEADER: usize = 18;
 const CONFIGURATION: u8 = 3;
 
 fn configuration_records() -> Vec<(i32, Vec<u8>)> {
-    let path = format!("{}/{CAPTURE}", env!("MCRS_WORKSPACE_ROOT"));
+    let path = format!(
+        "{}/{CAPTURE}",
+        std::fs::canonicalize("../../../..").unwrap().display()
+    );
     let data = std::fs::read(path).unwrap();
     let mut rest = data.strip_prefix(b"MCRSCAP\x01").unwrap();
     let mut records = Vec::new();

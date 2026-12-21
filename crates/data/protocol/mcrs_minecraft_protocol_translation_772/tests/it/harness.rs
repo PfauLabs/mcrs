@@ -167,7 +167,7 @@ pub fn split(packet: &[u8]) -> (i32, Vec<u8>) {
 pub fn keys(protocol: i32, registry: &str) -> Vec<String> {
     let path = format!(
         "{}/assets/mcrs/protocol_translation/{protocol}/registries.json",
-        env!("MCRS_WORKSPACE_ROOT")
+        std::fs::canonicalize("../../../..").unwrap().display()
     );
     let mut registries: BTreeMap<String, Vec<String>> =
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();

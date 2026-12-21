@@ -41,7 +41,10 @@ fn records_of(buf: &[u8]) -> Packets {
 }
 
 fn newer_configuration() -> Packets {
-    let path = format!("{}/{CAPTURE}", env!("MCRS_WORKSPACE_ROOT"));
+    let path = format!(
+        "{}/{CAPTURE}",
+        std::fs::canonicalize("../../../..").unwrap().display()
+    );
     let data = std::fs::read(path).unwrap();
     let mut rest = data.strip_prefix(b"MCRSCAP\x01").unwrap();
     let hop = HopContext::new(Schema::of(775).unwrap(), Schema::of(774).unwrap()).unwrap();
