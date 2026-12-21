@@ -7,11 +7,9 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Frame, HopContext, MALFORMED, Part, Remap, TranslateError,
+    Editor, HopContext, MALFORMED, Part, Remap, TranslateError,
 };
 use mcrs_voxel::SectionUpdate;
-
-use crate::{Ctx, Handled};
 
 const PROPERTIES: &str = "Properties";
 const NAME: &str = "Name";
@@ -165,20 +163,10 @@ fn translate_error(error: MapError<TranslateError>) -> TranslateError {
     }
 }
 
-pub fn section_blocks_update<S>(
-    c: &mut Ctx<'_, S>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let target = c.target()?;
-    let states = &c.hop.down.block_state;
-    c.out
-        .edit(&mut c.session.edits, target, frame.body, |e| {
-            map_section_updates(e, states)
-        })
-        .map(|()| Handled::Done)
-}
-
-fn map_section_updates(e: &mut Editor<'_, '_>, states: &Remap) -> Result<(), TranslateError> {
+pub(crate) fn map_section_updates(
+    e: &mut Editor<'_, '_>,
+    states: &Remap,
+) -> Result<(), TranslateError> {
     e.bytes(size_of::<i64>())?;
     let entries = e.length()?;
     for _ in 0..*entries.value() {

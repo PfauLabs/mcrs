@@ -1,9 +1,8 @@
 use crate::stack::Stacks;
-use crate::{Ctx, DownWalk, Handled};
 use mcrs_minecraft_particle::{OptionsForm, skip_options};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Frame, MALFORMED, Part, SoundHolder, TranslateError, sound_holder,
+    Editor, MALFORMED, Part, SoundHolder, TranslateError, sound_holder,
 };
 
 pub fn particle_options(
@@ -52,50 +51,6 @@ pub fn map_particle_with(
     let mapped = stacks.remaps().particle_type.wire(id)?;
     e.replace_var_int(&field, mapped)?;
     options(stacks, e, id)
-}
-
-pub fn level_particles<S>(
-    c: &mut Ctx<'_, S>,
-    frame: Frame<'_>,
-    particle: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
-) -> Result<Handled, TranslateError> {
-    let target = c.target()?;
-    let DownWalk {
-        mut stacks,
-        edits,
-        out,
-        ..
-    } = c.down_walk();
-    let head = stacks
-        .remaps()
-        .from
-        .level_particles_head
-        .ok_or(TranslateError::Internal)?;
-    out.edit(edits, target, frame.body, |e| {
-        e.bytes(head)?;
-        particle(&mut stacks, e)?;
-        if !e.rest().is_empty() {
-            return Err(MALFORMED);
-        }
-        Ok(())
-    })?;
-    Ok(Handled::Done)
-}
-
-pub fn explode<S>(
-    c: &mut Ctx<'_, S>,
-    frame: Frame<'_>,
-    explosion: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
-) -> Result<Handled, TranslateError> {
-    let target = c.target()?;
-    let DownWalk {
-        mut stacks,
-        edits,
-        out,
-        ..
-    } = c.down_walk();
-    out.edit(edits, target, frame.body, |e| explosion(&mut stacks, e))?;
-    Ok(Handled::Done)
 }
 
 pub fn map_sound(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {

@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use mcrs_minecraft_chunk::POSITION_BYTES;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Decode;
@@ -7,16 +9,136 @@ use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_translation_core::{
-    Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState, TranslateError,
-    drop_unmapped, renumber,
+    Editor, Edits, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState,
+    TranslateError, drop_unmapped, renumber,
 };
 
-use crate::chunk::{block_entity_nbt, block_entity_types};
-use crate::ctx::{Ctx, DownWalk, Handled};
+use crate::chunk::{block_entity_nbt, block_entity_types, map_section_updates};
 use crate::item_packets::{item_packet, item_route};
-use crate::stack::StackRules;
+use crate::stack::{StackRules, Stacks};
 use crate::text::Hovers;
 use crate::walk::walk;
+
+pub struct Ctx<'c, S> {
+    pub hop: &'c HopContext,
+    pub session: &'c mut SessionState,
+    pub state: &'c mut S,
+    pub out: Records<'c>,
+    target: Result<i32, TranslateError>,
+}
+
+pub struct DownWalk<'a, 'c> {
+    pub stacks: Stacks<'a>,
+    pub edits: &'a mut Edits,
+    pub scratch: &'a mut Vec<u8>,
+    pub out: &'a mut Records<'c>,
+}
+
+impl<'c, S> Ctx<'c, S> {
+    #[must_use]
+    pub fn new(
+        hop: &'c HopContext,
+        session: &'c mut SessionState,
+        state: &'c mut S,
+        out: Records<'c>,
+    ) -> Self {
+        Self {
+            hop,
+            session,
+            state,
+            out,
+            target: Err(TranslateError::Internal),
+        }
+    }
+
+    pub fn target(&self) -> Result<i32, TranslateError> {
+        self.target
+    }
+
+    pub fn down_walk(&mut self) -> DownWalk<'_, 'c> {
+        let session = &mut *self.session;
+        DownWalk {
+            stacks: Stacks::new(
+                &self.hop.down,
+                &session.writer_facts.get().holder_ids,
+                &mut session.counters.degraded,
+            ),
+            edits: &mut session.edits,
+            scratch: &mut session.scratch,
+            out: &mut self.out,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Handled {
+    Done,
+    Pass,
+}
+
+impl Handled {
+    #[must_use]
+    pub fn edited(changed: bool) -> Self {
+        if changed { Self::Done } else { Self::Pass }
+    }
+}
+
+pub fn section_blocks_update<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let states = &c.hop.down.block_state;
+    c.out
+        .edit(&mut c.session.edits, target, frame.body, |e| {
+            map_section_updates(e, states)
+        })
+        .map(|()| Handled::Done)
+}
+
+pub fn level_particles<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    particle: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let DownWalk {
+        mut stacks,
+        edits,
+        out,
+        ..
+    } = c.down_walk();
+    let head = stacks
+        .remaps()
+        .from
+        .level_particles_head
+        .ok_or(TranslateError::Internal)?;
+    out.edit(edits, target, frame.body, |e| {
+        e.bytes(head)?;
+        particle(&mut stacks, e)?;
+        if !e.rest().is_empty() {
+            return Err(MALFORMED);
+        }
+        Ok(())
+    })?;
+    Ok(Handled::Done)
+}
+
+pub fn explode<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    explosion: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let DownWalk {
+        mut stacks,
+        edits,
+        out,
+        ..
+    } = c.down_walk();
+    out.edit(edits, target, frame.body, |e| explosion(&mut stacks, e))?;
+    Ok(Handled::Done)
+}
 
 pub fn block_entity_data(
     hop: &HopContext,
