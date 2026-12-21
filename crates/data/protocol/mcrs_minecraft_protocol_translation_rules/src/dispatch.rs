@@ -16,7 +16,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use crate::chunk::{
     block_entity_counted, block_entity_nbt, block_entity_types, map_section_updates,
 };
-use crate::item_packets::{item_packet, item_route};
+use crate::item_packets::{creative_slot, item_packet, item_route};
 use crate::stack::{StackRules, Stacks};
 use crate::text::Hovers;
 use crate::walk::walk;
@@ -140,6 +140,27 @@ pub fn explode<S>(
     } = c.down_walk();
     out.edit(edits, target, frame.body, |e| explosion(&mut stacks, e))?;
     Ok(Handled::Done)
+}
+
+pub fn creative_slot_packet<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    rules: &StackRules,
+    target: i32,
+) -> Result<Handled, TranslateError> {
+    let session = &mut *c.session;
+    let mut stacks = Stacks::new(&c.hop.up, &[], &mut session.counters.pruned)
+        .with_registry_keys(&session.reader_facts.get().registry_keys);
+    creative_slot(
+        rules,
+        &mut stacks,
+        &mut session.edits,
+        &mut session.scratch,
+        target,
+        frame.body,
+        &mut c.out,
+    )
+    .map(|()| Handled::Done)
 }
 
 pub fn block_entity_data(

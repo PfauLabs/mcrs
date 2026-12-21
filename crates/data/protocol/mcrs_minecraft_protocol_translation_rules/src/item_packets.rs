@@ -7,15 +7,12 @@ use mcrs_minecraft_protocol::wire::MAX_NESTING;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::Edits;
-use mcrs_minecraft_protocol_translation_core::Frame;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Plans;
 use mcrs_minecraft_protocol_translation_core::Records;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 
-use crate::dispatch::Ctx;
-use crate::dispatch::Handled;
 use crate::stack::AdvancementPosition;
 use crate::stack::StackRules;
 use crate::stack::Stacks;
@@ -74,27 +71,6 @@ pub fn item_packet(
         ItemPacket::MerchantOffers => merchant_offers(rules, stacks, e, scratch),
         ItemPacket::Walk(walk) => walk(rules, stacks, e),
     })
-}
-
-pub fn creative_slot_packet<S>(
-    c: &mut Ctx<'_, S>,
-    frame: Frame<'_>,
-    rules: &StackRules,
-    target: i32,
-) -> Result<Handled, TranslateError> {
-    let session = &mut *c.session;
-    let mut stacks = Stacks::new(&c.hop.up, &[], &mut session.counters.pruned)
-        .with_registry_keys(&session.reader_facts.get().registry_keys);
-    creative_slot(
-        rules,
-        &mut stacks,
-        &mut session.edits,
-        &mut session.scratch,
-        target,
-        frame.body,
-        &mut c.out,
-    )
-    .map(|()| Handled::Done)
 }
 
 pub fn creative_slot(
