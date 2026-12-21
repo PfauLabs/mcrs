@@ -4,8 +4,6 @@ use mcrs_minecraft_protocol_translation_core::{Edits, Frame, MALFORMED, Records,
 
 use crate::{Ctx, Handled};
 
-const CUSTOM_STAT: &str = "minecraft:custom_stat";
-
 const STAT_BYTES: usize = 12;
 
 #[derive(Clone, Copy)]
@@ -42,8 +40,8 @@ pub fn award_stats_round_trip<S>(
     let session = &mut *c.session;
     let out = &mut c.out;
     let (down, up) = (&hop.down, &hop.up);
-    let custom = down.registry(CUSTOM_STAT)?;
-    let custom_up = up.registry(CUSTOM_STAT)?;
+    let custom = down.custom_stat.ok_or(TranslateError::Internal)?;
+    let custom_up = up.custom_stat.ok_or(TranslateError::Internal)?;
     let mut input = frame.body;
     let entries = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     session.scratch.clear();

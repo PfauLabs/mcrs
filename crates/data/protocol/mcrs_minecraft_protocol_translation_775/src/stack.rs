@@ -26,9 +26,6 @@ use mcrs_minecraft_protocol_translation_rules::{
 
 use crate::body;
 
-const ATTRIBUTE: &str = "minecraft:attribute";
-const BLOCK_ENTITY_TYPE: &str = "minecraft:block_entity_type";
-
 pub(crate) static RULES: StackRules = StackRules {
     patch,
     prelude: no_prelude,
@@ -80,9 +77,8 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         self.core.direction()
     }
 
-    fn registry(&mut self, name: &str) -> Result<Remap, ShapeError> {
-        let remap = self.core.remaps().registry(name);
-        remap.map_err(|error| self.core.fail(error))
+    fn required(&mut self, remap: Option<Remap>) -> Result<Remap, ShapeError> {
+        remap.ok_or_else(|| self.core.fail(TranslateError::Internal))
     }
 
     fn special(&self, component: ComponentType) -> Option<Special> {
@@ -115,7 +111,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         let Some(Shape::List { item, .. }) = walk.node(root) else {
             return Err(self.core.fail(TranslateError::Internal));
         };
-        let attributes = self.registry(ATTRIBUTE)?;
+        let attributes = self.required(self.core.remaps().attribute)?;
         let at = *input;
         let listed = VarInt::decode(input)
             .map_err(|_| self.core.fail(MALFORMED))?
@@ -155,7 +151,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
-        let types = self.registry(BLOCK_ENTITY_TYPE)?;
+        let types = self.required(self.core.remaps().block_entity_type)?;
         let mut peek = *input;
         let id = VarInt::decode(&mut peek)
             .map_err(|_| self.core.fail(MALFORMED))?

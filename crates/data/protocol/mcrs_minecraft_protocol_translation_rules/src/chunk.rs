@@ -310,13 +310,12 @@ pub(crate) fn map_section_updates(
     Ok(())
 }
 
-const BLOCK_ENTITY_TYPE: &str = "minecraft:block_entity_type";
 const END_TAG: u8 = 0;
 const ITEM_ID: &str = "id";
 const EFFECTS: &str = "effects";
 
 pub fn block_entity_types(hop: &HopContext) -> Result<Remap, TranslateError> {
-    hop.down.registry(BLOCK_ENTITY_TYPE)
+    hop.down.block_entity_type.ok_or(TranslateError::Internal)
 }
 
 pub fn block_entities<'a>(

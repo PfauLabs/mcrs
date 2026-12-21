@@ -23,9 +23,6 @@ use crate::state::State;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 
-const CUSTOM_STAT: &str = "minecraft:custom_stat";
-const MAP_DECORATION_TYPE: &str = "minecraft:map_decoration_type";
-
 const ANIMATE_MAIN_HAND: u8 = 0;
 const ANIMATE_OFF_HAND: u8 = 3;
 
@@ -234,7 +231,7 @@ pub(crate) fn award_stats(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let custom = c.hop.down.registry(CUSTOM_STAT)?;
+    let custom = c.hop.down.custom_stat.ok_or(TranslateError::Internal)?;
     let newer = HOVERS
         .layouts
         .and_then(|pair| pair.newer.custom_stats)
@@ -255,7 +252,10 @@ pub(crate) fn map_item_data(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
-    let decoration = hop.down.registry(MAP_DECORATION_TYPE)?;
+    let decoration = hop
+        .down
+        .map_decoration_type
+        .ok_or(TranslateError::Internal)?;
     let mut degraded = 0u64;
     out.edit(&mut session.edits, target::MAP_ITEM_DATA, body, |e| {
         degraded = HOVERS.map_item_data(e, |e| e.map_var_int(&decoration).map(drop))?;

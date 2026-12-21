@@ -151,6 +151,10 @@ pub struct Remaps {
     pub mob_effect: Remap,
     pub potion: Remap,
     pub command_argument_type: Remap,
+    pub attribute: Option<Remap>,
+    pub block_entity_type: Option<Remap>,
+    pub custom_stat: Option<Remap>,
+    pub map_decoration_type: Option<Remap>,
 }
 
 impl Remaps {
@@ -174,6 +178,10 @@ impl Remaps {
             mob_effect: registry("minecraft:mob_effect")?,
             potion: registry("minecraft:potion")?,
             command_argument_type: registry("minecraft:command_argument_type")?,
+            attribute: registry("minecraft:attribute"),
+            block_entity_type: registry("minecraft:block_entity_type"),
+            custom_stat: registry("minecraft:custom_stat"),
+            map_decoration_type: registry("minecraft:map_decoration_type"),
         })
     }
 
@@ -184,11 +192,5 @@ impl Remaps {
         } else {
             Direction::Up
         }
-    }
-
-    pub fn registry(&self, name: &str) -> Result<Remap, TranslateError> {
-        let registry = Registry::named(name).ok_or(TranslateError::Internal)?;
-        Remap::new(self.item.from(), self.item.to(), Domain::Registry(registry))
-            .map_err(|_| TranslateError::Internal)
     }
 }

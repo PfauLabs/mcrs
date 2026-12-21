@@ -10,7 +10,6 @@ use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks, add_entity
 use crate::body::HOVERS;
 use crate::particle;
 
-const ATTRIBUTE: &str = "minecraft:attribute";
 const TEAM_ADD: u8 = 0;
 const TEAM_CHANGE: u8 = 2;
 const NO_COLOUR: i32 = 21;
@@ -112,7 +111,7 @@ pub(crate) fn update_attributes(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let (hop, session, out, body) = (c.hop, &mut *c.session, &mut c.out, frame.body);
-    let attribute = hop.down.registry(ATTRIBUTE)?;
+    let attribute = hop.down.attribute.ok_or(TranslateError::Internal)?;
     let start = out.buf.len();
     let mut removed = 0u64;
     let mut kept = 0u32;
