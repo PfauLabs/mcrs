@@ -14,9 +14,10 @@ use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{container_click_with, entry_count};
 
+use crate::renames;
 use crate::state::State;
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DataComponentType, MAP_COLOR_776, SWING_ANIMATION_776,
+    DataComponentType, MAP_COLOR_776,
 };
 
 const SWING_WINDOW_TICKS: u8 = 3;
@@ -213,11 +214,11 @@ fn never_component(remaps: &Remaps, id: i32) -> bool {
 }
 
 fn component(remaps: &Remaps, id: u32) -> Result<i32, TranslateError> {
-    if id == SWING_ANIMATION_776 {
+    if let Some(newer) = renames::newer_component(remaps.from, id) {
         return remaps
             .to
             .data_component_types
-            .and_then(|order| order.id(DataComponentType::AttackAnimation))
+            .and_then(|order| order.id(newer))
             .and_then(|id| i32::try_from(id).ok())
             .ok_or(TranslateError::Internal);
     }

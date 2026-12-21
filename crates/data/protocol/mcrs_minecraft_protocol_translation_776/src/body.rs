@@ -1,4 +1,3 @@
-use alloc::format;
 use alloc::string::{String, ToString};
 use mcrs_minecraft_protocol::PROTOCOL_26_2;
 use mcrs_minecraft_protocol_translation_core::Schema;
@@ -7,13 +6,14 @@ use mcrs_minecraft_text::field_name::COMPONENTS;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
+use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
     Counting, HoverItem, Hovers, KeySubstitute, KeyWalk, ListSounds, ObjectContent, SoundIdKey,
     SoundRule, apply_block_rules, child_mut, components_down, retain_counted,
 };
-use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_in};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
+use crate::renames;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
 
@@ -37,8 +37,6 @@ const ENCHANTMENT: &str = "minecraft:enchantment";
 const BIOME: &str = "minecraft:worldgen/biome";
 const MAP_DECORATION_TYPE: &str = "minecraft:map_decoration_type";
 const REMOVED: char = '!';
-const ATTACK_ANIMATION: &str = "minecraft:attack_animation";
-const SWING_ANIMATION: &str = "minecraft:swing_animation";
 const ID: &str = "id";
 
 const MIN_USE_DURATION: f32 = 0.05;
@@ -342,12 +340,14 @@ fn hover_item(_: &Hovers, item: &mut NbtCompound) -> HoverItem {
 
 fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
     for (key, _) in &mut components.child_tags {
-        let (removed, name) = match key.strip_prefix(REMOVED) {
-            Some(name) => ("!", name),
-            None => ("", key.as_str()),
+        let kept = if key.starts_with(REMOVED) {
+            REMOVED.len_utf8()
+        } else {
+            0
         };
-        if same_key(name, ATTACK_ANIMATION) {
-            *key = format!("{removed}{SWING_ANIMATION}");
+        if let Some(older) = key.get(kept..).and_then(renames::older_name) {
+            key.truncate(kept);
+            key.push_str(older);
         }
     }
     let mut dropped = components_down(

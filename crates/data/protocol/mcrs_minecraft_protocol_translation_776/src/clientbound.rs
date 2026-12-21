@@ -16,9 +16,9 @@ use mcrs_minecraft_protocol_translation_rules::{award_stats_merged_with, map_sou
 use crate::body::HOVERS;
 use crate::chunk::bit_set;
 use crate::particle;
+use crate::renames;
 use crate::state::State;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
-use mcrs_minecraft_predicate_key::custom_stat_keys::CustomStat;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 
 const CUSTOM_STAT: &str = "minecraft:custom_stat";
@@ -263,11 +263,11 @@ pub(crate) fn award_stats(
         .and_then(|pair| pair.newer.custom_stats)
         .ok_or(TranslateError::Internal)?;
     award_stats_merged_with(c, frame, |value| {
-        let value = if newer.key(value) == Some(CustomStat::SleepInStrawBed) {
-            newer.id(CustomStat::SleepInBed).unwrap_or(value)
-        } else {
-            value
-        };
+        let value = newer
+            .key(value)
+            .and_then(|key| renames::CUSTOM_STATS.iter().find(|row| row.0 == key))
+            .and_then(|row| newer.id(row.1))
+            .unwrap_or(value);
         custom.get(value)
     })
 }

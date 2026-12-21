@@ -1,9 +1,10 @@
 use crate::block_entity;
 use crate::body;
+use crate::renames;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DataComponentType, MAP_COLOR_776, SWING_ANIMATION_776,
+    DataComponentType, MAP_COLOR_776,
 };
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::CheckOnly;
@@ -53,25 +54,19 @@ pub(crate) const MIN_USE_SECONDS: f32 = 0.05;
 fn component(remaps: &Remaps, source: u32) -> Option<u32> {
     let mapped = || remaps.data_component_type.get(source);
     match remaps.direction() {
-        Direction::Down => {
-            let key = remaps
-                .from
-                .data_component_types
-                .and_then(|order| order.key(source));
-            if key == Some(DataComponentType::AttackAnimation) {
-                Some(SWING_ANIMATION_776)
-            } else {
-                mapped()
-            }
-        }
-        Direction::Up => (source == SWING_ANIMATION_776)
-            .then(|| {
+        Direction::Down => remaps
+            .from
+            .data_component_types
+            .and_then(|order| order.key(source))
+            .and_then(|key| renames::older_component(remaps.to, key))
+            .or_else(mapped),
+        Direction::Up => renames::newer_component(remaps.from, source)
+            .and_then(|key| {
                 remaps
                     .to
                     .data_component_types
-                    .and_then(|order| order.id(DataComponentType::AttackAnimation))
+                    .and_then(|order| order.id(key))
             })
-            .flatten()
             .or_else(mapped),
     }
 }

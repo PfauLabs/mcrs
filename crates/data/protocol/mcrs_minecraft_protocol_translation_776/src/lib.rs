@@ -12,6 +12,7 @@ mod data;
 mod entity;
 mod hop;
 mod particle;
+mod renames;
 mod serverbound;
 mod stack;
 mod state;
