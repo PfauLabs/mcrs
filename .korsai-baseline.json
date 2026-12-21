@@ -5488,11 +5488,6 @@
     },
     {
       "rule": "silent-error",
-      "key": "mcrs_minecraft_client_jar::native::third_party_launcher_jars",
-      "fingerprint": "c5884060a174b559"
-    },
-    {
-      "rule": "silent-error",
       "key": "mcrs_minecraft_client_local_player::block_breaking::<ClientWorld as BreakWorld>::send",
       "fingerprint": "c9bb48ab5cadaf1d"
     },
