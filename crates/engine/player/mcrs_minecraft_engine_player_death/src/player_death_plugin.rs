@@ -9,10 +9,9 @@ use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use mcrs_minecraft_engine_damage::{DamagePlugin, DamageSet, Damaged, Died, RespawnRequest};
-use mcrs_minecraft_engine_entity::ChangeDimensionRequest;
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_player::PoseSystems;
-use mcrs_minecraft_engine_player_flow::{EnterLevel, EnterLevelSet};
+use mcrs_minecraft_engine_player_flow::EnterLevelSet;
 use mcrs_minecraft_engine_player_state::OwnAttributesSet;
 use mcrs_minecraft_engine_tick::TickSet;
 
@@ -80,8 +79,6 @@ impl Plugin for PlayerDeathPlugin {
                 .in_set(TickSet::Project),
         );
         app.add_message::<RespawnRequest>();
-        app.add_message::<ChangeDimensionRequest>();
-        app.add_message::<EnterLevel>();
         app.add_systems(
             FixedUpdate,
             (
