@@ -20,3 +20,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
 pub(crate) fn text_up(text: &mut NbtTag) -> u64 {
     text::up(text, saved::item_up)
 }
+
+pub(crate) fn json(text: &mut NbtTag) -> u64 {
+    text::to_json(&HOVERS, text).unwrap_or(1)
+}

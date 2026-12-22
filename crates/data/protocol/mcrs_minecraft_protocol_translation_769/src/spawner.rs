@@ -4,9 +4,9 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{KeySubstitute, child_mut, full_key, same_key};
 
+use crate::body;
 use crate::data::KEY_SUBSTITUTES;
 use crate::event::take;
-use crate::text;
 
 const ENTITY_TYPE: &str = "minecraft:entity_type";
 const TEXT_DISPLAY: &str = "minecraft:text_display";
@@ -66,12 +66,12 @@ fn spawned(entity: &mut NbtCompound) -> u64 {
     }
     let mut lost = 0u64;
     if let Some(name) = child_mut(entity, "CustomName") {
-        lost = text::json(name);
+        lost = body::json(name);
     }
     if id.as_deref().is_some_and(|id| same_key(TEXT_DISPLAY, id))
         && let Some(shown) = child_mut(entity, "text")
     {
-        lost = lost.saturating_add(text::json(shown));
+        lost = lost.saturating_add(body::json(shown));
     }
     if let Some(NbtTag::List(passengers)) = child_mut(entity, "Passengers") {
         for passenger in passengers {
