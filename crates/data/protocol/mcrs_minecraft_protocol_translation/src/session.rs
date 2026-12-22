@@ -39,7 +39,7 @@ impl HopStates {
         #[cfg(feature = "oldest-772")]
         self.v772.leave_game();
         #[cfg(feature = "oldest-770")]
-        self.v770.leave_game();
+        self.v770.forget_entities();
     }
 }
 

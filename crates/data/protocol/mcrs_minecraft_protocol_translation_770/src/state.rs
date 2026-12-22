@@ -41,11 +41,7 @@ impl Ghast {
 }
 
 impl State {
-    pub fn leave_game(&mut self) {
-        self.entities.clear();
-    }
-
-    pub fn level_end(&mut self) {
+    pub fn forget_entities(&mut self) {
         self.entities.clear();
     }
 }

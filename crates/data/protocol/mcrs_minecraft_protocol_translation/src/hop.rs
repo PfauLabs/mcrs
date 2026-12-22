@@ -257,7 +257,7 @@ const RULES_770: HopRules = HopRules {
     },
     session_scope: |phase, id| hop770::HOP.is_session(phase, id),
     level_end: Some(|_, _, states, _| {
-        states.v770.level_end();
+        states.v770.forget_entities();
         Ok(())
     }),
 };
