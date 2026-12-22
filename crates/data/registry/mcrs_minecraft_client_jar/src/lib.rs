@@ -40,7 +40,7 @@ mod web;
 
 pub use asset_object::{AssetObject, INDEX_OBJECTS, OBJECTS};
 #[cfg(not(target_family = "wasm"))]
-pub use data::{ClientJar, vanilla_data};
+pub use data::{ClientJar, english, vanilla_data};
 pub use fonts::{FontHint, font_files};
 pub use index_layer::{IndexLayer, ObjectFailure};
 pub use jar_error::JarError;

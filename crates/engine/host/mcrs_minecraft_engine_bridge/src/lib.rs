@@ -5,6 +5,7 @@ mod dim_inputs;
 mod disconnect;
 mod latency;
 mod online_count;
+mod player_chat_index;
 mod probes;
 mod session;
 

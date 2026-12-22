@@ -17,8 +17,53 @@ pub const TAME_FLAGS: u8 = 18;
 pub const MOB_FLAG_NO_AI: i8 = 1 << 0;
 pub const MOB_FLAG_LEFT_HANDED: i8 = 1 << 1;
 
+pub const DISPLAY_INTERPOLATION_START: u8 = 8;
+pub const DISPLAY_INTERPOLATION_DURATION: u8 = 9;
+pub const DISPLAY_TELEPORT_DURATION: u8 = 10;
+pub const DISPLAY_TRANSLATION: u8 = 11;
+pub const DISPLAY_SCALE: u8 = 12;
+pub const DISPLAY_LEFT_ROTATION: u8 = 13;
+pub const DISPLAY_RIGHT_ROTATION: u8 = 14;
+pub const DISPLAY_BILLBOARD: u8 = 15;
+pub const DISPLAY_BRIGHTNESS: u8 = 16;
+pub const DISPLAY_VIEW_RANGE: u8 = 17;
+pub const DISPLAY_SHADOW_RADIUS: u8 = 18;
+pub const DISPLAY_SHADOW_STRENGTH: u8 = 19;
+pub const DISPLAY_CULLING_WIDTH: u8 = 20;
+pub const DISPLAY_CULLING_HEIGHT: u8 = 21;
+pub const DISPLAY_OUTLINE_COLOR: u8 = 22;
+pub const BLOCK_DISPLAY_BLOCK: u8 = 23;
+pub const ITEM_DISPLAY_ITEM: u8 = 23;
+pub const ITEM_DISPLAY_CONTEXT: u8 = 24;
+pub const TEXT_DISPLAY_TEXT: u8 = 23;
+pub const TEXT_DISPLAY_LINE_WIDTH: u8 = 24;
+pub const TEXT_DISPLAY_BACKGROUND: u8 = 25;
+pub const TEXT_DISPLAY_OPACITY: u8 = 26;
+pub const TEXT_DISPLAY_FLAGS: u8 = 27;
+
+pub const INTERACTION_WIDTH: u8 = 8;
+pub const INTERACTION_HEIGHT: u8 = 9;
+pub const INTERACTION_RESPONSE: u8 = 10;
+pub const ITEM_FRAME_FRONT: u8 = 8;
+pub const ITEM_FRAME_ITEM: u8 = 9;
+pub const ITEM_FRAME_ROTATION: u8 = 10;
+pub const ARMOR_STAND_FLAGS: u8 = 15;
+pub const ARMOR_STAND_HEAD: u8 = 16;
+pub const ARMOR_STAND_BODY: u8 = 17;
+pub const ARMOR_STAND_LEFT_ARM: u8 = 18;
+pub const ARMOR_STAND_RIGHT_ARM: u8 = 19;
+pub const ARMOR_STAND_LEFT_LEG: u8 = 20;
+pub const ARMOR_STAND_RIGHT_LEG: u8 = 21;
+
+pub const ARMOR_STAND_FLAG_SMALL: u8 = 1 << 0;
+pub const ARMOR_STAND_FLAG_ARMS: u8 = 1 << 2;
+pub const ARMOR_STAND_FLAG_NO_BASE_PLATE: u8 = 1 << 3;
+pub const ARMOR_STAND_FLAG_MARKER: u8 = 1 << 4;
+
 pub const SHARED_FLAG_SHIFT: u8 = 1 << 1;
 pub const SHARED_FLAG_SPRINT: u8 = 1 << 3;
+pub const SHARED_FLAG_INVISIBLE: u8 = 1 << 5;
+pub const SHARED_FLAG_GLOWING: u8 = 1 << 6;
 
 pub const ITEM_DISPLAY_CONTEXT_773: u8 = 24;
 pub const COPPER_GOLEM_WEATHERING_773: u8 = 16;

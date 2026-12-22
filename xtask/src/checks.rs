@@ -205,10 +205,11 @@ const INVENTORY_EDGE_PREFIXES: [&str; 9] = [
     "mcrs_minecraft_inventory_server",
 ];
 
-const GAME_DATA_PACKAGES: [&str; 9] = [
+const GAME_DATA_PACKAGES: [&str; 10] = [
     "mcrs_minecraft_block",
     "mcrs_minecraft_chunk",
     "mcrs_minecraft_entity",
+    "mcrs_minecraft_entity_kind",
     "mcrs_minecraft_item",
     "mcrs_minecraft_particle",
     "mcrs_minecraft_protocol_clientbound",

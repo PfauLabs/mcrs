@@ -90,7 +90,11 @@ fn third_party_launcher_jars(_id: &str, _installed: &str) -> Vec<PathBuf> {
     Vec::new()
 }
 
-pub fn locate(paths: &[PathBuf], artifact: &Artifact, progress: &Progress) -> Option<Vec<u8>> {
+pub(crate) fn locate(
+    paths: &[PathBuf],
+    artifact: &Artifact,
+    progress: &Progress,
+) -> Option<Vec<u8>> {
     paths.iter().find_map(|path| {
         if fs::metadata(path).ok()?.len() != artifact.size {
             return None;

@@ -2,7 +2,7 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_voxel_shape::VoxelShape;
 
-use crate::level::LightLevel;
+use mcrs_minecraft_core::LightLevel;
 
 #[derive(Clone, Debug)]
 pub struct LightProperties {

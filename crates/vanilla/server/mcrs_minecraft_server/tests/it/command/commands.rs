@@ -30,6 +30,7 @@ use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::VanillaBlocksPlugin;
 use mcrs_minecraft_server::VanillaChatPlugin;
 use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
+use mcrs_minecraft_vanilla_chat::ChatCommandsPlugin;
 use mcrs_minecraft_vanilla_command::{Teleport, TeleportPlayer, VanillaCommandsPlugin};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 use mcrs_minecraft_vanilla_server_state::{ServerStateCommandsPlugin, ServerStatePlugin};
@@ -51,7 +52,8 @@ use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_text::{IntoText, TextContent, TranslateArg};
 
 use crate::host_app::{self, PlayServer};
-use crate::support::chats;
+use crate::mock_connection::drain_queue;
+use crate::support::{chats, player_display_name};
 use mcrs_minecraft_engine_bridge::{
     OutboundFlush, OutboundQueue, PendingConnections, QueuedPacket, SessionConnection,
     bridge_outbound,
@@ -129,6 +131,7 @@ pub(crate) fn command_host(limits: Limits) -> bevy_app::App {
     app.add_plugins(VanillaChatPlugin);
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins(ServerStateCommandsPlugin);
+    app.add_plugins(ChatCommandsPlugin);
     app.add_plugins(LocateCommandPlugin);
     app.add_command(echo_at("echo"), run_echo).unwrap();
     app.add_command(echo_at("shout"), run_echo).unwrap();
@@ -332,16 +335,21 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
             "kill",
             "list",
             "locate",
+            "me",
+            "msg",
+            "say",
             "shout",
             "summon",
             "teleport",
+            "tell",
             "time",
             "tp",
+            "w",
             "weather"
         ]
     );
     let (guest, packets) = server.join(GUEST, "Guest");
-    assert_eq!(root_literals(&packets), ["list"]);
+    assert_eq!(root_literals(&packets), ["me", "list", "msg", "tell", "w"]);
 
     assert_eq!(suggest(&mut server, op, "/ec"), ["echo"]);
     assert!(suggest(&mut server, guest, "/ec").is_empty());
@@ -365,14 +373,13 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
         .unwrap();
     assert_eq!(
         too_low,
-        Text::translate_args(
+        red(Text::translate_args(
             "argument.integer.low",
             vec![
                 TranslateArg::Number(NbtTag::Int(1)),
                 TranslateArg::Number(NbtTag::Int(0))
             ],
-        )
-        .color(mcrs_minecraft_text::Color::RED),
+        )),
         "the minimum, then the value, as numbers"
     );
     assert_eq!(context, error_context("echo ", "0", "echo 0"));
@@ -380,18 +387,21 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
 
 fn error_context(before: &str, rest: &str, line: &str) -> Text<Named> {
     use mcrs_minecraft_text::Color;
-    let mut context = before.to_owned().into_text();
+    let mut context = Text::text("");
+    if !before.is_empty() {
+        context = context.add_child(before.to_owned());
+    }
     if !rest.is_empty() {
         context = context.add_child(rest.to_owned().color(Color::RED).underlined());
     }
-    context
-        .add_child(
-            Text::translate("command.context.here", vec![])
-                .color(Color::RED)
-                .italic(),
-        )
+    context = context.add_child(
+        Text::translate("command.context.here", vec![])
+            .color(Color::RED)
+            .italic(),
+    );
+    red(context
         .color(Color::GRAY)
-        .on_click_suggest_command(format!("/{line}"))
+        .on_click_suggest_command(format!("/{line}")))
 }
 
 #[test]
@@ -464,7 +474,7 @@ fn an_admin_message_reaches_only_the_other_listed_operators_of_every_dimension()
     let admin = Text::translate(
         "chat.type.admin",
         vec![
-            "Op".into_text(),
+            player_display_name("Op", OPERATOR),
             Text::translate(
                 "commands.gamemode.success.self",
                 vec![Text::translate("gameMode.spectator", vec![])],
@@ -580,8 +590,17 @@ pub(crate) fn translated(key: &'static str, with: &[&str]) -> Text<Named> {
     )
 }
 
+pub(crate) fn moved_to(player: Text<Named>, at: [&str; 3]) -> Text<Named> {
+    let mut with = vec![player];
+    with.extend(at.map(|axis| axis.to_owned().into_text()));
+    Text::translate("commands.teleport.success.location.single", with)
+}
+
 pub(crate) fn red(text: Text<Named>) -> Text<Named> {
-    mcrs_minecraft_text::IntoText::color(text, mcrs_minecraft_text::Color::RED)
+    mcrs_minecraft_text::IntoText::color(
+        Text::text("").add_child(text),
+        mcrs_minecraft_text::Color::RED,
+    )
 }
 
 #[test]
@@ -867,12 +886,8 @@ fn connect(server: &mut PlayServer, anchor: Entity) -> Entity {
 }
 
 fn received_by(server: &mut PlayServer, connection: Entity) -> Vec<PacketPayload> {
-    server
-        .app
-        .world_mut()
-        .get_mut::<OutboundQueue>(connection)
-        .unwrap()
-        .drain()
+    drain_queue(server.app.world_mut(), connection)
+        .into_iter()
         .filter_map(|packet| match packet {
             QueuedPacket::Payload(payload) => Some(payload),
             _ => None,
@@ -1033,9 +1048,9 @@ fn execute_modifies_the_source_of_each_later_stage() {
     );
     assert_eq!(
         chats(&packets),
-        [translated(
-            "commands.teleport.success.location.single",
-            &["Op", "0.500000", "64.000000", "0.500000"]
+        [moved_to(
+            player_display_name("Op", OPERATOR),
+            ["0.500000", "64.000000", "0.500000"]
         )]
     );
     let rotation = transform(&mut server, op).rotation;
@@ -1106,9 +1121,9 @@ fn execute_stops_at_the_fork_and_sequence_limits() {
     assert_eq!(
         (told, at(&mut server, op), at(&mut server, guest)),
         (
-            vec![translated(
-                "commands.teleport.success.location.single",
-                &["Op", "1.500000", "64.000000", "1.500000"]
+            vec![moved_to(
+                player_display_name("Op", OPERATOR),
+                ["1.500000", "64.000000", "1.500000"]
             )],
             DVec3::new(1.5, 64.0, 1.5),
             DVec3::new(8.5, 64.0, 8.5)
@@ -1309,9 +1324,9 @@ fn execute_in_runs_the_rest_of_the_line_in_the_named_dimension() {
     );
     assert_eq!(
         chats(&packets),
-        [translated(
-            "commands.teleport.success.location.single",
-            &["Nether", "100.000000", "64.000000", "-20.000000"]
+        [moved_to(
+            player_display_name("Nether", THIRD),
+            ["100.000000", "64.000000", "-20.000000"]
         )],
         "the operator hears from the Nether"
     );
@@ -1340,9 +1355,9 @@ fn suggestions_name_the_players_and_the_dimensions_that_run_anywhere() {
 fn a_forked_chain_keeps_its_fork_and_its_cost_in_the_dimension_it_moves_to() {
     let (mut server, op, _) = two_dimensions(Limits::default());
     let line = "execute as @a in minecraft:the_nether run tp Nether 0 64 0";
-    let moved = translated(
-        "commands.teleport.success.location.single",
-        &["Nether", "0.500000", "64.000000", "0.500000"],
+    let moved = moved_to(
+        player_display_name("Nether", THIRD),
+        ["0.500000", "64.000000", "0.500000"],
     );
     assert_eq!(
         chats(&command(&mut server, op, line)),
@@ -1478,9 +1493,9 @@ fn execute_in_moves_the_source_player_to_another_dimension() {
     );
     assert_eq!(
         chats(&packets),
-        [translated(
-            "commands.teleport.success.location.single",
-            &["Op", "0.500000", "100.000000", "0.500000"]
+        [moved_to(
+            player_display_name("Op", OPERATOR),
+            ["0.500000", "100.000000", "0.500000"]
         )]
     );
     assert_eq!(
@@ -1563,11 +1578,11 @@ fn gamemode_changes_every_dimension_unless_selector_is_world_limited() {
             Text::translate("commands.gamemode.success.self", vec![mode()]),
             Text::translate(
                 "commands.gamemode.success.other",
-                vec!["Guest".into_text(), mode()]
+                vec![player_display_name("Guest", GUEST), mode()]
             ),
             Text::translate(
                 "commands.gamemode.success.other",
-                vec!["Nether".into_text(), mode()]
+                vec![player_display_name("Nether", THIRD), mode()]
             ),
         ]
     );
@@ -1602,11 +1617,11 @@ fn a_target_that_an_earlier_stage_changed_is_not_changed_again() {
             Text::translate("commands.gamemode.success.self", vec![mode()]),
             Text::translate(
                 "commands.gamemode.success.other",
-                vec!["Guest".into_text(), mode()]
+                vec![player_display_name("Guest", GUEST), mode()]
             ),
             Text::translate(
                 "commands.gamemode.success.other",
-                vec!["Nether".into_text(), mode()]
+                vec![player_display_name("Nether", THIRD), mode()]
             ),
         ]
     );
@@ -1831,7 +1846,7 @@ fn the_client_parses_the_tree_it_receives_and_shows_the_usage_of_the_caret() {
     };
     assert_eq!(
         (error.kind, error.position),
-        (ErrorKind::Library(LibraryError::UnknownArgument), 39),
+        (ErrorKind::Library(LibraryError::UnknownArgument), Some(39)),
         "a separator with nothing after it is trailing data, and the destination has no child"
     );
     let highlights: Vec<_> = input
@@ -1960,7 +1975,10 @@ fn data_get_entity_reads_a_player_through_the_player_file_codec() {
             "data get entity @p Pos",
             said(
                 "commands.data.entity.query",
-                vec![name("Op"), name("[8.5d, 64.0d, 8.5d]")],
+                vec![
+                    MessageArg::Text(player_display_name("Op", OPERATOR)),
+                    name("[8.5d, 64.0d, 8.5d]"),
+                ],
             ),
         ),
         (
@@ -1969,7 +1987,7 @@ fn data_get_entity_reads_a_player_through_the_player_file_codec() {
                 "commands.data.entity.get",
                 vec![
                     name("foodSaturationLevel"),
-                    name("Op"),
+                    MessageArg::Text(player_display_name("Op", OPERATOR)),
                     name("-0.00"),
                     (-1).into(),
                 ],
@@ -2072,8 +2090,7 @@ fn data_get_block_reads_the_saved_data_of_a_block_entity() {
 #[test]
 fn list_names_every_player_in_join_order_with_the_configured_limit() {
     use mcrs_minecraft_engine_login::login::JoinLimits;
-    use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
-    use mcrs_minecraft_text::{Color, HoverEvent};
+    use mcrs_minecraft_text::Color;
     let mut app = command_host(Limits::default());
     app.insert_resource(JoinLimits {
         max_players: 7,
@@ -2091,21 +2108,7 @@ fn list_names_every_player_in_join_order_with_the_configured_limit() {
     let nether = host_app::label_of(&server.app, "minecraft:the_nether");
     server.join_in(nether, THIRD, "Zoe");
     let (amy, _) = server.join(GUEST, "Amy");
-    let name = |player: &str, uuid: Uuid| {
-        let mut text = player
-            .to_owned()
-            .into_text()
-            .on_click_suggest_command(format!("/tell {player} "))
-            .insertion(player.to_owned());
-        text.style.hover_event = Some(HoverEvent::ShowEntity {
-            id: ResourceKeyBuf::from_location(
-                ResourceLocationBuf::new("minecraft", "player").unwrap(),
-            ),
-            uuid,
-            name: Some(player.to_owned().into_text()),
-        });
-        text
-    };
+    let name = player_display_name;
     let id = |player: &str, uuid: &str| translated("commands.list.nameAndId", &[player, uuid]);
     let players = |list: Text<Named>| {
         Text::translate_args(
@@ -2161,12 +2164,14 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
             VanillaCommandsPlugin,
             ServerStateCommandsPlugin,
             AccessCommandsPlugin,
+            ChatCommandsPlugin,
             LocateCommandPlugin,
         ));
     });
     let locate_first = operator_tree(|app| {
         app.add_plugins((
             LocateCommandPlugin,
+            ChatCommandsPlugin,
             AccessCommandsPlugin,
             ServerStateCommandsPlugin,
             VanillaCommandsPlugin,
@@ -2177,32 +2182,39 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
     assert_eq!(
         root_literals(&packets),
         [
-            "execute",
-            "gamemode",
-            "teleport",
-            "tp",
-            "locate",
-            "summon",
-            "kill",
-            "damage",
             "attribute",
+            "execute",
+            "damage",
             "data",
-            "time",
-            "ban",
-            "pardon",
-            "banlist",
-            "op",
-            "deop",
-            "list",
-            "whitelist",
+            "difficulty",
+            "effect",
+            "me",
             "fill",
             "forceload",
+            "gamemode",
             "gamerule",
-            "weather",
+            "kick",
+            "kill",
+            "list",
+            "locate",
+            "msg",
+            "tell",
+            "w",
+            "say",
+            "summon",
+            "teleport",
+            "tp",
             "tick",
-            "environmentattribute",
-            "effect",
-            "difficulty"
+            "time",
+            "weather",
+            "banlist",
+            "ban",
+            "deop",
+            "op",
+            "pardon",
+            "stop",
+            "whitelist",
+            "environmentattribute"
         ]
     );
 }

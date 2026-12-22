@@ -9,6 +9,7 @@ pub enum BirthSource {
     Command { spawn: BlockPos, source: BlockPos },
     Block(BlockPos),
     Entity(EntityUuid),
+    Plugin(u64),
 }
 
 impl BirthSource {
@@ -40,6 +41,7 @@ impl BirthSource {
             Self::Command { .. } => 2,
             Self::Block(_) => 4,
             Self::Entity(_) => 5,
+            Self::Plugin(_) => 6,
         }
     }
 
@@ -48,6 +50,7 @@ impl BirthSource {
             Self::Command { spawn, source } => [block(spawn), block(source)],
             Self::Block(pos) => [block(pos), 0],
             Self::Entity(parent) => [parent.as_u128(), 0],
+            Self::Plugin(name_hash) => [u128::from(name_hash), 0],
         };
         [
             (first >> 64) as u64,

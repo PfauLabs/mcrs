@@ -1773,31 +1773,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_entity::entity_type_data::EntityTypeData::CAT",
-      "fingerprint": "d15425bddefbf04e"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_entity::entity_type_data::EntityTypeData::FROG",
-      "fingerprint": "1d3e07baa8f01940"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_entity::entity_type_data::EntityTypeData::PLAYER",
-      "fingerprint": "a51a9afc8a4cd9f3"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_entity::entity_type_data::EntityTypeData::WOLF",
-      "fingerprint": "3f48b33de535d85e"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_entity::entity_type_data::VariantIndices::NONE",
-      "fingerprint": "354431e96f7108c9"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_entity::villager::MIN_VILLAGER_LEVEL",
       "fingerprint": "d07fadc6f2062d84"
     },
@@ -2470,21 +2445,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_light_engine::level::LightBounds::sky_flip_span",
       "fingerprint": "02dbffc6b57ecb73"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_light_engine::level::LightLevel::MAX",
-      "fingerprint": "908a5fef54243dee"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_light_engine::level::LightLevel::ZERO",
-      "fingerprint": "78885115dc132b82"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_light_engine::level::LightLevel::saturating_sub",
-      "fingerprint": "a838856a2dd5c253"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -6208,11 +6168,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_server::runner::run_server_loop",
-      "fingerprint": "9b9aca950f3cf087"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_session::chunk_view::ChunkTrackingView::contains",
       "fingerprint": "8bbd70ed96a10fb1"
     },
@@ -6255,11 +6210,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_slots::slots::Slots::is_empty",
       "fingerprint": "428e5e10e0b22f69"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_entity::entity_type_data::EntityTypeData::ALL",
-      "fingerprint": "6ba3b2c0aca422f3"
     },
     {
       "rule": "unwired-code",
@@ -6603,11 +6553,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_item_stack_wire::wire_stack::WireStack::write",
-      "fingerprint": "a51e3818e7d8946b"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_item_stack_wire::wire_stack_with_length::WireStackWithLength::count",
       "fingerprint": "3d26ddb5d4bda03d"
     },
@@ -6665,11 +6610,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_light_engine::field::LightField::layout",
       "fingerprint": "5dc7fa9952319aa4"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_light_engine::level::LightLevel::brightness",
-      "fingerprint": "3b3f35ddaa303c5d"
     },
     {
       "rule": "unwired-code",

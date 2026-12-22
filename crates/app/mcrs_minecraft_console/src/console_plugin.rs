@@ -9,31 +9,42 @@ use mcrs_minecraft_engine_channel::{CommandHandoff, SourceState, ToDim};
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_session::PlayerSession;
 
-use mcrs_minecraft_lang::Language;
+use mcrs_minecraft_game_registries::chat_type::decorate;
+use mcrs_minecraft_registries::{CurrentRegistries, Registries};
+use mcrs_minecraft_text::{RawText, Text};
 
-use crate::answer_log::AnswerLog;
-use crate::console_lines::spawn_console_thread;
+use crate::answer_log::{AnswerSink, ConsoleAnswers};
+use crate::console_lines::{ConsoleLines, spawn_console_thread};
 
 const MAX_LINES_PER_TICK: usize = 2_000;
 
+const NOT_SECURE_MARK: &str = "[Not Secure] ";
+
 pub struct ConsolePlugin {
-    pub language: Language,
+    pub lines: ConsoleLines,
+    pub answers: ConsoleAnswers,
 }
 
 impl Plugin for ConsolePlugin {
     fn build(&self, app: &mut App) {
-        let log = match AnswerLog::spawn(self.language.clone()) {
+        let log = match AnswerSink::new(self.answers.clone()) {
             Ok(log) => log,
             Err(error) => {
                 tracing::error!(%error, "the console log did not start; the server runs without a console");
                 return;
             }
         };
-        let (send, receive) = flume::unbounded();
-        if let Err(error) = spawn_console_thread(send) {
-            tracing::error!(%error, "the console did not start; no command line runs from the standard input");
-            return;
-        }
+        let receive = match &self.lines {
+            ConsoleLines::StandardInput => {
+                let (send, receive) = flume::unbounded();
+                if let Err(error) = spawn_console_thread(send) {
+                    tracing::error!(%error, "the console did not start; no command line runs from the standard input");
+                    return;
+                }
+                receive
+            }
+            ConsoleLines::Channel(receive) => receive.clone(),
+        };
         app.insert_resource(Console {
             receive,
             pending: VecDeque::new(),
@@ -47,7 +58,7 @@ impl Plugin for ConsolePlugin {
 struct Console {
     receive: flume::Receiver<String>,
     pending: VecDeque<String>,
-    log: AnswerLog,
+    log: AnswerSink,
 }
 
 #[cfg_attr(mcrs_lint, mcrs::event_condition)]
@@ -96,13 +107,68 @@ pub fn log_console_answers(world: &mut World) {
     }
 }
 
-fn log_answers(mut packets: MessageReader<OutboundPlayerPacket>, console: Res<Console>) {
+fn log_answers(
+    mut packets: MessageReader<OutboundPlayerPacket>,
+    registries: Option<Res<CurrentRegistries>>,
+    mut console: ResMut<Console>,
+) {
+    let registries = registries.as_deref().map(|registries| &**registries);
     for packet in packets.read() {
-        let (PacketTarget::SinglePlayer(PlayerSession::SERVER), PacketPayload::SystemChat(chat)) =
-            (&packet.target, &packet.data)
-        else {
-            continue;
+        let mark = match packet.target {
+            PacketTarget::AllPlayers => Some(NOT_SECURE_MARK),
+            PacketTarget::SinglePlayer(PlayerSession::SERVER) => None,
+            _ => continue,
         };
-        console.log.push(chat.content.clone());
+        let (content, decoration) = match &packet.data {
+            PacketPayload::SystemChat(chat) if !chat.overlay => (chat.content.to_text().ok(), None),
+            PacketPayload::PlayerChat(chat) => (
+                match &chat.unsigned_content {
+                    Some(content) => content.to_text().ok(),
+                    None => Some(Text::text(chat.content.clone())),
+                },
+                Some((chat.chat_type.0, &chat.sender_name, &chat.target_name)),
+            ),
+            PacketPayload::DisguisedChat(chat) => (
+                chat.message.to_text().ok(),
+                Some((chat.chat_type.0, &chat.sender_name, &chat.target_name)),
+            ),
+            _ => continue,
+        };
+        let line = match decoration {
+            Some((chat_type, sender, target)) => content.and_then(|content| {
+                chat_line(
+                    registries,
+                    chat_type,
+                    mark,
+                    sender,
+                    target.as_ref(),
+                    content,
+                )
+            }),
+            None => content,
+        };
+        if let Some(line) = line {
+            console.log.push(line);
+        } else {
+            tracing::error!("a chat message for the console does not decode");
+        }
     }
+    console.log.flush();
+}
+
+fn chat_line(
+    registries: Option<&Registries>,
+    chat_type: u32,
+    mark: Option<&'static str>,
+    sender: &RawText<'_>,
+    target: Option<&RawText<'_>>,
+    content: Text,
+) -> Option<Text> {
+    let sender = sender.to_text().ok()?;
+    let target = target.map(RawText::to_text).transpose().ok()?;
+    let decorated = decorate(registries, chat_type, &sender, target.as_ref(), content);
+    Some(match mark {
+        Some(mark) => Text::text(mark) + decorated,
+        None => decorated,
+    })
 }

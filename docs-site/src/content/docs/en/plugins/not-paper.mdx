@@ -11,7 +11,7 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/mob_ai_plugin.rs
   - src/main.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
-  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_event.rs
   - crates/engine/command/mcrs_minecraft_command_engine/src/command_event.rs
   - issue:437
   - issue:180
@@ -60,7 +60,7 @@ The table lists what your code can already do, with the issue or the pull reques
 | Remove or replace a part of the server | The server is a group of plugins, and you can disable its members | <Status issue={279} /> |
 | Add your code to every dimension or to one | `add_dimension_plugin` and `add_dimension_plugin_to` | <Status issue={280} /> |
 | Vanilla gameplay as removable plugins | Done | <Status issue={282} /> |
-| Intercept and cancel a chat line | `PlayerChatEvent`, which an observer can cancel. `CommandEvent` does the same for a command line | <Status pr={636} state="works" /> |
+| Intercept and cancel a chat line | `ChatEvent`, which an observer can cancel. `CommandEvent` does the same for a command line | <Status pr={636} state="works" /> |
 | Register your own command | `add_command` with a typed command tree | <Status pr={579} state="works" /> |
 | Query mobs in your own system | Mobs are Bevy entities with motion and attributes; a supported brain adds an optional brain component | <Status pr={1077} state="works" /> |
 | Change damage and respawn rules | Filter `PendingHits`, read `Damaged` and `Died`, or write `RespawnRequest`; see [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/) | <Status pr={1082} state="works" /> |

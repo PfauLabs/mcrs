@@ -3,7 +3,7 @@ use crate::operator_broadcast::OperatorBroadcast;
 use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -35,12 +35,17 @@ pub fn deliver_outbox(world: &mut World) {
         if sends_feedback {
             messages.write_batch(feedback);
         }
-    }
-    for broadcast in broadcasts {
-        if logs_admins && broadcast.receiver != PlayerSession::SERVER {
-            tracing::info!("[{}: {}]", broadcast.source_name, broadcast.message);
+        if logs_admins {
+            let of_players = broadcasts
+                .iter()
+                .filter(|broadcast| broadcast.receiver != PlayerSession::SERVER);
+            messages.write_batch(of_players.filter_map(|broadcast| {
+                system_message(PlayerSession::SERVER, &broadcast.admin_text())
+            }));
         }
-        if sends_feedback {
+    }
+    if sends_feedback {
+        for broadcast in broadcasts {
             world.trigger(broadcast);
         }
     }

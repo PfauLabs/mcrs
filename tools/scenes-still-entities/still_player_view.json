@@ -1,0 +1,575 @@
+{
+ "name": "still_player_view",
+ "description": "The view of a creative player with the interface: name tags, invisibility, text through a block, the default background, the view range and item frames at night; before it, a change of the teleport duration during a teleport.",
+ "resolution": [
+  854,
+  480
+ ],
+ "world": {
+  "type": "flat_default",
+  "seed": "1",
+  "generate_structures": false,
+  "game_rules": {
+   "advance_time": false,
+   "advance_weather": false,
+   "spawn_mobs": false,
+   "mob_drops": false
+  }
+ },
+ "options": {
+  "renderDistance": "5",
+  "renderClouds": "\"false\""
+ },
+ "script": [
+  {
+   "commands": [
+    "gamerule minecraft:advance_time false",
+    "gamerule minecraft:spawn_mobs false",
+    "time set 6000",
+    "weather clear"
+   ]
+  },
+  {
+   "wait": 10
+  },
+  {
+   "command": "summon minecraft:block_display 0.5 -60 20.5 {UUID:[I;0,0,3,1],block_state:{Name:\"minecraft:stone\"},teleport_duration:10}"
+  },
+  {
+   "wait": 54
+  },
+  {
+   "command": "tp 00000000-0000-0000-0000-000300000001 0.5 -50 20.5"
+  },
+  {
+   "wait": 30
+  },
+  {
+   "command": "tp 00000000-0000-0000-0000-000300000001 0.5 -60 20.5"
+  },
+  {
+   "wait": 4
+  },
+  {
+   "command": "data merge entity 00000000-0000-0000-0000-000300000001 {teleport_duration:20}"
+  },
+  {
+   "wait": 24
+  },
+  {
+   "command": "gamemode creative Capture"
+  },
+  {
+   "hud": true
+  },
+  {
+   "commands": [
+    "fill 19 -60 2 25 -57 2 minecraft:stone",
+    "setblock 80 -59 -1 minecraft:stone"
+   ]
+  },
+  {
+   "command": "summon minecraft:item_frame 7 -59 0 {Facing:3b,Fixed:1b,Item:{id:\"minecraft:apple\",count:1,components:{\"minecraft:custom_name\":\"ItemName\"}}}"
+  },
+  {
+   "add_entity": {
+    "entity": 900001,
+    "type": "minecraft:pig",
+    "position": [
+     1.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900001,
+    "values": [
+     [
+      2,
+      "PigName"
+     ],
+     [
+      3,
+      true
+     ],
+     [
+      15,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900002,
+    "type": "minecraft:item_frame",
+    "position": [
+     4.0,
+     -59.0,
+     0.0
+    ],
+    "data": 3
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900002,
+    "values": [
+     [
+      2,
+      "FrameName"
+     ],
+     [
+      3,
+      true
+     ],
+     [
+      9,
+      "minecraft:apple"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900003,
+    "type": "minecraft:armor_stand",
+    "position": [
+     10.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900003,
+    "values": [
+     [
+      0,
+      32
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900004,
+    "type": "minecraft:armor_stand",
+    "position": [
+     12.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900004,
+    "values": [
+     [
+      2,
+      "StandName"
+     ],
+     [
+      3,
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900005,
+    "type": "minecraft:text_display",
+    "position": [
+     20.5,
+     -59.0,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900005,
+    "values": [
+     [
+      23,
+      "Through"
+     ],
+     [
+      27,
+      2
+     ],
+     [
+      12,
+      [
+       3,
+       3,
+       3
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900006,
+    "type": "minecraft:text_display",
+    "position": [
+     23.5,
+     -59.0,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900006,
+    "values": [
+     [
+      23,
+      "Hidden"
+     ],
+     [
+      12,
+      [
+       3,
+       3,
+       3
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900007,
+    "type": "minecraft:text_display",
+    "position": [
+     30.0,
+     -58.5,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900007,
+    "values": [
+     [
+      23,
+      "Default"
+     ],
+     [
+      25,
+      -65536
+     ],
+     [
+      27,
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900008,
+    "type": "minecraft:text_display",
+    "position": [
+     33.0,
+     -58.5,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900008,
+    "values": [
+     [
+      23,
+      "Red"
+     ],
+     [
+      25,
+      -65536
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900009,
+    "type": "minecraft:block_display",
+    "position": [
+     52.0,
+     -60.0,
+     -62.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900009,
+    "values": [
+     [
+      23,
+      "minecraft:stone"
+     ],
+     [
+      12,
+      [
+       4,
+       4,
+       4
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900010,
+    "type": "minecraft:block_display",
+    "position": [
+     64.0,
+     -60.0,
+     -66.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900010,
+    "values": [
+     [
+      23,
+      "minecraft:stone"
+     ],
+     [
+      12,
+      [
+       4,
+       4,
+       4
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900011,
+    "type": "minecraft:item_frame",
+    "position": [
+     80.0,
+     -59.0,
+     0.0
+    ],
+    "data": 3
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900011,
+    "values": [
+     [
+      9,
+      "minecraft:apple"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900012,
+    "type": "minecraft:glow_item_frame",
+    "position": [
+     82.0,
+     -59.0,
+     0.0
+    ],
+    "data": 3
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900012,
+    "values": [
+     [
+      9,
+      "minecraft:apple"
+     ]
+    ]
+   }
+  },
+  {
+   "wait": 5
+  },
+  {
+   "camera": {
+    "position": [
+     6.5,
+     -58.38,
+     8.0
+    ],
+    "yaw": 180,
+    "pitch": 0
+   }
+  },
+  {
+   "wait": 4
+  },
+  {
+   "capture": "names",
+   "at": {
+    "position": [
+     6.5,
+     -58.38,
+     8.0
+    ],
+    "yaw": 180,
+    "pitch": 0
+   }
+  },
+  {
+   "camera": {
+    "position": [
+     7.5,
+     -58.38,
+     3.5
+    ],
+    "yaw": 180,
+    "pitch": 2
+   }
+  },
+  {
+   "wait": 4
+  },
+  {
+   "capture": "crosshair",
+   "at": {
+    "position": [
+     7.5,
+     -58.38,
+     3.5
+    ],
+    "yaw": 180,
+    "pitch": 2
+   }
+  },
+  {
+   "camera": {
+    "position": [
+     22.0,
+     -58.38,
+     8.0
+    ],
+    "yaw": 180,
+    "pitch": 0
+   }
+  },
+  {
+   "wait": 4
+  },
+  {
+   "capture": "see_through",
+   "at": {
+    "position": [
+     22.0,
+     -58.38,
+     8.0
+    ],
+    "yaw": 180,
+    "pitch": 0
+   }
+  },
+  {
+   "camera": {
+    "position": [
+     31.5,
+     -58.38,
+     5.0
+    ],
+    "yaw": 180,
+    "pitch": 0
+   }
+  },
+  {
+   "wait": 4
+  },
+  {
+   "capture": "background",
+   "at": {
+    "position": [
+     31.5,
+     -58.38,
+     5.0
+    ],
+    "yaw": 180,
+    "pitch": 0
+   }
+  },
+  {
+   "camera": {
+    "position": [
+     60.0,
+     -58.38,
+     0.0
+    ],
+    "yaw": 180,
+    "pitch": 0
+   }
+  },
+  {
+   "wait": 4
+  },
+  {
+   "capture": "view_range",
+   "at": {
+    "position": [
+     60.0,
+     -58.38,
+     0.0
+    ],
+    "yaw": 180,
+    "pitch": 0
+   }
+  },
+  {
+   "command": "time set 18000"
+  },
+  {
+   "wait": 10
+  },
+  {
+   "camera": {
+    "position": [
+     81.5,
+     -58.38,
+     4.0
+    ],
+    "yaw": 180,
+    "pitch": 0
+   }
+  },
+  {
+   "wait": 4
+  },
+  {
+   "capture": "night",
+   "at": {
+    "position": [
+     81.5,
+     -58.38,
+     4.0
+    ],
+    "yaw": 180,
+    "pitch": 0
+   }
+  }
+ ]
+}

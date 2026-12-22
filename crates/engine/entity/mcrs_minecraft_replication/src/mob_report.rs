@@ -1,10 +1,11 @@
 use crate::attribute_state::AttributeState;
 use crate::mob_signal::MobSignal;
+use crate::reported_entry::ReportedEntry;
 use crate::spawn_look::SpawnLook;
 use glam::DVec3;
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity_kind::{ClientMotion, TrackingRange, TracksVelocity, UpdateInterval};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_stack_wire::WireStack;
-use mcrs_minecraft_protocol_field::entity::MetadataEntry;
 use uuid::Uuid;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -14,16 +15,22 @@ pub enum MobReport {
     Move(MobState),
     Signal(MobSignal),
     Stack(WireStack),
-    Entries(Vec<MetadataEntry<'static>>),
+    Entries(Vec<ReportedEntry>),
     Attribute(AttributeState),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MobSpawn {
-    pub kind: &'static EntityTypeData,
+    pub entity_type: EntityType,
+    pub tracking_range: TrackingRange,
+    pub update_interval: UpdateInterval,
+    pub tracks_velocity: TracksVelocity,
+    pub client_motion: ClientMotion,
+    pub living: bool,
     pub uuid: Uuid,
     pub state: MobState,
     pub look: SpawnLook,
+    pub entries: Vec<ReportedEntry>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

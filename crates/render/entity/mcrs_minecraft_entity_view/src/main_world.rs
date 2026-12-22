@@ -1,5 +1,6 @@
 use bevy::prelude::*;
 use mcrs_minecraft_entity_animation::{EntityAnimation, EntityQuery, Pose};
+use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, Equipment, EquippableAsset, HURT_TICKS, Living, Motion, PlayerPoseTicks,
     SyncedData, TickRun,
@@ -281,7 +282,7 @@ fn write_entity_tick(
     state.scale = f16_up(scale);
     let light = light.copied().unwrap_or(EntityLight::OPEN_SKY);
     state.sky_light = light.sky.min(15);
-    state.block_light = if data.is_on_fire(client.type_data()) {
+    state.block_light = if data.is_on_fire(FireImmune::of(client.kind)) {
         15
     } else {
         light.block.min(15)

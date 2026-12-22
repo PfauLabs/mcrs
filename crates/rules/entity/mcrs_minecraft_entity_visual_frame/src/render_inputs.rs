@@ -1,4 +1,5 @@
 use glam::DVec3;
+use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, Equipment, Living, Motion, PlayerPoseTicks, SyncedData, VariantId,
     walk::WalkFrame,
@@ -139,7 +140,6 @@ impl FrameValues {
 impl RenderInputs<'_> {
     #[must_use]
     pub fn frame(&self, partial_tick: f32) -> FrameValues {
-        let type_data = self.entity.type_data();
         let motion = self.motion;
         let data = self.data;
         let position = motion.frame_position(partial_tick);
@@ -209,7 +209,7 @@ impl RenderInputs<'_> {
             model_scale: data.scale,
             saddled: self.equipment.is_some_and(Equipment::is_saddled),
             pose: data.pose,
-            on_fire: data.is_on_fire(type_data),
+            on_fire: data.is_on_fire(FireImmune::of(self.entity.kind)),
             sneaking: data.is_sneaking(),
             sprinting: data.is_sprinting(),
             swimming: data.is_swimming(),

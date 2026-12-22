@@ -1,3 +1,6 @@
+use std::borrow::Cow;
+
+use crate::BodyView;
 use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_argument_vanilla::{Candidate, EntityBounds};
@@ -9,11 +12,11 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_text::{IntoText, Text};
-use mcrs_minecraft_vanilla_command_set::BodyView;
+use mcrs_minecraft_text::Text;
+use mcrs_minecraft_text_flatten::{NoHost, plain_text};
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum EntityView<'c> {
+pub enum EntityView<'c> {
     Player(&'c PlayerEntry),
     Body {
         view: BodyView<'c>,
@@ -22,21 +25,21 @@ pub(crate) enum EntityView<'c> {
 }
 
 impl EntityView<'_> {
-    pub(crate) fn entity(&self) -> Option<Entity> {
+    pub fn entity(&self) -> Option<Entity> {
         match self {
             Self::Player(player) => player.entity,
             Self::Body { view, .. } => Some(view.entity),
         }
     }
 
-    pub(crate) fn position(&self) -> DVec3 {
+    pub fn position(&self) -> DVec3 {
         match self {
             Self::Player(player) => player.transform.translation,
             Self::Body { view, .. } => view.position(),
         }
     }
 
-    pub(crate) fn hit_target(&self) -> Option<HitTarget> {
+    pub fn hit_target(&self) -> Option<HitTarget> {
         Some(HitTarget {
             entity: self.entity()?,
             key: EntityUuid(self.uuid()),
@@ -44,21 +47,21 @@ impl EntityView<'_> {
         })
     }
 
-    pub(crate) fn eye_height(&self) -> f64 {
+    pub fn eye_height(&self) -> f64 {
         match self {
             Self::Player(player) => f64::from(player.dimensions.eye_height),
-            Self::Body { view, .. } => f64::from(view.kind.eye_height),
+            Self::Body { view, .. } => f64::from(view.size.eye_height),
         }
     }
 
-    pub(crate) fn look(&self) -> Look {
+    pub fn look(&self) -> Look {
         match self {
             Self::Player(player) => player.transform.rotation.into(),
             Self::Body { view, .. } => view.look(),
         }
     }
 
-    pub(crate) fn dimension_label(&self, targets: &CommandTargets, here: Entity) -> Entity {
+    pub fn dimension_label(&self, targets: &CommandTargets, here: Entity) -> Entity {
         match self {
             Self::Player(player) => targets
                 .dimensions
@@ -68,7 +71,7 @@ impl EntityView<'_> {
         }
     }
 
-    pub(crate) fn run_as(&self, state: &SourceState) -> SourceState {
+    pub fn run_as(&self, state: &SourceState) -> SourceState {
         let (player, mob) = match self {
             Self::Player(player) => (Some(player.session), None),
             Self::Body { view, .. } => (None, Some(view.source())),
@@ -80,9 +83,9 @@ impl EntityView<'_> {
         }
     }
 
-    pub(crate) fn display_name(&self) -> Text {
+    pub fn display_name(&self) -> Text {
         match self {
-            Self::Player(player) => player.name.clone().into_text(),
+            Self::Player(player) => player.display_name(),
             Self::Body { view, .. } => view.display_name(),
         }
     }
@@ -96,17 +99,19 @@ impl Candidate for EntityView<'_> {
         }
     }
 
-    fn name(&self) -> &str {
+    fn name(&self) -> Cow<'_, str> {
         match self {
-            Self::Player(player) => &player.name,
-            Self::Body { view, .. } => view.custom_name().unwrap_or_default(),
+            Self::Player(player) => Cow::Borrowed(&player.name),
+            Self::Body { view, .. } => view.custom_name().map_or(Cow::Borrowed(""), |name| {
+                Cow::Owned(plain_text(&NoHost, name))
+            }),
         }
     }
 
     fn entity_type(&self) -> EntityType {
         match self {
             Self::Player(_) => EntityType::Player,
-            Self::Body { view, .. } => view.entity_type(),
+            Self::Body { view, .. } => view.entity_type,
         }
     }
 
@@ -120,7 +125,7 @@ impl Candidate for EntityView<'_> {
                 f64::from(player.dimensions.width),
                 f64::from(player.dimensions.height),
             ),
-            Self::Body { view, .. } => (f64::from(view.kind.width), f64::from(view.kind.height)),
+            Self::Body { view, .. } => (f64::from(view.size.width), f64::from(view.size.height)),
         };
         let position = EntityView::position(self);
         let half = DVec3::new(width / 2.0, 0.0, width / 2.0);

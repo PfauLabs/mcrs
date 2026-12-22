@@ -3,13 +3,11 @@ use crate::effect_queue::{EffectQueue, apply_next};
 use crate::operator_broadcast::OperatorBroadcast;
 use bevy_ecs::prelude::{Commands, Res, ResMut};
 use bevy_ecs::system::SystemParam;
-use mcrs_minecraft_command_context::{CommandFailure, CommandTargets, Invocation};
+use mcrs_minecraft_command_context::{CommandFailure, CommandTargets, Invocation, SERVER_NAME};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_text::Text;
-
-pub const SERVER_NAME: &str = "Server";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Feedback {
@@ -42,12 +40,12 @@ impl CommandOutput<'_> {
         if feedback == Feedback::Source {
             return;
         }
-        let Some(source_name) = self.source_name(&invocation.source).map(str::to_owned) else {
+        let Some(source) = self.targets.source_name(&invocation.source) else {
             return;
         };
         self.outbox.broadcasts.push(OperatorBroadcast {
             receiver: invocation.output,
-            source_name,
+            source,
             message,
         });
     }

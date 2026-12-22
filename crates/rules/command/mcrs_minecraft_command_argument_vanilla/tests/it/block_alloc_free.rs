@@ -12,8 +12,8 @@ fn a_warm_read_and_suggestion_of_a_block_predicate_allocates_nothing() {
         "#logs[axis=",
     ];
     assert_eq!(read(blocks[0]).0.map(drop), Ok(()));
-    assert_eq!(read(blocks[1]).0.map_err(|e| e.position), Err(23));
-    assert_eq!(read(blocks[2]).0.map_err(|e| e.position), Err(9));
+    assert_eq!(read(blocks[1]).0.map_err(|e| e.position), Err(Some(23)));
+    assert_eq!(read(blocks[2]).0.map_err(|e| e.position), Err(Some(9)));
 
     let mut out: Vec<Suggestion<'_, &'static str>> = Vec::new();
     let mut run = |trace: &mut [usize; 15]| {

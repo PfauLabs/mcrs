@@ -37,7 +37,9 @@ impl<'a> Selector<'a> {
     fn retain_listed<C: Candidate, L: Lookup>(&self, found: &mut Vec<&C>, lookup: &L) {
         self.list_options(|option| {
             found.retain(|candidate| match option {
-                ListOption::Name { name, negated } => (name == candidate.name()) != negated,
+                ListOption::Name { name, negated } => {
+                    (name == candidate.name().as_ref()) != negated
+                }
                 ListOption::GameMode { mode, negated } => candidate
                     .game_mode()
                     .is_some_and(|actual| (actual == mode) != negated),

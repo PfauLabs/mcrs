@@ -104,6 +104,13 @@ impl<'a, 's, E: Copy> ParseResult<'a, 's, E> {
         contexts(self.entries)
     }
 
+    pub fn contexts_before_root_redirect(&self) -> impl Iterator<Item = ContextView<'s>> + 's {
+        self.contexts()
+            .enumerate()
+            .take_while(|(stage, context)| *stage == 0 || context.root() != NodeId::ROOT)
+            .map(|(_, context)| context)
+    }
+
     pub fn errors(&self) -> impl Iterator<Item = SyntaxError<E>> + 's {
         self.errors.iter().copied()
     }

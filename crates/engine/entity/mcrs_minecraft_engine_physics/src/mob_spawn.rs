@@ -8,8 +8,8 @@ use bevy_ecs::system::ResMut;
 use core::mem;
 use glam::DVec3;
 use mcrs_minecraft_engine_dimension::CellEntityIds;
+use mcrs_minecraft_engine_entity_data::CustomName;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
-use mcrs_minecraft_engine_entity_motion::moves_as_living;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
@@ -19,10 +19,12 @@ use mcrs_minecraft_engine_mob::MobSpawned;
 use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_tick::BirthClock;
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
+use mcrs_minecraft_entity_kind::{HeadLimits, has_kind};
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
@@ -74,8 +76,8 @@ pub(crate) fn spawn_mob_entities(
             waiting.pop_front();
             continue;
         }
-        let entity_type = front.kind.entity_type;
-        if EntityTypeData::of(entity_type).is_none() {
+        let entity_type = front.entity_type;
+        if !has_kind(entity_type) {
             tracing::warn!(
                 ?entity_type,
                 "this mob type has no type data; the spawn is refused"
@@ -83,11 +85,8 @@ pub(crate) fn spawn_mob_entities(
             waiting.pop_front();
             continue;
         }
-        if !moves_as_living(entity_type) {
-            tracing::warn!(
-                ?entity_type,
-                "this type does not move as a living entity; the spawn is refused"
-            );
+        if HeadLimits::of(entity_type).is_none() {
+            tracing::warn!(?entity_type, "this type is not a mob; the spawn is refused");
             waiting.pop_front();
             continue;
         }
@@ -102,17 +101,16 @@ pub(crate) fn spawn_mob_entities(
         if request.extras.no_ai {
             start.travel = TravelState::Closed;
         }
-        let instances = request.kind.attribute_bases().map(AttributeInstances::new);
+        let instances = attribute_bases(entity_type).map(AttributeInstances::new);
         let mut looks = match request.setup {
             SpawnSetup::First => {
-                first_looks(request.kind, &KeyedStream::new(&key, clock.0), registries)
+                first_looks(entity_type, &KeyedStream::new(&key, clock.0), registries)
             }
             SpawnSetup::None => MobLooks::default(),
         };
         looks.no_ai = request.extras.no_ai;
         let mob = Mob {
             looks,
-            custom_name: request.extras.custom_name,
             tags: request.extras.tags,
         };
         let mut spawned = commands.spawn_empty();
@@ -120,8 +118,8 @@ pub(crate) fn spawn_mob_entities(
             spawn_attributes(spawned.reborrow(), instances);
         }
         spawned.insert(MotionId(id));
-        spawn_server_body(spawned.reborrow(), key, request.kind.entity_type, start);
-        spawned.insert(mob);
+        spawn_server_body(spawned.reborrow(), key, entity_type, start);
+        spawned.insert((mob, CustomName(request.extras.custom_name.map(Text::text))));
         spawned_mobs.write(MobSpawned {
             entity: spawned.id(),
         });

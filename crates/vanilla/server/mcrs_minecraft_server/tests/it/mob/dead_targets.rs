@@ -1,5 +1,6 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -8,14 +9,15 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin};
-use mcrs_minecraft_text::{Color, IntoText, TranslateArg};
+use mcrs_minecraft_text::TranslateArg;
+use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::{load_stone_column, moved_to};
 use crate::host_app::{self, PlayServer};
-use crate::support::chats;
+use crate::support::{chats, player_display_name};
 
 const DEAD: Uuid = Uuid::from_u128(1);
 const LIVE: Uuid = Uuid::from_u128(2);
@@ -27,12 +29,16 @@ enum Runner {
     Live,
 }
 
+enum After {
+    Stays { dead_moves: bool, live_moves: bool },
+    Kicked,
+}
+
 struct Case {
     line: &'static str,
     runner: Runner,
     reply: fn() -> Text<Named>,
-    dead_moves: bool,
-    live_moves: bool,
+    after: After,
 }
 
 struct Fixture {
@@ -46,6 +52,7 @@ impl Fixture {
         let mut app = host_app::make_host_app();
         app.add_plugins(CommandPlugin::<VanillaCommands>::new());
         app.add_plugins(VanillaCommandsPlugin);
+        app.add_plugins(AccessCommandsPlugin);
         app.add_plugins((
             VanillaEntityPhysicsPlugin,
             VanillaEntityAttributesPlugin,
@@ -57,7 +64,7 @@ impl Fixture {
                 ("minecraft:overworld", "minecraft:overworld"),
                 ("minecraft:the_nether", "minecraft:the_nether"),
             ],
-            &[(DEAD, 2), (LIVE, 2), (FAR, 2)],
+            &[(DEAD, 3), (LIVE, 3), (FAR, 3)],
             0,
         );
         load_stone_column(&mut server);
@@ -101,33 +108,32 @@ impl Fixture {
 }
 
 fn not_found(key: &'static str) -> Text<Named> {
-    Text::translate(key, vec![]).color(Color::RED)
+    crate::command::commands::red(Text::translate(key, vec![]))
 }
 
-const CASES: [Case; 13] = [
+const CASES: [Case; 14] = [
     Case {
         line: "tp @p ~ ~10 ~",
         runner: Runner::Dead,
         reply: || {
-            Text::translate(
-                "commands.teleport.success.location.single",
-                vec![
-                    "Live".into_text(),
-                    "8.500000".into_text(),
-                    "74.000000".into_text(),
-                    "8.500000".into_text(),
-                ],
+            moved_to(
+                player_display_name("Live", LIVE),
+                ["8.500000", "74.000000", "8.500000"],
             )
         },
-        dead_moves: false,
-        live_moves: true,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: true,
+        },
     },
     Case {
         line: "tp Dead ~ ~10 ~",
         runner: Runner::Live,
         reply: || not_found("argument.entity.notfound.entity"),
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "tp Live Dead",
@@ -135,74 +141,107 @@ const CASES: [Case; 13] = [
         reply: || {
             Text::translate(
                 "commands.teleport.success.entity.single",
-                vec!["Live".into_text(), "Dead".into_text()],
+                vec![
+                    player_display_name("Live", LIVE),
+                    player_display_name("Dead", DEAD),
+                ],
             )
         },
-        dead_moves: false,
-        live_moves: true,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: true,
+        },
     },
     Case {
         line: "gamemode adventure Dead",
         runner: Runner::Live,
         reply: || not_found("argument.entity.notfound.player"),
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "gamemode adventure @s",
         runner: Runner::Dead,
         reply: || not_found("argument.entity.notfound.player"),
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "gamemode adventure",
         runner: Runner::Dead,
         reply: || not_found("argument.entity.notfound.player"),
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "tp ~ ~10 ~",
         runner: Runner::Dead,
         reply: || not_found("argument.entity.notfound.entity"),
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "gamemode creative Far",
         runner: Runner::Live,
         reply: || not_found("argument.entity.notfound.player"),
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "kill @e[type=player]",
         runner: Runner::Live,
-        reply: || Text::translate("commands.kill.success.single", vec!["Live".into_text()]),
-        dead_moves: false,
-        live_moves: false,
+        reply: || {
+            Text::translate(
+                "commands.kill.success.single",
+                vec![player_display_name("Live", LIVE)],
+            )
+        },
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "kill Dead",
         runner: Runner::Live,
-        reply: || Text::translate("commands.kill.success.single", vec!["Dead".into_text()]),
-        dead_moves: false,
-        live_moves: false,
+        reply: || {
+            Text::translate(
+                "commands.kill.success.single",
+                vec![player_display_name("Dead", DEAD)],
+            )
+        },
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "damage Dead 1",
         runner: Runner::Live,
         reply: || not_found("argument.entity.notfound.entity"),
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "attribute Dead minecraft:max_health base set 10",
         runner: Runner::Live,
         reply: || not_found("argument.entity.notfound.entity"),
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "attribute Dead minecraft:max_health get",
@@ -212,13 +251,29 @@ const CASES: [Case; 13] = [
                 "commands.attribute.value.get.success",
                 vec![
                     TranslateArg::Text(Text::translate("attribute.name.max_health", vec![])),
-                    TranslateArg::Text("Dead".into_text()),
+                    TranslateArg::Text(player_display_name("Dead", DEAD)),
                     TranslateArg::Number(NbtTag::Double(20.0)),
                 ],
             )
         },
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
+    },
+    Case {
+        line: "kick Dead",
+        runner: Runner::Live,
+        reply: || {
+            Text::translate(
+                "commands.kick.success",
+                vec![
+                    player_display_name("Dead", DEAD),
+                    Text::translate("multiplayer.disconnect.kicked", vec![]),
+                ],
+            )
+        },
+        after: After::Kicked,
     },
 ];
 
@@ -233,13 +288,31 @@ fn a_blocked_command_selects_no_dead_player_and_the_others_still_do() {
             Runner::Dead => world.dead,
             Runner::Live => world.live,
         };
+        let (connection, _outgoing) = world.server.connect(world.dead);
         let replies = world.run(runner, case.line);
         assert_eq!(replies.first(), Some(&(case.reply)()), "{}", case.line);
-        let dead_moved = world.position(world.dead) != dead_before;
+        let dead_disconnected = world
+            .server
+            .app
+            .world()
+            .get::<ServerSideConnection>(connection)
+            .is_none();
+        let After::Stays {
+            dead_moves,
+            live_moves,
+        } = case.after
+        else {
+            assert!(dead_disconnected, "{}", case.line);
+            let live_moved = world.position(world.live) != live_before;
+            assert!(!live_moved, "{}", case.line);
+            continue;
+        };
+        assert!(!dead_disconnected, "{}", case.line);
         let live_moved = world.position(world.live) != live_before;
+        let dead_moved = world.position(world.dead) != dead_before;
         assert_eq!(
             (dead_moved, live_moved),
-            (case.dead_moves, case.live_moves),
+            (dead_moves, live_moves),
             "{}",
             case.line
         );

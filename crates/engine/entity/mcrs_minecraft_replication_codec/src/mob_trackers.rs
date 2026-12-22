@@ -2,8 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bytes::{Bytes, BytesMut};
 use mcrs_engine_tile_delta::ViewerId;
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_entity_kind::TrackingRange;
 use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSwingAnimation;
 use mcrs_minecraft_protocol_field::Hand;
@@ -18,9 +19,9 @@ use crate::mob_tracker::MobTracker;
 use crate::player_input::Backlog;
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;
-use mcrs_minecraft_protocol_field::entity::{MetadataEntry, MobLooks};
+use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::{
-    AttributeState, MobSignal, MobSpawn, MobState, SpawnLook, record, wire_id,
+    AttributeState, MobSignal, MobSpawn, MobState, ReportedEntry, SpawnLook, record, wire_id,
 };
 
 const BLOCKS_PER_COLUMN: u32 = 16;
@@ -48,7 +49,7 @@ struct PendingMobSwing {
 
 #[derive(Debug)]
 struct Mob {
-    kind: &'static EntityTypeData,
+    tracking_range: TrackingRange,
     uuid: Uuid,
     looks: MobLooks,
     spawn_data: VarInt,
@@ -76,9 +77,11 @@ impl MobTrackers {
                 Entries::FallingBlock(*start),
                 VarInt(i32::from(state.0)),
             ),
-            SpawnLook::Custom { data, entries } => {
-                (MobLooks::default(), Entries::custom(entries), VarInt(*data))
-            }
+            SpawnLook::Custom { data } => (
+                MobLooks::default(),
+                Entries::custom(&spawn.entries),
+                VarInt(*data),
+            ),
             _ => {
                 tracing::warn!("a mob spawn has a look that the codec does not know");
                 return;
@@ -87,13 +90,13 @@ impl MobTrackers {
         self.mobs.insert(
             subject,
             Mob {
-                kind: spawn.kind,
+                tracking_range: spawn.tracking_range,
                 uuid: spawn.uuid,
                 looks,
                 spawn_data,
-                tracker: MobTracker::new(spawn.state, entries, spawn.kind, tick),
+                tracker: MobTracker::new(spawn, entries, tick),
                 attributes: SubjectAttributes::with_stored(
-                    spawn.kind.attribute_bases(),
+                    attribute_bases(spawn.entity_type),
                     Vec::new(),
                 ),
             },
@@ -166,7 +169,7 @@ impl MobTrackers {
         }
     }
 
-    pub(crate) fn record_entries(&mut self, subject: EntityId, entries: &[MetadataEntry<'static>]) {
+    pub(crate) fn record_entries(&mut self, subject: EntityId, entries: &[ReportedEntry]) {
         if let Some(mob) = self.mobs.get_mut(&subject) {
             mob.tracker.record_entries(entries);
         }
@@ -193,7 +196,7 @@ impl MobTrackers {
 
     pub(crate) fn tracking_range(&self, subject: EntityId) -> Option<u32> {
         let mob = self.mobs.get(&subject)?;
-        Some(mob.kind.tracking_range.saturating_mul(BLOCKS_PER_COLUMN))
+        Some(mob.tracking_range.0.saturating_mul(BLOCKS_PER_COLUMN))
     }
 
     pub(crate) fn position(&self, subject: EntityId) -> Option<[f64; 3]> {
@@ -213,8 +216,12 @@ impl MobTrackers {
         let Some(mob) = self.mobs.get_mut(&subject) else {
             return Ok(());
         };
-        if holds.holders(subject).is_empty() && mob.tracker.is_stale(tick) {
-            mob.tracker.restart();
+        if holds.holders(subject).is_empty() {
+            if mob.tracker.is_stale(tick) {
+                mob.tracker.restart();
+            } else {
+                mob.tracker.drop_pending_restarts();
+            }
         }
         let id = wire_id(subject);
         let add = record(&mob.tracker.add_entity(id, mob.uuid, mob.spawn_data))?;
@@ -367,10 +374,11 @@ mod tests {
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_entity_attribute::AttributeSnapshot;
     use mcrs_minecraft_entity_attribute::{AttributeSet, InstanceModifier, ModifierKind};
+    use mcrs_minecraft_entity_kind::UpdateInterval;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
-        ClientboundAddEntity, ClientboundEntityPositionSync, ClientboundSetEntityData,
-        ClientboundUpdateAttributes, PositionPath,
+        ClientboundAddEntity, ClientboundEntityPositionSync, ClientboundMoveEntityPos,
+        ClientboundSetEntityData, ClientboundUpdateAttributes, PositionPath, VecDelta,
     };
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
     use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
@@ -378,6 +386,7 @@ mod tests {
     use mcrs_voxel::BlockPos;
 
     use super::*;
+    use crate::mob_spawn_fixture::mob_spawn;
 
     const MOB: EntityId = EntityId(8);
     const KEEPS_UP: ViewerId = ViewerId(1);
@@ -415,13 +424,7 @@ mod tests {
     impl World {
         fn spawned(state: MobState) -> Self {
             let mut world = Self::default();
-            let spawn = MobSpawn {
-                kind: &EntityTypeData::PIG,
-                uuid: Uuid::nil(),
-                state,
-                look: SpawnLook::Mob(MobLooks::default()),
-            };
-            world.mobs.spawn(MOB, &spawn, 0);
+            world.mobs.spawn(MOB, &mob_spawn(EntityType::Pig, state), 0);
             world
         }
 
@@ -462,7 +465,7 @@ mod tests {
             "a mob of the type sends no update_attributes"
         );
 
-        let bases = EntityTypeData::PIG.attribute_bases().unwrap();
+        let bases = attribute_bases(EntityType::Pig).unwrap();
         let mut set = AttributeSet::new();
         set.add_modifier(
             bases,
@@ -508,13 +511,11 @@ mod tests {
         let state = at(0.5);
         let start = BlockPos::new(0, -59, 0);
         let spawn = MobSpawn {
-            kind: &EntityTypeData::FALLING_BLOCK,
-            uuid: Uuid::nil(),
-            state,
             look: SpawnLook::FallingBlock {
                 state: BlockStateNumber(118),
                 start,
             },
+            ..mob_spawn(EntityType::FallingBlock, state)
         };
         world.mobs.spawn(MOB, &spawn, 0);
 
@@ -547,22 +548,68 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_custom_kind_spawns_with_its_data_and_sends_a_changed_entry_once() {
-        let entry = |index, value| MetadataEntry {
+    fn entry(index: u8, value: i32) -> MetadataEntry<'static> {
+        MetadataEntry {
             index,
             value: MetaDataValue::VarInt(VarInt(value)),
-        };
+        }
+    }
+
+    fn reported(entry: MetadataEntry<'static>, restart: bool) -> ReportedEntry {
+        ReportedEntry { entry, restart }
+    }
+
+    #[test]
+    fn a_still_kind_with_no_interval_sends_only_what_changes() {
+        let data = record(&ClientboundSetEntityData {
+            entity_id: wire_id(MOB),
+            metadata: Metadata(vec![entry(8, 1)]),
+        })
+        .unwrap();
+        let moved = record(&ClientboundMoveEntityPos {
+            entity_id: wire_id(MOB),
+            delta: VecDelta::Linear([4096, 0, 0]),
+            on_ground: true,
+        })
+        .unwrap();
+        let cases = [
+            ("an equal entry", Some(false), 0.5, None),
+            ("an equal restart entry", Some(true), 0.5, Some(data)),
+            ("a new position", None, 1.5, Some(moved)),
+        ];
+        for (case, restart, x, sent) in cases {
+            let mut world = World::default();
+            let spawn = MobSpawn {
+                update_interval: UpdateInterval::Never,
+                look: SpawnLook::Custom { data: 0 },
+                entries: vec![reported(entry(8, 1), true)],
+                ..mob_spawn(EntityType::ItemFrame, at(0.5))
+            };
+            world.mobs.spawn(MOB, &spawn, 0);
+            world.gain(KEEPS_UP, 0);
+            assert!(world.tick(0).is_empty(), "{case}: nothing changed yet");
+
+            if let Some(restart) = restart {
+                world
+                    .mobs
+                    .record_entries(MOB, &[reported(entry(8, 1), restart)]);
+            }
+            world.mobs.record(MOB, at(x));
+
+            let sent = sent.map(|packet| BTreeMap::from([(KEEPS_UP, vec![packet])]));
+            assert_eq!(world.tick(1), sent.unwrap_or_default(), "{case}");
+            assert!(world.tick(2).is_empty(), "{case}: sent once");
+        }
+    }
+
+    #[test]
+    fn a_custom_kind_spawns_with_its_data_and_sends_a_changed_entry_once() {
         let mut world = World::default();
         let state = at(0.5);
         let spawn = MobSpawn {
-            kind: &EntityTypeData::ITEM,
-            uuid: Uuid::nil(),
-            state,
-            look: SpawnLook::Custom {
-                data: 7,
-                entries: vec![entry(9, 2), entry(8, 1)],
-            },
+            look: SpawnLook::Custom { data: 7 },
+            entries: vec![reported(entry(9, 2), false), reported(entry(8, 1), false)],
+            ..mob_spawn(EntityType::Item, state)
         };
         world.mobs.spawn(MOB, &spawn, 0);
 
@@ -594,7 +641,10 @@ mod tests {
             "add_entity with the data value, then the entries in the order of the indices"
         );
 
-        world.mobs.record_entries(MOB, &[entry(8, 1), entry(9, 5)]);
+        world.mobs.record_entries(
+            MOB,
+            &[reported(entry(8, 1), false), reported(entry(9, 5), false)],
+        );
         assert_eq!(
             world.tick(1).get(&KEEPS_UP),
             Some(&vec![data(vec![entry(9, 5)])]),

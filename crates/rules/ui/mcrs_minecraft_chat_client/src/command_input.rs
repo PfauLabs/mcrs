@@ -103,7 +103,7 @@ pub struct CommandInput {
 
 fn has_message<E: Copy>(tree: &ClientGraph, parse: &ParseResult<'_, '_, E>) -> bool {
     parse
-        .contexts()
+        .contexts_before_root_redirect()
         .flat_map(|context| context.nodes())
         .any(|(node, _)| {
             tree.node(node)

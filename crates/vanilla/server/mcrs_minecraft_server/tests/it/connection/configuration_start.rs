@@ -4,14 +4,12 @@ use crate::support::known_packs;
 use bevy_app::{App, Update};
 use bevy_state::app::{AppExtStates, StatesPlugin};
 use bevy_state::prelude::NextState;
-use bytes::BytesMut;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_login::ConfigurationStep;
 use mcrs_minecraft_engine_login::configuration::start_configuration;
 use mcrs_minecraft_engine_registries::EnabledFeatures;
 use mcrs_minecraft_network::identity;
-use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Packet;
@@ -19,7 +17,6 @@ use mcrs_minecraft_protocol::common::ClientboundPayload;
 use mcrs_minecraft_protocol::configuration::{
     ClientboundCustomPayload, ClientboundSelectKnownPacks, ClientboundUpdateEnabledFeatures,
 };
-use mcrs_minecraft_protocol::decode::PacketDecoder;
 
 fn enabled_features() -> EnabledFeatures {
     EnabledFeatures(vec!["minecraft:vanilla".parse().unwrap()])
@@ -91,16 +88,7 @@ fn the_first_configuration_frame_is_the_brand() {
         .get_mut::<ServerSideConnection>(connection)
         .unwrap();
     con.raw.flush().unwrap();
-    let mut decoder = PacketDecoder::new();
-    while let Ok(blob) = outgoing.try_recv() {
-        decoder.queue_bytes(BytesMut::from(&blob[..]));
-    }
-    let frames: Vec<_> = std::iter::from_fn(|| {
-        decoder
-            .try_next_packet(CompressionThreshold::default())
-            .unwrap()
-    })
-    .collect();
+    let frames = crate::mock_connection::received_frames(&mut outgoing);
 
     let ids: Vec<i32> = frames.iter().map(|frame| frame.id).collect();
     assert_eq!(

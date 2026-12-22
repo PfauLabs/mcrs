@@ -31,6 +31,11 @@ impl RawText<'_> {
         &self.0
     }
 
+    #[must_use]
+    pub fn reborrow(&self) -> RawText<'_> {
+        RawText(Cow::Borrowed(&self.0))
+    }
+
     pub fn into_owned(self) -> RawText<'static> {
         RawText(Cow::Owned(self.0.into_owned()))
     }

@@ -7,7 +7,7 @@ use mcrs_voxel::BlockStateId;
 use rustc_hash::FxHashMap;
 
 use crate::block::{LightProperties, LightRegistry, SpecialBlocks};
-use crate::level::LightLevel;
+use mcrs_minecraft_core::LightLevel;
 
 #[cfg(feature = "bevy")]
 #[derive(bevy_ecs::resource::Resource, Clone)]

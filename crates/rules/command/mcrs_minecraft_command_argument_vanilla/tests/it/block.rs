@@ -131,7 +131,10 @@ pub(crate) fn read(input: &str) -> (Result<BlockPredicate<'_>, SyntaxError<Block
 fn message(input: &str) -> Result<(Text, usize), usize> {
     match read(input).0 {
         Ok(_) => Err(read(input).1),
-        Err(error) => Ok((error_message(input, &error), error.position)),
+        Err(error) => Ok((
+            error_message(input, &error),
+            error.position.expect("a block error has a position"),
+        )),
     }
 }
 

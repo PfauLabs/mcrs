@@ -8,6 +8,7 @@ use mcrs_minecraft_nbt_serde::nbt_compress;
 use mcrs_minecraft_probe_trace::Host;
 use mcrs_minecraft_probe_trace::PlayerBan;
 use mcrs_minecraft_probe_trace::Scenario;
+use mcrs_minecraft_probe_trace::{KnownDifferences, Trace, differences};
 use operator::Operator;
 use std::env;
 use std::fs;
@@ -16,6 +17,7 @@ use std::net::SocketAddr;
 use std::net::TcpListener;
 use std::path::Path;
 use std::path::PathBuf;
+use std::process::ExitCode;
 use std::time::{Duration, Instant};
 use tokio::runtime::Runtime;
 use vanilla_server::VanillaServer;
@@ -24,14 +26,59 @@ const PLAYER_BANS: &str = "banned-players.json";
 const PLAYER_DATA: &str = "world/players/data";
 const QUIET: Duration = Duration::from_secs(1);
 
-fn main() -> anyhow::Result<()> {
+const USAGE: &str = "usage: mcrs_minecraft_probe <server.jar> <scenario.json> <trace.json> [known.mcrs.json]\n       mcrs_minecraft_probe compare <vanilla.json> <mcrs.json> [known.mcrs.json]";
+
+fn main() -> anyhow::Result<ExitCode> {
     let arguments: Vec<String> = env::args().skip(1).collect();
-    let [jar, scenario_path, trace_path] = arguments.as_slice() else {
-        bail!("usage: mcrs_minecraft_probe <server.jar> <scenario.json> <trace.json>");
+    match arguments.as_slice() {
+        [command, vanilla, mcrs] if command == "compare" => compare(vanilla, mcrs, None),
+        [command, vanilla, mcrs, known] if command == "compare" => {
+            compare(vanilla, mcrs, Some(known))
+        }
+        [jar, scenario_path, trace_path] => {
+            record(jar, scenario_path, trace_path, None)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        [jar, scenario_path, trace_path, known] => {
+            record(jar, scenario_path, trace_path, Some(known))?;
+            Ok(ExitCode::SUCCESS)
+        }
+        _ => bail!(USAGE),
+    }
+}
+
+fn compare(vanilla: &str, mcrs: &str, known: Option<&String>) -> anyhow::Result<ExitCode> {
+    let vanilla: Trace = read_json(vanilla)?;
+    let mcrs: Trace = read_json(mcrs)?;
+    let known: KnownDifferences = match known {
+        Some(path) => read_json(path)?,
+        None => KnownDifferences::default(),
     };
+    let differences = differences(&vanilla, &known, &mcrs)?;
+    if differences.is_empty() {
+        return Ok(ExitCode::SUCCESS);
+    }
+    print!("{differences}");
+    Ok(ExitCode::FAILURE)
+}
+
+fn read_json<T: serde::de::DeserializeOwned>(path: &str) -> anyhow::Result<T> {
+    serde_json::from_str(&fs::read_to_string(path).with_context(|| format!("cannot read {path}"))?)
+        .with_context(|| format!("{path} does not have the expected shape"))
+}
+
+fn record(
+    jar: &str,
+    scenario_path: &str,
+    trace_path: &str,
+    known: Option<&String>,
+) -> anyhow::Result<()> {
     let jar = fs::canonicalize(jar).with_context(|| format!("no server jar at {jar}"))?;
-    let scenario: Scenario = serde_json::from_str(&fs::read_to_string(scenario_path)?)
-        .with_context(|| format!("{scenario_path} is not a scenario"))?;
+    let mut scenario: Scenario = read_json(scenario_path)?;
+    if let Some(path) = known {
+        let known: KnownDifferences = read_json(path)?;
+        scenario = known.mcrs_scenario(&scenario);
+    }
 
     let directory = work_directory(&jar)?;
     fs::write(

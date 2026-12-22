@@ -1,0 +1,96 @@
+{
+ "name": "still_half_distance",
+ "description": "Two block displays at 30 and 34 blocks, with the client option for the distance of entities at 0.5.",
+ "resolution": [
+  854,
+  480
+ ],
+ "world": {
+  "type": "flat_default",
+  "seed": "1",
+  "generate_structures": false,
+  "game_rules": {
+   "advance_time": false,
+   "advance_weather": false,
+   "spawn_mobs": false,
+   "mob_drops": false
+  }
+ },
+ "options": {
+  "renderDistance": "5",
+  "renderClouds": "\"false\"",
+  "entityDistanceScaling": "0.5"
+ },
+ "script": [
+  {
+   "commands": [
+    "gamerule minecraft:advance_time false",
+    "gamerule minecraft:spawn_mobs false",
+    "time set 6000",
+    "weather clear"
+   ]
+  },
+  {
+   "wait": 10
+  },
+  {
+   "add_entity": {
+    "entity": 900001,
+    "type": "minecraft:block_display",
+    "position": [
+     -4.0,
+     -60.0,
+     -30.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900001,
+    "values": [
+     [
+      23,
+      "minecraft:stone"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900002,
+    "type": "minecraft:block_display",
+    "position": [
+     3.0,
+     -60.0,
+     -34.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900002,
+    "values": [
+     [
+      23,
+      "minecraft:stone"
+     ]
+    ]
+   }
+  },
+  {
+   "wait": 5
+  },
+  {
+   "capture": "half",
+   "at": {
+    "position": [
+     0.0,
+     -58.38,
+     0.0
+    ],
+    "yaw": 180,
+    "pitch": 0
+   }
+  }
+ ]
+}

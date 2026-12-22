@@ -13,7 +13,8 @@ use mcrs_minecraft_engine_entity_visual::{SNAP_DISTANCE, in_ticking_area};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, Rotation,
+    BodyData, ClientEntity, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, Rotation,
+    SyncedData,
 };
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::OrientationState;
@@ -343,6 +344,7 @@ pub(crate) struct MovedEntity {
     entity: Entity,
     pub(crate) client: &'static ClientEntity,
     pub(crate) motion: &'static mut Motion,
+    data: &'static SyncedData,
     body: Option<&'static Body>,
     orb: Option<(&'static mut OrbTarget, &'static mut OrbTurn)>,
     velocity: Option<&'static mut TrackedVelocity>,
@@ -422,6 +424,15 @@ impl MovedEntityItem<'_, '_> {
         }
     }
 
+    fn start_motion(&mut self, path: Option<PacketPath>, rotation: Option<Rotation>) {
+        let length = self.client.interpolation_length(self.data);
+        if let BodyData::TeleportDuration(_) = self.data.body {
+            self.motion.replace_target(path, rotation, length);
+        } else {
+            self.motion.start(path, rotation, length);
+        }
+    }
+
     fn set_rotation(&mut self, rotation: Rotation) {
         set_field(
             self.motion.reborrow(),
@@ -453,8 +464,7 @@ impl MovedEntityItem<'_, '_> {
                 }
             }
             (false, _) => {
-                let length = self.client.update_interval();
-                self.motion.start(path, rotation, length);
+                self.start_motion(path, rotation);
             }
         }
     }
@@ -475,11 +485,9 @@ impl MovedEntityItem<'_, '_> {
                 self.set_rotation(placement.rotation());
             }
             (false, _) => {
-                let length = self.client.update_interval();
-                self.motion.start(
+                self.start_motion(
                     Some(PacketPath::Linear(placement.position)),
                     Some(placement.rotation()),
-                    length,
                 );
             }
         }

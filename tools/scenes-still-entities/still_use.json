@@ -1,0 +1,212 @@
+{
+ "name": "still_use",
+ "description": "A creative player uses and attacks two interactions, without and with the response entry; then item frames show a map with four values of the rotation entry.",
+ "resolution": [
+  854,
+  480
+ ],
+ "world": {
+  "type": "flat_default",
+  "seed": "1",
+  "generate_structures": false,
+  "game_rules": {
+   "advance_time": false,
+   "advance_weather": false,
+   "spawn_mobs": false,
+   "mob_drops": false
+  }
+ },
+ "options": {
+  "renderDistance": "5",
+  "renderClouds": "\"false\""
+ },
+ "script": [
+  {
+   "commands": [
+    "gamerule minecraft:advance_time false",
+    "gamerule minecraft:spawn_mobs false",
+    "time set 6000",
+    "weather clear"
+   ]
+  },
+  {
+   "wait": 10
+  },
+  {
+   "command": "gamemode creative Capture"
+  },
+  {
+   "hud": true
+  },
+  {
+   "command": "summon minecraft:interaction 2.5 -59 0.5 {UUID:[I;0,0,4,1],response:0b}"
+  },
+  {
+   "command": "summon minecraft:interaction 12.5 -59 0.5 {UUID:[I;0,0,4,2],response:1b}"
+  },
+  {
+   "camera": {
+    "position": [
+     2.5,
+     -58.38,
+     3.0
+    ],
+    "yaw": 180,
+    "pitch": 3
+   }
+  },
+  {
+   "wait": 12
+  },
+  {
+   "observe": "interaction 1, before"
+  },
+  {
+   "press_key": "key.use"
+  },
+  {
+   "observe": "interaction 1, use"
+  },
+  {
+   "wait": 12
+  },
+  {
+   "press_key": "key.attack"
+  },
+  {
+   "observe": "interaction 1, attack"
+  },
+  {
+   "wait": 12
+  },
+  {
+   "command": "execute if data entity 00000000-0000-0000-0000-000400000001 interaction run summon minecraft:item_display 2.5 -50 0.5"
+  },
+  {
+   "command": "execute if data entity 00000000-0000-0000-0000-000400000001 attack run summon minecraft:text_display 2.5 -50 0.5"
+  },
+  {
+   "wait": 4
+  },
+  {
+   "observe": "interaction 1, marks of the server"
+  },
+  {
+   "camera": {
+    "position": [
+     12.5,
+     -58.38,
+     3.0
+    ],
+    "yaw": 180,
+    "pitch": 3
+   }
+  },
+  {
+   "wait": 12
+  },
+  {
+   "observe": "interaction 2, before"
+  },
+  {
+   "press_key": "key.use"
+  },
+  {
+   "observe": "interaction 2, use"
+  },
+  {
+   "wait": 12
+  },
+  {
+   "press_key": "key.attack"
+  },
+  {
+   "observe": "interaction 2, attack"
+  },
+  {
+   "wait": 12
+  },
+  {
+   "command": "execute if data entity 00000000-0000-0000-0000-000400000002 interaction run summon minecraft:item_display 12.5 -50 0.5"
+  },
+  {
+   "command": "execute if data entity 00000000-0000-0000-0000-000400000002 attack run summon minecraft:text_display 12.5 -50 0.5"
+  },
+  {
+   "wait": 4
+  },
+  {
+   "observe": "interaction 2, marks of the server"
+  },
+  {
+   "commands": [
+    "fill -60 -61 -60 -10 -61 -10 minecraft:red_concrete",
+    "item replace entity Capture weapon.mainhand with minecraft:map"
+   ]
+  },
+  {
+   "camera": {
+    "position": [
+     0.5,
+     -58.38,
+     30.0
+    ],
+    "yaw": 0,
+    "pitch": -60
+   }
+  },
+  {
+   "wait": 10
+  },
+  {
+   "press_key": "key.use"
+  },
+  {
+   "wait": 100
+  },
+  {
+   "command": "item replace entity Capture weapon.mainhand with minecraft:air"
+  },
+  {
+   "command": "summon minecraft:item_frame 10 -59 30 {Facing:3b,Fixed:1b,ItemRotation:0b,Item:{id:\"minecraft:filled_map\",count:1,components:{\"minecraft:map_id\":0}}}"
+  },
+  {
+   "command": "summon minecraft:item_frame 11 -59 30 {Facing:3b,Fixed:1b,ItemRotation:1b,Item:{id:\"minecraft:filled_map\",count:1,components:{\"minecraft:map_id\":0}}}"
+  },
+  {
+   "command": "summon minecraft:item_frame 12 -59 30 {Facing:3b,Fixed:1b,ItemRotation:2b,Item:{id:\"minecraft:filled_map\",count:1,components:{\"minecraft:map_id\":0}}}"
+  },
+  {
+   "command": "summon minecraft:item_frame 14 -59 30 {Facing:3b,Fixed:1b,ItemRotation:4b,Item:{id:\"minecraft:filled_map\",count:1,components:{\"minecraft:map_id\":0}}}"
+  },
+  {
+   "wait": 10
+  },
+  {
+   "camera": {
+    "position": [
+     12.0,
+     -58.38,
+     35.0
+    ],
+    "yaw": 180,
+    "pitch": 0
+   }
+  },
+  {
+   "wait": 4
+  },
+  {
+   "capture": "map",
+   "at": {
+    "position": [
+     12.0,
+     -58.38,
+     35.0
+    ],
+    "yaw": 180,
+    "pitch": 0
+   }
+  }
+ ]
+}

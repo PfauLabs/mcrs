@@ -58,14 +58,6 @@ impl MotionRow {
     }
 
     #[must_use]
-    pub fn armor_stand() -> Self {
-        Self::living(
-            Category::Walker,
-            Dimensions::scalable(0.5, 1.975).with_eye_height(1.7775),
-        )
-    }
-
-    #[must_use]
     pub fn item(dimensions: Dimensions) -> Self {
         Self::other(Category::Item, dimensions, 0.04)
     }

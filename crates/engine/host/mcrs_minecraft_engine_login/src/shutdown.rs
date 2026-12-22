@@ -1,6 +1,6 @@
 use bevy_app::{App, AppExit, Plugin, Update};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{Message, MessageReader, MessageWriter};
+use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
@@ -8,13 +8,11 @@ use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Commands, Local, Query, ResMut};
 use mcrs_minecraft_engine_bridge::Departing;
 use mcrs_minecraft_engine_cells::DimCells;
+use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_host::{WorldStateSources, WorldStateWriter};
 use mcrs_minecraft_text::Text;
 use tokio::sync::oneshot;
-
-#[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ShutdownRequest;
 
 pub struct ShutdownPlugin;
 
@@ -175,6 +173,7 @@ mod tests {
             .world_mut()
             .spawn(Departing {
                 id: Uuid::from_u128(1),
+                name: String::new(),
                 dim: Entity::PLACEHOLDER,
                 session: PlayerSession(1),
             })

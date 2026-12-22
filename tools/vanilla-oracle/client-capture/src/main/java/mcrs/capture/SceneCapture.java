@@ -84,6 +84,7 @@ public final class SceneCapture implements FabricClientGameTest {
 
 		List<Shot> shots = new ArrayList<>();
 		JsonArray frames = new JsonArray();
+		JsonArray observations = new JsonArray();
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			settle(context, world);
 			world.getServer().runCommand("gamemode spectator " + PLAYER);
@@ -124,6 +125,23 @@ public final class SceneCapture implements FabricClientGameTest {
 						throw new IllegalArgumentException("no key binding " + binding);
 					});
 					context.waitTicks(2);
+				} else if (step.has("add_entity")) {
+					context.runOnClient(client -> EntityProbe.add(client, step.getAsJsonObject("add_entity")));
+				} else if (step.has("set_entity_data")) {
+					context.runOnClient(client -> EntityProbe.data(client, step.getAsJsonObject("set_entity_data")));
+				} else if (step.has("observe")) {
+					float pt = step.has("partial_tick") ? step.get("partial_tick").getAsFloat() : 1.0F;
+					JsonObject row = new JsonObject();
+					row.add("observation", step.get("observe"));
+					boolean swings = context.computeOnClient(client -> client.player.isSwinging());
+					row.addProperty("arm_swings", swings);
+					row.add("entities", context.computeOnClient(client -> EntityProbe.shown(client, pt)));
+					observations.add(row);
+				} else if (step.has("entity_types")) {
+					JsonObject types = new JsonObject();
+					types.addProperty("version", System.getProperty("mcrs.capture.version"));
+					types.add("types", context.computeOnClient(EntityProbe::types));
+					Files.writeString(out.resolve(name + "." + step.get("entity_types").getAsString() + ".types.json"), GSON.toJson(types) + "\n");
 				} else if (step.has("camera_mode")) {
 					setCameraMode(context, step.get("camera_mode").getAsString());
 				} else if (step.has("camera")) {
@@ -153,6 +171,14 @@ public final class SceneCapture implements FabricClientGameTest {
 		records.addProperty("version", System.getProperty("mcrs.capture.version"));
 		records.add("frames", frames);
 		Files.writeString(out.resolve(name + ".records.json"), GSON.toJson(records) + "\n");
+
+		if (!observations.isEmpty()) {
+			JsonObject observed = new JsonObject();
+			observed.addProperty("scene", name);
+			observed.addProperty("version", System.getProperty("mcrs.capture.version"));
+			observed.add("observations", observations);
+			Files.writeString(out.resolve(name + ".observations.json"), GSON.toJson(observed) + "\n");
+		}
 
 		JsonObject packets = new JsonObject();
 		packets.addProperty("scene", name);

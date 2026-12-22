@@ -7,9 +7,10 @@ use mcrs_voxel::{BlockPos, SectionPos};
 
 use crate::block::LightRegistry;
 use crate::field_area::FieldArea;
-use crate::level::{LightLevel, SECTION_WIDTH};
+use crate::level::SECTION_WIDTH;
 use crate::world::SectionBlocks;
 use mcrs_minecraft_chunk::LightStorage;
+use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_volume::{SectionBox, Unavailable};
 use mcrs_minecraft_volume_paletted::Snapshot;
 use mcrs_voxel::LocalPos;

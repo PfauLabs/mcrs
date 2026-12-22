@@ -150,7 +150,8 @@ impl<I: TextTypes> Text<I> {
         })
     }
 
-    pub(crate) fn collapse_to_string(&self) -> Option<&str> {
+    #[must_use]
+    pub fn collapse_to_string(&self) -> Option<&str> {
         match &self.content {
             TextContent::Text { text, .. } if self.extra.is_empty() && self.style.is_empty() => {
                 Some(text)

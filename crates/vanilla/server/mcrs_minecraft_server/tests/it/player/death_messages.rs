@@ -8,12 +8,15 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::{
     VanillaDeathMessagesPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,
 };
-use mcrs_minecraft_text::Text;
+use mcrs_minecraft_text::{Text, TextContent};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
+
+const DYING: Uuid = Uuid::from_u128(1);
+const WATCHING: Uuid = Uuid::from_u128(2);
 
 #[derive(Debug, PartialEq)]
 enum Sent {
@@ -22,7 +25,6 @@ enum Sent {
 }
 
 fn death_packets(packets: &[PacketPayload]) -> Vec<Sent> {
-    let kill_success = Text::translate("commands.kill.success.single", vec![Text::text("dying")]);
     packets
         .iter()
         .filter_map(|packet| match packet {
@@ -35,7 +37,12 @@ fn death_packets(packets: &[PacketPayload]) -> Vec<Sent> {
             }),
             _ => None,
         })
-        .filter(|sent| !matches!(sent, Sent::Chat { content, .. } if content == &kill_success))
+        .filter(|sent| {
+            !matches!(sent, Sent::Chat { content, .. } if matches!(
+                &content.content,
+                TextContent::Translate { translate, .. } if translate == "commands.kill.success.single"
+            ))
+        })
         .collect()
 }
 
@@ -62,8 +69,8 @@ fn a_killed_player_gets_the_kill_packet_then_the_death_message_when_the_rule_is_
             .world()
             .resource_mut::<GameRules>()
             .set(GameRule::ShowDeathMessages, i32::from(show));
-        let (dying, _) = server.join(Uuid::new_v4(), "dying");
-        let (watching, _) = server.join(Uuid::new_v4(), "watching");
+        let (dying, _) = server.join(DYING, "dying");
+        let (watching, _) = server.join(WATCHING, "watching");
 
         server.queue(
             dying,

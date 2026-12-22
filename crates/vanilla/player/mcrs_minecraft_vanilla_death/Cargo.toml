@@ -22,6 +22,7 @@ mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
+mcrs_minecraft_engine_entity_data.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_engine_player_death.workspace = true
 mcrs_minecraft_entity.workspace = true
@@ -29,9 +30,9 @@ mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_inventory_player.workspace = true
+mcrs_minecraft_item.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_entity.workspace = true
-mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_text.workspace = true

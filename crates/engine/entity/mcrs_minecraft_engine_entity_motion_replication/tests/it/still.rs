@@ -1,0 +1,148 @@
+use bevy_app::App;
+use bevy_app::FixedFirst;
+use bevy_app::FixedUpdate;
+use glam::DVec3;
+use mcrs_engine_tile_delta::EntityEvent;
+use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_engine_entity_data::{
+    DisplayText, Front, ShownBlock, TextAlignment, TextShadow,
+};
+use mcrs_minecraft_engine_entity_motion::still_body;
+use mcrs_minecraft_engine_shared::TileEvents;
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_kind::kind::{ItemFrame, TextDisplay};
+use mcrs_minecraft_entity_kind::{ClientMotion, TrackingRange, TracksVelocity, UpdateInterval};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
+use mcrs_minecraft_replication::{
+    MobReport, MobSpawn, MobState, ReplicationData, ReportedEntry, SpawnLook,
+};
+use mcrs_minecraft_text::IntoText;
+
+use crate::motion::app;
+
+fn tick(app: &mut App) -> Vec<EntityEvent<ReplicationData>> {
+    let world = app.world_mut();
+    world.run_schedule(FixedFirst);
+    world.run_schedule(FixedUpdate);
+    let deltas = world.resource_mut::<TileEvents>().take();
+    deltas
+        .tiles
+        .into_iter()
+        .flat_map(|delta| delta.events)
+        .map(|event| event.event)
+        .collect()
+}
+
+fn entry(index: u8, value: MetaDataValue<'static>) -> ReportedEntry {
+    ReportedEntry {
+        entry: MetadataEntry { index, value },
+        restart: false,
+    }
+}
+
+fn entries(entries: Vec<ReportedEntry>) -> Vec<EntityEvent<ReplicationData>> {
+    vec![EntityEvent::Data(MobReport::Entries(entries).into())]
+}
+
+#[test]
+fn a_text_display_of_components_spawns_and_reports_each_change_once() {
+    let mut app = app(|blocks| blocks.stone);
+    let uuid = EntityUuid::from_u128(7);
+    let position = DVec3::new(0.5, 3.0, 0.5);
+    let hologram = app
+        .world_mut()
+        .spawn((
+            TextDisplay,
+            still_body(uuid, position, OrientationState::facing(90.0, 15.0)),
+            DisplayText("Lobby".into_text()),
+            TextShadow(true),
+            TextAlignment::Left,
+            TrackingRange(4),
+        ))
+        .id();
+    assert_eq!(
+        tick(&mut app),
+        [EntityEvent::Spawn(
+            MobReport::Spawn(MobSpawn {
+                entity_type: EntityType::TextDisplay,
+                tracking_range: TrackingRange(4),
+                update_interval: UpdateInterval::ticks(1),
+                tracks_velocity: TracksVelocity(true),
+                client_motion: ClientMotion::of(EntityType::TextDisplay),
+                living: false,
+                uuid: uuid.0,
+                state: MobState {
+                    position,
+                    yaw: 90.0,
+                    pitch: 15.0,
+                    head_yaw: 90.0,
+                    ..MobState::default()
+                },
+                look: SpawnLook::Custom { data: 0 },
+                entries: vec![
+                    entry(23, MetaDataValue::Text("Lobby".into_text())),
+                    entry(27, MetaDataValue::Byte(0x09)),
+                ],
+            })
+            .into()
+        )]
+    );
+    assert_eq!(tick(&mut app), []);
+
+    app.world_mut()
+        .entity_mut(hologram)
+        .insert(DisplayText("Arena".into_text()));
+    assert_eq!(
+        tick(&mut app),
+        entries(vec![entry(23, MetaDataValue::Text("Arena".into_text()))])
+    );
+
+    app.world_mut().entity_mut(hologram).remove::<TextShadow>();
+    assert_eq!(
+        tick(&mut app),
+        entries(vec![entry(27, MetaDataValue::Byte(0x08))])
+    );
+
+    app.world_mut()
+        .entity_mut(hologram)
+        .insert(ShownBlock::default());
+    assert_eq!(tick(&mut app), []);
+
+    app.world_mut().despawn(hologram);
+    assert_eq!(tick(&mut app), [EntityEvent::Despawn]);
+}
+
+#[test]
+fn an_item_frame_spawns_with_its_front_as_the_spawn_data() {
+    let mut app = app(|blocks| blocks.stone);
+    let uuid = EntityUuid::from_u128(8);
+    let position = DVec3::new(0.0, 3.0, 0.0);
+    app.world_mut().spawn((
+        ItemFrame,
+        still_body(uuid, position, OrientationState::default()),
+        Front(Direction::East),
+    ));
+    assert_eq!(
+        tick(&mut app),
+        [EntityEvent::Spawn(
+            MobReport::Spawn(MobSpawn {
+                entity_type: EntityType::ItemFrame,
+                tracking_range: TrackingRange(10),
+                update_interval: UpdateInterval::Never,
+                tracks_velocity: TracksVelocity(false),
+                client_motion: ClientMotion::of(EntityType::ItemFrame),
+                living: false,
+                uuid: uuid.0,
+                state: MobState {
+                    position,
+                    ..MobState::default()
+                },
+                look: SpawnLook::Custom { data: 5 },
+                entries: vec![entry(8, MetaDataValue::Direction(Direction::East))],
+            })
+            .into()
+        )]
+    );
+}

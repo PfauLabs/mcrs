@@ -396,7 +396,10 @@ fn a_ban_reaches_the_other_operators_and_a_failure_does_not() {
         chats_to(&mut server, watcher),
         [Text::translate(
             "chat.type.admin",
-            vec!["Admin".into_text(), banned("blonline", default_reason())],
+            vec![
+                crate::support::player_display_name("Admin", ADMIN),
+                banned("blonline", default_reason()),
+            ],
         )
         .color(Color::GRAY)
         .italic()]

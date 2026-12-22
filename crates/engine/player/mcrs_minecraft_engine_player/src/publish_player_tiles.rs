@@ -4,7 +4,6 @@ use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{
     Commands, DetectChanges, Entity, Has, Populated, Query, Ref, ResMut, With,
 };
-use bytes::Bytes;
 use mcrs_engine_tile_delta::{EntityEvent, ViewerId};
 use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_engine_damage::{Dying, Health};
@@ -14,12 +13,9 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_replication::{AttributeState, PlayerData, PlayerSpawn, Pose};
-use mcrs_minecraft_text::{Color, IntoText, RawText, Text};
 
 use crate::publish_pose::pose_entries;
-use mcrs_minecraft_engine_player_flow::AnnounceJoin;
 use mcrs_minecraft_engine_player_state::{
     ListedGameMode, PlayerSprinting, ShiftKey, player_network_id,
 };
@@ -49,10 +45,10 @@ fn pose(transform: &Transform) -> Pose {
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "allocates only when a player first enters replication or joins: clones of the profile name, properties and attributes for the spawn data and the join message text, and the spawn data moves into the tile events"
+        reason = "allocates only when a player first enters replication: clones of the profile name, properties and attributes for the spawn data, and the spawn data moves into the tile events"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(12))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
 pub fn publish_player_tiles(
     mut events: ResMut<TileEvents>,
     dimensions: Query<(), With<DimensionTypeConfig>>,
@@ -65,7 +61,6 @@ pub fn publish_player_tiles(
             Option<&mut Replicated>,
             Option<&GameProfile>,
             Option<&ListedGameMode>,
-            Has<AnnounceJoin>,
             Option<&Attributes>,
             (
                 &mcrs_minecraft_pose::Pose,
@@ -89,7 +84,6 @@ pub fn publish_player_tiles(
         replicated,
         profile,
         game_mode,
-        announce,
         attributes,
         (&body_pose, &shift, &sprinting, health, air, dying),
         hidden,
@@ -124,18 +118,6 @@ pub fn publish_player_tiles(
                     .into(),
                 ),
             );
-            if announce {
-                commands.entity(player).remove::<AnnounceJoin>();
-                if let Some(message) =
-                    profile.and_then(|profile| presence(profile, "multiplayer.player.joined"))
-                {
-                    events.push(
-                        tile,
-                        id,
-                        EntityEvent::Data(PlayerData::Joined(message).into()),
-                    );
-                }
-            }
             if visibility == Visibility::Hidden {
                 publish_visibility(&mut events, tile, id, visibility);
             }
@@ -218,29 +200,4 @@ pub fn publish_player_despawn(
     if let Ok(replicated) = players.get(remove.event().entity) {
         events.push(replicated.tile, replicated.id, EntityEvent::Despawn);
     }
-}
-
-pub fn publish_leave_message(
-    events: &mut TileEvents,
-    replicated: &Replicated,
-    profile: &GameProfile,
-) {
-    if let Some(message) = presence(profile, "multiplayer.player.left") {
-        events.push(
-            replicated.tile,
-            replicated.id,
-            EntityEvent::Data(PlayerData::Left(message).into()),
-        );
-    }
-}
-
-fn presence(profile: &GameProfile, key: &'static str) -> Option<Bytes> {
-    let text: Text =
-        Text::translate(key, vec![profile.username.clone().into_text()]).color(Color::YELLOW);
-    let content = RawText::from_text(&text).ok()?;
-    mcrs_minecraft_replication::record(&ClientboundSystemChatPacket {
-        content,
-        overlay: false,
-    })
-    .ok()
 }

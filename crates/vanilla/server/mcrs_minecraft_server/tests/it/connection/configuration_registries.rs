@@ -3,7 +3,6 @@ use crate::support::known_packs;
 use bevy_app::{App, Update};
 use bevy_state::app::{AppExtStates, StatesPlugin};
 use bevy_state::prelude::NextState;
-use bytes::BytesMut;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_datapack::{VANILLA_PACK, VANILLA_ROOT};
@@ -20,8 +19,7 @@ use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::KnownPack;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
-use mcrs_minecraft_protocol::decode::PacketDecoder;
-use mcrs_minecraft_protocol::{CompressionThreshold, Decode, Encode, Packet};
+use mcrs_minecraft_protocol::{Decode, Encode, Packet};
 use mcrs_minecraft_registries::{CurrentRegistries, NetworkSnapshot, Origin, Registries};
 use mcrs_minecraft_registry_fixtures::{test_network, test_registries};
 use mcrs_minecraft_registry_load::RegistryAdditions;
@@ -449,25 +447,18 @@ fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
         .raw
         .flush()
         .unwrap();
-    let mut decoder = PacketDecoder::new();
-    while let Ok(blob) = outgoing.try_recv() {
-        decoder.queue_bytes(BytesMut::from(&blob[..]));
-    }
-    let without_data: usize = std::iter::from_fn(|| {
-        decoder
-            .try_next_packet(CompressionThreshold::default())
-            .unwrap()
-    })
-    .filter(|frame| frame.id == ClientboundRegistryData::ID)
-    .map(|frame| {
-        let packet = ClientboundRegistryData::decode(&mut &frame.body[..]).unwrap();
-        packet
-            .entries
-            .iter()
-            .filter(|entry| entry.data.is_none())
-            .count()
-    })
-    .sum();
+    let without_data: usize = crate::mock_connection::received_frames(&mut outgoing)
+        .iter()
+        .filter(|frame| frame.id == ClientboundRegistryData::ID)
+        .map(|frame| {
+            let packet = ClientboundRegistryData::decode(&mut &frame.body[..]).unwrap();
+            packet
+                .entries
+                .iter()
+                .filter(|entry| entry.data.is_none())
+                .count()
+        })
+        .sum();
     assert!(
         without_data > 0,
         "the reply matched the offer the connection received, so vanilla entries go without data"
@@ -531,16 +522,7 @@ fn every_join_writes_the_registry_bytes_the_load_encoded() {
             .flush()
             .unwrap();
 
-        let mut decoder = PacketDecoder::new();
-        while let Ok(blob) = outgoing.try_recv() {
-            decoder.queue_bytes(BytesMut::from(&blob[..]));
-        }
-        let frames: Vec<_> = std::iter::from_fn(|| {
-            decoder
-                .try_next_packet(CompressionThreshold::default())
-                .unwrap()
-        })
-        .collect();
+        let frames = crate::mock_connection::received_frames(&mut outgoing);
         let registry_data: Vec<&[u8]> = frames
             .iter()
             .filter(|frame| frame.id == ClientboundRegistryData::ID)

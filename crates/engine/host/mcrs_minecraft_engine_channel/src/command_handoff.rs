@@ -71,6 +71,12 @@ pub struct SourceMob {
     pub id: EntityId,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlayerRun {
+    pub timestamp: u64,
+    pub stages: usize,
+}
+
 #[derive(Message, Clone, Debug)]
 pub struct CommandHandoff {
     pub to: Entity,
@@ -80,6 +86,7 @@ pub struct CommandHandoff {
     pub stage: usize,
     pub sources: Vec<SourceState>,
     pub cost: usize,
+    pub player_run: Option<PlayerRun>,
 }
 
 impl CommandHandoff {
@@ -98,6 +105,7 @@ impl CommandHandoff {
             origin,
             stage,
             cost: 0,
+            player_run: None,
         }
     }
 }

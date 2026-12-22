@@ -1,5 +1,3 @@
-use crate::entity_view::EntityView;
-use crate::select::{DeadPlayers, SelectionBuffers, SelfSource, select, targets_or_self};
 use bevy_ecs::prelude::*;
 use bevy_math::{BVec3, DVec3};
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
@@ -24,6 +22,10 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::PositionFlags;
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundPlayerLookAt, LookAtEntity};
 use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_vanilla_command_set::EntityView;
+use mcrs_minecraft_vanilla_command_set::{
+    DeadPlayers, SelectionBuffers, SelfSource, select, targets_or_self,
+};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -324,7 +326,7 @@ pub(crate) fn run(
 fn success_message(first: &PlayerEntry, moved: usize, destination: Destination) -> Text {
     let single = moved == 1;
     let subject = if single {
-        first.name.clone().into_text()
+        first.display_name()
     } else {
         moved.to_string().into_text()
     };

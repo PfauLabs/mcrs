@@ -7,7 +7,6 @@ use mcrs_minecraft_engine_host::WorldClockHostPlugin;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
-use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_protocol::Bounded;
@@ -192,10 +191,10 @@ fn a_drown_hit_each_80_ticks_keeps_a_pig_strolling_without_a_panic() {
 
 #[test]
 fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
-    let animals: [(&str, &EntityTypeData); 3] = [
-        ("cow", &EntityTypeData::COW),
-        ("sheep", &EntityTypeData::SHEEP),
-        ("chicken", &EntityTypeData::CHICKEN),
+    let animals: [(&str, EntityType); 3] = [
+        ("cow", EntityType::Cow),
+        ("sheep", EntityType::Sheep),
+        ("chicken", EntityType::Chicken),
     ];
     let (mut server, operator) = start();
     for (row, (name, _)) in animals.iter().enumerate() {
@@ -219,13 +218,9 @@ fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
     for (_, kind) in animals {
         let count = rested
             .iter()
-            .filter(|(_, entity_type, _)| *entity_type == kind.entity_type)
+            .filter(|(_, entity_type, _)| *entity_type == kind)
             .count();
-        assert_eq!(
-            count, 3,
-            "{:?}: three summons make three mobs",
-            kind.entity_type
-        );
+        assert_eq!(count, 3, "{kind:?}: three summons make three mobs");
     }
     let world = server.world();
     let mut with_ai = 0;
@@ -233,16 +228,14 @@ fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
         .query_filtered::<(&EntityType, &MobAiState<VanillaAi>), With<Mob>>()
         .iter(world)
     {
-        let kind = EntityTypeData::of(entity_type);
         let expected = match &ai.0 {
-            VanillaAi::Pig(_) => &EntityTypeData::PIG,
-            VanillaAi::Cow(_) => &EntityTypeData::COW,
-            VanillaAi::Sheep(_) => &EntityTypeData::SHEEP,
-            VanillaAi::Chicken(_) => &EntityTypeData::CHICKEN,
+            VanillaAi::Pig(_) => EntityType::Pig,
+            VanillaAi::Cow(_) => EntityType::Cow,
+            VanillaAi::Sheep(_) => EntityType::Sheep,
+            VanillaAi::Chicken(_) => EntityType::Chicken,
         };
         assert_eq!(
-            kind,
-            Some(expected),
+            entity_type, expected,
             "the AI of a mob is the AI of its type"
         );
         with_ai += 1;
@@ -256,13 +249,12 @@ fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
         let farthest = rested
             .iter()
             .zip(&walked)
-            .filter(|((_, entity_type, _), _)| *entity_type == kind.entity_type)
+            .filter(|((_, entity_type, _), _)| *entity_type == kind)
             .map(|((_, _, from), (_, _, to))| horizontal_distance(*from, *to))
             .fold(0.0, f64::max);
         assert!(
             farthest > 1.5,
-            "{:?}: an animal strolls away from where it landed",
-            kind.entity_type
+            "{kind:?}: an animal strolls away from where it landed"
         );
     }
 }

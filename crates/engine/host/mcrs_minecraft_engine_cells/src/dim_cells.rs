@@ -33,7 +33,7 @@ use crate::dim_tick::{DimInput, DimOutput, DimWorld, TickDimensions, TickDimensi
 use crate::entity_id_ranges::EntityIdRanges;
 use crate::roster::PlayerRoster;
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
-use mcrs_minecraft_engine_bus::{GameTime, PlayerView};
+use mcrs_minecraft_engine_bus::{GameTime, PlayerView, WallClock};
 use mcrs_minecraft_engine_channel::{
     DimClosed, DimDelivered, DimOpened, JoinPrepared, RosterRow, RoutedInput,
 };
@@ -44,7 +44,7 @@ use mcrs_minecraft_engine_columns::{
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_dimension::{EntityIdRange, GameRules};
 use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
-use mcrs_minecraft_engine_shared::{OpList, Weather};
+use mcrs_minecraft_engine_shared::{OpList, WallClockStart, Weather};
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace, TickState, TickTiming};
 
 pub struct DimCellsPlugin;
@@ -56,6 +56,7 @@ impl Plugin for DimCellsPlugin {
         app.init_resource::<EntityIdRanges>();
         app.init_resource::<PlayerRoster>();
         app.init_resource::<RunningDimensions>();
+        app.init_resource::<WallClockStart>();
         app.add_message::<DimOpened>();
         app.add_message::<DimClosed>();
         app.add_message::<JoinPrepared>();
@@ -748,6 +749,7 @@ fn lend(worlds: &mut Worlds, cell: CellId) {
 
 struct Globals {
     game_time: GameTime,
+    wall_clock: WallClock,
     pause: GamePause,
     birth_clock: BirthClock,
     clocks: Option<WorldClocks>,
@@ -767,6 +769,11 @@ impl Globals {
     fn read(host: &World) -> Self {
         Self {
             game_time: host.get_resource::<GameTime>().copied().unwrap_or_default(),
+            wall_clock: host
+                .get_resource::<WallClockStart>()
+                .copied()
+                .unwrap_or_default()
+                .now(),
             pause: host
                 .get_resource::<GamePause>()
                 .copied()
@@ -812,6 +819,7 @@ impl Globals {
         DimInput {
             save,
             game_time: self.game_time,
+            wall_clock: self.wall_clock,
             pause: self.pause,
             birth_clock: self.birth_clock,
             clocks: self.clocks.clone(),

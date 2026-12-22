@@ -15,7 +15,7 @@ use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{
     ChatMode, DisplayedSkinParts, MainArm, ParticleStatus,
 };
-use mcrs_minecraft_protocol::common::KeepAlive;
+use mcrs_minecraft_protocol::common::{KeepAlive, Pong};
 use mcrs_minecraft_protocol::configuration::ClientboundDisconnect as ConfigurationDisconnect;
 use mcrs_minecraft_protocol::configuration::{
     ServerboundClientInformation as ConfigClientInformation, ServerboundFinishConfiguration,
@@ -35,9 +35,10 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundBlockChangedAck, ClientboundBlockUpdate,
     ClientboundChunkBatchFinished, ClientboundCommandSuggestions, ClientboundCommands,
     ClientboundEntityPositionSync, ClientboundLogin, ClientboundMoveEntityPos,
-    ClientboundMoveEntityPosRot, ClientboundPlayerPosition, ClientboundRemoveEntities,
-    ClientboundRespawn, ClientboundSectionBlocksUpdate, ClientboundSetEntityData,
-    ClientboundSetEquipment, ClientboundSystemChatPacket, ClientboundTeleportEntity,
+    ClientboundMoveEntityPosRot, ClientboundPing, ClientboundPlayerPosition,
+    ClientboundRemoveEntities, ClientboundRespawn, ClientboundSectionBlocksUpdate,
+    ClientboundSetEntityData, ClientboundSetEquipment, ClientboundSystemChatPacket,
+    ClientboundTeleportEntity,
 };
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_field::{Hand, LpVec3};
@@ -46,8 +47,9 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAttack, ServerboundChatCommand, ServerboundChunkBatchReceived,
     ServerboundClientInformation as GameClientInformation, ServerboundCommandSuggestion,
     ServerboundContainerClick, ServerboundContainerClose, ServerboundInteract,
-    ServerboundPlayerAction, ServerboundPlayerLoaded, ServerboundPunch, ServerboundSetCarriedItem,
-    ServerboundSetCreativeModeSlot, ServerboundUseItem, ServerboundUseItemOn,
+    ServerboundPlayerAction, ServerboundPlayerLoaded, ServerboundPong, ServerboundPunch,
+    ServerboundSetCarriedItem, ServerboundSetCreativeModeSlot, ServerboundUseItem,
+    ServerboundUseItemOn,
 };
 use mcrs_minecraft_text::Text;
 use mcrs_voxel::BlockPos;
@@ -766,6 +768,9 @@ async fn read_game_packet(
         let packet: ClientboundKeepAlive = decode(body)?;
         let payload = packet.0.payload;
         automatic_reply(io, &ServerboundKeepAlive(KeepAlive { payload })).await?;
+    } else if id == ClientboundPing::ID {
+        let packet: ClientboundPing = decode(body)?;
+        automatic_reply(io, &ServerboundPong(Pong { payload: packet.id })).await?;
     } else if id == ClientboundSystemChatPacket::ID {
         let packet: ClientboundSystemChatPacket = decode(body)?;
         if !packet.overlay {

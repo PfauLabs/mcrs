@@ -1,22 +1,105 @@
+use std::collections::VecDeque;
 use std::io;
 use std::thread::JoinHandle;
 
 use mcrs_minecraft_lang::Language;
-use mcrs_minecraft_text::RawText;
+use mcrs_minecraft_text::Text;
+
+#[derive(Clone)]
+pub enum ConsoleAnswers {
+    Log(Language),
+    Channel(flume::Sender<Text>),
+}
+
+pub(crate) enum AnswerSink {
+    Log(AnswerLog),
+    Channel(AnswerChannel),
+}
+
+impl AnswerSink {
+    pub(crate) fn new(answers: ConsoleAnswers) -> io::Result<Self> {
+        match answers {
+            ConsoleAnswers::Log(language) => AnswerLog::spawn(language).map(Self::Log),
+            ConsoleAnswers::Channel(send) => Ok(Self::Channel(AnswerChannel {
+                send,
+                backlog: VecDeque::new(),
+            })),
+        }
+    }
+
+    pub(crate) fn push(&mut self, line: Text) {
+        match self {
+            Self::Log(log) => log.push(line),
+            Self::Channel(channel) => channel.backlog.push_back(line),
+        }
+    }
+
+    pub(crate) fn flush(&mut self) {
+        if let Self::Channel(channel) = self {
+            channel.flush();
+        }
+    }
+}
+
+pub(crate) struct AnswerChannel {
+    send: flume::Sender<Text>,
+    backlog: VecDeque<Text>,
+}
+
+impl AnswerChannel {
+    fn flush(&mut self) {
+        while let Some(answer) = self.backlog.pop_front() {
+            match self.send.try_send(answer) {
+                Ok(()) => {}
+                Err(flume::TrySendError::Full(answer)) => {
+                    self.backlog.push_front(answer);
+                    return;
+                }
+                Err(flume::TrySendError::Disconnected(_)) => {
+                    self.lose();
+                    return;
+                }
+            }
+        }
+    }
+
+    fn lose(&mut self) {
+        tracing::error!(
+            lost = self.backlog.len().saturating_add(1),
+            "the receiver of the console answers is gone; the answers are lost"
+        );
+        self.backlog.clear();
+    }
+}
+
+impl Drop for AnswerChannel {
+    fn drop(&mut self) {
+        while let Some(answer) = self.backlog.pop_front() {
+            if self.send.send(answer).is_err() {
+                self.lose();
+                return;
+            }
+        }
+    }
+}
 
 pub(crate) struct AnswerLog {
-    send: Option<flume::Sender<RawText<'static>>>,
+    send: Option<flume::Sender<Text>>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl AnswerLog {
-    pub(crate) fn spawn(language: Language) -> io::Result<Self> {
-        let (send, receive) = flume::unbounded::<RawText<'static>>();
+    fn spawn(language: Language) -> io::Result<Self> {
+        let (send, receive) = flume::unbounded::<Text>();
         let thread = std::thread::Builder::new()
             .name("console-log".to_owned())
             .spawn(move || {
-                for answer in &receive {
-                    write(&language, &answer);
+                for line in &receive {
+                    tracing::info!(
+                        target: "mcrs_console",
+                        "{}",
+                        mcrs_minecraft_text_flatten::plain_text(&language, &line)
+                    );
                 }
             })?;
         Ok(Self {
@@ -25,8 +108,8 @@ impl AnswerLog {
         })
     }
 
-    pub(crate) fn push(&self, answer: RawText<'static>) {
-        let sent = self.send.as_ref().map(|send| send.send(answer));
+    fn push(&self, line: Text) {
+        let sent = self.send.as_ref().map(|send| send.send(line));
         if !matches!(sent, Some(Ok(()))) {
             tracing::error!("the log of the console answers stopped; an answer is lost");
         }
@@ -41,15 +124,5 @@ impl Drop for AnswerLog {
         {
             tracing::error!("the log of the console answers stopped early");
         }
-    }
-}
-
-fn write(language: &Language, answer: &RawText<'static>) {
-    match answer.to_text() {
-        Ok(text) => {
-            let line = mcrs_minecraft_text_flatten::plain_text(language, &text);
-            tracing::info!(target: "mcrs_console", "{line}");
-        }
-        Err(error) => tracing::error!(%error, "a console answer does not decode"),
     }
 }

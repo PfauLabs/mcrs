@@ -1,0 +1,10 @@
+JOIN
+op Bot
+WAIT 1
+give Bot stone[provides_banner_patterns="#minecraft:pattern_item/flower"] 1
+give Bot stone[chicken/variant="minecraft:cold"] 1
+give Bot stone[zombie_nautilus/variant="minecraft:warm"] 1
+give Bot stone[damage_resistant={types:"#minecraft:is_fire"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1

@@ -21,6 +21,7 @@ bevy_utils.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_entity_data.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_session.workspace = true
@@ -32,7 +33,7 @@ mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_body_grid = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_tick.workspace = true
-mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_kind.workspace = true
 mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_player_motion_state.workspace = true
@@ -40,6 +41,7 @@ mcrs_minecraft_pose.workspace = true
 mcrs_voxel.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 bevy_ecs = { workspace = true, features = ["multi_threaded"] }

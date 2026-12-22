@@ -1,0 +1,109 @@
+{
+ "name": "still_text_option",
+ "description": "Text displays with and without the default background, with the client options that make each text background opaque.",
+ "resolution": [
+  854,
+  480
+ ],
+ "world": {
+  "type": "flat_default",
+  "seed": "1",
+  "generate_structures": false,
+  "game_rules": {
+   "advance_time": false,
+   "advance_weather": false,
+   "spawn_mobs": false,
+   "mob_drops": false
+  }
+ },
+ "options": {
+  "renderDistance": "5",
+  "renderClouds": "\"false\"",
+  "textBackgroundOpacity": "1.0",
+  "backgroundForChatOnly": "false"
+ },
+ "script": [
+  {
+   "commands": [
+    "gamerule minecraft:advance_time false",
+    "gamerule minecraft:spawn_mobs false",
+    "time set 6000",
+    "weather clear"
+   ]
+  },
+  {
+   "wait": 10
+  },
+  {
+   "add_entity": {
+    "entity": 900007,
+    "type": "minecraft:text_display",
+    "position": [
+     -1.0,
+     -58.5,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900007,
+    "values": [
+     [
+      23,
+      "Default"
+     ],
+     [
+      25,
+      -65536
+     ],
+     [
+      27,
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900008,
+    "type": "minecraft:text_display",
+    "position": [
+     1.0,
+     -58.5,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900008,
+    "values": [
+     [
+      23,
+      "Red"
+     ],
+     [
+      25,
+      -65536
+     ]
+    ]
+   }
+  },
+  {
+   "wait": 5
+  },
+  {
+   "capture": "background",
+   "at": {
+    "position": [
+     0.0,
+     -58.38,
+     5.0
+    ],
+    "yaw": 180,
+    "pitch": 0
+   }
+  }
+ ]
+}

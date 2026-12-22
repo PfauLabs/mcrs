@@ -13,7 +13,6 @@ use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::SpawnOrder;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::BirthSequences;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_key::KeyedStream;
@@ -103,7 +102,6 @@ pub(crate) fn spawn_motions(
         let motion = (
             Age::new(0),
             Appearance {
-                kind: &EntityTypeData::ITEM,
                 look: SpawnLook::Item(wire),
             },
         );

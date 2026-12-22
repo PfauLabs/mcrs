@@ -1,5 +1,3 @@
-use crate::entity_view::EntityView;
-use crate::select::{DeadPlayers, SelectionBuffers, SelfSource, targets_or_self};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::{BoolArgument, IntegerArgument};
@@ -11,7 +9,6 @@ use mcrs_minecraft_command_effects::{
     Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
 };
 use mcrs_minecraft_engine_mob_effect::{EffectAction, EffectEdit};
-use mcrs_minecraft_entity::Life;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_effect::{
     ActiveEffects, Effect, EffectChange, EffectDuration, EffectFlags, EffectOutcome,
@@ -20,6 +17,9 @@ use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::{TagKey, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
+use mcrs_minecraft_vanilla_command_set::{
+    DeadPlayers, EntityView, SelectionBuffers, SelfSource, targets_or_self,
+};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 const DEFAULT_TICKS: u32 = 600;
@@ -191,9 +191,9 @@ fn living(view: EntityView<'_>) -> Option<Living> {
             entity,
             entity_type: EntityType::Player,
         }),
-        EntityView::Body { view, .. } => (view.kind.life != Life::Lifeless).then(|| Living {
+        EntityView::Body { view, .. } => view.mob.is_some().then_some(Living {
             entity: view.entity,
-            entity_type: view.entity_type(),
+            entity_type: view.entity_type,
         }),
     }
 }

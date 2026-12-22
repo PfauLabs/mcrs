@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_entity"
-description = "The value types of the entity domain registries and the type data table of the entity types"
+description = "The value types of the entity domain registries"
 version.workspace = true
 edition.workspace = true
 

@@ -20,7 +20,7 @@ use crate::own_players::{OwnPlayers, report_own_players};
 use mcrs_minecraft_engine_block_update::{BlockPlaced, BlockSetRequest};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_channel::{
-    CommandHandoff, DimMail, DimOpened, ForeignPlayers, JoinPrepared,
+    CommandHandoff, DimMail, DimOpened, ForeignPlayers, JoinPrepared, ShutdownRequest,
 };
 use mcrs_minecraft_engine_dimension::{
     CellEntityIds, DimSpawnQueue, DimSpawnRequest, DimensionPlugins, DimensionTypeConfig,
@@ -342,6 +342,7 @@ fn register_cell_messages(sub_app: &mut SubApp) {
     sub_app.add_message::<mcrs_minecraft_engine_entity::ChangeDimensionRequest>();
     sub_app.add_message::<OrderedPlayer>();
     sub_app.add_message::<CommandHandoff>();
+    sub_app.add_message::<ShutdownRequest>();
     sub_app.init_resource::<DimMail>();
     sub_app.init_resource::<DepartureRequests>();
     sub_app.init_resource::<ForeignPlayers>();

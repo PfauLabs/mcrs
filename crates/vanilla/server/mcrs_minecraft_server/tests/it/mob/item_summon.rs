@@ -37,7 +37,8 @@ fn run(server: &mut PlayServer, operator: Entity, line: &str) -> String {
     let reply = chats(&replies)
         .pop()
         .unwrap_or_else(|| panic!("{line} replies"));
-    let TextContent::Translate { translate, .. } = &reply.content else {
+    let TextContent::Translate { translate, .. } = &crate::support::unwrapped(&reply).content
+    else {
         panic!("a translated reply: {reply:?}");
     };
     translate.to_string()

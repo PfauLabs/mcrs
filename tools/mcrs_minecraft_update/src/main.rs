@@ -80,7 +80,7 @@ block-entities writes the geometry files and the data files of the static block 
 assets/mcrs from the oracle artefacts and the shape table; --check fails when they differ.
 
 entity-sizes writes the width, height and eye height table of every entity type into
-crates/data/entity/mcrs_minecraft_entity/src/entity_size_table.rs from the fixture entity_types.
+crates/data/entity/mcrs_minecraft_entity_kind/src/entity_size_table.rs from the fixture entity_types.
 Run it after recapture entity_types.";
 
 const VERSION_FILE: &str = "assets/minecraft/version.json";

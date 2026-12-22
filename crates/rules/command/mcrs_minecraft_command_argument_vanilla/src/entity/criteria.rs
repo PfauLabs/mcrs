@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use glam::DVec3;
 use mcrs_command_reader::StringValue;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -141,7 +143,7 @@ pub struct EntityBounds {
 
 pub trait Candidate {
     fn uuid(&self) -> Uuid;
-    fn name(&self) -> &str;
+    fn name(&self) -> Cow<'_, str>;
     fn entity_type(&self) -> EntityType;
     fn position(&self) -> DVec3;
     fn bounding_box(&self) -> EntityBounds;

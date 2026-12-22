@@ -14,7 +14,7 @@ workspace = true
 [dependencies]
 bevy = { version = "0.20.1", default-features = false, features = ["std", "bevy_log"] }
 glam = { workspace = true, features = ["std"] }
-mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_kind.workspace = true
 mcrs_minecraft_entity_animation.workspace = true
 mcrs_minecraft_entity_library.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true

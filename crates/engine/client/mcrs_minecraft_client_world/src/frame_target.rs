@@ -25,6 +25,19 @@ pub type Targets = (
     &'static SyncedData,
 );
 
+const fn is_aimable(kind: EntityType) -> bool {
+    !matches!(
+        kind,
+        EntityType::Item
+            | EntityType::ExperienceOrb
+            | EntityType::TextDisplay
+            | EntityType::BlockDisplay
+            | EntityType::ItemDisplay
+            | EntityType::ItemFrame
+            | EntityType::GlowItemFrame
+    )
+}
+
 pub type Pickable = (Without<LocalPlayer>, Without<HostEntity>);
 
 #[must_use]
@@ -42,7 +55,7 @@ pub fn pick(
         .as_dvec3()
         .normalize();
     let boxes = targets.iter().filter_map(|(entity, client, motion, data)| {
-        if matches!(client.kind, EntityType::Item | EntityType::ExperienceOrb) || data.is_dying() {
+        if !is_aimable(client.kind) || data.is_dying() {
             return None;
         }
         let size = client.dimensions(data)?;
