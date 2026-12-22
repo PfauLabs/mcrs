@@ -1,33 +1,24 @@
 #[rustfmt::skip]
 pub mod advancement;
-mod boss_bar;
 pub mod chat;
 pub mod chunk;
 pub mod clientbound;
 pub mod game_event;
-pub mod head;
 mod kept_player_data;
 pub mod light_codec;
-mod map_decoration;
-mod map_region;
+mod map_item;
 mod mob_effect_flags;
 pub mod packet_ids;
 pub mod player_list;
 pub mod recipe;
-mod sound_position;
 pub mod table;
-mod team;
 mod teleport_flags;
 pub mod trade;
 
-pub use boss_bar::{BossBarColor, BossBarFlags, BossBarOperation, BossBarStyle};
 pub use chunk::ChunkData;
 pub use chunk::LightData;
 pub use game_event::GameEventKind;
 pub use kept_player_data::KeptPlayerData;
-pub use map_decoration::MapDecoration;
-pub use map_region::{MapArea, MapRegion, MapRegionError};
+pub use map_item::{MapArea, MapDecoration, MapRegion, MapRegionError};
 pub use mob_effect_flags::MobEffectFlags;
-pub use sound_position::SoundPosition;
-pub use team::{TeamAction, TeamSettings};
 pub use teleport_flags::{PositionFlag, PositionFlags};

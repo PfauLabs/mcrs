@@ -1,17 +1,13 @@
 use crate::PositionFlags;
-use crate::SoundPosition;
 use crate::advancement::{AdvancementProgress, PositionedAdvancement};
-use crate::boss_bar::BossBarOperation;
 use crate::chat::{ChatTypeId, CompletionAction, FilterMask, PackedSignature};
 use crate::chunk::ChunkBlockUpdateEntry;
 use crate::game_event::GameEventKind;
 use crate::kept_player_data::KeptPlayerData;
-use crate::map_decoration::MapDecoration;
-use crate::map_region::MapRegion;
+use crate::map_item::{MapDecoration, MapRegion};
 use crate::mob_effect_flags::MobEffectFlags;
 use crate::player_list::{PlayerListActions, PlayerListEntry};
 use crate::recipe::{RecipeBookEntry, RecipeBookSettings, RecipePropertySet, SelectableRecipe};
-use crate::team::TeamAction;
 use crate::trade::MerchantOffer;
 use glam::DVec3;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
@@ -36,6 +32,9 @@ use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_sound::{Sound, SoundCategory};
 
+use mcrs_minecraft_boss_bar::{BossBarFlags, BossBarLook};
+use mcrs_minecraft_sound::SoundPosition;
+use mcrs_minecraft_team::TeamAction;
 use mcrs_minecraft_text::RawText;
 use mcrs_minecraft_wire::{Decode, Encode};
 use mcrs_voxel::BlockPos;
@@ -919,6 +918,21 @@ impl<'a> Decode<'a> for ClientboundMapItemData<'a> {
             region: MapRegion::decode_optional(r)?,
         })
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Encode, Decode)]
+pub enum BossBarOperation<'a> {
+    Add {
+        name: RawText<'a>,
+        progress: f32,
+        look: BossBarLook,
+        flags: BossBarFlags,
+    },
+    Remove,
+    UpdateProgress(f32),
+    UpdateName(RawText<'a>),
+    UpdateStyle(BossBarLook),
+    UpdateFlags(BossBarFlags),
 }
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]

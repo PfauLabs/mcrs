@@ -7,7 +7,6 @@ use mcrs_minecraft_protocol::configuration::{
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_clientbound::head;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::configuration_clientbound as target_configuration;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::configuration_clientbound as configuration;
@@ -16,6 +15,7 @@ use mcrs_minecraft_protocol_field::{ENTITY_DATA_772, EntityDataValue, IdValue};
 use mcrs_minecraft_protocol_serverbound::packet_ids::v771::configuration_serverbound as older;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v772::configuration_serverbound as newer;
 use mcrs_minecraft_protocol_translation_771::HOP;
+use mcrs_minecraft_protocol_translation_core::EXPLOSION_CENTER_BYTES;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
@@ -454,7 +454,7 @@ fn an_explosion_with_the_new_sound_takes_the_direct_sound() {
         .find(|id| run.hop.down.sound_event.get(*id).is_none())
         .unwrap();
     let particle = var_int(newer_id("minecraft:particle_type", "minecraft:poof"));
-    let center = vec![0; head::EXPLOSION_CENTER_BYTES];
+    let center = vec![0; EXPLOSION_CENTER_BYTES];
     let body = [
         center.clone(),
         vec![0],

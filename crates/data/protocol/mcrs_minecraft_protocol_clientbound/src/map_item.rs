@@ -1,4 +1,6 @@
+use mcrs_minecraft_map_decoration::map_decoration_type_keys::MapDecorationType;
 use mcrs_minecraft_protocol::{Decode, Encode, Error, Result};
+use mcrs_minecraft_text::RawText;
 use std::borrow::Cow;
 use std::io::Write;
 use thiserror::Error as ThisError;
@@ -102,4 +104,13 @@ impl<'a> MapRegion<'a> {
         let pixels = sent.get(..area.pixel_count()).unwrap_or(sent);
         Self::new(area, pixels).map(Some).map_err(Error::other)
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Encode, Decode)]
+pub struct MapDecoration<'a> {
+    pub kind: MapDecorationType,
+    pub x: i8,
+    pub y: i8,
+    pub rotation: i8,
+    pub name: Option<RawText<'a>>,
 }

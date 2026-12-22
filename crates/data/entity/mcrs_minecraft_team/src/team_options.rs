@@ -3,7 +3,9 @@ use bitfield_struct::bitfield;
 #[bitfield(u8)]
 #[derive(PartialEq, Eq)]
 pub struct TeamOptions {
+    #[bits(1, default = true)]
     pub friendly_fire: bool,
+    #[bits(1, default = true)]
     pub see_invisible_members: bool,
     #[bits(6)]
     __: u8,

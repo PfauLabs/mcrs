@@ -1,0 +1,24 @@
+[package]
+name = "mcrs_minecraft_boss_bar"
+description = "The parts of a boss bar: id, name, progress, look and flags, with the wire codecs of the look and the flags"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs = { workspace = true, optional = true }
+bitfield-struct.workspace = true
+mcrs_minecraft_item.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_wire.workspace = true
+uuid.workspace = true
+
+[features]
+default = []
+bevy = ["dep:bevy_ecs"]

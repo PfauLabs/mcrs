@@ -4,9 +4,9 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt::WireNbt;
-use mcrs_minecraft_protocol_clientbound::head;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::{EntityDataTable, EntityDataValue, IdValue};
+use mcrs_minecraft_protocol_translation_core::POSITION_BYTES;
 
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, HopContext, MALFORMED, Part, Records, Remap, Remaps, SessionState,
@@ -42,7 +42,7 @@ pub fn add_entity(
             None => down.entity_type.wire(kind)?,
         };
         e.replace_var_int(&source, mapped)?;
-        e.bytes(head::POSITION_BYTES)?;
+        e.bytes(POSITION_BYTES)?;
         let low = *e.read::<u8>()?.value();
         if low != 0 {
             e.bytes(5)?;

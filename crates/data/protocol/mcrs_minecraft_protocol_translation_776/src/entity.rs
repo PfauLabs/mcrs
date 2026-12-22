@@ -1,10 +1,10 @@
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::head;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::entity_data_index::{
     CUSHION_HEIGHT_INDEX, CUSHION_RESPONSE_INDEX, CUSHION_WIDTH_INDEX,
 };
+use mcrs_minecraft_protocol_translation_core::POSITION_BYTES;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_protocol::Decode;
@@ -41,13 +41,12 @@ pub(crate) fn position_sync(
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     let position = match VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0 {
-        0 => Some(<[u8; head::POSITION_BYTES]>::decode(&mut input).map_err(|_| MALFORMED)?),
+        0 => Some(<[u8; POSITION_BYTES]>::decode(&mut input).map_err(|_| MALFORMED)?),
         1 => {
             let steps = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
             let mut last = None;
             for _ in 0..steps {
-                last =
-                    Some(<[u8; head::POSITION_BYTES]>::decode(&mut input).map_err(|_| MALFORMED)?);
+                last = Some(<[u8; POSITION_BYTES]>::decode(&mut input).map_err(|_| MALFORMED)?);
                 VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
             }
             last
@@ -65,7 +64,7 @@ pub(crate) fn position_sync(
     }
     out.edit(&mut session.edits, target::ENTITY_POSITION_SYNC, &[], |e| {
         let here = e.here();
-        let moved = [0u8; head::POSITION_BYTES];
+        let moved = [0u8; POSITION_BYTES];
         e.insert(&here, &(VarInt(entity), position, moved, RawBytes(tail)))
     })?;
     Ok(Handled::Done)

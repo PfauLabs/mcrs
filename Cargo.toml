@@ -169,6 +169,7 @@ mcrs_minecraft_physics_fixtures = { path = "tools/fixtures/mcrs_minecraft_physic
 mcrs_minecraft_path = { path = "crates/rules/mob/mcrs_minecraft_path" }
 mcrs_minecraft_pathfind = { path = "crates/rules/mob/mcrs_minecraft_pathfind" }
 mcrs_minecraft_team = { path = "crates/data/entity/mcrs_minecraft_team" }
+mcrs_minecraft_boss_bar = { path = "crates/data/entity/mcrs_minecraft_boss_bar" }
 mcrs_minecraft_pose = { path = "crates/data/entity/mcrs_minecraft_pose" }
 mcrs_minecraft_swing = { path = "crates/rules/entity/mcrs_minecraft_swing" }
 mcrs_minecraft_mob_effect = { path = "crates/rules/entity/mcrs_minecraft_mob_effect" }

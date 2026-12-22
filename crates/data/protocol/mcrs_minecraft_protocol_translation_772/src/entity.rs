@@ -1,11 +1,11 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
-use mcrs_minecraft_protocol_clientbound::head;
 use mcrs_minecraft_protocol_field::entity_data_index::{
     COPPER_GOLEM_WEATHERING_773, ITEM_DISPLAY_CONTEXT_773, IndexMove, MANNEQUIN_DESCRIPTION_773,
     MANNEQUIN_IMMOVABLE_773, MANNEQUIN_MOVES_772, MANNEQUIN_PROFILE_773, MOB_FLAGS,
     PLAYER_LEFT_SHOULDER_773, PLAYER_MOVES_772, PLAYER_RIGHT_SHOULDER_773,
 };
+use mcrs_minecraft_protocol_translation_core::{POSITION_BYTES, UUID_BYTES};
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
@@ -91,12 +91,12 @@ pub(crate) fn add_entity(
     let falling_block = down.entity_type.from().falling_block();
     out.edit(&mut session.edits, target::ADD_ENTITY, body, |e| {
         e.read::<VarInt>()?;
-        e.bytes(head::UUID_BYTES)?;
+        e.bytes(UUID_BYTES)?;
         let source = e.read::<VarInt>()?;
         let kind = u32::try_from(source.value().0).map_err(|_| MALFORMED)?;
         let mapped = down.entity_type.wire(kind)?;
         e.replace_var_int(&source, mapped)?;
-        e.bytes(head::POSITION_BYTES)?;
+        e.bytes(POSITION_BYTES)?;
         let motion = e.read::<LpVec3>()?;
         e.remove(&motion)?;
         e.bytes(ANGLES)?;

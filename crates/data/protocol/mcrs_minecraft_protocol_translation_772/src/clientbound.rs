@@ -1,7 +1,9 @@
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_clientbound::head;
 use mcrs_minecraft_protocol_clientbound::{PositionFlag, PositionFlags};
 use mcrs_minecraft_protocol_field::LpVec3;
+use mcrs_minecraft_protocol_translation_core::{
+    EXPLOSION_CENTER_BYTES, EXPLOSION_SIZE_BYTES, KNOCKBACK_BYTES, TELEPORT_MOTION_BYTES,
+};
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
@@ -100,11 +102,11 @@ pub(crate) fn explosion(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    e.bytes(head::EXPLOSION_CENTER_BYTES)?;
-    let size = e.bytes(head::EXPLOSION_SIZE_BYTES)?;
+    e.bytes(EXPLOSION_CENTER_BYTES)?;
+    let size = e.bytes(EXPLOSION_SIZE_BYTES)?;
     e.remove(&size)?;
     if *e.read::<u8>()?.value() != 0 {
-        e.bytes(head::KNOCKBACK_BYTES)?;
+        e.bytes(KNOCKBACK_BYTES)?;
     }
     entity::particle(stacks, e)?;
     map_sound(stacks, e)?;
@@ -125,7 +127,7 @@ fn player_position(rotation: &mut PlayerRotation, body: &[u8]) -> Result<(), Tra
     let mut input = body;
     VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
     let (_, mut input) = input
-        .split_at_checked(head::TELEPORT_MOTION_BYTES)
+        .split_at_checked(TELEPORT_MOTION_BYTES)
         .ok_or(MALFORMED)?;
     let yaw = f32::decode(&mut input).map_err(|_| MALFORMED)?;
     let pitch = f32::decode(&mut input).map_err(|_| MALFORMED)?;
