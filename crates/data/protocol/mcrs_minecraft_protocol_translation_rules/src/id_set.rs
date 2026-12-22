@@ -37,6 +37,13 @@ pub fn id_set(
     if repeated == RepeatedIds::Keep {
         return e.holder_set(remap);
     }
+    mapped_id_set(e, |id| remap.wire(id))
+}
+
+pub fn mapped_id_set(
+    e: &mut Editor<'_, '_>,
+    map: impl Fn(u32) -> Result<i32, TranslateError>,
+) -> Result<(), TranslateError> {
     let listed = e.read::<VarInt>()?;
     let Some(ids) = listed.value().0.checked_sub(1).filter(|ids| *ids >= 0) else {
         return match listed.value().0 {
@@ -44,7 +51,7 @@ pub fn id_set(
             _ => Err(MALFORMED),
         };
     };
-    let kept = distinct(e, remap, ids)?;
+    let kept = distinct(e, map, ids)?;
     e.recount(
         &listed,
         kept.checked_add(1).ok_or(TranslateError::Internal)?,
@@ -61,17 +68,21 @@ pub(crate) fn id_list(
     if repeated == RepeatedIds::Keep {
         return (0..ids).try_for_each(|_| e.map_var_int(remap).map(drop));
     }
-    let kept = distinct(e, remap, ids)?;
+    let kept = distinct(e, |id| remap.wire(id), ids)?;
     e.recount(&listed, kept)
 }
 
-fn distinct(e: &mut Editor<'_, '_>, remap: &Remap, ids: i32) -> Result<u32, TranslateError> {
+fn distinct(
+    e: &mut Editor<'_, '_>,
+    map: impl Fn(u32) -> Result<i32, TranslateError>,
+    ids: i32,
+) -> Result<u32, TranslateError> {
     let mut seen = Seen::default();
     let mut kept = 0u32;
     for _ in 0..ids {
         let id = e.read::<VarInt>()?;
         let source = u32::try_from(id.value().0).map_err(|_| MALFORMED)?;
-        let target = remap.wire(source)?;
+        let target = map(source)?;
         if seen.first(target)? {
             e.replace_var_int(&id, target)?;
             kept = kept.checked_add(1).ok_or(TranslateError::Internal)?;

@@ -35,6 +35,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],
+    events: None,
 };
 
 const WOLF_SOUND_VARIANT: &str = "minecraft:wolf_sound_variant";

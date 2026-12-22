@@ -12,6 +12,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::body::HOVERS;
+use crate::click::{container_click, container_close};
 use crate::data::KEY_SUBSTITUTES;
 use crate::stack::{RULES, advancements_tail};
 use crate::state::State;
@@ -108,6 +109,8 @@ const UP: &[HookRow<State>] = &[
     ),
     HookRow::play(older::CHAT, chat::signed_chat),
     HookRow::play(older::CHAT_COMMAND_SIGNED, chat::signed_chat),
+    HookRow::play(older::CONTAINER_CLICK, container_click),
+    HookRow::play(older::CONTAINER_CLOSE, container_close),
     HookRow::play(older::SET_CREATIVE_MODE_SLOT, |c, f| {
         bare_creative_slot_packet(c, f, &RULES)
     }),

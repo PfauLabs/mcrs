@@ -3,6 +3,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 
+use mcrs_minecraft_item_shape::EmptyStack;
 use mcrs_minecraft_item_shape::Field;
 use mcrs_minecraft_item_shape::FieldDefault;
 use mcrs_minecraft_item_shape::FloatRange;
@@ -185,7 +186,10 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
                 min,
                 max,
                 single,
-            } => self.list(*item, *min, *max, *single, tag, sink),
+            } => match self.table.node(*item) {
+                Some(Shape::WireStack(EmptyStack::Allowed)) => self.slots(*max, tag, sink),
+                _ => self.list(*item, *min, *max, *single, tag, sink),
+            },
             Shape::Repeat { item, count, .. } => {
                 self.list(*item, *count, *count, Single::List, tag, sink)
             }

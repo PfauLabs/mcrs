@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_layout::Layouts;
 
 use crate::data::HIDDEN_DEFAULTS;
-use crate::hidden_default::{HiddenDefault, HiddenValue, Modifier};
+use crate::hidden_default::{HiddenValue, Modifier};
 
 pub(crate) const HIDE_TOOLTIP: &str = "minecraft:hide_tooltip";
 pub(crate) const HIDE_ADDITIONAL_TOOLTIP: &str = "minecraft:hide_additional_tooltip";
@@ -124,10 +124,20 @@ fn var_int(id: u32) -> Result<VarInt> {
         .map_err(|_| Error::invalid(NO_ID))
 }
 
+pub(crate) fn hidden_default(
+    item: u32,
+    component: DataComponentType,
+) -> Option<&'static HiddenValue> {
+    HIDDEN_DEFAULTS
+        .iter()
+        .find(|row| row.item == item && row.component == component.as_static_str())
+        .map(|row| &row.value)
+}
+
 pub(crate) struct HiddenEntry {
     older: &'static Layouts,
     component: u32,
-    default: &'static HiddenDefault,
+    default: &'static HiddenValue,
 }
 
 impl HiddenEntry {
@@ -136,13 +146,10 @@ impl HiddenEntry {
         item: u32,
         component: DataComponentType,
     ) -> Option<Self> {
-        let default = HIDDEN_DEFAULTS
-            .iter()
-            .find(|row| row.item == item && row.component == component.as_static_str())?;
         Some(Self {
             older,
             component: older.data_component_types?.id(component)?,
-            default,
+            default: hidden_default(item, component)?,
         })
     }
 
@@ -209,7 +216,7 @@ struct ModifierWords {
 impl Encode for HiddenEntry {
     fn encode(&self, mut w: impl Write) -> Result<()> {
         var_int(self.component)?.encode(&mut w)?;
-        match self.default.value {
+        match self.default {
             HiddenValue::Modifiers(modifiers) => self.modifiers(modifiers, &mut w)?,
             HiddenValue::Song(song) => (false, song).encode(&mut w)?,
         }

@@ -5,18 +5,21 @@ use mcrs_minecraft_item_shape::{
     WireCheck, WireSink,
 };
 use mcrs_minecraft_protocol::nbt::WireNbt;
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, MALFORMED, Malformed, Part, Remap, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, RepeatedIds, StackForm,
-    StackRules, StackSplice, Stacks, TagForm, TrimPattern, id_set, mapped_component, no_prelude,
-    slot_display,
+    StackRules, StackSplice, Stacks, TagForm, TrimPattern, id_set, mapped_component, mapped_id_set,
+    no_prelude, slot_display,
 };
 
-use crate::body::HOVERS;
+use crate::body::{HOVERS, text_up};
 use crate::creaking_heart::{debug_stick, property};
+use crate::potion::entity_type_id_up;
+use crate::saved::{lock_down, lock_up};
 use crate::tooltip::{Display, FLAGGED, HIDE_ADDITIONAL_TOOLTIP, HIDE_TOOLTIP, HiddenEntry, Types};
 use crate::trim_item::{ingredient, template};
 
@@ -325,7 +328,47 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     fn text(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
         let at = *input;
         self.core.edit(input, |e| e.read::<WireNbt>().map(drop))?;
-        self.core.text(Token { at, rest: input })
+        self.text_token(Token { at, rest: input })
+    }
+
+    fn text_token(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
+        if self.down() {
+            return self.core.text(token);
+        }
+        let mut text = self.core.saved_tag(token)?;
+        let before = text.clone();
+        let pruned = text_up(&mut text);
+        self.core.count(pruned);
+        self.replace_changed(token, &before, &text)
+    }
+
+    fn lock(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
+        let at = *input;
+        self.core.edit(input, |e| e.read::<WireNbt>().map(drop))?;
+        let token = Token { at, rest: input };
+        let mut lock = self.core.saved_tag(token)?;
+        let before = lock.clone();
+        let lost = match self.core.direction() {
+            Direction::Down => lock_down(&HOVERS, &mut lock),
+            Direction::Up => lock_up(&mut lock),
+        };
+        let Ok(lost) = lost else {
+            return self.core.remove_later(at);
+        };
+        self.core.count(lost);
+        self.replace_changed(token, &before, &lock)
+    }
+
+    fn replace_changed(
+        &mut self,
+        token: Token<'a>,
+        before: &NbtTag,
+        after: &NbtTag,
+    ) -> Result<(), ShapeError> {
+        if before != after {
+            self.core.replace(token.at, token.rest, after)?;
+        }
+        Ok(())
     }
 
     fn trim(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
@@ -463,17 +506,24 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
-        let entity_types = &self.core.remaps().entity_type;
+        let remaps = self.core.remaps();
+        let down = self.down();
         let fields = self.fields(walk, root)?;
         for field in fields.iter().take(SHARED_EQUIPPABLE_FIELDS) {
             if field.name == ALLOWED_ENTITIES {
-                self.core
-                    .edit(input, |e| optional_id_set(e, entity_types))?;
+                self.core.edit(input, |e| {
+                    if down {
+                        return optional_id_set(e, &remaps.entity_type);
+                    }
+                    if *e.read::<bool>()?.value() {
+                        mapped_id_set(e, |id| entity_type_id_up(remaps, id))?;
+                    }
+                    Ok(())
+                })?;
             } else {
                 walk.value(field.shape, input, level, self)?;
             }
         }
-        let down = self.down();
         self.core.edit(input, |e| {
             if !down {
                 let end = e.here();
@@ -536,14 +586,12 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     fn debug_stick_state(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
         let at = *input;
         self.core.edit(input, |e| e.read::<WireNbt>().map(drop))?;
-        let mut state = self.core.saved_tag(Token { at, rest: input })?;
+        let token = Token { at, rest: input };
+        let mut state = self.core.saved_tag(token)?;
         let before = state.clone();
         let removed = debug_stick(self.core.direction(), &mut state);
         self.core.count(removed);
-        if state != before {
-            self.core.replace(at, input, &state)?;
-        }
-        Ok(())
+        self.replace_changed(token, &before, &state)
     }
 }
 
@@ -598,6 +646,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
                         | DataComponentType::Repairable
                         | DataComponentType::BlockState
                         | DataComponentType::DebugStickState
+                        | DataComponentType::Lock
                         | DataComponentType::UseRemainder
                         | DataComponentType::ChargedProjectiles
                         | DataComponentType::BundleContents
@@ -642,6 +691,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             }
             DataComponentType::BlockState => self.block_state(input)?,
             DataComponentType::DebugStickState => self.debug_stick_state(input)?,
+            DataComponentType::Lock => self.lock(input)?,
             _ => self.core.holder(walk, root, input, level)?,
         }
         self.flag(key, input)
@@ -670,6 +720,6 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(token)
+        self.text_token(token)
     }
 }

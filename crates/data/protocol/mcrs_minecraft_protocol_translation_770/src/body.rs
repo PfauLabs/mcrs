@@ -49,6 +49,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &["show_dialog", "custom"],
+    events: None,
 };
 
 pub(crate) fn registry(registry: &str, body: &mut NbtTag) -> u64 {

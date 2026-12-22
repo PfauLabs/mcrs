@@ -27,6 +27,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],
+    events: None,
 };
 
 const AIR: &str = "minecraft:air";

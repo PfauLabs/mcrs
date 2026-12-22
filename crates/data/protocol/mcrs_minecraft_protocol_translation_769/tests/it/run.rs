@@ -2,12 +2,16 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound::SYSTEM_CHAT;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound::SET_CREATIVE_MODE_SLOT;
 use mcrs_minecraft_protocol_translation_769::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
-use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
+use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx, json_to_text};
+use serde_json::Value;
 
 pub const NEWER: i32 = 770;
 pub const OLDER: i32 = 769;
@@ -62,6 +66,7 @@ pub fn holder(protocol: i32, sound: &str) -> Vec<u8> {
 pub struct Run {
     pub hop: HopContext,
     pub session: SessionState,
+    pub state: State,
 }
 
 impl Run {
@@ -70,23 +75,27 @@ impl Run {
         Self {
             hop: HopContext::new(newer, older).unwrap(),
             session: SessionState::new(Settings::default(), newer, older).unwrap(),
+            state: State::default(),
         }
     }
 
     pub fn send(&mut self, up: bool, packet: i32, body: &[u8]) -> Vec<u8> {
+        self.send_in(Phase::Game, up, packet, body)
+    }
+
+    pub fn send_in(&mut self, phase: Phase, up: bool, packet: i32, body: &[u8]) -> Vec<u8> {
         let mut buf = Vec::new();
-        let mut transform = State::default();
         let mut ctx = Ctx::new(
             &self.hop,
             &mut self.session,
-            &mut transform,
+            &mut self.state,
             Records { buf: &mut buf },
         );
         let frame = Frame { id: packet, body };
         let translated = if up {
-            rules::up(&HOP, &mut ctx, Phase::Game, frame)
+            rules::up(&HOP, &mut ctx, phase, frame)
         } else {
-            rules::down(&HOP, &mut ctx, Phase::Game, frame)
+            rules::down(&HOP, &mut ctx, phase, frame)
         }
         .unwrap();
         if translated == Translated::Unchanged {
@@ -129,4 +138,48 @@ pub fn creative(protocol: i32, key: &str, values: &Values) -> Vec<u8> {
         body.extend(value);
     }
     body
+}
+
+pub fn tag(json: &Value) -> NbtTag {
+    json_to_text(&json.to_string()).unwrap()
+}
+
+pub fn sorted(mut tag: NbtTag) -> NbtTag {
+    match &mut tag {
+        NbtTag::Compound(compound) => {
+            for (_, child) in &mut compound.child_tags {
+                *child = sorted(child.clone());
+            }
+            compound.child_tags.sort_by(|a, b| a.0.cmp(&b.0));
+        }
+        NbtTag::List(list) => {
+            for child in list {
+                *child = sorted(child.clone());
+            }
+        }
+        _ => {}
+    }
+    tag
+}
+
+pub fn chat(run: &mut Run, text: &Value) -> NbtTag {
+    let body = [encoded(tag(text)), vec![0]].concat();
+    let sent = run.send(false, SYSTEM_CHAT, &body);
+    let mut rest = sent.as_slice();
+    let text = NbtTag::decode(&mut rest).unwrap();
+    assert_eq!(rest, [0]);
+    sorted(text)
+}
+
+pub fn creative_value(run: &mut Run, component: &'static str, value: Vec<u8>) -> Vec<u8> {
+    let sent = run.send(
+        true,
+        SET_CREATIVE_MODE_SLOT,
+        &creative(OLDER, "stick", &vec![(component, value)]),
+    );
+    let head = creative(NEWER, "stick", &vec![(component, Vec::new())]);
+    let mut rest = sent.strip_prefix(&head[..head.len() - 1]).unwrap();
+    let len = VarInt::decode(&mut rest).unwrap().0;
+    assert_eq!(usize::try_from(len).unwrap(), rest.len());
+    rest.to_vec()
 }
