@@ -13,6 +13,7 @@ use mcrs_minecraft_protocol_translation_core::{
     TranslateError,
 };
 
+use crate::Handled;
 use crate::stack::{StackWalk, Stacks};
 use crate::text::Hovers;
 
@@ -57,6 +58,36 @@ pub fn add_entity(
         Ok(())
     })?;
     Ok(added)
+}
+
+const ENTITY_UUID_BYTES: usize = 16;
+const ENTITY_ANGLE_BYTES: usize = 3;
+const ENTITY_VELOCITY_BYTES: usize = 6;
+
+pub fn map_added_entity(
+    hop: &HopContext,
+    session: &mut SessionState,
+    out: &mut Records<'_>,
+    target: i32,
+    body: &[u8],
+) -> Result<Handled, TranslateError> {
+    let falling_block = hop.down.entity_type.from().falling_block();
+    out.edit_changed(&mut session.edits, target, body, |e| {
+        e.read::<VarInt>()?;
+        e.bytes(ENTITY_UUID_BYTES)?;
+        let field = e.read::<VarInt>()?;
+        let kind = u32::try_from(field.value().0).map_err(|_| MALFORMED)?;
+        e.replace_var_int(&field, hop.down.entity_type.wire(kind)?)?;
+        e.bytes(POSITION_BYTES)?;
+        e.bytes(ENTITY_ANGLE_BYTES)?;
+        if Some(kind) == falling_block {
+            e.map_var_int(&hop.down.block_state)?;
+        } else {
+            e.read::<VarInt>()?;
+        }
+        e.bytes(ENTITY_VELOCITY_BYTES).map(drop)
+    })
+    .map(Handled::edited)
 }
 
 pub fn entity_type(

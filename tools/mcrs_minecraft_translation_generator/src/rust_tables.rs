@@ -91,7 +91,9 @@ const fn id_registry(registry: &'static str, emit: Emit, protocols: &'static [i3
     }
 }
 
-const ID_REGISTRIES: [IdRegistry; 11] = [
+const ID_REGISTRIES: [IdRegistry; 13] = [
+    id_registry("minecraft:cat_variant", Emit::Keys, &[769]),
+    id_registry("minecraft:frog_variant", Emit::Keys, &[769]),
     id_registry(
         "minecraft:command_argument_type",
         Emit::Constants,

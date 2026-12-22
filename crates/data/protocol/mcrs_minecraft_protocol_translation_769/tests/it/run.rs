@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_translation_769::HOP;
+use mcrs_minecraft_protocol_translation_769::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
@@ -75,7 +75,7 @@ impl Run {
 
     pub fn send(&mut self, up: bool, packet: i32, body: &[u8]) -> Vec<u8> {
         let mut buf = Vec::new();
-        let mut transform = ();
+        let mut transform = State::default();
         let mut ctx = Ctx::new(
             &self.hop,
             &mut self.session,

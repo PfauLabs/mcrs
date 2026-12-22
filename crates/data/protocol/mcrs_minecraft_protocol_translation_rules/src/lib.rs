@@ -100,6 +100,7 @@ pub use entity::add_entity;
 pub use entity::entity_ref;
 pub use entity::entity_type;
 pub use entity::filter_entity_data;
+pub use entity::map_added_entity;
 pub use entity::map_entity_data;
 pub use entity::map_entity_data_with;
 pub use entity::map_entity_value;

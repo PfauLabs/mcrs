@@ -5,11 +5,11 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Frame, HopContext, MALFORMED, POSITION_BYTES, Part, TranslateError,
+    Editor, Frame, HopContext, MALFORMED, Part, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, DataEnd, DataEntry, DataPacket, Handled, OptionsLoss, Stacks, Walks, filter_entity_data,
-    map_entity_value, map_particle,
+    map_added_entity, map_entity_value, map_particle,
 };
 
 use crate::body::HOVERS;
@@ -17,8 +17,6 @@ use crate::stack;
 use crate::state::{Ghast, State, Tracked};
 
 const UUID_BYTES: usize = 16;
-const ANGLE_BYTES: usize = 3;
-const VELOCITY_BYTES: usize = 6;
 const VALUE_BYTES: usize = 8;
 const FRAME_DIRECTION: u8 = 8;
 const PAINTING_DIRECTION: u8 = 8;
@@ -59,22 +57,7 @@ pub(crate) fn add_entity(
             c.state.entities.remove(&entity);
         }
     }
-    let falling_block = hop.down.entity_type.from().falling_block();
-    c.out
-        .edit_changed(&mut c.session.edits, target, frame.body, |e| {
-            e.read::<VarInt>()?;
-            e.bytes(UUID_BYTES)?;
-            e.map_var_int(&hop.down.entity_type)?;
-            e.bytes(POSITION_BYTES)?;
-            e.bytes(ANGLE_BYTES)?;
-            if Some(kind) == falling_block {
-                e.map_var_int(&hop.down.block_state)?;
-            } else {
-                e.read::<VarInt>()?;
-            }
-            e.bytes(VELOCITY_BYTES).map(drop)
-        })
-        .map(Handled::edited)
+    map_added_entity(hop, c.session, &mut c.out, target, frame.body)
 }
 
 pub(crate) fn remove_entities(

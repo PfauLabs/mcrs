@@ -15,11 +15,19 @@ use crate::body::HOVERS;
 use crate::data::KEY_SUBSTITUTES;
 use crate::stack::{RULES, advancements_tail};
 use crate::state::State;
-use crate::{chat, chunk, clientbound, commands, configuration, spawner, teams};
+use crate::{
+    chat, chunk, clientbound, commands, configuration, entity, equipment, orbs, spawner, teams,
+};
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_4,
-    session: &[],
+    session: &[
+        newer::ADD_ENTITY,
+        newer::REMOVE_ENTITIES,
+        newer::SET_ENTITY_DATA,
+        newer::SET_ENTITY_MOTION,
+        newer::SET_EQUIPMENT,
+    ],
     hovers: &HOVERS,
     stacks: &RULES,
     down: Hooks {
@@ -82,6 +90,11 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(newer::TEST_INSTANCE_BLOCK_STATUS, dropped),
     HookRow::play(newer::PLAYER_CHAT, chat::player_chat),
     HookRow::play(newer::SET_PLAYER_TEAM, teams::player_team),
+    HookRow::play(newer::ADD_ENTITY, orbs::add_entity),
+    HookRow::play(newer::REMOVE_ENTITIES, orbs::remove_entities),
+    HookRow::play(newer::SET_ENTITY_MOTION, orbs::entity_motion),
+    HookRow::play(newer::SET_ENTITY_DATA, entity::entity_data),
+    HookRow::play(newer::SET_EQUIPMENT, equipment::set_equipment),
     HookRow::play(newer::UPDATE_ADVANCEMENTS, |c, f| {
         advancements_packet(c, f, &RULES, advancements_tail)
     }),
