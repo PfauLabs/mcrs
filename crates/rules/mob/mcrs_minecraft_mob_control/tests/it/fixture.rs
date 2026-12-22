@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
-use mcrs_minecraft_entity::EntitySize;
-use mcrs_minecraft_entity::HeadLimits;
+use mcrs_minecraft_entity_kind::EntitySize;
+use mcrs_minecraft_entity_kind::HeadLimits;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_control::BodyData;
 use mcrs_minecraft_mob_control::BodyFlags;

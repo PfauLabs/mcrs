@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_entity::FireImmune;
+use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, Equipment, Living, Motion, PlayerPoseTicks, SyncedData, VariantId,
     walk::WalkFrame,

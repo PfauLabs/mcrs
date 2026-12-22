@@ -2,8 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bytes::{Bytes, BytesMut};
 use mcrs_engine_tile_delta::ViewerId;
-use mcrs_minecraft_entity::{TrackingRange, attribute_bases};
+use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_entity_kind::TrackingRange;
 use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSwingAnimation;
 use mcrs_minecraft_protocol_field::Hand;

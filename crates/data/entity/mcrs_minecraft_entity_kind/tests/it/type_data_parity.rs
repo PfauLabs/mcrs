@@ -1,4 +1,4 @@
-use mcrs_minecraft_entity::{EntitySize, FireImmune, TrackingRange, UpdateInterval, has_kind};
+use mcrs_minecraft_entity_kind::{EntitySize, FireImmune, TrackingRange, UpdateInterval, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_fixtures::fixture;
 use serde::Deserialize;

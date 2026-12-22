@@ -10,9 +10,10 @@ use mcrs_minecraft_engine_mob_attributes::{
     AttributeChanged, AttributeEdit, Attributes, spawn_attributes,
 };
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_entity::{LivingKind, attribute_bases, has_kind};
+use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::{Cause, EntityUuid};
+use mcrs_minecraft_entity_kind::{LivingKind, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     BodyData, ClientEntity, Equipment, Living, Motion, OrbTurn, Placement, PlayerPoseTicks,

@@ -1,4 +1,4 @@
-use mcrs_minecraft_entity::WalkTargetFactor;
+use mcrs_minecraft_entity_kind::WalkTargetFactor;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_numeric::Ticked;
 use mcrs_minecraft_pose::Pose;

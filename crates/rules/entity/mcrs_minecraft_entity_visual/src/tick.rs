@@ -1,5 +1,5 @@
 use glam::DVec2;
-use mcrs_minecraft_entity::{HeadLimits, LivingKind, has_kind};
+use mcrs_minecraft_entity_kind::{HeadLimits, LivingKind, has_kind};
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_trig as trig;
 

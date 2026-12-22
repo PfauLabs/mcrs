@@ -1,6 +1,6 @@
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_entity::FireImmune;
 use mcrs_minecraft_entity_data_key::registry_keys::{FrogVariant, PigVariant};
+use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_registries::Named;

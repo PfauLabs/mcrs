@@ -1,4 +1,5 @@
-use mcrs_minecraft_entity::{HeadLimits, LivingKind, Tame, is_ageable};
+use mcrs_minecraft_entity::is_ageable;
+use mcrs_minecraft_entity_kind::{HeadLimits, LivingKind, Tame};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{BodyData, SyncedData, UPSIDE_DOWN_NAMES, VariantId};
 use mcrs_minecraft_item::Text;
@@ -179,7 +180,7 @@ fn push_plain(text: &Text<Named>, plain: &mut String) {
 mod tests {
     use super::*;
     use mcrs_minecraft_core::Direction;
-    use mcrs_minecraft_entity::FireImmune;
+    use mcrs_minecraft_entity_kind::FireImmune;
     use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_resource_id::Id;
 

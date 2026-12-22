@@ -1,5 +1,5 @@
 use bevy_ecs::system::EntityCommands;
-use mcrs_minecraft_entity::kind;
+use mcrs_minecraft_entity_kind::kind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 pub fn insert_kind(mut entity: EntityCommands, entity_type: EntityType) {
@@ -25,7 +25,7 @@ pub fn insert_kind(mut entity: EntityCommands, entity_type: EntityType) {
 #[cfg(test)]
 mod tests {
     use bevy_ecs::world::World;
-    use mcrs_minecraft_entity::{
+    use mcrs_minecraft_entity_kind::{
         BabyScale, ClientMotion, EntitySize, FireImmune, HeadLimits, LivingKind, Tame,
         TrackingRange, TracksVelocity, UpdateInterval, WalkTargetFactor, has_kind,
     };

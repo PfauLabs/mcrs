@@ -1,6 +1,6 @@
 use bevy::prelude::*;
-use mcrs_minecraft_entity::FireImmune;
 use mcrs_minecraft_entity_animation::{EntityAnimation, EntityQuery, Pose};
+use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, Equipment, EquippableAsset, HURT_TICKS, Living, Motion, PlayerPoseTicks,
     SyncedData, TickRun,

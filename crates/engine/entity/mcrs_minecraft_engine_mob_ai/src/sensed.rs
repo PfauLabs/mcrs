@@ -1,8 +1,8 @@
 use mcrs_minecraft_damage::HitRecordState;
-use mcrs_minecraft_entity::{EntitySize, HeadLimits};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_kind::{EntitySize, HeadLimits};
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::OrientationState;
 

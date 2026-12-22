@@ -1,4 +1,4 @@
-use mcrs_minecraft_entity::{
+use mcrs_minecraft_entity_kind::{
     ClientMotion, LivingKind, TrackingRange, TracksVelocity, UpdateInterval,
 };
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;

@@ -13,10 +13,10 @@ use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_shared::TileEvents;
-use mcrs_minecraft_entity::{
+use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
+use mcrs_minecraft_entity_kind::{
     ClientMotion, LivingKind, TrackingRange, TracksVelocity, UpdateInterval,
 };
-use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_tick::TickOutcome;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::{BodyState, OrientationState};

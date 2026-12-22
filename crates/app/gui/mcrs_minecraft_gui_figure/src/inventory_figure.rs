@@ -3,7 +3,7 @@ use mcrs_minecraft_client_player::LocalMotion;
 use mcrs_minecraft_client_session::{InSession, LocalPlayer};
 use mcrs_minecraft_engine_entity_visual::host_living_entity;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_entity::kind;
+use mcrs_minecraft_entity_kind::kind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{
     EntitySlotSystems, EntityViews, FigureFrame, FigureView, FramePosed,

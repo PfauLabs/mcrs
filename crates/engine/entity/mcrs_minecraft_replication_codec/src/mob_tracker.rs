@@ -1,7 +1,7 @@
 use bytes::{Bytes, BytesMut};
 use glam::DVec3;
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_entity::{ClientMotion, PreciseSync, TracksVelocity, UpdateInterval};
+use mcrs_minecraft_entity_kind::{ClientMotion, PreciseSync, TracksVelocity, UpdateInterval};
 use mcrs_minecraft_protocol::{Result, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundEntityPositionSync, ClientboundRotateHead,
@@ -411,7 +411,7 @@ mod tests {
 
     use super::*;
     use crate::mob_spawn_fixture::mob_spawn;
-    use mcrs_minecraft_entity::LivingKind;
+    use mcrs_minecraft_entity_kind::LivingKind;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundMoveEntityPos;
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
     use mcrs_minecraft_replication::record;

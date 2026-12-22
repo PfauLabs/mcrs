@@ -4,8 +4,8 @@ use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
-use mcrs_minecraft_entity::{BabyScale, EntitySize, has_kind};
 use mcrs_minecraft_entity_animation::Rig;
+use mcrs_minecraft_entity_kind::{BabyScale, EntitySize, has_kind};
 use mcrs_minecraft_entity_model::{
     BakedCube, BakedGeometry, BoneRecord, CuboidRecords, ModelRecord,
 };

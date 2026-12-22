@@ -194,7 +194,7 @@ renames a tab, the full update stops at this step with an unknown tab. Run
 cargo run -p mcrs_minecraft_update -- entity-sizes
 ```
 
-`crates/data/entity/mcrs_minecraft_entity/src/entity_size_table.rs` holds the width, the height
+`crates/data/entity/mcrs_minecraft_entity_kind/src/entity_size_table.rs` holds the width, the height
 and the eye height of each entity type, in the order of the protocol ids of `EntityType`. The
 command reads them from the fixture `entity_types`, which the task `dumpEntityTypes` of
 `tools/vanilla-oracle` captures from the game. It stops when the fixture lacks a type of the

@@ -1,4 +1,4 @@
-use mcrs_minecraft_entity::{BabyScale, ClientMotion, EntitySize, UpdateInterval, has_kind};
+use mcrs_minecraft_entity_kind::{BabyScale, ClientMotion, EntitySize, UpdateInterval, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Dimensions;
 use uuid::Uuid;

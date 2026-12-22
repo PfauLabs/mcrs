@@ -144,13 +144,13 @@ damage types, the motion row before a spawn, and the client when it loads its mo
 `const` functions such as `EntitySize::of(EntityType)`. The `require` lines call the same
 functions, so each constant has one home. The component is the value of one entity.
 
-The kinds live in `mcrs_minecraft_entity`, behind a `bevy` feature that adds only derives. The
+The kinds live in `mcrs_minecraft_entity_kind`, behind a `bevy` feature that adds only derives. The
 server and the client insert the same kind. The replication codec lives in the host, so `MobSpawn`
 carries the values that the codec uses.
 
 A new crate, `mcrs_minecraft_engine_entity_data`, holds the values of section 2, their conversion
-to the wire and the table. The kinds cannot hold them, because the crate of the wire values depends
-on `mcrs_minecraft_entity`. The new crate also has the function that inserts the kind for an
+to the wire and the table. The values are in this crate because they are next to the table that
+converts them. The new crate also has the function that inserts the kind for an
 `EntityType`, for `summon` and for the spawn packet of the client.
 
 **The place.** `mcrs_minecraft_engine_entity_motion` gets one function, `still_body`. It returns a

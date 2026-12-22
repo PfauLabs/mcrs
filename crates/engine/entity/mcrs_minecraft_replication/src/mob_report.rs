@@ -2,7 +2,7 @@ use crate::attribute_state::AttributeState;
 use crate::mob_signal::MobSignal;
 use crate::spawn_look::SpawnLook;
 use glam::DVec3;
-use mcrs_minecraft_entity::{ClientMotion, TrackingRange, TracksVelocity, UpdateInterval};
+use mcrs_minecraft_entity_kind::{ClientMotion, TrackingRange, TracksVelocity, UpdateInterval};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_protocol_field::entity::MetadataEntry;

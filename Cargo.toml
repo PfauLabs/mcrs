@@ -284,6 +284,7 @@ mcrs_minecraft_lang = { path = "crates/wire/mcrs_minecraft_lang" }
 mcrs_minecraft_text_flatten = { path = "crates/wire/mcrs_minecraft_text_flatten" }
 mcrs_minecraft_server_settings = { path = "crates/app/mcrs_minecraft_server_settings" }
 mcrs_minecraft_entity = { path = "crates/data/entity/mcrs_minecraft_entity" }
+mcrs_minecraft_entity_kind = { path = "crates/data/entity/mcrs_minecraft_entity_kind" }
 mcrs_minecraft_entity_data_key = { path = "crates/data/entity/mcrs_minecraft_entity_data_key" }
 mcrs_minecraft_entity_type_key = { path = "crates/data/entity/mcrs_minecraft_entity_type_key" }
 mcrs_minecraft_mob_effect_key = { path = "crates/data/entity/mcrs_minecraft_mob_effect_key" }

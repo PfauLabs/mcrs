@@ -1,4 +1,4 @@
-use mcrs_minecraft_entity::{VariantIndices, is_ageable};
+use mcrs_minecraft_entity::is_ageable;
 use mcrs_minecraft_entity_data_key::chicken_sound_variant_keys;
 use mcrs_minecraft_entity_data_key::cow_sound_variant_keys;
 use mcrs_minecraft_entity_data_key::pig_sound_variant_keys;
@@ -6,6 +6,7 @@ use mcrs_minecraft_entity_data_key::registry_keys::CHICKEN_SOUND_VARIANT;
 use mcrs_minecraft_entity_data_key::registry_keys::COW_SOUND_VARIANT;
 use mcrs_minecraft_entity_data_key::registry_keys::PIG_SOUND_VARIANT;
 use mcrs_minecraft_entity_key::KeyedStream;
+use mcrs_minecraft_entity_kind::VariantIndices;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity::MetadataEntry;

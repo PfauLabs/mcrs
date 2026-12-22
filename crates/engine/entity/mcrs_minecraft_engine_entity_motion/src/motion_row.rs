@@ -1,4 +1,4 @@
-use mcrs_minecraft_entity::{EntitySize, HeadLimits, LivingKind};
+use mcrs_minecraft_entity_kind::{EntitySize, HeadLimits, LivingKind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Category;
 use mcrs_minecraft_motion_state::MotionRow;

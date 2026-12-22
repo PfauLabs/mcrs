@@ -113,10 +113,11 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### entity
 
-- `mcrs_minecraft_entity`: The value types of the entity domain registries and the kinds of the entity types with their values
+- `mcrs_minecraft_entity`: The value types of the entity domain registries
 - `mcrs_minecraft_entity_attribute`: The attribute instances of an entity: the set of instances, their edits and changes, the saved form and the wire snapshot
 - `mcrs_minecraft_entity_data_key`: The keys of the entity variant, damage type, villager and spawn condition type registries
 - `mcrs_minecraft_entity_key`: The keys of an entity without the physics kernel: its id, its UUID as its order key, the sources of a new UUID, its keyed random stream and the tile that holds it
+- `mcrs_minecraft_entity_kind`: The kinds of the entity types and the values of an entity type
 - `mcrs_minecraft_entity_type_key`: The keys of the entity type registry and of its tags
 
 ### environment
