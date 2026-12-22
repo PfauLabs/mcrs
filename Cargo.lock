@@ -10564,9 +10564,15 @@ dependencies = [
 name = "mcrs_minecraft_protocol_translation_769"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_item_shape",
  "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_layout",
+ "mcrs_minecraft_protocol_serverbound",
+ "mcrs_minecraft_protocol_translation_core",
  "mcrs_minecraft_protocol_translation_rules",
+ "serde_json",
 ]
 
 [[package]]

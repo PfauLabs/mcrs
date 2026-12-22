@@ -1,13 +1,12 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_protocol_layout::LayoutPair;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Hooks, Hop, HoverItem, Hovers, MissingComponent, ObjectContent,
-    RecipeRules, RemovalCut, StackRules, TagForm, any_uuid, apply_block_rules, mapped_component,
-    no_prelude, plain_patch, slot_display,
+    HookRow, Hooks, Hop, advancements_packet, creative_slot_packet,
 };
 
-use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
+use crate::body::HOVERS;
+use crate::stack::{RULES, advancements_tail};
 
 pub static HOP: Hop<()> = Hop {
     protocol: PROTOCOL_1_21_4,
@@ -16,41 +15,20 @@ pub static HOP: Hop<()> = Hop {
     stacks: &RULES,
     down: Hooks {
         phases: &[],
-        packets: &[],
+        packets: DOWN,
     },
     up: Hooks {
         phases: &[],
-        packets: &[],
+        packets: UP,
     },
 };
 
-static RULES: StackRules = StackRules {
-    patch: plain_patch,
-    prelude: no_prelude,
-    slot_display,
-    component: mapped_component,
-    missing: MissingComponent::Fail,
-    droppable: &[],
-    removal_cut: RemovalCut::Counted,
-    tags: TagForm::Name,
-    advancement: AdvancementPosition::InDisplay,
-    recipes: RecipeRules::NATIVE,
-    text: |e, field| HOVERS.text(e, field),
-};
+const _: () = assert!(HOP.unique(), "a key of the hop 769 table has two rules");
 
-static HOVERS: Hovers = Hovers {
-    layouts: LayoutPair::above(PROTOCOL_1_21_4),
-    keys: &KEY_SUBSTITUTES,
-    item: hover_item,
-    uuid: any_uuid,
-    atlases: &[],
-    objects: ObjectContent::Keep,
-    removed_clicks: &[],
-};
+const DOWN: &[HookRow<()>] = &[HookRow::play(newer::UPDATE_ADVANCEMENTS, |c, f| {
+    advancements_packet(c, f, &RULES, advancements_tail)
+})];
 
-fn hover_item(_: &Hovers, item: &mut NbtCompound) -> HoverItem {
-    HoverItem::components(item, |_, components| {
-        apply_block_rules(components, &BLOCK_RULES);
-        0
-    })
-}
+const UP: &[HookRow<()>] = &[HookRow::play(older::SET_CREATIVE_MODE_SLOT, |c, f| {
+    creative_slot_packet(c, f, &RULES)
+})];
