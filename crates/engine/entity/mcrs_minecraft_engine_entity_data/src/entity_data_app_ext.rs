@@ -27,17 +27,17 @@ impl EntityDataRows<'_> {
         self.bind(row)
     }
 
-    pub fn restart<C: EntryValue>(self, index: u8) -> Self {
+    pub(crate) fn restart<C: EntryValue>(self, index: u8) -> Self {
         let row = EntryRow::entry::<C>(self.app.world_mut(), index, Arrival::Restart);
         self.bind(row)
     }
 
-    pub fn bits<B: BitsValues>(self, index: u8) -> Self {
+    pub(crate) fn bits<B: BitsValues>(self, index: u8) -> Self {
         let row = EntryRow::bits::<B>(self.app.world_mut(), index);
         self.bind(row)
     }
 
-    pub fn spawn_data_from(self, index: u8) -> Self {
+    pub(crate) fn spawn_data_from(self, index: u8) -> Self {
         let mut table = self.app.world_mut().get_resource_or_init::<EntryTable>();
         for &kind in self.kinds {
             table.bind_spawn_data(kind, index);

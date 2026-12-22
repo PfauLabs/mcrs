@@ -198,8 +198,8 @@ cannot borrow it mutably. An observer then sees each change. It puts the entity 
 in a queue. One system in `MotionPublish`, before the spawns, reads the queue, looks the pair of
 kind and component up, and pushes one `MobReport::Entries` for each entity. The system runs only
 when the queue holds something. It comes before the spawns, so that a new entity does not report
-the values of its spawn bundle a second time. No system scans the population, and no component holds a copy of
-the entries.
+the values of its spawn bundle a second time. No system scans the population, and no component
+holds a copy of the entries.
 
 - **The spawn reads the current components.** The system drops a change of an entity that has no
   published tile yet, or that is gone.
@@ -212,9 +212,10 @@ the entries.
 - **A component on the wrong kind sends nothing**, because the table has no row for the pair.
 - **One component serves several kinds.** The item of an item display and of an item frame is one
   component with two indices.
-- **A plugin can add a row** for a component of its own, or for an entry that has none yet. A
-  second row for the same kind and index replaces the first one and logs a warning. A plugin adds
-  its rows when it is built, before the first tick.
+- **A plugin can add an `entry` row** for a component of its own, or for an entry that has none
+  yet. `bits`, `restart` and `spawn_data_from` stay private to the crate of the table until a
+  plugin needs one of them. A second row for the same kind and index replaces the first one and
+  logs a warning. A plugin adds its rows when it is built, before the first tick.
 
 This pull request adds the rows of the displays, the interaction entity, the item frames and the
 armor stand, and three shared entries: the flags (0), the custom name (2) and its visibility (3).
@@ -232,14 +233,14 @@ see the table. The codec changes in three points:
 - A viewer that was behind gets all entries again. That packet omits a `restart` entry, because it
   would start the last transition again (SED-DSP-004).
 
-`SpawnLook::Custom` loses its field `entries`, and `MobSpawn` gets a field with the entries.
-A system before `publish_motion` reads the components of each entity that got its network id in
-this tick, and `publish_motion` moves them into the spawn. An item stack needs the registries for its conversion, so
-`ShownItem` holds the `WireStack`. `spawn_data_from(index)` names the
-row whose value is the field "data" of the spawn packet, and the item frames name the row of
-`Front`. Only a direction, a VarInt and a block state convert. Another value gives 0 and a warning
-at registration, so the row must exist first. Without the component, the field has the value of the
-default. A kind without such a binding keeps the "data" of its `Appearance`.
+`SpawnLook::Custom` loses its field `entries`, and `MobSpawn` gets a field with the entries. A
+system before `publish_motion` reads the components of each entity that got its network id in this
+tick, and `publish_motion` moves them into the spawn. An item stack needs the registries for its
+conversion, so `ShownItem` holds the `WireStack`. `spawn_data_from(index)` names the row whose
+value is the field "data" of the spawn packet, and the item frames name the row of `Front`. Only a
+direction, a VarInt and a block state convert. Another value gives 0 and a warning at registration,
+so the row must exist first. Without the component, the field has the value of the default. A kind
+without such a binding keeps the "data" of its `Appearance`.
 
 **What was tried.** A prototype outside the repository used `bevy_ecs` 0.20.1. The inheritance and
 the override of a required component, `entry`, `bits`, `remove` and the wrong kind worked as

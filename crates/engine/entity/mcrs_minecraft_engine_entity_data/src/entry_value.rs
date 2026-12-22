@@ -9,11 +9,11 @@ pub trait EntryValue: Component<Mutability = Immutable> + Default {
     fn entry(&self) -> MetaDataValue<'static>;
 }
 
-pub trait BitsValue: Component<Mutability = Immutable> + Default {
+pub(crate) trait BitsValue: Component<Mutability = Immutable> + Default {
     fn bits(&self) -> u8;
 }
 
-pub trait BitsValues {
+pub(crate) trait BitsValues {
     fn register(world: &mut World) -> Vec<ComponentId>;
 
     fn read(entity: &FilteredEntityRef<'_, '_>) -> Option<u8>;
@@ -78,7 +78,7 @@ macro_rules! flag_value {
         #[component(immutable)]
         pub struct $name(pub bool);
 
-        impl $crate::BitsValue for $name {
+        impl $crate::entry_value::BitsValue for $name {
             fn bits(&self) -> u8 {
                 if self.0 { $bit } else { 0 }
             }
