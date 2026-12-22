@@ -345,7 +345,7 @@ fn hover(action: &str, fields: &str) -> String {
 
 #[test]
 fn a_hover_maps_its_item_by_field() {
-    let cases: [(&str, String, String, u64); 6] = [
+    let cases: [(&str, String, String, u64); 7] = [
         (
             "the item of a hover takes its substitute",
             hover("show_item", r#"id: "minecraft:golden_dandelion""#),
@@ -388,6 +388,18 @@ fn a_hover_maps_its_item_by_field() {
             hover(
                 "show_item",
                 r##"id: "minecraft:stone", components: {"minecraft:blocks_attacks": {bypassed_by: "#minecraft:bypasses_shield"}}"##,
+            ),
+            1,
+        ),
+        (
+            "banner patterns keep a tag and lose a list of entries",
+            hover(
+                "show_item",
+                r##"id: "minecraft:stone", components: {"minecraft:provides_banner_patterns": "#minecraft:pattern_item/flower", "provides_banner_patterns": ["minecraft:flower"]}"##,
+            ),
+            hover(
+                "show_item",
+                r##"id: "minecraft:stone", components: {"minecraft:provides_banner_patterns": "#minecraft:pattern_item/flower"}"##,
             ),
             1,
         ),

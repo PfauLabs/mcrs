@@ -13,10 +13,12 @@ use crate::state::State;
 
 const WORLD_CLOCK: &str = "minecraft:world_clock";
 const SESSION_CLOCK: &str = "minecraft:overworld";
-const KEYED_REGISTRIES: [&str; 3] = [
+const KEYED_REGISTRIES: [&str; 5] = [
     "minecraft:jukebox_song",
     "minecraft:instrument",
     "minecraft:trim_material",
+    "minecraft:chicken_variant",
+    "minecraft:zombie_nautilus_variant",
 ];
 const BLOCK: &str = "minecraft:block";
 const ITEM: &str = "minecraft:item";

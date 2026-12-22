@@ -39,6 +39,8 @@ const BYPASSED_BY: &str = "bypassed_by";
 const JUKEBOX_SONG: &str = "minecraft:jukebox_song";
 const INSTRUMENT: &str = "minecraft:instrument";
 const TRIM_MATERIAL: &str = "minecraft:trim_material";
+const CHICKEN_VARIANT: &str = "minecraft:chicken_variant";
+const ZOMBIE_NAUTILUS_VARIANT: &str = "minecraft:zombie_nautilus_variant";
 
 const ONE: VarInt = VarInt(1);
 const NONE: VarInt = VarInt(0);
@@ -128,7 +130,7 @@ fn patch<'a>(
 enum Special {
     Holder,
     Reference(&'static str),
-    DamageTypes,
+    EntrySet,
     BlocksAttacks,
 }
 
@@ -175,7 +177,13 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             DataComponentType::JukeboxPlayable => Some(Special::Reference(JUKEBOX_SONG)),
             DataComponentType::Instrument => Some(Special::Reference(INSTRUMENT)),
             DataComponentType::ProvidesTrimMaterial => Some(Special::Reference(TRIM_MATERIAL)),
-            DataComponentType::DamageResistant => Some(Special::DamageTypes),
+            DataComponentType::ChickenVariant => Some(Special::Reference(CHICKEN_VARIANT)),
+            DataComponentType::ZombieNautilusVariant => {
+                Some(Special::Reference(ZOMBIE_NAUTILUS_VARIANT))
+            }
+            DataComponentType::DamageResistant | DataComponentType::ProvidesBannerPatterns => {
+                Some(Special::EntrySet)
+            }
             DataComponentType::BlocksAttacks => Some(Special::BlocksAttacks),
             _ => None,
         }
@@ -219,7 +227,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         Ok((fields, at))
     }
 
-    fn damage_types(
+    fn entry_set(
         &mut self,
         walk: WireCheck<'_>,
         root: NodeId,
@@ -311,6 +319,11 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             self.core.remove(start, rest)?;
             return walk.value(entry, input, level, self);
         }
+        let first = match walk.node(entry) {
+            Some(Shape::Entry(_)) => 0,
+            Some(Shape::EntryOrInline { .. }) => 1,
+            _ => return Err(self.core.fail(TranslateError::Internal)),
+        };
         let name = <&[u8]>::decode(input).map_err(|_| ShapeError::Malformed)?;
         let name = core::str::from_utf8(name).map_err(|_| ShapeError::Malformed)?;
         let id = self
@@ -319,7 +332,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             .iter()
             .find(|keys| keys.registry == registry)
             .and_then(|keys| keys.keys.iter().position(|key| same_key(key, name)))
-            .and_then(|at| at.checked_add(1))
+            .and_then(|at| at.checked_add(first))
             .and_then(|at| i32::try_from(at).ok());
         let Some(id) = id else {
             return Err(self.core.fail(TranslateError::Malformed(Malformed::Stack)));
@@ -447,7 +460,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         let deferred = u16::try_from(source).ok().is_some_and(|id| {
             matches!(
                 self.special(ComponentType(id)),
-                Some(Special::DamageTypes | Special::BlocksAttacks)
+                Some(Special::EntrySet | Special::BlocksAttacks)
             )
         });
         if deferred {
@@ -479,7 +492,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             Some(Special::Reference(registry)) => {
                 self.reference(walk, root, input, level, registry)
             }
-            Some(Special::DamageTypes) => self.damage_types(walk, root, input, level),
+            Some(Special::EntrySet) => self.entry_set(walk, root, input, level),
             Some(Special::BlocksAttacks) => self.blocks_attacks(walk, root, input, level),
             None => walk.value(root, input, level, self),
         }

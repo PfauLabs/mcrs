@@ -1,10 +1,16 @@
+use std::borrow::Cow;
+
+use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as target;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v775::configuration_clientbound;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v774::play_serverbound as older;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v775::play_serverbound as newer;
 use mcrs_minecraft_protocol_translation_core::Phase;
+use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_snbt::parse_tag;
 
-use crate::harness::{Session, counted, id, keys, var_int};
+use crate::harness::{Session, counted, encoded, id, keys, var_int};
 
 const CONTAINER: i32 = 1;
 const STONECUTTER: i32 = 3;
@@ -117,6 +123,89 @@ fn a_stack_takes_the_1_21_11_component_ids() {
     let got = session.up(Phase::Game, older::SET_CREATIVE_MODE_SLOT, &creative(774));
     assert_eq!(got, [(newer::SET_CREATIVE_MODE_SLOT, creative(775))]);
     assert_eq!(session.counters(), counted(0, 0));
+}
+
+const CHICKEN: &str = "minecraft:chicken/variant";
+const NAUTILUS: &str = "minecraft:zombie_nautilus/variant";
+const BANNER_PATTERNS: &str = "minecraft:provides_banner_patterns";
+const DAMAGE_RESISTANT: &str = "minecraft:damage_resistant";
+
+#[test]
+fn a_component_takes_the_form_of_each_version() {
+    let warm = |present: &[u8]| [present, &encoded(&"minecraft:warm")].concat();
+    let tag = |head: &[u8]| [head, &encoded(&"minecraft:x")].concat();
+    let both: [(&str, Vec<u8>, Vec<u8>); 4] = [
+        (CHICKEN, vec![1], vec![PRESENT, 1]),
+        (NAUTILUS, vec![0], vec![PRESENT, 0]),
+        (BANNER_PATTERNS, tag(&[0]), tag(&[])),
+        (DAMAGE_RESISTANT, tag(&[0]), tag(&[])),
+    ];
+    let keyed: [(&str, Vec<u8>, Vec<u8>); 2] = [
+        (CHICKEN, vec![1], warm(&[0])),
+        (NAUTILUS, vec![1], warm(&[0])),
+    ];
+    let slot = |protocol, added: &[(&str, &[u8])]| {
+        [
+            var_int(CONTAINER),
+            var_int(0),
+            7i16.to_be_bytes().to_vec(),
+            stack(protocol, added),
+        ]
+        .concat()
+    };
+    let creative = |protocol, key, value: &[u8]| {
+        [
+            7i16.to_be_bytes().to_vec(),
+            stack(protocol, &[(key, value)]),
+        ]
+        .concat()
+    };
+    let mut session = Session::new();
+    for registry in [
+        rl!("minecraft:chicken_variant"),
+        rl!("minecraft:zombie_nautilus_variant"),
+    ] {
+        let entries = [rl!("minecraft:temperate"), rl!("minecraft:warm")]
+            .map(|id| Entry {
+                id,
+                data: Some(Cow::Owned(parse_tag("{}").unwrap())),
+            })
+            .to_vec();
+        session.down(
+            Phase::Configuration,
+            configuration_clientbound::REGISTRY_DATA,
+            &encoded(&ClientboundRegistryData { registry, entries }),
+        );
+    }
+    for (key, newer_form, older_form) in &both {
+        let got = session.down(
+            Phase::Game,
+            source::CONTAINER_SET_SLOT,
+            &slot(775, &[(key, newer_form)]),
+        );
+        let expected = slot(774, &[(key, older_form)]);
+        assert_eq!(got, [(target::CONTAINER_SET_SLOT, expected)], "{key}");
+    }
+    for (key, newer_form, older_form) in both.iter().chain(&keyed) {
+        let got = session.up(
+            Phase::Game,
+            older::SET_CREATIVE_MODE_SLOT,
+            &creative(774, key, older_form),
+        );
+        let expected = creative(775, key, newer_form);
+        assert_eq!(got, [(newer::SET_CREATIVE_MODE_SLOT, expected)], "{key}");
+    }
+    assert_eq!(session.counters(), counted(0, 0));
+    for key in [BANNER_PATTERNS, DAMAGE_RESISTANT] {
+        let mut session = Session::new();
+        let got = session.down(
+            Phase::Game,
+            source::CONTAINER_SET_SLOT,
+            &slot(775, &[(key, &[2, 1])]),
+        );
+        assert_eq!(got, [(target::CONTAINER_SET_SLOT, slot(774, &[]))], "{key}");
+        assert_eq!(session.counters(), counted(0, 1), "{key}");
+    }
 }
 
 fn removal(protocol: i32, key: &str, removed: &[&str]) -> Vec<u8> {
