@@ -1,4 +1,4 @@
-use mcrs_minecraft_entity::{ClientMotion, EntityTypeData};
+use mcrs_minecraft_entity::{BabyScale, ClientMotion, EntitySize, UpdateInterval, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Dimensions;
 use uuid::Uuid;
@@ -21,37 +21,33 @@ pub struct ClientEntity {
 
 impl ClientEntity {
     #[must_use]
-    pub fn type_data(&self) -> Option<&'static EntityTypeData> {
-        EntityTypeData::of(self.kind)
-    }
-
-    #[must_use]
     pub fn update_interval(&self) -> u32 {
-        self.type_data()
-            .map_or(EntityTypeData::DEFAULT_UPDATE_INTERVAL, |data| {
-                data.update_interval
-            })
+        match UpdateInterval::of(self.kind) {
+            UpdateInterval::Ticks(ticks) => ticks.get(),
+            UpdateInterval::Never => 0,
+        }
     }
 
     #[must_use]
     pub fn is_simulated(&self) -> bool {
-        self.type_data()
-            .is_some_and(|data| matches!(data.client_motion, ClientMotion::Simulated(_)))
+        matches!(ClientMotion::of(self.kind), ClientMotion::Simulated(_))
     }
 
     #[must_use]
     pub fn dimensions(&self, data: &SyncedData) -> Option<Dimensions> {
         let dimensions = if self.kind == EntityType::Player {
             data.pose.player_dimensions()
-        } else {
-            let type_data = self.type_data()?;
-            let size = if data.baby {
-                type_data.baby_scale.unwrap_or(1.0)
+        } else if has_kind(self.kind) {
+            let size = EntitySize::of(self.kind);
+            let scale = if data.baby {
+                BabyScale::of(self.kind).0
             } else {
                 1.0
             };
-            Dimensions::scalable(type_data.width * size, type_data.height * size)
-                .with_eye_height(type_data.eye_height * size)
+            Dimensions::scalable(size.width * scale, size.height * scale)
+                .with_eye_height(size.eye_height * scale)
+        } else {
+            return None;
         };
         Some(dimensions.scaled(data.scale as f32))
     }

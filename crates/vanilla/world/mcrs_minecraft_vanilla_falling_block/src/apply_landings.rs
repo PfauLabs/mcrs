@@ -13,8 +13,9 @@ use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload};
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
 use mcrs_minecraft_engine_entity_motion::Body;
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::EntitySize;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_falling_block::LandingEvent;
 use mcrs_minecraft_falling_block::LandingOutcome;
 use mcrs_minecraft_falling_block::LandingSite;
@@ -125,7 +126,8 @@ pub(crate) fn apply_landings(
                 );
             }
         }
-        let centre = position + DVec3::Y * f64::from(EntityTypeData::FALLING_BLOCK.height) / 2.0;
+        let centre =
+            position + DVec3::Y * f64::from(EntitySize::of(EntityType::FallingBlock).height) / 2.0;
         for event in landing.events() {
             let (pos, data) = match event {
                 LandingEvent::BlockBreak | LandingEvent::SilentBlockBreak => {

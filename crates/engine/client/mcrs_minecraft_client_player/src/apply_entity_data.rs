@@ -1,4 +1,4 @@
-use mcrs_minecraft_entity::{EntityTypeData, is_ageable};
+use mcrs_minecraft_entity::{HeadLimits, LivingKind, Tame, is_ageable};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{BodyData, SyncedData, UPSIDE_DOWN_NAMES, VariantId};
 use mcrs_minecraft_item::Text;
@@ -21,11 +21,10 @@ pub fn apply_entity_data<'a>(
     kind: EntityType,
     entries: impl IntoIterator<Item = &'a MetadataEntry<'a>>,
 ) {
-    let data = EntityTypeData::of(kind);
     for entry in entries {
         mark_interaction_size(synced, kind, entry.index);
         if !apply_body_entry(synced, kind, entry) {
-            apply_entry(synced, kind, data, entry);
+            apply_entry(synced, kind, entry);
         }
     }
 }
@@ -41,16 +40,11 @@ fn mark_interaction_size(synced: &mut SyncedData, kind: EntityType, index: u8) {
     }
 }
 
-fn apply_entry(
-    synced: &mut SyncedData,
-    kind: EntityType,
-    data: Option<&EntityTypeData>,
-    entry: &MetadataEntry<'_>,
-) {
-    let living = data.is_some_and(EntityTypeData::is_living);
+fn apply_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataEntry<'_>) {
+    let living = LivingKind::of(kind).is_some();
     let ageable = is_ageable(kind);
-    let tame = data.is_some_and(EntityTypeData::is_tame);
-    let mob = data.is_some_and(|data| data.mob().is_some());
+    let tame = Tame::of(kind).is_some();
+    let mob = HeadLimits::of(kind).is_some();
     match (entry.index, &entry.value) {
         (SHARED_FLAGS, MetaDataValue::Byte(flags)) => synced.shared_flags = *flags as u8,
         (CUSTOM_NAME, MetaDataValue::OptionalText(name)) => {
@@ -185,6 +179,7 @@ fn push_plain(text: &Text<Named>, plain: &mut String) {
 mod tests {
     use super::*;
     use mcrs_minecraft_core::Direction;
+    use mcrs_minecraft_entity::FireImmune;
     use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_resource_id::Id;
 
@@ -207,7 +202,7 @@ mod tests {
                 entry(7, MetaDataValue::VarInt(VarInt(140))),
             ],
         );
-        assert!(data.is_on_fire(EntityTypeData::of(EntityType::Pig)));
+        assert!(data.is_on_fire(FireImmune::of(EntityType::Pig)));
         assert!(data.is_invisible());
         assert!(data.is_dying());
         assert!(data.baby);

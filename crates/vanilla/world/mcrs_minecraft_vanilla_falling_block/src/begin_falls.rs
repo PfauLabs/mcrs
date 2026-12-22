@@ -10,7 +10,6 @@ use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_dimension::{Dimension, EntityBirths};
 use mcrs_minecraft_engine_entity_motion::{BodyStart, spawn_server_body};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
-use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::BirthSequences;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -45,7 +44,6 @@ pub(crate) fn begin_falls(
             Age::new(0),
             Falling(falling_block),
             Appearance {
-                kind: &EntityTypeData::FALLING_BLOCK,
                 look: SpawnLook::FallingBlock {
                     state: BlockStateNumber(falling_block.carried.number()),
                     start: pos,

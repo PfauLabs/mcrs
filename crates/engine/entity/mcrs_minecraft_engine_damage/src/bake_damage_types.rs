@@ -5,7 +5,7 @@ use bevy_ecs::system::ResMut;
 use mcrs_minecraft_damage::DamageTags;
 use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_engine_dimension::GameRules;
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::FireImmune;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys;
 use mcrs_minecraft_entity_data_key::registry_keys::{DAMAGE_TYPE, DamageType};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -157,7 +157,7 @@ impl ImmunityTable {
             let Some(row) = rows.get_mut(entity_type.id().number() as usize) else {
                 continue;
             };
-            if EntityTypeData::of(entity_type).is_some_and(|kind| kind.fire_immune) {
+            if FireImmune::of(entity_type).0 {
                 *row = row.union(DamageTags::IS_FIRE);
             }
         }

@@ -113,7 +113,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### entity
 
-- `mcrs_minecraft_entity`: The value types of the entity domain registries and the type data table of the entity types
+- `mcrs_minecraft_entity`: The value types of the entity domain registries and the kinds of the entity types with their values
 - `mcrs_minecraft_entity_attribute`: The attribute instances of an entity: the set of instances, their edits and changes, the saved form and the wire snapshot
 - `mcrs_minecraft_entity_data_key`: The keys of the entity variant, damage type, villager and spawn condition type registries
 - `mcrs_minecraft_entity_key`: The keys of an entity without the physics kernel: its id, its UUID as its order key, the sources of a new UUID, its keyed random stream and the tile that holds it
@@ -436,6 +436,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_dimensions`: The chunk generator of each dimension
 - `mcrs_minecraft_engine_edge`: The muxer side of the network edge: the link to the muxer stage, dimension outputs and lifecycle, departures, entity replication and column views
 - `mcrs_minecraft_engine_entity`: The components that the server and the client both hold for an entity: transform, rotation, velocity, the player marker, the riding relation and the dimension change request
+- `mcrs_minecraft_engine_entity_data`: The kind of an entity type as Bevy components: the insert of the kind with its values
 - `mcrs_minecraft_engine_entity_motion`: The motion of the moving entities that are not living, such as items and falling blocks, as Bevy components: one parallel pass with the physics kernel
 - `mcrs_minecraft_engine_entity_motion_replication`: The replication of the moving entities, such as mobs, items and falling blocks: their network ids and their tile events for the muxer
 - `mcrs_minecraft_engine_entity_motion_state`: The motion of a moving entity as other crates read it and write it: the motion components, the body requests, the step outcome, the movers of a tick and the sets of the motion pass

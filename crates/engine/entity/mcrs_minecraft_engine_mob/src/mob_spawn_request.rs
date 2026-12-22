@@ -1,10 +1,10 @@
 use bevy_ecs::message::Message;
 use glam::DVec3;
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 #[derive(Message, Clone, Debug, PartialEq)]
 pub struct MobSpawnRequest {
-    pub kind: &'static EntityTypeData,
+    pub entity_type: EntityType,
     pub position: DVec3,
     pub uuid: u128,
     pub setup: SpawnSetup,

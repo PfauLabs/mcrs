@@ -1,21 +1,33 @@
 mod ageable;
 mod attribute_base_table;
+mod baby_scale;
 mod client_motion;
 pub mod damage_type;
 mod entity_size;
 mod entity_size_table;
-mod entity_type_data;
+mod fire_immune;
+mod has_kind;
+#[cfg(feature = "bevy")]
+pub mod kind;
 mod life;
 pub mod spawn;
 pub mod spawn_condition;
 mod sprint_modifier;
+mod tracking;
 pub mod variant;
+mod variant_indices;
 pub mod villager;
+mod walk_target_factor;
 
 pub use ageable::is_ageable;
 pub use attribute_base_table::attribute_bases;
+pub use baby_scale::BabyScale;
 pub use client_motion::{ClientMotion, PreciseSync};
 pub use entity_size::EntitySize;
-pub use entity_type_data::{EntityTypeData, VariantIndices};
-pub use life::{Life, MobData};
+pub use fire_immune::FireImmune;
+pub use has_kind::has_kind;
+pub use life::{HeadLimits, LivingKind, Tame};
 pub use sprint_modifier::SPRINT_MODIFIER;
+pub use tracking::{TrackingRange, TracksVelocity, UpdateInterval};
+pub use variant_indices::VariantIndices;
+pub use walk_target_factor::WalkTargetFactor;

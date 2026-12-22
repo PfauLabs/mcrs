@@ -31,7 +31,6 @@ use mcrs_minecraft_engine_physics_fixtures::{body_of, rest_of, spawn_moving};
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::RestState;
@@ -100,7 +99,6 @@ fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
 fn spawn(world: &mut World, entity_type: EntityType, position: DVec3) -> Entity {
     let entity = spawn_moving(world, entity_type, position);
     world.entity_mut(entity).insert(Appearance {
-        kind: &EntityTypeData::ITEM,
         look: SpawnLook::Mob(MobLooks::default()),
     });
     entity

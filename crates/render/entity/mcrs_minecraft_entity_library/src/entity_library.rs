@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::{BabyScale, EntitySize, has_kind};
 use mcrs_minecraft_entity_animation::Rig;
 use mcrs_minecraft_entity_model::{
     BakedCube, BakedGeometry, BoneRecord, CuboidRecords, ModelRecord,
@@ -348,21 +348,18 @@ impl EntityLibrary {
 }
 
 fn box_size(identifier: &str, rest_points: &[Vec3]) -> (f32, f32) {
-    let traits = EntityType::read(identifier).and_then(EntityTypeData::of);
+    let kind = EntityType::read(identifier).filter(|kind| has_kind(*kind));
     let (low, high) = rest_points
         .iter()
         .fold((f32::INFINITY, f32::NEG_INFINITY), |(low, high), point| {
             (low.min(point.y), high.max(point.y))
         });
-    let box_height = match traits {
-        Some(traits) if traits.height > 0.0 => traits.height,
+    let box_height = match kind.map(EntitySize::of) {
+        Some(size) if size.height > 0.0 => size.height,
         _ if low < high => high - low,
         _ => 1.0,
     };
-    (
-        box_height,
-        traits.and_then(|traits| traits.baby_scale).unwrap_or(1.0),
-    )
+    (box_height, kind.map_or(1.0, |kind| BabyScale::of(kind).0))
 }
 
 fn rest_corners(geometry: &BakedGeometry) -> impl Iterator<Item = Vec3> + '_ {

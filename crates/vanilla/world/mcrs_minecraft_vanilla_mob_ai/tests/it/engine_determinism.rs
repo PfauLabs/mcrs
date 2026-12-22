@@ -32,7 +32,7 @@ use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::body_of;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_key::EntityId;
@@ -65,8 +65,8 @@ const HIT_TICK: u64 = 50;
 const SHORT_GOLDEN: u64 = 16_873_991_375_526_666_677;
 const LONG_GOLDEN: u64 = 8_169_988_307_916_700_924;
 
-fn pig_goals(kind: &'static EntityTypeData) -> Option<PigGoals> {
-    (kind.entity_type == EntityType::Pig).then(PigGoals::default)
+fn pig_goals(entity_type: EntityType) -> Option<PigGoals> {
+    (entity_type == EntityType::Pig).then(PigGoals::default)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -109,8 +109,8 @@ impl MobAi for Watched {
     }
 }
 
-fn watched(kind: &'static EntityTypeData) -> Option<Watched> {
-    (kind.entity_type == EntityType::Pig).then(Watched::default)
+fn watched(entity_type: EntityType) -> Option<Watched> {
+    (entity_type == EntityType::Pig).then(Watched::default)
 }
 
 fn seen(scene: &TestScene, pig: Entity) -> Vec<Seen> {
@@ -150,11 +150,7 @@ impl Run {
         Self::starting_at(order, 1, pig_goals)
     }
 
-    fn starting_at<A>(
-        order: &[u32],
-        game_time: i64,
-        ai_for: fn(&'static EntityTypeData) -> Option<A>,
-    ) -> Self
+    fn starting_at<A>(order: &[u32], game_time: i64, ai_for: fn(EntityType) -> Option<A>) -> Self
     where
         A: MobAi + Send + Sync + 'static,
     {
@@ -350,8 +346,8 @@ impl MobAi for SecondAi {
     }
 }
 
-fn second_ai(kind: &'static EntityTypeData) -> Option<SecondAi> {
-    (kind.entity_type == EntityType::Pig).then(|| SecondAi(PigGoals::default()))
+fn second_ai(entity_type: EntityType) -> Option<SecondAi> {
+    (entity_type == EntityType::Pig).then(|| SecondAi(PigGoals::default()))
 }
 
 fn one_pig(scene: &mut TestScene, held: bool) -> Entity {
@@ -711,7 +707,7 @@ mod exhaustive {
 }
 
 fn spawn_pig_attributes(entity: EntityCommands) {
-    if let Some(bases) = EntityTypeData::PIG.attribute_bases() {
+    if let Some(bases) = attribute_bases(EntityType::Pig) {
         spawn_attributes(entity, AttributeInstances::new(bases));
     }
 }

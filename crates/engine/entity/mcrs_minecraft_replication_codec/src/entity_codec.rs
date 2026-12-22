@@ -791,18 +791,17 @@ fn add_player(id: VarInt, uuid: Uuid, base: &DeltaBase) -> Result<Bytes> {
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_core::Look;
-    use mcrs_minecraft_entity::EntityTypeData;
     use mcrs_minecraft_entity_key::TileKey;
     use mcrs_minecraft_item_stack_wire::WireStack;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundSetEntityData, ClientboundTakeItemEntity,
     };
     use mcrs_minecraft_protocol_field::ByteAngle;
-    use mcrs_minecraft_protocol_field::entity::MobLooks;
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
     use mcrs_minecraft_wire::Decode;
 
     use super::*;
+    use crate::mob_spawn_fixture::mob_spawn;
     use mcrs_minecraft_replication::{MobSignal, MobSpawn, MobState, SpawnLook};
 
     const ITEM: EntityId = EntityId(7);
@@ -840,10 +839,8 @@ mod tests {
             0,
             vec![EntityEvent::Spawn(
                 MobReport::Spawn(MobSpawn {
-                    kind: &EntityTypeData::ITEM,
-                    uuid: Uuid::nil(),
-                    state,
                     look: SpawnLook::Item(stack(3)),
+                    ..mob_spawn(EntityType::Item, state)
                 })
                 .into(),
             )],
@@ -1137,10 +1134,8 @@ mod tests {
                     subject: pig,
                     event: EntityEvent::Spawn(
                         MobReport::Spawn(MobSpawn {
-                            kind: &EntityTypeData::PIG,
                             uuid: Uuid::from_u128(44),
-                            state,
-                            look: SpawnLook::Mob(MobLooks::default()),
+                            ..mob_spawn(EntityType::Pig, state)
                         })
                         .into(),
                     ),

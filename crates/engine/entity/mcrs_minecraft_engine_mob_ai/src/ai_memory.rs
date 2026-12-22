@@ -88,7 +88,7 @@ impl AiMemory {
                 mob: sensed.id,
                 key: sensed.key,
                 position,
-                eye_height: sensed.kind.eye_height,
+                eye_height: sensed.size.eye_height,
                 flags,
                 idle_time: self.idle_time,
                 damage,
@@ -116,9 +116,7 @@ impl AiMemory {
         let Some(&current) = sensed.orientation.filter(|_| sensed.is_alive()) else {
             return;
         };
-        let Some(mob) = sensed.kind.mob() else {
-            return;
-        };
+        let limits = sensed.head_limits;
         let position = sensed.body.position;
         let on_ground = sensed.body.flags.on_ground;
         let input = ControlInput {
@@ -126,10 +124,10 @@ impl AiMemory {
             position,
             rotations: current,
             body: BodyData {
-                width: sensed.kind.width,
-                eye_height: sensed.kind.eye_height,
+                width: sensed.size.width,
+                eye_height: sensed.size.eye_height,
                 step_height: sensed.attributes.value_or_default(Attribute::StepHeight) as f32,
-                head_yaw_limit: mob.head_yaw_limit,
+                head_yaw_limit: limits.head_yaw_limit,
             },
             flags: if on_ground {
                 BodyFlags::ON_GROUND
@@ -142,8 +140,8 @@ impl AiMemory {
             feet_block_top: world.feet_top(BlockPos::from(position)),
         };
         let defaults = LookDefaults {
-            turn_speed: mob.head_turn_speed,
-            pitch_limit: mob.pitch_limit,
+            turn_speed: limits.turn_speed,
+            pitch_limit: limits.pitch_limit,
         };
         let out = self.control.before_travel(&input, &defaults);
         if let Some(set) = out.steering {

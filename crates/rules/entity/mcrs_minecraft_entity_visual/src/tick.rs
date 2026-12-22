@@ -1,5 +1,5 @@
 use glam::DVec2;
-use mcrs_minecraft_entity::Life;
+use mcrs_minecraft_entity::{HeadLimits, LivingKind, has_kind};
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_trig as trig;
 
@@ -36,9 +36,9 @@ pub fn tick_entity(
 }
 
 fn tick_living(entity: &ClientEntity, motion: &Motion, living: &mut Living, data: &SyncedData) {
-    let Some(type_data) = entity.type_data() else {
+    if !has_kind(entity.kind) {
         return;
-    };
+    }
     living.hurt_time = living.hurt_time.saturating_sub(1);
     if data.is_dying() {
         living.death_time = living.death_time.saturating_add(1);
@@ -52,29 +52,25 @@ fn tick_living(entity: &ClientEntity, motion: &Motion, living: &mut Living, data
     if data.is_dying() {
         living.walk.stop();
     } else {
-        let factor = walk::target_factor(type_data, data.pose);
+        let factor = walk::target_factor(entity.kind, data.pose);
         let target = walk::target_speed(horizontal.length() as f32, factor);
         let scale = if data.baby { BABY_WALK_SCALE } else { 1.0 };
         living.walk.advance(target, scale);
     }
 
-    match type_data.life {
-        Life::Mob(mob) => {
-            let turn = living.body_turn.follow(
-                motion.current.yaw,
-                living.head_yaw,
-                living.body_yaw,
-                horizontal,
-                mob.head_yaw_limit,
-            );
-            living.body_yaw = turn.body_yaw;
-            living.head_yaw = turn.head_yaw;
-        }
-        Life::Living => {
-            living.body_yaw =
-                body_turn::follow_movement(motion.current.yaw, living.body_yaw, horizontal);
-        }
-        _ => {}
+    if let Some(limits) = HeadLimits::of(entity.kind) {
+        let turn = living.body_turn.follow(
+            motion.current.yaw,
+            living.head_yaw,
+            living.body_yaw,
+            horizontal,
+            limits.head_yaw_limit,
+        );
+        living.body_yaw = turn.body_yaw;
+        living.head_yaw = turn.head_yaw;
+    } else if LivingKind::of(entity.kind).is_some() {
+        living.body_yaw =
+            body_turn::follow_movement(motion.current.yaw, living.body_yaw, horizontal);
     }
 
     living.previous_head_yaw = unwrap_towards(living.previous_head_yaw, living.head_yaw);

@@ -1,7 +1,8 @@
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
-use mcrs_minecraft_entity::EntityTypeData;
-use mcrs_minecraft_entity::MobData;
+use mcrs_minecraft_entity::EntitySize;
+use mcrs_minecraft_entity::HeadLimits;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_control::BodyData;
 use mcrs_minecraft_mob_control::BodyFlags;
 use mcrs_minecraft_mob_control::ControlInput;
@@ -14,15 +15,15 @@ use mcrs_minecraft_path::Path;
 use mcrs_voxel::BlockPos;
 
 pub(super) const PIG_LOOK: LookDefaults = LookDefaults {
-    turn_speed: MobData::DEFAULT.head_turn_speed,
-    pitch_limit: MobData::DEFAULT.pitch_limit,
+    turn_speed: HeadLimits::DEFAULT.turn_speed,
+    pitch_limit: HeadLimits::DEFAULT.pitch_limit,
 };
 
 const PIG: BodyData = BodyData {
-    width: EntityTypeData::PIG.width,
-    eye_height: EntityTypeData::PIG.eye_height,
+    width: EntitySize::of(EntityType::Pig).width,
+    eye_height: EntitySize::of(EntityType::Pig).eye_height,
     step_height: 0.6,
-    head_yaw_limit: MobData::DEFAULT.head_yaw_limit,
+    head_yaw_limit: HeadLimits::DEFAULT.head_yaw_limit,
 };
 
 pub(super) fn input(position: DVec3) -> ControlInput {

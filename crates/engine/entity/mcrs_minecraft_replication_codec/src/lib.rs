@@ -4,6 +4,8 @@ mod entity_codec;
 mod hold_set;
 mod list_packets;
 mod mob_bundle;
+#[cfg(test)]
+mod mob_spawn_fixture;
 mod mob_tracker;
 mod mob_trackers;
 mod motion;

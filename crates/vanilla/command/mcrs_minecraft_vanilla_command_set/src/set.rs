@@ -22,7 +22,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::{Mob, MobIndex};
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_shared::Weather;
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::{EntitySize, LivingKind};
 use mcrs_minecraft_entity_key::{EntityUuid, TileKey};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::WorldClocks;
@@ -96,22 +96,21 @@ type BodyItem = (
     Option<&'static Health>,
     Has<Dying>,
     Option<&'static Mob>,
-    &'static EntityType,
+    (&'static EntityType, &'static EntitySize, Has<LivingKind>),
 );
 
 fn body_view<'a>(
-    (entity, id, (key, body, orientation), health, dying, mob, &entity_type): (
+    (entity, id, (key, body, orientation), health, dying, mob, (&entity_type, &size, living_kind)): (
         Entity,
         &MotionId,
         (&'a EntityUuid, &'a Body, Option<&'a Orientation>),
         Option<&'a Health>,
         bool,
         Option<&'a Mob>,
-        &'a EntityType,
+        (&'a EntityType, &'a EntitySize, bool),
     ),
-) -> Option<BodyView<'a>> {
-    let kind = EntityTypeData::of(entity_type)?;
-    Some(BodyView {
+) -> BodyView<'a> {
+    BodyView {
         entity,
         id: id.0,
         key: *key,
@@ -119,9 +118,11 @@ fn body_view<'a>(
         orientation: orientation.map(Orientation::state),
         health: health.map(Health::state),
         dying,
-        kind,
+        entity_type,
+        size,
+        living_kind,
         mob,
-    })
+    }
 }
 
 impl VanillaWorld<'_, '_> {
@@ -134,7 +135,7 @@ impl VanillaWorld<'_, '_> {
     }
 
     pub fn bodies(&self) -> impl Iterator<Item = BodyView<'_>> {
-        let mut views: Vec<BodyView<'_>> = self.bodies.iter().filter_map(body_view).collect();
+        let mut views: Vec<BodyView<'_>> = self.bodies.iter().map(body_view).collect();
         views.sort_unstable_by_key(|view| (TileKey::at(view.position()), view.id));
         views.into_iter()
     }
@@ -145,7 +146,7 @@ impl VanillaWorld<'_, '_> {
     }
 
     pub(crate) fn body_of(&self, entity: Entity) -> Option<BodyView<'_>> {
-        self.bodies.get(entity).ok().and_then(body_view)
+        self.bodies.get(entity).ok().map(body_view)
     }
 
     pub(crate) fn player_of(&self, entity: Entity) -> Option<PlayerView> {
@@ -168,7 +169,7 @@ impl VanillaWorld<'_, '_> {
         self.bodies
             .iter()
             .find(|(_, _, (body_key, ..), ..)| **body_key == key)
-            .and_then(body_view)
+            .map(body_view)
     }
 
     pub(crate) fn weather(&self) -> Option<WeatherLevel> {

@@ -1,7 +1,7 @@
 use bytes::{Bytes, BytesMut};
 use glam::DVec3;
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_entity::{ClientMotion, EntityTypeData, PreciseSync};
+use mcrs_minecraft_entity::{ClientMotion, PreciseSync, TracksVelocity, UpdateInterval};
 use mcrs_minecraft_protocol::{Result, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundEntityPositionSync, ClientboundRotateHead,
@@ -18,14 +18,19 @@ use crate::move_choice::{
     Contact, Due, MOVED, MoveChoice, POSITION_REFRESH, Resync, UPDATES_PER_SYNC,
 };
 use crate::subject_attributes::SubjectAttributes;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_stack_wire::WireStack;
-use mcrs_minecraft_replication::MobState;
+use mcrs_minecraft_replication::{MobSpawn, MobState};
 
 const VELOCITY_CHANGE: f64 = 1.0e-7;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct MobTracker {
-    kind: &'static EntityTypeData,
+    entity_type: EntityType,
+    update_interval: UpdateInterval,
+    tracks_velocity: TracksVelocity,
+    client_motion: ClientMotion,
+    living: bool,
     start: u64,
     last: u64,
     latest: MobState,
@@ -60,14 +65,14 @@ impl Sent {
 }
 
 impl MobTracker {
-    pub(crate) fn new(
-        state: MobState,
-        entries: Entries,
-        kind: &'static EntityTypeData,
-        tick: u64,
-    ) -> Self {
+    pub(crate) fn new(spawn: &MobSpawn, entries: Entries, tick: u64) -> Self {
+        let state = spawn.state;
         Self {
-            kind,
+            entity_type: spawn.entity_type,
+            update_interval: spawn.update_interval,
+            tracks_velocity: spawn.tracks_velocity,
+            client_motion: spawn.client_motion,
+            living: spawn.living,
             start: tick,
             last: tick.wrapping_sub(1),
             latest: state,
@@ -128,7 +133,7 @@ impl MobTracker {
         ClientboundAddEntity {
             id,
             uuid,
-            kind: self.kind.entity_type,
+            kind: self.entity_type,
             pos: self.sent.position,
             movement: LpVec3(self.sent.velocity),
             pitch: self.sent.pitch,
@@ -145,17 +150,20 @@ impl MobTracker {
         attributes: &mut SubjectAttributes,
         bytes: &mut BytesMut,
     ) -> Result<()> {
-        let interval = u64::from(self.kind.update_interval.max(1));
-        let start = if self.latest.bounced && !self.kind.is_living() {
-            let count = tick.wrapping_sub(self.start);
-            let jumped = (count / interval).wrapping_add(1).wrapping_mul(interval);
-            tick.wrapping_sub(jumped)
-        } else {
-            self.start
-        };
+        let mut start = self.start;
+        let mut interval_ends = false;
+        if let UpdateInterval::Ticks(interval) = self.update_interval {
+            let interval = u64::from(interval.get());
+            if self.latest.bounced && !self.living {
+                let count = tick.wrapping_sub(start);
+                let jumped = (count / interval).wrapping_add(1).wrapping_mul(interval);
+                start = tick.wrapping_sub(jumped);
+            }
+            interval_ends = tick.wrapping_sub(start).is_multiple_of(interval);
+        }
         let count = tick.wrapping_sub(start);
         let dirty = self.dirty();
-        if count.is_multiple_of(interval) || dirty {
+        if interval_ends || dirty {
             let (sent, since_sync) = (self.sent, self.since_sync);
             if let Err(error) = all_or_nothing(bytes, |bytes| {
                 self.update(id, count, dirty, attributes, bytes)
@@ -188,7 +196,7 @@ impl MobTracker {
         let change = (state.velocity - self.sent.velocity).length_squared();
         let velocity_changed =
             change > VELOCITY_CHANGE || (change > 0.0 && state.velocity.length_squared() == 0.0);
-        if self.kind.tracks_velocity && velocity_changed {
+        if self.tracks_velocity.0 && velocity_changed {
             write_record(
                 bytes,
                 &ClientboundSetEntityMotion {
@@ -201,7 +209,7 @@ impl MobTracker {
         let yaw = ByteAngle::from_degrees(state.yaw);
         let pitch = ByteAngle::from_degrees(state.pitch);
         let rotated = (yaw, pitch) != (self.sent.yaw, self.sent.pitch);
-        let at_rest = matches!(self.kind.client_motion, ClientMotion::Simulated(_))
+        let at_rest = matches!(self.client_motion, ClientMotion::Simulated(_))
             && state.position == self.sent.position
             && state.on_ground == self.sent.on_ground
             && !rotated;
@@ -243,8 +251,7 @@ impl MobTracker {
     ) -> Result<()> {
         let state = self.latest;
         self.since_sync = self.since_sync.saturating_add(1);
-        let precise = self.kind.client_motion
-            == ClientMotion::Simulated(PreciseSync::AfterCollision)
+        let precise = self.client_motion == ClientMotion::Simulated(PreciseSync::AfterCollision)
             && (state.horizontal_collision || state.vertical_collision);
         let resync = if precise
             || self.since_sync > UPDATES_PER_SYNC
@@ -287,7 +294,7 @@ impl MobTracker {
     }
 
     fn open_ticks(&self) -> u32 {
-        if self.kind.is_living() { self.open } else { 0 }
+        if self.living { self.open } else { 0 }
     }
 
     pub(crate) fn resend(
@@ -331,7 +338,7 @@ impl MobTracker {
 
     fn delta(&self, position: DVec3) -> Option<VecDelta> {
         let delta = position_delta::encode(self.sent.position, position)?;
-        if self.kind.client_motion == ClientMotion::Simulated(PreciseSync::LostPrecision)
+        if self.client_motion == ClientMotion::Simulated(PreciseSync::LostPrecision)
             && slides_imprecisely(&self.latest, delta)
         {
             return None;
@@ -403,6 +410,8 @@ mod tests {
     use bytes::Bytes;
 
     use super::*;
+    use crate::mob_spawn_fixture::mob_spawn;
+    use mcrs_minecraft_entity::LivingKind;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundMoveEntityPos;
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
     use mcrs_minecraft_replication::record;
@@ -466,9 +475,8 @@ mod tests {
     fn trk_upd_a_falling_mob_updates_each_three_ticks_and_syncs_at_the_landing() {
         let states = fall(70);
         let mut tracker = MobTracker::new(
-            states[0],
+            &mob_spawn(EntityType::ZombifiedPiglin, states[0]),
             Entries::Living(LivingEntries::of(&states[0])),
-            &EntityTypeData::ZOMBIFIED_PIGLIN,
             0,
         );
         let mut updates: Vec<(u64, Bytes)> = Vec::new();
@@ -552,9 +560,8 @@ mod tests {
             state.head_yaw = 90.0;
         }
         let mut tracker = MobTracker::new(
-            states[0],
+            &mob_spawn(EntityType::ZombifiedPiglin, states[0]),
             Entries::Living(LivingEntries::of(&states[0])),
-            &EntityTypeData::ZOMBIFIED_PIGLIN,
             0,
         );
         let mut found = false;
@@ -611,11 +618,10 @@ mod tests {
         moved(VecDelta::Linear(delta), on_ground)
     }
 
-    fn simulated(kind: &'static EntityTypeData, spawn: MobState) -> MobTracker {
+    fn simulated(entity_type: EntityType, spawn: MobState) -> MobTracker {
         MobTracker::new(
-            spawn,
+            &mob_spawn(entity_type, spawn),
             Entries::FallingBlock(BlockPos::new(0, 0, 0)),
-            kind,
             0,
         )
     }
@@ -639,8 +645,8 @@ mod tests {
     fn trk_upd_012_013_a_collision_selects_the_sync_of_a_simulated_subject() {
         const LOSES: f64 = 16.158_561_036_770_337;
         let at = |x: f64, z: f64| DVec3::new(x, -60.0, z);
-        let item = &EntityTypeData::ITEM;
-        let falling_block = &EntityTypeData::FALLING_BLOCK;
+        let item = EntityType::Item;
+        let falling_block = EntityType::FallingBlock;
         #[derive(Clone, Copy, PartialEq, Debug)]
         enum Form {
             Sync,
@@ -750,43 +756,37 @@ mod tests {
         let moving: Vec<MobState> = (1..71).map(air).collect();
         let mut bounced = moving.clone();
         bounced[23].bounced = true;
-        let rows: [(
-            &'static EntityTypeData,
-            MobState,
-            Vec<MobState>,
-            &[u64],
-            &str,
-        ); 5] = [
+        let rows: [(EntityType, MobState, Vec<MobState>, &[u64], &str); 5] = [
             (
-                &EntityTypeData::ITEM,
+                EntityType::Item,
                 air(0),
                 moving.clone(),
                 &[0, 20, 40, 60],
                 "a moving item",
             ),
             (
-                &EntityTypeData::ITEM,
+                EntityType::Item,
                 air(0),
                 bounced,
                 &[0, 20, 23, 43, 63],
                 "a bounce at c = 23",
             ),
             (
-                &EntityTypeData::ITEM,
+                EntityType::Item,
                 air(0),
                 vec![ground; 450],
                 &[0],
                 "an item that lands, then rests",
             ),
             (
-                &EntityTypeData::ITEM,
+                EntityType::Item,
                 ground,
                 vec![ground; 450],
                 &[],
                 "an item at rest",
             ),
             (
-                &EntityTypeData::FALLING_BLOCK,
+                EntityType::FallingBlock,
                 ground,
                 vec![ground; 450],
                 &[],
@@ -815,7 +815,7 @@ mod tests {
             DVec3::new(x, -40.0 + 0.01 * moving as f64, 4.5)
         };
         let rows: [(
-            &'static EntityTypeData,
+            EntityType,
             u64,
             core::ops::RangeInclusive<u64>,
             u64,
@@ -823,7 +823,7 @@ mod tests {
             &str,
         ); 2] = [
             (
-                &EntityTypeData::ZOMBIFIED_PIGLIN,
+                EntityType::ZombifiedPiglin,
                 297,
                 u64::MAX..=u64::MAX,
                 1210,
@@ -831,7 +831,7 @@ mod tests {
                 "a mob: update n at tick 3 (n - 1)",
             ),
             (
-                &EntityTypeData::ITEM,
+                EntityType::Item,
                 1000,
                 2000..=4000,
                 10010,
@@ -850,17 +850,12 @@ mod tests {
                 position: DVec3::new(0.5, -41.0, 4.5),
                 ..MobState::default()
             };
-            let mut tracker = MobTracker::new(
-                spawn,
-                Entries::FallingBlock(BlockPos::new(0, 0, 0)),
-                kind,
-                0,
-            );
+            let mut tracker = simulated(kind, spawn);
             let syncs: Vec<u64> = updates(&mut tracker, &states)
                 .into_iter()
                 .filter(|(tick, bytes)| {
                     let position = states[*tick as usize].position;
-                    let path = if kind.is_living() && *tick > 0 {
+                    let path = if LivingKind::of(kind).is_some() && *tick > 0 {
                         PositionPath::Stepped {
                             steps: vec![PositionStep {
                                 position,
@@ -895,7 +890,7 @@ mod tests {
                 ..MobState::default()
             })
             .collect();
-        let mut tracker = simulated(&EntityTypeData::ITEM, states[0]);
+        let mut tracker = simulated(EntityType::Item, states[0]);
         let updates = updates(&mut tracker, &states);
         assert_eq!(
             updates.last(),
@@ -910,7 +905,8 @@ mod tests {
             position: DVec3::new(0.5, -40.0, 4.5),
             ..MobState::default()
         };
-        let mut tracker = MobTracker::new(spawn, Entries::custom(&[]), &EntityTypeData::ITEM, 0);
+        let mut tracker =
+            MobTracker::new(&mob_spawn(EntityType::Item, spawn), Entries::custom(&[]), 0);
         tracker
             .tick(
                 ID,
@@ -955,7 +951,11 @@ mod tests {
             on_ground: true,
             ..MobState::default()
         };
-        let mut tracker = MobTracker::new(state, Entries::Item(stack(3)), &EntityTypeData::ITEM, 0);
+        let mut tracker = MobTracker::new(
+            &mob_spawn(EntityType::Item, state),
+            Entries::Item(stack(3)),
+            0,
+        );
         let mut out = BytesMut::new();
         tracker
             .tick(ID, 0, &mut SubjectAttributes::default(), &mut out)

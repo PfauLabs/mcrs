@@ -192,7 +192,7 @@ fn holder<'a>(view: EntityView<'_>, attributes: &'a Query<&Attributes>) -> Optio
         }
         EntityView::Body { view, .. } => Some(Holder {
             entity: view.entity,
-            bases: mcrs_minecraft_entity::attribute_bases(view.entity_type())?,
+            bases: mcrs_minecraft_entity::attribute_bases(view.entity_type)?,
             set: attributes
                 .get(view.entity)
                 .map_or(&NO_INSTANCES, |attributes| attributes.instances().set()),

@@ -26,7 +26,7 @@ use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_tick::GameTickSystems;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_tick::tick_runs_normally;
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::HeadLimits;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::MobAi;
@@ -46,14 +46,14 @@ use crate::think_mobs::think_mobs;
 
 #[derive(Clone, Copy, Debug)]
 pub struct MobAiPlugin<A> {
-    pub ai_for: fn(&'static EntityTypeData) -> Option<A>,
+    pub ai_for: fn(EntityType) -> Option<A>,
     pub panic_causes: TagKey<'static, DamageType>,
 }
 
 impl<A> MobAiPlugin<A> {
     #[must_use]
     pub fn new(
-        ai_for: fn(&'static EntityTypeData) -> Option<A>,
+        ai_for: fn(EntityType) -> Option<A>,
         panic_causes: TagKey<'static, DamageType>,
     ) -> Self {
         Self {
@@ -155,7 +155,7 @@ where
 
 fn admit_ai<A>(
     add: On<Add<Mob>>,
-    mobs: Query<(&Travel, &EntityType), With<Mob>>,
+    mobs: Query<(&Travel, &EntityType), (With<Mob>, With<HeadLimits>)>,
     ai: Option<Res<AiDriver<A>>>,
     slot: Option<Res<AiSlot<A>>>,
     mut commands: Commands,
@@ -169,10 +169,7 @@ fn admit_ai<A>(
     if travel.state() == TravelState::Closed {
         return;
     }
-    let Some(kind) = EntityTypeData::of(entity_type).filter(|kind| kind.mob().is_some()) else {
-        return;
-    };
-    let Some(mob_ai) = ai.ai_for(kind) else {
+    let Some(mob_ai) = ai.ai_for(entity_type) else {
         return;
     };
     let bundle = (

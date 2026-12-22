@@ -1,4 +1,5 @@
 use bevy_ecs::change_detection::DetectChangesMut;
+use bevy_ecs::query::{Has, QueryData};
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
@@ -12,7 +13,9 @@ use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_shared::TileEvents;
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::{
+    ClientMotion, LivingKind, TrackingRange, TracksVelocity, UpdateInterval,
+};
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_tick::TickOutcome;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -22,6 +25,7 @@ use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_replication::MobSpawn;
 use mcrs_minecraft_replication::MobState;
 use mcrs_minecraft_replication::SpawnLook;
+use uuid::Uuid;
 
 use crate::Appearance;
 use crate::PublishedTile;
@@ -50,6 +54,32 @@ type Entities<'world, 'state> = Query<
     ),
 >;
 
+#[derive(QueryData)]
+pub(crate) struct KindValues {
+    entity_type: &'static EntityType,
+    tracking_range: &'static TrackingRange,
+    update_interval: &'static UpdateInterval,
+    tracks_velocity: &'static TracksVelocity,
+    client_motion: &'static ClientMotion,
+    living: Has<LivingKind>,
+}
+
+impl KindValuesItem<'_, '_> {
+    fn spawn(&self, uuid: Uuid, state: MobState, look: SpawnLook) -> MobSpawn {
+        MobSpawn {
+            entity_type: *self.entity_type,
+            tracking_range: *self.tracking_range,
+            update_interval: *self.update_interval,
+            tracks_velocity: *self.tracks_velocity,
+            client_motion: *self.client_motion,
+            living: self.living,
+            uuid,
+            state,
+            look,
+        }
+    }
+}
+
 pub(crate) fn has_motion_work(
     assigned: Res<Assigned>,
     news: Res<MobNews>,
@@ -67,7 +97,8 @@ pub(crate) fn has_motion_work(
 pub(crate) fn publish_motion(
     mut entities: Entities,
     ids: Query<&MotionId>,
-    mobs: Query<(&Mob, &EntityType, &MotionId)>,
+    kinds: Query<KindValues>,
+    mobs: Query<(&Mob, KindValues, &MotionId)>,
     mut assigned: ResMut<Assigned>,
     mut news: ResMut<MobNews>,
     movers: Res<Movers>,
@@ -75,7 +106,7 @@ pub(crate) fn publish_motion(
     mut departures: ResMut<Departures>,
     mut events: ResMut<TileEvents>,
 ) {
-    publish_releases(&mut assigned, entities.reborrow(), &mut events);
+    publish_releases(&mut assigned, &kinds, entities.reborrow(), &mut events);
     publish_mob_spawns(&mut news, &mobs, entities.reborrow(), &mut events);
     moved.clear();
     for &entity in movers.entities() {
@@ -164,6 +195,7 @@ pub(crate) fn publish_motion(
 
 fn publish_releases(
     assigned: &mut Assigned,
+    kinds: &Query<KindValues>,
     mut entities: Entities<'_, '_>,
     events: &mut TileEvents,
 ) {
@@ -180,20 +212,23 @@ fn publish_releases(
             tracing::warn!(entity = ?subject.entity, "a moving entity has no appearance; it spawns for no viewer");
             continue;
         };
+        let Ok(kind) = kinds.get(subject.entity) else {
+            tracing::warn!(entity = ?subject.entity, "a moving entity has no kind; it spawns for no viewer");
+            continue;
+        };
         let tile = TileKey::at(release.body.position);
         published.set_if_neq(PublishedTile(Some(tile)));
-        let spawn = MobSpawn {
-            kind: appearance.kind,
-            uuid: key.0,
-            state: viewed(
+        let spawn = kind.spawn(
+            key.0,
+            viewed(
                 &release.body,
                 release.orientation.as_ref(),
                 health.map(Health::state),
                 dying,
                 &TickOutcome::default(),
             ),
-            look: appearance.look.clone(),
-        };
+            appearance.look.clone(),
+        );
         events.push(
             tile,
             subject.id,
@@ -204,15 +239,12 @@ fn publish_releases(
 
 fn publish_mob_spawns(
     news: &mut MobNews,
-    mobs: &Query<(&Mob, &EntityType, &MotionId)>,
+    mobs: &Query<(&Mob, KindValues, &MotionId)>,
     mut entities: Entities<'_, '_>,
     events: &mut TileEvents,
 ) {
     for entity in news.spawned.drain(..) {
-        let Ok((mob, &entity_type, id)) = mobs.get(entity) else {
-            continue;
-        };
-        let Some(kind) = EntityTypeData::of(entity_type) else {
+        let Ok((mob, kind, id)) = mobs.get(entity) else {
             continue;
         };
         let Ok(((key, body, orientation), _, _, health, dying, mut published)) =
@@ -222,18 +254,17 @@ fn publish_mob_spawns(
         };
         let tile = TileKey::at(body.state().position);
         published.set_if_neq(PublishedTile(Some(tile)));
-        let spawn = MobSpawn {
-            kind,
-            uuid: key.0,
-            state: viewed(
+        let spawn = kind.spawn(
+            key.0,
+            viewed(
                 body.state(),
                 orientation.map(Orientation::state),
                 health.map(Health::state),
                 dying,
                 &TickOutcome::default(),
             ),
-            look: SpawnLook::Mob(mob.looks.clone()),
-        };
+            SpawnLook::Mob(mob.looks.clone()),
+        );
         events.push(
             tile,
             id.0,

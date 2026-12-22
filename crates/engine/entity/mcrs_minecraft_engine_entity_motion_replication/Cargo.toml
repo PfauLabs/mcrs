@@ -24,7 +24,7 @@ mcrs_minecraft_engine_entity_motion.workspace = true
 mcrs_minecraft_engine_entity_motion_state.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
-mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_entity_key.workspace = true
@@ -38,6 +38,7 @@ tracing.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_session.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_collision_query.workspace = true

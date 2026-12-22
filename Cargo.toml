@@ -179,6 +179,7 @@ mcrs_minecraft_engine_mob = { path = "crates/engine/entity/mcrs_minecraft_engine
 mcrs_minecraft_engine_physics = { path = "crates/engine/entity/mcrs_minecraft_engine_physics" }
 mcrs_minecraft_engine_physics_fixtures = { path = "tools/fixtures/mcrs_minecraft_engine_physics_fixtures" }
 mcrs_minecraft_engine_damage = { path = "crates/engine/entity/mcrs_minecraft_engine_damage" }
+mcrs_minecraft_engine_entity_data = { path = "crates/engine/entity/mcrs_minecraft_engine_entity_data" }
 mcrs_minecraft_engine_entity_motion = { path = "crates/engine/entity/mcrs_minecraft_engine_entity_motion" }
 mcrs_minecraft_engine_entity_visual = { path = "crates/engine/entity/mcrs_minecraft_engine_entity_visual" }
 mcrs_minecraft_engine_entity_motion_state = { path = "crates/engine/entity/mcrs_minecraft_engine_entity_motion_state" }

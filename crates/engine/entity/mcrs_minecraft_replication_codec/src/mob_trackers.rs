@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bytes::{Bytes, BytesMut};
 use mcrs_engine_tile_delta::ViewerId;
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::{TrackingRange, attribute_bases};
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSwingAnimation;
@@ -48,7 +48,7 @@ struct PendingMobSwing {
 
 #[derive(Debug)]
 struct Mob {
-    kind: &'static EntityTypeData,
+    tracking_range: TrackingRange,
     uuid: Uuid,
     looks: MobLooks,
     spawn_data: VarInt,
@@ -87,13 +87,13 @@ impl MobTrackers {
         self.mobs.insert(
             subject,
             Mob {
-                kind: spawn.kind,
+                tracking_range: spawn.tracking_range,
                 uuid: spawn.uuid,
                 looks,
                 spawn_data,
-                tracker: MobTracker::new(spawn.state, entries, spawn.kind, tick),
+                tracker: MobTracker::new(spawn, entries, tick),
                 attributes: SubjectAttributes::with_stored(
-                    spawn.kind.attribute_bases(),
+                    attribute_bases(spawn.entity_type),
                     Vec::new(),
                 ),
             },
@@ -193,7 +193,7 @@ impl MobTrackers {
 
     pub(crate) fn tracking_range(&self, subject: EntityId) -> Option<u32> {
         let mob = self.mobs.get(&subject)?;
-        Some(mob.kind.tracking_range.saturating_mul(BLOCKS_PER_COLUMN))
+        Some(mob.tracking_range.0.saturating_mul(BLOCKS_PER_COLUMN))
     }
 
     pub(crate) fn position(&self, subject: EntityId) -> Option<[f64; 3]> {
@@ -378,6 +378,7 @@ mod tests {
     use mcrs_voxel::BlockPos;
 
     use super::*;
+    use crate::mob_spawn_fixture::mob_spawn;
 
     const MOB: EntityId = EntityId(8);
     const KEEPS_UP: ViewerId = ViewerId(1);
@@ -415,13 +416,7 @@ mod tests {
     impl World {
         fn spawned(state: MobState) -> Self {
             let mut world = Self::default();
-            let spawn = MobSpawn {
-                kind: &EntityTypeData::PIG,
-                uuid: Uuid::nil(),
-                state,
-                look: SpawnLook::Mob(MobLooks::default()),
-            };
-            world.mobs.spawn(MOB, &spawn, 0);
+            world.mobs.spawn(MOB, &mob_spawn(EntityType::Pig, state), 0);
             world
         }
 
@@ -462,7 +457,7 @@ mod tests {
             "a mob of the type sends no update_attributes"
         );
 
-        let bases = EntityTypeData::PIG.attribute_bases().unwrap();
+        let bases = attribute_bases(EntityType::Pig).unwrap();
         let mut set = AttributeSet::new();
         set.add_modifier(
             bases,
@@ -508,13 +503,11 @@ mod tests {
         let state = at(0.5);
         let start = BlockPos::new(0, -59, 0);
         let spawn = MobSpawn {
-            kind: &EntityTypeData::FALLING_BLOCK,
-            uuid: Uuid::nil(),
-            state,
             look: SpawnLook::FallingBlock {
                 state: BlockStateNumber(118),
                 start,
             },
+            ..mob_spawn(EntityType::FallingBlock, state)
         };
         world.mobs.spawn(MOB, &spawn, 0);
 
@@ -556,13 +549,11 @@ mod tests {
         let mut world = World::default();
         let state = at(0.5);
         let spawn = MobSpawn {
-            kind: &EntityTypeData::ITEM,
-            uuid: Uuid::nil(),
-            state,
             look: SpawnLook::Custom {
                 data: 7,
                 entries: vec![entry(9, 2), entry(8, 1)],
             },
+            ..mob_spawn(EntityType::Item, state)
         };
         world.mobs.spawn(MOB, &spawn, 0);
 

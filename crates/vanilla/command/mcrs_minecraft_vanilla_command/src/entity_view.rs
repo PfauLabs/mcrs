@@ -47,7 +47,7 @@ impl EntityView<'_> {
     pub(crate) fn eye_height(&self) -> f64 {
         match self {
             Self::Player(player) => f64::from(player.dimensions.eye_height),
-            Self::Body { view, .. } => f64::from(view.kind.eye_height),
+            Self::Body { view, .. } => f64::from(view.size.eye_height),
         }
     }
 
@@ -106,7 +106,7 @@ impl Candidate for EntityView<'_> {
     fn entity_type(&self) -> EntityType {
         match self {
             Self::Player(_) => EntityType::Player,
-            Self::Body { view, .. } => view.entity_type(),
+            Self::Body { view, .. } => view.entity_type,
         }
     }
 
@@ -120,7 +120,7 @@ impl Candidate for EntityView<'_> {
                 f64::from(player.dimensions.width),
                 f64::from(player.dimensions.height),
             ),
-            Self::Body { view, .. } => (f64::from(view.kind.width), f64::from(view.kind.height)),
+            Self::Body { view, .. } => (f64::from(view.size.width), f64::from(view.size.height)),
         };
         let position = EntityView::position(self);
         let half = DVec3::new(width / 2.0, 0.0, width / 2.0);

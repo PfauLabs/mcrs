@@ -4,7 +4,7 @@ use mcrs_minecraft_core::Look;
 use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::EntitySize;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -22,7 +22,9 @@ pub struct BodyView<'a> {
     pub orientation: Option<&'a OrientationState>,
     pub health: Option<&'a HealthState>,
     pub dying: bool,
-    pub kind: &'static EntityTypeData,
+    pub entity_type: EntityType,
+    pub size: EntitySize,
+    pub living_kind: bool,
     pub mob: Option<&'a Mob>,
 }
 
@@ -58,10 +60,6 @@ impl<'a> BodyView<'a> {
         self.key.0
     }
 
-    pub fn entity_type(&self) -> EntityType {
-        self.kind.entity_type
-    }
-
     pub fn custom_name(&self) -> Option<&'a str> {
         self.mob.and_then(|mob| mob.custom_name.as_deref())
     }
@@ -71,7 +69,7 @@ impl<'a> BodyView<'a> {
     }
 
     pub fn display_name(&self) -> Text {
-        display_name(self.entity_type(), self.uuid(), self.custom_name())
+        display_name(self.entity_type, self.uuid(), self.custom_name())
     }
 }
 

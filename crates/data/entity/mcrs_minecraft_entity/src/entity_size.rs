@@ -2,6 +2,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use crate::entity_size_table::ENTITY_SIZES;
 
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct EntitySize {
     pub width: f32,

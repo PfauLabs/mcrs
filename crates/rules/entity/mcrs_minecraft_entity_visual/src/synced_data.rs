@@ -1,5 +1,5 @@
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::FireImmune;
 use mcrs_minecraft_entity_data_key::registry_keys::{FrogVariant, PigVariant};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Pose;
@@ -156,8 +156,8 @@ impl SyncedData {
     }
 
     #[must_use]
-    pub fn is_on_fire(&self, data: Option<&EntityTypeData>) -> bool {
-        self.shared_flags & ON_FIRE != 0 && !data.is_some_and(|data| data.fire_immune)
+    pub fn is_on_fire(&self, fire_immune: FireImmune) -> bool {
+        self.shared_flags & ON_FIRE != 0 && !fire_immune.0
     }
 
     #[must_use]

@@ -27,7 +27,6 @@ use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::TileEvents;
-use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_attribute::InstanceModifier;
 use mcrs_minecraft_entity_attribute::ModifierKind;
@@ -96,7 +95,7 @@ fn scene() -> TestScene {
 
 fn summon(scene: &mut TestScene, position: DVec3) -> Entity {
     scene.app.world_mut().write_message(MobSpawnRequest {
-        kind: &EntityTypeData::PIG,
+        entity_type: EntityType::Pig,
         position,
         uuid: PIG,
         setup: SpawnSetup::None,
@@ -189,7 +188,7 @@ fn a_pig_that_starts_to_fall_in_the_tick_of_its_spawn_is_announced_with_the_stat
     let mut scene = scene();
     let start = DVec3::new(4.5, f64::from(FLOOR) + 6.0, 4.5);
     scene.app.world_mut().write_message(MobSpawnRequest {
-        kind: &EntityTypeData::PIG,
+        entity_type: EntityType::Pig,
         position: start,
         uuid: PIG,
         setup: SpawnSetup::None,
@@ -383,7 +382,6 @@ fn drop_item(scene: &mut TestScene) -> Entity {
         .spawn((
             Age::new(0),
             Appearance {
-                kind: &EntityTypeData::ITEM,
                 look: SpawnLook::Mob(MobLooks::default()),
             },
         ))

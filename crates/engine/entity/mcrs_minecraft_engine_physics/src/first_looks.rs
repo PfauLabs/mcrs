@@ -1,4 +1,4 @@
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::{VariantIndices, is_ageable};
 use mcrs_minecraft_entity_data_key::chicken_sound_variant_keys;
 use mcrs_minecraft_entity_data_key::cow_sound_variant_keys;
 use mcrs_minecraft_entity_data_key::pig_sound_variant_keys;
@@ -17,15 +17,15 @@ use mcrs_minecraft_resource_id::Id;
 const LEFT_HANDED: f64 = 0.05;
 
 pub(crate) fn first_looks(
-    kind: &EntityTypeData,
+    entity_type: EntityType,
     stream: &KeyedStream,
     registries: Option<&Registries>,
 ) -> MobLooks {
-    if !kind.is_ageable() {
+    if !is_ageable(entity_type) {
         return MobLooks::default();
     }
     let unit = stream.unit(0);
-    let sound = match kind.entity_type {
+    let sound = match entity_type {
         EntityType::Pig => pick(
             registries,
             PIG_SOUND_VARIANT.location(),
@@ -49,8 +49,7 @@ pub(crate) fn first_looks(
         .map(MetaDataValue::ChickenSoundVariant),
         _ => None,
     };
-    let type_entries = kind
-        .variant_indices
+    let type_entries = VariantIndices::of(entity_type)
         .sound_variant
         .zip(sound)
         .map(|(index, value)| MetadataEntry { index, value })
@@ -90,9 +89,9 @@ mod tests {
     #[test]
     fn the_first_setup_draws_each_sound_variant_with_an_equal_chance() {
         let cases = [
-            (&EntityTypeData::PIG, "PigSoundVariant", 3),
-            (&EntityTypeData::COW, "CowSoundVariant", 2),
-            (&EntityTypeData::CHICKEN, "ChickenSoundVariant", 2),
+            (EntityType::Pig, "PigSoundVariant", 3),
+            (EntityType::Cow, "CowSoundVariant", 2),
+            (EntityType::Chicken, "ChickenSoundVariant", 2),
         ];
         for (kind, name, entries) in cases {
             let mut counts: BTreeMap<String, u32> = BTreeMap::new();
@@ -105,7 +104,7 @@ mod tests {
                 let drawn = match looks.type_entries.as_slice() {
                     [] => "default".to_owned(),
                     [entry] => {
-                        assert_eq!(Some(entry.index), kind.variant_indices.sound_variant);
+                        assert_eq!(Some(entry.index), VariantIndices::of(kind).sound_variant);
                         format!("{:?}", entry.value)
                     }
                     more => panic!("one sound variant entry at most: {more:?}"),

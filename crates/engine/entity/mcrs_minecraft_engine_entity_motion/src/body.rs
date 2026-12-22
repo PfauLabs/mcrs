@@ -1,5 +1,6 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::system::EntityCommands;
+use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::MovePath;
@@ -136,6 +137,7 @@ pub fn spawn_server_body(
 ) {
     spawn_body(entity.reborrow(), entity_type, start);
     entity.insert((key, entity_type));
+    insert_kind(entity, entity_type);
 }
 
 pub fn spawn_body(mut entity: EntityCommands, entity_type: EntityType, start: BodyStart) {

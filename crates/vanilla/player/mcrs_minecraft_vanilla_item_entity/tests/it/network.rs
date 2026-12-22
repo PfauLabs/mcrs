@@ -6,9 +6,10 @@ use mcrs_minecraft_engine_entity_motion::Rest;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_shared::TileEvents;
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::{ClientMotion, TrackingRange, TracksVelocity, UpdateInterval};
 use mcrs_minecraft_entity_key::{BirthSource, EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_entity::HandVelocity;
@@ -22,6 +23,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_replication::MobReport;
 use mcrs_minecraft_replication::MobSignal;
+use mcrs_minecraft_replication::MobSpawn;
 use mcrs_minecraft_replication::MobState;
 use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication::SpawnLook;
@@ -107,7 +109,19 @@ fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_remov
         .iter()
         .filter_map(|(_, event)| match event {
             EntityEvent::Spawn(ReplicationData::Mob(MobReport::Spawn(spawn))) => {
-                assert_eq!(spawn.kind, &EntityTypeData::ITEM);
+                let item = EntityType::Item;
+                assert_eq!(
+                    *spawn,
+                    MobSpawn {
+                        entity_type: item,
+                        tracking_range: TrackingRange::of(item),
+                        update_interval: UpdateInterval::of(item),
+                        tracks_velocity: TracksVelocity::of(item),
+                        client_motion: ClientMotion::of(item),
+                        living: false,
+                        ..spawn.clone()
+                    }
+                );
                 match &spawn.look {
                     SpawnLook::Item(stack) => Some(stack.count()),
                     _ => None,

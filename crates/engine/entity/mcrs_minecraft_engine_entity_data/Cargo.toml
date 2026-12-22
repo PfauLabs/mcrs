@@ -1,0 +1,16 @@
+[package]
+name = "mcrs_minecraft_engine_entity_data"
+description = "The kind of an entity type as Bevy components: the insert of the kind with its values"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs.workspace = true
+mcrs_minecraft_entity = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }

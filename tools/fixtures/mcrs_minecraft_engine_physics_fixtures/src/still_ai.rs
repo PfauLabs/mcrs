@@ -1,4 +1,5 @@
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::HeadLimits;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
@@ -25,6 +26,6 @@ impl MobAi for StillAi {
     }
 }
 
-pub(crate) fn still_ai(kind: &'static EntityTypeData) -> Option<StillAi> {
-    kind.mob().map(|_| StillAi)
+pub(crate) fn still_ai(entity_type: EntityType) -> Option<StillAi> {
+    HeadLimits::of(entity_type).map(|_| StillAi)
 }
