@@ -1,5 +1,6 @@
 pub mod attack_input;
 pub mod block_target;
+mod boss_bars;
 pub mod client_world_plugin;
 pub mod frame_target;
 mod gui_tick;
@@ -9,5 +10,6 @@ pub mod request_respawn;
 pub mod scripted_input;
 mod send_chat;
 pub mod wheel_input;
+pub use boss_bars::{BossBarArrival, BossBarMotion, WorldDarkness};
 pub use gui_tick::{GuiTick, GuiTickPlugin};
 pub use send_chat::SendChat;

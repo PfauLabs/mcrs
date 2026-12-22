@@ -386,7 +386,7 @@ fn chat_fading(
 }
 
 #[derive(Component, Default)]
-#[require(GuiLayer = GuiLayer::new(GuiBand::Hud, 3), Tooltip)]
+#[require(GuiLayer = GuiLayer::new(GuiBand::Hud, 5), Tooltip)]
 pub struct ChatLayer;
 
 pub struct ChatDrawPlugin;

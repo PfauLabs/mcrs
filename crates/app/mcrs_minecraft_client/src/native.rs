@@ -326,6 +326,8 @@ pub fn run() -> AppExit {
     app.add_plugins(mcrs_minecraft_gui_hud::ExperienceHudPlugin);
     app.add_plugins(mcrs_minecraft_gui_hud::HealthHudPlugin);
     app.add_plugins(mcrs_minecraft_gui_hud::HotbarPlugin);
+    app.add_plugins(mcrs_minecraft_gui_hud::BossBarHudPlugin);
+    app.add_plugins(mcrs_minecraft_gui_hud::TitleHudPlugin);
     app.add_plugins(DeathScreenPlugin);
     app.add_plugins(mcrs_minecraft_gui_container::inventory_clicks::InventoryClicksPlugin);
     if knobs.opens_inventory() {

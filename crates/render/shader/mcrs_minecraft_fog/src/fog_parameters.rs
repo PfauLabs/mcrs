@@ -34,6 +34,13 @@ pub enum SkyDraw {
     Hidden,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DenseFog {
+    #[default]
+    Off,
+    On,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FogInputs {
     pub medium: CameraMedium,
@@ -64,6 +71,8 @@ pub struct FogInputs {
     pub darkness: Option<f32>,
     pub night_vision: Option<f32>,
     pub fire_resistance: bool,
+    pub world_darkness: f32,
+    pub dense_fog: DenseFog,
 }
 
 impl Default for FogInputs {
@@ -97,6 +106,8 @@ impl Default for FogInputs {
             darkness: None,
             night_vision: None,
             fire_resistance: false,
+            world_darkness: 0.0,
+            dense_fog: DenseFog::Off,
         }
     }
 }
@@ -147,7 +158,10 @@ impl FogParameters {
         let render_end = BLOCKS_PER_CHUNK * f32::from(inputs.render_distance);
         let render_length = (render_end / 10.0).clamp(4.0, 64.0);
         let render_distance = FogRamp::new(render_end - render_length, render_end);
-        let color = brighten(base_color(inputs), inputs);
+        let color = brighten(
+            darken_world(base_color(inputs), inputs.world_darkness),
+            inputs,
+        );
         let Distances {
             environmental,
             sky_end,
@@ -156,6 +170,7 @@ impl FogParameters {
         let sky = if matches!(inputs.medium, CameraMedium::Lava | CameraMedium::PowderSnow)
             || inputs.blindness.is_some()
             || inputs.darkness.is_some()
+            || hides_sky(inputs.dense_fog)
         {
             SkyDraw::Hidden
         } else {
@@ -179,6 +194,14 @@ fn base_color(inputs: &FogInputs) -> [f32; 3] {
         CameraMedium::Water => void_darkness(inputs.water_fog_color, inputs),
         CameraMedium::Air => void_darkness(air_color(inputs), inputs),
     }
+}
+
+const fn darken_world(color: [f32; 3], _world_darkness: f32) -> [f32; 3] {
+    color
+}
+
+const fn hides_sky(_dense_fog: DenseFog) -> bool {
+    false
 }
 
 fn brighten(color: [f32; 3], inputs: &FogInputs) -> [f32; 3] {
@@ -238,7 +261,9 @@ fn distances(inputs: &FogInputs, render_end: f32) -> Distances {
             );
             Distances::shared(ramp, ramp.end)
         }
-        (CameraMedium::Air, None, None) => air_distances(inputs, render_end),
+        (CameraMedium::Air, None, None) => {
+            limit_dense(air_distances(inputs, render_end), inputs.dense_fog)
+        }
     }
 }
 
@@ -264,6 +289,10 @@ fn air_distances(inputs: &FogInputs, render_end: f32) -> Distances {
         sky_end: render_end.min(inputs.sky_fog_end_distance),
         cloud_end: cloud_end.min(inputs.cloud_fog_end_distance),
     }
+}
+
+const fn limit_dense(distances: Distances, _dense_fog: DenseFog) -> Distances {
+    distances
 }
 
 fn liquid_ramp(inputs: &FogInputs) -> FogRamp {

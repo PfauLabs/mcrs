@@ -2,6 +2,7 @@ mod chat;
 mod chat_history;
 mod chat_packets;
 mod client_chat_plugin;
+mod title_packets;
 
 pub use chat::{
     Chat, ChatLogSystems, ChatMessage, ChatOptions, ClearChat, ClientLookup, CommandTree,
@@ -9,3 +10,4 @@ pub use chat::{
 };
 pub use chat_history::CommandHistoryFile;
 pub use client_chat_plugin::ClientChatPlugin;
+pub use title_packets::{TitleTextChanged, Titles};

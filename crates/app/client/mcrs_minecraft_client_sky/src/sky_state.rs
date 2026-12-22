@@ -208,6 +208,7 @@ fn effects(skybox: Skybox, attributes: &DimensionAttributes) -> SkyEffects {
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
 pub struct SkyFrame {
     pub uniform: SkyUniform,
+    pub world_darkness: f32,
     pub effects: SkyEffects,
 }
 

@@ -198,6 +198,7 @@ pub struct SkyDrawsOnly(pub SkyEffects);
 #[derive(Resource)]
 pub struct ExtractedSky {
     pub uniform: SkyUniform,
+    pub world_darkness: f32,
     pub effects: SkyEffects,
     pub celestials: AssetId<Image>,
     pub clouds: AssetId<Image>,
@@ -212,6 +213,7 @@ fn write_world_light(
         ambient: sky.uniform.ambient,
         sky_light: sky.uniform.sky_light,
         block_light: sky.uniform.block_light,
+        world_darkness: sky.world_darkness,
     });
     match (next, light) {
         (Some(next), Some(mut light)) => {

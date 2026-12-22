@@ -10,6 +10,7 @@ use crate::chat::{
 };
 use crate::chat_history::{self, CommandHistoryFile};
 use crate::chat_packets;
+use crate::title_packets::{self, TitleTextChanged, Titles};
 use mcrs_minecraft_client_session::{SessionSet, session_boundary};
 
 pub struct ClientChatPlugin {
@@ -32,15 +33,21 @@ impl Plugin for ClientChatPlugin {
         app.insert_resource(chat)
             .init_resource::<CommandTree>()
             .init_resource::<OnlinePlayers>()
+            .init_resource::<Titles>()
+            .add_message::<TitleTextChanged>()
             .add_message::<ChatMessage>()
             .add_message::<DebugFeedback>()
             .add_message::<ClearChat>()
             .add_message::<ConnectionEnded>()
             .add_systems(
                 Update,
-                clear_session_chat
+                (clear_session_chat, title_packets::clear_session_titles)
                     .in_set(SessionSet::Clear)
                     .run_if(session_boundary),
+            )
+            .add_systems(
+                FixedUpdate,
+                title_packets::advance_titles.run_if(title_packets::title_show_runs),
             )
             .add_systems(
                 Update,
@@ -66,6 +73,10 @@ impl Plugin for ClientChatPlugin {
             .add_observer(chat_packets::on_action_bar)
             .add_observer(chat_packets::on_custom_completions)
             .add_observer(chat_packets::on_player_info_update)
-            .add_observer(chat_packets::on_player_info_remove);
+            .add_observer(chat_packets::on_player_info_remove)
+            .add_observer(title_packets::on_title_text)
+            .add_observer(title_packets::on_subtitle_text)
+            .add_observer(title_packets::on_title_times)
+            .add_observer(title_packets::on_clear_titles);
     }
 }

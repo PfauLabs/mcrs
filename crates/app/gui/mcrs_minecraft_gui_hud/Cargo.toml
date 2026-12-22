@@ -20,6 +20,7 @@ mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_boss_bar = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_client_player.workspace = true
 mcrs_minecraft_client_world.workspace = true
 mcrs_minecraft_client_chat.workspace = true
@@ -46,6 +47,7 @@ mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_atlas.workspace = true
+mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_gui_item_icon.workspace = true
 mcrs_minecraft_gui_primitives.workspace = true
