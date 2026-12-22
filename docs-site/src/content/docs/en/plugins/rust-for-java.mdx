@@ -134,7 +134,7 @@ events.on(ChatEvent.class, e -> e.setCancelled(true));
 <TabItem label="Rust">
 ```rust
 // a closure as a handler (an observer)
-app.add_observer(|mut e: On<PlayerChatEvent>| {
+app.add_observer(|mut e: On<ChatEvent>| {
     e.cancelled = true;
 });
 ```

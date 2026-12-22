@@ -16,7 +16,7 @@ use crate::host_app::{self, PlayServer};
 use crate::support::client_information;
 use bevy_ecs::prelude::{Commands, Entity, On, Resource};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
-use mcrs_minecraft_vanilla_chat::{ChatPlugin, PlayerChatEvent};
+use mcrs_minecraft_vanilla_chat::{ChatEvent, ChatPlugin};
 
 pub fn line(message: &str) -> ServerboundChat<'_> {
     ServerboundChat {
@@ -117,7 +117,7 @@ fn a_chat_line_reaches_everyone_unless_it_is_rejected_or_the_sender_hides_chat()
 
 #[test]
 fn an_observer_that_cancels_a_chat_line_stops_its_broadcast() {
-    fn cancel(mut event: On<PlayerChatEvent>) {
+    fn cancel(mut event: On<ChatEvent>) {
         event.cancelled = true;
     }
     let mut server = PlayServer::start(chat_app(), &[], 0);
@@ -134,10 +134,10 @@ fn an_observer_that_cancels_a_chat_line_stops_its_broadcast() {
 #[test]
 fn an_observer_that_replaces_a_chat_line_changes_its_broadcast() {
     #[derive(Resource)]
-    struct Speaker(Entity);
-    fn censor(mut event: On<PlayerChatEvent>, mut commands: Commands) {
+    struct Speaker(Option<Entity>);
+    fn censor(mut event: On<ChatEvent>, mut commands: Commands) {
         commands.insert_resource(Speaker(event.player));
-        event.text = "***".to_owned().into_text();
+        event.content = "***".to_owned().into_text();
     }
     let mut server = PlayServer::start(chat_app(), &[], 0);
     let (sender, _) = server.join(Uuid::from_u128(1), "Sender");
@@ -158,7 +158,7 @@ fn an_observer_that_replaces_a_chat_line_changes_its_broadcast() {
         .collect();
     assert_eq!(heard, [("hello", Some("***".to_owned().into_text()))]);
     let player = server.player(sender);
-    assert_eq!(server.world().resource::<Speaker>().0, player);
+    assert_eq!(server.world().resource::<Speaker>().0, Some(player));
 }
 
 #[test]

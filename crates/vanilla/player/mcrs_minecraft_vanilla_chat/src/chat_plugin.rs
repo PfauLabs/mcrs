@@ -1,33 +1,24 @@
 use bevy_app::{App, Plugin};
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_bus::{
-    OutboundPlayerPacket, PacketPayload, PacketTarget, UnsignedPlayerChat, WallClock,
-    system_message, to_target,
-};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget, WallClock, system_message};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::{ClientInfo, ClientInfoPlugin};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::{GameProfile, player_display_name};
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChat;
-use mcrs_minecraft_text::{Color, IntoText, RawText, Text, is_allowed_chat_character};
+use mcrs_minecraft_text::{Color, IntoText, Text, is_allowed_chat_character};
 use tracing::{info, warn};
 
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::rl;
 
+use crate::chat_event::{ChatEvent, ChatSender, Delivery, PlayerBody, send};
 use crate::sender::chat_type_id;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ChatPlugin;
-
-#[derive(Event, Debug)]
-pub struct PlayerChatEvent {
-    pub player: Entity,
-    pub text: Text,
-    pub cancelled: bool,
-}
 
 impl Plugin for ChatPlugin {
     fn build(&self, app: &mut App) {
@@ -42,6 +33,7 @@ fn handle_chat(
     event: On<Received<ServerboundChat<'static>>>,
     sender_query: Query<(&GameProfile, Option<&ClientInfo>, &Owner)>,
     clock: Res<WallClock>,
+    registries: Option<Res<CurrentRegistries>>,
     mut packet_writer: MessageWriter<OutboundPlayerPacket>,
     mut commands: Commands,
 ) {
@@ -51,7 +43,7 @@ fn handle_chat(
     let Ok((profile, info, owner)) = sender_query.get(event.entity) else {
         return;
     };
-    let msg = pkt.message;
+    let msg = pkt.message.0;
     if !msg.chars().all(is_allowed_chat_character) {
         info!(
             player = %profile.username,
@@ -66,58 +58,28 @@ fn handle_chat(
         return;
     }
 
-    let body = msg.to_string();
-    let mut chat_event = PlayerChatEvent {
-        player: event.entity,
-        text: body.clone().into_text(),
+    let registries = registries.as_deref().map(|registries| &**registries);
+    let Some(chat_type) = chat_type_id(registries, rl!("minecraft:chat")) else {
+        warn!(player = %profile.username, "dropping a chat line: the registries hold no chat type minecraft:chat");
+        return;
+    };
+    let chat = ChatEvent {
+        player: Some(event.entity),
+        sender: ChatSender {
+            uuid: Some(profile.id),
+            name: player_display_name(&profile.username, profile.id),
+        },
+        content: msg.to_owned().into_text(),
+        body: Some(PlayerBody {
+            text: msg.to_owned(),
+            timestamp: clock.unix_millis,
+        }),
+        deliveries: vec![Delivery {
+            recipient: PacketTarget::AllPlayers,
+            chat_type,
+            target_name: None,
+        }],
         cancelled: false,
     };
-
-    let username = profile.username.clone();
-    let uuid = profile.id;
-    let timestamp = clock.unix_millis;
-    commands.queue(move |world: &mut World| {
-        world.trigger_ref(&mut chat_event);
-        if chat_event.cancelled {
-            return;
-        }
-        let registries = world.get_resource::<CurrentRegistries>();
-        let Some(chat_type) = chat_type_id(
-            registries.map(|registries| &**registries),
-            rl!("minecraft:chat"),
-        ) else {
-            warn!(player = %username, "dropping a chat line: the registries hold no chat type minecraft:chat");
-            return;
-        };
-        let unsigned_content = if chat_event.text.collapse_to_string() == Some(body.as_str()) {
-            None
-        } else {
-            match RawText::from_text(&chat_event.text) {
-                Ok(content) => Some(content),
-                Err(err) => {
-                    warn!(player = %username, "dropping a chat line that does not encode: {err:?}");
-                    return;
-                }
-            }
-        };
-        let sender_name = match RawText::from_text(&player_display_name(&username, uuid)) {
-            Ok(name) => name,
-            Err(err) => {
-                warn!(player = %username, "dropping a chat line whose sender name does not encode: {err:?}");
-                return;
-            }
-        };
-        world.write_message(to_target(
-            PacketTarget::AllPlayers,
-            PacketPayload::PlayerChat(UnsignedPlayerChat {
-                sender: uuid,
-                content: body,
-                timestamp,
-                unsigned_content,
-                chat_type,
-                sender_name,
-                target_name: None,
-            }),
-        ));
-    });
+    commands.queue(move |world: &mut World| send(world, chat));
 }

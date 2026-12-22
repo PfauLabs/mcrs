@@ -1,4 +1,4 @@
-use crate::command_chat::{CommandChatEvent, Delivery, PlayerBody};
+use crate::chat_event::{ChatEvent, Delivery, PlayerBody};
 use crate::sender::{chat_type, source};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
@@ -63,7 +63,7 @@ pub(crate) fn run(
     In(call): In<Call<Broadcast, BroadcastCommand>>,
     context: VanillaContext,
     mut output: CommandOutput,
-    mut chat: ResMut<EffectQueue<CommandChatEvent>>,
+    mut chat: ResMut<EffectQueue<ChatEvent>>,
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {
     let argument = match call.branch {
@@ -74,10 +74,12 @@ pub(crate) fn run(
     let message = context.arg(invocation, argument)?;
     let chat_type = chat_type(&context, call.branch.chat_type())?;
     let content = message_content(&context, invocation, message, &mut found)?;
+    let source = source(&context, &invocation.source)?;
     output.effect(
         &mut chat,
-        CommandChatEvent {
-            sender: source(&context, &invocation.source)?.sender,
+        ChatEvent {
+            player: source.player,
+            sender: source.sender,
             content,
             body: player_body(invocation, message),
             deliveries: vec![Delivery {

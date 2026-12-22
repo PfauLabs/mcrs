@@ -26,7 +26,8 @@ pub struct Delivery {
 }
 
 #[derive(Event, Clone, Debug)]
-pub struct CommandChatEvent {
+pub struct ChatEvent {
+    pub player: Option<Entity>,
     pub sender: ChatSender,
     pub content: Text,
     pub body: Option<PlayerBody>,
@@ -34,8 +35,11 @@ pub struct CommandChatEvent {
     pub cancelled: bool,
 }
 
-pub(crate) fn apply(worlds: &mut Worlds, mut message: CommandChatEvent) {
-    let world = worlds.world_mut();
+pub(crate) fn apply(worlds: &mut Worlds, message: ChatEvent) {
+    send(worlds.world_mut(), message);
+}
+
+pub(crate) fn send(world: &mut World, mut message: ChatEvent) {
     world.trigger_ref(&mut message);
     if message.cancelled {
         return;
@@ -44,7 +48,7 @@ pub(crate) fn apply(worlds: &mut Worlds, mut message: CommandChatEvent) {
         RawText::from_text(&message.content),
         RawText::from_text(&message.sender.name),
     ) else {
-        tracing::warn!("a chat message of a command does not encode; it is dropped");
+        tracing::warn!("a chat message does not encode; it is dropped");
         return;
     };
     let player_body = message

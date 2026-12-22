@@ -1,6 +1,6 @@
 ---
 title: "Intercept chat: cancel and rewrite"
-description: Observe PlayerChatEvent in a dimension world, cancel a chat line or replace its text.
+description: Observe ChatEvent in a dimension world, cancel a chat message or replace its text.
 sidebar:
   order: 6
 kind: tutorial
@@ -8,6 +8,7 @@ audience: [jvm, rust]
 stability: changing
 tracking: [283, 295, 916]
 sources:
+  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_event.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/command/chat.rs
   - crates/engine/command/mcrs_minecraft_command_engine/src/command_event.rs
@@ -25,17 +26,20 @@ import { Aside } from '@astrojs/starlight/components';
 
 This tutorial shows how a plugin cancels a chat line or replaces its text. Chat is the first public player event of mcrs and the first merged part of the planned public, cancellable player events.[^pr636] A plugin can also cancel a command line with `CommandEvent`, and [Inventory](/docs/en/plugins/inventory/) shows how it denies an inventory request. Events for join, leave, movement and blocks do not exist yet.[^283] The examples come from test files of the repository, and we did not run them outside those tests.
 
-## The event has three fields
+## One event for every chat message
 
-The server raises `PlayerChatEvent` for a chat line before it broadcasts the line.
+The server raises `ChatEvent` before it sends a chat line of a player or a message of `/say`, `/me` and `/msg` (also `/tell` and `/w`). One observer sees them all, so a mute needs no second observer for the commands.
 
-<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from={"#[derive(Event, Debug)]\npub struct PlayerChatEvent"} title="PlayerChatEvent" />
+<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_event.rs" from={"#[derive(Event, Clone, Debug)]\npub struct ChatEvent"} title="ChatEvent" />
 
 | Field | Meaning |
 |---|---|
-| `player` | the entity of the sender, in the world of the sender's dimension |
-| `text` | the line as a `Text`, not a `String`; change it to rewrite the line |
-| `cancelled` | set it to `true` and the line is not broadcast |
+| `player` | the entity of the sender in this dimension world; `None` for the console, for a mob and for a player of another dimension |
+| `sender` | the name that the message shows, and the UUID when the sender is a player |
+| `content` | the message as a `Text`, not a `String`; change it to rewrite the message |
+| `body` | the text that the player typed and its time; `None` when the message does not count as the player's own line, for example `/execute … run say` |
+| `deliveries` | who gets the message and in which chat type; a chat line has one delivery to all players, and `/msg` has one for each recipient and one for each copy to the sender |
+| `cancelled` | set it to `true` and nobody gets the message |
 
 `Text` is the styled text type of the protocol, so a line can carry colors and components. To make a `Text` from a string, use `into_text()`, as the tests do.
 
@@ -47,21 +51,21 @@ The server checks a line first and raises the event only when the line passes, s
 |---|---|
 | Has an illegal character | Raises no event and logs that it dropped the line |
 | Comes from a player who hides chat | Raises no event and sends the player the "chat disabled" message |
-| Any other line | Raises the event in the dimension world of the sender. After the observers ran, it reads `cancelled` and `text` and broadcasts |
+| Any other line | Raises the event in the dimension world of the sender. After the observers ran, it reads `cancelled` and `content` and broadcasts |
 
-<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="let body = msg.to_string();" to="    });" title="Raise the event, then broadcast" />
+<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="let chat = ChatEvent {" to="send(world, chat));" title="Build the event, then send it" />
 
-The trigger runs in a queued command. Because of that, the broadcast happens right after `handle_chat` ends and not inside it.
+The trigger runs in a queued command. Because of that, the broadcast happens right after `handle_chat` ends and not inside it. A chat command raises the same event after its own checks.
 
 ## Cancel a line
 
-In Paper you call `setCancelled(true)` on `AsyncChatEvent`. Here you write an observer, which is a function with the parameter `On<PlayerChatEvent>`, and set the field in it.
+In Paper you call `setCancelled(true)` on `AsyncChatEvent`. Here you write an observer, which is a function with the parameter `On<ChatEvent>`, and set the field in it.
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/chat.rs" from={"#[test]\nfn an_observer_that_cancels_a_chat_line_stops_its_broadcast"} title="Test: an observer cancels a line" />
 
 ## Replace the text
 
-Set `event.text` to a new `Text`, and the broadcast uses it. The test below also reads `event.player` to show who spoke.
+Set `event.content` to a new `Text`, and the broadcast uses it. The test below also reads `event.player` to show who spoke.
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/chat.rs" from={"#[test]\nfn an_observer_that_replaces_a_chat_line_changes_its_broadcast"} title="Test: an observer rewrites a line to ***" />
 

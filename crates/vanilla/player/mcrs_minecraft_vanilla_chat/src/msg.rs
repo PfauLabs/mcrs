@@ -1,5 +1,5 @@
 use crate::broadcast::player_body;
-use crate::command_chat::{CommandChatEvent, Delivery};
+use crate::chat_event::{ChatEvent, Delivery};
 use crate::sender::{chat_type, source};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
@@ -38,7 +38,7 @@ pub(crate) fn run(
     In(call): In<Call<(), MsgCommand>>,
     context: VanillaContext,
     mut output: CommandOutput,
-    mut chat: ResMut<EffectQueue<CommandChatEvent>>,
+    mut chat: ResMut<EffectQueue<ChatEvent>>,
     mut found: Local<SelectionBuffers>,
     mut content_found: Local<SelectionBuffers>,
 ) -> CommandResult {
@@ -74,7 +74,8 @@ pub(crate) fn run(
         }
         output.effect(
             &mut chat,
-            CommandChatEvent {
+            ChatEvent {
+                player: source.player,
                 sender: source.sender,
                 content,
                 body: player_body(invocation, message),

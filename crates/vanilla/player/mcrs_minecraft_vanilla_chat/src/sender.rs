@@ -1,4 +1,5 @@
-use crate::command_chat::ChatSender;
+use crate::chat_event::ChatSender;
+use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_context::{CommandFailure, SERVER_NAME};
 use mcrs_minecraft_engine_bus::PacketTarget;
 use mcrs_minecraft_engine_channel::SourceState;
@@ -29,6 +30,7 @@ pub(crate) fn chat_type(
 }
 
 pub(crate) struct ChatSource {
+    pub(crate) player: Option<Entity>,
     pub(crate) sender: ChatSender,
     pub(crate) recipient: Option<PacketTarget>,
 }
@@ -37,7 +39,7 @@ pub(crate) fn source(
     context: &VanillaContext,
     state: &SourceState,
 ) -> Result<ChatSource, CommandFailure> {
-    let (sender, recipient) = match (state.player, state.mob) {
+    let (player, sender, recipient) = match (state.player, state.mob) {
         (Some(session), _) => {
             let player = context.targets().players.get(session).ok_or_else(|| {
                 tracing::error!(?state.player, "the source player is not in the command targets");
@@ -47,19 +49,24 @@ pub(crate) fn source(
                 uuid: Some(player.uuid),
                 name: player.display_name(),
             };
-            (sender, Some(session))
+            (player.entity, sender, Some(session))
         }
         (None, Some(mob)) => {
             let body = context.lookup().body(mob);
             let name = body.map(|view| view.display_name()).unwrap_or_default();
-            (ChatSender { uuid: None, name }, None)
+            (None, ChatSender { uuid: None, name }, None)
         }
         (None, None) => {
             let name = SERVER_NAME.into_text();
-            (ChatSender { uuid: None, name }, Some(PlayerSession::SERVER))
+            (
+                None,
+                ChatSender { uuid: None, name },
+                Some(PlayerSession::SERVER),
+            )
         }
     };
     Ok(ChatSource {
+        player,
         sender,
         recipient: recipient.map(PacketTarget::SinglePlayer),
     })
