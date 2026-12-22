@@ -756,10 +756,7 @@ fn a_session_finishing_configuration_while_another_under_its_id_plays_is_refused
         Some(&ConnectionState::Game)
     );
     assert!(clients[0].received(&mut app).is_empty());
-    assert_eq!(
-        app.world().get::<ConnectionState>(clients[1].connection),
-        Some(&ConnectionState::Configuration)
-    );
+    assert!(app.world().get_entity(clients[1].connection).is_err());
     assert_eq!(
         play_disconnect_reason(&clients[1].received(&mut app)),
         duplicate_login()
