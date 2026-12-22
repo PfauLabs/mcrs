@@ -94,7 +94,8 @@ fn server_mob(entity_type: EntityType) -> Option<&'static EntityTypeData> {
         | EntityType::Cow
         | EntityType::Sheep
         | EntityType::Chicken
-        | EntityType::ZombifiedPiglin => EntityTypeData::of(entity_type),
+        | EntityType::ZombifiedPiglin
+        | EntityType::Warden => EntityTypeData::of(entity_type),
         _ => None,
     }
 }

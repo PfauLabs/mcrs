@@ -99,6 +99,12 @@ impl EntityTypeData {
         ..sized(EntityType::ZombifiedPiglin)
     };
 
+    pub const WARDEN: Self = Self {
+        tracking_range: 16,
+        fire_immune: true,
+        ..sized(EntityType::Warden)
+    };
+
     pub const FROG: Self = Self {
         walk_target_factor: 25.0,
         life: Life::Mob(MobData {
@@ -147,7 +153,7 @@ impl EntityTypeData {
         ..sized(EntityType::ExperienceOrb)
     };
 
-    pub const ALL: [&'static Self; 13] = [
+    pub const ALL: [&'static Self; 14] = [
         &Self::PIG,
         &Self::COW,
         &Self::SHEEP,
@@ -155,6 +161,7 @@ impl EntityTypeData {
         &Self::CAT,
         &Self::WOLF,
         &Self::ZOMBIFIED_PIGLIN,
+        &Self::WARDEN,
         &Self::FROG,
         &Self::PLAYER,
         &Self::ITEM,
@@ -173,6 +180,7 @@ impl EntityTypeData {
             EntityType::Cat => Some(&Self::CAT),
             EntityType::Wolf => Some(&Self::WOLF),
             EntityType::ZombifiedPiglin => Some(&Self::ZOMBIFIED_PIGLIN),
+            EntityType::Warden => Some(&Self::WARDEN),
             EntityType::Frog => Some(&Self::FROG),
             EntityType::Player => Some(&Self::PLAYER),
             EntityType::Item => Some(&Self::ITEM),
