@@ -1,9 +1,6 @@
-use bevy_ecs::entity::Entity;
-use bevy_ecs::message::Message;
 use bevy_ecs::prelude::Component;
 use bevy_ecs::schedule::SystemSet;
 use derive_more::{Deref, DerefMut};
-use mcrs_minecraft_engine_session::PlayerSession;
 
 #[derive(
     Component,
@@ -46,13 +43,6 @@ impl PlayerOpLevel {
     pub fn entity_status(self) -> i8 {
         24i8 + self.clamped() as i8
     }
-}
-
-#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct OpLevelAnnounced {
-    pub player: Entity,
-    pub session: PlayerSession,
-    pub level: PlayerOpLevel,
 }
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]

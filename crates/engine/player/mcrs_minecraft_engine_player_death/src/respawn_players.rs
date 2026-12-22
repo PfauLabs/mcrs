@@ -16,8 +16,7 @@ use mcrs_minecraft_engine_player_state::{
     Arrival, PlayerFileState, PlayerRequest, PlayerSprinting, SentAbilities, ShiftKey,
     UnloadedClient,
 };
-use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_engine_shared::{PlayerEnteredWorld, PlayerFlying};
+use mcrs_minecraft_engine_shared::PlayerFlying;
 use mcrs_minecraft_game_mode::{AbilitySpeeds, PlayerGameMode};
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerAbilities;
@@ -35,7 +34,6 @@ type RespawnedPlayer<'a> = (
     &'a mut AbilitySpeeds,
     &'a mut SentAbilities,
     &'a mut PlayerFlying,
-    &'a Owner,
     &'a Attributes,
     Option<&'a mut UnloadedClient>,
     Option<Ref<'a, PlayerSprinting>>,
@@ -59,7 +57,6 @@ pub(crate) fn respawn_players(
     mut changes: MessageWriter<ChangeDimensionRequest>,
     mut health: MessageWriter<HealthRequest>,
     mut placements: MessageWriter<PlayerRequest>,
-    mut entered: MessageWriter<PlayerEnteredWorld>,
     mut commands: Commands,
 ) {
     for request in requests.read() {
@@ -71,7 +68,6 @@ pub(crate) fn respawn_players(
             mut speeds,
             mut sent_abilities,
             mut flying,
-            &Owner(session),
             attributes,
             unloaded,
             sprinting,
@@ -130,13 +126,11 @@ pub(crate) fn respawn_players(
         }
         entries.write(EnterLevel {
             player,
-            session,
             arrival: Arrival {
                 kept: KeptPlayerData::new(),
                 ..Arrival::absolute(request.transform)
             },
         });
-        entered.write(PlayerEnteredWorld { player });
         let mut player = commands.entity(player);
         player.remove::<SentHealth>();
         if hidden {

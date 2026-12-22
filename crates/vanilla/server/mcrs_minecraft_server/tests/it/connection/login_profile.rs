@@ -121,6 +121,16 @@ fn connect(app: &mut App) -> Client {
     connect_with(app, EndpointProfile::of(PROTOCOL_26_3).unwrap())
 }
 
+fn connect_from(app: &mut App, address: &str) -> Client {
+    let client = connect(app);
+    app.world_mut()
+        .get_mut::<ServerSideConnection>(client.connection)
+        .unwrap()
+        .raw
+        .remote_addr = address.parse().unwrap();
+    client
+}
+
 fn connect_with(app: &mut App, profile: &'static EndpointProfile) -> Client {
     connect_in(app, profile, ConnectionState::Login)
 }
@@ -328,12 +338,7 @@ fn only_a_loopback_peer_plays_under_the_host_id() {
     let guest = hello(&mut app, "Guest", host.id);
     assert_eq!(guest.id, GUEST);
 
-    let remote = connect(&mut app);
-    app.world_mut()
-        .get_mut::<ServerSideConnection>(remote.connection)
-        .unwrap()
-        .raw
-        .remote_addr = "192.168.1.20:40000".parse().unwrap();
+    let remote = connect_from(&mut app, "192.168.1.20:40000");
     send_hello(&mut app, &remote, "Host", host.id);
     let impostor = app.world().get::<GameProfile>(remote.connection).unwrap();
     assert_eq!(
@@ -345,12 +350,7 @@ fn only_a_loopback_peer_plays_under_the_host_id() {
         name: "Host".to_owned(),
         id: offline_player_uuid("Host"),
     }));
-    let mut remote = connect(&mut app);
-    app.world_mut()
-        .get_mut::<ServerSideConnection>(remote.connection)
-        .unwrap()
-        .raw
-        .remote_addr = "192.168.1.20:40000".parse().unwrap();
+    let mut remote = connect_from(&mut app, "192.168.1.20:40000");
     send_hello(&mut app, &remote, "Host", Uuid::new_v4());
     assert!(
         !connected(&app, &remote),
@@ -921,12 +921,7 @@ fn loop_grant_003_a_loopback_join_that_the_whitelist_refuses_makes_no_operator()
     let mut app = server(None);
     app.insert_resource(ServerProfile::Local);
     app.insert_resource(Whitelist::default().enabled(true));
-    let mut client = connect(&mut app);
-    app.world_mut()
-        .get_mut::<ServerSideConnection>(client.connection)
-        .unwrap()
-        .raw
-        .remote_addr = "127.0.0.1:50000".parse().unwrap();
+    let mut client = connect_from(&mut app, "127.0.0.1:50000");
     send_hello(&mut app, &client, "Steve", Uuid::new_v4());
     assert_eq!(
         login_disconnect_reason(&client.received(&mut app)),
@@ -1210,14 +1205,8 @@ fn send_answer(app: &mut App, client: &Client, message_id: i32, payload: Option<
 }
 
 fn forwarded_hello(app: &mut App) -> (Client, i32) {
-    let client = connect(app);
-    app.world_mut()
-        .get_mut::<ServerSideConnection>(client.connection)
-        .unwrap()
-        .raw
-        .remote_addr = "127.0.0.1:40000".parse().unwrap();
+    let mut client = connect_from(app, "127.0.0.1:40000");
     send_hello(app, &client, "Steve", Uuid::nil());
-    let mut client = client;
     let frames = client.received(app);
     assert_eq!(ids(&frames), [CustomQuery::ID], "only the forwarding query");
     let query = CustomQuery::decode(&mut &frames[0].body[..]).unwrap();

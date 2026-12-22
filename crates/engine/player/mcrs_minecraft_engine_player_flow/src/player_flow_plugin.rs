@@ -1,7 +1,7 @@
 use crate::client_view_distance::on_client_view_distance;
 use crate::consume_inbound_player_spawn::{InboundPlayerSpawnSet, consume_inbound_player_spawn};
 use crate::departure::PlayerTransfer;
-use crate::enter_level_packets::{EnterLevel, enter_levels};
+use crate::enter_level_packets::{EnterLevel, EnterLevelSet, enter_levels};
 use crate::op_level::{refresh_op_levels, send_op_level};
 use crate::persistence;
 use crate::player_dimension_change::receive_transfers;
@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_entity::ChangeDimensionRequest;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::{
-    AnnounceOpLevel, DefaultGameMode, DimInboxDrain, InboundPlayerSpawn, OpLevelAnnounced, OpList,
+    AnnounceOpLevel, DefaultGameMode, DimInboxDrain, InboundPlayerSpawn, OpList,
     OutboundPlayerReleased, PlayerEnteredWorld,
 };
 use mcrs_minecraft_engine_tick::TickSet;
@@ -36,7 +36,6 @@ impl Plugin for PlayerFlowPlugin {
         app.add_message::<ChangeDimensionRequest>();
         app.add_message::<PlayerTransfer>();
         app.add_message::<EnterLevel>();
-        app.add_message::<OpLevelAnnounced>();
         app.add_message::<PlayerEnteredWorld>();
         app.add_message::<OrderedPlayer>();
         app.add_message::<OutboundPlayerReleased>();
@@ -77,6 +76,12 @@ impl Plugin for PlayerFlowPlugin {
                 .run_if(on_message::<OrderedPlayer>)
                 .in_set(DimInboxDrain::After)
                 .after(enter_levels),
+        );
+        app.add_systems(
+            FixedUpdate,
+            enter_levels
+                .run_if(on_message::<EnterLevel>)
+                .in_set(EnterLevelSet),
         );
         app.add_systems(
             FixedUpdate,

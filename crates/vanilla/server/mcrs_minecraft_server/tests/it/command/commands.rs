@@ -120,7 +120,7 @@ pub(crate) fn start_in(dimensions: &[(&str, &str)], limits: Limits) -> PlayServe
     PlayServer::start_in(command_host(limits), dimensions, &[(OPERATOR, 2)], 0)
 }
 
-fn command_host(limits: Limits) -> bevy_app::App {
+pub(crate) fn command_host(limits: Limits) -> bevy_app::App {
     let mut app = host_app::make_host_app();
     app.insert_resource(CommandLimits(limits));
     app.add_plugins(WorldClockPlugin);

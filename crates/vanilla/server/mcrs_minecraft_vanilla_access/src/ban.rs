@@ -140,12 +140,10 @@ pub(crate) fn run(
             if bans.active(&id).is_some() {
                 return Err(CommandFailure::translate("commands.ban.failed", vec![]));
             }
-            let source = call
-                .invocation
-                .source
-                .player
-                .and_then(|session| targets.players.get(session))
-                .map_or_else(|| SERVER_NAME.to_owned(), |player| player.name.clone());
+            let source = output
+                .source_name(&call.invocation.source)
+                .unwrap_or(SERVER_NAME)
+                .to_owned();
             output.success(
                 &call.invocation,
                 Text::translate(

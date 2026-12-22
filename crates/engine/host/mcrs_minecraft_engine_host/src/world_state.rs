@@ -145,6 +145,10 @@ impl<T> Loaded<T> {
         }
     }
 
+    fn is_unreadable(&self) -> bool {
+        matches!(self, Self::Unreadable)
+    }
+
     fn present(self) -> Option<T> {
         match self {
             Self::Present(value) => Some(value),
@@ -201,14 +205,12 @@ impl WorldStateWrite {
                 });
         }
         if let Some(weather) = &self.weather {
-            ok &= Loaded::read(read_weather(dir).map(drop), "weather")
-                .or_missing(|| ())
-                .is_some_and(|_| saved("weather", write_weather(dir, weather)));
+            ok &= !Loaded::read(read_weather(dir), "weather").is_unreadable()
+                && saved("weather", write_weather(dir, weather));
         }
         if let Some(rules) = &self.rules {
-            ok &= Loaded::read(read_game_rules(dir).map(drop), "game rules")
-                .or_missing(|| ())
-                .is_some_and(|_| saved("game rules", write_game_rules(dir, rules)));
+            ok &= !Loaded::read(read_game_rules(dir), "game rules").is_unreadable()
+                && saved("game rules", write_game_rules(dir, rules));
         }
         if let Some(clocks) = self.clocks {
             ok &= Loaded::read(read_world_clocks(dir), "world clocks")

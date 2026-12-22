@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use crate::engine_plugin::EnginePlugin;
-use bevy_app::{App, AppExit, Plugin, PreStartup};
+use bevy_app::{App, Plugin, PreStartup};
 use bevy_math::DVec3;
 use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_engine_cells::{ChunkRecordCompression, SynchronousChunkWrites};
@@ -17,12 +17,11 @@ use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_region_file::{RecordCompression, SynchronousWrites};
 use mcrs_minecraft_save::{SaveError, SaveLock};
 use mcrs_minecraft_world_preset::dimension::Dimensions;
-use tracing::error;
 
 use crate::require::require;
 use crate::server_core_plugin::ServerCorePlugin;
 use crate::world_options::{PluginDimensions, WorldPresetName, bake_dimensions};
-use mcrs_minecraft_engine_host::{FailedStart, WorldLock, WorldOpenError};
+use mcrs_minecraft_engine_host::{WorldLock, WorldOpenError, fail_start};
 
 pub struct DimensionWorldsPlugin {
     pub world: Option<PathBuf>,
@@ -84,13 +83,12 @@ impl Plugin for DimensionWorldsPlugin {
                         true
                     }
                     Err(error) => {
-                        error!("the world does not open:\n{error}");
                         let error = match error {
                             SaveError::Locked { dir } => WorldOpenError::Locked { dir },
                             error => WorldOpenError::Save(error),
                         };
-                        app.insert_resource(FailedStart(error));
-                        app.world_mut().write_message(AppExit::error());
+                        fail_start(app.world_mut().commands(), error);
+                        app.world_mut().flush();
                         false
                     }
                 };

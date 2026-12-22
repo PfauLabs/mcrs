@@ -5,5 +5,4 @@ pub enum HostNoticeSystems {
     OnlineCount,
     Reports,
     TickState,
-    Difficulty,
 }

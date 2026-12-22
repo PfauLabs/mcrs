@@ -23,7 +23,7 @@ use crate::player_order::{DepartureRequest, DepartureRequests};
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::ListedGameMode;
 use mcrs_minecraft_engine_shared::{
-    CaptureCause, DefaultOpLevel, GameProfile, OpList, PlayerEnteredWorld, Replicated, TileEvents,
+    CaptureCause, DefaultOpLevel, GameProfile, OpList, Replicated, TileEvents,
 };
 
 pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
@@ -188,10 +188,8 @@ fn arrive(world: &mut World, departure: Departure) -> Result<Entity, DimensionCh
     take_over_write(world, write);
     world.write_message(EnterLevel {
         player: arrived,
-        session,
         arrival,
     });
-    world.write_message(PlayerEnteredWorld { player: arrived });
     Ok(arrived)
 }
 

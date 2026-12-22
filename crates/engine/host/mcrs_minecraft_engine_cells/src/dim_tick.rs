@@ -188,12 +188,7 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
         world.insert_resource(weather);
     }
     if let Some(difficulty) = input.difficulty {
-        match world.get_resource_mut::<WorldDifficulty>() {
-            Some(mut current) => {
-                current.set_if_neq(difficulty);
-            }
-            None => world.insert_resource(difficulty),
-        }
+        world.insert_resource(difficulty);
     }
     if let Some(ops) = input.ops {
         world.insert_resource(ops);

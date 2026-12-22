@@ -26,7 +26,7 @@ pub(crate) fn deliver_all(world: &mut World, mut packets: Vec<OutboundPlayerPack
                 last.stamp
             }
             (PacketTarget::SinglePlayer(target), _) => {
-                let stamp = Stamp::of(world, &packet.target);
+                let stamp = Stamp::of(world, *target);
                 last = Some(SessionStamp {
                     target: *target,
                     stamp,
@@ -85,13 +85,10 @@ impl Stamp {
         epoch: 0,
     };
 
-    fn of(world: &World, target: &PacketTarget) -> Self {
-        let PacketTarget::SinglePlayer(target) = target else {
-            return Self::NONE;
-        };
+    fn of(world: &World, target: PlayerSession) -> Self {
         world
             .get_resource::<SessionAnchors>()
-            .and_then(|anchors| anchors.get(*target))
+            .and_then(|anchors| anchors.get(target))
             .and_then(|anchor| world.get_entity(anchor).ok())
             .and_then(|anchor| {
                 Some(Self {

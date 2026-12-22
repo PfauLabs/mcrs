@@ -13,7 +13,7 @@ mod server_edit;
 mod spawn_position;
 mod tile_events;
 
-pub use ability::{AnnounceOpLevel, OpLevelAnnounced, PlayerFlying, PlayerOpLevel};
+pub use ability::{AnnounceOpLevel, PlayerFlying, PlayerOpLevel};
 pub use background_writer::{BackgroundWriter, WriteJob};
 pub use command_tree_packets::CommandTreePackets;
 pub use default_game_mode::DefaultGameMode;

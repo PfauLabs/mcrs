@@ -31,26 +31,23 @@ impl Plugin for ServerStateHostPlugin {
                 HostNoticeSystems::OnlineCount,
                 HostNoticeSystems::Reports,
                 HostNoticeSystems::TickState,
-                HostNoticeSystems::Difficulty,
             )
                 .chain(),
         );
         app.add_systems(
             Update,
-            (
-                announce_tick_state
-                    .run_if(resource_exists::<TickPace>)
-                    .in_set(HostNoticeSystems::TickState),
-                announce_difficulty
-                    .run_if(resource_changed::<WorldDifficulty>)
-                    .in_set(HostNoticeSystems::Difficulty),
-            ),
+            announce_tick_state
+                .run_if(resource_exists::<TickPace>)
+                .in_set(HostNoticeSystems::TickState),
         );
         app.add_systems(
             Update,
-            announce_weather
-                .run_if(resource_changed::<Weather>)
-                .after(HostNoticeSystems::Difficulty),
+            (
+                announce_difficulty.run_if(resource_changed::<WorldDifficulty>),
+                announce_weather.run_if(resource_changed::<Weather>),
+            )
+                .chain()
+                .after(HostNoticeSystems::TickState),
         );
     }
 }

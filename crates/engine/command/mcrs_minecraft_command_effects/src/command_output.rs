@@ -58,7 +58,8 @@ impl CommandOutput<'_> {
         });
     }
 
-    fn source_name(&self, source: &SourceState) -> Option<&str> {
+    #[must_use]
+    pub fn source_name(&self, source: &SourceState) -> Option<&str> {
         match (source.player, source.mob) {
             (Some(session), _) => Some(&self.targets.players.get(session)?.name),
             (None, None) => Some(SERVER_NAME),

@@ -24,10 +24,7 @@ use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
-use mcrs_minecraft_protocol_clientbound::GameEventKind;
-use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundChangeDifficulty, ClientboundGameEvent,
-};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundChangeDifficulty;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -904,25 +901,21 @@ fn dimension_change() -> Vec<PacketPayload> {
     sent_to(session, server.ticks_all(2))
 }
 
-#[derive(Debug, PartialEq)]
-enum EnterStep {
-    Enter,
-    Position,
-    LoadStart,
-}
-
-fn enter_steps(sent: &[PacketPayload]) -> Vec<EnterStep> {
-    sent.iter()
-        .filter_map(|packet| match packet {
-            PacketPayload::PlayerLogin(_) | PacketPayload::Respawn(_) => Some(EnterStep::Enter),
-            PacketPayload::PlayerPosition(_) => Some(EnterStep::Position),
-            PacketPayload::GameEvent(ClientboundGameEvent {
-                game_event: GameEventKind::LevelChunksLoadStart,
-            }) => Some(EnterStep::LoadStart),
-            _ => None,
+fn enter_steps(sent: &[PacketPayload]) -> Vec<LevelStep> {
+    level_steps(sent)
+        .into_iter()
+        .skip_while(|step| !matches!(step, LevelStep::Login | LevelStep::Respawn { .. }))
+        .skip(1)
+        .filter(|step| {
+            matches!(
+                step,
+                LevelStep::Login
+                    | LevelStep::Respawn { .. }
+                    | LevelStep::Position
+                    | LevelStep::ChunkLoadStart
+            )
         })
-        .skip_while(|step| *step != EnterStep::Enter)
-        .take(3)
+        .take(2)
         .collect()
 }
 
@@ -940,7 +933,7 @@ fn the_position_packet_comes_between_the_enter_packet_and_the_wait_for_chunks() 
     for (name, run) in cases {
         assert_eq!(
             enter_steps(&run()),
-            [EnterStep::Enter, EnterStep::Position, EnterStep::LoadStart],
+            [LevelStep::Position, LevelStep::ChunkLoadStart],
             "{name}: MVC-PKT-013, PLD-NET-001 and DIM-CHG-003 send the position before the wait for chunks"
         );
     }

@@ -1,6 +1,6 @@
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
-use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_command::Limits;
 use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_channel::{CommandHandoff, SourceState, ToDim};
@@ -18,32 +18,20 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundLockDifficulty,
 };
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_server::{
-    VanillaChatPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,
-};
+use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin};
 use mcrs_minecraft_text::{Color, IntoText};
-use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
-use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
-use mcrs_minecraft_vanilla_server_state::{
-    ServerStateCommandsPlugin, ServerStatePlugin, VanillaDifficultyRequestsPlugin,
-};
+use mcrs_minecraft_vanilla_server_state::{ServerStatePlugin, VanillaDifficultyRequestsPlugin};
 
-use crate::command::commands::{command, load_stone_column};
+use crate::command::commands::{
+    GUEST, OPERATOR, THIRD as VIEWER, command, command_host, load_stone_column,
+};
 use crate::host_app::{self, PlayServer, sent_to};
 use crate::support::{changes, chats};
 
-const OPERATOR: Uuid = Uuid::from_u128(1);
-const GUEST: Uuid = Uuid::from_u128(2);
-const VIEWER: Uuid = Uuid::from_u128(3);
-
 fn command_app() -> App {
-    let mut app = host_app::make_host_app();
+    let mut app = command_host(Limits::default());
     app.add_plugins((ServerStatePlugin, VanillaDifficultyRequestsPlugin));
-    app.add_plugins(CommandPlugin::<VanillaCommands>::new());
-    app.add_plugins(VanillaChatPlugin);
-    app.add_plugins(VanillaCommandsPlugin);
-    app.add_plugins(ServerStateCommandsPlugin);
     app
 }
 

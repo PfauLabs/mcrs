@@ -586,14 +586,13 @@ fn a_clock_change_in_one_dimension_reaches_every_player() {
             "{line}"
         );
         assert_eq!(clock(&server, OVERWORLD_CLOCK).total_ticks, total_ticks);
-        let update = overworld_update(&server, total_ticks);
-        for (player, expected) in [(op, vec![update.clone()]), (guest, vec![update])] {
+        for player in [op, guest] {
             assert_eq!(
                 without_game_time(set_times(&sent_to(
                     server.session_of(player).unwrap(),
                     packets.clone()
                 ))),
-                expected,
+                [overworld_update(&server, total_ticks)],
                 "{line}"
             );
         }
