@@ -225,7 +225,6 @@ pub(crate) fn run(
         sets.write(BlockSetRequest::follow_up(
             dimension,
             region.min,
-            ids.allocate(),
             WriteIdRange::new(first, len),
         ));
     }

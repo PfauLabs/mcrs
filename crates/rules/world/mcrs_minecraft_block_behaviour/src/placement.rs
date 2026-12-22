@@ -24,7 +24,6 @@ pub struct Placement {
 pub enum WriteKind {
     Set,
     Adapt { listed: PropertySet },
-    FollowUp { range: WriteIdRange },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -64,7 +63,6 @@ impl WriteIdRange {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WriteResult {
     Written { state: BlockStateId, changed: bool },
-    Updated { positions: u32 },
     Refused(WriteRefusal),
 }
 

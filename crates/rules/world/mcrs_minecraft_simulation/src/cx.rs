@@ -454,17 +454,6 @@ where
             self.defer(stamp, body);
             return;
         }
-        if let WriteKind::FollowUp { range } = kind {
-            let positions = self.run_follow_ups(Some(range));
-            if let Some(id) = id {
-                self.out.outcomes.push(WriteOutcome {
-                    id,
-                    pos,
-                    result: WriteResult::Updated { positions },
-                });
-            }
-            return;
-        }
         let result = match self.volume.access(SectionPos::from(pos)) {
             Access::Write => self.resolve_and_write(id, kind, pos, state, flags, limit),
             Access::Read | Access::Foreign => {
@@ -494,7 +483,7 @@ where
     ) -> WriteResult {
         let behaviour = self.behaviour;
         let resolved = match kind {
-            WriteKind::Set | WriteKind::FollowUp { .. } => Ok(state),
+            WriteKind::Set => Ok(state),
             WriteKind::Adapt { listed } => behaviour
                 .adapt_state(state, pos, listed, |at| match self.state(at) {
                     Err(Unavailable::Unloaded) => Ok(BlockStateId::AIR),
@@ -514,15 +503,13 @@ where
         }
     }
 
-    pub(crate) fn run_follow_ups(&mut self, range: Option<WriteIdRange>) -> u32 {
+    pub(crate) fn run_follow_ups(&mut self, range: Option<WriteIdRange>) {
         let mut pending = mem::take(&mut self.shard.follow_ups);
-        let mut ran: u32 = 0;
         pending.retain(|&(id, pos)| {
             let selected = range.is_none_or(|range| id.is_some_and(|id| range.contains(id)));
             if !selected {
                 return true;
             }
-            ran = ran.saturating_add(1);
             let Ok(state) = self.state(pos) else {
                 return false;
             };
@@ -535,7 +522,6 @@ where
         });
         pending.append(&mut self.shard.follow_ups);
         self.shard.follow_ups = pending;
-        ran
     }
 
     pub(crate) fn place(

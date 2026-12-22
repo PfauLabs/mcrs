@@ -204,6 +204,7 @@ pub(crate) fn apply<K, V, F, B, O>(
             flags,
             limit,
         } => cx.write(id, kind, pos, state, flags, limit),
+        MessageBody::FollowUp { writes, .. } => cx.run_follow_ups(Some(writes)),
         MessageBody::Place {
             id,
             clicked,

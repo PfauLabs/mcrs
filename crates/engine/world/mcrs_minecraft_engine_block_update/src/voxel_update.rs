@@ -23,10 +23,16 @@ pub enum WriteAnswerSet {
     Placement,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RequestKind {
+    Write(WriteKind),
+    FollowUp { writes: WriteIdRange },
+}
+
 #[derive(Message)]
 pub struct BlockSetRequest {
     pub id: Option<WriteId>,
-    pub kind: WriteKind,
+    pub kind: RequestKind,
     pub dimension: Entity,
     pub pos: BlockPos,
     pub new_state: BlockStateId,
@@ -40,7 +46,7 @@ impl BlockSetRequest {
     pub fn set(dimension: Entity, pos: impl Into<BlockPos>, new_state: BlockStateId) -> Self {
         Self {
             id: None,
-            kind: WriteKind::Set,
+            kind: RequestKind::Write(WriteKind::Set),
             dimension,
             pos: pos.into(),
             new_state,
@@ -49,15 +55,9 @@ impl BlockSetRequest {
         }
     }
 
-    pub fn follow_up(
-        dimension: Entity,
-        anchor: impl Into<BlockPos>,
-        id: WriteId,
-        range: WriteIdRange,
-    ) -> Self {
+    pub fn follow_up(dimension: Entity, anchor: impl Into<BlockPos>, writes: WriteIdRange) -> Self {
         Self {
-            id: Some(id),
-            kind: WriteKind::FollowUp { range },
+            kind: RequestKind::FollowUp { writes },
             ..Self::set(dimension, anchor, BlockStateId::AIR)
         }
     }
@@ -69,7 +69,7 @@ impl BlockSetRequest {
         listed: PropertySet,
     ) -> Self {
         Self {
-            kind: WriteKind::Adapt { listed },
+            kind: RequestKind::Write(WriteKind::Adapt { listed }),
             ..Self::set(dimension, pos, new_state)
         }
     }

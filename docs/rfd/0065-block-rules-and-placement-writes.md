@@ -43,9 +43,11 @@ applies them later in the tick. These defects followed:
 
 ### A placement is a kernel message
 
-`BlockSetRequest` and the kernel message `Set` carry one `WriteKind`, defined in
-`mcrs_minecraft_block_behaviour`. The kinds are `Set`, `Adapt` and `FollowUp`. A placement is the kernel message
-`Place`. It carries the clicked position, a `WriteId`, the cascade limit and an index into
+The kernel message `Set` carries one `WriteKind`, defined in `mcrs_minecraft_block_behaviour`. The
+kinds are `Set` and `Adapt`. The kernel message `FollowUp` writes no block, so it is no `WriteKind`.
+`BlockSetRequest` carries a `RequestKind`: a `WriteKind` or a `FollowUp`. The two share one Bevy
+message, because their order in a tick decides the order of the updates. A placement is the kernel
+message `Place`. It carries the clicked position, a `WriteId`, the cascade limit and an index into
 `PhaseInput::places`. That slice holds one `PlaceWrite` for each placement of the phase: the
 `PlaceRequest`, the UUID of the placer and the box of the placer at the handling. The large part of the
 request stays out of `Message`, so the size of a message does not grow. The update flags keep only the
@@ -65,12 +67,12 @@ the same connections. A block rule of another type must keep the two hooks consi
 
 The command `/fill` without `strict` produces `Adapt`. It builds `listed` from the properties that
 the command text names, through `BlockProperties::index_of`. A position that the mode `hollow`
-empties is an `Adapt` with an empty set. The command then sends one `FollowUp` write. The kernel
+empties is an `Adapt` with an empty set. The command then sends one `FollowUp`. The kernel
 keeps the id and the position of each `Adapt` that changed a state. A `FollowUp` names a `WriteIdRange`,
 the ids of the `Adapt` writes of the command, and an anchor position that routes the message. At the
 `FollowUp`, the kernel makes the neighbour updates and the comparator updates of the positions with an
-id in the range, in the order of the writes, and it removes them. The `FollowUp` has an id, and it
-reports `Updated { positions }`. An `Adapt` that no `FollowUp` names runs its neighbour updates and its
+id in the range, in the order of the writes, and it removes them. The `FollowUp` has no id and no
+outcome. An `Adapt` that no `FollowUp` names runs its neighbour updates and its
 comparator updates at the end of the ingress of the step, so no `Adapt` loses them. A command with
 `strict` sends `Set` with the flags of CMD-FILL-007 and no `FollowUp`.
 
@@ -150,7 +152,7 @@ The engine gives a view over the players that are not spectators and the living 
 
 A writer that needs the result of a write puts a `WriteId` in its request. The kernel then adds
 one `WriteOutcome { id, pos, result }` to `StepOutput::outcomes`, with the target position. The result
-is `Written { state, changed }`, `Updated { positions }` for a `FollowUp`, or `Refused(reason)`.
+is `Written { state, changed }` or `Refused(reason)`.
 `state` is the state that the world holds after the write, so it differs from the written state when a
 callback replaced it. The reasons are `Unloaded`, `OutsideWorld`, `NotWritable` (the section is
 readable but this shard does not write it), `NotPlaceable`, `Unsupported` and `Obstructed`. The engine sends each outcome as the message
