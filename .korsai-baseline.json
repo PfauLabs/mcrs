@@ -2448,16 +2448,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_light_engine::level::LightLevel::ZERO",
-      "fingerprint": "78885115dc132b82"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_light_engine::level::LightLevel::saturating_sub",
-      "fingerprint": "a838856a2dd5c253"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_light_engine::queue::PriorityColumns::get",
       "fingerprint": "98334cd1c006711a"
     },
@@ -6620,11 +6610,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_light_engine::field::LightField::layout",
       "fingerprint": "5dc7fa9952319aa4"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_light_engine::level::LightLevel::brightness",
-      "fingerprint": "3b3f35ddaa303c5d"
     },
     {
       "rule": "unwired-code",

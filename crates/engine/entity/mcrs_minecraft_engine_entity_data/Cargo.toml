@@ -20,7 +20,6 @@ mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
-mcrs_minecraft_light_engine.workspace = true
 mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_field.workspace = true

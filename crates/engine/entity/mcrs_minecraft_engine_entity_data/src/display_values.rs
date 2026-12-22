@@ -1,8 +1,8 @@
 use bevy_ecs::component::Component;
 use glam::{Quat, Vec3, Vec4};
 use mcrs_minecraft_core::BlockStateNumber;
+use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_item_stack_wire::WireStack;
-use mcrs_minecraft_light_engine::level::LightLevel;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_text::RgbColor;
 
