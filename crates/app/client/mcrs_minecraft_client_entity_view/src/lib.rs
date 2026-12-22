@@ -1,3 +1,4 @@
+mod dropped_items;
 mod entities;
 mod entity_light;
 mod glyph_page;

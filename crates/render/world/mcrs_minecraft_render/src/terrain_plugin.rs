@@ -21,7 +21,7 @@ use mcrs_minecraft_render_terrain::{
 
 use crate::pipeline::DeferredPipelines;
 use crate::views::{DebugViews, DeferredViews, SelectedView};
-use crate::{name_tag, pass, pipeline, show, world_text};
+use crate::{name_tag, pass, pipeline, show, world_items, world_text};
 
 const _: () = assert!(matches!(CORE_3D_DEPTH_FORMAT, TextureFormat::Depth32Float));
 
@@ -51,6 +51,7 @@ impl Plugin for TerrainPlugin {
             });
         }
         embed_shaders(app);
+        app.add_plugins(world_items::WorldItemsPlugin);
         app.add_plugins(world_text::WorldTextPlugin);
         app.add_plugins(name_tag::NameTagRenderPlugin);
 

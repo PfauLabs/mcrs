@@ -5,14 +5,17 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::PositionFlags;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundEntityPositionSync,
-    ClientboundMoveEntityPos, ClientboundRemoveEntities, ClientboundRotateHead,
-    ClientboundSetPassengers, ClientboundTeleportEntity, ClientboundTickingState,
-    ClientboundTickingStep, PositionPath, VecDelta,
+    ClientboundMoveEntityPos, ClientboundRemoveEntities, ClientboundRespawn, ClientboundRotateHead,
+    ClientboundSetEntityData, ClientboundSetPassengers, ClientboundTakeItemEntity,
+    ClientboundTeleportEntity, ClientboundTickingState, ClientboundTickingStep, PositionPath,
+    VecDelta,
 };
 use mcrs_minecraft_protocol_field::ByteAngle;
 
 use bevy_ecs::message::Messages;
-use mcrs_minecraft_client_entity::{EntityDamaged, NetworkEntities};
+use mcrs_minecraft_client_entity::{
+    EntityDamaged, ItemEntityStack, NetworkEntities, PickupCollector, PickupFlight,
+};
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
 use mcrs_minecraft_entity_visual::{ClientEntity, TickRun};
 use mcrs_minecraft_server_ticking::ServerTicking;
@@ -294,4 +297,224 @@ fn each_mob_type_of_the_server_turns_its_body_after_its_head() {
         );
         assert!(frame.eye_position.y > 64.0, "{kind:?} has an eye height");
     }
+}
+
+fn wire_stack(
+    stack: &mcrs_minecraft_item_stack::ItemStack,
+) -> mcrs_minecraft_item_stack_wire::WireStack {
+    use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+    use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
+    let items = test_item_table();
+    mcrs_minecraft_item_stack_wire::WireStack::write(
+        Some(stack.as_template()),
+        &RegistryNames::new(test_registries(), &items),
+    )
+    .expect("a plain stack has a wire form")
+}
+
+#[test]
+fn take_item_entity_spawns_pickup_flight_that_survives_remove_and_despawns_after_three_ticks() {
+    use mcrs_minecraft_item_key::item_keys::Item;
+    use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
+    use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+
+    let item_id = 42;
+    let player_id = 7;
+    let mut client = Client::new();
+    client.app.world_mut().spawn((
+        LocalPlayer,
+        mcrs_minecraft_engine_entity::Transform::default(),
+    ));
+    client.join(JoinedGame {
+        player_id,
+        dimensions: Vec::new(),
+    });
+    client.receive(add_entity(
+        item_id,
+        EntityType::Item,
+        DVec3::new(1.0, 64.0, 2.0),
+        0.0,
+        0.0,
+    ));
+    let stone = ItemStack::new(Kind(Item::Stone.id().number()), Count::new(16).unwrap());
+    let wire = wire_stack(&stone);
+    client.receive(ClientboundSetEntityData {
+        entity_id: VarInt(item_id),
+        metadata: Metadata(vec![MetadataEntry {
+            index: 8,
+            value: MetaDataValue::Slot(wire),
+        }]),
+    });
+    client.receive(ClientboundTakeItemEntity {
+        item_id: VarInt(item_id),
+        player_id: VarInt(player_id),
+        amount: VarInt(5),
+    });
+    client.receive(ClientboundRemoveEntities {
+        entity_ids: vec![VarInt(item_id)],
+    });
+    client.app.world_mut().flush();
+    assert_eq!(client.entity(item_id), None);
+
+    let flights: Vec<_> = client
+        .app
+        .world_mut()
+        .query::<(&PickupFlight, &ItemEntityStack)>()
+        .iter(client.app.world())
+        .collect();
+    assert_eq!(flights.len(), 1);
+    assert_eq!(
+        *flights[0].0,
+        PickupFlight {
+            item_network_id: item_id,
+            start: DVec3::new(1.0, 64.0, 2.0),
+            collector: PickupCollector::LocalPlayer,
+            last_target: DVec3::ZERO,
+            start_age: 0,
+            ticks: 0,
+        }
+    );
+    assert_eq!(flights[0].1.0.count(), 5);
+
+    for _ in 0..3 {
+        client.tick();
+    }
+    let remaining = client
+        .app
+        .world_mut()
+        .query::<&PickupFlight>()
+        .iter(client.app.world())
+        .count();
+    assert_eq!(remaining, 0);
+}
+
+#[test]
+fn take_item_entity_rejects_non_positive_clamps_high_and_keeps_item_for_partial_pickup() {
+    use mcrs_minecraft_item_key::item_keys::Item;
+    use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
+    use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+
+    let item_id = 44;
+    let player_id = 10;
+    let mut client = Client::new();
+    client.join(JoinedGame {
+        player_id,
+        dimensions: Vec::new(),
+    });
+    client.receive(add_entity(
+        item_id,
+        EntityType::Item,
+        DVec3::new(2.0, 64.0, 3.0),
+        0.0,
+        0.0,
+    ));
+    let stone = ItemStack::new(Kind(Item::Stone.id().number()), Count::new(64).unwrap());
+    client.receive(ClientboundSetEntityData {
+        entity_id: VarInt(item_id),
+        metadata: Metadata(vec![MetadataEntry {
+            index: 8,
+            value: MetaDataValue::Slot(wire_stack(&stone)),
+        }]),
+    });
+    for amount in [0, -3] {
+        client.receive(ClientboundTakeItemEntity {
+            item_id: VarInt(item_id),
+            player_id: VarInt(player_id),
+            amount: VarInt(amount),
+        });
+    }
+    client.app.world_mut().flush();
+    assert_eq!(
+        client
+            .app
+            .world_mut()
+            .query::<&PickupFlight>()
+            .iter(client.app.world())
+            .count(),
+        0
+    );
+
+    client.receive(ClientboundTakeItemEntity {
+        item_id: VarInt(item_id),
+        player_id: VarInt(player_id),
+        amount: VarInt(150),
+    });
+    client.app.world_mut().flush();
+    assert!(client.entity(item_id).is_some());
+    let stacks: Vec<_> = client
+        .app
+        .world_mut()
+        .query_filtered::<&ItemEntityStack, bevy_ecs::query::With<PickupFlight>>()
+        .iter(client.app.world())
+        .collect();
+    assert_eq!(stacks.len(), 1);
+    assert_eq!(stacks[0].0.count(), i32::from(Count::MAX));
+}
+
+#[test]
+fn respawn_clears_active_pickup_flights() {
+    use mcrs_minecraft_item_key::item_keys::Item;
+    use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
+    use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
+    use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+    use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
+    use mcrs_minecraft_resource_id::Id;
+
+    let item_id = 43;
+    let player_id = 9;
+    let mut client = Client::new();
+    client.join(JoinedGame {
+        player_id,
+        dimensions: Vec::new(),
+    });
+    client.receive(add_entity(
+        item_id,
+        EntityType::Item,
+        DVec3::new(0.0, 64.0, 0.0),
+        0.0,
+        0.0,
+    ));
+    let stone = ItemStack::new(Kind(Item::Stone.id().number()), Count::new(1).unwrap());
+    let wire = wire_stack(&stone);
+    client.receive(ClientboundSetEntityData {
+        entity_id: VarInt(item_id),
+        metadata: Metadata(vec![MetadataEntry {
+            index: 8,
+            value: MetaDataValue::Slot(wire),
+        }]),
+    });
+    client.receive(ClientboundTakeItemEntity {
+        item_id: VarInt(item_id),
+        player_id: VarInt(player_id),
+        amount: VarInt(1),
+    });
+    client.app.world_mut().flush();
+    assert_eq!(
+        client
+            .app
+            .world_mut()
+            .query::<&PickupFlight>()
+            .iter(client.app.world())
+            .count(),
+        1
+    );
+
+    client.receive(ClientboundRespawn {
+        player_spawn_info: PlayerSpawnInfo::new(
+            Id::checked(0, 1).expect("dimension type id is in range"),
+            mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
+            mcrs_minecraft_game_mode::GameMode::Survival,
+        ),
+        data_to_keep: KeptPlayerData::default(),
+    });
+    client.app.world_mut().flush();
+    assert_eq!(
+        client
+            .app
+            .world_mut()
+            .query::<&PickupFlight>()
+            .iter(client.app.world())
+            .count(),
+        0
+    );
 }

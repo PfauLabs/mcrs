@@ -1163,11 +1163,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_client_entity::item_entity_stack::ItemEntityStack",
-      "fingerprint": "578c97a992291c62"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_client_entity::receive::DEATH_EVENT",
       "fingerprint": "7c6639ff1e628484"
     },

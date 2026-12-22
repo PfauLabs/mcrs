@@ -26,6 +26,7 @@ impl Plugin for ClientEntityRenderPlugin {
         app.add_plugins((
             EntityViewPlugin,
             EntityRenderPlugin,
+            crate::dropped_items::DroppedItemsPlugin,
             crate::player_skins::PlayerSkinsPlugin,
             crate::local_player_body::LocalPlayerBodyPlugin,
         ))

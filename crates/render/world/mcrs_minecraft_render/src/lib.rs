@@ -10,6 +10,7 @@ mod sky_bindings;
 mod terrain_plugin;
 mod texture_side;
 mod views;
+pub mod world_items;
 pub mod world_text;
 pub mod world_text_bindings;
 

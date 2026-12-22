@@ -1,7 +1,9 @@
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use std::collections::HashMap;
 
-use bevy::math::{DVec3, Mat3, Mat4, Vec3};
+use std::f32::consts::PI;
+
+use bevy::math::{DVec3, EulerRot, Mat3, Mat4, Quat, Vec3};
 use bevy::prelude::Resource;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_item_shape::NameLookup;
@@ -34,8 +36,29 @@ use crate::item_quad::{ItemQuad, element_quads, plain_element};
 #[derive(Debug, Clone)]
 pub struct BakedItemModel {
     pub quads: Vec<ItemQuad>,
-    pub display: DisplayTransform,
+    pub(crate) display: [DisplayTransform; DisplayContext::ALL.len()],
     pub gui_light: GuiLight,
+}
+
+impl BakedItemModel {
+    #[must_use]
+    pub fn display_matrix(&self, context: DisplayContext) -> Mat4 {
+        let display = self
+            .display
+            .get(context.index())
+            .copied()
+            .unwrap_or(DisplayTransform::IDENTITY);
+        let radians = display.rotation_deg * (PI / 180.0);
+        Mat4::from_translation(display.translation)
+            * Mat4::from_quat(Quat::from_euler(
+                EulerRot::XYZ,
+                radians.x,
+                radians.y,
+                radians.z,
+            ))
+            * Mat4::from_scale(display.scale)
+            * Mat4::from_translation(Vec3::splat(-0.5))
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -512,9 +535,8 @@ fn bake_model(
     }
     Ok(BakedItemModel {
         quads,
-        display: model
-            .display(DisplayContext::Gui)
-            .unwrap_or(DisplayTransform::IDENTITY),
+        display: DisplayContext::ALL
+            .map(|context| model.display(context).unwrap_or(DisplayTransform::IDENTITY)),
         gui_light: model.gui_light,
     })
 }
@@ -538,7 +560,7 @@ fn missing_model(sprites: &SpriteRegistry) -> Result<BakedItemModel, ModelBakeEr
             MISSING_SPRITE_INDEX,
             sprites.atlas(MISSING_SPRITE_INDEX),
         )?,
-        display: DisplayTransform::IDENTITY,
+        display: [DisplayTransform::IDENTITY; DisplayContext::ALL.len()],
         gui_light: GuiLight::Side,
     })
 }
@@ -575,7 +597,7 @@ mod tests {
                 atlas: SpriteAtlas::Block,
                 tint: None,
             }],
-            display: DisplayTransform::IDENTITY,
+            display: [DisplayTransform::IDENTITY; DisplayContext::ALL.len()],
             gui_light: GuiLight::Side,
         };
         let cases = [
@@ -652,6 +674,7 @@ mod tests {
             range_entries_are_sorted_and_looked_up_by_last_threshold_at_or_below(&models);
             a_composite_of_one_collapses_and_a_special_keeps_only_its_display(&models);
             a_bed_foot_layer_carries_its_offset_in_the_vertices(&models);
+            display_matrix_keeps_ground_distinct_from_gui(&models);
         }
 
         #[test]
@@ -695,7 +718,10 @@ mod tests {
         assert_eq!(model.gui_light, GuiLight::Front);
         assert!(model.quads.len() > 2);
         assert!(model.quads.iter().all(|q| q.tint == Some(0)));
-        assert_eq!(model.display, DisplayTransform::IDENTITY);
+        assert_eq!(
+            model.display.get(DisplayContext::Gui.index()).copied(),
+            Some(DisplayTransform::IDENTITY)
+        );
     }
 
     fn an_unknown_id_is_the_missing_cube_without_display_transforms(models: &ItemModels) {
@@ -704,7 +730,7 @@ mod tests {
         };
         let model = models.model(*model).unwrap();
         assert_eq!(model.quads.len(), 6);
-        assert_eq!(model.display, DisplayTransform::IDENTITY);
+        assert_eq!(model.display, [DisplayTransform::IDENTITY; 9]);
         assert_eq!(model.gui_light, GuiLight::Side);
     }
 
@@ -765,5 +791,19 @@ mod tests {
             panic!("conduit is special");
         };
         assert!(models.model(*properties).unwrap().quads.is_empty());
+    }
+
+    fn display_matrix_keeps_ground_distinct_from_gui(models: &ItemModels) {
+        for item in ["minecraft:stone", "minecraft:diamond_sword"] {
+            let BakedNode::Model { model, .. } = models.get(item) else {
+                panic!("{item} is a plain model");
+            };
+            let baked = models.model(*model).unwrap();
+            assert_ne!(
+                baked.display_matrix(DisplayContext::Ground),
+                baked.display_matrix(DisplayContext::Gui),
+                "{item} has distinct ground and gui transforms"
+            );
+        }
     }
 }

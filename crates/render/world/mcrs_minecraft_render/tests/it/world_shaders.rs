@@ -245,6 +245,28 @@ fn assert_bindings(module: &naga::Module, expected: &[(u32, u32)]) {
 }
 
 #[test]
+fn the_world_items_shader_compiles_for_both_paths_and_webgl2() {
+    let expected: Vec<(u32, u32)> = (0..=7).map(|binding| (0, binding)).collect();
+    for &path in BOTH {
+        let source = wgsl_at(&["shaders", "world_items"], world_shader_defs(path));
+        let module = naga::front::wgsl::parse_str(&source)
+            .unwrap_or_else(|error| panic!("world_items {path:?}: {error}"));
+        let info = Validator::new(ValidationFlags::all(), Capabilities::default())
+            .validate(&module)
+            .unwrap_or_else(|error| panic!("world_items {path:?}: {error:?}"));
+        assert_bindings(&module, &expected);
+        if !path.is_full() {
+            assert_writes_for_webgl2("world_items", &module, &info);
+            let textures = fragment_textures(&module, &info);
+            assert!(
+                textures <= WEBGL2_FRAGMENT_TEXTURES,
+                "world_items samples {textures} textures in a fragment stage"
+            );
+        }
+    }
+}
+
+#[test]
 fn the_world_text_shaders_compile_and_gbuffer_views_drops_unread_groups() {
     for (shader, path) in ["world_text", "name_tag"]
         .into_iter()

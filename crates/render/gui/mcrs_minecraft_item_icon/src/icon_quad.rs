@@ -1,8 +1,7 @@
-use std::f32::consts::PI;
-
-use glam::{EulerRot, Mat3, Mat4, Quat, Vec3};
+use glam::{Mat3, Mat4, Vec3};
 use mcrs_minecraft_item_model::item_model_bake::BakedItemModel;
 use mcrs_minecraft_item_model::item_quad::ItemQuad;
+use mcrs_minecraft_model_file::model_file::DisplayContext;
 use mcrs_minecraft_resource_set::sprite_atlas::SpriteAtlas;
 
 use crate::gui_vertex::GuiVertex;
@@ -78,18 +77,7 @@ fn pose(quad: &ItemQuad, matrix: Mat4, normals: Mat3, lights: [Vec3; 2]) -> Icon
 }
 
 fn gui_matrix(model: &BakedItemModel) -> Mat4 {
-    let display = model.display;
-    let radians = display.rotation_deg * (PI / 180.0);
-    let posed = Mat4::from_translation(display.translation)
-        * Mat4::from_quat(Quat::from_euler(
-            EulerRot::XYZ,
-            radians.x,
-            radians.y,
-            radians.z,
-        ))
-        * Mat4::from_scale(display.scale)
-        * Mat4::from_translation(Vec3::splat(-0.5));
     Mat4::from_translation(Vec3::new(8.0, 8.0, 0.0))
         * Mat4::from_scale(Vec3::new(16.0, -16.0, 16.0))
-        * posed
+        * model.display_matrix(DisplayContext::Gui)
 }

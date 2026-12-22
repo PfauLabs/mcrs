@@ -14,7 +14,7 @@ fn eye_block(position: DVec3, eye_height: f64) -> BlockPos {
     BlockPos::new(eye.x, eye.y, eye.z)
 }
 
-fn sample(columns: &ColumnStore, at: BlockPos) -> EntityLight {
+pub(crate) fn sample(columns: &ColumnStore, at: BlockPos) -> EntityLight {
     let Ok(light) = columns.light(at) else {
         return EntityLight::OPEN_SKY;
     };
@@ -22,6 +22,10 @@ fn sample(columns: &ColumnStore, at: BlockPos) -> EntityLight {
         block: light >> 4,
         sky: light & 0x0f,
     }
+}
+
+pub(crate) fn light_levels(light: EntityLight, floor: u8) -> [f32; 2] {
+    [light.block.max(floor), light.sky.max(floor)].map(|level| f32::from(level.min(15)) * 16.0)
 }
 
 pub(crate) fn write_entity_light(

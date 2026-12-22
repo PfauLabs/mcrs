@@ -3,7 +3,7 @@ use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_player::apply_entity_data;
 use mcrs_minecraft_client_session::{InSession, JoinedGame, LocalPlayer};
-use mcrs_minecraft_engine_entity::Riding;
+use mcrs_minecraft_engine_entity::{Riding, Transform as PhysicsTransform};
 use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
 use mcrs_minecraft_engine_mob_attributes::{
@@ -20,12 +20,14 @@ use mcrs_minecraft_entity_visual::{
     SyncedData,
 };
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::{Age, BodyState};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
     ClientboundLogin, ClientboundRemoveEntities, ClientboundRespawn, ClientboundRotateHead,
-    ClientboundSetEntityData, ClientboundSetEquipment, ClientboundUpdateAttributes,
+    ClientboundSetEntityData, ClientboundSetEquipment, ClientboundTakeItemEntity,
+    ClientboundUpdateAttributes,
 };
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index;
@@ -36,6 +38,7 @@ use crate::fuse::{FUSE_INDEX, Fuse};
 use crate::item_entity_stack::{ITEM_STACK_INDEX, ItemEntityStack};
 use crate::network_entities::NetworkEntities;
 use crate::passengers::{on_set_passengers, remember_carried_player};
+use crate::pickup_flight::{PickupCollector, PickupFlight, despawn_pickup_flights};
 use crate::receive_movement;
 use crate::remembered_vehicle::RememberedVehicle;
 use crate::tracked_velocity::TrackedVelocity;
@@ -58,6 +61,7 @@ pub(crate) fn add_observers(app: &mut bevy_app::App) {
         .add_observer(on_rotate_head)
         .add_observer(on_set_entity_data)
         .add_observer(on_set_equipment)
+        .add_observer(on_take_item_entity)
         .add_observer(on_update_attributes)
         .add_observer(on_damage_event)
         .add_observer(on_hurt_animation)
@@ -176,17 +180,21 @@ fn on_remove_entities(
 fn on_login(
     _event: On<Received<ClientboundLogin>>,
     mut entities: ResMut<NetworkEntities>,
+    flights: Query<Entity, With<PickupFlight>>,
     mut commands: Commands,
 ) {
     entities.despawn_all(commands.reborrow());
+    despawn_pickup_flights(&flights, commands);
 }
 
 fn on_respawn(
     _event: On<Received<ClientboundRespawn>>,
     mut entities: ResMut<NetworkEntities>,
+    flights: Query<Entity, With<PickupFlight>>,
     mut commands: Commands,
 ) {
     entities.despawn_all(commands.reborrow());
+    despawn_pickup_flights(&flights, commands);
 }
 
 fn on_rotate_head(
@@ -269,6 +277,71 @@ fn on_set_equipment(
             equipment.set(slot, held);
         }
     }
+}
+
+fn on_take_item_entity(
+    event: On<Received<ClientboundTakeItemEntity>>,
+    entities: Res<NetworkEntities>,
+    connections: Query<&JoinedGame>,
+    local_player: Query<&PhysicsTransform, With<LocalPlayer>>,
+    items: Query<(&ClientEntity, &Motion, &Age, Option<&ItemEntityStack>)>,
+    motions: Query<&Motion>,
+    mut commands: Commands,
+) {
+    let Some(packet) = event.packet() else {
+        return;
+    };
+    let Some(item_entity) = entities.get(packet.item_id.0) else {
+        return;
+    };
+    let Ok((client, motion, age, Some(stack))) = items.get(item_entity) else {
+        return;
+    };
+    if client.kind != EntityType::Item || stack.0.kind().is_none() {
+        return;
+    }
+    let start = motion.current.position;
+    let collector_id = packet.player_id.0;
+    let own = connections
+        .get(event.entity)
+        .is_ok_and(|joined| joined.player_id == collector_id);
+    let (collector, last_target) = if own {
+        let target = local_player
+            .single()
+            .map_or(start, |transform| transform.translation);
+        (PickupCollector::LocalPlayer, target)
+    } else if let Some(collector_entity) = entities.get(collector_id) {
+        let target = motions
+            .get(collector_entity)
+            .map_or(start, |collector_motion| collector_motion.current.position);
+        (PickupCollector::Entity(collector_entity), target)
+    } else {
+        return;
+    };
+    if packet.amount.0 <= 0 {
+        return;
+    }
+    let clamped = packet.amount.0.min(i32::from(Count::MAX)) as u8;
+    let Some(count) = Count::new(clamped) else {
+        return;
+    };
+    let mut flight_stack = stack.0.clone();
+    if let Err(error) = flight_stack.set_count(count) {
+        tracing::warn!(%error, "a pickup flight stack does not update its count");
+        return;
+    }
+    commands.spawn((
+        PickupFlight {
+            item_network_id: client.network_id,
+            start,
+            collector,
+            last_target,
+            start_age: age.get(),
+            ticks: 0,
+        },
+        ItemEntityStack(flight_stack),
+        InSession(event.entity),
+    ));
 }
 
 fn on_update_attributes(
