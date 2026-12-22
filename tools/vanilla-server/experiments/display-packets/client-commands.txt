@@ -1,0 +1,35 @@
+forceload add -16 -16 16 16
+gamerule advance_time false
+gamerule spawn_mobs false
+gamerule log_admin_commands false
+time set noon
+setworldspawn 0 -60 0
+tp Obs 0.5 -60 4.5
+fill 7 -60 3 13 -55 3 minecraft:gray_concrete
+setblock 10 -60 1 minecraft:smooth_stone_slab
+summon minecraft:glow_item_frame 10 -58 2 {Facing:2b,Fixed:1b,Item:{id:"minecraft:filled_map",components:{"minecraft:map_id":77}}}
+gamemode creative @a
+WAIT 15
+op @a
+WAIT 15
+op @a
+WAIT 15
+op @a
+WAIT 15
+op @a
+WAIT 15
+op @a
+WAIT 15
+op @a
+WAIT 15
+op @a
+WAIT 15
+op @a
+WAIT 15
+op @a
+WAIT 15
+op @a
+WAIT 15
+op @a
+WAIT 15
+op @a

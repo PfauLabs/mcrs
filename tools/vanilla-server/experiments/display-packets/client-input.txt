@@ -1,0 +1,50 @@
+auto 200
+0 none 0 0
+chat 2 /tp @s 0.5 -60 0.5 0 0
+chat 10 negative-times
+chat 200 clear-false
+chat 390 clear-true
+chat 510 subtitle-alone
+chat 550 title-after-subtitle
+chat 590 times-in-show
+chat 640 times-in-show-2
+chat 780 titles-end
+chat 820 team-create
+chat 850 team-never
+chat 880 team-unknown-ids
+chat 910 team-negative-ids
+chat 940 team-create-again
+chat 970 team-unknown-action
+chat 990 team-negative-action
+chat 1010 team-unknown-team
+chat 1040 team-move
+chat 1070 team-remove
+chat 1130 team-create
+chat 1135 team-never
+chat 1140 /tp @s 0.5 -60 4.3 0 0
+chat 1180 /data get entity @s Pos
+chat 1185 team-unknown-ids
+chat 1190 /tp @s 0.5 -60 4.3 0 0
+chat 1230 /data get entity @s Pos
+chat 1235 /tp @s 0.5 -60 0.5 0 0
+chat 1240 bar-add
+chat 1270 bar-add-again
+chat 1300 bar-flags
+chat 1350 bar-flags-high-bits
+chat 1400 bar-unknown-remove
+chat 1430 bar-progress-2
+chat 1460 bar-progress-minus-1
+chat 1490 bar-progress-nan
+chat 1520 bar-remove
+chat 1530 /tp @s 10.5 -59.5 1.63 0 0
+chat 1560 map-full
+chat 1600 map-partial
+chat 1640 map-absent-list
+chat 1680 map-rotation-bits
+chat 1720 map-empty-list
+chat 1760 map-height-0
+chat 1800 map-long-data
+chat 1840 map-column-wrap
+chat 1880 map-transparent
+chat 1920 map-scale-ignored
+1970 leave

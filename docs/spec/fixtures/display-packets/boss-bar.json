@@ -1,0 +1,23 @@
+[
+{"name": "add", "packet": "boss_event", "cause": "bossbar set mcrs:bar players Bot", "body": "9c1895d443794f8eace0cfac4e22aeb40008000342617200000000060000"},
+{"name": "progress-quarter", "packet": "boss_event", "cause": "bossbar set mcrs:bar value 1", "body": "9c1895d443794f8eace0cfac4e22aeb4023e800000"},
+{"name": "progress-full", "packet": "boss_event", "cause": "bossbar set mcrs:bar value 4", "body": "9c1895d443794f8eace0cfac4e22aeb4023f800000"},
+{"name": "name", "packet": "boss_event", "cause": "bossbar set mcrs:bar name \"Name\"", "body": "9c1895d443794f8eace0cfac4e22aeb4030800044e616d65"},
+{"name": "color-pink", "packet": "boss_event", "cause": "bossbar set mcrs:bar color pink", "body": "9c1895d443794f8eace0cfac4e22aeb4040000"},
+{"name": "color-blue", "packet": "boss_event", "cause": "bossbar set mcrs:bar color blue", "body": "9c1895d443794f8eace0cfac4e22aeb4040100"},
+{"name": "color-red", "packet": "boss_event", "cause": "bossbar set mcrs:bar color red", "body": "9c1895d443794f8eace0cfac4e22aeb4040200"},
+{"name": "color-green", "packet": "boss_event", "cause": "bossbar set mcrs:bar color green", "body": "9c1895d443794f8eace0cfac4e22aeb4040300"},
+{"name": "color-yellow", "packet": "boss_event", "cause": "bossbar set mcrs:bar color yellow", "body": "9c1895d443794f8eace0cfac4e22aeb4040400"},
+{"name": "color-purple", "packet": "boss_event", "cause": "bossbar set mcrs:bar color purple", "body": "9c1895d443794f8eace0cfac4e22aeb4040500"},
+{"name": "color-white", "packet": "boss_event", "cause": "bossbar set mcrs:bar color white", "body": "9c1895d443794f8eace0cfac4e22aeb4040600"},
+{"name": "style-notched-6", "packet": "boss_event", "cause": "bossbar set mcrs:bar style notched_6", "body": "9c1895d443794f8eace0cfac4e22aeb4040601"},
+{"name": "style-notched-10", "packet": "boss_event", "cause": "bossbar set mcrs:bar style notched_10", "body": "9c1895d443794f8eace0cfac4e22aeb4040602"},
+{"name": "style-notched-12", "packet": "boss_event", "cause": "bossbar set mcrs:bar style notched_12", "body": "9c1895d443794f8eace0cfac4e22aeb4040603"},
+{"name": "style-notched-20", "packet": "boss_event", "cause": "bossbar set mcrs:bar style notched_20", "body": "9c1895d443794f8eace0cfac4e22aeb4040604"},
+{"name": "remove-invisible", "packet": "boss_event", "cause": "bossbar set mcrs:bar visible false", "body": "9c1895d443794f8eace0cfac4e22aeb401"},
+{"name": "add-visible", "packet": "boss_event", "cause": "bossbar set mcrs:bar visible true", "body": "9c1895d443794f8eace0cfac4e22aeb4000800044e616d653f800000060400"},
+{"name": "remove", "packet": "boss_event", "cause": "bossbar set mcrs:bar players", "body": "9c1895d443794f8eace0cfac4e22aeb401"},
+{"name": "wither-add", "packet": "boss_event", "cause": "summon minecraft:wither 0.5 -58 20.5 {NoAI:1b,Tags:[\"w\"]}", "body": "480bead2c1e04b46a54df03a5c2e181b000a080009696e73657274696f6e002465363539663233652d353732652d343366612d386538352d3032363033663461343038380a000b686f7665725f6576656e740a00046e616d650800097472616e736c6174650017656e746974792e6d696e6563726166742e77697468657200080006616374696f6e000b73686f775f656e74697479080002696400106d696e6563726166743a7769746865720b00047575696400000004e659f23e572e43fa8e8502603f4a4088000800097472616e736c6174650017656e746974792e6d696e6563726166742e776974686572003f800000050001"},
+{"name": "wither-remove", "packet": "boss_event", "cause": "kill @e[tag=w]", "body": "480bead2c1e04b46a54df03a5c2e181b01"},
+{"name": "ender-dragon-add", "packet": "boss_event", "cause": "execute in minecraft:the_end run tp Bot 100 60 0", "body": "161280a0ffa740d6be6ab46561da69b8000a0800097472616e736c617465001d656e746974792e6d696e6563726166742e656e6465725f647261676f6e003f800000000006"}
+]

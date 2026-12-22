@@ -1,0 +1,11 @@
+[
+{"name": "times-default", "packet": "set_titles_animation", "cause": "title Bot times 10 70 20", "body": "0000000a0000004600000014"},
+{"name": "times-with-units", "packet": "set_titles_animation", "cause": "title Bot times 1s 2.5s 0", "body": "000000140000003200000000"},
+{"name": "times-large", "packet": "set_titles_animation", "cause": "title Bot times 1000 100000 2147483647", "body": "000003e8000186a07fffffff"},
+{"name": "subtitle", "packet": "set_subtitle_text", "cause": "title Bot subtitle \"Sub\"", "body": "080003537562"},
+{"name": "title-plain", "packet": "set_title_text", "cause": "title Bot title \"Title\"", "body": "0800055469746c65"},
+{"name": "title-styled", "packet": "set_title_text", "cause": "title Bot title {text:\"Bold\",bold:true}", "body": "0a080004746578740004426f6c64010004626f6c640100"},
+{"name": "title-empty", "packet": "set_title_text", "cause": "title Bot title \"\"", "body": "080000"},
+{"name": "clear-keeps-times", "packet": "clear_titles", "cause": "title Bot clear", "body": "00"},
+{"name": "clear-resets-times", "packet": "clear_titles", "cause": "title Bot reset", "body": "01"}
+]

@@ -1,0 +1,14 @@
+[
+{"name": "sound-inline-of-registered-name", "packet": "sound", "cause": "playsound minecraft:entity.pig.ambient master Bot 0.5 -60 0.5", "body": "001c6d696e6563726166743a656e746974792e7069672e616d6269656e74000000000004fffffe20000000043f8000003f8000007ccb3e80d6d6cbf7"},
+{"name": "sound-inline-without-range", "packet": "sound", "cause": "playsound mcrs:direct ambient Bot -1.3 -59.9 2.6 0.5 1.5", "body": "000b6d6372733a6469726563740008fffffff6fffffe21000000143f0000003fc00000fe3f2e3c1282b8c8"},
+{"name": "sound-registered", "packet": "sound", "cause": "item replace entity Bot armor.head with minecraft:diamond_helmet", "body": "310700000004fffffe20000000043f8000003f800000773f97806eefe9df"},
+{"name": "sound-inline-with-range", "packet": "sound", "cause": "item replace entity Bot armor.head with minecraft:stone[minecraft:equippable={slot:\"head\",equip_sound:{sound_id:\"mcrs:equip\",range:24.5}}]", "body": "000a6d6372733a65717569700141c400000700000004fffffe20000000043f8000003f800000ad647a8cedbdcaf4"},
+{"name": "sound-inline-without-range-of-item", "packet": "sound", "cause": "item replace entity Bot armor.head with minecraft:dirt[minecraft:equippable={slot:\"head\",equip_sound:{sound_id:\"mcrs:equip\"}}]", "body": "000a6d6372733a6571756970000700000004fffffe20000000043f8000003f8000006bdf8d093a226d39"},
+{"name": "sound-entity-registered-map", "packet": "sound_entity", "cause": "use_item with minecraft:map in the hand", "body": "fd0807063f8000003f80000004896f55e67aad4e"},
+{"name": "sound-entity-inline-with-range", "packet": "sound_entity", "cause": "use_item of a goat horn, seen by a second player. item replace entity Bot hotbar.3 with minecraft:goat_horn[minecraft:instrument={sound_event:{sound_id:\"mcrs:horn\",range:32.0},use_duration:1.0,range:64.0,description:\"h\"}]", "body": "00096d6372733a686f726e01420000000206408000003f800000822d21967ec64c81"},
+{"name": "sound-entity-registered-horn", "packet": "sound_entity", "cause": "use_item of a goat horn, seen by a second player. item replace entity Bot hotbar.4 with minecraft:goat_horn[minecraft:instrument={sound_event:\"minecraft:item.goat_horn.sound.0\",use_duration:1.0,range:64.0,description:\"h\"}]", "body": "ce040206408000003f8000006a53580940f8fa89"},
+{"name": "stop-all", "packet": "stop_sound", "cause": "stopsound Bot", "body": "00"},
+{"name": "stop-source", "packet": "stop_sound", "cause": "stopsound Bot music", "body": "0101"},
+{"name": "stop-sound", "packet": "stop_sound", "cause": "stopsound Bot * minecraft:entity.pig.ambient", "body": "021c6d696e6563726166743a656e746974792e7069672e616d6269656e74"},
+{"name": "stop-source-and-sound", "packet": "stop_sound", "cause": "stopsound Bot voice mcrs:direct", "body": "03090b6d6372733a646972656374"}
+]

@@ -1,0 +1,10 @@
+[
+{"name": "region-1-by-128", "packet": "map_item_data", "cause": "The player holds the map. The server draws the terrain column by column", "body": "000000000180000080010505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505050505"},
+{"name": "region-2-by-3", "packet": "map_item_data", "cause": "fill, setblock with gold, blue, red and lime blocks north of the player, while the map is in the hand", "body": "000000000203403c06794d05716571"},
+{"name": "decorations-empty", "packet": "map_item_data", "cause": "tp Bot 1000.5 -60 0.5 0 0, while the map is in the hand", "body": "000000010000"},
+{"name": "decoration-player", "packet": "map_item_data", "cause": "tp Bot 0.5 -60 0.5 0 0, while the map is in the hand", "body": "0000000101000101000000"},
+{"name": "decoration-player-off-map", "packet": "map_item_data", "cause": "tp Bot 100.5 -60 0.5 0 0, while the map is in the hand", "body": "0000000101067f01000000"},
+{"name": "decoration-mansion", "packet": "map_item_data", "cause": "item replace entity Bot hotbar.0 with minecraft:filled_map[minecraft:map_id=0,minecraft:map_decorations={m:{type:\"minecraft:mansion\",x:-20.0d,z:40.0d,rotation:90.0f}}]", "body": "0000000102000101000008d950040000"},
+{"name": "decoration-named-banner", "packet": "map_item_data", "cause": "use_item_on with the map on a white banner with the name \"Base\" at 2 -60 2", "body": "0000000103000101000008d95004000a050508010800044261736500"},
+{"name": "decoration-unnamed-banner", "packet": "map_item_data", "cause": "use_item_on with the map on a red banner without a name at 3 -60 -3", "body": "0000000104000101000008d95004000a05050801080004426173651807fc080000"}
+]
