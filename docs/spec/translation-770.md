@@ -1207,6 +1207,10 @@ the dried ghast. Kind: wire. Confidence: medium.
   `minecraft:equippable` stay. The client of 770 ignores them. They add to no counter.
 - **NBT predicate:** the rule applies also to the exact components and to the partial predicates of
   an item predicate. The item keys `items` of the predicate map by TR770-SUB-002.
+- **Source-only attribute in a partial predicate:** the down hop removes the whole partial predicate
+  `minecraft:attribute_modifiers` when it names a source-only attribute, in the network form and in
+  NBT. It adds 1 to `degraded`. The server decides the result of the predicate, so the client only
+  shows a wider condition.
 - **Experiment, client join, 770 form:** the 1.21.5 client stays after a hover whose modifier has
   the key `display`, and after a hover whose equippable has the two new keys.
 - **Experiment, client injection, source form:** the 1.21.5 client closes the session at a hover
