@@ -10,8 +10,6 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_key::EntityId;
 
-use crate::command_completed::LineId;
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct SourceState {
     pub level: CommandLevel,
@@ -89,7 +87,6 @@ pub struct CommandHandoff {
     pub sources: Vec<SourceState>,
     pub cost: usize,
     pub player_run: Option<PlayerRun>,
-    pub line_id: Option<LineId>,
 }
 
 impl CommandHandoff {
@@ -109,7 +106,6 @@ impl CommandHandoff {
             stage,
             cost: 0,
             player_run: None,
-            line_id: None,
         }
     }
 }

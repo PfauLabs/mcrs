@@ -88,7 +88,7 @@ pub struct DimOutput {
     pub(crate) ban_edits: Vec<EditBans>,
     pub(crate) ops_edits: Vec<EditOps>,
     pub(crate) server_edits: Vec<ServerEdit>,
-    pub(crate) shutdown: Option<ShutdownRequest>,
+    pub(crate) shutdown_requests: Vec<ShutdownRequest>,
     pub(crate) store_inputs: Vec<ColumnStoreInput>,
     pub(crate) generation_asks: Vec<GenerationWant>,
     pub(crate) load_centres: Option<Vec<ColumnPos>>,
@@ -105,7 +105,7 @@ impl DimOutput {
         self.ban_edits.extend(other.ban_edits);
         self.ops_edits.extend(other.ops_edits);
         self.server_edits.extend(other.server_edits);
-        self.shutdown = self.shutdown.or(other.shutdown);
+        self.shutdown_requests.extend(other.shutdown_requests);
         self.player_save_failed |= other.player_save_failed;
     }
 }
@@ -289,10 +289,9 @@ fn take_output(world: &mut World) -> DimOutput {
         output.ban_edits = std::mem::take(&mut mail.ban_edits);
         output.ops_edits = std::mem::take(&mut mail.ops_edits);
         output.server_edits = std::mem::take(&mut mail.server_edits);
-        output.client.line_ends = std::mem::take(&mut mail.line_ends);
-        output.shutdown = mail.shutdown.take();
         output.client.handoffs = std::mem::take(&mut mail.handoffs);
     }
+    drain_into(world, &mut output.shutdown_requests);
     drain_into(world, &mut output.client.views);
     drain_into(world, &mut output.client.column_versions);
     drain_into(world, &mut output.client.column_changes);

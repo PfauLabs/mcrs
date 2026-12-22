@@ -49,7 +49,7 @@ impl Plugin for ServerStateCommandsPlugin {
         app.add_command_effect(|worlds: &mut Worlds<'_>, edit| worlds.edit_clock(edit))
             .add_command_effect(|worlds: &mut Worlds<'_>, edit| worlds.edit_server(edit))
             .add_command_effect(|worlds: &mut Worlds<'_>, request: ShutdownRequest| {
-                worlds.request_shutdown(request);
+                worlds.world_mut().write_message(request);
             });
         report_registration("time", app.add_command(time::build, time::run));
         report_registration("gamerule", app.add_command(gamerule::build, gamerule::run));

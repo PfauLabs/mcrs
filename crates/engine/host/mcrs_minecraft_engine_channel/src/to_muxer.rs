@@ -5,7 +5,6 @@ use mcrs_engine_tile_delta::TileDeltas;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_replication::ReplicationData;
 
-use crate::command_completed::LineEnded;
 use crate::command_handoff::CommandHandoff;
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnChange, ColumnVersion, OutboundPlayerPacket, PlayerView, ViewerPosition,
@@ -37,7 +36,6 @@ pub struct ClientOutput {
     pub tiles: TileDeltas<ReplicationData>,
     pub orders: Vec<OrderedPlayer>,
     pub handoffs: Vec<CommandHandoff>,
-    pub line_ends: Vec<LineEnded>,
     pub views: Vec<PlayerView>,
     pub column_versions: Vec<ColumnVersion>,
     pub column_changes: Vec<ColumnChange>,
@@ -52,7 +50,6 @@ impl ClientOutput {
         self.tiles.tiles.extend(other.tiles.tiles);
         self.orders.extend(other.orders);
         self.handoffs.extend(other.handoffs);
-        self.line_ends.extend(other.line_ends);
         self.views.extend(other.views);
         self.column_versions.extend(other.column_versions);
         self.column_changes.extend(other.column_changes);

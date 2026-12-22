@@ -10,7 +10,10 @@ fn a_console_line_returns_its_feedback_and_its_parse_error_in_english() {
         .console(&["kill @e[type=!player]".to_owned()])
         .unwrap();
     let handed_off = server
-        .console(&["execute in minecraft:the_nether run kill @e[type=!player]".to_owned()])
+        .console_until(
+            &["execute in minecraft:the_nether run kill @e[type=!player]".to_owned()],
+            "execute in minecraft:the_nether run say console-end",
+        )
         .unwrap();
     let parse_error = server.console(&["kill @e[limit=0]".to_owned()]).unwrap();
     server.stop();

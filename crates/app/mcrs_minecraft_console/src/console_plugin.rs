@@ -5,7 +5,7 @@ use bevy_ecs::prelude::*;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_bridge::DimInputs;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_channel::{CommandCompleted, CommandHandoff, SourceState, ToDim};
+use mcrs_minecraft_engine_channel::{CommandHandoff, SourceState, ToDim};
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_session::PlayerSession;
 
@@ -13,7 +13,7 @@ use mcrs_minecraft_game_registries::chat_type::decorate;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_text::{RawText, Text};
 
-use crate::answer_log::{AnswerSink, ConsoleAnswer, ConsoleAnswers};
+use crate::answer_log::{AnswerSink, ConsoleAnswers};
 use crate::console_lines::{ConsoleLines, spawn_console_thread};
 
 const MAX_LINES_PER_TICK: usize = 2_000;
@@ -109,7 +109,6 @@ pub fn log_console_answers(world: &mut World) {
 
 fn log_answers(
     mut packets: MessageReader<OutboundPlayerPacket>,
-    mut completions: MessageReader<CommandCompleted>,
     registries: Option<Res<CurrentRegistries>>,
     mut console: ResMut<Console>,
 ) {
@@ -120,50 +119,38 @@ fn log_answers(
             PacketTarget::SinglePlayer(PlayerSession::SERVER) => None,
             _ => continue,
         };
-        let (content, chat_type, sender, target) = match &packet.data {
-            PacketPayload::SystemChat(chat) if !chat.overlay => {
-                console.log.push(ConsoleAnswer::Line(chat.content.clone()));
-                continue;
-            }
-            PacketPayload::PlayerChat(chat) => {
-                let content = match &chat.unsigned_content {
+        let (content, decoration) = match &packet.data {
+            PacketPayload::SystemChat(chat) if !chat.overlay => (chat.content.to_text().ok(), None),
+            PacketPayload::PlayerChat(chat) => (
+                match &chat.unsigned_content {
                     Some(content) => content.to_text().ok(),
                     None => Some(Text::text(chat.content.clone())),
-                };
-                (
-                    content,
-                    chat.chat_type.0,
-                    &chat.sender_name,
-                    &chat.target_name,
-                )
-            }
+                },
+                Some((chat.chat_type.0, &chat.sender_name, &chat.target_name)),
+            ),
             PacketPayload::DisguisedChat(chat) => (
                 chat.message.to_text().ok(),
-                chat.chat_type.0,
-                &chat.sender_name,
-                &chat.target_name,
+                Some((chat.chat_type.0, &chat.sender_name, &chat.target_name)),
             ),
             _ => continue,
         };
-        let line = content.and_then(|content| {
-            chat_line(
-                registries,
-                chat_type,
-                mark,
-                sender,
-                target.as_ref(),
-                content,
-            )
-        });
+        let line = match decoration {
+            Some((chat_type, sender, target)) => content.and_then(|content| {
+                chat_line(
+                    registries,
+                    chat_type,
+                    mark,
+                    sender,
+                    target.as_ref(),
+                    content,
+                )
+            }),
+            None => content,
+        };
         if let Some(line) = line {
-            console.log.push(ConsoleAnswer::Line(line));
+            console.log.push(line);
         } else {
             tracing::error!("a chat message for the console does not decode");
-        }
-    }
-    for completed in completions.read() {
-        if completed.output == PlayerSession::SERVER {
-            console.log.push(ConsoleAnswer::Completed(*completed));
         }
     }
     console.log.flush();
@@ -176,13 +163,12 @@ fn chat_line(
     sender: &RawText<'_>,
     target: Option<&RawText<'_>>,
     content: Text,
-) -> Option<RawText<'static>> {
+) -> Option<Text> {
     let sender = sender.to_text().ok()?;
     let target = target.map(RawText::to_text).transpose().ok()?;
     let decorated = decorate(registries, chat_type, &sender, target.as_ref(), content);
-    let line = match mark {
+    Some(match mark {
         Some(mark) => Text::text(mark) + decorated,
         None => decorated,
-    };
-    RawText::from_text(&line).ok()
+    })
 }

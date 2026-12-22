@@ -1,16 +1,15 @@
 use bevy_app::{App, AppExit, PluginGroup, Update};
 use bevy_ecs::lifecycle::RemovedComponents;
 use bevy_ecs::message::{MessageReader, MessageWriter};
+use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{Local, Query, Res};
+use bevy_ecs::system::{Local, Query, Res, ResMut};
 use mcrs_minecraft_client_jar::{ClientJar, Progress, english};
-use mcrs_minecraft_console::{
-    ConsoleAnswer, ConsoleAnswers, ConsoleLines, ConsolePlugin, log_console_answers,
-};
+use mcrs_minecraft_console::{ConsoleAnswers, ConsoleLines, ConsolePlugin, log_console_answers};
 use mcrs_minecraft_engine_access::BanList;
-use mcrs_minecraft_engine_bridge::Departing;
+use mcrs_minecraft_engine_bridge::{Departing, HostAnchorRef};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_channel::CommandCompleted;
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop_with};
 use mcrs_minecraft_engine_session::{PlayerSession, Session};
 use mcrs_minecraft_engine_shared::{GameProfile, OpList, OpListEntry};
@@ -18,12 +17,17 @@ use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_probe_trace::{Host, PlayerBan, Scenario, Target, Trace};
 use mcrs_minecraft_profile::offline_player_uuid;
+use mcrs_minecraft_protocol::table::Row;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundChatCommand, ServerboundChatCommandSigned,
+};
 use mcrs_minecraft_server::MinecraftServerPlugins;
+use mcrs_minecraft_text::Text;
 use mcrs_minecraft_text_flatten::plain_text;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -38,18 +42,18 @@ static ENGLISH: LazyLock<Language> =
 
 const QUIET: Duration = Duration::from_millis(250);
 
-const QUIET_TICKS: usize = 2;
+const QUIET_TICKS: usize = 4;
 
 struct ServerTick {
     at: Instant,
-    completions: Vec<String>,
+    commands: Vec<String>,
     busy: bool,
 }
 
 pub(crate) struct EmbeddedServer {
     address: SocketAddr,
     lines: flume::Sender<String>,
-    answers: flume::Receiver<ConsoleAnswer>,
+    answers: flume::Receiver<Text>,
     ticks: flume::Receiver<ServerTick>,
     stop: Arc<AtomicBool>,
     finished: mpsc::Receiver<()>,
@@ -59,30 +63,32 @@ pub(crate) struct EmbeddedServer {
 #[derive(Resource)]
 struct TickReport(flume::Sender<ServerTick>);
 
-#[derive(Default)]
-struct SeenPlayers {
-    names: HashMap<PlayerSession, String>,
-    disconnected: HashSet<PlayerSession>,
+#[derive(Resource, Default)]
+struct ReceivedCommands(Vec<String>);
+
+fn note_command<P: Row>(
+    event: On<Received<P>>,
+    anchors: Query<&HostAnchorRef>,
+    profiles: Query<&GameProfile>,
+    mut received: ResMut<ReceivedCommands>,
+) {
+    let sender = anchors
+        .get(event.entity)
+        .and_then(|anchor| profiles.get(anchor.0));
+    if let Ok(profile) = sender {
+        received.0.push(profile.username.clone());
+    }
 }
 
 fn report_tick(
     report: Res<TickReport>,
-    mut completed: MessageReader<CommandCompleted>,
+    mut received: ResMut<ReceivedCommands>,
     mut outbound: MessageReader<OutboundPlayerPacket>,
     mut removed: RemovedComponents<Session>,
-    sessions: Query<(&Session, &GameProfile)>,
+    sessions: Query<&Session>,
     departing: Query<&Departing>,
-    mut seen: Local<SeenPlayers>,
+    mut disconnected: Local<HashSet<PlayerSession>>,
 ) {
-    let SeenPlayers {
-        names,
-        disconnected,
-    } = &mut *seen;
-    for (session, profile) in &sessions {
-        names
-            .entry(session.0)
-            .or_insert_with(|| profile.username.clone());
-    }
     let mut busy = removed.read().count() > 0;
     for packet in outbound.read() {
         busy = true;
@@ -92,16 +98,12 @@ fn report_tick(
             disconnected.insert(*session);
         }
     }
-    disconnected.retain(|session| sessions.iter().any(|(present, _)| present.0 == *session));
-    let completions = completed
-        .read()
-        .filter_map(|completed| names.get(&completed.output).cloned())
-        .collect();
+    disconnected.retain(|session| sessions.iter().any(|present| present.0 == *session));
     report
         .0
         .send(ServerTick {
             at: Instant::now(),
-            completions,
+            commands: std::mem::take(&mut received.0),
             busy: busy || !disconnected.is_empty() || !departing.is_empty(),
         })
         .ok();
@@ -150,6 +152,9 @@ impl EmbeddedServer {
             },
         ));
         app.insert_resource(TickReport(tick_sender));
+        app.init_resource::<ReceivedCommands>();
+        app.add_observer(note_command::<ServerboundChatCommand<'static>>)
+            .add_observer(note_command::<ServerboundChatCommandSigned<'static>>);
         app.add_systems(Update, report_tick);
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
@@ -194,20 +199,30 @@ impl EmbeddedServer {
     }
 
     pub(crate) fn console(&self, lines: &[String]) -> anyhow::Result<Vec<String>> {
+        self.console_until(lines, "say console-end")
+    }
+
+    pub(crate) fn console_until(
+        &self,
+        lines: &[String],
+        end_line: &str,
+    ) -> anyhow::Result<Vec<String>> {
         self.answers.drain();
         for line in lines {
             self.lines.send(line.clone())?;
         }
-        let mut pending = lines.len();
+        self.lines.send(end_line.to_owned())?;
+        let deadline = Instant::now() + ANSWER_TIMEOUT;
         let mut output = Vec::new();
-        while pending > 0 {
-            match self.answers.recv_timeout(ANSWER_TIMEOUT)? {
-                ConsoleAnswer::Line(line) => output.push(plain_text(&*ENGLISH, &line.to_text()?)),
-                ConsoleAnswer::Completed(_) => pending -= 1,
+        loop {
+            let answer = plain_text(&*ENGLISH, &self.answers.recv_deadline(deadline)?);
+            if answer == "[Not Secure] [Server] console-end" {
+                break;
             }
+            output.push(answer);
         }
         anyhow::ensure!(
-            self.quiet_ticks(Instant::now(), Instant::now() + ANSWER_TIMEOUT),
+            self.quiet_ticks(Instant::now(), deadline),
             "the server did not go quiet after the console lines"
         );
         Ok(output)
@@ -218,12 +233,7 @@ impl EmbeddedServer {
             let Ok(tick) = self.ticks.recv_deadline(deadline) else {
                 return false;
             };
-            if tick.at >= since
-                && tick
-                    .completions
-                    .iter()
-                    .any(|completion| completion == player)
-            {
+            if tick.at >= since && tick.commands.iter().any(|sender| sender == player) {
                 break;
             }
         }

@@ -6,10 +6,9 @@ use mcrs_minecraft_engine_session::{SessionAnchors, SessionPlacement};
 use crate::column_views::DimColumns;
 use crate::departure_routing;
 use crate::muxer_link::{self, Answers};
-use crate::open_lines;
 use crate::packet_delivery;
 use mcrs_minecraft_engine_bridge::{Departing, DimInputs};
-use mcrs_minecraft_engine_channel::{ClientOutput, DimDelivered, LineEnded, ToDim};
+use mcrs_minecraft_engine_channel::{ClientOutput, DimDelivered, ToDim};
 use mcrs_minecraft_engine_player_flow::OrderedPlayer;
 
 pub fn receive_dim_outputs(world: &mut World) {
@@ -39,7 +38,6 @@ pub fn receive_dim_outputs(world: &mut World) {
                 tiles,
                 orders: ordered,
                 handoffs: handed_off,
-                line_ends: ended,
                 views,
                 column_versions,
                 column_changes,
@@ -62,9 +60,6 @@ pub fn receive_dim_outputs(world: &mut World) {
         );
         orders.extend(ordered);
         handoffs.extend(handed_off);
-        for ended in ended {
-            open_lines::settle(world, ended);
-        }
         if !packets.is_empty() {
             packet_delivery::deliver_all(world, packets);
         }
@@ -83,19 +78,11 @@ pub fn receive_dim_outputs(world: &mut World) {
     }
     for handoff in handoffs {
         let to = handoff.to;
-        let unsent = handoff.line_id.map(|line| LineEnded {
-            line,
-            output: handoff.output,
-            handoffs: 0,
-        });
         let sent = world
             .get_resource_mut::<DimInputs>()
             .is_some_and(|mut inputs| inputs.send_control(to, ToDim::Command(Box::new(handoff))));
         if !sent {
             tracing::error!(dim = ?to, "a command run goes on in a dimension that takes no input");
-            if let Some(unsent) = unsent {
-                open_lines::settle(world, unsent);
-            }
         }
     }
     muxer_link::send(world);

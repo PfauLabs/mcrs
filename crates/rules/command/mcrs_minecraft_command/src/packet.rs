@@ -19,6 +19,27 @@ pub trait WireArgument {
     }
 }
 
+pub fn signed_argument_names<A: WireArgument, R, H>(
+    graph: &Graph<A, R, H>,
+    nodes: impl Iterator<Item = NodeId>,
+) -> impl Iterator<Item = &str> {
+    nodes.filter_map(|node| match graph.node(node)?.kind() {
+        NodeKind::Argument { name, argument } if argument.is_signed() => Some(&**name),
+        _ => None,
+    })
+}
+
+pub fn signatures_match<'g, I: Iterator<Item = &'g str>>(
+    entries: &[String],
+    arguments: impl Fn() -> I,
+) -> bool {
+    entries.is_empty()
+        || (entries
+            .iter()
+            .all(|entry| arguments().any(|argument| argument == entry))
+            && arguments().all(|argument| entries.iter().any(|entry| entry == argument)))
+}
+
 const MAX_SUGGESTIONS: usize = 1000;
 
 fn number(index: usize) -> VarInt {

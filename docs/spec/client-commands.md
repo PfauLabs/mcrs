@@ -165,9 +165,13 @@ change.
 
 ### CCMD-PARSE-002: Message arguments
 
-- **Behavior:** the client parse "contains a message argument" when the chain of contexts has a
-  parsed value of the argument type `minecraft:message`. CCMD-HINT-001 and `client-chat.md`,
-  CHAT-SEND-002 and CHAT-OPT-002, use this flag.
+- **Behavior:** the client parse "contains a message argument" when a context of the chain before
+  the first redirect to the root node has a parsed value of the argument type
+  `minecraft:message`. CCMD-HINT-001 and `client-chat.md`, CHAT-SEND-004 and CHAT-OPT-002, use
+  this flag.
+- **Edge cases:** `/execute as @s run say hi` contains no message argument, because `run`
+  redirects to the root node. The experiment of CHAT-CHK-001 shows this for the packet choice
+  of CHAT-SEND-004.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 

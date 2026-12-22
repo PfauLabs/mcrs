@@ -15,7 +15,6 @@ pub(crate) struct CommandQueue {
     pub(crate) lines: Vec<QueuedLine>,
     pub(crate) suggestions: Vec<QueuedSuggestion>,
     pub(crate) spare: Vec<String>,
-    pub(crate) spare_arguments: Vec<Vec<String>>,
 }
 
 impl CommandQueue {
@@ -32,11 +31,6 @@ impl CommandQueue {
             line: owned,
             packet,
         });
-    }
-
-    pub(crate) fn recycle_arguments(&mut self, mut arguments: Vec<String>) {
-        self.spare.append(&mut arguments);
-        self.spare_arguments.push(arguments);
     }
 }
 
@@ -175,13 +169,11 @@ pub(crate) fn queue_signed_command_line(
     if check_signed(&packet).is_err() {
         return;
     }
-    let mut signed_arguments = queue.spare_arguments.pop().unwrap_or_default();
-    for entry in &packet.argument_signatures {
-        let mut name = queue.spare.pop().unwrap_or_default();
-        name.clear();
-        name.push_str(entry.argument_name.0);
-        signed_arguments.push(name);
-    }
+    let signed_arguments = packet
+        .argument_signatures
+        .iter()
+        .map(|entry| entry.argument_name.0.to_owned())
+        .collect();
     queue.push_line(
         player,
         packet.command.0,

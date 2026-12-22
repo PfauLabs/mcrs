@@ -17,7 +17,7 @@ use mcrs_minecraft_command_context::{
 };
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_channel::{
-    CommandHandoff, DimMail, ForeignPlayers, LineEnded, LineId, PlayerRun, SourceState,
+    CommandHandoff, DimMail, ForeignPlayers, PlayerRun, SourceState,
 };
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_dimension::DimensionLabel;
@@ -40,7 +40,6 @@ pub(crate) struct PassBuffers {
     players: Option<QueryState<PlayerRow, With<Player>>>,
     dimension_entries: Vec<DimensionEntry>,
     player_entries: Vec<PlayerEntry>,
-    next_line: u64,
 }
 
 type PlayerRow = (
@@ -94,7 +93,6 @@ pub(crate) fn run_commands<S: CommandSet>(world: &mut World) {
             stages: &mut buffers.stages,
             lists: &mut buffers.lists,
             deferred: &mut buffers.deferred,
-            next_line: &mut buffers.next_line,
         };
         for handoff in handoffs {
             run.handoff::<S>(handoff);
@@ -116,9 +114,6 @@ pub(crate) fn run_commands<S: CommandSet>(world: &mut World) {
         }
         if let Some(mut received) = world.get_resource_mut::<CommandQueue>() {
             received.spare.append(&mut buffers.queue.spare);
-            received
-                .spare_arguments
-                .append(&mut buffers.queue.spare_arguments);
         }
     });
 }
@@ -130,26 +125,15 @@ struct Run<'a> {
     stages: &'a mut Vec<Stage<Handler>>,
     lists: &'a mut SourceLists<SourceState>,
     deferred: &'a mut Vec<Deferred>,
-    next_line: &'a mut u64,
 }
 
 #[derive(Clone, Copy)]
 struct LineRun {
-    id: LineId,
     output: PlayerSession,
     player_run: Option<PlayerRun>,
 }
 
 impl Run<'_> {
-    fn open_line(&mut self) -> LineId {
-        let serial = *self.next_line;
-        *self.next_line = serial.wrapping_add(1);
-        LineId {
-            dim: self.here,
-            serial,
-        }
-    }
-
     fn parse<S: CommandSet>(
         &mut self,
         player: PlayerSession,
@@ -198,10 +182,8 @@ impl Run<'_> {
         let Some(entity) = entity else {
             return line;
         };
-        let id = self.open_line();
         let (line, parsed) = self.parse::<S>(player, line, ParseSource::Player(packet));
         let Some(ParsedLine { source, player_run }) = parsed else {
-            self.end_line(id, player, 0);
             return line;
         };
         let mut event = CommandEvent {
@@ -213,7 +195,6 @@ impl Run<'_> {
         self.world.trigger_ref(&mut event);
         settle(self.world);
         if event.cancelled {
-            self.end_line(id, player, 0);
             return event.line;
         }
         let CommandEvent { source, line, .. } = event;
@@ -223,7 +204,6 @@ impl Run<'_> {
             cost: 0,
         };
         let run = LineRun {
-            id,
             output: player,
             player_run,
         };
@@ -239,13 +219,10 @@ impl Run<'_> {
             sources,
             cost,
             player_run,
-            line_id,
             ..
         } = handoff;
-        let id = line_id.unwrap_or_else(|| self.open_line());
         let (line, parsed) = self.parse::<S>(output, line, ParseSource::Given(origin));
         let Some(ParsedLine { source: origin, .. }) = parsed else {
-            self.end_line(id, output, 0);
             return;
         };
         let start = Resume {
@@ -253,11 +230,7 @@ impl Run<'_> {
             sources,
             cost,
         };
-        let run = LineRun {
-            id,
-            output,
-            player_run,
-        };
+        let run = LineRun { output, player_run };
         self.chain(run, line, origin, start);
     }
 
@@ -269,7 +242,6 @@ impl Run<'_> {
         start: Resume<SourceState>,
     ) -> String {
         let Some(mut running) = self.world.get_resource_mut::<RunningCommand>() else {
-            self.end_line(run.id, run.output, 0);
             return line;
         };
         if running.line != line {
@@ -299,20 +271,8 @@ impl Run<'_> {
             .get_resource_mut::<RunningCommand>()
             .map(|mut running| std::mem::take(&mut running.line))
             .unwrap_or_default();
-        let handoffs = self.deferred.len();
         self.hand_off(run, &line, &origin, first, spent);
-        self.end_line(run.id, run.output, handoffs);
         line
-    }
-
-    fn end_line(&mut self, line: LineId, output: PlayerSession, handoffs: usize) {
-        self.world
-            .get_resource_or_init::<DimMail>()
-            .end_line(LineEnded {
-                line,
-                output,
-                handoffs,
-            });
     }
 
     fn hand_off(
@@ -348,7 +308,6 @@ impl Run<'_> {
                     sources,
                     cost,
                     player_run: run.player_run,
-                    line_id: Some(run.id),
                 });
         }
     }

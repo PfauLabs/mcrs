@@ -77,6 +77,7 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
 
 pub fn apply_dim_edits(world: &mut World, output: DimOutput) {
     world.write_message_batch(output.prepared);
+    world.write_message_batch(output.shutdown_requests);
     for edit in output.clock_edits {
         world.trigger(edit);
     }
@@ -91,9 +92,6 @@ pub fn apply_dim_edits(world: &mut World, output: DimOutput) {
     }
     for edit in output.server_edits {
         world.trigger(edit);
-    }
-    if let Some(request) = output.shutdown {
-        world.write_message(request);
     }
 }
 

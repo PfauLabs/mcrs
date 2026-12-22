@@ -3,9 +3,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::world::{DeferredWorld, World};
 use mcrs_minecraft_environment::WorldClocks;
 
-use crate::command_completed::LineEnded;
 use crate::command_handoff::CommandHandoff;
-use crate::shutdown_request::ShutdownRequest;
 use mcrs_minecraft_engine_access::{BanList, EditBans, EditWhitelist, Whitelist};
 use mcrs_minecraft_engine_bus::EditClock;
 use mcrs_minecraft_engine_player_flow::OrderedPlayer;
@@ -20,8 +18,6 @@ pub struct DimMail {
     pub ops_edits: Vec<EditOps>,
     pub server_edits: Vec<ServerEdit>,
     pub handoffs: Vec<CommandHandoff>,
-    pub line_ends: Vec<LineEnded>,
-    pub shutdown: Option<ShutdownRequest>,
 }
 
 impl DimMail {
@@ -31,10 +27,6 @@ impl DimMail {
 
     pub fn hand_off(&mut self, handoff: CommandHandoff) {
         self.handoffs.push(handoff);
-    }
-
-    pub fn end_line(&mut self, ended: LineEnded) {
-        self.line_ends.push(ended);
     }
 }
 
@@ -82,11 +74,4 @@ pub fn edit_server(world: &mut World, edit: ServerEdit) {
         .get_resource_or_init::<DimMail>()
         .server_edits
         .push(edit);
-}
-
-pub fn request_shutdown(world: &mut World, request: ShutdownRequest) {
-    world
-        .get_resource_or_init::<DimMail>()
-        .shutdown
-        .get_or_insert(request);
 }
