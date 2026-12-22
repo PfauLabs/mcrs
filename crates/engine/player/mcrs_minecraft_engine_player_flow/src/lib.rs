@@ -6,6 +6,7 @@ mod enter_level_packets;
 mod minecraft_entity;
 mod op_level;
 mod persistence;
+mod player_bundle;
 mod player_dimension_change;
 mod player_flow_plugin;
 mod player_order;

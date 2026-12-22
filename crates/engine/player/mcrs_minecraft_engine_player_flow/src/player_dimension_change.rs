@@ -6,10 +6,8 @@ use bevy_ecs::world::{EntityRef, World};
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
-use mcrs_minecraft_engine_entity::{
-    ChangeDimensionRequest, DimensionChangeCause, Player, Transform,
-};
-use mcrs_minecraft_engine_session::{Owner, PlayerSession, SentChunkView};
+use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
+use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_replication::PlayerData;
 use mcrs_minecraft_resource::ResourceKeyBuf;
@@ -19,11 +17,12 @@ use crate::dimension_change::DimensionChangeError;
 use crate::enter_level_packets::EnterLevel;
 use crate::minecraft_entity::EntityBundle;
 use crate::persistence::{HandedPlayerWrite, PlayerSaveQueue};
+use crate::player_bundle::PlayerBundle;
 use crate::player_order::{DepartureRequest, DepartureRequests};
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::ListedGameMode;
 use mcrs_minecraft_engine_shared::{
-    CaptureCause, DefaultOpLevel, GameProfile, OpList, Replicated, TileEvents,
+    CaptureCause, DefaultGameMode, DefaultOpLevel, GameProfile, OpList, Replicated, TileEvents,
 };
 
 pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
@@ -153,7 +152,7 @@ pub(crate) fn receive_transfers(world: &mut World) {
                     ..
                 } = departure;
                 let transform = carried.transform();
-                match place(world, session, transform, carried, SentChunkView::default()) {
+                match place(world, session, transform, carried) {
                     Ok(_) => take_over_write(world, write),
                     Err(error) => tracing::error!("a player did not return: {error}"),
                 }
@@ -178,13 +177,7 @@ fn arrive(world: &mut World, departure: Departure) -> Result<Entity, DimensionCh
         write,
         ..
     } = departure;
-    let arrived = place(
-        world,
-        session,
-        arrival.transform,
-        carried,
-        SentChunkView::default(),
-    )?;
+    let arrived = place(world, session, arrival.transform, carried)?;
     take_over_write(world, write);
     world.write_message(EnterLevel {
         player: arrived,
@@ -198,30 +191,32 @@ pub(crate) fn place(
     session: PlayerSession,
     transform: Transform,
     carried: CarriedPlayer,
-    view: SentChunkView,
 ) -> Result<Entity, DimensionChangeError> {
     let dimension = own_dimension(world)?;
+    let uuid = carried.uuid();
+    let op_level = world
+        .get_resource::<OpList>()
+        .zip(world.get_resource::<DefaultOpLevel>())
+        .map(|(ops, &default)| ops.level_of(&uuid.0, default))
+        .unwrap_or_default();
+    let game_mode = world
+        .get_resource::<DefaultGameMode>()
+        .copied()
+        .unwrap_or_default();
     let player = world
-        .spawn((
+        .spawn(PlayerBundle::new(
             EntityBundle {
                 minecraft_entity: MinecraftEntity,
                 dimension: InDimension(dimension),
                 transform,
-                uuid: carried.uuid(),
+                uuid,
             },
-            Owner(session),
-            Player,
-            view,
+            session,
+            game_mode.0,
+            op_level,
         ))
         .id();
-    let op_level = world
-        .get_resource::<OpList>()
-        .zip(world.get_resource::<DefaultOpLevel>())
-        .map(|(ops, &default)| ops.level_of(&carried.uuid().0, default));
     carried.insert_into(world, player);
-    if let Some(op_level) = op_level {
-        world.entity_mut(player).insert(op_level);
-    }
     Ok(player)
 }
 
