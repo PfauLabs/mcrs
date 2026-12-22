@@ -179,6 +179,7 @@ Confidence: medium.
 
 | Hop | Rule of the hop | Never-matching claim when the claim has |
 |-----|-----------------|-----------------------------------------|
+| 770 to 771 | TR770-SB-004 | an item or a type that the up hop cannot map |
 | 772 to 773 | TR772-SB-004 | an item or a type that the up hop cannot map |
 | 773 to 774 | TR773-SB-003 | an item or a type that the up hop cannot map |
 | 774 to 775 | TR774-SB-004 | an item or a type that the up hop cannot map |
@@ -200,6 +201,9 @@ Confidence: medium.
   `minecraft:attack_animation`. The persistent form of the value is equal, so the hash stays.
 - **Safe types with forms that differ:** these types keep the hash. The hash can differ, with the
   result of TRC-CLM-005:
+  - 770 to 771: a modifier with a display that is not the default, an equippable value with a
+    shearing field that is not the default, and each text with a click event that opens a dialog or
+    sends an id. No 770 value has such a field.
   - 772 to 773: `minecraft:profile` with a skin patch, and each text with object content.
   - 773 to 774: the animation of `minecraft:consumable`. The down hop writes the name `spear` of
     773 for each 774 value with the name `spear`, so the equal form has the same meaning on the
