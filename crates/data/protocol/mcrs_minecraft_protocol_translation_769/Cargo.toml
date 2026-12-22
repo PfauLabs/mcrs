@@ -13,6 +13,7 @@ workspace = true
 [dependencies]
 mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_shape_codec.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
@@ -20,6 +21,7 @@ mcrs_minecraft_protocol_layout.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_protocol_translation_core.workspace = true
 mcrs_minecraft_protocol_translation_rules.workspace = true
+mcrs_minecraft_text.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
