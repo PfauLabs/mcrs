@@ -149,3 +149,11 @@ fn a_sound_with_a_source_only_key_is_translated() {
         );
     }
 }
+
+#[test]
+fn the_status_of_a_test_is_not_sent() {
+    let mut run = Run::new();
+    let body = [text("s"), vec![0]].concat();
+    assert_eq!(run.play(newer::TEST_INSTANCE_BLOCK_STATUS, &body), []);
+    assert_eq!(run.session.counters.dropped, 1);
+}

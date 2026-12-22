@@ -184,3 +184,31 @@ fn a_block_update_of_a_source_only_block_gets_its_substitute() {
         );
     }
 }
+
+#[test]
+fn the_biomes_of_a_chunk_get_the_long_counts() {
+    let packet = |protocol| {
+        let biomes = [
+            [vec![0], var(1), counted(protocol, 0)].concat(),
+            [
+                vec![1],
+                var(2),
+                var(1),
+                var(2),
+                counted(protocol, 1),
+                words(&[5]),
+            ]
+            .concat(),
+            [vec![0], var(3), counted(protocol, 0)].concat(),
+        ]
+        .concat();
+        let size = var(i32::try_from(biomes.len()).unwrap());
+        [var(1), vec![0; 8], size, biomes].concat()
+    };
+    let mut run = Run::new();
+    run.session.dimensions.level_height = Some(48);
+    assert_eq!(
+        run.play(newer::CHUNKS_BIOMES, &packet(NEWER)),
+        [(older::CHUNKS_BIOMES, packet(OLDER))]
+    );
+}
