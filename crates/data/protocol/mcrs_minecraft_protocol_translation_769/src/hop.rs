@@ -5,14 +5,14 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v769::configuration_serverb
 use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, advancements_packet, bare_creative_slot_packet, no_known_packs,
-    update_tags,
+    HookRow, Hooks, Hop, LevelEvents, advancements_packet, bare_creative_slot_packet,
+    block_entity_data, level_event, no_known_packs, section_blocks_update, update_tags,
 };
 
 use crate::body::HOVERS;
-use crate::configuration;
 use crate::stack::{RULES, advancements_tail};
 use crate::state::State;
+use crate::{chunk, configuration, spawner};
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_4,
@@ -44,6 +44,16 @@ const DOWN: &[HookRow<State>] = &[
     ),
     HookRow::play(newer::UPDATE_TAGS, |c, f| {
         update_tags(c, f, &configuration::ADDED_TAGS)
+    }),
+    HookRow::play(newer::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk),
+    HookRow::play(newer::CHUNKS_BIOMES, chunk::chunks_biomes),
+    HookRow::play(newer::BLOCK_ENTITY_DATA, |c, f| {
+        let target = c.target()?;
+        block_entity_data(c.hop, c.session, target, spawner::saved, f.body, &mut c.out)
+    }),
+    HookRow::play(newer::SECTION_BLOCKS_UPDATE, section_blocks_update),
+    HookRow::play(newer::LEVEL_EVENT, |c, f| {
+        level_event(c, f, LevelEvents::UNCHANGED)
     }),
     HookRow::play(newer::UPDATE_ADVANCEMENTS, |c, f| {
         advancements_packet(c, f, &RULES, advancements_tail)

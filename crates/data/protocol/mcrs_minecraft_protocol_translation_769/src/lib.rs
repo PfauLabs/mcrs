@@ -4,11 +4,13 @@ extern crate alloc;
 extern crate std;
 
 mod body;
+mod chunk;
 mod configuration;
 mod creaking_heart;
 mod data;
 mod hidden_default;
 mod hop;
+mod spawner;
 mod stack;
 mod state;
 mod tooltip;
