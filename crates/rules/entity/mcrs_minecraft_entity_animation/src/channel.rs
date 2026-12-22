@@ -125,16 +125,13 @@ impl Channel {
         let mut keyframes = Vec::with_capacity(object.len());
         for (key, value) in object.iter() {
             let context = format!("{context}/{key}");
-            let time = match key.trim().parse::<f32>() {
-                Ok(time) if time.is_finite() && time >= 0.0 => time,
-                _ => {
-                    compiler.report(
-                        DiagnosticKind::ContentError,
-                        &context,
-                        "a keyframe time is not a number of seconds",
-                    );
-                    continue;
-                }
+            let Some(time) = key_time(key) else {
+                compiler.report(
+                    DiagnosticKind::ContentError,
+                    &context,
+                    "a keyframe time is not a number of seconds",
+                );
+                continue;
             };
             if let Some(keyframe) = keyframe(time, value, compiler, &context) {
                 keyframes.push(keyframe);
@@ -148,6 +145,13 @@ impl Channel {
     pub fn end(&self) -> f32 {
         self.keyframes.last().map_or(0.0, |key| key.time)
     }
+}
+
+pub(crate) fn key_time(key: &str) -> Option<f32> {
+    key.trim()
+        .parse::<f32>()
+        .ok()
+        .filter(|time| time.is_finite() && *time >= 0.0)
 }
 
 fn catmull_rom([p0, p1, p2, p3]: [Vec3; 4], alpha: f32) -> Vec3 {
