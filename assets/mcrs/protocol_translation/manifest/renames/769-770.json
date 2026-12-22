@@ -1,0 +1,5 @@
+{
+  "minecraft:entity_type": {
+    "minecraft:splash_potion": "minecraft:potion"
+  }
+}

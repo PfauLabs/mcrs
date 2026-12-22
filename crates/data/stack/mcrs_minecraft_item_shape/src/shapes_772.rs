@@ -1347,7 +1347,7 @@ pub(crate) static NODES: [Shape; 281] = [
     Shape::Optional(NodeId(279)),
 ];
 
-const fn walk(node: u16) -> Root {
+pub(crate) const fn walk(node: u16) -> Root {
     Root {
         node: NodeId(node),
         wire: WireRead::Walk,
