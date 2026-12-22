@@ -14,6 +14,7 @@ mod wire_lookup;
 
 pub use byte_angle::ByteAngle;
 pub use command_suggestion::CommandSuggestion;
+pub use entity_data_table::ENTITY_DATA_769;
 pub use entity_data_table::ENTITY_DATA_772;
 pub use entity_data_table::ENTITY_DATA_773;
 pub use entity_data_table::ENTITY_DATA_774;

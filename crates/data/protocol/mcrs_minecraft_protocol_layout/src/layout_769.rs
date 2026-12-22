@@ -1,7 +1,7 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DATA_COMPONENT_TYPE_769;
 use mcrs_minecraft_item_key::item_keys::ITEM_769;
 use mcrs_minecraft_item_shape::SHAPES_769;
-use mcrs_minecraft_protocol_field::ENTITY_DATA_772;
+use mcrs_minecraft_protocol_field::ENTITY_DATA_769;
 
 use mcrs_minecraft_item_table::COMPONENT_DEFAULTS_769;
 
@@ -28,7 +28,7 @@ pub(crate) static LAYOUTS_769: Layouts = Layouts {
     particles: Some(&mcrs_minecraft_particle::PARTICLES_769),
     base: Some(&LAYOUTS_770),
     stacks: SHAPES_769,
-    entity_data: ENTITY_DATA_772,
+    entity_data: ENTITY_DATA_769,
     items: Some(&ITEM_769),
     data_component_types: Some(&DATA_COMPONENT_TYPE_769),
     data_component_predicate_types: None,

@@ -343,6 +343,40 @@ const KINDS_773: [K; 37] = [
     K::ResolvableProfile,
 ];
 
+const KINDS_769: [K; 31] = [
+    K::Byte,
+    K::VarInt,
+    K::VarLong,
+    K::Float,
+    K::String,
+    K::Text,
+    K::OptionalText,
+    K::Slot,
+    K::Boolean,
+    K::Rotations,
+    K::BlockPos,
+    K::OptionalBlockPos,
+    K::Direction,
+    K::OptionalLivingEntityReference,
+    K::BlockState,
+    K::OptionalBlockState,
+    K::Compound,
+    K::Particle,
+    K::Particles,
+    K::VillagerData,
+    K::OptionalUnsignedInt,
+    K::Pose,
+    K::CatVariant,
+    K::WolfVariant,
+    K::FrogVariant,
+    K::OptionalGlobalPos,
+    K::InlinePaintingVariant,
+    K::SnifferState,
+    K::ArmadilloState,
+    K::Vec3,
+    K::Quaternion,
+];
+
 const KINDS_772: [K; 35] = [
     K::Byte,
     K::VarInt,
@@ -381,6 +415,7 @@ const KINDS_772: [K; 35] = [
     K::Quaternion,
 ];
 
+pub const ENTITY_DATA_769: EntityDataTable = EntityDataTable::new(&KINDS_769);
 pub const ENTITY_DATA_772: EntityDataTable = EntityDataTable::new(&KINDS_772);
 pub const ENTITY_DATA_773: EntityDataTable = EntityDataTable::new(&KINDS_773);
 pub const ENTITY_DATA_774: EntityDataTable = EntityDataTable::new(&KINDS_774);
