@@ -171,7 +171,7 @@ pub fn advancements(
             let description = e.span(|e| e.read::<WireNbt>().map(drop))?;
             let description = (rules.text)(e, &description)?;
             stacks.count(title.saturating_add(description));
-            rules.template_down(stacks, e)?;
+            rules.displayed_down(stacks, e)?;
             e.read::<VarInt>()?;
             if e.read::<i32>()?.value() & ADVANCEMENT_BACKGROUND != 0 {
                 e.read::<&[u8]>()?;

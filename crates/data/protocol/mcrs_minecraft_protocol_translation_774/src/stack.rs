@@ -53,6 +53,7 @@ pub(crate) static RULES: StackRules = StackRules {
     droppable: &[],
     removal_cut: RemovalCut::ByHistory,
     tags: TagForm::Name,
+    displayed: StackForm::Template,
     advancement: AdvancementPosition::InDisplay,
     text: |e, field| body::HOVERS.text(e, field),
 };

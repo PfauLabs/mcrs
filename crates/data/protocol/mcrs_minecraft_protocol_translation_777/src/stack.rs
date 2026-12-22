@@ -24,6 +24,7 @@ use mcrs_minecraft_protocol_translation_rules::AdvancementPosition;
 use mcrs_minecraft_protocol_translation_rules::Count;
 use mcrs_minecraft_protocol_translation_rules::MissingComponent;
 use mcrs_minecraft_protocol_translation_rules::RemovalCut;
+use mcrs_minecraft_protocol_translation_rules::StackForm;
 use mcrs_minecraft_protocol_translation_rules::StackRules;
 use mcrs_minecraft_protocol_translation_rules::StackSplice;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
@@ -48,6 +49,7 @@ pub(crate) static RULES: StackRules = StackRules {
     droppable: &[],
     removal_cut: RemovalCut::Counted,
     tags: TagForm::KeptHolderSet,
+    displayed: StackForm::Template,
     advancement: AdvancementPosition::KeptAfterRequirements,
     text: |e, field| HOVERS.text(e, field),
 };

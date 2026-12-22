@@ -797,10 +797,15 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         walk.value(root, &mut checked, level, &mut CheckOnly)?;
         match walk.node(root) {
             Some(Shape::Stack) => self.nested(StackForm::Template, input, level),
-            Some(Shape::List { single, .. }) => {
+            Some(Shape::WireStack(_)) => self.nested(StackForm::Stack, input, level),
+            Some(Shape::List { item, single, .. }) => {
+                let form = match walk.node(*item) {
+                    Some(Shape::WireStack(_)) => StackForm::Stack,
+                    _ => StackForm::Template,
+                };
                 let count = holder_count(input)?;
                 let stack = single.nested_level(count, level);
-                (0..count).try_for_each(|_| self.nested(StackForm::Template, input, stack))
+                (0..count).try_for_each(|_| self.nested(form, input, stack))
             }
             Some(Shape::Slots { .. }) => {
                 let count = holder_count(input)?;
@@ -989,6 +994,7 @@ pub struct StackRules {
     pub droppable: &'static [u32],
     pub removal_cut: RemovalCut,
     pub tags: TagForm,
+    pub displayed: StackForm,
     pub advancement: AdvancementPosition,
     pub text: TextWalk,
 }
@@ -1011,6 +1017,17 @@ impl StackRules {
     ) -> Result<(), TranslateError> {
         (self.prelude)(Direction::Down, StackForm::Template, editor)?;
         self.walk(StackForm::Template, stacks, editor)
+    }
+
+    pub(crate) fn displayed_down(
+        &self,
+        stacks: &mut Stacks<'_>,
+        editor: &mut Editor<'_, '_>,
+    ) -> Result<(), TranslateError> {
+        match self.displayed {
+            StackForm::Stack => self.down(stacks, editor),
+            StackForm::Template => self.template_down(stacks, editor),
+        }
     }
 
     pub(crate) fn up(

@@ -12,8 +12,16 @@ use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 const BLOCK: &str = "minecraft:block";
 const ATTRIBUTE_MODIFIERS: &str = "minecraft:attribute_modifiers";
 const DEBUG_STICK_STATE: &str = "minecraft:debug_stick_state";
-const LORE: &str = "minecraft:lore";
-const TEXTS: [&str; 2] = ["minecraft:custom_name", "minecraft:item_name"];
+const LISTS_OF_TEXTS: [&str; 3] = ["minecraft:lore", "messages", "filtered_messages"];
+const TEXTS: [&str; 7] = [
+    "minecraft:custom_name",
+    "minecraft:item_name",
+    "CustomName",
+    "description",
+    "title",
+    "author",
+    "style",
+];
 const WRITTEN_BOOK: &str = "minecraft:written_book_content";
 const KEPT: [&str; 5] = [
     "minecraft:custom_data",
@@ -24,6 +32,7 @@ const KEPT: [&str; 5] = [
 ];
 const STRINGS_OF_TEXTS: [&str; 3] = ["text", "translate", "fallback"];
 const PAGES: &str = "pages";
+const PAGE_TEXTS: [&str; 2] = ["raw", "filtered"];
 const JUKEBOX_SONG: &str = "minecraft:jukebox_song";
 const SOUND_EVENT: &str = "sound_event";
 const SOUND_REGISTRY: &str = "minecraft:sound_event";
@@ -86,13 +95,13 @@ fn component(hovers: &Hovers, name: &str, child: &mut NbtTag) -> u64 {
     if TEXTS.iter().any(|text| same_key(text, name)) {
         return hovers.tree(child);
     }
-    if same_key(LORE, name) {
+    if LISTS_OF_TEXTS.iter().any(|list| same_key(list, name)) {
         return texts(hovers, child);
     }
     if same_key(WRITTEN_BOOK, name)
         && let NbtTag::Compound(book) = child
     {
-        return child_mut(book, PAGES).map_or(0, |pages| texts(hovers, pages));
+        return child_mut(book, PAGES).map_or(0, |pages| book_pages(hovers, pages));
     }
     if name == PREDICATES
         && let NbtTag::Compound(predicates) = child
@@ -124,6 +133,24 @@ fn texts(hovers: &Hovers, list: &mut NbtTag) -> u64 {
     texts
         .iter_mut()
         .fold(0u64, |lost, text| lost.saturating_add(hovers.tree(text)))
+}
+
+fn book_pages(hovers: &Hovers, pages: &mut NbtTag) -> u64 {
+    let mut lost = texts(hovers, pages);
+    let NbtTag::List(pages) = pages else {
+        return lost;
+    };
+    for page in pages {
+        let NbtTag::Compound(page) = page else {
+            continue;
+        };
+        for field in PAGE_TEXTS {
+            if let Some(text) = child_mut(page, field) {
+                lost = lost.saturating_add(hovers.tree(text));
+            }
+        }
+    }
+    lost
 }
 
 fn attribute_modifiers(hovers: &Hovers, modifiers: &mut NbtTag) -> u64 {

@@ -40,6 +40,7 @@ use mcrs_minecraft_protocol_translation_rules::AdvancementPosition;
 use mcrs_minecraft_protocol_translation_rules::Count;
 use mcrs_minecraft_protocol_translation_rules::MissingComponent;
 use mcrs_minecraft_protocol_translation_rules::RemovalCut;
+use mcrs_minecraft_protocol_translation_rules::StackForm;
 use mcrs_minecraft_protocol_translation_rules::StackRules;
 use mcrs_minecraft_protocol_translation_rules::StackSplice;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
@@ -189,6 +190,7 @@ pub(crate) static RULES: StackRules = StackRules {
     droppable: &[MAP_COLOR_776],
     removal_cut: RemovalCut::ByHistory,
     tags: TagForm::HolderSet,
+    displayed: StackForm::Template,
     advancement: AdvancementPosition::AfterRequirements,
     text: |e, field| body::HOVERS.text(e, field),
 };

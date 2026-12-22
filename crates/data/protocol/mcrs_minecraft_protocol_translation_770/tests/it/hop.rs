@@ -302,6 +302,45 @@ fn a_click_that_the_older_client_lacks_is_removed() {
 }
 
 #[test]
+fn a_click_on_a_page_of_a_book_in_a_hover_is_removed() {
+    let compound = |fields: Vec<(&str, NbtTag)>| {
+        let mut compound = NbtCompound::new();
+        for (name, value) in fields {
+            compound.put(name, value);
+        }
+        NbtTag::Compound(compound)
+    };
+    let book = |[bare, raw, filtered]: [NbtTag; 3]| {
+        let pages = vec![bare, compound(vec![("raw", raw), ("filtered", filtered)])];
+        let content = compound(vec![("pages", NbtTag::List(pages))]);
+        let components = compound(vec![("minecraft:written_book_content", content)]);
+        let hover = compound(vec![
+            ("action", NbtTag::String("show_item".into())),
+            ("id", NbtTag::String("minecraft:written_book".into())),
+            ("components", components),
+        ]);
+        let text = compound(vec![
+            ("text", NbtTag::String("book".into())),
+            ("hover_event", hover),
+        ]);
+        [encoded(text), vec![0]].concat()
+    };
+    let silent = compound(vec![(
+        "text",
+        NbtTag::String("minecraft:dried_ghast".into()),
+    )]);
+    let mut run = Run::new();
+    let sent = run.send(
+        false,
+        source::SYSTEM_CHAT,
+        &book(["show_dialog", "custom", "show_dialog"].map(chat)),
+    );
+
+    assert_eq!(sent, book([silent.clone(), silent.clone(), silent]));
+    assert_eq!(run.session.counters.degraded, 3);
+}
+
+#[test]
 fn a_claim_names_the_ids_of_the_newer_release() {
     let claim = |protocol| {
         [
@@ -325,4 +364,122 @@ fn a_claim_names_the_ids_of_the_newer_release() {
         Run::new().send(true, older::CONTAINER_CLICK, &claim(OLDER)),
         claim(NEWER)
     );
+}
+
+fn dried_ghast(protocol: i32, count: i32) -> Vec<u8> {
+    let stack = |key, components| [var(count), item(protocol, key), components].concat();
+    if protocol == NEWER {
+        stack("dried_ghast", [var(0), var(0)].concat())
+    } else {
+        let rarity = [var(1), var(0), component(OLDER, "rarity"), var(0)].concat();
+        stack("sniffer_egg", rarity)
+    }
+}
+
+#[test]
+fn a_stack_in_a_component_takes_its_substitute() {
+    let holders = |protocol| {
+        let stack = dried_ghast(protocol, 3);
+        [
+            ("use_remainder", stack.clone()),
+            (
+                "bundle_contents",
+                [var(2), stack.clone(), stack.clone()].concat(),
+            ),
+            ("charged_projectiles", [var(1), stack.clone()].concat()),
+            ("container", [var(3), var(0), stack, var(0)].concat()),
+        ]
+    };
+    let body = |protocol, key: &str, value: &[u8]| {
+        let head = [var(1), item(protocol, "stick"), var(1), var(0)].concat();
+        [head, component(protocol, key), value.to_vec()].concat()
+    };
+    for ((key, newer), (_, older)) in holders(NEWER).into_iter().zip(holders(OLDER)) {
+        assert_eq!(
+            Run::new().send(false, source::SET_CURSOR_ITEM, &body(NEWER, key, &newer)),
+            body(OLDER, key, &older),
+            "{key}"
+        );
+    }
+}
+
+#[test]
+fn a_displayed_stack_has_its_count_before_its_item() {
+    let advancement = |protocol| {
+        [
+            vec![0],
+            var(1),
+            encoded("mcrs:a"),
+            vec![0, 1],
+            encoded(chat("open_url")),
+            encoded(chat("open_url")),
+            dried_ghast(protocol, 2),
+            var(0),
+            encoded(0i32),
+            encoded(0.0f32),
+            encoded(0.0f32),
+            var(0),
+            vec![0],
+            var(0),
+            var(0),
+            vec![0],
+        ]
+        .concat()
+    };
+    let recipe = |protocol| {
+        [
+            var(0),
+            var(1),
+            var(2),
+            item(protocol, "stick"),
+            var(id(protocol, "slot_display", "item_stack")),
+            dried_ghast(protocol, 2),
+        ]
+        .concat()
+    };
+    for (packet, newer, older) in [
+        (
+            source::UPDATE_ADVANCEMENTS,
+            advancement(NEWER),
+            advancement(OLDER),
+        ),
+        (source::UPDATE_RECIPES, recipe(NEWER), recipe(OLDER)),
+    ] {
+        assert_eq!(Run::new().send(false, packet, &newer), older, "{packet}");
+    }
+}
+
+#[test]
+fn a_component_in_entity_data_ends_where_its_value_ends() {
+    for (key, value) in [
+        (
+            "provides_banner_patterns",
+            encoded("minecraft:pattern_item/flower"),
+        ),
+        (
+            "chicken/variant",
+            [vec![0], encoded("minecraft:cold")].concat(),
+        ),
+        ("chicken/variant", vec![1, 1]),
+    ] {
+        let body = |protocol| {
+            [
+                vec![5, 8, 7],
+                var(1),
+                item(protocol, "stick"),
+                var(1),
+                var(0),
+                component(protocol, key),
+                value.clone(),
+                vec![0xff],
+            ]
+            .concat()
+        };
+
+        assert_eq!(
+            Run::new().send(false, source::SET_ENTITY_DATA, &body(NEWER)),
+            body(OLDER),
+            "{key}"
+        );
+    }
 }

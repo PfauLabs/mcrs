@@ -273,7 +273,16 @@ fn entity_value<'a>(
         }
         EntityDataValue::OptionalText => return hovers.optional_text(e),
         EntityDataValue::Compound => e.read::<WireNbt>().map(drop),
-        EntityDataValue::InlinePaintingVariant => Err(TranslateError::Unsupported),
+        EntityDataValue::InlinePaintingVariant => {
+            if e.read::<VarInt>()?.value().0 == 0 {
+                e.read::<VarInt>()?;
+                e.read::<VarInt>()?;
+                e.read::<&[u8]>()?;
+                let title = hovers.optional_text(e)?;
+                return Ok(title.saturating_add(hovers.optional_text(e)?));
+            }
+            Ok(())
+        }
         EntityDataValue::Particles => {
             let count = e.read::<VarInt>()?.value().0;
             (0..count).try_for_each(|_| ids(e, IdValue::Particle))

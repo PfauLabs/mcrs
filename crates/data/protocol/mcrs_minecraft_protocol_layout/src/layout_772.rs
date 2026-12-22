@@ -199,7 +199,6 @@ const PLAY_CLIENTBOUND: &[PacketLayout] = &[
             Layout::Repeat(3, &I16),
         ]),
     ),
-    PacketLayout::new("block_update", Layout::Record(&[POSITION, Layout::VarInt])),
     PacketLayout::new(
         "commands",
         Layout::Record(&[Layout::List(&COMMAND_NODE), Layout::VarInt]),

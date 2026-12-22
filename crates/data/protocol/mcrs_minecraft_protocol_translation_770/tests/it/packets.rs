@@ -159,6 +159,71 @@ fn the_dialog_registry_is_not_sent_and_a_song_holds_its_new_sound_directly() {
 }
 
 #[test]
+fn a_text_of_a_block_entity_or_a_registry_loses_a_click_that_the_older_client_lacks() {
+    let text = |click: Option<&str>| match click {
+        Some(action) => compound([
+            ("click_event", compound([("action", string(action))])),
+            ("text", string("minecraft:dried_ghast")),
+        ]),
+        None => compound([("text", string("minecraft:dried_ghast"))]),
+    };
+    let block_entity = |kind: &str, nbt: NbtTag| {
+        [
+            vec![0; 8],
+            var(id(NEWER, "block_entity_type", kind)),
+            encoded(&nbt),
+        ]
+        .concat()
+    };
+    let lines = |click| NbtTag::List(vec![text(click), text(None)]);
+    let sign = |click| {
+        let front = compound([
+            ("messages", lines(click)),
+            ("filtered_messages", lines(click)),
+        ]);
+        block_entity("sign", compound([("front_text", front)]))
+    };
+    let banner = |click| block_entity("banner", compound([("CustomName", text(click))]));
+    let entry = |registry: &str, element: NbtTag| {
+        [
+            encoded(format!("minecraft:{registry}").as_str()),
+            var(1),
+            encoded("mcrs:a"),
+            vec![1],
+            encoded(&element),
+        ]
+        .concat()
+    };
+    let song = |click| entry("jukebox_song", compound([("description", text(click))]));
+    let painting = |click| {
+        let texts = compound([("title", text(click)), ("author", text(click))]);
+        entry("painting_variant", texts)
+    };
+    let block_entities = |click| [sign(click), banner(click)];
+    let registries = |click| [song(click), painting(click)];
+    let mut link = Link::new();
+    for (body, expected) in block_entities(Some("custom"))
+        .into_iter()
+        .zip(block_entities(None))
+    {
+        assert_eq!(
+            link.play(source::BLOCK_ENTITY_DATA, &body),
+            [(target::BLOCK_ENTITY_DATA, expected)]
+        );
+    }
+    for (body, expected) in registries(Some("show_dialog"))
+        .into_iter()
+        .zip(registries(None))
+    {
+        assert_eq!(
+            link.configure(configuration_source::REGISTRY_DATA, &body),
+            [(configuration_target::REGISTRY_DATA, expected)]
+        );
+    }
+    assert_eq!(link.counters().degraded, 6);
+}
+
+#[test]
 fn the_desert_tag_is_added_and_a_dialog_tag_is_not_sent() {
     let tag = |name: &str, ids: &[i32]| {
         let mut out = encoded(name);
@@ -252,6 +317,27 @@ fn a_dried_ghast_in_a_chunk_is_a_sniffer_egg_that_keeps_its_stage() {
     assert_eq!(sent, [(target::LEVEL_CHUNK_WITH_LIGHT, chunk(egg))]);
 }
 
+#[test]
+fn the_state_of_one_block_keeps_its_block_and_its_properties() {
+    let update = |state: i32| [vec![7; 8], var(state)].concat();
+    let dried = [("facing", "west"), ("hydration", "3")];
+    let rows: [(i32, i32); 3] = [
+        (state(NEWER, "stone", &[]), state(OLDER, "stone", &[])),
+        (
+            state(NEWER, "dried_ghast", &dried),
+            state(OLDER, "sniffer_egg", &[("hatch", "2")]),
+        ),
+        (
+            state(NEWER, "bubble_coral", &[("waterlogged", "false")]),
+            state(OLDER, "bubble_coral", &[("waterlogged", "false")]),
+        ),
+    ];
+    for (newer, older) in rows {
+        let sent = Link::new().play(source::BLOCK_UPDATE, &update(newer));
+        assert_eq!(sent, [(target::BLOCK_UPDATE, update(older))], "{newer}");
+    }
+}
+
 const ENTITY: i32 = 7;
 
 fn spawn(protocol: i32, kind: &str) -> Vec<u8> {
@@ -330,6 +416,35 @@ fn a_frame_loses_its_direction_and_shifts_the_rest_down() {
     );
     assert_eq!(link.play(source::SET_ENTITY_DATA, &data(&[direction])), []);
     assert_eq!(link.counters().dropped, 0);
+}
+
+#[test]
+fn a_painting_keeps_its_variant_at_the_index_before() {
+    let registered = var(24);
+    let inline = [
+        var(0),
+        var(2),
+        var(1),
+        encoded("mcrs:a"),
+        encoded(Some(string("title"))),
+        encoded(None::<NbtTag>),
+    ]
+    .concat();
+    for variant in [registered, inline] {
+        let mut link = Link::new();
+        link.play(source::ADD_ENTITY, &spawn(NEWER, "painting"));
+        let direction: &[u8] = &[8, 12, 2];
+        assert_eq!(
+            link.play(
+                source::SET_ENTITY_DATA,
+                &data(&[direction, &[9, 30], &variant])
+            ),
+            [(
+                target::SET_ENTITY_DATA,
+                data(&[&[8, 30], variant.as_slice()])
+            )]
+        );
+    }
 }
 
 #[test]

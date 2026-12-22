@@ -19,8 +19,8 @@ use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, RemovalCut, StackRules, StackSplice, Stacks,
-    TagForm, mapped_component, no_prelude,
+    AdvancementPosition, Count, MissingComponent, RemovalCut, StackForm, StackRules, StackSplice,
+    Stacks, TagForm, mapped_component, no_prelude,
 };
 
 use crate::saved::{self};
@@ -41,6 +41,7 @@ pub(crate) static RULES: StackRules = StackRules {
     droppable: &[],
     removal_cut: RemovalCut::ByHistory,
     tags: TagForm::Name,
+    displayed: StackForm::Stack,
     advancement: AdvancementPosition::InDisplay,
     text: |e, field| saved::HOVERS.text(e, field),
 };

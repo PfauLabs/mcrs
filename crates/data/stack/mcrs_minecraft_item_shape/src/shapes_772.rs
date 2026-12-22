@@ -6,7 +6,7 @@ use crate::shape::{
 };
 use crate::shape_table::ShapeTable;
 
-pub(crate) static NODES: [Shape; 281] = [
+pub(crate) static NODES: [Shape; 282] = [
     Shape::Record {
         fields: &[
             Field::new("attribute", NodeId(34), FieldDefault::Absent),
@@ -1055,7 +1055,7 @@ pub(crate) static NODES: [Shape; 281] = [
         inline: Some(NodeId(203)),
         saved: InlineForm::WireOnly,
     },
-    Shape::EntrySet(NameTable::BannerPattern),
+    Shape::Name,
     Shape::List {
         item: NodeId(35),
         min: 0,
@@ -1200,7 +1200,11 @@ pub(crate) static NODES: [Shape; 281] = [
     ]),
     Shape::Entry(NameTable::PigVariant),
     Shape::Entry(NameTable::CowVariant),
-    Shape::Entry(NameTable::ChickenVariant),
+    Shape::Choice {
+        tag: Tag::Bool,
+        order: None,
+        cases: &[NodeId(35), NodeId(281)],
+    },
     Shape::Entry(NameTable::FrogVariant),
     Shape::Word(&[
         Word::new(0, "white"),
@@ -1345,6 +1349,7 @@ pub(crate) static NODES: [Shape; 281] = [
     },
     Shape::EntrySet(NameTable::DamageType),
     Shape::Optional(NodeId(279)),
+    Shape::Entry(NameTable::ChickenVariant),
 ];
 
 const fn walk(node: u16) -> Root {

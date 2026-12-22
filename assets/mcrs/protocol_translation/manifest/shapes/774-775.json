@@ -148,6 +148,17 @@
         }
       }
     },
+    "minecraft:chicken/variant": {
+      "choice": {
+        "tag": "bool",
+        "cases": [
+          "name",
+          {
+            "entry": "chicken_variant"
+          }
+        ]
+      }
+    },
     "minecraft:container": {
       "list": {
         "item": {
@@ -259,6 +270,7 @@
         ]
       }
     },
+    "minecraft:provides_banner_patterns": "name",
     "minecraft:provides_trim_material": {
       "choice": {
         "tag": "bool",
@@ -300,6 +312,17 @@
     "minecraft:use_remainder": {
       "wire_stack": {
         "empty": "refused"
+      }
+    },
+    "minecraft:zombie_nautilus/variant": {
+      "choice": {
+        "tag": "bool",
+        "cases": [
+          "name",
+          {
+            "entry": "zombie_nautilus_variant"
+          }
+        ]
       }
     }
   }

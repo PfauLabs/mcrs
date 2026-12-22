@@ -3,8 +3,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, Hooks, Hop, HoverItem, Hovers, MissingComponent, ObjectContent,
-    RemovalCut, StackRules, TagForm, any_uuid, apply_block_rules, mapped_component, no_prelude,
-    plain_patch, slot_display,
+    RemovalCut, StackForm, StackRules, TagForm, any_uuid, apply_block_rules, mapped_component,
+    no_prelude, plain_patch, slot_display,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -33,6 +33,7 @@ static RULES: StackRules = StackRules {
     droppable: &[],
     removal_cut: RemovalCut::Counted,
     tags: TagForm::Name,
+    displayed: StackForm::Stack,
     advancement: AdvancementPosition::InDisplay,
     text: |e, field| HOVERS.text(e, field),
 };

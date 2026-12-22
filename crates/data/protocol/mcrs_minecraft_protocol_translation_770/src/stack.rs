@@ -16,8 +16,8 @@ use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, Malformed, TranslateError, sound_holder,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, RemovalCut, StackRules, StackSplice, Stacks,
-    TagForm, mapped_component, no_prelude, same_key, slot_display, substitute_key,
+    AdvancementPosition, Count, MissingComponent, RemovalCut, StackForm, StackRules, StackSplice,
+    Stacks, TagForm, mapped_component, no_prelude, same_key, slot_display, substitute_key,
 };
 
 use crate::body::{self, HOVERS};
@@ -37,6 +37,7 @@ pub(crate) static RULES: StackRules = StackRules {
     droppable: &[],
     removal_cut: RemovalCut::Counted,
     tags: TagForm::Name,
+    displayed: StackForm::Stack,
     advancement: AdvancementPosition::InDisplay,
     text: |e, field| HOVERS.text(e, field),
 };
@@ -62,6 +63,7 @@ enum Special {
     AttributeModifiers,
     Equippable,
     UseCooldown,
+    Holder,
 }
 
 struct Splice<'s, 'c, 'a, 'e> {
@@ -79,6 +81,14 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             DataComponentType::Equippable => Some(Special::Equippable),
             DataComponentType::UseCooldown if self.core.direction() == Direction::Down => {
                 Some(Special::UseCooldown)
+            }
+            DataComponentType::UseRemainder
+            | DataComponentType::ChargedProjectiles
+            | DataComponentType::BundleContents
+            | DataComponentType::Container
+                if self.core.direction() == Direction::Down =>
+            {
+                Some(Special::Holder)
             }
             _ => None,
         }
@@ -371,6 +381,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             Some(Special::AttributeModifiers) => self.attribute_modifiers(input, level),
             Some(Special::Equippable) => self.equippable(input),
             Some(Special::UseCooldown) => self.use_cooldown(input),
+            Some(Special::Holder) => self.core.holder(walk, root, input, level),
             None => walk.value(root, input, level, self),
         }
     }

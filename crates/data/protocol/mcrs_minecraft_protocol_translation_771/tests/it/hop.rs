@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, Entry, RegistryTags, TagGroup,
 };
@@ -125,10 +126,8 @@ fn a_sound_with_the_new_disc_takes_the_direct_form() {
     assert!(contains(body, MUSIC_DISC));
 }
 
-#[test]
-fn a_stack_of_the_new_disc_takes_the_disc_13_and_the_rare_rarity() {
-    let mut run = Run::new();
-    let mut twins = std::collections::BTreeMap::new();
+fn new_disc(run: &Run) -> (i32, i32) {
+    let mut twins = BTreeMap::new();
     let mut disc = None;
     for id in 0..4096 {
         if let Some(target) = run.hop.down.item.get(id)
@@ -138,26 +137,67 @@ fn a_stack_of_the_new_disc_takes_the_disc_13_and_the_rare_rarity() {
         }
     }
     let (id, target) = disc.unwrap();
-    let body = [
-        var_int(1),
-        var_int(i32::try_from(id).unwrap()),
-        var_int(0),
-        var_int(0),
-    ]
-    .concat();
+    (i32::try_from(id).unwrap(), i32::try_from(target).unwrap())
+}
+
+#[test]
+fn a_stack_of_the_new_disc_takes_the_disc_13_and_the_rare_rarity() {
+    let mut run = Run::new();
+    let (id, target) = new_disc(&run);
+    let body = [var_int(1), var_int(id), var_int(0), var_int(0)].concat();
     let sent = run.down(Phase::Game, source::SET_CURSOR_ITEM, &body);
     let [(_, body)] = sent.as_slice() else {
         panic!("one packet")
     };
-    let head = [
-        var_int(1),
-        var_int(i32::try_from(target).unwrap()),
-        var_int(1),
-        var_int(0),
-    ]
-    .concat();
+    let head = [var_int(1), var_int(target), var_int(1), var_int(0)].concat();
     assert!(body.starts_with(&head), "{body:?} {head:?}");
     assert_eq!(body.last(), Some(&2));
+}
+
+#[test]
+fn the_new_disc_in_a_component_takes_the_disc_13_and_the_rare_rarity() {
+    let mut run = Run::new();
+    let (id, _) = new_disc(&run);
+    let plain = [var_int(1), var_int(id), var_int(0), var_int(0)].concat();
+    let disc = run.down(Phase::Game, source::SET_CURSOR_ITEM, &plain)[0]
+        .1
+        .clone();
+    let other = run.hop.down.item.get(1).unwrap();
+    let holder = |item: i32, components: &[(DataComponentType, Vec<u8>)]| {
+        let mut body = [
+            var_int(1),
+            var_int(item),
+            var_int(i32::try_from(components.len()).unwrap()),
+            var_int(0),
+        ]
+        .concat();
+        for (key, value) in components {
+            let id = run.hop.down.from.component_id(*key).unwrap();
+            body.extend([var_int(i32::from(id)), value.clone()].concat());
+        }
+        body
+    };
+    let holders = |stack: &[u8]| {
+        [
+            (DataComponentType::UseRemainder, stack.to_vec()),
+            (
+                DataComponentType::BundleContents,
+                [&[2], stack, stack].concat(),
+            ),
+            (
+                DataComponentType::ChargedProjectiles,
+                [&[1], stack].concat(),
+            ),
+            (
+                DataComponentType::Container,
+                [&[3, 0], stack, &[0]].concat(),
+            ),
+        ]
+    };
+    let body = holder(1, &holders(&plain));
+    let expected = holder(i32::try_from(other).unwrap(), &holders(&disc));
+    let sent = run.down(Phase::Game, source::SET_CURSOR_ITEM, &body);
+    assert_eq!(sent, [(target::SET_CURSOR_ITEM, expected)]);
 }
 
 #[test]

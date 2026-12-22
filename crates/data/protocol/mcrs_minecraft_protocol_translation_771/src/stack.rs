@@ -6,8 +6,8 @@ use mcrs_minecraft_item_shape::{
 use mcrs_minecraft_protocol_translation_core::{Direction, Editor, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, RemovalCut, StackRules, StackSplice, Stacks,
-    TagForm, mapped_component, no_prelude,
+    AdvancementPosition, Count, MissingComponent, RemovalCut, StackForm, StackRules, StackSplice,
+    Stacks, TagForm, mapped_component, no_prelude,
 };
 
 use crate::body;
@@ -21,6 +21,7 @@ pub(crate) static RULES: StackRules = StackRules {
     droppable: &[],
     removal_cut: RemovalCut::Counted,
     tags: TagForm::Name,
+    displayed: StackForm::Stack,
     advancement: AdvancementPosition::InDisplay,
     text: |e, field| body::HOVERS.text(e, field),
 };
