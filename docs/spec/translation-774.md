@@ -99,6 +99,11 @@ experiment. A rule cites an experiment by its name.
   2. `minecraft:trim` with a direct material in each of the two forms;
   3. `minecraft:instrument` with a direct instrument with no `durability_damage`, with the value
      0 and with the value 1, and with the key `minecraft:ponder_goat_horn`.
+- **Component forms:** run `run.sh` for 1.21.11 and 26.1.2 with `commands-component-forms.txt`. The
+  console gives the bot one stack for each of these values, and then reads the inventory with
+  `data get`. The values are `minecraft:provides_banner_patterns` and `minecraft:damage_resistant`
+  with a tag, and `minecraft:chicken/variant` and `minecraft:zombie_nautilus/variant` with a key.
+  Compare the stacks of the two captures and the two answers of `data get`.
 - **Body compare:** apply TR774-CFG-002 and TR774-CFG-004 to each 26.1.2 body of the server
   capture. Compare the result with the 1.21.11 body of the same entry.
 - **Body acceptance:** put a proxy between a 1.21.11 client and a 1.21.11 server. The proxy
@@ -538,10 +543,13 @@ Confidence: medium.
      default, of the 16 dyes.
   2. **Entry reference or key:** in 1.21.11, `minecraft:jukebox_playable`, `minecraft:instrument`
      and `minecraft:provides_trim_material` start with a Boolean. With `true`, an entry reference
-     follows. With `false`, a key follows. 26.1 has the entry reference only. The down hop writes
-     `true` before the entry reference.
-  3. **Damage types as an entry set:** `minecraft:damage_resistant` has an entry set of damage types
-     in 26.1. It has a tag key in 1.21.11. The `bypassed_by` field of `minecraft:blocks_attacks` is
+     follows. With `false`, a key follows. 26.1 has the entry reference only.
+     `minecraft:chicken/variant` and `minecraft:zombie_nautilus/variant` have the same difference,
+     but the id of the entry replaces the entry reference. It is the id
+     itself, not the id plus 1, and no direct value can follow. The down hop writes `true` before the entry reference or the id.
+  3. **Tag key or entry set:** `minecraft:damage_resistant` has an entry set of damage types in
+     26.1. `minecraft:provides_banner_patterns` has an entry set of banner patterns in 26.1. Each of
+     the two has a tag key in 1.21.11. The `bypassed_by` field of `minecraft:blocks_attacks` is
      an optional entry set in 26.1, and an optional tag key in 1.21.11. An entry set with a tag
      becomes the key of that tag. An entry set with a list of entries has no 1.21.11 form. The down
      hop then removes the component, and the removal is a counted degradation.
@@ -551,7 +559,9 @@ Confidence: medium.
   5. **Item predicates:** each data component predicate changes by TR774-SUB-009.
   6. **Ids:** the ids of the component types map by a join by key. Each id of a static registry in a
      component maps by section 3.
-- **Behavior:** the other components have the same wire form in both versions.
+- **Behavior:** each component that no rule above names has the same wire form in both versions.
+  Examples are `minecraft:pig/variant`, `minecraft:cow/variant` and `minecraft:frog/variant`, which
+  have the id of the entry in both versions.
 - **Direct values:** in `minecraft:instrument` and in `minecraft:provides_trim_material`, a
   direct value follows an entry reference of 0. The direct value has the same
   form in both versions. The trim material of `minecraft:trim` has the same form.
@@ -568,6 +578,12 @@ Confidence: medium.
   material with `palette_id` and no `asset_name`. In both releases, the direct instrument with
   `durability_damage` 1 gives the same bytes as the instrument with no such key. Its
   value ends with the two Floats and the description.
+- **Experiment, component forms:** the value of `minecraft:chicken/variant` with the key
+  `minecraft:cold` is the bytes `01 00` in 1.21.11 and the byte `00` in 26.1.2. The value of
+  `minecraft:zombie_nautilus/variant` with the key `minecraft:warm` is `01 01` in 1.21.11 and `01`
+  in 26.1.2. In 1.21.11, `minecraft:provides_banner_patterns` and `minecraft:damage_resistant` are
+  the key of the tag with no `#`. In 26.1.2, the byte `00` comes before the same key. The
+  persistent forms of the four components are equal in the two releases.
 - **Defaults:** the default components of three types differ between the two versions.
   - `minecraft:dye` is a default of the 16 dyes in 26.1 only. The rule 1 removes it.
   - `minecraft:use_remainder` has equal default values. Only the persistent form differs.
@@ -580,7 +596,10 @@ Confidence: medium.
 Provenance: `black_box_confirmed` for the key sets and the defaults
 (`assets/mcrs/protocol_translation/775/item_defaults.json`, `assets/mcrs/protocol_translation/774/item_defaults.json`),
 `source_suggested_black_box_confirmed` (server capture, client capture) for the forms of rules 2
-to 4, `black_box_confirmed` (trim forms) for the direct values, `source_suggested` for the use of
+to 4, `black_box_confirmed` (component forms) for the forms of `minecraft:chicken/variant`,
+`minecraft:zombie_nautilus/variant` and `minecraft:provides_banner_patterns`,
+`source_suggested` for the key form of the two variants, because no capture holds it,
+`black_box_confirmed` (trim forms) for the direct values, `source_suggested` for the use of
 the dismount condition, `design` for the changes. Reason: a
 patch that the down hop does not change keeps the patch entries equal on both sides
 (TR774-SB-004). No packet carries the result of the condition, so no capture shows which side
@@ -1043,8 +1062,10 @@ click, so no experiment of `README.md` makes the client attack. Kind: semantic. 
   - In `minecraft:jukebox_playable`, `minecraft:instrument` and `minecraft:provides_trim_material`,
     an entry reference stays. A key becomes the entry reference of the entry with that key. The
     up hop finds the id by the keys of the synchronized registry of the session.
-  - A tag key of `minecraft:damage_resistant` or of `bypassed_by` becomes an entry set with that
-    tag.
+  - In `minecraft:chicken/variant` and `minecraft:zombie_nautilus/variant`, an id stays. A key becomes
+    the id of the entry with that key, not that id plus 1.
+  - A tag key of `minecraft:damage_resistant`, of `minecraft:provides_banner_patterns` or of
+    `bypassed_by` becomes an entry set with that tag.
 - **Error:** each of these values is an error of the decode, as TR777-SB-002 states:
   - a key that the synchronized registry does not have;
   - a nested stack with a count of 0 outside a container;
@@ -1068,6 +1089,8 @@ creative mode, so no capture holds a serverbound stack of the 1.21.11 client. Ki
   the hash of a value is the same. This includes the entry reference or key of TR774-SUB-006
   rule 2, and the tag of rule 3. A key and a reference to the entry with that key have the same
   persistent form. A tag key and an entry set with that tag also have the same persistent form.
+  Thus the hashes of `minecraft:chicken/variant`, `minecraft:zombie_nautilus/variant` and
+  `minecraft:provides_banner_patterns` do not change with the wire form.
 - **Hashes that differ:** the 1.21.11 hash of a component differs from the 26.1 hash in these cases:
   1. a nested stack with a count of 1 in `minecraft:bundle_contents`,
      `minecraft:charged_projectiles`, `minecraft:container` or `minecraft:use_remainder`;
@@ -1091,9 +1114,11 @@ creative mode, so no capture holds a serverbound stack of the 1.21.11 client. Ki
 
 Provenance: `black_box_confirmed` for the item defaults (`assets/mcrs/protocol_translation/775/item_defaults.json`,
 `assets/mcrs/protocol_translation/774/item_defaults.json`), `source_suggested_black_box_confirmed`
-(client capture, default patch, text fields) for the equal hashes of rule 2 and rule 3, for case
-1, for case 2 and for the patch entry equal to a default, `design` for cases 3 and 4 and for the
-claim. Reason: a hash that differs by the form of a count never matches a stack of the server. In
+(client capture, default patch, text fields) for the equal hashes of rule 2 and rule 3,
+`black_box_confirmed` (component forms) for the equal persistent forms of the two variants and of
+the banner patterns, `source_suggested_black_box_confirmed` (the same three experiments) for case 1,
+for case 2 and for the patch entry equal to a default, `design` for cases 3 and 4 and for the claim.
+Reason: a hash that differs by the form of a count never matches a stack of the server. In
 cases 3 and 4, the client holds the value of a substitute, so its hash differs by the design of the
 substitute. Kind: semantic. Confidence: medium.
 
@@ -1120,6 +1145,7 @@ Each row is a result that a 1.21.11 player sees, and the rule that states it.
 | a baby animal has the texture of the adult | TR774-CFG-004, TR774-ENT-002 |
 | the light colours of a dimension type of 26.1 do not apply | TR774-CFG-004 |
 | a damage resistance with a list of damage types does not show | TR774-SUB-006 |
+| a list of banner patterns that an item provides has no effect in the loom | TR774-SUB-006 |
 | a recipe with a new slot display shows a simpler display | TR774-SUB-008 |
 | a predicate of a villager variant matches each variant | TR774-SUB-009 |
 | a clock with a rate other than 0 or 1 drifts between two syncs, and a timeline of a data pack on another clock follows the clock of the overworld | TR774-PLAY-002, TR774-PLAY-003 |
