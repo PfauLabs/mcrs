@@ -52,7 +52,9 @@ The observer of each rule is a player in normal play who hears audio or sees sub
 vanilla client that decodes packets and reads resource packs.
 
 Every rule derived from the reference carries `source_suggested` until a black-box experiment
-against the vanilla game confirms it. The experiments in section 8 have not run yet.
+against the vanilla game confirms it. `docs/spec/fixtures/display-packets/sound.json` holds bodies
+of `sound`, `sound_entity` and `stop_sound` that a vanilla server sent. They confirm the layouts of
+CSND-NET-001 to CSND-NET-004. The experiments in section 8 have not run yet.
 
 ### 0.3 ID prefixes
 
@@ -351,7 +353,8 @@ Provenance: source_suggested. Kind: semantic. Confidence: medium. Experiment: CS
 
 **Postconditions**: The decoder produces a sound identifier and an optional fixed range.
 
-Provenance: source_suggested. Kind: wire. Confidence: medium. Experiment: CSND-EXP-004.
+Provenance: source_suggested_black_box_confirmed (`docs/spec/fixtures/display-packets/sound.json`).
+Kind: wire. Confidence: high.
 
 ### CSND-NET-002: Positional `sound` packet (play ID `120`)
 
@@ -374,7 +377,9 @@ source seeded with `seed`. The client plays the instance immediately with no dis
 **Postconditions**: A positional sound plays at the decoded coordinates using the packet seed for
 variant selection.
 
-Provenance: source_suggested. Kind: wire. Confidence: medium. Experiment: CSND-EXP-004.
+Provenance: source_suggested_black_box_confirmed for the layout
+(`docs/spec/fixtures/display-packets/sound.json`), source_suggested for the reaction of the client.
+Kind: wire. Confidence: medium. Experiment: CSND-EXP-004.
 
 ### CSND-NET-003: Entity-bound `sound_entity` packet (play ID `119`)
 
@@ -398,7 +403,9 @@ sound stops.
 
 **Postconditions**: Sounds attached to moving entities track their target entity across ticks.
 
-Provenance: source_suggested. Kind: wire. Confidence: medium. Experiment: CSND-EXP-004.
+Provenance: source_suggested_black_box_confirmed for the layout
+(`docs/spec/fixtures/display-packets/sound.json`), source_suggested for the reaction of the client.
+Kind: wire. Confidence: medium. Experiment: CSND-EXP-004.
 
 ### CSND-NET-004: `stop_sound` packet (play ID `122`)
 
@@ -420,7 +427,9 @@ Provenance: source_suggested. Kind: wire. Confidence: medium. Experiment: CSND-E
 
 **Postconditions**: All matching active sound channels receive a stop request.
 
-Provenance: source_suggested. Kind: wire. Confidence: medium. Experiment: CSND-EXP-004.
+Provenance: source_suggested_black_box_confirmed for the layout
+(`docs/spec/fixtures/display-packets/sound.json`), source_suggested for the reaction of the client.
+Kind: wire. Confidence: medium. Experiment: CSND-EXP-004.
 
 ---
 

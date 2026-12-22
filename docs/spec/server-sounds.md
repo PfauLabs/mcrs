@@ -106,11 +106,13 @@ layouts defined in [client-sound.md](client-sound.md):
 
 For a sound event registered in `minecraft:sound_event`, the server sends holder ID
 `registry_id + 1`. For an unregistered inline sound event, the server sends holder ID `0` followed
-by `sound_id` and optional `range`.
+by `sound_id` and optional `range`. The command `/playsound` always sends the inline form with no
+`range`, also for a registered sound event.
 
 **Postconditions**: Every encoded packet decodes cleanly on a vanilla client.
 
-Provenance: source_suggested. Kind: wire. Confidence: medium. Experiment: SSND-EXP-001.
+Provenance: source_suggested_black_box_confirmed (`docs/spec/fixtures/display-packets/sound.json`).
+Kind: wire. Confidence: high.
 
 ### SSND-NET-002: Fixed-point coordinate encoding
 
@@ -131,7 +133,9 @@ as `-12`. For block-position sound calls, the server first converts integer bloc
 
 **Postconditions**: Coordinates have `1/8`-block resolution on the wire.
 
-Provenance: source_suggested. Kind: wire. Confidence: medium. Experiment: SSND-EXP-001.
+Provenance: source_suggested_black_box_confirmed for the truncation
+(`docs/spec/fixtures/display-packets/sound.json`), source_suggested for the block centre.
+Kind: wire. Confidence: medium. Experiment: SSND-EXP-001.
 
 ### SSND-NET-003: Shared broadcast seed generation
 
