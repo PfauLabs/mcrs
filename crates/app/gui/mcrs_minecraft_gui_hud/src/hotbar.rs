@@ -12,7 +12,7 @@ use mcrs_minecraft_item::slots;
 use mcrs_minecraft_item_icon::Overlays;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
-use crate::hud_visibility::{HudVisibility, hud_hidden};
+use crate::hud_visibility::{HudVisibility, hud_blocked};
 use mcrs_minecraft_gui_item_icon::ItemIcons;
 use mcrs_minecraft_gui_item_icon::SlotIcon;
 use mcrs_minecraft_gui_scene::GuiBand;
@@ -85,7 +85,7 @@ pub(crate) fn hotbar_draw(
     mut layer: Single<&mut GuiLayer, With<HotbarLayer>>,
 ) {
     layer.redraw();
-    if hud_hidden(hud.as_deref()) || !hides_hud.is_empty() {
+    if hud_blocked(hud.as_deref(), &hides_hud) {
         return;
     }
     let Ok((player, player_menus, selected, mode)) = player.single() else {

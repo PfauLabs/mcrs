@@ -1,7 +1,6 @@
 use bevy_app::{App, FixedUpdate, Last};
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
-use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_command_engine::CommandPlugin;
@@ -89,7 +88,6 @@ impl Arena {
     fn start_with(add_plugins: fn(&mut App)) -> Self {
         let mut app = host_app::make_host_app();
         app.add_plugins(BirthClockPlugin);
-        app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
         app.add_plugins(CommandPlugin::<VanillaCommands>::new());
         app.add_plugins(VanillaCommandsPlugin);
         app.add_plugins((
@@ -431,7 +429,6 @@ fn assert_ends(case: &Case, after_hit: Option<HealthView>) {
 fn atk_str_002_a_new_player_starts_with_an_attack_counter_of_0() {
     let mut app = host_app::make_host_app();
     app.add_plugins(BirthClockPlugin);
-    app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
     app.add_plugins(VanillaPlayerAttackPlugin);
     let mut server = PlayServer::start(app, &[], 0);
     let _ = server.ticks_all(20);

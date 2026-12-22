@@ -4931,7 +4931,6 @@ dependencies = [
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_render_frame",
  "mcrs_minecraft_render_terrain",
- "mcrs_minecraft_volume",
  "mcrs_minecraft_voxel_shape",
  "mcrs_voxel",
 ]
@@ -5787,6 +5786,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_server_ticking",
  "mcrs_minecraft_text",
+ "mcrs_minecraft_volume",
  "mcrs_minecraft_voxel_shape",
  "mcrs_voxel",
  "uuid",
@@ -8390,6 +8390,7 @@ dependencies = [
  "mcrs_minecraft_client_world",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_damage",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_visual",

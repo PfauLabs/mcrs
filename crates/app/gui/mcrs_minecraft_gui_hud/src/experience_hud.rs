@@ -5,7 +5,7 @@ use bevy::prelude::*;
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_experience::{Experience, points_for_level};
 use mcrs_minecraft_font::{ClientLanguage, Font, GlyphStyle, Span};
-use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_gui_atlas::{StitchRequest, StitchRequests};
 use mcrs_minecraft_gui_primitives::{Shadow, draw_str, draw_text};
 use mcrs_minecraft_gui_scene::{
@@ -13,9 +13,8 @@ use mcrs_minecraft_gui_scene::{
 };
 use mcrs_minecraft_gui_screen::HidesHud;
 use mcrs_minecraft_gui_slots::redraws_on;
-use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::hud_visibility::{HudVisibility, hud_hidden};
+use crate::hud_visibility::{HudVisibility, has_survival_hud, hud_blocked};
 
 const BAR_WIDTH: i32 = 182;
 const BAR_HEIGHT: i32 = 5;
@@ -78,8 +77,7 @@ const fn level_text_visible(level: i32) -> bool {
 fn experience_stitch_requests() -> impl Iterator<Item = StitchRequest> {
     [BACKGROUND_SPRITE, PROGRESS_SPRITE]
         .into_iter()
-        .filter_map(|path| ResourceLocation::new("minecraft", path).ok())
-        .filter_map(StitchRequest::sprite)
+        .map(|region| StitchRequest::Sprite { region })
 }
 
 fn draw_experience_hud(
@@ -91,13 +89,13 @@ fn draw_experience_hud(
     mut layer: Single<&mut GuiLayer, With<ExperienceLayer>>,
 ) {
     let mut out = layer.redraw();
-    if hud_hidden(hud.as_deref()) || !hides_hud.is_empty() {
+    if hud_blocked(hud.as_deref(), &hides_hud) {
         return;
     }
     let Ok((mode, experience)) = player.single() else {
         return;
     };
-    if !matches!(mode.0, GameMode::Survival | GameMode::Adventure) {
+    if !has_survival_hud(mode.0) {
         return;
     }
     if bar_visible(experience.level) {
@@ -218,6 +216,8 @@ fn draw_outlined_spans(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_game_mode::GameMode;
+    use mcrs_minecraft_gui_fixtures::gui_test_app::layer_quads;
     use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
 
     fn gui_size(width: i32, height: i32) -> GuiSize {
@@ -239,15 +239,6 @@ mod tests {
         app.world_mut()
             .spawn((LocalPlayer, PlayerGameMode(mode), experience));
         app
-    }
-
-    fn layer_quads(app: &mut App) -> Vec<GuiQuad> {
-        app.world_mut()
-            .query_filtered::<&GuiLayer, With<ExperienceLayer>>()
-            .single(app.world())
-            .unwrap()
-            .quads()
-            .to_vec()
     }
 
     #[test]
@@ -292,7 +283,7 @@ mod tests {
             );
             app.update();
             assert_eq!(
-                layer_quads(&mut app),
+                layer_quads::<ExperienceLayer>(&mut app),
                 expected,
                 "{width}x{height} {progress}"
             );
@@ -322,7 +313,7 @@ mod tests {
             scale: 1.0,
         };
         assert_eq!(
-            layer_quads(&mut app),
+            layer_quads::<ExperienceLayer>(&mut app),
             [
                 sprite(
                     IVec2::new(149, 241),
@@ -375,7 +366,7 @@ mod tests {
             }
             app.update();
 
-            let quads = layer_quads(&mut app);
+            let quads = layer_quads::<ExperienceLayer>(&mut app);
             let has_bar = quads.iter().any(|quad| {
                 matches!(
                     quad,

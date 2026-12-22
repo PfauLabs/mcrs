@@ -502,6 +502,7 @@ fn a_respawn_resets_the_underwater_vision_timer() {
     use mcrs_minecraft_client_camera::{CameraPlugin, UnderwaterVisionTicks};
     use mcrs_minecraft_client_column::Section;
     use mcrs_minecraft_client_player::Sprint;
+    use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
     use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 
     let mut app = boot(|app| {
@@ -510,6 +511,7 @@ fn a_respawn_resets_the_underwater_vision_timer() {
             .add_plugins((
                 ColumnCachePlugin::default(),
                 ClientPlayerPlugin,
+                ClientWorldPlugin,
                 CameraPlugin,
             ));
     });
@@ -525,7 +527,7 @@ fn a_respawn_resets_the_underwater_vision_timer() {
         .spawn((
             LocalPlayer,
             PhysicsTransform {
-                translation: DVec3::new(0.5, 0.0, 0.5),
+                translation: DVec3::new(8.5, 0.0, 8.5),
                 ..default()
             },
             Sprint::default(),

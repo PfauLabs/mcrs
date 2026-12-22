@@ -8,7 +8,7 @@ use bevy_ecs::system::ResMut;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_core::{Difficulty, Direction, Look};
-use mcrs_minecraft_engine_bus::{BlockActionAck, PacketPayload};
+use mcrs_minecraft_engine_bus::{BlockActionAck, OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared};
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_damage::RespawnRequest;
@@ -417,13 +417,23 @@ struct HoldCase {
     entered: DVec3,
 }
 
-fn prepared_joins(server: &mut PlayServer) -> Vec<JoinPrepared> {
-    server
-        .app
-        .world_mut()
-        .resource_mut::<Messages<JoinPrepared>>()
-        .drain()
-        .collect()
+fn ticks_with_joins(
+    server: &mut PlayServer,
+    ticks: usize,
+) -> (Vec<OutboundPlayerPacket>, Vec<JoinPrepared>) {
+    let mut packets = Vec::new();
+    let mut joins = Vec::new();
+    for _ in 0..ticks {
+        packets.extend(server.ticks_all(1));
+        joins.extend(
+            server
+                .app
+                .world_mut()
+                .resource_mut::<Messages<JoinPrepared>>()
+                .drain(),
+        );
+    }
+    (packets, joins)
 }
 
 #[test]
@@ -487,14 +497,13 @@ fn a_player_without_a_saved_position_waits_for_the_spawn_columns_and_enters_on_t
         for [x, z] in case.first {
             load_stone_column_at(&mut server, *x, *z);
         }
-        let mut sent = server.ticks_all(3);
-        let before_columns = prepared_joins(&mut server);
+        let (mut sent, before_columns) = ticks_with_joins(&mut server, 3);
 
         for [x, z] in case.rest {
             load_stone_column_at(&mut server, *x, *z);
         }
-        sent.extend(server.ticks_all(3));
-        let after_columns = prepared_joins(&mut server);
+        let (packets, after_columns) = ticks_with_joins(&mut server, 3);
+        sent.extend(packets);
         let entering = Arrival {
             position: case.entered,
             ..arrival

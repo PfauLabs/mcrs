@@ -13,7 +13,7 @@ use bevy::prelude::*;
 use bevy::time::Real;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use mcrs_minecraft_gui_menu::{Menu, MenuPlugin};
-use mcrs_minecraft_gui_scene::{GuiConfig, GuiPointer, GuiSize};
+use mcrs_minecraft_gui_scene::{GuiConfig, GuiLayer, GuiPointer, GuiQuad, GuiSize};
 use mcrs_minecraft_gui_screen::{GuiScreenPlugin, TopScreen, WorldShown};
 use mcrs_minecraft_widget_kernel::WidgetId;
 
@@ -44,6 +44,15 @@ pub fn menu_app_without_assets() -> App {
         .init_resource::<Time<Real>>();
     app.world_mut().spawn((Window::default(), PrimaryWindow));
     app
+}
+
+pub fn layer_quads<Kind: Component>(app: &mut App) -> Vec<GuiQuad> {
+    app.world_mut()
+        .query_filtered::<&GuiLayer, With<Kind>>()
+        .single(app.world())
+        .unwrap()
+        .quads()
+        .to_vec()
 }
 
 pub fn tap_escape(app: &mut App) {

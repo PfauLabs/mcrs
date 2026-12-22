@@ -4,4 +4,4 @@ mod medium;
 mod underwater_vision;
 
 pub use camera::{CameraPlugin, CursorFocus, FovOptions, PlayerCamera};
-pub use underwater_vision::{EyeInWater, UnderwaterVisionTicks, underwater_vision};
+pub use underwater_vision::{UnderwaterVisionTicks, underwater_vision};

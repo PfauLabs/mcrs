@@ -16,7 +16,7 @@ use bevy_ecs::world::World;
 use bevy_math::{DVec3, Vec2};
 use bevy_state::app::{AppExtStates, StatesPlugin};
 use bevy_state::prelude::NextState;
-use bevy_time::{Fixed, Time, TimePlugin};
+use bevy_time::{Fixed, Time, TimePlugin, TimeUpdateStrategy};
 use bytes::Bytes;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
@@ -92,6 +92,7 @@ pub fn make_host_app() -> App {
     add_assets(&mut app);
     app.add_plugins(TimePlugin);
     app.insert_resource(Time::<Fixed>::from_hz(20.0));
+    app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
     app.add_plugins(StatesPlugin);
     app.init_state::<AppState>();
 

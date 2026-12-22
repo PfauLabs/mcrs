@@ -325,6 +325,7 @@ pub fn run() -> AppExit {
     app.add_plugins(mcrs_minecraft_gui_hud::CrosshairPlugin);
     app.add_plugins(mcrs_minecraft_gui_hud::ExperienceHudPlugin);
     app.add_plugins(mcrs_minecraft_gui_hud::HealthHudPlugin);
+    app.add_plugins(mcrs_minecraft_gui_hud::AirHudPlugin);
     app.add_plugins(mcrs_minecraft_gui_hud::HotbarPlugin);
     app.add_plugins(mcrs_minecraft_gui_hud::BossBarHudPlugin);
     app.add_plugins(mcrs_minecraft_gui_hud::TitleHudPlugin);

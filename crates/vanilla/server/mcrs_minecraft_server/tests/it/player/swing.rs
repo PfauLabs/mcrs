@@ -1,6 +1,5 @@
 use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
-use bevy_time::TimeUpdateStrategy;
 use bytes::Bytes;
 use mcrs_command::Limits;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
@@ -68,7 +67,6 @@ fn start_swing_server(dimensions: &[(&str, &str)]) -> PlayServer {
     app.insert_resource(AdvanceTime(false));
     app.add_plugins(WorldClockHostPlugin);
     app.add_plugins(BirthClockPlugin);
-    app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_plugins(VanillaChatPlugin);
     app.add_plugins((

@@ -30,7 +30,6 @@ mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_render_terrain.workspace = true
 mcrs_minecraft_render_frame.workspace = true
-mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_voxel_shape.workspace = true
 mcrs_voxel.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = [

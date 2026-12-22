@@ -1,7 +1,8 @@
 use bevy::input::common_conditions::input_just_pressed;
 use bevy::prelude::*;
 use mcrs_minecraft_client_session::LocalPlayer;
-use mcrs_minecraft_gui_screen::ScreenStack;
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_gui_screen::{HidesHud, ScreenStack};
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum HudVisibility {
@@ -35,6 +36,17 @@ impl Plugin for HudVisibilityPlugin {
 #[must_use]
 pub fn hud_hidden(hud: Option<&HudVisibility>) -> bool {
     hud == Some(&HudVisibility::Hidden)
+}
+
+pub(crate) fn hud_blocked(
+    hud: Option<&HudVisibility>,
+    hides_hud: &Query<(), With<HidesHud>>,
+) -> bool {
+    hud_hidden(hud) || !hides_hud.is_empty()
+}
+
+pub(crate) const fn has_survival_hud(mode: GameMode) -> bool {
+    matches!(mode, GameMode::Survival | GameMode::Adventure)
 }
 
 fn toggle_hud(stack: Option<Res<ScreenStack>>, mut hud: ResMut<HudVisibility>) {

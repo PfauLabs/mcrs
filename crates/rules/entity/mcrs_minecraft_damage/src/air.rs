@@ -1,6 +1,5 @@
 use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream};
 
-const MAX_AIR: i16 = 300;
 const REFILL_STEP: i16 = 4;
 const DROWN_THRESHOLD: i16 = -20;
 const OXYGEN_BONUS_DRAW: u64 = 0;
@@ -47,11 +46,13 @@ impl Lungs {
 
 impl Default for Air {
     fn default() -> Self {
-        Self(MAX_AIR)
+        Self::MAX
     }
 }
 
 impl Air {
+    pub const MAX: Self = Self(300);
+
     #[must_use]
     pub const fn new(ticks: i16) -> Self {
         Self(ticks)
@@ -72,8 +73,8 @@ impl Air {
         match breath {
             Breath::Hold => {}
             Breath::Refill => {
-                if self.0 < MAX_AIR {
-                    self.0 = self.0.saturating_add(REFILL_STEP).min(MAX_AIR);
+                if self.0 < Self::MAX.0 {
+                    self.0 = self.0.saturating_add(REFILL_STEP).min(Self::MAX.0);
                 }
             }
             Breath::Drain => {

@@ -1,12 +1,7 @@
 use bevy::prelude::*;
-use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block::eyes_in_water;
-use mcrs_minecraft_client_column_cache::ColumnStore;
-use mcrs_minecraft_client_player::{LocalMotion, local_dimensions};
 use mcrs_minecraft_client_session::{LocalPlayer, LocalPlayerSpawned};
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
+use mcrs_minecraft_client_world::EyeInWater;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_volume::BlockVolume;
 
 const MAX_TICKS: u16 = 600;
 const QUICK_TICKS: u16 = 100;
@@ -17,9 +12,6 @@ const DECAY: u16 = 10;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct UnderwaterVisionTicks(pub u16);
-
-#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct EyeInWater(pub bool);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Watcher {
@@ -63,27 +55,17 @@ fn watcher_of(game_mode: Option<&PlayerGameMode>) -> Watcher {
 }
 
 pub(crate) fn tick_underwater_vision(
-    blocks: Res<Blocks>,
-    store: Res<ColumnStore>,
     player: Single<
         (
-            &PhysicsTransform,
-            Option<&LocalMotion>,
+            &EyeInWater,
             Option<&PlayerGameMode>,
             &mut UnderwaterVisionTicks,
-            &mut EyeInWater,
         ),
         With<LocalPlayer>,
     >,
 ) {
-    let (physics, motion, game_mode, mut ticks, mut eye_in_water) = player.into_inner();
-    let dimensions = local_dimensions(motion);
-    let eye = dimensions.eye(physics.translation);
-    let now = EyeInWater(eyes_in_water(&blocks, eye, dimensions.width, |pos| {
-        store.block(pos).ok()
-    }));
-    eye_in_water.set_if_neq(now);
-    let next = next_vision_ticks(ticks.0, now, watcher_of(game_mode));
+    let (&in_water, game_mode, mut ticks) = player.into_inner();
+    let next = next_vision_ticks(ticks.0, in_water, watcher_of(game_mode));
     ticks.set_if_neq(UnderwaterVisionTicks(next));
 }
 

@@ -7,9 +7,8 @@ use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_engine_damage::{DamageSet, Health, HurtTimers, player_max_health};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_visual::SyncedData;
-use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_gui_atlas::{StitchRequest, StitchRequests};
-use mcrs_minecraft_resource::ResourceLocation;
 
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
@@ -21,10 +20,10 @@ use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_scene::sprite;
 use mcrs_minecraft_gui_slots::redraws_on;
 
-use crate::hud_visibility::{HudVisibility, hud_hidden};
+use crate::hud_visibility::{HudVisibility, has_survival_hud, hud_blocked};
 use mcrs_minecraft_gui_screen::HidesHud;
 
-const ICON: IVec2 = IVec2::splat(9);
+pub(crate) const ICON: IVec2 = IVec2::splat(9);
 const HALF_HOTBAR_WIDTH: i32 = 91;
 const ROW_ZERO_ABOVE_BOTTOM: i32 = 39;
 const ICON_STEP: i32 = 8;
@@ -310,8 +309,7 @@ fn heart_stitch_requests() -> impl Iterator<Item = StitchRequest> {
         .flatten()
         .chain(CONTAINERS.into_iter().flatten())
         .chain(ABSORBING.into_iter().flatten())
-        .filter_map(|path| ResourceLocation::new("minecraft", path).ok())
-        .filter_map(StitchRequest::sprite)
+        .map(|region| StitchRequest::Sprite { region })
 }
 
 fn heart_kind(synced: Option<&SyncedData>) -> HeartKind {
@@ -425,10 +423,7 @@ fn draw_health_hud(
         return;
     };
     let kind = heart_kind(synced);
-    if !matches!(mode.0, GameMode::Survival | GameMode::Adventure)
-        || !hides_hud.is_empty()
-        || hud_hidden(hud.as_deref())
-    {
+    if !has_survival_hud(mode.0) || hud_blocked(hud.as_deref(), &hides_hud) {
         last.set_if_neq(LastDraw {
             motion: Motion::Still,
             kind,
@@ -517,13 +512,16 @@ fn push_hearts(hearts: Hearts, sprites: HeartSprites, size: GuiSize, quads: &mut
     }
 }
 
+pub(crate) const fn food_column(size: GuiSize, index: i32) -> i32 {
+    (size.width >> 1) + HALF_HOTBAR_WIDTH - ICON.x - ICON_STEP * index
+}
+
 fn push_food_bar(food: FoodLevel, tick: u64, size: GuiSize, quads: &mut impl QuadSink) {
-    let right = (size.width >> 1) + HALF_HOTBAR_WIDTH - ICON.x;
     let top = size.height - ROW_ZERO_ABOVE_BOTTOM;
     let shaking = food_shakes(food, tick);
     for index in 0..ICONS_PER_ROW {
         let offset = if shaking { food_shake(tick, index) } else { 0 };
-        let at = IVec2::new(right - ICON_STEP * index, top + offset);
+        let at = IVec2::new(food_column(size, index), top + offset);
         quads.push(sprite(at, ICON, "hud/food_empty"));
         let points = 2 * index + 1;
         if points < food.food {
@@ -584,8 +582,8 @@ fn hash_icon(tick: u64, index: i32) -> u32 {
     mixed
 }
 
-fn shake(tick: u64, heart: i32) -> i32 {
-    i32::from(hash_icon(tick, heart) & 1 == 1)
+pub(crate) fn shake(tick: u64, index: i32) -> i32 {
+    i32::from(hash_icon(tick, index) & 1 == 1)
 }
 
 fn food_shake(tick: u64, icon: i32) -> i32 {
@@ -599,6 +597,8 @@ mod tests {
     use mcrs_minecraft_engine_damage::{
         HealthRequest, HealthRequestPlugin, InitialHealth, spawn_health,
     };
+    use mcrs_minecraft_game_mode::GameMode;
+    use mcrs_minecraft_gui_fixtures::gui_test_app::layer_quads;
     use mcrs_minecraft_gui_scene::GuiQuad;
 
     #[derive(Clone, Copy)]
@@ -683,12 +683,7 @@ mod tests {
         let mut app = App::new();
         app.init_resource::<Time<Real>>()
             .init_resource::<GuiTick>()
-            .insert_resource(GuiSize {
-                width: 480,
-                height: 270,
-                scale: 1,
-                framebuffer: UVec2::new(480, 270),
-            })
+            .insert_resource(GuiSize::of(UVec2::new(480, 270), 1))
             .add_plugins(plugins);
         if !app.is_plugin_added::<HealthRequestPlugin>() {
             app.add_plugins(HealthRequestPlugin);
@@ -704,17 +699,8 @@ mod tests {
         (app, player)
     }
 
-    fn layer_quads(app: &mut App) -> Vec<GuiQuad> {
-        app.world_mut()
-            .query_filtered::<&GuiLayer, With<HealthLayer>>()
-            .single(app.world())
-            .unwrap()
-            .quads()
-            .to_vec()
-    }
-
     fn ys_of(app: &mut App, region: &str) -> Vec<i32> {
-        layer_quads(app)
+        layer_quads::<HealthLayer>(app)
             .iter()
             .filter_map(|q| match q {
                 GuiQuad::Sprite {

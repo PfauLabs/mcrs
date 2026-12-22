@@ -4,7 +4,6 @@ use bevy_ecs::message::MessageReader;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
 use bevy_math::DVec3;
-use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_entity::Transform;
@@ -41,7 +40,6 @@ impl Client {
         app.add_plugins(WorldClockPlugin);
         app.insert_resource(AdvanceTime(false));
         app.add_plugins(WorldClockHostPlugin);
-        app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
         let mut server = PlayServer::start(app, &[], 0);
         let dim = server.dim;
         let sub_app = host_app::sub_app(&mut server.app, dim);

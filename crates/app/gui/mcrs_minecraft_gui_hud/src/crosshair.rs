@@ -314,6 +314,7 @@ mod tests {
     use mcrs_minecraft_entity_attribute::{AttributeInstances, InstanceEdit};
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_entity_visual::Placement;
+    use mcrs_minecraft_gui_fixtures::gui_test_app::layer_quads;
 
     use mcrs_minecraft_client_world::block_target::EntityHit;
 
@@ -400,12 +401,7 @@ mod tests {
     fn crosshair_app() -> (App, Entity) {
         let mut app = App::new();
         app.add_plugins(CrosshairPlugin)
-            .insert_resource(GuiSize {
-                width: 480,
-                height: 270,
-                scale: 1,
-                framebuffer: UVec2::new(480, 270),
-            })
+            .insert_resource(GuiSize::of(UVec2::new(480, 270), 1))
             .insert_resource(GuiTick(0))
             .init_resource::<Time<Real>>();
         let mut attributes = AttributeInstances::new(attribute_bases(EntityType::Player).unwrap());
@@ -428,32 +424,28 @@ mod tests {
         (app, player)
     }
 
-    fn shown(app: &mut App) -> Vec<GuiQuad> {
-        let mut layer = app
-            .world_mut()
-            .query_filtered::<&GuiLayer, With<CrosshairLayer>>();
-        layer.single(app.world()).unwrap().quads().to_vec()
-    }
-
     #[test]
     fn chr_src_004_the_indicator_shows_the_charge_of_the_client_attack_counter() {
         let (mut app, player) = crosshair_app();
         app.update();
         assert_eq!(
-            shown(&mut app),
+            layer_quads::<CrosshairLayer>(&mut app),
             drawn(480, 270, Indicator::Bar { progress: 0 })
         );
 
         app.world_mut().resource_mut::<GuiTick>().0 = 6;
         app.update();
         assert_eq!(
-            shown(&mut app),
+            layer_quads::<CrosshairLayer>(&mut app),
             drawn(480, 270, Indicator::Bar { progress: 8 })
         );
 
         app.world_mut().resource_mut::<GuiTick>().0 = 13;
         app.update();
-        assert_eq!(shown(&mut app), drawn(480, 270, Indicator::Hidden));
+        assert_eq!(
+            layer_quads::<CrosshairLayer>(&mut app),
+            drawn(480, 270, Indicator::Hidden)
+        );
 
         app.world_mut()
             .get_mut::<AttackCounter>(player)
@@ -461,7 +453,7 @@ mod tests {
             .reset_at = 13;
         app.update();
         assert_eq!(
-            shown(&mut app),
+            layer_quads::<CrosshairLayer>(&mut app),
             drawn(480, 270, Indicator::Bar { progress: 0 })
         );
     }
@@ -506,7 +498,11 @@ mod tests {
             app.world_mut().resource_mut::<GuiTick>().0 = 13;
             aim_at(&mut app, player, kind, health);
             app.update();
-            assert_eq!(shown(&mut app), drawn(480, 270, expected), "{name}");
+            assert_eq!(
+                layer_quads::<CrosshairLayer>(&mut app),
+                drawn(480, 270, expected),
+                "{name}"
+            );
         }
     }
 
@@ -566,7 +562,11 @@ mod tests {
                 hit.point = DVec3::new(0.0, eye, distance);
             }
             app.update();
-            assert_eq!(shown(&mut app), drawn(480, 270, expected), "{name}");
+            assert_eq!(
+                layer_quads::<CrosshairLayer>(&mut app),
+                drawn(480, 270, expected),
+                "{name}"
+            );
         }
     }
 
@@ -586,7 +586,11 @@ mod tests {
             app.world_mut().get_mut::<PlayerGameMode>(player).unwrap().0 = GameMode::Spectator;
             aim_at(&mut app, player, kind, None);
             app.update();
-            assert_eq!(!shown(&mut app).is_empty(), shows, "{kind:?}");
+            assert_eq!(
+                !layer_quads::<CrosshairLayer>(&mut app).is_empty(),
+                shows,
+                "{kind:?}"
+            );
         }
     }
 
@@ -650,7 +654,7 @@ mod tests {
         app.world_mut().resource_mut::<GuiTick>().0 = 13;
         app.update();
         let shown_crosshair = drawn(480, 270, Indicator::Hidden);
-        assert_eq!(shown(&mut app), shown_crosshair);
+        assert_eq!(layer_quads::<CrosshairLayer>(&mut app), shown_crosshair);
 
         mcrs_minecraft_gui_fixtures::gui_test_app::press(
             &mut app,
@@ -658,7 +662,7 @@ mod tests {
             bevy::input::keyboard::Key::F1,
             None,
         );
-        assert_eq!(shown(&mut app), []);
+        assert_eq!(layer_quads::<CrosshairLayer>(&mut app), []);
 
         mcrs_minecraft_gui_fixtures::gui_test_app::press(
             &mut app,
@@ -666,7 +670,7 @@ mod tests {
             bevy::input::keyboard::Key::F1,
             None,
         );
-        assert_eq!(shown(&mut app), shown_crosshair);
+        assert_eq!(layer_quads::<CrosshairLayer>(&mut app), shown_crosshair);
     }
 
     #[test]
@@ -678,11 +682,14 @@ mod tests {
         for _ in 0..8 {
             app.update();
         }
-        assert_eq!(shown(&mut app), drawn(480, 270, Indicator::Hidden));
+        assert_eq!(
+            layer_quads::<CrosshairLayer>(&mut app),
+            drawn(480, 270, Indicator::Hidden)
+        );
 
         app.insert_resource(CameraMode::ThirdPersonBack);
         app.update();
-        assert_eq!(shown(&mut app), []);
+        assert_eq!(layer_quads::<CrosshairLayer>(&mut app), []);
     }
 
     fn drawn(width: i32, height: i32, indicator: Indicator) -> Vec<GuiQuad> {

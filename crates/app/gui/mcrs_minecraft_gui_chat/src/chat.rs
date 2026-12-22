@@ -433,6 +433,7 @@ impl Plugin for ChatDrawPlugin {
 mod tests {
     use super::*;
     use mcrs_minecraft_font::{GlyphStyle, row_texts};
+    use mcrs_minecraft_gui_fixtures::gui_test_app::layer_quads;
     use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
     use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
 
@@ -539,12 +540,7 @@ mod tests {
                     scale: 1,
                     ..GuiConfig::default()
                 })
-                .insert_resource(GuiSize {
-                    width: 400,
-                    height: 240,
-                    scale: 1,
-                    framebuffer: UVec2::new(400, 240),
-                })
+                .insert_resource(GuiSize::of(UVec2::new(400, 240), 1))
                 .insert_resource(GuiPointer::default())
                 .init_resource::<Time<Real>>();
             gui_test_assets::insert_gui_assets(app.world_mut(), &ATLAS);
@@ -578,12 +574,7 @@ mod tests {
             open(app.world_mut());
             app.update();
             assert!(
-                app.world_mut()
-                    .query_filtered::<&GuiLayer, With<ChatLayer>>()
-                    .single(app.world())
-                    .unwrap()
-                    .quads()
-                    .is_empty(),
+                layer_quads::<ChatLayer>(&mut app).is_empty(),
                 "the open clears the chat that is on screen"
             );
             assert!(
@@ -617,12 +608,7 @@ mod tests {
                 scale: 1,
                 ..GuiConfig::default()
             })
-            .insert_resource(GuiSize {
-                width: 400,
-                height: 240,
-                scale: 1,
-                framebuffer: UVec2::new(400, 240),
-            })
+            .insert_resource(GuiSize::of(UVec2::new(400, 240), 1))
             .insert_resource(GuiTick(1))
             .insert_resource(chat)
             .insert_resource(lines);
@@ -632,10 +618,7 @@ mod tests {
                 .spawn(mcrs_minecraft_client_session::LocalPlayer);
             let drawn = |app: &mut App| {
                 app.update();
-                let mut layer = app
-                    .world_mut()
-                    .query_filtered::<&GuiLayer, With<ChatLayer>>();
-                layer.single(app.world()).unwrap().quads().len()
+                layer_quads::<ChatLayer>(app).len()
             };
             assert_ne!(drawn(&mut app), 0, "the line and the overlay show");
             mcrs_minecraft_gui_fixtures::gui_test_app::press(

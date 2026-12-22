@@ -4,7 +4,6 @@ use bevy_ecs::message::MessageReader;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
-use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_cells::{AutosaveCadence, AutosavePlugin};
@@ -38,7 +37,6 @@ const FILLED: BlockPos = BlockPos::new(1, 100, 1);
 
 fn start() -> PlayServer {
     let mut app = host_app::make_host_app();
-    app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
     app.insert_resource(stone_items());
     app.add_plugins(ServerStateHostPlugin);
     app.add_plugins(WorldClockPlugin);

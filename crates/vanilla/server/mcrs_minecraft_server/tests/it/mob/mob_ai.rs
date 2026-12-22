@@ -1,6 +1,5 @@
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
-use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
@@ -33,7 +32,6 @@ fn start() -> (PlayServer, Entity) {
 
 fn start_with(first_ai: fn(&mut bevy_app::App)) -> (PlayServer, Entity) {
     let mut app = host_app::make_host_app();
-    app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
     app.add_plugins(WorldClockPlugin);
     app.insert_resource(AdvanceTime(false));
     app.add_plugins(WorldClockHostPlugin);

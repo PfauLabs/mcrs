@@ -2,12 +2,16 @@ use bevy::prelude::*;
 use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded};
 
 use crate::boss_bars::{self, WorldDarkness};
+use crate::eye_in_water::{EyeInWater, EyeInWaterSystems, probe_eye_in_water};
 use crate::frame_target::{FrameTarget, FrameTargetSystems, aim_frame};
 use crate::hotbar_sync::ApplySelectedSlot;
 use crate::player_killed::{self, PlayerKilled};
 use crate::request_respawn::{self, RequestRespawn};
 use crate::send_chat::{SendChat, send_chat};
 use crate::wheel_input::{WheelInput, WheelInputSet};
+use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_client_player::LocalPlayerTick;
 use mcrs_minecraft_client_session::{LocalPlayer, SessionSet, session_boundary};
 use mcrs_minecraft_server_ticking::WorldTicks;
 
@@ -16,6 +20,7 @@ pub struct ClientWorldPlugin;
 impl Plugin for ClientWorldPlugin {
     fn build(&self, app: &mut App) {
         app.register_required_components::<LocalPlayer, FrameTarget>()
+            .register_required_components::<LocalPlayer, EyeInWater>()
             .init_resource::<WheelInput>()
             .init_resource::<WorldDarkness>()
             .add_message::<ConnectionEnded>()
@@ -54,6 +59,13 @@ impl Plugin for ClientWorldPlugin {
                         .in_set(WorldTicks)
                         .run_if(boss_bars::world_darkness_moves),
                 ),
+            )
+            .add_systems(
+                FixedUpdate,
+                probe_eye_in_water
+                    .run_if(resource_exists::<ColumnStore>.and_then(resource_exists::<Blocks>))
+                    .in_set(EyeInWaterSystems)
+                    .before(LocalPlayerTick),
             )
             .add_systems(PostUpdate, aim_frame.in_set(FrameTargetSystems))
             .add_systems(

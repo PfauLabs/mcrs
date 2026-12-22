@@ -1,7 +1,6 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{In, ResMut, Resource, With};
 use bevy_math::{BVec3, DVec3};
-use bevy_time::TimeUpdateStrategy;
 use mcrs_command::Limits;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::IntegerArgument;
@@ -713,7 +712,6 @@ fn execute_predicate_sees_the_rain_of_the_host() {
 
 fn weather_events_after_clear_in_rain(dimensions: &[(&str, &str)]) -> Vec<Vec<Vec<GameEventKind>>> {
     let mut app = command_host(Limits::default());
-    app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
     app.insert_resource(raining());
     app.add_plugins((ServerStateHostPlugin, ServerStatePlugin));
     let mut server = PlayServer::start_in(app, dimensions, &[(OPERATOR, 2)], 0);
@@ -795,7 +793,6 @@ fn a_weather_dimension_with_no_player_steps_its_strengths_with_the_overworld() {
 #[test]
 fn with_no_weather_dimension_the_weather_command_writes_a_state_that_does_not_advance() {
     let mut app = command_host(Limits::default());
-    app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
     app.insert_resource(raining());
     app.add_plugins((ServerStateHostPlugin, ServerStatePlugin));
     let mut server = PlayServer::start_in(
@@ -836,9 +833,8 @@ fn with_no_weather_dimension_the_weather_command_writes_a_state_that_does_not_ad
     );
 }
 
-fn bridged_tick(server: &mut PlayServer) -> f32 {
+fn bridged_tick(server: &mut PlayServer) {
     server.app.update();
-    let rain = server.app.world().resource::<Weather>().level.rain;
     between_ticks(&mut server.app);
     deliver_answers(server.app.world_mut(), Answers::All);
     server
@@ -846,7 +842,6 @@ fn bridged_tick(server: &mut PlayServer) -> f32 {
         .world_mut()
         .run_system_cached(bridge_outbound)
         .unwrap();
-    rain
 }
 
 fn bridge_packets(app: &mut bevy_app::App) {
@@ -888,7 +883,6 @@ fn received_by(server: &mut PlayServer, connection: Entity) -> Vec<PacketPayload
 #[test]
 fn a_join_in_the_tick_of_a_weather_step_gets_each_step_once() {
     let mut app = command_host(Limits::default());
-    app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
     app.insert_resource(Weather {
         raining: true,
         ..Weather::default()
@@ -907,7 +901,12 @@ fn a_join_in_the_tick_of_a_weather_step_gets_each_step_once() {
     let dim = server.dim;
     let anchor = server.admit(dim, OPERATOR, "Op");
     let connection = connect(&mut server, anchor);
-    let rains: Vec<f32> = (0..10).map(|_| bridged_tick(&mut server)).collect();
+    let rains: Vec<f32> = (0..10)
+        .map(|_| {
+            bridged_tick(&mut server);
+            server.app.world().resource::<Weather>().level.rain
+        })
+        .collect();
 
     let received = received_by(&mut server, connection);
     let login = received
@@ -950,8 +949,7 @@ fn a_join_in_the_tick_of_a_clock_edit_elsewhere_gets_the_edit_after_its_level_pa
     let nether = server.dim;
     let operator = server.admit(nether, OPERATOR, "Op");
     for _ in 0..3 {
-        server.app.update();
-        between_ticks(&mut server.app);
+        bridged_tick(&mut server);
     }
 
     server.queue(
@@ -964,14 +962,8 @@ fn a_join_in_the_tick_of_a_clock_edit_elsewhere_gets_the_edit_after_its_level_pa
     let guest = server.admit(overworld, GUEST, "Guest");
     let connection = connect(&mut server, guest);
     for _ in 0..3 {
-        server.app.update();
-        between_ticks(&mut server.app);
+        bridged_tick(&mut server);
     }
-    server
-        .app
-        .world_mut()
-        .run_system_cached(bridge_outbound)
-        .unwrap();
 
     let latest: Vec<i64> = received_by(&mut server, connection)
         .iter()

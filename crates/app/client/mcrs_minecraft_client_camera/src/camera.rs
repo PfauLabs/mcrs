@@ -1,8 +1,6 @@
 use crate::camera_distance::{self, NEAR_PLANE, ThirdPerson, View, VisualShapes};
 use crate::medium::{self, NearPlaneFrame};
-use crate::underwater_vision::{
-    EyeInWater, UnderwaterVisionTicks, reset_ticks_on, tick_underwater_vision,
-};
+use crate::underwater_vision::{UnderwaterVisionTicks, reset_ticks_on, tick_underwater_vision};
 use bevy::camera::CameraUpdateSystems;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::input::common_conditions::input_just_pressed;
@@ -20,6 +18,7 @@ use mcrs_minecraft_client_player::{
 use mcrs_minecraft_client_session::{
     ChunkCacheRadius, LocalPlayer, RequestedViewDistance, look_direction,
 };
+use mcrs_minecraft_client_world::EyeInWaterSystems;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -60,7 +59,6 @@ impl Plugin for CameraPlugin {
             .insert_resource(RenderDistance(VIEW_DISTANCE_DEFAULT))
             .register_required_components::<LocalPlayer, Transform>()
             .register_required_components::<LocalPlayer, UnderwaterVisionTicks>()
-            .register_required_components::<LocalPlayer, EyeInWater>()
             .add_observer(reset_ticks_on)
             .add_systems(Startup, spawn_camera)
             .add_systems(
@@ -79,8 +77,7 @@ impl Plugin for CameraPlugin {
                 (
                     apply_perspective_presses.run_if(presses_counted),
                     tick_camera,
-                    tick_underwater_vision
-                        .run_if(resource_exists::<ColumnStore>.and_then(resource_exists::<Blocks>)),
+                    tick_underwater_vision.after(EyeInWaterSystems),
                 )
                     .chain()
                     .before(LocalPlayerTick),

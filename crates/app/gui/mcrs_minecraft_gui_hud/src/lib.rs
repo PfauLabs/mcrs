@@ -1,3 +1,4 @@
+mod air_hud;
 mod attack_indicator;
 mod attack_range;
 mod boss_bar_hud;
@@ -10,6 +11,7 @@ mod hud_visibility;
 mod spectator_blocks;
 mod title_hud;
 
+pub use air_hud::AirHudPlugin;
 pub use boss_bar_hud::BossBarHudPlugin;
 pub use crosshair::CrosshairPlugin;
 pub use experience_hud::ExperienceHudPlugin;

@@ -226,8 +226,8 @@ struct ClientWorld<'a, 'w, 's> {
     attack_knockback: f32,
     counter: Option<Mut<'a, AttackCounter>>,
     tick: Option<&'a GuiTick>,
-    store: &'a mut ColumnStore,
-    predictions: &'a mut BlockPredictions,
+    store: Mut<'a, ColumnStore>,
+    predictions: Mut<'a, BlockPredictions>,
     blocks: &'a BlockDefinitions,
     connection: &'a mut ClientConnection,
     permission: PermissionLevel,
@@ -353,14 +353,7 @@ fn attack(
     let input = input.take().with(scripted.attack);
     let (transform, motion, attributes, mode, permission, counter, slots, selected, synced) =
         player.into_inner();
-    let (
-        Some(reach),
-        Some(connection),
-        Some(mode),
-        Some(blocks),
-        Some(mut store),
-        Some(mut predictions),
-    ) = (
+    let (Some(reach), Some(connection), Some(mode), Some(blocks), Some(store), Some(predictions)) = (
         attributes
             .map(Attributes::instances)
             .and_then(Reach::from_instances),
@@ -369,8 +362,7 @@ fn attack(
         blocks,
         store,
         predictions,
-    )
-    else {
+    ) else {
         return;
     };
     let (mut connection, state) = connection.into_inner();
@@ -394,8 +386,8 @@ fn attack(
         attack_knockback,
         counter,
         tick: tick.as_deref(),
-        store: &mut store,
-        predictions: &mut predictions,
+        store: store.into(),
+        predictions: predictions.into(),
         blocks: &blocks,
         connection: &mut connection,
         permission: permission.copied().unwrap_or_default(),
