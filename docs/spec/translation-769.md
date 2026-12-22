@@ -198,11 +198,13 @@ map. Kind: wire. Confidence: high.
 | each component test of a block predicate, and each slot group of a saddle | `degraded` | TR769-ITEM-003 |
 | each entry of a debug stick state for a source-only block | `degraded` | TR769-ITEM-002 |
 | a component that the hop removes because 1.21.4 has no form for its value | `degraded` | TR769-ITEM-003 |
+| each `lock` of a block entity that the hop removes | `degraded` | TR769-NBT-001 |
 | each click event or hover event with an unknown action | `degraded` | TR769-TXT-001 |
 | each removed synchronized registry, and its tags | `pruned` | TR769-CFG-002, TR769-CFG-004 |
 | each tag entry with a source-only key | `pruned` | TR769-CFG-004 |
 | each known pack in the answer of the client | `pruned` | TR769-SB-003 |
 | each component or text event that the up hop removes | `pruned` | TR769-SB-001, TR769-TXT-001 |
+| each String that is not a JSON text, in a creative stack | `pruned` | TR769-TXT-002 |
 | each never-matching claim | `resynced` | TR769-SB-002 |
 
 - **Kept ids:** a spawn over the limit adds 1 to `entity_cap_reached` (TR769-ENT-001).
@@ -219,8 +221,11 @@ is a chain of independent maps. Kind: semantic. Confidence: medium.
 - **Size of a packet:** each 1.21.4 packet obeys the frame limits of `compression.md`, FRAME-003.
   A packet that does not fit is an untranslatable value (TR769-GEN-003).
 - **Depth:** each hop reads a nested value to a depth of at most 512. This applies to NBT
-  (`nbt-quota.md`), to a JSON text, to a nested slot display and to a nested item stack. A deeper
-  value is an untranslatable value.
+  (`nbt-quota.md`), to a nested slot display and to a nested item stack. A deeper value is an
+  untranslatable value.
+- **Depth of a JSON text:** the limit is 128. A JSON text with 128 or more nested objects and
+  arrays does not parse. In a packet whose text is JSON, it is an untranslatable value. In a
+  creative stack, it is a String that is not a JSON text (TR769-TXT-002).
 - **Up hop:** one 1.21.4 packet gives at most one 1.21.5 packet.
 
 Provenance: `design`. Reason: a bound on each hop keeps the cost of a chain known for each input
@@ -972,7 +977,7 @@ for the `/` of a command and the schemes of a URL. Kind: wire. Confidence: high.
 - **Hover:** no client shows the hover of these texts, so the removal adds to no counter.
 - **Up hop:** the up hop reads the JSON, removes each `hoverEvent`, and applies the inverse map.
   `true` and `false` become the Bytes 1 and 0. A String that is not a JSON text becomes a text with
-  the String as its content.
+  the String as its content, and adds 1 to `pruned`.
 - **Experiment, value capture:** the 1.21.4 server sends a JSON text at each of these places. The
   1.21.5 server sends the text as NBT.
 
@@ -1250,6 +1255,8 @@ high.
   the `item` of a decorated pot and of a brushable block, and the `Items` of a campfire. The
   `display_item` in `shared_data` of a vault is one more.
 - **Components:** a compound `components` of the block entity maps by TR769-ITEM-006.
+- **Lock:** the compound `lock` maps as the component `lock` of TR769-ITEM-002. The down hop
+  removes a `lock` that has no 1.21.4 form, and adds 1 to `degraded`.
 - **Entities:** the compound `entity` of `SpawnData` of a spawner, and of `spawn_data` of a trial
   spawner, maps by TR769-NBT-002. The same applies to the `entity` of each `data` of a list of
   potential spawns.
@@ -1257,7 +1264,8 @@ high.
 - **References:** the keys in each value map by TR769-CFG-005.
 - **Experiment, value capture:** each server sends the values of this rule in these forms.
 
-Provenance: `black_box_confirmed` (value capture), `documentation` for `LastOutput`. Kind: wire.
+Provenance: `black_box_confirmed` (value capture), `documentation` for `LastOutput`, `design` for
+the removal of a `lock`. Kind: wire.
 Confidence: high.
 
 ### TR769-NBT-002: Entity of a spawner

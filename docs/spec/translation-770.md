@@ -430,25 +430,26 @@ client can show. Kind: wire. Confidence: medium.
   - a String `action` with the value `custom`.
 
   A String `type` with no namespace has the namespace `minecraft`.
-- **Behavior, waiting dialog:** the down hop does not send the dialog. It closes the session. The
-  client gets one `disconnect` of CONFIGURATION with a literal text, and then the connection
-  closes (`login.md`, LOGIN-OTH-005).
+- **Behavior, waiting dialog:** the down hop does not send the dialog. It sends one `disconnect` of
+  CONFIGURATION with a literal text in its place. The client then closes the connection.
+- **After the `disconnect`:** the hop does not close the session, and it keeps no state for this
+  case. Later packets of the server can follow the `disconnect`. They have no effect on a client
+  that left.
 - **Text for the code of conduct:** the text is
   `This server has rules that version 1.21.5 cannot show. Join with version 1.21.6 or later.` The
   hop uses this text when the NBT has a String `id` with the value `mcrs:code_of_conduct/accept`.
 - **Text for each other waiting dialog:** the text is
   `This server asks a question that version 1.21.5 cannot show. Join with version 1.21.6 or later.`
-- **Configuration:** a user of the library can replace each of the two texts.
 - **Behavior, other dialog:** the down hop does not send the dialog, and the session continues.
 - **Behavior, clear:** the down hop does not send `clear_dialog`.
 - **Count:** each `show_dialog` and each `clear_dialog` adds 1 to `dropped`.
 - **Never accepted:** the hop never accepts the rules of a server for the player.
-- **Copy:** the queue copy applies this rule and keeps no state. It sends no packet of the server
-  after the `disconnect`.
+- **Copy:** the queue copy applies this rule.
 - **Experiment, client disconnect:** the 1.21.5 client leaves CONFIGURATION at the `disconnect`
   and shows the text.
 
-Provenance: `design`, `black_box_confirmed` (client disconnect) for the result. Reason: 770 has no
+Provenance: `design` for the behavior of the hop, `black_box_confirmed` (client disconnect) for the
+result. Reason: 770 has no
 packet that shows a question and gives an answer. With no answer, the server waits and the player
 sees an endless join. An automatic accept tells the server that a player accepted rules that the
 player never saw. Kind: semantic. Confidence: medium.
@@ -1505,5 +1506,3 @@ No question of this list blocks an implementation. Each rule stands with no answ
     `edit_book`, `set_beacon` and `sign_update`.
 - **Hash values of a claim.** No run compares the hash of a component between the two versions
   (TR770-SB-004). A run with `container_click` for each release can check it.
-- **LOGIN of protocol 770.** `login.md`, LOGIN-VER-001, does not list the protocol version 770. A
-  server that accepts a client of this protocol needs an update of that document.
