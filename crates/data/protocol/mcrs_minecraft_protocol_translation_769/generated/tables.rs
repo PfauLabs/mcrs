@@ -411,14 +411,6 @@ pub(crate) static BLOCK_RULES: [BlockRule; 3] = [
         mapped: &[],
     },
 ];
-pub(crate) struct SoundIds {
-    pub(crate) key: &'static str,
-    pub(crate) newer: Option<u32>,
-}
-pub(crate) static SOUND_IDS: [SoundIds; 1] = [SoundIds {
-    key: "minecraft:entity.wolf.howl",
-    newer: None,
-}];
 use crate::hidden_default::{HiddenDefault, HiddenValue, Modifier};
 pub(crate) static HIDDEN_DEFAULTS: [HiddenDefault; 81] = [
     HiddenDefault {

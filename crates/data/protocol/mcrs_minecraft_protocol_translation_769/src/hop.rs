@@ -17,13 +17,14 @@ use crate::data::KEY_SUBSTITUTES;
 use crate::stack::{RULES, advancements_tail};
 use crate::state::State;
 use crate::{
-    chat, chunk, clientbound, commands, configuration, entity, equipment, orbs, spawner, teams,
+    block_entity, chat, chunk, clientbound, commands, configuration, entity, equipment, orbs, teams,
 };
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_4,
     session: &[
         newer::ADD_ENTITY,
+        newer::BUNDLE_DELIMITER,
         newer::REMOVE_ENTITIES,
         newer::SET_ENTITY_DATA,
         newer::SET_ENTITY_MOTION,
@@ -61,7 +62,14 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(newer::CHUNKS_BIOMES, chunk::chunks_biomes),
     HookRow::play(newer::BLOCK_ENTITY_DATA, |c, f| {
         let target = c.target()?;
-        block_entity_data(c.hop, c.session, target, spawner::saved, f.body, &mut c.out)
+        block_entity_data(
+            c.hop,
+            c.session,
+            target,
+            block_entity::saved,
+            f.body,
+            &mut c.out,
+        )
     }),
     HookRow::play(newer::SECTION_BLOCKS_UPDATE, section_blocks_update),
     HookRow::play(newer::LEVEL_EVENT, |c, f| {
@@ -92,8 +100,9 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(newer::PLAYER_CHAT, chat::player_chat),
     HookRow::play(newer::SET_PLAYER_TEAM, teams::player_team),
     HookRow::play(newer::ADD_ENTITY, orbs::add_entity),
+    HookRow::play(newer::BUNDLE_DELIMITER, orbs::release_held),
     HookRow::play(newer::REMOVE_ENTITIES, orbs::remove_entities),
-    HookRow::play(newer::SET_ENTITY_MOTION, orbs::entity_motion),
+    HookRow::play(newer::SET_ENTITY_MOTION, orbs::release_held),
     HookRow::play(newer::SET_ENTITY_DATA, entity::entity_data),
     HookRow::play(newer::SET_EQUIPMENT, equipment::set_equipment),
     HookRow::play(newer::UPDATE_ADVANCEMENTS, |c, f| {

@@ -6,10 +6,12 @@ use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::{Frame, HolderId, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{
-    AddedTag, Ctx, Handled, RegistryEntry, registry_data,
+    AddedTag, Ctx, Handled, RegistryEntry, child_mut, registry_data,
 };
 use mcrs_minecraft_resource::rl;
 
+use crate::body::HOVERS;
+use crate::reference::{self, TEXT_FIELDS};
 use crate::state::State;
 
 pub(crate) const INSTRUMENT: &str = "minecraft:instrument";
@@ -73,7 +75,7 @@ fn record_holders(
     Ok(())
 }
 
-fn entry(_: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), TranslateError> {
+fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), TranslateError> {
     let NbtTag::Compound(body) = entry.tag else {
         return Ok(());
     };
@@ -98,16 +100,19 @@ fn entry(_: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), Transla
         }
         _ => {}
     }
+    let mut lost = 0u64;
+    for name in TEXT_FIELDS {
+        if let Some(text) = child_mut(body, name) {
+            lost = lost.saturating_add(HOVERS.tree(text));
+        }
+    }
+    c.session
+        .count_degraded(lost.saturating_add(reference::compound(body)));
     Ok(())
 }
 
 fn biome(body: &mut NbtCompound) {
-    if let Some(NbtTag::Compound(effects)) = body
-        .child_tags
-        .iter_mut()
-        .find(|(name, _)| name == "effects")
-        .map(|(_, value)| value)
-    {
+    if let Some(NbtTag::Compound(effects)) = child_mut(body, "effects") {
         effects
             .child_tags
             .retain(|(name, _)| name != "dry_foliage_color");

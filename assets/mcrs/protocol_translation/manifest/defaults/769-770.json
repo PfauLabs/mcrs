@@ -6,8 +6,5 @@
   "hidden": [
     "minecraft:attribute_modifiers",
     "minecraft:jukebox_playable"
-  ],
-  "sound_ids": [
-    "minecraft:entity.wolf.howl"
   ]
 }

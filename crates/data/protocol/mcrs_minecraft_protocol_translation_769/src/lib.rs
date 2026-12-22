@@ -3,6 +3,7 @@
 extern crate alloc;
 extern crate std;
 
+mod block_entity;
 mod body;
 mod chat;
 mod chunk;
@@ -20,6 +21,7 @@ mod hidden_default;
 mod hop;
 mod orbs;
 mod potion;
+mod reference;
 mod saved;
 mod spawner;
 mod stack;

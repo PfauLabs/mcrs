@@ -7,6 +7,7 @@ use mcrs_minecraft_text::field_name::{
     ACTION, EXTRA, HOVER_EVENT, NAME, SEPARATOR, SHOW_ENTITY, SHOW_ITEM, SHOW_TEXT, VALUE, WITH,
 };
 
+use crate::body::HOVERS;
 use crate::event::{self, OLDER_HOVER_EVENT};
 
 pub(crate) type ItemUp = fn(&mut NbtCompound) -> HoverItem;
@@ -37,6 +38,10 @@ pub(crate) fn to_json(hovers: &Hovers, text: &mut NbtTag) -> Result<u64, ShapeEr
     let degraded = hovers.tree(text);
     *text = NbtTag::String(text_to_json(text).map_err(|_| ShapeError::Malformed)?);
     Ok(degraded)
+}
+
+pub(crate) fn json(text: &mut NbtTag) -> u64 {
+    to_json(&HOVERS, text).unwrap_or(1)
 }
 
 pub(crate) fn from_json(text: &mut NbtTag) -> u64 {

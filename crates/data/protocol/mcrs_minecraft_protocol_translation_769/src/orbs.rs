@@ -66,7 +66,7 @@ pub(crate) fn remove_entities(
     Ok(Handled::Pass)
 }
 
-pub(crate) fn entity_motion(
+pub(crate) fn release_held(
     c: &mut Ctx<'_, State>,
     _: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
