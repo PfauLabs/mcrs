@@ -133,7 +133,7 @@ fn every_serverbound_record_of_the_capture_translates_and_decodes() {
     let bytes = std::fs::read(std::path::Path::new("tests/fixtures/776.cap")).unwrap();
     let (older, newer) = (names(776), names(777));
     let mut inbound = Inbound::new();
-    let mut walker = Walker::new(layouts_778().stacks, |_| {});
+    let mut walker = Walker::new(layouts_777().stacks, |_| {});
     let mut rest = bytes.strip_prefix(MAGIC).unwrap();
     let (mut seen, mut merged, mut waiting) = (0, 0, false);
     while !rest.is_empty() {
@@ -155,18 +155,16 @@ fn every_serverbound_record_of_the_capture_translates_and_decodes() {
         );
         let mut name = &older[usize::try_from(id).unwrap()];
         for (target, translated) in &out {
+            let layout =
+                layouts_777().packet(ConnectionState::Game, PacketSide::Serverbound, *target);
             let target = &newer[usize::try_from(*target).unwrap()];
             if after_accept {
                 assert_eq!(target, "minecraft:accept_teleportation");
                 name = target;
             }
             assert_eq!(target, name);
-            match layouts_778().find(
-                ConnectionState::Game,
-                PacketSide::Serverbound,
-                name.trim_start_matches("minecraft:"),
-            ) {
-                Some(layout) => walker.body(layout, translated).unwrap(),
+            match layout {
+                Some(layout) => walker.body(&layout.layout, translated).unwrap(),
                 None => assert_eq!(translated, body, "{name}"),
             }
         }
@@ -498,6 +496,6 @@ fn a_creative_stack_maps_its_item_and_rewrites_its_patch() {
     );
 }
 
-fn layouts_778() -> &'static Layouts {
-    layouts(778).unwrap()
+fn layouts_777() -> &'static Layouts {
+    layouts(777).unwrap()
 }

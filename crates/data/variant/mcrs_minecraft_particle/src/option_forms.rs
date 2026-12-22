@@ -15,7 +15,7 @@ pub enum OptionsForm {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OptionsRow {
+pub(crate) struct OptionsRow {
     pub id: u32,
     pub form: OptionsForm,
 }
@@ -27,7 +27,7 @@ pub struct OptionsTable {
 
 impl OptionsTable {
     #[must_use]
-    pub const fn new(rows: &'static [OptionsRow]) -> Self {
+    pub(crate) const fn new(rows: &'static [OptionsRow]) -> Self {
         Self { rows }
     }
 

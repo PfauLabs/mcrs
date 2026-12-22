@@ -25,11 +25,9 @@ fn packing_and_unpacking_are_inverses() {
             PackedArray::packed_len(bits_of(bits), cells.len())
         );
 
+        let bytes: Vec<u8> = packed.iter().flat_map(|word| word.to_be_bytes()).collect();
         let mut out = vec![0u16; Section16::ENTRY_COUNT];
-        PackedArray::new(bits_of(bits), &packed, cells.len())
-            .unwrap()
-            .unpack_into(&mut out)
-            .unwrap();
+        PackedArray::unpack_be_bytes(bits_of(bits), &bytes, &mut out).unwrap();
         assert_eq!(out, cells, "{bits} bits");
     }
 }
@@ -46,8 +44,10 @@ fn a_data_array_of_the_wrong_length_is_an_error() {
     );
 
     let mut out = [0u16; 64];
-    let fits_48 = PackedArray::new(bits_of(4), &[0i64; 3], 48).unwrap();
-    assert_eq!(fits_48.unpack_into(&mut out), Err(short));
+    assert_eq!(
+        PackedArray::unpack_be_bytes(bits_of(4), &[0; 24], &mut out),
+        Err(short)
+    );
 }
 
 #[test]

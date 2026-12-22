@@ -9,27 +9,9 @@ pub struct MobSpawned {
 }
 
 #[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
 pub struct MobSwung {
     pub entity: Entity,
     pub hand: Hand,
     pub animation: SwingAnimationKind,
     pub duration: i32,
-}
-
-impl MobSwung {
-    #[must_use]
-    pub const fn new(
-        entity: Entity,
-        hand: Hand,
-        animation: SwingAnimationKind,
-        duration: i32,
-    ) -> Self {
-        Self {
-            entity,
-            hand,
-            animation,
-            duration,
-        }
-    }
 }

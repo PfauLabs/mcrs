@@ -3,7 +3,6 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DataComponentType, MAP_COLOR_776, SWING_ANIMATION_776,
 };
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
-use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_layout::layouts;
 use std::collections::BTreeMap;
 
@@ -1285,12 +1284,8 @@ fn collect(protocol: i32) -> Found {
         "{root}/crates/data/protocol/mcrs_minecraft_protocol_layout/tests/fixtures/{protocol}-items.cap"
     ))
     .unwrap();
-    let shapes = if protocol == 776 {
-        SHAPES_776
-    } else {
-        SHAPES_777
-    };
-    let mut walker = Walker::new(shapes, |_| {});
+    let layouts = layouts(protocol).unwrap();
+    let mut walker = Walker::new(layouts.stacks, |_| {});
     let mut found = Found::default();
     let mut rest = bytes.strip_prefix(MAGIC).unwrap();
     while !rest.is_empty() {
@@ -1310,9 +1305,11 @@ fn collect(protocol: i32) -> Found {
             ("play", ConnectionState::Game),
         ][usize::from(head[9])];
         let table = format!("{state}/{side}");
-        let name = names[&table][length(&mut packet)].trim_start_matches("minecraft:");
-        if let Some(layout) = layouts_778().find(state_kind, side_kind, name) {
-            locate(&mut walker, layout, &mut packet, &mut found);
+        let id = length(&mut packet);
+        let name = names[&table][id].trim_start_matches("minecraft:");
+        let described = layouts.packet(state_kind, side_kind, i32::try_from(id).unwrap());
+        if let Some(described) = described {
+            locate(&mut walker, &described.layout, &mut packet, &mut found);
             assert!(packet.is_empty(), "{table} {name}");
         }
     }
@@ -1376,8 +1373,4 @@ fn every_stack_of_a_26_2_session_rewrites_up_and_every_stack_of_a_26_3_session_r
         newer_session.stacks.len(),
         newer_session.templates.len()
     );
-}
-
-fn layouts_778() -> &'static Layouts {
-    layouts(778).unwrap()
 }

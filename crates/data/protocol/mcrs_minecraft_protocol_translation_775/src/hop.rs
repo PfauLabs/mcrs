@@ -1,5 +1,4 @@
 use mcrs_minecraft_protocol::PROTOCOL_26_1;
-use mcrs_minecraft_protocol_clientbound::level_event;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::configuration_clientbound as configuration_source;
@@ -33,6 +32,9 @@ pub static HOP: Hop<()> = Hop {
 };
 
 const _: () = assert!(HOP.unique(), "a key of the hop 775 table has two rules");
+
+const POINTED_DRIPSTONE_LANDS: i32 = 1045;
+const SULFUR_SPIKE_LANDS: i32 = 1052;
 
 const DOWN: &[HookRow<()>] = &[
     HookRow::new(
@@ -78,9 +80,8 @@ const DOWN: &[HookRow<()>] = &[
             c,
             f,
             LevelEvents {
-                renames: &level_event::RENAMED_776,
-                dropped: &[],
-                block_state: &level_event::BLOCK_STATE_777,
+                renames: &[(SULFUR_SPIKE_LANDS, POINTED_DRIPSTONE_LANDS)],
+                ..LevelEvents::UNCHANGED
             },
         )
     }),

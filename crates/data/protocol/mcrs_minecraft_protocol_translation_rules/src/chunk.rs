@@ -236,7 +236,7 @@ pub fn chunk_sections<'a>(e: &mut Editor<'a, '_>) -> Result<Part<'a, &'a [u8]>, 
     })
 }
 
-pub fn map_sections(
+pub(crate) fn map_sections(
     data: &[u8],
     out: &mut Vec<u8>,
     states: &Remap,
@@ -367,7 +367,7 @@ fn skip_nbt(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     e.read_to(rest).map(drop)
 }
 
-pub fn block_entity_counted(
+pub(crate) fn block_entity_counted(
     e: &mut Editor<'_, '_>,
     degraded: &mut u64,
     keys: fn(&mut NbtTag) -> u64,
@@ -512,6 +512,12 @@ pub struct LevelEvents<'a> {
 }
 
 impl LevelEvents<'_> {
+    pub const UNCHANGED: LevelEvents<'static> = LevelEvents {
+        renames: &[],
+        dropped: &[],
+        block_state: &[2001, 3008],
+    };
+
     pub(crate) fn edit(
         &self,
         e: &mut Editor<'_, '_>,

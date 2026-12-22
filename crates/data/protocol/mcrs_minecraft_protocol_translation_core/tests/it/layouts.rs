@@ -72,14 +72,14 @@ fn decode(bytes: &[u8], protocol: i32, layouts: &Layouts) -> Decoded {
             ("play", ConnectionState::Game),
         ][usize::from(head[9])];
         let table = format!("{state}/{side}");
-        let id = usize::try_from(var_int(&mut packet)).unwrap();
-        let name = names[&table][id].trim_start_matches("minecraft:");
+        let id = i32::try_from(var_int(&mut packet)).unwrap();
+        let name = names[&table][usize::try_from(id).unwrap()].trim_start_matches("minecraft:");
         let key = format!("{table} {name}");
         *decoded.frames.entry(key.clone()).or_default() += 1;
         let result = layouts
-            .find(state_kind, side_kind, name)
+            .packet(state_kind, side_kind, id)
             .ok_or(LayoutError::Undescribed("the packet"))
-            .and_then(|layout| walker.body(layout, packet));
+            .and_then(|described| walker.body(&described.layout, packet));
         match result {
             Ok(()) => {}
             Err(LayoutError::Undescribed(_)) => {

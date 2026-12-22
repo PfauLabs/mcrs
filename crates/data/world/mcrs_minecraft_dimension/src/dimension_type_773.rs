@@ -4,8 +4,8 @@ use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::Skybox;
 
-pub const NETHER_FIXED_TIME_773: i64 = 18000;
-pub const OTHER_FIXED_TIME_773: i64 = 6000;
+const NETHER_FIXED_TIME_773: i64 = 18000;
+const OTHER_FIXED_TIME_773: i64 = 6000;
 
 impl Skybox {
     #[must_use]

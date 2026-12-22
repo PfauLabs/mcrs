@@ -9,7 +9,8 @@ use serde_json::Value;
 use mcrs_minecraft_environment::{ClockTime, ClockTimeMarker};
 use mcrs_minecraft_environment::{Easing, NamedEasing, Timeline};
 use mcrs_minecraft_environment_attribute::{
-    Argument, ArgumentKind, AttributeType, AttributeValue, Interpolation, PlainValue, read_argument,
+    Argument, ArgumentKind, AttributeType, AttributeValue, Interpolation, PlainValue, info,
+    read_argument,
 };
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment_modifier::Operation;
@@ -105,6 +106,10 @@ fn the_modifiers_agree_with_the_artefact() {
     let mut count = 0;
     for (type_name, modifiers) in entries(section("modifiers")) {
         let kind = kind(type_name);
+        let attribute = EnvironmentAttribute::ALL
+            .iter()
+            .copied()
+            .find(|attribute| info(*attribute).kind == kind);
         for (modifier_name, cases) in entries(modifiers) {
             let modifier = Operation::from_name(modifier_name).unwrap();
             let argument_kind = ArgumentKind::of(modifier, kind).unwrap();
@@ -114,7 +119,8 @@ fn the_modifiers_agree_with_the_artefact() {
                     ArgumentKind::Value(AttributeType::Integer) => {
                         Argument::Value(value(AttributeType::Integer, &case["argument"]))
                     }
-                    other => Argument::read(other, &tag(&case["argument"])).unwrap(),
+                    _ => read_argument(attribute.unwrap(), modifier, &tag(&case["argument"]))
+                        .unwrap(),
                 };
                 let expected = value(kind, &case["result"]);
                 let actual = argument.apply(modifier, &subject).unwrap();

@@ -176,10 +176,12 @@ fn outcome(scene: &TestScene, pig: Entity) -> Option<HitOutcome> {
 }
 
 fn swing(scene: &mut TestScene, pig: Entity, hand: Hand, animation: SwingAnimationKind) {
-    scene
-        .app
-        .world_mut()
-        .write_message(MobSwung::new(pig, hand, animation, 6));
+    scene.app.world_mut().write_message(MobSwung {
+        entity: pig,
+        hand,
+        animation,
+        duration: 6,
+    });
 }
 
 #[test]

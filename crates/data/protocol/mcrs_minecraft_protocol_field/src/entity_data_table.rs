@@ -1,5 +1,3 @@
-use crate::entity::MetaDataValue;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IdValue {
     Stack,
@@ -79,57 +77,7 @@ pub enum EntityDataKind {
 
 impl EntityDataKind {
     #[must_use]
-    pub const fn of(value: &MetaDataValue<'_>) -> Self {
-        match value {
-            MetaDataValue::Byte(_) => Self::Byte,
-            MetaDataValue::VarInt(_) => Self::VarInt,
-            MetaDataValue::VarLong(_) => Self::VarLong,
-            MetaDataValue::Float(_) => Self::Float,
-            MetaDataValue::String(_) => Self::String,
-            MetaDataValue::Text(_) => Self::Text,
-            MetaDataValue::OptionalText(_) => Self::OptionalText,
-            MetaDataValue::Slot(_) => Self::Slot,
-            MetaDataValue::Boolean(_) => Self::Boolean,
-            MetaDataValue::Rotations(_) => Self::Rotations,
-            MetaDataValue::BlockPos(_) => Self::BlockPos,
-            MetaDataValue::OptionalBlockPos(_) => Self::OptionalBlockPos,
-            MetaDataValue::Direction(_) => Self::Direction,
-            MetaDataValue::OptionalLivingEntityReference(_) => Self::OptionalLivingEntityReference,
-            MetaDataValue::BlockState(_) => Self::BlockState,
-            MetaDataValue::OptionalBlockState(_) => Self::OptionalBlockState,
-            MetaDataValue::Particle => Self::Particle,
-            MetaDataValue::Particles => Self::Particles,
-            MetaDataValue::VillagerData(_) => Self::VillagerData,
-            MetaDataValue::OptionalUnsignedInt(_) => Self::OptionalUnsignedInt,
-            MetaDataValue::Pose(_) => Self::Pose,
-            MetaDataValue::CatVariant(_) => Self::CatVariant,
-            MetaDataValue::CatSoundVariant(_) => Self::CatSoundVariant,
-            MetaDataValue::CowVariant(_) => Self::CowVariant,
-            MetaDataValue::CowSoundVariant(_) => Self::CowSoundVariant,
-            MetaDataValue::WolfVariant(_) => Self::WolfVariant,
-            MetaDataValue::WolfSoundVariant(_) => Self::WolfSoundVariant,
-            MetaDataValue::FrogVariant(_) => Self::FrogVariant,
-            MetaDataValue::PigVariant(_) => Self::PigVariant,
-            MetaDataValue::PigSoundVariant(_) => Self::PigSoundVariant,
-            MetaDataValue::ChickenVariant(_) => Self::ChickenVariant,
-            MetaDataValue::ChickenSoundVariant(_) => Self::ChickenSoundVariant,
-            MetaDataValue::ZombieNautilusVariant(_) => Self::ZombieNautilusVariant,
-            MetaDataValue::OptionalGlobalPos(_) => Self::OptionalGlobalPos,
-            MetaDataValue::PaintingVariant(_) => Self::PaintingVariant,
-            MetaDataValue::SnifferState(_) => Self::SnifferState,
-            MetaDataValue::ArmadilloState(_) => Self::ArmadilloState,
-            MetaDataValue::CopperGolemState(_) => Self::CopperGolemState,
-            MetaDataValue::WeatheringCopperState(_) => Self::WeatheringCopperState,
-            MetaDataValue::Vec3(_) => Self::Vec3,
-            MetaDataValue::Quaternion(_) => Self::Quaternion,
-            MetaDataValue::ResolvableProfile => Self::ResolvableProfile,
-            MetaDataValue::HumanoidArm(_) => Self::HumanoidArm,
-            MetaDataValue::DyeColor(_) => Self::DyeColor,
-        }
-    }
-
-    #[must_use]
-    pub const fn value(self) -> EntityDataValue {
+    pub(crate) const fn value(self) -> EntityDataValue {
         match self {
             Self::Byte => EntityDataValue::Fixed(1),
             Self::Float => EntityDataValue::Fixed(4),
@@ -187,7 +135,7 @@ pub struct EntityDataTable {
 
 impl EntityDataTable {
     #[must_use]
-    pub const fn new(kinds: &'static [EntityDataKind]) -> Self {
+    pub(crate) const fn new(kinds: &'static [EntityDataKind]) -> Self {
         Self { kinds }
     }
 

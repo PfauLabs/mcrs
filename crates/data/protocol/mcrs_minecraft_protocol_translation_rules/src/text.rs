@@ -655,7 +655,7 @@ pub fn source_only_in(layouts: Option<LayoutPair>, table: KeyTable, key: &str) -
     source_only(newer, older, key)
 }
 
-pub fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {
+pub(crate) fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {
     let named = |keys: &[&str]| keys.iter().any(|known| same_key(known, key));
     named(newer) && !named(older)
 }

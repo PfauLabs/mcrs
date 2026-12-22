@@ -46,7 +46,7 @@ pub struct SectionUpdate {
 }
 
 impl SectionUpdate {
-    pub const LOCAL_BITS: u32 = 12;
+    const LOCAL_BITS: u32 = 12;
 
     pub const fn pack(self) -> i64 {
         ((self.state as i64) << Self::LOCAL_BITS)

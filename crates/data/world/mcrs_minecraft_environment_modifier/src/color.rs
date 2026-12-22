@@ -5,7 +5,7 @@ const RGB_DIGITS: usize = 6;
 const ARGB_DIGITS: usize = 8;
 
 #[must_use]
-pub const fn channel(byte: u32) -> f32 {
+const fn channel(byte: u32) -> f32 {
     (byte & 0xFF) as f32 / CHANNEL_MAX
 }
 

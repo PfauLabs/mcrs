@@ -1,5 +1,4 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_7;
-use mcrs_minecraft_protocol_clientbound::level_event;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v772::{
@@ -66,15 +65,7 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::BLOCK_ENTITY_DATA, chunk::block_entity),
     HookRow::play(source::SECTION_BLOCKS_UPDATE, section_blocks_update),
     HookRow::play(source::LEVEL_EVENT, |c, f| {
-        level_event(
-            c,
-            f,
-            LevelEvents {
-                renames: &[],
-                dropped: &[],
-                block_state: &level_event::BLOCK_STATE_777,
-            },
-        )
+        level_event(c, f, LevelEvents::UNCHANGED)
     }),
     HookRow::play(source::EXPLODE, |c, f| {
         explode(c, f, clientbound::explosion)

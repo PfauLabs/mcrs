@@ -84,7 +84,7 @@ impl PartialEq for Steering {
 
 impl MoveInput {
     #[must_use]
-    pub fn length_squared(&self) -> f64 {
+    pub(crate) fn length_squared(&self) -> f64 {
         let [x, y, z] = [self.sideways, self.vertical, self.forward].map(f64::from);
         x * x + y * y + z * z
     }

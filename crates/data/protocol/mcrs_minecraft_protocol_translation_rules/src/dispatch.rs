@@ -32,7 +32,7 @@ pub struct Ctx<'c, S> {
     target: Result<i32, TranslateError>,
 }
 
-pub struct DownWalk<'a, 'c> {
+pub(crate) struct DownWalk<'a, 'c> {
     pub stacks: Stacks<'a>,
     pub edits: &'a mut Edits,
     pub scratch: &'a mut Vec<u8>,
@@ -60,7 +60,7 @@ impl<'c, S> Ctx<'c, S> {
         self.target
     }
 
-    pub fn down_walk(&mut self) -> DownWalk<'_, 'c> {
+    pub(crate) fn down_walk(&mut self) -> DownWalk<'_, 'c> {
         let session = &mut *self.session;
         DownWalk {
             stacks: Stacks::new(

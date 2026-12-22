@@ -41,7 +41,7 @@ impl HopStates {
 
 impl Session {
     #[must_use]
-    pub fn new(shared: SessionState, hops: Vec<HopContext>) -> Self {
+    pub(crate) fn new(shared: SessionState, hops: Vec<HopContext>) -> Self {
         Self {
             shared,
             states: HopStates::default(),

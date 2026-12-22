@@ -1,6 +1,6 @@
 use mcrs_minecraft_numeric::floor_i32;
 
-pub const END_FOG_FACTOR_773: f32 = 0.15;
+const END_FOG_FACTOR_773: f32 = 0.15;
 
 const CHANNEL_MAX: u32 = 255;
 const SHIFTS: [u32; 3] = [16, 8, 0];

@@ -14,7 +14,7 @@ const HASH_LEN: usize = 4;
 const CLICK_SLOT_LEN: usize = 3;
 const SLOT_LEN: usize = 2;
 
-pub fn hashed_extent<'a>(input: &mut &'a [u8]) -> Result<&'a [u8], TranslateError> {
+pub(crate) fn hashed_extent<'a>(input: &mut &'a [u8]) -> Result<&'a [u8], TranslateError> {
     let start = *input;
     VarInt::decode(input).map_err(|_| MALFORMED)?;
     VarInt::decode(input).map_err(|_| MALFORMED)?;
@@ -41,7 +41,7 @@ fn bounded(count: i32) -> Result<i32, TranslateError> {
     }
 }
 
-pub fn map_claim_with(
+pub(crate) fn map_claim_with(
     e: &mut Editor<'_, '_>,
     remaps: &Remaps,
     component: impl Fn(u32) -> Result<i32, TranslateError>,

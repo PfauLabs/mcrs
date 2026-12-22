@@ -36,7 +36,7 @@ fn options_lost(from: &Layouts, to: &Layouts, id: u32) -> Result<bool, Translate
     Ok(target.is_none_or(|target| table.form(target).is_none()))
 }
 
-pub fn particle_options(
+pub(crate) fn particle_options(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
     id: u32,
@@ -89,7 +89,7 @@ pub fn map_particle(
     })
 }
 
-pub fn map_particle_with(
+pub(crate) fn map_particle_with(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
     options: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>, u32) -> Result<(), TranslateError>,

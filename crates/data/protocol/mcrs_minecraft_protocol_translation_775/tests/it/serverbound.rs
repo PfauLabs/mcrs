@@ -132,7 +132,7 @@ fn every_serverbound_record_of_the_capture_goes_up_and_decodes_by_the_26_2_table
     let bytes = std::fs::read(std::path::Path::new("tests/fixtures/775.serverbound.cap")).unwrap();
     let (older, newer) = (names(775), names(776));
     let mut inbound = Inbound::new();
-    let mut walker = Walker::new(layouts_778().stacks, |_| {});
+    let mut walker = Walker::new(layouts_776().stacks, |_| {});
     let mut rest = bytes.strip_prefix(MAGIC).unwrap();
     let (mut seen, mut rewritten) = (0, 0);
     while !rest.is_empty() {
@@ -145,19 +145,16 @@ fn every_serverbound_record_of_the_capture_goes_up_and_decodes_by_the_26_2_table
         seen += 1;
         let name = &older[usize::try_from(id).unwrap()];
         for (target, translated) in &out {
+            let layout =
+                layouts_776().packet(ConnectionState::Game, PacketSide::Serverbound, *target);
             let target = &newer[usize::try_from(*target).unwrap()];
             if name == "minecraft:spectate_entity" {
                 assert_eq!(target, "minecraft:spectator_action");
             } else {
                 assert_eq!(target, name);
             }
-            let layout = layouts_778().find(
-                ConnectionState::Game,
-                PacketSide::Serverbound,
-                target.trim_start_matches("minecraft:"),
-            );
             match layout.filter(|_| target != ACCEPT_TELEPORTATION) {
-                Some(layout) => walker.body(layout, translated).unwrap(),
+                Some(layout) => walker.body(&layout.layout, translated).unwrap(),
                 None if target == name => assert_eq!(translated, &body, "{name}"),
                 None => {}
             }
@@ -362,6 +359,6 @@ fn a_claim_of_a_container_click_maps_its_item_and_component_ids_and_keeps_hash_a
     );
 }
 
-fn layouts_778() -> &'static Layouts {
-    layouts(778).unwrap()
+fn layouts_776() -> &'static Layouts {
+    layouts(776).unwrap()
 }

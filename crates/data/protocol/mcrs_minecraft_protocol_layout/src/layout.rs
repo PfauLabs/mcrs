@@ -575,16 +575,6 @@ impl Layouts {
     }
 
     #[must_use]
-    pub fn find(
-        &self,
-        state: ConnectionState,
-        side: PacketSide,
-        name: &str,
-    ) -> Option<&'static Layout> {
-        lookup(self.tables, self.base, state, side, name).map(|packet| &packet.layout)
-    }
-
-    #[must_use]
     pub fn packet(
         &self,
         state: ConnectionState,

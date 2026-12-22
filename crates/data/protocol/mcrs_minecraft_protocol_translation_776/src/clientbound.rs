@@ -1,7 +1,6 @@
 use mcrs_minecraft_game_mode::OptGameMode;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::level_event;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_voxel::BlockPos;
 
@@ -26,6 +25,9 @@ use mcrs_minecraft_protocol_translation_rules::Stacks;
 
 const ANIMATE_MAIN_HAND: u8 = 0;
 const ANIMATE_OFF_HAND: u8 = 3;
+
+const WAX_ON: i32 = 3003;
+const ADDED_LEVEL_EVENTS: [i32; 9] = [1053, 1054, 2014, 2015, 2016, 2017, 2018, 2019, 2020];
 
 const WAX_COUNT: i32 = 4;
 const WAX_SPREAD: f32 = 0.35;
@@ -153,14 +155,13 @@ pub(crate) fn level_event(
 ) -> Result<Handled, TranslateError> {
     let mut input = frame.body;
     let event = i32::decode(&mut input).map_err(|_| MALFORMED)?;
-    if event != level_event::WAX_ON {
+    if event != WAX_ON {
         return rules_level_event(
             c,
             frame,
             LevelEvents {
-                renames: &[],
-                dropped: &level_event::ADDED_777,
-                block_state: &level_event::BLOCK_STATE_777,
+                dropped: &ADDED_LEVEL_EVENTS,
+                ..LevelEvents::UNCHANGED
             },
         );
     }

@@ -226,10 +226,6 @@ impl Argument {
         }
     }
 
-    pub fn read(kind: ArgumentKind, tag: &NbtTag) -> Result<Argument, AttributeReadError> {
-        Self::read_in(kind, tag, Form::File)
-    }
-
     pub(crate) fn read_in(
         kind: ArgumentKind,
         tag: &NbtTag,

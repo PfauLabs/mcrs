@@ -190,10 +190,10 @@ fn biome_quarts(input: &mut &[u8]) -> [u16; QUARTS] {
         quarts.fill(u16::try_from(read_var_int(input)).unwrap());
         return quarts;
     }
-    let palette: Option<Vec<i32>> =
+    let palette: Option<Vec<u16>> =
         (u32::from(bits) <= NoiseBiomes::MAX_INDIRECT_BITS).then(|| {
             (0..read_var_int(input))
-                .map(|_| read_var_int(input))
+                .map(|_| u16::try_from(read_var_int(input)).unwrap())
                 .collect()
         });
     let width = Bits::new(u32::from(bits)).unwrap();
@@ -203,15 +203,11 @@ fn biome_quarts(input: &mut &[u8]) -> [u16; QUARTS] {
         .iter()
         .map(|word| i64::from_be_bytes(*word))
         .collect();
+    let table = palette.unwrap_or_else(|| (0..=u16::MAX).collect());
     PackedArray::new(width, &words, QUARTS)
         .unwrap()
-        .unpack_into(&mut quarts)
+        .remap_into(&table, &mut quarts)
         .unwrap();
-    if let Some(palette) = palette {
-        for quart in &mut quarts {
-            *quart = u16::try_from(palette[usize::from(*quart)]).unwrap();
-        }
-    }
     quarts
 }
 

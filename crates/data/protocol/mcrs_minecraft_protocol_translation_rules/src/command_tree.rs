@@ -79,7 +79,7 @@ pub enum ArgumentValue<'a> {
     Registry(Part<'a, &'a str>),
 }
 
-pub fn command_nodes<'a>(
+pub(crate) fn command_nodes<'a>(
     e: &mut Editor<'a, '_>,
     checks: NodeChecks,
     mut parser: impl FnMut(&mut Editor<'a, '_>) -> Result<(), TranslateError>,

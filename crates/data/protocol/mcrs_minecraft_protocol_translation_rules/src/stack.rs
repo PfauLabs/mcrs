@@ -211,7 +211,7 @@ impl<'s> Stacks<'s> {
     }
 
     #[must_use]
-    pub fn with_registry_keys(mut self, keys: &'s [RegistryKeys]) -> Self {
+    pub(crate) fn with_registry_keys(mut self, keys: &'s [RegistryKeys]) -> Self {
         self.keys = keys;
         self
     }
@@ -268,7 +268,10 @@ pub(crate) fn record_holders(
     }
 }
 
-pub fn check_source(stacks: &Stacks<'_>, editor: &Editor<'_, '_>) -> Result<(), TranslateError> {
+pub(crate) fn check_source(
+    stacks: &Stacks<'_>,
+    editor: &Editor<'_, '_>,
+) -> Result<(), TranslateError> {
     let mut probe = editor.rest();
     scan_wire(
         &stacks.remaps().from.stacks,
@@ -735,7 +738,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         Ok(Patch::Drop(component))
     }
 
-    pub fn settled(&mut self) -> Result<(), ShapeError> {
+    pub(crate) fn settled(&mut self) -> Result<(), ShapeError> {
         match self.removal {
             Some(_) => Err(self.fail(TranslateError::Internal)),
             None => Ok(()),
@@ -936,7 +939,7 @@ impl StackRules {
         self.walk(StackForm::Template, stacks, editor)
     }
 
-    pub fn up(
+    pub(crate) fn up(
         &self,
         stacks: &mut Stacks<'_>,
         editor: &mut Editor<'_, '_>,
@@ -946,7 +949,7 @@ impl StackRules {
         editor.check_stack(&stack, &stacks.remaps().to.stacks)
     }
 
-    pub fn required(
+    pub(crate) fn required(
         &self,
         stacks: &mut Stacks<'_>,
         editor: &mut Editor<'_, '_>,

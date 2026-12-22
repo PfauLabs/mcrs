@@ -972,10 +972,6 @@ impl NbtCompound {
         self.put(name, NbtTag::Byte(if value { 1 } else { 0 }));
     }
 
-    pub fn put_true(&mut self, name: &str) {
-        self.put(name, NbtTag::Byte(1));
-    }
-
     pub fn put_false(&mut self, name: &str) {
         self.put(name, NbtTag::Byte(0));
     }

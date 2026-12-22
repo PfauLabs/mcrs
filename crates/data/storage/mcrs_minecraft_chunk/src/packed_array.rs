@@ -114,19 +114,11 @@ impl<'a> PackedArray<'a> {
         })
     }
 
-    pub fn unpack_into(self, out: &mut [u16]) -> Result<(), DataLength> {
-        let Self { bits, words, .. } = self;
-        debug_assert!(
-            bits.get() <= 16,
-            "an entry that is read as u16 is 1 to 16 bits wide, not {}",
-            bits.get()
-        );
-        check_len(bits, words, out.len())?;
-        unpack_lanes(bits, words.iter().map(|&word| word as u64), out);
-        Ok(())
-    }
-
-    pub fn unpack_be_bytes(bits: Bits, bytes: &[u8], out: &mut [u16]) -> Result<(), DataLength> {
+    pub(crate) fn unpack_be_bytes(
+        bits: Bits,
+        bytes: &[u8],
+        out: &mut [u16],
+    ) -> Result<(), DataLength> {
         debug_assert!(
             bits.get() <= 16,
             "an entry that is read as u16 is 1 to 16 bits wide, not {}",

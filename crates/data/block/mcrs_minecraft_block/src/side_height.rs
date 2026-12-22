@@ -9,7 +9,7 @@ pub enum SideHeight {
 }
 
 impl SideHeight {
-    pub const ALL: [SideHeight; 3] = [SideHeight::None, SideHeight::Low, SideHeight::Tall];
+    const ALL: [SideHeight; 3] = [SideHeight::None, SideHeight::Low, SideHeight::Tall];
 
     #[must_use]
     pub const fn digit(self) -> u8 {

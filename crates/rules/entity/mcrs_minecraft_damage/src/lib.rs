@@ -21,7 +21,7 @@ pub use damage_source::DamageSource;
 pub use damage_tags::DamageTags;
 pub use damage_type_rules::DamageTypeRules;
 pub use defence::Defence;
-pub use dying_state::{CORPSE_REMOVAL_TICKS, DyingState};
+pub use dying_state::DyingState;
 pub use health_state::HealthState;
 pub use hit::Hit;
 pub use hit_gate::HitGate;

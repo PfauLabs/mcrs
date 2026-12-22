@@ -1,5 +1,4 @@
 use mcrs_minecraft_protocol::PROTOCOL_26_3;
-use mcrs_minecraft_protocol_clientbound::level_event;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777::configuration_clientbound as configuration_target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::configuration_clientbound as configuration_source;
@@ -49,6 +48,21 @@ const SESSION: &[i32] = &[
     source::SET_ENTITY_DATA,
 ];
 
+const ZOMBIE_BECOMES_DROWNED: i32 = 1040;
+const HUSK_BECOMES_ZOMBIE: i32 = 1041;
+const POINTED_DRIPSTONE_LANDS: i32 = 1045;
+const ICICLE_LANDS: i32 = 1055;
+const ZOMBIE_BECOMES_FROSTBITE: i32 = 1056;
+const FROSTBITE_BECOMES_ZOMBIE: i32 = 1057;
+const DROWNED_BECOMES_ZOMBIE: i32 = 1058;
+
+const RENAMED_LEVEL_EVENTS: [(i32, i32); 4] = [
+    (ICICLE_LANDS, POINTED_DRIPSTONE_LANDS),
+    (ZOMBIE_BECOMES_FROSTBITE, ZOMBIE_BECOMES_DROWNED),
+    (FROSTBITE_BECOMES_ZOMBIE, HUSK_BECOMES_ZOMBIE),
+    (DROWNED_BECOMES_ZOMBIE, HUSK_BECOMES_ZOMBIE),
+];
+
 const DOWN: &[HookRow<State>] = &[
     HookRow::new(
         Phase::Configuration,
@@ -96,9 +110,9 @@ const DOWN: &[HookRow<State>] = &[
             c,
             f,
             LevelEvents {
-                renames: &level_event::RENAMED_778,
+                renames: &RENAMED_LEVEL_EVENTS,
                 dropped: &[],
-                block_state: &level_event::BLOCK_STATE_778,
+                block_state: &[2001, 2014, 3008],
             },
         )
     }),

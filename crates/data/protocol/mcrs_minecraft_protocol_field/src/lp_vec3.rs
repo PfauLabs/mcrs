@@ -9,8 +9,8 @@ use mcrs_minecraft_protocol::{Decode, Encode, Result, VarInt};
 pub struct LpVec3(pub DVec3);
 
 impl LpVec3 {
-    pub const LEGACY_MAX: f64 = 3.9;
-    pub const LEGACY_UNITS_PER_BLOCK: f64 = 8000.0;
+    const LEGACY_MAX: f64 = 3.9;
+    const LEGACY_UNITS_PER_BLOCK: f64 = 8000.0;
 
     #[must_use]
     pub fn legacy_velocity(self) -> [i16; 3] {

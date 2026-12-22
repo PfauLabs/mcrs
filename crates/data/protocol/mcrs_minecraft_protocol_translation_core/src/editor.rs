@@ -275,9 +275,9 @@ impl<'a, 'e> Editor<'a, 'e> {
         self.replace_var_int(count, value)
     }
 
-    pub fn check_stack<T>(
+    pub fn check_stack(
         &mut self,
-        field: &Part<'a, T>,
+        field: &Part<'a, ()>,
         shapes: &'static ShapeTable<'static>,
     ) -> Result<(), TranslateError> {
         let end = self.owned(field)?;
@@ -289,12 +289,12 @@ impl<'a, 'e> Editor<'a, 'e> {
         Ok(())
     }
 
-    pub fn replace_source<'b, T, R>(
+    pub fn replace_source<'b>(
         &mut self,
-        field: &Part<'a, T>,
+        field: &Part<'a, ()>,
         input: &'b [u8],
-        rule: impl FnOnce(&mut Editor<'b, '_>) -> Result<R, TranslateError>,
-    ) -> Result<R, TranslateError> {
+        rule: impl FnOnce(&mut Editor<'b, '_>) -> Result<(), TranslateError>,
+    ) -> Result<(), TranslateError> {
         let end = self.owned(field)?;
         let base = self.edits.list.len();
         let checks = self.edits.checks.len();
@@ -306,7 +306,7 @@ impl<'a, 'e> Editor<'a, 'e> {
             checks,
             failure: None,
         };
-        let value = rule(&mut source)?;
+        rule(&mut source)?;
         let Edits {
             list,
             bytes,
@@ -320,10 +320,10 @@ impl<'a, 'e> Editor<'a, 'e> {
         apply(input, 0, inner, base, |piece| write_piece(bytes, piece))?;
         list.truncate(base);
         self.push(field.start, end, from, field.scope);
-        Ok(value)
+        Ok(())
     }
 
-    pub fn collapse<T>(&mut self, field: &Part<'a, T>) -> Result<Part<'a, ()>, TranslateError> {
+    pub fn collapse(&mut self, field: &Part<'a, ()>) -> Result<Part<'a, ()>, TranslateError> {
         let end = self.owned(field)?;
         let start = field.start;
         let Edits {
@@ -373,7 +373,7 @@ impl<'a, 'e> Editor<'a, 'e> {
     }
 
     #[must_use]
-    pub fn changed(&self) -> bool {
+    pub(crate) fn changed(&self) -> bool {
         !self.edits.list.is_empty()
     }
 
