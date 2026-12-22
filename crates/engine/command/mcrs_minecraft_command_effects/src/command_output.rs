@@ -43,7 +43,7 @@ impl CommandOutput<'_> {
         let Some(name) = self.source_name(&invocation.source) else {
             return;
         };
-        if invocation.source.player.is_some() {
+        if invocation.output != PlayerSession::SERVER {
             tracing::info!("[{name}: {message}]");
         }
         let admin = Text::translate(
