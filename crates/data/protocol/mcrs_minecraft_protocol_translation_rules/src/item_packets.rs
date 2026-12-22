@@ -88,22 +88,36 @@ pub(crate) fn clears_creative_slot(body: &[u8]) -> Result<bool, TranslateError> 
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ClientStack {
+    WithLengths,
+    Bare,
+}
+
+pub(crate) struct CreativeSlot<'a> {
+    pub(crate) packet: i32,
+    pub(crate) form: ClientStack,
+    pub(crate) body: &'a [u8],
+}
+
 pub(crate) fn creative_slot(
     rules: &StackRules,
     stacks: &mut Stacks<'_>,
     edits: &mut Edits,
     scratch: &mut Vec<u8>,
-    packet: i32,
-    body: &[u8],
+    sent: &CreativeSlot<'_>,
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    let (slot, stack) = body.split_at_checked(SLOT_LEN).ok_or(MALFORMED)?;
+    let (slot, stack) = sent.body.split_at_checked(SLOT_LEN).ok_or(MALFORMED)?;
     scratch.clear();
     scratch.extend_from_slice(slot);
     let remaps = stacks.remaps();
-    strip_lengths(&remaps.from.stacks, stack, scratch)?;
+    match sent.form {
+        ClientStack::WithLengths => strip_lengths(&remaps.from.stacks, stack, scratch)?,
+        ClientStack::Bare => scratch.extend_from_slice(stack),
+    }
     let start = out.buf.len();
-    out.edit(edits, packet, scratch, |e| {
+    out.edit(edits, sent.packet, scratch, |e| {
         e.bytes(SLOT_LEN)?;
         rules.up(stacks, e)?;
         if e.rest().is_empty() {

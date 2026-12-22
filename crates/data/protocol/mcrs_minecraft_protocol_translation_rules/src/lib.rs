@@ -73,6 +73,7 @@ pub use dispatch::Hooks;
 pub use dispatch::Hop;
 pub use dispatch::PhaseHook;
 pub use dispatch::advancements_packet;
+pub use dispatch::bare_creative_slot_packet;
 pub use dispatch::block_entity_data;
 pub use dispatch::block_entity_data_counted;
 pub use dispatch::command_tree;

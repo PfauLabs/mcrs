@@ -2,7 +2,7 @@ use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, advancements_packet, creative_slot_packet,
+    HookRow, Hooks, Hop, advancements_packet, bare_creative_slot_packet,
 };
 
 use crate::body::HOVERS;
@@ -30,5 +30,5 @@ const DOWN: &[HookRow<()>] = &[HookRow::play(newer::UPDATE_ADVANCEMENTS, |c, f| 
 })];
 
 const UP: &[HookRow<()>] = &[HookRow::play(older::SET_CREATIVE_MODE_SLOT, |c, f| {
-    creative_slot_packet(c, f, &RULES)
+    bare_creative_slot_packet(c, f, &RULES)
 })];

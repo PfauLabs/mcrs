@@ -7,11 +7,12 @@ use mcrs_minecraft_item_shape::{
 use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    Direction, Editor, Malformed, Part, Remap, TranslateError,
+    Direction, Editor, MALFORMED, Malformed, Part, Remap, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, RepeatedIds, StackRules,
-    StackSplice, Stacks, TagForm, TrimPattern, id_set, mapped_component, no_prelude, slot_display,
+    AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, RepeatedIds, StackForm,
+    StackRules, StackSplice, Stacks, TagForm, TrimPattern, id_set, mapped_component, no_prelude,
+    slot_display,
 };
 
 use crate::body::HOVERS;
@@ -41,6 +42,7 @@ pub(crate) static RULES: StackRules = StackRules {
     recipes: RecipeRules {
         repeated: RepeatedIds::Drop,
         trim_pattern: TrimPattern::Template,
+        shown_stack: StackForm::Stack,
     },
     text: |e, field| HOVERS.text(e, field),
 };
@@ -49,6 +51,8 @@ pub(crate) fn advancements_tail(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
+    let before = e.rest().len().checked_sub(1).ok_or(MALFORMED)?;
+    e.bytes(before)?;
     let shows_message = e.read::<bool>()?;
     if !shows_message.value() {
         stacks.count(1);

@@ -19,8 +19,8 @@ use crate::chunk::{
 };
 use crate::command_tree::{NodeChecks, argument_parser, command_nodes, suggestion_name};
 use crate::item_packets::{
-    HiddenWindows, WindowEnd, advancements, clears_creative_slot, creative_slot, item_packet,
-    item_route,
+    ClientStack, CreativeSlot, HiddenWindows, WindowEnd, advancements, clears_creative_slot,
+    creative_slot, item_packet, item_route,
 };
 use crate::stack::{StackRules, Stacks};
 use crate::text::Hovers;
@@ -229,6 +229,23 @@ pub fn creative_slot_packet<S>(
     frame: Frame<'_>,
     rules: &StackRules,
 ) -> Result<Handled, TranslateError> {
+    creative_stack(c, frame, rules, ClientStack::WithLengths)
+}
+
+pub fn bare_creative_slot_packet<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    rules: &StackRules,
+) -> Result<Handled, TranslateError> {
+    creative_stack(c, frame, rules, ClientStack::Bare)
+}
+
+fn creative_stack<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    rules: &StackRules,
+    form: ClientStack,
+) -> Result<Handled, TranslateError> {
     if clears_creative_slot(frame.body)? {
         return Ok(Handled::Unchanged);
     }
@@ -241,8 +258,11 @@ pub fn creative_slot_packet<S>(
         &mut stacks,
         &mut session.edits,
         &mut session.scratch,
-        target,
-        frame.body,
+        &CreativeSlot {
+            packet: target,
+            form,
+            body: frame.body,
+        },
         &mut c.out,
     )
     .map(|()| Handled::Done)

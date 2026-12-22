@@ -977,12 +977,14 @@ pub enum TrimPattern {
 pub struct RecipeRules {
     pub repeated: RepeatedIds,
     pub trim_pattern: TrimPattern,
+    pub shown_stack: StackForm,
 }
 
 impl RecipeRules {
     pub const NATIVE: Self = Self {
         repeated: RepeatedIds::Keep,
         trim_pattern: TrimPattern::Holder,
+        shown_stack: StackForm::Template,
     };
 }
 
@@ -1097,8 +1099,8 @@ impl StackRules {
         stacks: &mut Stacks<'_>,
         editor: &mut Editor<'_, '_>,
     ) -> Result<(), TranslateError> {
-        (self.prelude)(Direction::Down, StackForm::Template, editor)?;
-        self.walk(StackForm::Template, stacks, editor)
+        (self.prelude)(Direction::Down, self.recipes.shown_stack, editor)?;
+        self.walk(self.recipes.shown_stack, stacks, editor)
     }
 
     pub(crate) fn up(
