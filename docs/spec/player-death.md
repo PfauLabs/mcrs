@@ -927,14 +927,16 @@ position of the local player.
 
 The chunks and the entities of the respawn position (PLD-NET-004) go after step 1, before and
 after step 10. Their position against steps 2 to 10 is free. Experiment PLD-E9 shows the steps 0
-to 10, without step 6. Step 11 is `source_suggested`. The server sends `set_health` and a second
-`set_experience` in the next tick. This is the rule of DIM-CHG-003: the respawn
-marks the sent values as unknown (DMG-NET-005). The server does not send `set_held_slot` in
-this sequence (unresolved U2). Step 4 follows DIFF-WIRE-002 and not a fixed position. The client
-takes only the difficulty and the lock from it, and no other step reads these values. A
-`respawn` into another dimension sets the lock of the client to false, so the packet must come
-after it. A `respawn` in the same dimension keeps both values, so the packet is not required
-there.
+to 10, without step 6. Step 11 is `source_suggested`.
+
+The server sends `set_health` and a second `set_experience` in the next tick. This is the rule of
+DIM-CHG-003: the respawn marks the sent values as unknown (DMG-NET-005). The server does not send
+`set_held_slot` in this sequence (unresolved U2).
+
+Step 4 follows DIFF-WIRE-002 and not a fixed position. The client takes only the difficulty and
+the lock from it, and no other step reads these values. A `respawn` into another dimension sets
+the lock of the client to false, so the packet must come after it. A `respawn` in the same
+dimension keeps both values, so the packet is not required there.
 
 The sequence is the same for a respawn in the same dimension and in another dimension. The order
 of the reference is one valid order. The client sees only these parts of the order:

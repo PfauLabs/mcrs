@@ -197,12 +197,14 @@ falls.
   speed or the walking speed of a player, the player receives `player_abilities` with the new
   values. A serverbound `player_abilities` does not cause this packet.
 
-Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: join in survival
-mode with the default speeds. Capture the first `player_abilities`. Its bytes are
-`00 3D 4C CC CD 3D CC CC CD`. The rule does not fix the order of `player_abilities`,
-`change_difficulty` and `set_held_slot` in the join. The client takes the abilities, the
-difficulty and the lock, and the selected hotbar slot from these three packets. No packet of
-the three reads a value that another packet of the three sets.
+Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: join in survival mode
+with the default speeds. Capture the first `player_abilities`. Its bytes are
+`00 3D 4C CC CD 3D CC CC CD`.
+
+The rule does not fix the order of `player_abilities`, `change_difficulty` and `set_held_slot` in
+the join. The client takes the abilities, the difficulty and the lock, and the selected hotbar
+slot from these three packets. No packet of the three reads a value that another packet of the
+three sets.
 
 ---
 

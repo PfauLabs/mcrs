@@ -225,12 +225,16 @@ DIFF-REQ-002. The rule for an unknown id is `design` (DIFF-DEV-002).
   - A log line for an ignored request.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
-Experiment DIFF-E1: the request `03` of `Obs` changes nothing, and the reference logs one
-warning. The request `02` of the operator `Bot` sets `normal`. The request `03` of `Bot` with the
-lock true changes nothing, and the reference logs nothing for it. The rule for the owner of an
-integrated server is `source_suggested`. The client tool cannot press a button of the world
-options screen, so no experiment sends this request from an owner who is not a gamemaster. The
-postconditions state only what a player sees. A `change_difficulty` in reply changes no client
+
+Experiment DIFF-E1: the request `03` of `Obs` changes nothing, and the reference logs one warning.
+The request `02` of the operator `Bot` sets `normal`. The request `03` of `Bot` with the lock true
+changes nothing, and the reference logs nothing for it.
+
+The rule for the owner of an integrated server is `source_suggested`. The client tool cannot press
+a button of the world options screen, so no experiment sends this request from an owner who is not
+a gamemaster.
+
+The postconditions state only what a player sees. A `change_difficulty` in reply changes no client
 value (DIFF-WIRE-002), so the rule permits it. No observer of the client reads the log of the
 server, so the rule does not require a log line.
 
@@ -264,12 +268,14 @@ server, so the rule does not require a log line.
     request of a player who is not a gamemaster.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
+
 Experiment DIFF-E1: `lock_difficulty` false from `Obs` changes nothing, and the reference logs
 nothing. From `Bot`, true, false and true each take effect. The rule for the owner of an
-integrated server is `source_suggested`, for the reason of DIFF-REQ-001. The edge cases are
-`source_suggested`. A dedicated server receives the requests from the vanilla client. The
-pause screen opens the world options screen on each server, and its buttons send the requests
-for a gamemaster.
+integrated server is `source_suggested`, for the reason of DIFF-REQ-001.
+
+The edge cases are `source_suggested`. A dedicated server receives the requests from the vanilla
+client. The pause screen opens the world options screen on each server, and its buttons send the
+requests for a gamemaster.
 
 ### DIFF-REQ-003: Two or more requests in one tick
 
@@ -286,15 +292,17 @@ for a gamemaster.
     all the requests, in which the requests of each player keep their order. The rule does not
     state which order.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. The reference puts the
-requests of all connections in one queue, and handles them in the order of arrival. Experiment DIFF-E1 sends each request in a
-different tick, so no experiment confirms two requests in one tick. The edge case of two players
-is `design`: a player does not control the order of arrival against another connection. The
-vanilla client sends `change_difficulty` and then `lock_difficulty` when the player applies both
-changes (DIFF-REQ-002), after the question `difficulty.lock.question` with the selected
-difficulty. When the server applies the lock first, the world stays at the old difficulty with
-the lock true. The player sees the old difficulty, and no button of the client sets the lock to
-false.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
+
+The reference puts the requests of all connections in one queue, and handles them in the order of
+arrival. Experiment DIFF-E1 sends each request in a different tick, so no experiment confirms two
+requests in one tick. The edge case of two players is `design`: a player does not control the
+order of arrival against another connection.
+
+The vanilla client sends `change_difficulty` and then `lock_difficulty` when the player applies
+both changes (DIFF-REQ-002), after the question `difficulty.lock.question` with the selected
+difficulty. When the server applies the lock first, the world stays at the old difficulty with the
+lock true. The player sees the old difficulty, and no button of the client sets the lock to false.
 
 ---
 
@@ -346,13 +354,14 @@ DIFF-E1: the reply is "The difficulty is Easy". `execute store result` stores 1.
     in that tick, as DIFF-WIRE-002 states.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
-Experiment DIFF-E1: with the lock true, `difficulty hard` replies "The difficulty has been set
-to Hard", and the packet is `03 01`. A second `difficulty hard` fails with "The difficulty did
-not change; it is already set to Hard". `execute store result … store success …` of
-`difficulty peaceful` stores 0 and 1. The operator `Bot` receives the admin broadcast, and
-`Obs` does not. The edge case is `design`. Kind: deviation (DIFF-DEV-003). The edge case
-does not state the number of packets or their order before the feedback, because no client
-value shows them (DIFF-WIRE-002).
+
+Experiment DIFF-E1: with the lock true, `difficulty hard` replies "The difficulty has been set to
+Hard", and the packet is `03 01`. A second `difficulty hard` fails with "The difficulty did not
+change; it is already set to Hard". `execute store result … store success …` of
+`difficulty peaceful` stores 0 and 1. The operator `Bot` receives the admin broadcast, and `Obs` does not.
+
+The edge case is `design`. Kind: deviation (DIFF-DEV-003). The edge case does not state the number
+of packets or their order before the feedback, because no client value shows them (DIFF-WIRE-002).
 
 ---
 

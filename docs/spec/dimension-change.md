@@ -142,19 +142,24 @@ with `commands.ride.mount.failure.cant_ride_players`).
     position of each group against these steps. It compares step 2 only by the conditions of
     DIFF-WIRE-002, and step 5 only by the conditions above.
 
-Provenance: `source_suggested_black_box_confirmed`. Kind: wire. Confidence: high. Experiment
-DIM-CHG-E1, parts 1, 4 and 5: steps 1 to 18 arrive in one tick, in this order in the experiment, with one
-`update_mob_effect` for the effect `speed`. The packet of step 2 is `03 00`, directly after
-step 1. Step 3 is the event 28 for the permission level 4. Step 13 is the rate 20.0 and not
-frozen, and step 14 is 0. Part 4 adds the three `game_event` packets of step 11 in the rain. The
-groups of the postconditions arrive at the stated places, and no `forget_level_chunk` arrives.
+Provenance: `source_suggested_black_box_confirmed`. Kind: wire. Confidence: high.
+
+Experiment DIM-CHG-E1, parts 1, 4 and 5: steps 1 to 18 arrive in one tick, in this order in the
+experiment, with one `update_mob_effect` for the effect `speed`. The packet of step 2 is `03 00`,
+directly after step 1. Step 3 is the event 28 for the permission level 4. Step 13 is the rate 20.0
+and not frozen, and step 14 is 0. Part 4 adds the three `game_event` packets of step 11 in the
+rain. The groups of the postconditions arrive at the stated places, and no `forget_level_chunk`
+arrives.
+
 Experiment DIM-CHG-E2: with no effect, step 17 is absent. Step 2 has no fixed position, because
 the client takes only the difficulty and the lock from it, and no other step reads these values.
-The `respawn` of step 1 sets the lock of the client to false, so the rule keeps step 2 after
-step 1 (DIFF-WIRE-002). The free position of step 5 is `source_suggested`. When the client
-applies a packet of steps 2 to 4 and 6 to 11, it does not read the position of the local
-player. The client does not tick its player before the load ends (MVC-PKT-012). Experiment E33 of
-`movement-checks.md` tests the order of step 5 and step 12.
+The `respawn` of step 1 sets the lock of the client to false, so the rule keeps step 2 after step
+1 (DIFF-WIRE-002).
+
+The free position of step 5 is `source_suggested`. When the client applies a packet of steps 2 to
+4 and 6 to 11, it does not read the position of the local player. The client does not tick its
+player before the load ends (MVC-PKT-012). Experiment E33 of `movement-checks.md` tests the order
+of step 5 and step 12.
 
 ### DIM-CHG-004: The `respawn` packet
 
