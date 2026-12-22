@@ -89,8 +89,9 @@ run. A rule cites an experiment by its name.
   A `ping` follows each frame.
 - **Client sneak:** the client of 1.21.5 holds and releases the sneak key, and then the sprint
   key. Read `player_input` and `player_command` in the log of the injector.
-- **Block facts:** the hardness, the collision box and the outline box of each block, from the
-  block facts of a release that has all these blocks.
+- **Block facts:** run the golden `block_facts` of `tools/vanilla-oracle/older-release/run.sh` for
+  26.1.2, with `block-facts-770.txt`. It gives the hardness, the collision box and the outline box
+  of each state. No tool gives these facts for 1.21.5 and 1.21.6.
 - **Client files:** the texts of `en_us.json`, the sound events of `sounds.json` and the asset
   index of the 1.21.5 client.
 
@@ -231,7 +232,7 @@ counts and the order, `design` for the map. Kind: wire. Confidence: high.
 - **Emulation:** the scale of a ghastling (TR770-ENT-004) adds to no counter. It is an added
   packet, and no packet of the source goes away for it.
 - **No count:** each other change of this hop adds to none of `dropped`, `degraded` and `pruned`.
-  Examples are each substitute of section 3 and the entity data that only a happy ghast has
+  Examples are each substitute of section 4 and the entity data that only a happy ghast has
   (TR777-GEN-004, step 5).
 - **Untranslatable value:** a value that no rule can map closes the session as an internal close
   (`login.md`, LOGIN-OTH-005).
@@ -358,7 +359,7 @@ A kept entry keeps the ids after it. Kind: wire. Confidence: high.
 - **Experiment, server capture:** the bodies of the entries of both versions are equal, except
   `cloud_height` 192 of `minecraft:overworld` and `minecraft:overworld_caves`.
 - **Experiment, client join, 770 form:** the 1.21.5 client joins with a dimension type that has
-  `cloud_height`, and with a song that has the direct form of a sound that it does not have.
+  `cloud_height`. It joins also with a song in the direct form of a sound that it does not have.
 
 Provenance: `black_box_confirmed` (server capture, client join, 770 form), `design` for the
 direct form. Reason: a reference by key to an unknown sound stops the decode of the registry, and
@@ -398,9 +399,9 @@ Confidence: high.
   values name an entry by a String key.
 - **Mapped set:** the source-only keys of `minecraft:item`, `minecraft:block`,
   `minecraft:entity_type` and `minecraft:sound_event`.
-- **Behavior:** a String value that is a key of the mapped set maps to its substitute of section
-  3. This applies to a String in a compound and to a String element of a list. `minecraft:dried_ghast`
-  is a block and an item, and both map to `minecraft:sniffer_egg`.
+- **Behavior:** a String value that is a key of the mapped set maps to its substitute
+  (section 4). This applies to a String in a compound and to a String element of a list.
+  `minecraft:dried_ghast` is a block and an item, and both map to `minecraft:sniffer_egg`.
 - **Sound with no substitute:** such a key stays as it is, except in the field `sound_event` of a
   song (TR770-CFG-003).
 - **Texts and components:** a text maps by section 7, and a compound `components` maps by
@@ -449,9 +450,8 @@ client can show. Kind: wire. Confidence: medium.
 
 Provenance: `design`, `black_box_confirmed` (client disconnect) for the result. Reason: 770 has no
 packet that shows a question and gives an answer. With no answer, the server waits and the player
-sees an endless join. An automatic accept would tell the server that a player accepted rules that
-the player never saw. The prompt of a resource pack would show a text, but its buttons speak of a
-download. A clear text tells the player what to do. Kind: semantic. Confidence: medium.
+sees an endless join. An automatic accept tells the server that a player accepted rules that the
+player never saw. Kind: semantic. Confidence: medium.
 
 ### TR770-DLG-002: Dialog in PLAY
 
@@ -560,14 +560,14 @@ progress. Kind: semantic. Confidence: medium.
   and `minecraft:item_name`. The down hop adds no value for them, because the client of 770 has
   no model and no text of the new items. The stack shows the model and the name of the substitute.
 - **Same defaults:** each other default component of a source item is equal to that of its
-  substitute, for example the stack size 1 of a harness and of a disc.
+  substitute. An example is the stack size 1 of a harness and of a disc.
 - **Where:** the items "Nested stacks", "Other stacks" and "No default values" of TR775-SUB-013
   apply. A stack in NBT gets only the key of the substitute and TR770-ITEM-006.
 - **Cooldown group:** the String key of `cooldown` maps by the first table when it is a source-only
   item key.
 - **Experiment, client join, 770 form:** the 1.21.5 client stays with a leather horse armour that
   has a value of `minecraft:equippable` with the model of a harness and a colour. It stays with a
-  disc that names its song by key.
+  stack that names its song by key.
 
 Provenance: `black_box_confirmed` (`registries.json` and `item_defaults.json` of both folders,
 client join, 770 form) for the keys, the defaults and the forms, `design` for the substitutes and
@@ -952,9 +952,9 @@ ghastling the face of an attack. Kind: wire. Confidence: high.
 - **Emulation:** the down hop gives the client the size of a ghastling by the attribute
   `minecraft:scale`. The factor of a ghastling is 0.2375, which is 0.95 / 4. The factor of an adult
   is 1.
-- **Kept values:** for each kept happy ghast, the hop keeps whether it is a baby, and the last
-  entry of `minecraft:scale` that the server sent, with its base and its modifiers. At the spawn,
-  it is not a baby, and the entry has the base 1.0 and no modifier.
+- **Kept values:** for each kept happy ghast, the hop keeps whether it is a baby. It keeps also the
+  last entry of `minecraft:scale` that the server sent, with its base and its modifiers. At the
+  spawn, it is not a baby, and the entry has the base 1.0 and no modifier.
 - **Behavior, `set_entity_data`:** when index 16 changes the kept value, the down hop sends
   `update_attributes` after the entity data. The packet has one entry: `minecraft:scale` with the
   kept base times the factor, and the kept modifiers.
@@ -1041,8 +1041,8 @@ Confidence: high.
   3. `id` of `show_entity` maps by TR770-SUB-003.
   4. The text of `show_text` and the `name` of `show_entity` map by this rule and by
      TR770-TXT-001.
-- **No 770 form:** a value of `components`, `id`, `count` or `uuid` that has no 770 form goes away
-  by the item "Removal" of TR772-TXT-002, with 770 in place of 772. Each removed key and each
+- **No 770 form:** a value of `components`, `id`, `count` or `uuid` with no 770 form goes away. The
+  item "Removal" of TR772-TXT-002 applies, with 770 in place of 772. Each removed key and each
   removed hover adds 1 to `degraded`.
 - **Where:** as TR770-TXT-001.
 - **Other fields:** each other value of a text stays. Thus the name of a new item in a text shows
@@ -1078,7 +1078,8 @@ map. Reason: as TR772-TXT-002. Kind: wire. Confidence: high.
   an exact component list. This includes a nested stack, a merchant offer and a stack in entity
   data, a particle and a slot display.
 - **Experiment, component sweep:** each stack of the sweep has the same bytes in both versions,
-  except the registry ids and the two types above.
+  except the registry ids and the two types above. The order of the enchantments in one value is
+  random in both versions, so a difference of that order is not a difference of the form.
 
 Provenance: `black_box_confirmed` (component sweep, `item_defaults.json` of both folders) for the
 forms and the defaults, `design` for the patch. Reason: an added entry for a default gives a claim
@@ -1143,9 +1144,9 @@ map. Kind: wire. Confidence: high.
   each key that has its default value. The defaults are `false` and `minecraft:item.shears.snip`.
   The defaults of the other fields are `true` for `dispensable`, `swappable` and `damage_on_hurt`,
   `false` for `equip_on_interact`, and `minecraft:item.armor.equip_generic` for `equip_sound`.
-- **Default value of a harness:** the slot `body`, the equip sound `minecraft:entity.happy_ghast.equip`,
-  the model `minecraft:<c>_harness`, the tag `#minecraft:can_equip_harness`, and `true` for
-  `equip_on_interact`. The other fields have the defaults above. TR770-SUB-002 uses this value.
+- **Default value of a harness:** the slot `body`, the equip sound
+  `minecraft:entity.happy_ghast.equip`, the model `minecraft:<c>_harness`, the tag
+  `#minecraft:can_equip_harness`, and `true` for `equip_on_interact`. The other fields have the defaults above. TR770-SUB-002 uses this value.
 - **Experiment, new features:** the 1.21.6 server sends the eleven fields. The bytes after "equip on
   interact" are the Boolean and the holder.
 - **Experiment, client join, 770 form:** the 1.21.5 client accepts the nine fields with a sound in
@@ -1165,8 +1166,8 @@ wire. Confidence: high.
   - a text, by section 7;
   - an NBT predicate of a stack, for example in `minecraft:lock` or in a partial predicate of
     `minecraft:can_break`, by TR770-ITEM-006.
-- **Songs, instruments, trims and variants:** a holder of a synchronized registry keeps its id. In an
-  inline song and an inline instrument, the sound maps by TR770-SUB-004.
+- **Songs, instruments, trims and variants:** a holder of a synchronized registry keeps its id. In
+  an inline song and an inline instrument, the sound maps by TR770-SUB-004.
 - **NBT values:** `minecraft:entity_data`, `minecraft:block_entity_data`,
   `minecraft:bucket_entity_data`, `minecraft:custom_data` and the entity data of
   `minecraft:bees` stay as they are, also with the `id` `minecraft:happy_ghast`. The client of 770
@@ -1261,7 +1262,7 @@ wire. Confidence: high.
   texts.
 - **Experiment, command tree:** the flags and the types of the nodes in both versions.
 - **Experiment, new features:** the 1.21.6 server answers a request for a loot table and for a
-  dialog with the keys, and a request for a hexadecimal colour with example values.
+  dialog with the keys. It answers a request for a hexadecimal colour with example values.
 
 Provenance: `black_box_confirmed` (command tree, new features) for the nodes and the answers,
 `design` for the added type. Reason: with no suggestion type, the player of 770 gets no list.
