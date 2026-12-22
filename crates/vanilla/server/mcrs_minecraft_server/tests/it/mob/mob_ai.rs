@@ -220,7 +220,7 @@ fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
             .iter()
             .filter(|(_, entity_type, _)| *entity_type == kind)
             .count();
-        assert_eq!(count, 3, "{:?}: three summons make three mobs", kind);
+        assert_eq!(count, 3, "{kind:?}: three summons make three mobs");
     }
     let world = server.world();
     let mut with_ai = 0;
@@ -254,8 +254,7 @@ fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
             .fold(0.0, f64::max);
         assert!(
             farthest > 1.5,
-            "{:?}: an animal strolls away from where it landed",
-            kind
+            "{kind:?}: an animal strolls away from where it landed"
         );
     }
 }

@@ -67,6 +67,26 @@ fn run_publishing(
     all
 }
 
+fn spawned_item_count(spawn: &MobSpawn) -> Option<i32> {
+    let item = EntityType::Item;
+    assert_eq!(
+        *spawn,
+        MobSpawn {
+            entity_type: item,
+            tracking_range: TrackingRange::of(item),
+            update_interval: UpdateInterval::of(item),
+            tracks_velocity: TracksVelocity::of(item),
+            client_motion: ClientMotion::of(item),
+            living: false,
+            ..spawn.clone()
+        }
+    );
+    match &spawn.look {
+        SpawnLook::Item(stack) => Some(stack.count()),
+        _ => None,
+    }
+}
+
 #[test]
 fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_removal() {
     let mut app = app();
@@ -109,23 +129,7 @@ fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_remov
         .iter()
         .filter_map(|(_, event)| match event {
             EntityEvent::Spawn(ReplicationData::Mob(MobReport::Spawn(spawn))) => {
-                let item = EntityType::Item;
-                assert_eq!(
-                    *spawn,
-                    MobSpawn {
-                        entity_type: item,
-                        tracking_range: TrackingRange::of(item),
-                        update_interval: UpdateInterval::of(item),
-                        tracks_velocity: TracksVelocity::of(item),
-                        client_motion: ClientMotion::of(item),
-                        living: false,
-                        ..spawn.clone()
-                    }
-                );
-                match &spawn.look {
-                    SpawnLook::Item(stack) => Some(stack.count()),
-                    _ => None,
-                }
+                spawned_item_count(spawn)
             }
             _ => None,
         })
