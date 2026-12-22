@@ -276,8 +276,7 @@ fn dyed(older: Option<bool>) -> (&'static str, Vec<u8>) {
     )
 }
 
-#[test]
-fn a_stack_loses_what_the_older_release_lacks() {
+fn hidden_tooltips() -> Vec<Down> {
     let sword = |key: &str, amount: f64, id: i32| {
         [
             var(self::id(OLDER, "attribute", key)),
@@ -290,7 +289,7 @@ fn a_stack_loses_what_the_older_release_lacks() {
     };
     let nested =
         |protocol, values: Values| [var(1), stack(protocol, "stick", &values, &[])].concat();
-    let rows = [
+    vec![
         down(
             "tooltip before the flagged value",
             vec![display(false, &["dyed_color"]), dyed(None)],
@@ -374,6 +373,11 @@ fn a_stack_loses_what_the_older_release_lacks() {
             ],
             0,
         ),
+    ]
+}
+
+fn lost_components() -> Vec<Down> {
+    vec![
         down(
             "repeated blocks",
             vec![(
@@ -460,8 +464,12 @@ fn a_stack_loses_what_the_older_release_lacks() {
             )],
             0,
         ),
-    ];
-    for row in rows {
+    ]
+}
+
+#[test]
+fn a_stack_loses_what_the_older_release_lacks() {
+    for row in hidden_tooltips().into_iter().chain(lost_components()) {
         let mut run = Run::new();
         run.session.writer_facts.edit().holder_ids.push(HolderId {
             registry: "minecraft:instrument".to_string(),

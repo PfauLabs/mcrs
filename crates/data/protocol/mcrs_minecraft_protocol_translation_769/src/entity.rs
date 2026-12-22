@@ -1,3 +1,4 @@
+use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -6,7 +7,7 @@ use mcrs_minecraft_protocol_field::EntityDataKind;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_layout::registry_ids::v769::{cat_variant, frog_variant};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Frame, HolderId, MALFORMED, Part, TranslateError,
+    Editor, Frame, HolderId, HopContext, MALFORMED, Part, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, DataEnd, DataEntry, DataPacket, Handled, OptionsLoss, Stacks, Walks, entity_ref,
@@ -17,7 +18,7 @@ use crate::body::HOVERS;
 use crate::configuration::{CAT_VARIANT, FROG_VARIANT};
 use crate::orbs;
 use crate::stack::RULES;
-use crate::state::State;
+use crate::state::{Mount, State};
 
 pub(crate) const BYTE_SERIALIZER: i32 = 0;
 const VAR_INT_SERIALIZER: i32 = 1;
@@ -77,8 +78,18 @@ fn shifted(kind: EntityType, index: u8) -> u8 {
         (EntityType::Pig, 17) | (EntityType::Dolphin | EntityType::Turtle, 17 | 18) => {
             index.saturating_add(1)
         }
+        _ if is_minecart(kind) && index >= CART_SHOWN_INDEX => index.saturating_add(1),
         _ => index,
     }
+}
+
+struct Row<'r, 'a> {
+    hop: &'r HopContext,
+    holders: &'r [HolderId],
+    entity: i32,
+    kind: EntityType,
+    index: u8,
+    serializer: Part<'a, VarInt>,
 }
 
 pub(crate) fn entity_data(
@@ -137,87 +148,30 @@ pub(crate) fn entity_data(
                 lost += 1;
                 return Ok(DataEntry::Removed);
             }
-            let cart = is_minecart(kind);
-            if cart && at == CART_BLOCK_INDEX {
-                let offset = state.carts.get(&found.entity).copied();
-                cart_block(
-                    stacks,
-                    e,
-                    index,
-                    &field,
-                    offset.unwrap_or(cart_offset(kind)),
-                )?;
-                return Ok(DataEntry::Kept);
-            }
-            if cart && at == CART_OFFSET_INDEX {
-                let offset = e.read::<VarInt>()?.value().0;
-                state.carts.insert(found.entity, offset);
-                return Ok(DataEntry::Kept);
-            }
-            let index_now = if cart && at >= CART_SHOWN_INDEX {
-                at.saturating_add(1)
-            } else {
-                shifted(kind, at)
+            let row = Row {
+                hop,
+                holders: &holders,
+                entity: found.entity,
+                kind,
+                index: at,
+                serializer: field,
             };
+            if is_minecart(kind) && matches!(at, CART_BLOCK_INDEX | CART_OFFSET_INDEX) {
+                cart_value(stacks, e, index, &row, &mut state.carts)?;
+                return Ok(DataEntry::Kept);
+            }
+            let index_now = shifted(kind, at);
             if index_now != at {
                 e.replace(index, &index_now)?;
             }
-            match (kind, at, from.kind(serializer)) {
-                (EntityType::Mooshroom, 17, Some(EntityDataKind::VarInt)) => {
-                    let variant = e.read::<VarInt>()?;
-                    let name = usize::try_from(variant.value().0)
-                        .ok()
-                        .and_then(|id| MOOSHROOMS.get(id))
-                        .ok_or(MALFORMED)?;
-                    e.replace_var_int(&field, STRING_SERIALIZER)?;
-                    e.replace(&variant, name)?;
-                }
-                (EntityType::Cat, 19, Some(EntityDataKind::CatVariant)) => {
-                    let keys = &cat_variant::KEYS;
-                    variant(e, &holders, CAT_VARIANT, keys, DEFAULT_CAT)?;
-                    convert(e, hop, &field)?;
-                }
-                (EntityType::Frog, 17, Some(EntityDataKind::FrogVariant)) => {
-                    let keys = &frog_variant::KEYS;
-                    variant(e, &holders, FROG_VARIANT, keys, DEFAULT_FROG)?;
-                    convert(e, hop, &field)?;
-                }
-                (EntityType::Wolf, 22, Some(EntityDataKind::WolfVariant)) => {
-                    let id = e.read::<VarInt>()?;
-                    let holder = id.value().0.checked_add(1).ok_or(MALFORMED)?;
-                    e.replace(&id, &VarInt(holder))?;
-                    convert(e, hop, &field)?;
-                }
-                (_, HORSE_FLAGS_INDEX, Some(EntityDataKind::Byte)) if is_horse(kind) => {
-                    let flags = e.read::<u8>()?;
-                    let held = state.mounts.entry(found.entity).or_default();
-                    held.flags = *flags.value();
-                    let shown = if held.saddled {
-                        held.flags | SADDLED_BIT
-                    } else {
-                        held.flags & !SADDLED_BIT
-                    };
-                    if shown != held.flags {
-                        e.replace(&flags, &shown)?;
-                    }
-                }
-                _ => {
-                    map_value(stacks, e, serializer)?;
-                    convert(e, hop, &field)?;
-                }
-            }
+            row_value(stacks, e, &row, &mut state.mounts)?;
             Ok(DataEntry::Kept)
         },
         |_, _| {},
     )?;
     c.session.count_degraded(lost);
     if orb_held {
-        let data_end = c.out.buf.len();
-        orbs::release(c, orb_value)?;
-        if let Some(written) = c.out.buf.get_mut(start..) {
-            let orb_len = written.len().saturating_sub(data_end - start);
-            written.rotate_right(orb_len);
-        }
+        release_orb_before(c, start, orb_value)?;
     } else if end == DataEnd::Dropped {
         if kind.is_none() {
             c.session.count_drop();
@@ -227,6 +181,97 @@ pub(crate) fn entity_data(
         }
     }
     Ok(Handled::Done)
+}
+
+fn release_orb_before(
+    c: &mut Ctx<'_, State>,
+    start: usize,
+    value: Option<i32>,
+) -> Result<(), TranslateError> {
+    let data_end = c.out.buf.len();
+    orbs::release(c, value)?;
+    if let Some(written) = c.out.buf.get_mut(start..) {
+        let orb_len = written.len().saturating_sub(data_end - start);
+        written.rotate_right(orb_len);
+    }
+    Ok(())
+}
+
+fn row_value<'a>(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'a, '_>,
+    row: &Row<'_, 'a>,
+    mounts: &mut BTreeMap<i32, Mount>,
+) -> Result<(), TranslateError> {
+    let serializer = row.serializer.value().0;
+    let value = row.hop.down.from.entity_data.kind(serializer);
+    match (row.kind, row.index, value) {
+        (EntityType::Mooshroom, 17, Some(EntityDataKind::VarInt)) => {
+            return mooshroom(e, &row.serializer);
+        }
+        (EntityType::Cat, 19, Some(EntityDataKind::CatVariant)) => {
+            let keys = &cat_variant::KEYS;
+            variant(e, row.holders, CAT_VARIANT, keys, DEFAULT_CAT)?;
+        }
+        (EntityType::Frog, 17, Some(EntityDataKind::FrogVariant)) => {
+            let keys = &frog_variant::KEYS;
+            variant(e, row.holders, FROG_VARIANT, keys, DEFAULT_FROG)?;
+        }
+        (EntityType::Wolf, 22, Some(EntityDataKind::WolfVariant)) => {
+            let id = e.read::<VarInt>()?;
+            let holder = id.value().0.checked_add(1).ok_or(MALFORMED)?;
+            e.replace(&id, &VarInt(holder))?;
+        }
+        (_, HORSE_FLAGS_INDEX, Some(EntityDataKind::Byte)) if is_horse(row.kind) => {
+            return horse_flags(e, mounts.entry(row.entity).or_default());
+        }
+        _ => map_value(stacks, e, serializer)?,
+    }
+    convert(e, row.hop, &row.serializer)
+}
+
+fn mooshroom<'a>(
+    e: &mut Editor<'a, '_>,
+    serializer: &Part<'a, VarInt>,
+) -> Result<(), TranslateError> {
+    let variant = e.read::<VarInt>()?;
+    let name = usize::try_from(variant.value().0)
+        .ok()
+        .and_then(|id| MOOSHROOMS.get(id))
+        .ok_or(MALFORMED)?;
+    e.replace_var_int(serializer, STRING_SERIALIZER)?;
+    e.replace(&variant, name)
+}
+
+fn horse_flags(e: &mut Editor<'_, '_>, held: &mut Mount) -> Result<(), TranslateError> {
+    let flags = e.read::<u8>()?;
+    held.flags = *flags.value();
+    let shown = if held.saddled {
+        held.flags | SADDLED_BIT
+    } else {
+        held.flags & !SADDLED_BIT
+    };
+    if shown != held.flags {
+        e.replace(&flags, &shown)?;
+    }
+    Ok(())
+}
+
+fn cart_value<'a>(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'a, '_>,
+    index: &Part<'a, u8>,
+    row: &Row<'_, 'a>,
+    carts: &mut BTreeMap<i32, i32>,
+) -> Result<(), TranslateError> {
+    if row.index == CART_OFFSET_INDEX {
+        let offset = e.read::<VarInt>()?.value().0;
+        carts.insert(row.entity, offset);
+        return Ok(());
+    }
+    let offset = carts.get(&row.entity).copied();
+    let offset = offset.unwrap_or(cart_offset(row.kind));
+    cart_block(stacks, e, index, &row.serializer, offset)
 }
 
 fn cart_offset(kind: EntityType) -> i32 {
@@ -293,7 +338,7 @@ fn variant(
 
 fn convert<'a>(
     e: &mut Editor<'a, '_>,
-    hop: &mcrs_minecraft_protocol_translation_core::HopContext,
+    hop: &HopContext,
     field: &Part<'a, VarInt>,
 ) -> Result<(), TranslateError> {
     let source = field.value().0;

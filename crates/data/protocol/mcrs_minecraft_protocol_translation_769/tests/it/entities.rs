@@ -2,7 +2,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v769::play_clientbound as older;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
 
-use crate::run::{NEWER, OLDER, Run, encoded, id, stack, state, var};
+use crate::run::{NEWER, OLDER, Run, id, stack, state, var};
 
 const PLACE: [u8; 24] = [7; 24];
 const ENTITY: i32 = 3;

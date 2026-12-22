@@ -50,7 +50,7 @@ fn a_click_claims_only_what_the_client_knows() {
     );
     check(click(&[], &patched), click(&[], &claim("stick", 0)), 3);
     check(
-        click(&[plain.clone()], &empty),
+        click(std::slice::from_ref(&plain), &empty),
         click(&[claim("stick", 1)], &claim("stone", 0)),
         4,
     );

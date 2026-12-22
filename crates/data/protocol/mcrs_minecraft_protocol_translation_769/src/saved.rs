@@ -1,3 +1,5 @@
+use alloc::string::ToString;
+
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::{NameTable, ShapeError};
@@ -10,6 +12,7 @@ use mcrs_minecraft_protocol_translation_rules::{HoverItem, Hovers, substitute_en
 
 use crate::component_form;
 use crate::data::KEY_SUBSTITUTES;
+use crate::event;
 use crate::potion::entity_type_up;
 use crate::text;
 
@@ -62,7 +65,7 @@ fn walked_lock(lock: &mut NbtTag, side: Side<'_>) -> Result<u64, ShapeError> {
         .child_tags
         .iter()
         .position(|(name, _)| name == PREDICATES)
-        .map(|at| (at, predicate.child_tags.remove(at)));
+        .zip(event::take(predicate, PREDICATES));
     let mut keys = Keys::new(pair, side);
     let source = keys.source();
     let node = source
@@ -72,7 +75,11 @@ fn walked_lock(lock: &mut NbtTag, side: Side<'_>) -> Result<u64, ShapeError> {
     walk_saved(source.stacks, node, lock, source, &mut keys)?;
     let changed = component_form::lock(pair, side.direction(), lock);
     if let (Some((at, tests)), NbtTag::Compound(predicate)) = (tests, lock) {
-        predicate.child_tags.insert(at, tests);
+        let mut walked = core::mem::take(&mut predicate.child_tags).into_iter();
+        let fields = &mut predicate.child_tags;
+        fields.extend(walked.by_ref().take(at));
+        fields.push((PREDICATES.to_string(), tests));
+        fields.extend(walked);
     }
     Ok(keys.lost.saturating_add(changed))
 }

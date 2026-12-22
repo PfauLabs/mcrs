@@ -16,47 +16,48 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx, json_to_text};
 use mcrs_minecraft_resource::ResourceLocation;
-use serde_json::Value;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
 pub const NEWER: i32 = 770;
 pub const OLDER: i32 = 769;
 
 type Registries = BTreeMap<String, Vec<String>>;
 
-fn report(protocol: i32, name: &str) -> Value {
-    let path = format!(
-        "{}/assets/mcrs/protocol_translation/{protocol}/{name}.json",
-        std::fs::canonicalize("../../../..").unwrap().display()
-    );
+#[derive(Deserialize)]
+struct Blocks {
+    blocks: Vec<Block>,
+}
+
+#[derive(Deserialize)]
+struct Block {
+    name: String,
+    first_state: i32,
+    default_offset: i32,
+}
+
+fn report<T: DeserializeOwned>(protocol: i32, name: &str) -> T {
+    let path = format!("../../../../assets/mcrs/protocol_translation/{protocol}/{name}.json");
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 }
 
-fn registries(protocol: i32) -> Registries {
-    serde_json::from_value(report(protocol, "registries")).unwrap()
-}
-
 pub fn state(protocol: i32, block: &str) -> i32 {
-    static NEWER_BLOCKS: LazyLock<Value> = LazyLock::new(|| report(NEWER, "blocks"));
-    static OLDER_BLOCKS: LazyLock<Value> = LazyLock::new(|| report(OLDER, "blocks"));
+    static NEWER_BLOCKS: LazyLock<Blocks> = LazyLock::new(|| report(NEWER, "blocks"));
+    static OLDER_BLOCKS: LazyLock<Blocks> = LazyLock::new(|| report(OLDER, "blocks"));
     let blocks = if protocol == NEWER {
         &NEWER_BLOCKS
     } else {
         &OLDER_BLOCKS
     };
     let name = format!("minecraft:{block}");
-    let found = blocks["blocks"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|block| block["name"] == name.as_str())
-        .unwrap();
-    let id = found["first_state"].as_i64().unwrap() + found["default_offset"].as_i64().unwrap();
-    i32::try_from(id).unwrap()
+    let found = blocks.blocks.iter().find(|block| block.name == name);
+    let found = found.unwrap();
+    found.first_state + found.default_offset
 }
 
 pub fn id(protocol: i32, registry: &str, key: &str) -> i32 {
-    static NEWER_KEYS: LazyLock<Registries> = LazyLock::new(|| registries(NEWER));
-    static OLDER_KEYS: LazyLock<Registries> = LazyLock::new(|| registries(OLDER));
+    static NEWER_KEYS: LazyLock<Registries> = LazyLock::new(|| report(NEWER, "registries"));
+    static OLDER_KEYS: LazyLock<Registries> = LazyLock::new(|| report(OLDER, "registries"));
     let keys = if protocol == NEWER {
         &NEWER_KEYS
     } else {
@@ -112,9 +113,9 @@ impl Run {
     }
 
     pub fn send_in(&mut self, phase: Phase, up: bool, packet: i32, body: &[u8]) -> Vec<u8> {
-        let mut sent = self.frames(phase, up, packet, body);
-        assert_eq!(sent.len(), 1);
-        sent.remove(0).1
+        let sent = self.frames(phase, up, packet, body);
+        let [(_, body)] = sent.try_into().unwrap();
+        body
     }
 
     pub fn track(&mut self, entity: i32, kind: &str) {
@@ -214,8 +215,8 @@ pub fn creative(protocol: i32, key: &str, values: &Values) -> Vec<u8> {
     body
 }
 
-pub fn tag(json: &Value) -> NbtTag {
-    json_to_text(&json.to_string()).unwrap()
+pub fn tag(json: &str) -> NbtTag {
+    json_to_text(json).unwrap()
 }
 
 pub fn sorted(mut tag: NbtTag) -> NbtTag {
@@ -236,7 +237,7 @@ pub fn sorted(mut tag: NbtTag) -> NbtTag {
     tag
 }
 
-pub fn chat(run: &mut Run, text: &Value) -> NbtTag {
+pub fn chat(run: &mut Run, text: &str) -> NbtTag {
     let body = [encoded(tag(text)), vec![0]].concat();
     let sent = run.send(false, SYSTEM_CHAT, &body);
     let mut rest = sent.as_slice();

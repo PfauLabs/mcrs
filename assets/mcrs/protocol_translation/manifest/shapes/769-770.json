@@ -1,0 +1,608 @@
+{
+  "older": 769,
+  "newer": 770,
+  "changed": {
+    "minecraft:unbreakable": {
+      "record": [
+        {
+          "name": "show_in_tooltip",
+          "shape": "bool",
+          "default": true
+        }
+      ]
+    },
+    "minecraft:enchantments": {
+      "record": [
+        {
+          "name": "levels",
+          "shape": {
+            "use": "enchantment_levels"
+          }
+        },
+        {
+          "name": "show_in_tooltip",
+          "shape": "bool",
+          "default": true
+        }
+      ]
+    },
+    "minecraft:stored_enchantments": {
+      "record": [
+        {
+          "name": "levels",
+          "shape": {
+            "use": "enchantment_levels"
+          }
+        },
+        {
+          "name": "show_in_tooltip",
+          "shape": "bool",
+          "default": true
+        }
+      ]
+    },
+    "minecraft:can_place_on": {
+      "record": [
+        {
+          "name": "predicates",
+          "shape": {
+            "list": {
+              "item": {
+                "record": [
+                  {
+                    "name": "blocks",
+                    "shape": {
+                      "optional": {
+                        "entry_set": "block"
+                      }
+                    }
+                  },
+                  {
+                    "name": "state",
+                    "shape": {
+                      "optional": {
+                        "map": {
+                          "key": {
+                            "string": {
+                              "max": 32767
+                            }
+                          },
+                          "value": {
+                            "choice": {
+                              "tag": "bool",
+                              "saved": {
+                                "order": [
+                                  1,
+                                  0
+                                ]
+                              },
+                              "cases": [
+                                {
+                                  "record": [
+                                    {
+                                      "name": "min",
+                                      "shape": {
+                                        "optional": {
+                                          "string": {
+                                            "max": 32767
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "name": "max",
+                                      "shape": {
+                                        "optional": {
+                                          "string": {
+                                            "max": 32767
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "string": {
+                                    "max": 32767
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "name": "nbt",
+                    "shape": {
+                      "optional": {
+                        "nbt": {
+                          "saved": "snbt"
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "min": 1
+            }
+          }
+        },
+        {
+          "name": "show_in_tooltip",
+          "shape": "bool",
+          "default": true
+        }
+      ]
+    },
+    "minecraft:can_break": {
+      "record": [
+        {
+          "name": "predicates",
+          "shape": {
+            "list": {
+              "item": {
+                "record": [
+                  {
+                    "name": "blocks",
+                    "shape": {
+                      "optional": {
+                        "entry_set": "block"
+                      }
+                    }
+                  },
+                  {
+                    "name": "state",
+                    "shape": {
+                      "optional": {
+                        "map": {
+                          "key": {
+                            "string": {
+                              "max": 32767
+                            }
+                          },
+                          "value": {
+                            "choice": {
+                              "tag": "bool",
+                              "saved": {
+                                "order": [
+                                  1,
+                                  0
+                                ]
+                              },
+                              "cases": [
+                                {
+                                  "record": [
+                                    {
+                                      "name": "min",
+                                      "shape": {
+                                        "optional": {
+                                          "string": {
+                                            "max": 32767
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "name": "max",
+                                      "shape": {
+                                        "optional": {
+                                          "string": {
+                                            "max": 32767
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "string": {
+                                    "max": 32767
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "name": "nbt",
+                    "shape": {
+                      "optional": {
+                        "nbt": {
+                          "saved": "snbt"
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "min": 1
+            }
+          }
+        },
+        {
+          "name": "show_in_tooltip",
+          "shape": "bool",
+          "default": true
+        }
+      ]
+    },
+    "minecraft:attribute_modifiers": {
+      "record": [
+        {
+          "name": "modifiers",
+          "shape": {
+            "list": {
+              "item": {
+                "record": [
+                  {
+                    "name": "type",
+                    "shape": {
+                      "entry": "attribute"
+                    }
+                  },
+                  {
+                    "name": "id",
+                    "shape": "name"
+                  },
+                  {
+                    "name": "amount",
+                    "shape": "double"
+                  },
+                  {
+                    "name": "operation",
+                    "shape": {
+                      "use": "operation"
+                    }
+                  },
+                  {
+                    "name": "slot",
+                    "shape": {
+                      "use": "slot_group"
+                    },
+                    "default": "any"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "show_in_tooltip",
+          "shape": "bool",
+          "default": true
+        }
+      ]
+    },
+    "minecraft:dyed_color": {
+      "record": [
+        {
+          "name": "rgb",
+          "shape": {
+            "fixed_int": "colour"
+          }
+        },
+        {
+          "name": "show_in_tooltip",
+          "shape": "bool",
+          "default": true
+        }
+      ]
+    },
+    "minecraft:tool": {
+      "record": [
+        {
+          "name": "rules",
+          "shape": {
+            "list": {
+              "item": {
+                "record": [
+                  {
+                    "name": "blocks",
+                    "shape": {
+                      "entry_set": "block"
+                    }
+                  },
+                  {
+                    "name": "speed",
+                    "shape": {
+                      "optional": {
+                        "float": {
+                          "min": 0.0,
+                          "min_exclusive": true,
+                          "max": 3.4028235e+38
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "name": "correct_for_drops",
+                    "shape": {
+                      "optional": "bool"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "default_mining_speed",
+          "shape": {
+            "float": "any"
+          },
+          "default": 1.0
+        },
+        {
+          "name": "damage_per_block",
+          "shape": {
+            "int": {
+              "min": 0
+            }
+          },
+          "default": 1
+        }
+      ]
+    },
+    "minecraft:equippable": {
+      "record": [
+        {
+          "name": "slot",
+          "shape": {
+            "word": [
+              "mainhand",
+              "feet",
+              "legs",
+              "chest",
+              "head",
+              "offhand",
+              "body"
+            ]
+          }
+        },
+        {
+          "name": "equip_sound",
+          "shape": {
+            "use": "sound_event"
+          }
+        },
+        {
+          "name": "asset_id",
+          "shape": {
+            "optional": "name"
+          }
+        },
+        {
+          "name": "camera_overlay",
+          "shape": {
+            "optional": "name"
+          }
+        },
+        {
+          "name": "allowed_entities",
+          "shape": {
+            "optional": {
+              "entry_set": "entity_type"
+            }
+          }
+        },
+        {
+          "name": "dispensable",
+          "shape": "bool",
+          "default": true
+        },
+        {
+          "name": "swappable",
+          "shape": "bool",
+          "default": true
+        },
+        {
+          "name": "damage_on_hurt",
+          "shape": "bool",
+          "default": true
+        }
+      ]
+    },
+    "minecraft:trim": {
+      "record": [
+        {
+          "name": "material",
+          "shape": {
+            "entry_or_inline": {
+              "registry": "trim_material",
+              "inline": {
+                "record": [
+                  {
+                    "name": "asset_name",
+                    "shape": {
+                      "string": {}
+                    }
+                  },
+                  {
+                    "name": "ingredient",
+                    "shape": {
+                      "entry": "item"
+                    }
+                  },
+                  {
+                    "name": "override_armor_assets",
+                    "shape": {
+                      "map": {
+                        "key": "name",
+                        "value": {
+                          "string": {}
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "name": "description",
+                    "shape": "text"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "pattern",
+          "shape": {
+            "entry_or_inline": {
+              "registry": "trim_pattern",
+              "inline": {
+                "record": [
+                  {
+                    "name": "asset_id",
+                    "shape": "name"
+                  },
+                  {
+                    "name": "template_item",
+                    "shape": {
+                      "entry": "item"
+                    }
+                  },
+                  {
+                    "name": "description",
+                    "shape": "text"
+                  },
+                  {
+                    "name": "decal",
+                    "shape": "bool",
+                    "default": false,
+                    "write": "always"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "show_in_tooltip",
+          "shape": "bool",
+          "default": true
+        }
+      ]
+    },
+    "minecraft:instrument": {
+      "entry_or_inline": {
+        "registry": "instrument",
+        "inline": {
+          "record": [
+            {
+              "name": "sound_event",
+              "shape": {
+                "use": "sound_event"
+              }
+            },
+            {
+              "name": "use_duration",
+              "shape": {
+                "float": {
+                  "min": 0.0,
+                  "max": 3.4028235e+38
+                }
+              }
+            },
+            {
+              "name": "range",
+              "shape": {
+                "float": {
+                  "min": 0.0,
+                  "min_exclusive": true,
+                  "max": 3.4028235e+38
+                }
+              }
+            },
+            {
+              "name": "description",
+              "shape": "text"
+            }
+          ]
+        }
+      }
+    },
+    "minecraft:jukebox_playable": {
+      "record": [
+        {
+          "name": "song",
+          "shape": {
+            "choice": {
+              "tag": "bool",
+              "cases": [
+                "name",
+                {
+                  "entry_or_inline": {
+                    "registry": "jukebox_song",
+                    "inline": {
+                      "record": [
+                        {
+                          "name": "sound_event",
+                          "shape": {
+                            "use": "sound_event"
+                          }
+                        },
+                        {
+                          "name": "description",
+                          "shape": "text"
+                        },
+                        {
+                          "name": "length_in_seconds",
+                          "shape": {
+                            "float": {
+                              "min": 0.0,
+                              "min_exclusive": true,
+                              "max": 3.4028235e+38
+                            }
+                          }
+                        },
+                        {
+                          "name": "comparator_output",
+                          "shape": {
+                            "int": {
+                              "min": 0,
+                              "max": 15
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "saved": "wire_only"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "show_in_tooltip",
+          "shape": "bool",
+          "default": true
+        }
+      ]
+    }
+  },
+  "added": {
+    "minecraft:hide_tooltip": "unit",
+    "minecraft:hide_additional_tooltip": "unit"
+  },
+  "nodes": {
+    "slot_group": {
+      "word": [
+        "any",
+        "mainhand",
+        "offhand",
+        "hand",
+        "feet",
+        "legs",
+        "chest",
+        "head",
+        "armor",
+        "body"
+      ]
+    }
+  }
+}

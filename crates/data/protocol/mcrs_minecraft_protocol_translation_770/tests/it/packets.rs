@@ -13,7 +13,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, next_record,
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx, direct_sound};
-use serde_json::Value;
+use serde::Deserialize;
 
 use crate::hop::{encoded, holder, id, var};
 
@@ -122,7 +122,7 @@ fn a_dialog_that_waits_closes_the_session_and_one_that_does_not_is_dropped() {
         let mut link = Link::new();
         let sent = link.configure(configuration_source::SHOW_DIALOG, &encoded(&dialog));
         let expected: Sent = text
-            .map(|text| (configuration_target::DISCONNECT, encoded(&string(text))))
+            .map(|text| (configuration_target::DISCONNECT, encoded(string(text))))
             .into_iter()
             .collect();
         assert_eq!((sent, link.counters().dropped), (expected, 1));
@@ -138,7 +138,7 @@ fn the_dialog_registry_is_not_sent_and_a_song_holds_its_new_sound_directly() {
             var(1),
             encoded("minecraft:tears"),
             vec![1],
-            encoded(&compound([("sound_event", sound)])),
+            encoded(compound([("sound_event", sound)])),
         ]
         .concat()
     };
@@ -261,32 +261,40 @@ fn the_desert_tag_is_added_and_a_dialog_tag_is_not_sent() {
     assert_eq!(sent, [(configuration_target::UPDATE_TAGS, expected)]);
 }
 
+#[derive(Deserialize)]
+struct Blocks {
+    blocks: Vec<Block>,
+}
+
+#[derive(Deserialize)]
+struct Block {
+    name: String,
+    first_state: i32,
+    properties: Vec<Property>,
+}
+
+#[derive(Deserialize)]
+struct Property {
+    name: String,
+    values: Vec<String>,
+}
+
 fn state(protocol: i32, block: &str, chosen: &[(&str, &str)]) -> i32 {
     let path = format!("../../../../assets/mcrs/protocol_translation/{protocol}/blocks.json");
-    let file: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let file: Blocks = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let block = format!("minecraft:{block}");
-    let row = file["blocks"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|row| row["name"] == block.as_str())
-        .unwrap();
-    let offset = row["properties"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .fold(0, |offset, property| {
-            let values = property["values"].as_array().unwrap();
-            let value = chosen
-                .iter()
-                .find(|(name, _)| property["name"] == *name)
-                .map_or(0, |(_, value)| {
-                    values.iter().position(|other| other == value).unwrap()
-                });
-            offset * values.len() + value
-        });
-    let first = row["first_state"].as_u64().unwrap();
-    i32::try_from(first).unwrap() + i32::try_from(offset).unwrap()
+    let row = file.blocks.iter().find(|row| row.name == block).unwrap();
+    let offset = row.properties.iter().fold(0, |offset, property| {
+        let value = chosen
+            .iter()
+            .find(|(name, _)| property.name == *name)
+            .map_or(0, |(_, value)| {
+                let values = &property.values;
+                values.iter().position(|other| other == value).unwrap()
+            });
+        offset * property.values.len() + value
+    });
+    row.first_state + i32::try_from(offset).unwrap()
 }
 
 #[test]
