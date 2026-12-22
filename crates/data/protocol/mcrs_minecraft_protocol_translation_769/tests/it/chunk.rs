@@ -1,7 +1,6 @@
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v769::play_clientbound as older;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
-use serde_json::{Value, json};
 
 use crate::run::{NEWER, OLDER, Run, encoded, id, state, tag, var};
 
@@ -14,7 +13,8 @@ fn words(words: &[u64]) -> Vec<u8> {
 fn longs(bits: usize, value: u64) -> Vec<u8> {
     let per_long = 64 / bits;
     let word = (0..per_long).fold(0u64, |word, at| word | value << (at * bits));
-    words(&vec![word; BLOCKS.div_ceil(per_long)])
+    let cells = (0..BLOCKS).step_by(per_long);
+    words(&cells.map(|_| word).collect::<Vec<_>>())
 }
 
 fn counted(protocol: i32, count: usize) -> Vec<u8> {
@@ -76,14 +76,15 @@ fn block_entity(protocol: i32, kind: &str, nbt: NbtTag) -> Vec<u8> {
     .concat()
 }
 
-fn sign(protocol: i32) -> Value {
-    let lines = if protocol == NEWER {
-        json!(["a", "b", "", ""])
+fn sign(protocol: i32) -> NbtTag {
+    tag(if protocol == NEWER {
+        r#"{ "CustomName": "n", "front_text": { "messages": ["a", "b", "", ""] } }"#
     } else {
-        json!(["\"a\"", "\"b\"", "\"\"", "\"\""])
-    };
-    let name = if protocol == NEWER { "n" } else { "\"n\"" };
-    json!({ "CustomName": name, "front_text": { "messages": lines } })
+        r#"{
+            "CustomName": "\"n\"",
+            "front_text": { "messages": ["\"a\"", "\"b\"", "\"\"", "\"\""] }
+        }"#
+    })
 }
 
 fn spawner(protocol: i32) -> NbtTag {
@@ -95,26 +96,23 @@ fn spawner(protocol: i32) -> NbtTag {
         NbtTag::Compound(block)
     };
     if protocol == NEWER {
-        return data(tag(&json!({
+        return data(tag(r#"{
             "id": "minecraft:pig",
             "CustomName": "p",
             "equipment": {
                 "mainhand": { "id": "minecraft:blue_egg", "count": 1 },
                 "saddle": { "id": "minecraft:saddle", "count": 1 }
             }
-        })));
+        }"#));
     }
-    let NbtTag::Compound(mut entity) = tag(&json!({
-        "id": "minecraft:pig",
-        "CustomName": "\"p\"",
-    })) else {
-        unreachable!()
-    };
+    let mut entity = NbtCompound::new();
+    entity.put_string("CustomName", "\"p\"".to_string());
+    entity.put_string("id", "minecraft:pig".to_string());
     entity.put(
         "HandItems",
-        tag(&json!([{ "id": "minecraft:egg", "count": 1 }, {}])),
+        tag(r#"[{ "id": "minecraft:egg", "count": 1 }, {}]"#),
     );
-    entity.put("Saddle", tag(&json!(true)));
+    entity.put("Saddle", NbtTag::Byte(1));
     data(NbtTag::Compound(entity))
 }
 
@@ -126,7 +124,7 @@ fn level_chunk(protocol: i32, block: &str) -> Vec<u8> {
         var(i32::try_from(data.len()).unwrap()),
         data,
         var(2),
-        block_entity(protocol, "sign", tag(&sign(protocol))),
+        block_entity(protocol, "sign", sign(protocol)),
         block_entity(protocol, "mob_spawner", spawner(protocol)),
         vec![1, 2, 3],
     ]
@@ -160,9 +158,8 @@ fn a_block_entity_update_gets_the_json_texts() {
         ]
         .concat()
     };
-    let signs = |protocol| tag(&sign(protocol));
     for (kind, body) in [
-        ("sign", signs as fn(i32) -> NbtTag),
+        ("sign", sign as fn(i32) -> NbtTag),
         ("mob_spawner", spawner),
     ] {
         assert_eq!(

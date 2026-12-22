@@ -1,125 +1,132 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound::SET_CURSOR_ITEM;
-use serde_json::{Value, json};
 
 use crate::run::{NEWER, OLDER, Run, chat, creative_value, encoded, sorted, stack, tag};
 
 struct Case {
     item: &'static str,
-    newer: Value,
-    older: Value,
+    newer: String,
+    older: String,
     lost: u64,
 }
 
-fn same(newer: Value, older: Value) -> Case {
+fn same(newer: impl Into<String>, older: impl Into<String>) -> Case {
     lossy(newer, older, 0)
 }
 
-fn lossy(newer: Value, older: Value, lost: u64) -> Case {
+fn lossy(newer: impl Into<String>, older: impl Into<String>, lost: u64) -> Case {
     Case {
         item: "minecraft:stick",
-        newer,
-        older,
+        newer: newer.into(),
+        older: older.into(),
         lost,
     }
 }
 
-fn newer_hover(item: &str, components: &Value) -> Value {
-    json!({"text": "t", "hover_event": {
-        "action": "show_item", "id": item, "count": 1, "components": components
-    }})
+fn newer_hover(item: &str, components: &str) -> String {
+    r#"{"text": "t", "hover_event": {
+        "action": "show_item", "id": "ITEM", "count": 1, "components": $
+    }}"#
+    .replace("ITEM", item)
+    .replace('$', components)
 }
 
-fn older_hover(item: &str, components: &Value) -> Value {
-    json!({"text": "t", "hoverEvent": {"action": "show_item", "contents": {
-        "id": item, "count": 1, "components": components
-    }}})
+fn older_hover(item: &str, components: &str) -> String {
+    r#"{"text": "t", "hoverEvent": {"action": "show_item", "contents": {
+        "id": "ITEM", "count": 1, "components": $
+    }}}"#
+        .replace("ITEM", item)
+        .replace('$', components)
 }
 
 fn shared() -> Vec<Case> {
     let modifier = |slot: &str| {
-        json!([{"type": "minecraft:armor", "id": "a:b", "amount": 1.5,
-            "operation": "add_value", "slot": slot}])
+        r#"[{"type": "minecraft:armor", "id": "a:b", "amount": 1.5,
+            "operation": "add_value", "slot": "$"}]"#
+            .replace('$', slot)
     };
-    let clicked = json!({"text": "n", "bold": true,
-        "click_event": {"action": "suggest_command", "command": "a"}});
-    let older_clicked = json!({"text": "n", "bold": true,
-        "clickEvent": {"action": "suggest_command", "value": "a"}});
+    let clicked = r#"{"text": "n", "bold": true,
+        "click_event": {"action": "suggest_command", "command": "a"}}"#;
+    let older_clicked =
+        r#"{"bold":true,"clickEvent":{"action":"suggest_command","value":"a"},"text":"n"}"#;
+    let older_quoted = serde_json::to_string(older_clicked).unwrap();
     vec![
         same(
-            json!({"minecraft:unbreakable": {}, "!minecraft:lore": {}}),
-            json!({"minecraft:unbreakable": {}, "!minecraft:lore": {}}),
+            r#"{"minecraft:unbreakable": {}, "!minecraft:lore": {}}"#,
+            r#"{"minecraft:unbreakable": {}, "!minecraft:lore": {}}"#,
         ),
         same(
-            json!({"minecraft:enchantments": {"minecraft:sharpness": 3}}),
-            json!({"minecraft:enchantments": {"levels": {"minecraft:sharpness": 3}}}),
+            r#"{"minecraft:enchantments": {"minecraft:sharpness": 3}}"#,
+            r#"{"minecraft:enchantments": {"levels": {"minecraft:sharpness": 3}}}"#,
         ),
         same(
-            json!({
+            r#"{
                 "minecraft:dyed_color": 7,
                 "minecraft:tooltip_display": {
                     "hide_tooltip": true,
                     "hidden_components": ["minecraft:dyed_color"]
                 }
-            }),
-            json!({
+            }"#,
+            r#"{
                 "minecraft:dyed_color": {"rgb": 7, "show_in_tooltip": false},
                 "minecraft:hide_tooltip": {}
-            }),
+            }"#,
         ),
         same(
-            json!({"minecraft:attribute_modifiers": modifier("body")}),
-            json!({"minecraft:attribute_modifiers": {"modifiers": modifier("body")}}),
+            r#"{"minecraft:attribute_modifiers": $}"#.replace('$', &modifier("body")),
+            r#"{"minecraft:attribute_modifiers": {"modifiers": $}}"#
+                .replace('$', &modifier("body")),
         ),
         same(
-            json!({"minecraft:jukebox_playable": "minecraft:cat"}),
-            json!({"minecraft:jukebox_playable": {"song": "minecraft:cat"}}),
+            r#"{"minecraft:jukebox_playable": "minecraft:cat"}"#,
+            r#"{"minecraft:jukebox_playable": {"song": "minecraft:cat"}}"#,
         ),
         same(
-            json!({"minecraft:can_break": [
+            r#"{"minecraft:can_break": [
                 {"blocks": "minecraft:creaking_heart", "state": {"creaking_heart_state": "awake"}}
-            ]}),
-            json!({"minecraft:can_break": {"predicates": [
+            ]}"#,
+            r#"{"minecraft:can_break": {"predicates": [
                 {"blocks": "minecraft:creaking_heart", "state": {"active": "true"}}
-            ]}}),
+            ]}}"#,
         ),
         same(
-            json!({"minecraft:custom_name": clicked, "minecraft:lore": ["a", clicked]}),
-            json!({
-                "minecraft:custom_name": older_clicked.to_string(),
-                "minecraft:lore": ["\"a\"", older_clicked.to_string()]
-            }),
+            r#"{"minecraft:custom_name": $, "minecraft:lore": ["a", $]}"#.replace('$', clicked),
+            r#"{
+                "minecraft:custom_name": $,
+                "minecraft:lore": ["\"a\"", $]
+            }"#
+            .replace('$', &older_quoted),
         ),
         same(
-            json!({"minecraft:bundle_contents": [{
+            r#"{"minecraft:bundle_contents": [{
                 "id": "minecraft:stick", "count": 1,
                 "components": {"minecraft:dyed_color": 7}
-            }]}),
-            json!({"minecraft:bundle_contents": [{
+            }]}"#,
+            r#"{"minecraft:bundle_contents": [{
                 "id": "minecraft:stick", "count": 1,
                 "components": {"minecraft:dyed_color": {"rgb": 7}}
-            }]}),
+            }]}"#,
         ),
         same(
-            json!({"minecraft:container": [{"slot": 3, "item": {
+            r#"{"minecraft:container": [{"slot": 3, "item": {
                 "id": "minecraft:stick", "count": 1,
                 "components": {"minecraft:dyed_color": 7}
-            }}]}),
-            json!({"minecraft:container": [{"slot": 3, "item": {
+            }}]}"#,
+            r#"{"minecraft:container": [{"slot": 3, "item": {
                 "id": "minecraft:stick", "count": 1,
                 "components": {"minecraft:dyed_color": {"rgb": 7}}
-            }}]}),
+            }}]}"#,
         ),
         same(
-            json!({"minecraft:trim": {
+            r#"{"minecraft:trim": {
                 "material": {
                     "asset_name": "gold", "description": "m",
                     "override_armor_assets": {"minecraft:gold": "gold_darker"}
                 },
                 "pattern": {"asset_id": "minecraft:wild", "description": "p", "decal": false}
-            }}),
-            json!({"minecraft:trim": {
+            }}"#,
+            r#"{"minecraft:trim": {
                 "material": {
                     "asset_name": "gold", "description": "m",
                     "ingredient": "minecraft:gold_ingot",
@@ -129,7 +136,7 @@ fn shared() -> Vec<Case> {
                     "asset_id": "minecraft:wild", "description": "p", "decal": false,
                     "template_item": "minecraft:wild_armor_trim_smithing_template"
                 }
-            }}),
+            }}"#,
         ),
     ]
 }
@@ -137,47 +144,49 @@ fn shared() -> Vec<Case> {
 #[test]
 fn a_hover_item_gets_the_older_saved_form() {
     let mut rows = shared();
-    let hiding =
-        |hidden: &[&str]| json!({"minecraft:tooltip_display": {"hidden_components": hidden}});
+    let hiding = |hidden: &str| {
+        r#"{"minecraft:tooltip_display": {"hidden_components": ["$"]}}"#.replace('$', hidden)
+    };
     rows.extend([
         lossy(
-            json!({
+            r#"{
                 "minecraft:equippable": {"slot": "saddle"},
                 "minecraft:break_sound": "minecraft:block.stone.break",
                 "minecraft:damage": "x",
                 "!minecraft:break_sound": {}
-            }),
-            json!({}),
+            }"#,
+            "{}",
             3,
         ),
         lossy(
-            json!({"minecraft:can_break": {
+            r#"{"minecraft:can_break": {
                 "blocks": "minecraft:stone", "components": {"minecraft:damage": 1}
-            }}),
-            json!({"minecraft:can_break": {"predicates": [{"blocks": "minecraft:stone"}]}}),
+            }}"#,
+            r#"{"minecraft:can_break": {"predicates": [{"blocks": "minecraft:stone"}]}}"#,
             1,
         ),
         same(
-            json!({"minecraft:tool": {"rules": [], "can_destroy_blocks_in_creative": false}}),
-            json!({"minecraft:tool": {"rules": []}}),
+            r#"{"minecraft:tool": {"rules": [], "can_destroy_blocks_in_creative": false}}"#,
+            r#"{"minecraft:tool": {"rules": []}}"#,
         ),
         same(
-            json!({"minecraft:item_name": {
+            r#"{"minecraft:item_name": {
                 "text": "n", "hover_event": {"action": "show_text", "value": "h"}
-            }}),
-            json!({"minecraft:item_name": "{\"text\":\"n\"}"}),
+            }}"#,
+            r#"{"minecraft:item_name": "{\"text\":\"n\"}"}"#,
         ),
         same(
-            hiding(&["minecraft:map_id"]),
-            json!({"minecraft:hide_additional_tooltip": {}}),
+            hiding("minecraft:map_id"),
+            r#"{"minecraft:hide_additional_tooltip": {}}"#,
         ),
-        lossy(hiding(&["minecraft:damage"]), json!({}), 1),
+        lossy(hiding("minecraft:damage"), "{}", 1),
         Case {
             item: "minecraft:music_disc_cat",
-            newer: hiding(&["minecraft:jukebox_playable"]),
-            older: json!({"minecraft:jukebox_playable": {
+            newer: hiding("minecraft:jukebox_playable"),
+            older: r#"{"minecraft:jukebox_playable": {
                 "song": "minecraft:cat", "show_in_tooltip": false
-            }}),
+            }}"#
+            .to_string(),
             lost: 0,
         },
     ]);
@@ -195,14 +204,10 @@ fn a_hover_item_gets_the_older_saved_form() {
 fn a_hover_item_of_a_creative_stack_gets_the_newer_saved_form() {
     let mut rows = shared();
     rows.push(same(
-        json!({"minecraft:custom_name": "not json {"}),
-        json!({"minecraft:custom_name": "not json {"}),
+        r#"{"minecraft:custom_name": "not json {"}"#,
+        r#"{"minecraft:custom_name": "not json {"}"#,
     ));
-    rows.push(lossy(
-        json!({}),
-        json!({"minecraft:damage": "x", "a:b": 1}),
-        2,
-    ));
+    rows.push(lossy("{}", r#"{"minecraft:damage": "x", "a:b": 1}"#, 2));
     for row in rows {
         let mut run = Run::new();
         let text = encoded(tag(&older_hover(row.item, &row.older)));
@@ -217,19 +222,21 @@ fn a_hover_item_of_a_creative_stack_gets_the_newer_saved_form() {
 
 #[test]
 fn a_lock_takes_the_saved_form() {
-    let tests = json!({"minecraft:damage": {"durability": 3}});
-    let newer = json!({
+    let tests = r#"{"minecraft:damage": {"durability": 3}}"#;
+    let newer = r#"{
         "items": "minecraft:stick",
         "components": {"minecraft:dyed_color": 7},
-        "predicates": tests
-    });
-    let older = json!({
+        "predicates": $
+    }"#
+    .replace('$', tests);
+    let older = r#"{
         "items": "minecraft:stick",
         "components": {"minecraft:dyed_color": {"rgb": 7}},
-        "predicates": tests
-    });
+        "predicates": $
+    }"#
+    .replace('$', tests);
     let mut run = Run::new();
-    let values = |lock| vec![("lock", encoded(sorted(tag(lock))))];
+    let values = |lock: &str| vec![("lock", encoded(sorted(tag(lock))))];
     assert_eq!(
         run.send(
             false,

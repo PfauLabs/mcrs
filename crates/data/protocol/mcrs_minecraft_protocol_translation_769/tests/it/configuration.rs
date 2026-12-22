@@ -11,7 +11,6 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v769::configuration_serverb
 use mcrs_minecraft_protocol_serverbound::packet_ids::v770::configuration_serverbound as received_up;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_resource::ResourceLocation;
-use serde_json::json;
 
 use crate::run::{NEWER, OLDER, Run, encoded, id, tag, var};
 
@@ -31,10 +30,10 @@ fn registry_data(registry: &str, id: &str, body: NbtTag) -> Vec<u8> {
 
 fn wolf(older_form: bool) -> NbtTag {
     if !older_form {
-        return tag(&json!({
+        return tag(r#"{
             "assets": { "wild": "w", "tame": "t", "angry": "a" },
-            "spawn_conditions": [],
-        }));
+            "spawn_conditions": []
+        }"#);
     }
     let mut body = NbtCompound::new();
     body.put_string("wild_texture", "w".to_string());
@@ -72,7 +71,7 @@ fn a_registry_that_the_older_client_lacks_is_not_sent() {
                 Phase::Configuration,
                 false,
                 newer::REGISTRY_DATA,
-                &registry_data(registry, "minecraft:black", tag(&json!({}))),
+                &registry_data(registry, "minecraft:black", tag("{}")),
             ),
             [],
             "{registry}"

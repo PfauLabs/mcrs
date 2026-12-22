@@ -10580,6 +10580,7 @@ dependencies = [
  "mcrs_minecraft_protocol_translation_rules",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_text",
+ "serde",
  "serde_json",
 ]
 
@@ -10602,6 +10603,7 @@ dependencies = [
  "mcrs_minecraft_protocol_translation_core",
  "mcrs_minecraft_protocol_translation_rules",
  "mcrs_minecraft_resource",
+ "serde",
  "serde_json",
 ]
 
