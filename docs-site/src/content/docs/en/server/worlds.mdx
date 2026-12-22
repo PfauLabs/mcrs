@@ -92,6 +92,7 @@ When you start the server with no argument, it generates a world from a preset. 
 | `MCRS_WORLD_SEED` | The seed, as a signed or unsigned 64-bit number | `0` |
 | `MCRS_WORLD_PRESET` | The name of a world preset in the loaded data pack, such as `normal`, `minecraft:normal` or `flat` | `normal` |
 | `MCRS_DEFAULT_GAMEMODE` | Game mode of a new player | `creative` |
+| `MCRS_DIFFICULTY` | World difficulty, by name or by number from `0` to `3` | `easy` |
 
 World generation matches vanilla in parity tests on the reference seeds. [Parity](/docs/en/concepts/parity/) says what those tests cover.
 
@@ -105,6 +106,10 @@ World generation matches vanilla in parity tests on the reference seeds. [Parity
 <Media src="picture/client-badlands-mountain-river.jpg" alt="A badlands mountain above a forest and a river" caption="Badlands above a forest and a river" />
 <Media src="picture/client-spruce-forest-river.jpg" alt="A river through a dark spruce forest" caption="A river through a spruce forest" />
 </div>
+
+## The difficulty is set at every start
+
+The server binary applies `MCRS_DIFFICULTY` each time it starts, also to a saved world and also when the variable is not set. A change made with `/difficulty` therefore lasts until the next start: to keep `hard`, set `MCRS_DIFFICULTY=hard`. The start keeps the difficulty lock of the save, and a hardcore world stays on `hard`. The integrated server of the client does not read the variable and keeps the saved difficulty.
 
 ## Where a player joins
 
