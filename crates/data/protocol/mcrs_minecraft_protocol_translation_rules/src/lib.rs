@@ -89,6 +89,7 @@ pub use dispatch::level_particles;
 pub use dispatch::no_known_packs;
 pub use dispatch::section_blocks_update;
 pub use dispatch::up;
+pub use dispatch::walk_after_leading_var_int;
 pub use dispatch::{NodeFinish, command_tree_with};
 pub use entity::DataEnd;
 pub use entity::DataEntry;

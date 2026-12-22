@@ -1,4 +1,5 @@
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol_layout::Layout;
 
 use mcrs_minecraft_chunk::POSITION_BYTES;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -534,6 +535,35 @@ fn items<S>(
         frame.body,
         out,
     )?;
+    Ok(Handled::Done)
+}
+
+pub fn walk_after_leading_var_int<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    hovers: &Hovers,
+    rules: &StackRules,
+) -> Result<Handled, TranslateError> {
+    let layouts = c.hop.down.from;
+    let target = c.target()?;
+    let packet = layouts
+        .packet(ConnectionState::Game, PacketSide::Clientbound, frame.id)
+        .ok_or(TranslateError::Internal)?;
+    let Layout::Record([Layout::VarInt, tail @ ..]) = &packet.layout else {
+        return Err(TranslateError::Internal);
+    };
+    let tail = Layout::Record(tail);
+    let DownWalk {
+        stacks, edits, out, ..
+    } = c.down_walk();
+    let mut degraded = 0;
+    out.edit(edits, target, frame.body, |e| {
+        let leading = e.read::<VarInt>()?;
+        e.remove(&leading)?;
+        degraded = walk(layouts, &tail, hovers, rules, stacks, e)?;
+        Ok(())
+    })?;
+    c.session.count_degraded(degraded);
     Ok(Handled::Done)
 }
 

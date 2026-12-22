@@ -4,6 +4,7 @@ extern crate alloc;
 extern crate std;
 
 mod body;
+mod chat;
 mod chunk;
 mod clientbound;
 mod commands;
@@ -15,6 +16,7 @@ mod hop;
 mod spawner;
 mod stack;
 mod state;
+mod teams;
 mod tooltip;
 mod trim_item;
 

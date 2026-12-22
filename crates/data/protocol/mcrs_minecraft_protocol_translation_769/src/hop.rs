@@ -15,7 +15,7 @@ use crate::body::HOVERS;
 use crate::data::KEY_SUBSTITUTES;
 use crate::stack::{RULES, advancements_tail};
 use crate::state::State;
-use crate::{chunk, clientbound, commands, configuration, spawner};
+use crate::{chat, chunk, clientbound, commands, configuration, spawner, teams};
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_4,
@@ -80,6 +80,8 @@ const DOWN: &[HookRow<State>] = &[
         command_tree(c, f, NodeChecks::Lenient, commands::parser, suggestion_name)
     }),
     HookRow::play(newer::TEST_INSTANCE_BLOCK_STATUS, dropped),
+    HookRow::play(newer::PLAYER_CHAT, chat::player_chat),
+    HookRow::play(newer::SET_PLAYER_TEAM, teams::player_team),
     HookRow::play(newer::UPDATE_ADVANCEMENTS, |c, f| {
         advancements_packet(c, f, &RULES, advancements_tail)
     }),
@@ -91,6 +93,8 @@ const UP: &[HookRow<State>] = &[
         older_configuration::SELECT_KNOWN_PACKS,
         no_known_packs,
     ),
+    HookRow::play(older::CHAT, chat::signed_chat),
+    HookRow::play(older::CHAT_COMMAND_SIGNED, chat::signed_chat),
     HookRow::play(older::SET_CREATIVE_MODE_SLOT, |c, f| {
         bare_creative_slot_packet(c, f, &RULES)
     }),
