@@ -26,4 +26,5 @@ all hops share, live once.
   degradation through `Stacks` or returns it. A function that returns `()` after a lossy
   conversion hides the loss from the counters.
 - **A rewrite that changes nothing passes the frame.** Replace a field only when its bytes
-  change, and return `Handled::Pass` when the editor made no edit.
+  change, and return `Handled::edited`. It passes the frame when the editor made no edit.
+  `Handled::Pass` means that the engine continues with the next step.

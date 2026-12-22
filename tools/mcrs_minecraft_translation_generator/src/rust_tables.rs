@@ -15,6 +15,8 @@ use crate::remap::{
     invalid, key_index, key_renames, key_substitutes, packet_ids, read_json, read_schema,
     source_only_entity_blocks, source_only_sounds,
 };
+use mcrs_minecraft_command_tree::ArgumentForm;
+use mcrs_minecraft_resource::ResourceLocation;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
@@ -186,7 +188,6 @@ fn registry_ids(schemas: &[Schema]) -> Result<String> {
 const COMMAND_TREE_CRATE: &str = "crates/data/protocol/mcrs_minecraft_command_tree";
 const PARTICLE_TYPE: &str = "minecraft:particle_type";
 const COMMAND_ARGUMENT_TYPE: &str = "minecraft:command_argument_type";
-const COMMAND_ARGUMENT_TABLE: i32 = 777;
 const PARTICLE_CRATE: &str = "crates/data/variant/mcrs_minecraft_particle";
 
 #[derive(Deserialize)]
@@ -206,12 +207,26 @@ const fn argument(name: &'static str, form: &'static str) -> ArgumentRow {
     ArgumentRow { name, form }
 }
 
-const COMMAND_ARGUMENT_FORMS: [ArgumentRow; 8] = [
+const OLDER_ARGUMENT_FORMS: [ArgumentRow; 13] = [
     argument("brigadier:double", "Range(8)"),
     argument("minecraft:entity", "Flags"),
     argument("brigadier:float", "Range(4)"),
     argument("brigadier:integer", "Range(4)"),
     argument("brigadier:long", "Range(8)"),
+    argument("minecraft:resource", "Registry(ResourceKind::Resource)"),
+    argument(
+        "minecraft:resource_key",
+        "Registry(ResourceKind::ResourceKey)",
+    ),
+    argument("minecraft:resource_or_tag", "Registry(ResourceKind::OrTag)"),
+    argument(
+        "minecraft:resource_or_tag_key",
+        "Registry(ResourceKind::OrTagKey)",
+    ),
+    argument(
+        "minecraft:resource_selector",
+        "Registry(ResourceKind::Selector)",
+    ),
     argument("minecraft:score_holder", "Bool"),
     argument("brigadier:string", "VarInt"),
     argument("minecraft:time", "Fixed(4)"),
@@ -272,31 +287,74 @@ fn particle_tables(schemas: &[Schema], forms: &[ParticleRow]) -> Result<String> 
     Ok(out)
 }
 
-fn command_arguments(schemas: &[Schema]) -> Result<String> {
-    let schema = schemas
-        .iter()
-        .find(|schema| schema.protocol == COMMAND_ARGUMENT_TABLE)
-        .ok_or_else(|| invalid(format!("no schema of {COMMAND_ARGUMENT_TABLE}")))?;
-    let count = registry_keys(schema, COMMAND_ARGUMENT_TYPE)?.len();
+fn argument_rows(schema: &Schema, native: bool) -> Result<Vec<(usize, String)>> {
     let mut rows = Vec::new();
-    for row in &COMMAND_ARGUMENT_FORMS {
+    if native {
+        for (id, key) in registry_keys(schema, COMMAND_ARGUMENT_TYPE)?
+            .iter()
+            .enumerate()
+        {
+            let key = ResourceLocation::read(key).map_err(invalid)?;
+            let form = ArgumentForm::of_key(&key);
+            if form != ArgumentForm::Plain {
+                rows.push((id, form_source(form)));
+            }
+        }
+        return Ok(rows);
+    }
+    for row in &OLDER_ARGUMENT_FORMS {
         rows.push((
             registry_id(schema, COMMAND_ARGUMENT_TYPE, row.name)?,
-            row.form,
+            row.form.to_owned(),
         ));
     }
     rows.sort_unstable();
-    let mut out = format!(
-        "pub const COMMAND_ARGUMENTS_{COMMAND_ARGUMENT_TABLE}: ArgumentTable = ArgumentTable::new(\n{count},\n&[\n"
-    );
-    for (id, form) in rows {
+    Ok(rows)
+}
+
+fn form_source(form: ArgumentForm) -> String {
+    match form {
+        ArgumentForm::Registry(kind) => format!("Registry(ResourceKind::{kind:?})"),
+        form => format!("{form:?}"),
+    }
+}
+
+fn command_arguments(schemas: &[Schema], native: i32) -> Result<String> {
+    let mut out = String::new();
+    let mut previous: Option<(i32, String)> = None;
+    for schema in schemas {
+        let count = registry_keys(schema, COMMAND_ARGUMENT_TYPE)?.len();
+        let protocol = schema.protocol;
+        let resource_location =
+            registry_id(schema, COMMAND_ARGUMENT_TYPE, "minecraft:resource_location")?;
+        let mut body = format!(
+            "ArgumentTable {{ count: {count}, resource_location: {resource_location}, rows: &["
+        );
+        for (id, form) in argument_rows(schema, protocol == native)? {
+            writeln!(
+                body,
+                "ArgumentRow {{ id: {id}, form: ArgumentForm::{form} }},"
+            )
+            .map_err(invalid)?;
+        }
+        body.push_str("] }");
+        let same = previous
+            .as_ref()
+            .filter(|(_, table)| *table == body)
+            .map(|(older, _)| *older);
+        let table = match same {
+            Some(older) => format!("COMMAND_ARGUMENTS_{older}"),
+            None => body.clone(),
+        };
         writeln!(
             out,
-            "ArgumentRow {{ id: {id}, form: ArgumentForm::{form} }},"
+            "pub const COMMAND_ARGUMENTS_{protocol}: ArgumentTable = {table};"
         )
         .map_err(invalid)?;
+        if same.is_none() {
+            previous = Some((protocol, body));
+        }
     }
-    out.push_str("],\n);\n");
     Ok(out)
 }
 
@@ -955,7 +1013,7 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
         },
         Output {
             path: format!("{COMMAND_TREE_CRATE}/generated/command_arguments.rs"),
-            bytes: rustfmt(&command_arguments(&schemas)?)?,
+            bytes: rustfmt(&command_arguments(&schemas, version.protocol_version)?)?,
         },
         Output {
             path: ENDPOINT_RELEASES.to_owned(),

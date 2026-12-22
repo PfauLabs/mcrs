@@ -4,7 +4,11 @@ mod number_range;
 mod parser_properties;
 mod suggestion_type;
 
-pub use argument_form::{ArgumentForm, ArgumentRow, ArgumentTable, COMMAND_ARGUMENTS_777};
+pub use argument_form::{
+    ArgumentForm, ArgumentRow, ArgumentTable, COMMAND_ARGUMENTS_771, COMMAND_ARGUMENTS_772,
+    COMMAND_ARGUMENTS_773, COMMAND_ARGUMENTS_774, COMMAND_ARGUMENTS_775, COMMAND_ARGUMENTS_776,
+    COMMAND_ARGUMENTS_777, COMMAND_ARGUMENTS_778, ResourceKind,
+};
 pub use command_node::{
     ArgumentParser, CommandNode, CommandNodeKind, DEFINED_FLAGS, EXECUTABLE, KIND_ARGUMENT,
     KIND_LITERAL, KIND_MASK, REDIRECT, RESTRICTED, SUGGESTIONS,

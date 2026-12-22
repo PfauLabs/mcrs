@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-use mcrs_minecraft_protocol_translation_core::{HopContext, SessionState};
+use mcrs_minecraft_protocol_translation_core::{HopContext, Passage, SessionState};
 
 #[derive(Clone, Debug)]
 pub struct Session {
@@ -25,11 +25,17 @@ pub struct HopStates {
 }
 
 impl HopStates {
-    pub(crate) fn leave_game(&mut self) {
+    fn leave_game(&mut self) {
+        #[cfg(feature = "oldest-777")]
+        self.v777.leave_game();
+        #[cfg(feature = "oldest-776")]
+        self.v776.leave_game();
         #[cfg(feature = "oldest-774")]
         self.v774.leave_game();
         #[cfg(feature = "oldest-773")]
         self.v773.leave_game();
+        #[cfg(feature = "oldest-772")]
+        self.v772.leave_game();
     }
 }
 
@@ -42,5 +48,12 @@ impl Session {
             hops,
             chain: [Vec::new(), Vec::new()],
         }
+    }
+
+    pub(crate) fn pass(&mut self, passage: Passage) {
+        if passage == Passage::LeavesGame {
+            self.states.leave_game();
+        }
+        self.shared.pass(passage);
     }
 }

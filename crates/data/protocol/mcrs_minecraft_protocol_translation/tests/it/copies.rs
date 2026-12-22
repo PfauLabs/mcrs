@@ -295,7 +295,7 @@ fn a_creative_stack_with_a_holder_by_key_reads_like_the_same_holder_by_id() {
 }
 
 #[test]
-fn an_attack_of_a_spectator_stays_an_attack_while_rfd_59_defers_the_game_mode_fact() {
+fn an_attack_after_the_change_to_spectator_mode_spectates_the_entity() {
     let mut copies = Copies::joined(PROTOCOL_1_21_11, <[u8]>::to_vec);
     let attack = [var(5), var(1), vec![0]].concat();
     let interact = serverbound_v774::play_serverbound::INTERACT;
@@ -311,7 +311,10 @@ fn an_attack_of_a_spectator_stays_an_attack_while_rfd_59_defers_the_game_mode_fa
     ));
     assert_eq!(
         copies.receive(interact, &attack),
-        Ok(vec![(serverbound_v778::play_serverbound::ATTACK, var(5))])
+        Ok(vec![(
+            serverbound_v778::play_serverbound::SPECTATOR_ACTION,
+            var(6)
+        )])
     );
 }
 
@@ -479,6 +482,52 @@ fn a_mannequin_reaches_a_1_21_8_client_as_a_listed_player_until_the_level_ends()
         [
             clientbound_v772::play_clientbound::PLAYER_INFO_REMOVE,
             clientbound_v772::play_clientbound::START_CONFIGURATION,
+        ]
+    );
+}
+
+fn respawn(level: &str) -> Vec<u8> {
+    [
+        var(0),
+        string(level),
+        var(0),
+        var(0),
+        vec![0, 0],
+        var(0),
+        var(63),
+        vec![0],
+    ]
+    .concat()
+}
+
+#[test]
+fn only_a_respawn_to_another_level_forgets_the_entities_of_the_last_level() {
+    const MANNEQUIN: i32 = 12;
+    let ids = |packets: Vec<Packet>| packets.into_iter().map(|(id, _)| id).collect::<Vec<_>>();
+    let mut copies = Copies::joined(PROTOCOL_1_21_7, <[u8]>::to_vec);
+    copies.send(&packet(
+        clientbound_v778::play_clientbound::ADD_ENTITY,
+        &spawn(MANNEQUIN, EntityType::Mannequin),
+    ));
+    let mut travel = |level| {
+        ids(copies.send(&packet(
+            clientbound_v778::play_clientbound::RESPAWN,
+            &respawn(level),
+        )))
+    };
+    assert_eq!(
+        [
+            travel("minecraft:overworld"),
+            travel("minecraft:the_nether"),
+            travel("minecraft:overworld"),
+        ],
+        [
+            vec![clientbound_v772::play_clientbound::RESPAWN],
+            vec![
+                clientbound_v772::play_clientbound::PLAYER_INFO_REMOVE,
+                clientbound_v772::play_clientbound::RESPAWN,
+            ],
+            vec![clientbound_v772::play_clientbound::RESPAWN],
         ]
     );
 }

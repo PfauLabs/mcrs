@@ -496,9 +496,9 @@ maintainer decided points 5 and 6 on 2026-12-20. This amendment records how step
    that has it. The generator reads the id of each name from `registries.json` of each version. A
    name that a version does not have fails the run. A table that is equal to the table of the
    version before it names that table.
-3. **The command argument table.** The generator writes `COMMAND_ARGUMENTS_778` into
-   `generated/command_arguments.rs` of the layout crate, in the same way. The count of the table
-   is the count of `minecraft:command_argument_type` of 778.
+3. **The command argument tables.** The generator writes one command argument table for each
+   protocol, in the same way. `Layouts::command_arguments` names the table of a protocol. The count
+   of a table is the count of `minecraft:command_argument_type` of that protocol.
 4. **Why the generator resolves the names.** The alternative keys the hand rows by the named ids
    of `registry_ids`. The layout crate then depends on the core, which is a translation crate.
    The layout crate must have no normal dependency on a translation crate (Amendment 1,
@@ -612,9 +612,10 @@ points complete them.
 6. **Two directions.** A clientbound id and a serverbound id can be equal. The table holds
    one set of hooks for the down direction and one set for the up direction.
 7. **The hook signature.** A hook is `fn(&mut Ctx<S>, Frame) -> Result<Handled, TranslateError>`.
-   The enum `Handled` has two values. The value `Done` tells that the hook wrote the packet or
-   dropped it. The value `Pass` tells that the engine continues with the next step. A hook that
-   only reads the packet returns `Pass`. Examples are the dimension facts of the login and the
+   The enum `Handled` has three values. The value `Done` tells that the hook wrote the packet or
+   dropped it. The value `Unchanged` tells that the hook owns the rewrite and found no change, so
+   the engine passes the frame. The value `Pass` tells that the engine continues with the next
+   step. A hook that only reads the packet returns `Pass`. Examples are the dimension facts of the login and the
    entity removals.
 8. **A phase hook.** Some rules apply to each packet of a phase. Hop 777 releases its held
    registry data before each configuration packet. Hop 776 holds a teleport answer until the

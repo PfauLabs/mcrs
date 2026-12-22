@@ -82,7 +82,7 @@ pub(crate) fn section_blocks_update(
 ) -> Result<Handled, TranslateError> {
     let start = c.out.buf.len();
     let handled = mcrs_minecraft_protocol_translation_rules::section_blocks_update(c, frame)?;
-    if handled == Handled::Pass {
+    if handled == Handled::Unchanged {
         c.out.copy(c.target()?, frame.body)?;
     }
     let (edits, out) = (&mut c.session.edits, &mut c.out);
@@ -101,9 +101,9 @@ pub(crate) fn section_blocks_update(
         block_entity::bed_data(bed, edits, out, section.block_at(update.local))?;
         beds = true;
     }
-    if handled == Handled::Pass && !beds {
+    if handled == Handled::Unchanged && !beds {
         out.buf.truncate(start);
-        return Ok(Handled::Pass);
+        return Ok(handled);
     }
     Ok(Handled::Done)
 }

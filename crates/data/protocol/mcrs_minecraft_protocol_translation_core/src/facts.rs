@@ -72,6 +72,7 @@ pub struct WriterFacts {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReaderFacts {
     pub registry_keys: Vec<RegistryKeys>,
+    pub spectator: bool,
 }
 
 impl Tracked<WriterFacts> {
@@ -174,8 +175,9 @@ impl Decode<'_> for WriterFacts {
 }
 
 impl Encode for ReaderFacts {
-    fn encode(&self, w: impl Write) -> mcrs_minecraft_protocol::Result<()> {
-        self.registry_keys.encode(w)
+    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_protocol::Result<()> {
+        self.registry_keys.encode(&mut w)?;
+        self.spectator.encode(w)
     }
 }
 
@@ -183,6 +185,7 @@ impl Decode<'_> for ReaderFacts {
     fn decode(r: &mut &[u8]) -> mcrs_minecraft_protocol::Result<Self> {
         Ok(Self {
             registry_keys: Vec::decode(r)?,
+            spectator: bool::decode(r)?,
         })
     }
 }

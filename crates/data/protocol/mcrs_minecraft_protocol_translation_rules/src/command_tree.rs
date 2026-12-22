@@ -1,22 +1,13 @@
 use mcrs_minecraft_command_tree::{
-    ArgumentForm, COMMAND_ARGUMENTS_777, DEFINED_FLAGS, KIND_ARGUMENT, KIND_LITERAL, KIND_MASK,
-    REDIRECT, SUGGESTIONS,
+    ArgumentForm, DEFINED_FLAGS, KIND_ARGUMENT, KIND_LITERAL, KIND_MASK, REDIRECT, ResourceKind,
+    SUGGESTIONS,
 };
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_layout::registry_ids::v776::command_argument_type::{
-    RESOURCE, RESOURCE_KEY, RESOURCE_LOCATION, RESOURCE_OR_TAG, RESOURCE_OR_TAG_KEY,
-    RESOURCE_SELECTOR,
-};
-use mcrs_minecraft_protocol_layout::registry_ids::v777::command_argument_type as older;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, Part, RegistryHold, SessionState, TranslateError,
 };
 use mcrs_minecraft_text::RawText;
-
-pub fn argument_id(id: u32) -> Result<VarInt, TranslateError> {
-    i32::try_from(id).map(VarInt).map_err(|_| MALFORMED)
-}
 
 pub(crate) fn parser(
     hop: &HopContext,
@@ -25,65 +16,36 @@ pub(crate) fn parser(
 ) -> Result<(), TranslateError> {
     let field = e.read::<VarInt>()?;
     let id = u32::try_from(field.value().0).map_err(|_| MALFORMED)?;
-    let Some(kind) = ResourceKind::of(id) else {
+    let form = hop.down.from.command_arguments.form(id).ok_or(MALFORMED)?;
+    let ArgumentForm::Registry(kind) = form else {
         let mapped = hop.down.command_argument_type.wire(id)?;
         e.replace_var_int(&field, mapped)?;
-        return argument_properties(e, id);
+        return argument_value(e, form).map(drop);
     };
-    let mut rest = e.rest();
-    let registry = <&[u8]>::decode(&mut rest).map_err(|_| MALFORMED)?;
-    let name = core::str::from_utf8(registry).map_err(|_| MALFORMED)?;
-    let Some(written) = resource_argument(session.registry_hold(hop.older, name), kind) else {
-        let registry = e.read::<&[u8]>()?;
-        e.remove(&registry)?;
-        let mapped = hop.down.command_argument_type.wire(RESOURCE_LOCATION)?;
-        return e.replace_var_int(&field, mapped);
-    };
-    let mapped = hop.down.command_argument_type.wire(written.id())?;
-    e.replace_var_int(&field, mapped)?;
-    e.read::<&[u8]>().map(drop)
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ResourceKind {
-    Resource,
-    ResourceKey,
-    OrTag,
-    OrTagKey,
-    Selector,
-}
-
-const _: () = {
-    assert!(older::RESOURCE == RESOURCE);
-    assert!(older::RESOURCE_KEY == RESOURCE_KEY);
-    assert!(older::RESOURCE_OR_TAG == RESOURCE_OR_TAG);
-    assert!(older::RESOURCE_OR_TAG_KEY == RESOURCE_OR_TAG_KEY);
-    assert!(older::RESOURCE_SELECTOR == RESOURCE_SELECTOR);
-};
-
-impl ResourceKind {
-    #[must_use]
-    pub fn of(id: u32) -> Option<Self> {
-        match id {
-            RESOURCE => Some(Self::Resource),
-            RESOURCE_KEY => Some(Self::ResourceKey),
-            RESOURCE_OR_TAG => Some(Self::OrTag),
-            RESOURCE_OR_TAG_KEY => Some(Self::OrTagKey),
-            RESOURCE_SELECTOR => Some(Self::Selector),
-            _ => None,
+    let registry = e.read::<&str>()?;
+    let hold = session.registry_hold(hop.older, registry.value());
+    match resource_argument(hold, kind) {
+        Some(written) => e.replace_var_int(&field, resource_id(hop, written)?),
+        None => {
+            e.remove(&registry)?;
+            e.replace_var_int(&field, resource_location_id(hop)?)
         }
     }
+}
 
-    #[must_use]
-    pub const fn id(self) -> u32 {
-        match self {
-            Self::Resource => RESOURCE,
-            Self::ResourceKey => RESOURCE_KEY,
-            Self::OrTag => RESOURCE_OR_TAG,
-            Self::OrTagKey => RESOURCE_OR_TAG_KEY,
-            Self::Selector => RESOURCE_SELECTOR,
-        }
-    }
+pub fn argument_id(id: u32) -> Result<VarInt, TranslateError> {
+    i32::try_from(id)
+        .map(VarInt)
+        .map_err(|_| TranslateError::Internal)
+}
+
+pub fn resource_id(hop: &HopContext, kind: ResourceKind) -> Result<i32, TranslateError> {
+    let id = hop.down.to.command_arguments.resource(kind);
+    argument_id(id.ok_or(TranslateError::Internal)?).map(|id| id.0)
+}
+
+pub fn resource_location_id(hop: &HopContext) -> Result<i32, TranslateError> {
+    argument_id(hop.down.to.command_arguments.resource_location()).map(|id| id.0)
 }
 
 #[must_use]
@@ -218,13 +180,6 @@ pub fn argument_value<'a>(
             Ok(ArgumentValue::Pattern)
         }
         ArgumentForm::VarInt => e.read::<VarInt>().map(|_| ArgumentValue::VarInt),
-        ArgumentForm::Registry => e.read::<&str>().map(ArgumentValue::Registry),
+        ArgumentForm::Registry(_) => e.read::<&str>().map(ArgumentValue::Registry),
     }
-}
-
-pub fn argument_properties(e: &mut Editor<'_, '_>, id: u32) -> Result<(), TranslateError> {
-    let form = COMMAND_ARGUMENTS_777
-        .form(id)
-        .unwrap_or(ArgumentForm::Plain);
-    argument_value(e, form).map(drop)
 }

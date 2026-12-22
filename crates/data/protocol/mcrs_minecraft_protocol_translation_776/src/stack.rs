@@ -657,21 +657,20 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             (Some(Special::Instrument), _) => self.instrument(walk, root, input, level),
             (Some(Special::ConsumeEffects), _) => self.consume_effects(walk, root, input, level),
             (Some(Special::MapDecorations), _) => {
-                self.core
-                    .rewrite_nbt(walk, root, input, level, body::map_decorations)
+                self.core.rewrite_nbt(walk, root, input, level, |compound| {
+                    body::map_decorations(compound);
+                    0
+                })
             }
             (Some(Special::NbtData), Direction::Up) => {
-                self.core
-                    .rewrite_nbt(walk, root, input, level, block_entity::up)
+                self.core.rewrite_nbt(walk, root, input, level, |compound| {
+                    block_entity::up(compound);
+                    0
+                })
             }
             (Some(Special::NbtData), Direction::Down) => {
-                let mut dropped = 0;
                 self.core
-                    .rewrite_nbt(walk, root, input, level, |compound| {
-                        dropped = block_entity::down(compound);
-                    })?;
-                self.core.count(dropped);
-                Ok(())
+                    .rewrite_nbt(walk, root, input, level, block_entity::down)
             }
             (Some(Special::Holder), _) => self.core.holder(walk, root, input, level),
             (None, _) => walk.value(root, input, level, self),

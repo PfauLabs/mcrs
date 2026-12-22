@@ -78,13 +78,14 @@ impl<'c, S> Ctx<'c, S> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Handled {
     Done,
+    Unchanged,
     Pass,
 }
 
 impl Handled {
     #[must_use]
     pub fn edited(changed: bool) -> Self {
-        if changed { Self::Done } else { Self::Pass }
+        if changed { Self::Done } else { Self::Unchanged }
     }
 }
 
@@ -117,11 +118,11 @@ pub fn command_tree<S>(
     let session = &mut *c.session;
     let mut edits = core::mem::take(&mut session.edits);
     let state = &*session;
-    let written = c.out.edit(&mut edits, target, frame.body, |e| {
+    let written = c.out.edit_changed(&mut edits, target, frame.body, |e| {
         command_nodes(e, checks, |e| parser(hop, state, e), suggestions)
     });
     session.edits = edits;
-    written.map(|()| Handled::Done)
+    written.map(Handled::edited)
 }
 
 pub fn section_blocks_update<S>(
@@ -205,11 +206,11 @@ pub fn creative_slot_packet<S>(
     c: &mut Ctx<'_, S>,
     frame: Frame<'_>,
     rules: &StackRules,
-    target: i32,
 ) -> Result<Handled, TranslateError> {
     if clears_creative_slot(frame.body)? {
-        return Ok(Handled::Pass);
+        return Ok(Handled::Unchanged);
     }
+    let target = c.target()?;
     let session = &mut *c.session;
     let mut stacks = Stacks::new(&c.hop.up, &[], &mut session.counters.pruned)
         .with_registry_keys(&session.reader_facts.get().registry_keys);
@@ -358,8 +359,9 @@ impl<S> Hooks<S> {
     ) -> Result<Handled, TranslateError> {
         if let Some(row) = self.phases.iter().find(|row| row.phase == phase) {
             ctx.target = renumber(plan, frame.id);
-            if (row.hook)(ctx, frame)? == Handled::Done {
-                return Ok(Handled::Done);
+            let handled = (row.hook)(ctx, frame)?;
+            if handled != Handled::Pass {
+                return Ok(handled);
             }
         }
         match self
@@ -411,10 +413,14 @@ pub fn down<S>(
 ) -> Result<Translated, TranslateError> {
     let start = ctx.out.buf.len();
     let plan = ctx.hop.plans.down(phase);
-    if hop.down.run(ctx, phase, plan, frame)? == Handled::Done
-        || items(hop, ctx, phase, frame)? == Handled::Done
-        || leaves(hop, ctx, phase, frame)? == Handled::Done
-    {
+    let mut handled = hop.down.run(ctx, phase, plan, frame)?;
+    if handled == Handled::Pass {
+        handled = items(hop, ctx, phase, frame)?;
+    }
+    if handled == Handled::Pass {
+        handled = leaves(hop, ctx, phase, frame)?;
+    }
+    if handled == Handled::Done {
         return Ok(Translated::Written);
     }
     finish(ctx, plan, start, frame)
@@ -499,11 +505,10 @@ fn leaves<S>(
         degraded = walk(layouts, &packet.layout, hop.hovers, hop.stacks, stacks, e)?;
         Ok(())
     })?;
-    if !changed {
-        return Ok(Handled::Pass);
+    if changed {
+        ctx.session.count_degraded(degraded);
     }
-    ctx.session.count_degraded(degraded);
-    Ok(Handled::Done)
+    Ok(Handled::edited(changed))
 }
 
 fn finish<S>(

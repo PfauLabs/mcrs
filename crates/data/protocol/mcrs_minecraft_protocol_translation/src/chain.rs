@@ -2,10 +2,10 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
-use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, EndpointProfile, VarInt};
+use mcrs_minecraft_protocol::{ConnectionState, Encode, EndpointProfile, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    FACT_RECORD, Frame, HopContext, MALFORMED, Phase, Records, SessionState, TranslateError,
-    next_record, put_record, renumber, split_id,
+    FACT_RECORD, Frame, HopContext, Phase, Records, SessionState, TranslateError, next_record,
+    put_record, renumber, split_id,
 };
 
 use crate::session::{HopStates, Session};
@@ -70,12 +70,11 @@ pub fn down(
     records: &mut BytesMut,
 ) -> Result<Translated, TranslateError> {
     let Frame { id, body } = split_id(packet)?;
-    let state = &mut session.shared;
-    let phase = state.phase;
-    state.phase = state.source_down.next(phase, id);
-    if state.source_down.is_login(phase, id) {
-        state.player = Some(i32::decode(&mut &*body).map_err(|_| MALFORMED)?);
-    }
+    let phase = session.shared.phase;
+    let passage = session
+        .shared
+        .passage(session.shared.source_down, id, body)?;
+    session.pass(passage);
     let start = records.len();
     let scoped = session_scope(route, &session.hops, phase, id);
     if !scoped {
@@ -143,14 +142,11 @@ pub fn session_down(
     }
     let phase = session.shared.phase;
     if id >= 0 {
-        let next = session.shared.target_down.next(phase, id);
-        let leaves = phase == Phase::Game && next == Phase::Configuration;
-        let login = session.shared.target_down.is_login(phase, id);
-        let player = login
-            .then(|| i32::decode(&mut &*body).map_err(|_| MALFORMED))
-            .transpose()?;
+        let passage = session
+            .shared
+            .passage(session.shared.target_down, id, body)?;
         let start = records.len();
-        let ended = if leaves || login {
+        let ended = if passage.ends_level() {
             end_level(route, session, records)
         } else {
             Ok(false)
@@ -168,15 +164,7 @@ pub fn session_down(
                 return Err(error);
             }
         };
-        let state = &mut session.shared;
-        state.phase = next;
-        if leaves {
-            state.leave_game();
-            session.states.leave_game();
-        }
-        if player.is_some() {
-            state.player = player;
-        }
+        session.pass(passage);
         return Ok(if ended {
             Translated::Written
         } else {
@@ -259,9 +247,11 @@ pub fn up(
     frame: &PacketFrame,
     out: &mut Vec<PacketFrame>,
 ) -> Result<Translated, TranslateError> {
-    let state = &mut session.shared;
-    let phase = state.phase;
-    state.phase = state.target_up.next(phase, frame.id);
+    let phase = session.shared.phase;
+    let passage = session
+        .shared
+        .passage(session.shared.target_up, frame.id, &frame.body)?;
+    session.pass(passage);
     let body = Frame {
         id: frame.id,
         body: &frame.body,

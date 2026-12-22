@@ -162,7 +162,10 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             .is_some();
         if known {
             return match self.hop() {
-                Direction::Down => self.rewrite_nbt(walk, root, input, level),
+                Direction::Down => {
+                    self.core
+                        .rewrite_nbt(walk, root, input, level, body::compound_keys)
+                }
                 Direction::Up => walk.value(root, input, level, self),
             };
         }
@@ -171,22 +174,6 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         };
         walk.value(root, input, level, &mut CheckOnly)?;
         self.core.discard(start, input)
-    }
-
-    fn rewrite_nbt(
-        &mut self,
-        walk: WireCheck<'_>,
-        root: NodeId,
-        input: &mut &'a [u8],
-        level: u32,
-    ) -> Result<(), ShapeError> {
-        let mut dropped = 0;
-        self.core
-            .rewrite_nbt(walk, root, input, level, |compound| {
-                dropped = body::compound_keys(compound);
-            })?;
-        self.core.count(dropped);
-        Ok(())
     }
 }
 
@@ -235,7 +222,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             Some(Special::Attributes) => self.attributes(walk, root, input, level),
             Some(Special::BlockEntity) => self.block_entity(walk, root, input, level),
             Some(Special::Holder) => self.core.holder(walk, root, input, level),
-            Some(Special::EntityNbt) => self.rewrite_nbt(walk, root, input, level),
+            Some(Special::EntityNbt) => {
+                self.core
+                    .rewrite_nbt(walk, root, input, level, body::compound_keys)
+            }
             None => walk.value(root, input, level, self),
         }
     }

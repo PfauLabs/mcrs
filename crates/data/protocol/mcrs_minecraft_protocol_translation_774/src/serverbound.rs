@@ -45,7 +45,7 @@ fn interact(
             if !input.is_empty() {
                 return Err(MALFORMED);
             }
-            let id = if state.spectator {
+            let id = if session.reader_facts.get().spectator {
                 serverbound_v775::play_serverbound::SPECTATE_ENTITY
             } else {
                 serverbound_v775::play_serverbound::ATTACK

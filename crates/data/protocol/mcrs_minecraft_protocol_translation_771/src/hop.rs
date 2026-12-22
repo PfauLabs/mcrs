@@ -4,7 +4,6 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v772::configuration_clientb
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v771::configuration_serverbound as older_configuration;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v771::play_serverbound as older;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v772::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
     Handled, HookRow, Hooks, Hop, OptionsLoss, award_stats_merged, block_entity_data,
@@ -78,11 +77,6 @@ const UP: &[HookRow<()>] = &[
     ),
     HookRow::play(older::CONTAINER_CLICK, container_click),
     HookRow::play(older::SET_CREATIVE_MODE_SLOT, |c, f| {
-        creative_slot_packet(
-            c,
-            f,
-            &stack::RULES,
-            newer_serverbound::SET_CREATIVE_MODE_SLOT,
-        )
+        creative_slot_packet(c, f, &stack::RULES)
     }),
 ];

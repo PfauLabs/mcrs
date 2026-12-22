@@ -16,10 +16,6 @@ use mcrs_minecraft_protocol_translation_core::{
 use crate::stack::{StackWalk, Stacks};
 use crate::text::Hovers;
 
-const LOGIN_ENTITY_BYTES: usize = 5;
-const LOGIN_LIMITS: usize = 3;
-const LOGIN_FLAGS: usize = 3;
-
 pub struct AddedEntity {
     pub entity: i32,
     pub kind: u32,
@@ -61,18 +57,6 @@ pub fn add_entity(
         Ok(())
     })?;
     Ok(added)
-}
-
-pub fn login_head(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    e.bytes(LOGIN_ENTITY_BYTES)?;
-    let dimensions = e.read::<VarInt>()?.value().0;
-    for _ in 0..dimensions {
-        e.read::<&[u8]>()?;
-    }
-    for _ in 0..LOGIN_LIMITS {
-        e.read::<VarInt>()?;
-    }
-    e.bytes(LOGIN_FLAGS).map(drop)
 }
 
 pub fn entity_type(

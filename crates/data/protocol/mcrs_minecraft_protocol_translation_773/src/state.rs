@@ -20,9 +20,12 @@ pub struct State {
 }
 
 impl State {
+    pub fn level_end(&mut self) {
+        self.angers.clear();
+    }
+
     pub fn leave_game(&mut self) {
         self.game_time = 0;
-        self.angers.clear();
         self.hidden_mount_screen.clear();
     }
 }

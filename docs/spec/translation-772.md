@@ -1280,9 +1280,10 @@ rule. Kind: wire. Confidence: high.
   772 takes the skin from it. The hop then forgets the NPC.
 - **Same UUID:** a server of 773 can spawn a mannequin with the UUID of an NPC that the hop keeps.
   Before step 1 of that spawn, the hop sends `player_info_remove` for that UUID and forgets the
-  older NPC. After the removal, the entry of step 1 is the only entry of that UUID on the client.
-- **End of the level:** before each `start_configuration` and before each `login`, the down hop
-  sends one `player_info_remove` with the UUID of each NPC that it keeps. Then the writer copy
+  older NPC. When the `add_entity` starts a hold, the hop sends the removal at once, before the hold.
+  After the removal, the entry of step 1 is the only entry of that UUID on the client.
+- **End of the level:** before each `start_configuration`, before each `login` and before each
+  `respawn` to another level, the down hop sends one `player_info_remove` with the UUID of each NPC that it keeps. Then the writer copy
   forgets each NPC and each held packet. It sends no held packet. When the hop keeps no NPC, it
   sends no packet.
 - **Result:** the client of 772 has no entry of an earlier NPC, also when it keeps its player
@@ -1375,6 +1376,8 @@ Confidence: medium.
   type from each `login` until the next `login`. `respawn` does not change it, and
   `remove_entities` does not remove it. This id is not part of the limit.
 - **New spawn:** an `add_entity` for an id that has a kept type replaces that type.
+- **End of the level:** the hop forgets the other kept types at each `login` and at a `respawn` to
+  another level, as TR777-ENT-003 states. At the change to CONFIGURATION, it forgets each kept type.
 - **Limit:** the hop keeps at most 4096 ids for each session. A user can configure this value. Over
   the limit, the spawn goes to the client, and the hop keeps no type for its id. The counter
   `entity_cap_reached` adds 1 for each such spawn.

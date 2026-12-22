@@ -1,4 +1,5 @@
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
+use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt, VarLong};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
@@ -32,8 +33,18 @@ pub(crate) fn run_on(
     hop_id: i32,
     body: &[u8],
 ) -> Vec<Record> {
+    translate_on(hop, state, phase, hop_id, body).1
+}
+
+fn translate_on(
+    hop: &HopContext,
+    state: &mut SessionState,
+    phase: Phase,
+    hop_id: i32,
+    body: &[u8],
+) -> (Translated, Vec<Record>) {
     let mut buf = Vec::new();
-    hop_down(
+    let translated = hop_down(
         hop,
         state,
         &mut State::default(),
@@ -52,7 +63,7 @@ pub(crate) fn run_on(
         records.push((id, packet.to_vec()));
         rest = tail;
     }
-    records
+    (translated, records)
 }
 
 pub(crate) fn string(text: &str) -> Vec<u8> {
@@ -1096,13 +1107,13 @@ fn commands_after_sync(synced: Option<&'static str>, input: &[u8]) -> Vec<Record
             &body,
         );
     }
-    run_on(
-        &hop,
-        &mut state,
-        Phase::Game,
-        clientbound_v777::play_clientbound::COMMANDS,
-        input,
-    )
+    let id = clientbound_v777::play_clientbound::COMMANDS;
+    let (translated, records) = translate_on(&hop, &mut state, Phase::Game, id, input);
+    if translated == Translated::Written {
+        return records;
+    }
+    let plan = hop.plans.down(Phase::Game).unwrap();
+    vec![(plan.renumber(id).unwrap(), input.to_vec())]
 }
 
 #[test]

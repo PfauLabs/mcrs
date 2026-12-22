@@ -17,6 +17,7 @@ carry item stacks. It writes `generated/packet_ids.rs` of the crates `mcrs_minec
 `generated/command_arguments.rs` of the crate `mcrs_minecraft_command_tree`: the option form of
 each particle type and the property form of each command argument type, keyed by the ids of each
 version. The particle forms come from `data/option_forms.json` of the particle crate, keyed by
-name. The argument forms are a table of the generator, keyed by name. `registry_ids.rs` also holds, for each version, the ids of the blocks whose block entity type is new in that version. A subset that a specification chooses is code in the hop crate, and the generator does not read it. Run it after `mcrs_minecraft_update translation` and after a change of a
+name. The argument forms of the native version come from `ArgumentForm::of_key`. The forms of the
+older versions are a table of the generator, keyed by name. `registry_ids.rs` also holds, for each version, the ids of the blocks whose block entity type is new in that version. A subset that a specification chooses is code in the hop crate, and the generator does not read it. Run it after `mcrs_minecraft_update translation` and after a change of a
 manifest file. The output holds no clock value, so a second
 run writes the same bytes.

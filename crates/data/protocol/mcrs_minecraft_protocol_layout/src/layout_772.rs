@@ -22,7 +22,9 @@ use crate::layout::STRING;
 use crate::layout::TEXT;
 use crate::layout::UUID;
 use crate::layout::When;
+use crate::layout::argument_layouts;
 use crate::layout_773::LAYOUTS_773;
+use mcrs_minecraft_command_tree::COMMAND_ARGUMENTS_772;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DATA_COMPONENT_PREDICATE_TYPE_772;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DATA_COMPONENT_TYPE_772;
 use mcrs_minecraft_item_key::item_keys::ITEM_772;
@@ -115,82 +117,8 @@ const ADVANCEMENT: Layout = Layout::Record(&[
     Layout::Bool,
 ]);
 
-const BOUNDS_F32: Layout = Layout::Flags {
-    width: FlagWidth::Byte,
-    fields: &[When::set(0x01, F32), When::set(0x02, F32)],
-};
-const BOUNDS_F64: Layout = Layout::Flags {
-    width: FlagWidth::Byte,
-    fields: &[When::set(0x01, F64), When::set(0x02, F64)],
-};
-const BOUNDS_I32: Layout = Layout::Flags {
-    width: FlagWidth::Byte,
-    fields: &[When::set(0x01, I32), When::set(0x02, I32)],
-};
-const BOUNDS_I64: Layout = Layout::Flags {
-    width: FlagWidth::Byte,
-    fields: &[When::set(0x01, I64), When::set(0x02, I64)],
-};
-
-const ARGUMENT_PROPERTIES: [Layout; 57] = [
-    EMPTY,
-    BOUNDS_F32,
-    BOUNDS_F64,
-    BOUNDS_I32,
-    BOUNDS_I64,
-    Layout::VarInt,
-    BYTE,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    Layout::Bool,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    I32,
-    IDENTIFIER,
-    IDENTIFIER,
-    IDENTIFIER,
-    IDENTIFIER,
-    IDENTIFIER,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-    EMPTY,
-];
+const ARGUMENT_PROPERTIES: [Layout; COMMAND_ARGUMENTS_772.count()] =
+    argument_layouts(&COMMAND_ARGUMENTS_772);
 
 const COMMAND_NODE: Layout = Layout::Flags {
     width: FlagWidth::Byte,
@@ -417,6 +345,7 @@ static INDEX: [Option<&PacketLayout>; PacketIndex::size(&NAMES)] =
 
 pub(crate) static LAYOUTS_772: Layouts = Layouts {
     protocol: 772,
+    command_arguments: &COMMAND_ARGUMENTS_772,
     level_particles_head: Some(46),
     particles: Some(&mcrs_minecraft_particle::PARTICLES_772),
     base: Some(&LAYOUTS_773),

@@ -244,7 +244,7 @@ today:
 | holder ids of the default patches | 775 | queue, `registry_data` | writer, container slots and entity data | a `music_disc_bounce` in a container has no `jukebox_playable`, so the client plays the song 13 |
 | id of the session clock | 774 | queue, `registry_data` | writer, `set_time` | the clock with the id 0 sets the day time; the key order of the server hides it |
 | keys of three synchronized registries | 774 | queue, `registry_data` | reader, `set_creative_mode_slot` | a holder by key is malformed, and the session closes |
-| game mode "spectator" | 774 | queue, `login`, `respawn`, `game_event` | reader, `interact` | an attack of a spectator stays an attack |
+| game mode "spectator" | 774 | queue, `login`, `respawn`, `game_event` | reader, `interact` | correct: the fact is `ReaderFacts::spectator` |
 
 The tests of `mcrs_minecraft_protocol_translation` drive three clones of one transform as the
 connection does. They show each result of the table.
@@ -359,32 +359,27 @@ before it receives the packet can get the new fact. Results:
 
 ### The end of a level
 
-Three steps run at the end of a level: the `level_end` of `HopRules`, `SessionState::leave_game` and
-`HopStates::leave_game`.
-Only the writer copy runs them, in `chain::session_down`. The queue copy and the reader copy never
-run them.
+`SessionState::passage` reads one packet of the target schema and names its effect on the session:
 
-- **Trigger.** `session_down` gets a record with an id that is not negative. That record is in the
-  client form. The trigger is one of two packets:
-  - a packet that moves the phase from the game phase to the configuration phase;
-  - the `login` packet of the target schema.
-- **Level end.** `chain::session_down` calls `level_end` of the last hop of the route only. A
-  `level_end` of another hop does not run. Today only hop 772 has a `level_end`. It removes the list
-  entry of each NPC. It takes the session, so it reaches the state of its hop.
+- **A phase.** The packet changes the phase only, or it changes nothing.
+- **A level.** The packet is `login`, or it is a `respawn` to another level.
+- **The end of the game.** The packet moves the phase from the game phase to the configuration phase.
+
+The queue copy, the writer copy and the reader copy call `passage` for each frame. Each copy then
+calls `pass` with the result, so the state of the three copies ends at the same packets.
+
+- **Level end.** At a level and at the end of the game, the writer copy also calls `level_end` of each
+  hop. Hop 772 removes the list entry of each NPC. Hop 773 forgets the angers.
 - **Order.** The records of `level_end` go to the socket before the trigger packet. When `level_end`
   writes a record, the chain writes the trigger packet after it and returns `Written`. Otherwise the
   chain returns `Unchanged`, and the writer encodes the trigger packet. An error removes the records
   of the call.
-- **Leave the game.** After the chain sets the new phase, it calls `leave_game` when the phase goes
-  from the game phase to the configuration phase. `SessionState::leave_game` clears the entity types and the player
-  id. `HopStates::leave_game` clears the game time, the angers and the hidden mount screen of hop 773
-  and the clock state of hop 774. The next configuration can send new world clocks, so a clock state of the last level does not
-  apply to them. A `login` packet does not call
-  `leave_game`. It sets the player id from its body.
-- **Other copies.** The queue copy and the reader copy do not clear these values at the end of a
-  level. `chain::down` sets the player id of the queue copy from each `login` packet of the source
-  schema. A rule that reads another of these values in those copies gets the value of the last
-  level.
+- **Entity types.** `SessionState::pass` clears the entity types at a level and at the end of the
+  game. A `respawn` in the same level keeps them. The server can omit the entity removals at a
+  dimension change, because the client drops the entities at `respawn` (DIM-CHG-007).
+- **State of a hop.** At the end of the game, `Session::pass` calls `leave_game` of the state of each
+  hop. Each field of such a state ends there or in `level_end`. The next configuration can send
+  other registries and other world clocks.
 
 ### Rank
 
@@ -392,10 +387,8 @@ run them.
 2. **Holder ids of hop 775.** Must be fixed. The defect is in the default build. It gives a wrong
    song with no error and no counter.
 3. **Clock id of hop 774.** It goes in the fact record of rule 1, at no added cost.
-4. **Game mode of hop 774.** Deferred. The mcrs server ignores an attack of a spectator, and it has
-   no handler for `spectator_action`. So the result has no visible effect on our server. It has an
-   effect behind a vanilla server of 26.x. The fact joins rule 2 when a server handler exists, or
-   when the specification of hop 774 chooses a form in one copy.
+4. **Game mode of hop 774.** It goes in the reader facts of rule 2. An attack of a spectator behind a
+   vanilla server of 26.x then translates to `spectator_action`.
 
 ### Options not chosen
 
@@ -442,10 +435,6 @@ returns the same error type, so the error does not depend on the version.
   experiments that are not done. These are TQ-02, TQ-05, TQ-07, TQ-08 and TQ-09 of
   `translation-772.md`, TQ-05 of `translation-773.md` and TQ-09 of `translation-777.md`. The
   code follows the rule of each item as the specification states it today.
-- **The game mode as a reader fact.** The 774 hop reads the game mode of the player when it
-  translates an attack. Only the queue copy sees the game mode, so the reader copy always
-  translates an attack as an attack. The fact waits until the server handles the spectator action,
-  because no server handler for it exists today.
 - **A periodic time packet.** CMD-TIME-009 lists a `set_time` with no entries each 20 ticks. The
   mcrs server does not send it. It sends `set_time` only when a clock changes, at the end of a
   pause, at a join and at a departure. So no hop rule can rely on that cadence.

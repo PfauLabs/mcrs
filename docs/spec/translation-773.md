@@ -1248,9 +1248,10 @@ Kind: wire. Confidence: medium.
 - **Limit:** the hop keeps at most 4096 ids for each session. A user can configure this value. Over
   the limit, the spawn goes to the client, and the hop keeps no type for its id.
 - **Count:** each spawn over the limit adds 1 to `entity_cap_reached`.
-- **Change of level:** a `respawn` does not change the id of the player, so its type stays. After
-  a `respawn` to another level, the 774 server sends `remove_entities` for each entity of the old
-  level. Thus the hop forgets their types by the item "Behavior".
+- **Change of level:** a `respawn` does not change the id of the player, so its type stays. The
+  client drops the entities of the old level at a `respawn` to another level. The server can omit
+  their `remove_entities` (`dimension-change.md`, DIM-CHG-007). Thus the hop forgets their types at
+  that `respawn` and at each `login`. A `respawn` in the same level keeps the types.
 - **End:** at the change to CONFIGURATION, the hop forgets each kept type, also the type of the
   player. The next `login` gives the id of the player again.
 - **Never too early:** the hop never forgets a type for another reason. A type that the hop forgot

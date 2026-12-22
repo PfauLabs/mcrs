@@ -69,24 +69,6 @@ impl Splice<'_, '_, '_, '_> {
     }
 }
 
-impl<'a> Splice<'_, '_, 'a, '_> {
-    fn rewrite_nbt(
-        &mut self,
-        walk: WireCheck<'_>,
-        root: NodeId,
-        input: &mut &'a [u8],
-        level: u32,
-    ) -> Result<(), ShapeError> {
-        let mut dropped = 0;
-        self.core
-            .rewrite_nbt(walk, root, input, level, |compound| {
-                dropped = body::compound_keys(compound);
-            })?;
-        self.core.count(dropped);
-        Ok(())
-    }
-}
-
 impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     type Mark = Count<'a>;
 
@@ -118,7 +100,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     ) -> Result<(), ShapeError> {
         match self.special(component) {
             Some(Special::Holder) => self.core.holder(walk, root, input, level),
-            Some(Special::Nbt) => self.rewrite_nbt(walk, root, input, level),
+            Some(Special::Nbt) => {
+                self.core
+                    .rewrite_nbt(walk, root, input, level, body::compound_keys)
+            }
             None => walk.value(root, input, level, self),
         }
     }

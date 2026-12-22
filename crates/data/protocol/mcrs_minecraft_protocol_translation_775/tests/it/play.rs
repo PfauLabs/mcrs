@@ -15,10 +15,9 @@ use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::capture::{Record, records, split};
 
-const TRANSLATED: [&str; 9] = [
+const TRANSLATED: [&str; 8] = [
     "minecraft:add_entity",
     "minecraft:block_event",
-    "minecraft:commands",
     "minecraft:explode",
     "minecraft:level_particles",
     "minecraft:login",
@@ -404,20 +403,17 @@ fn argument_cases() -> Vec<Case> {
             lost(0, 0),
         ),
         (
-            "a resource argument of another registry passes its registry through",
+            "a resource argument of another registry passes the frame",
             clientbound_v776::play_clientbound::COMMANDS,
-            two_resources.clone(),
-            vec![(clientbound_v775::play_clientbound::COMMANDS, two_resources)],
+            two_resources,
+            Vec::new(),
             lost(0, 0),
         ),
         (
-            "the team colour argument keeps its id",
+            "a tree with only the team colour argument passes the frame",
             clientbound_v776::play_clientbound::COMMANDS,
             resource_node(var_int(16)),
-            vec![(
-                clientbound_v775::play_clientbound::COMMANDS,
-                resource_node(var_int(16)),
-            )],
+            Vec::new(),
             lost(0, 0),
         ),
     ]
@@ -1061,14 +1057,27 @@ fn commands_after_sync(synced: Option<&'static str>, input: &[u8]) -> Vec<(i32, 
             &body,
         );
     }
-    run(
+    let run = run(
         &mut state,
         &hop,
         Phase::Game,
         clientbound_v776::play_clientbound::COMMANDS,
         input,
+    );
+    sent(
+        &hop,
+        run,
+        clientbound_v776::play_clientbound::COMMANDS,
+        input,
     )
-    .records
+}
+
+fn sent(hop: &HopContext, run: Run, id: i32, body: &[u8]) -> Vec<(i32, Vec<u8>)> {
+    if run.translated == Translated::Written {
+        return run.records;
+    }
+    let plan = hop.plans.down(Phase::Game).unwrap();
+    vec![(plan.renumber(id).unwrap(), body.to_vec())]
 }
 
 #[test]

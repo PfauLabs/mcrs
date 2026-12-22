@@ -8,12 +8,12 @@ use mcrs_voxel::BlockPos;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::Frame;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
+    Editor, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError, split_login,
 };
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, LevelEvents, level_event as rules_level_event,
 };
-use mcrs_minecraft_protocol_translation_rules::{award_stats_merged_with, login_head, map_sound};
+use mcrs_minecraft_protocol_translation_rules::{award_stats_merged_with, map_sound};
 
 use crate::body::HOVERS;
 use crate::chunk::bit_set;
@@ -50,9 +50,10 @@ const ANIMATIONS: [Animation; 3] = [
 ];
 
 pub(crate) fn login(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
+    let (head, _) = split_login(frame.body)?;
     c.out
         .edit(&mut c.session.edits, target::LOGIN, frame.body, |e| {
-            login_head(e)?;
+            e.bytes(head.len())?;
             spawn_info(e)
         })
         .map(|()| Handled::Done)

@@ -10,3 +10,9 @@ pub struct State {
     pub(crate) fiddles: FiddleCache,
     pub(crate) held: Vec<u8>,
 }
+
+impl State {
+    pub fn leave_game(&mut self) {
+        self.jukebox_windows.clear();
+    }
+}

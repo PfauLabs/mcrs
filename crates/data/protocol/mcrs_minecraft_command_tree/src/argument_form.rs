@@ -10,7 +10,16 @@ pub enum ArgumentForm {
     Bool,
     Pattern,
     VarInt,
-    Registry,
+    Registry(ResourceKind),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResourceKind {
+    Resource,
+    ResourceKey,
+    OrTag,
+    OrTagKey,
+    Selector,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,24 +30,43 @@ pub struct ArgumentRow {
 
 #[derive(Clone, Copy, Debug)]
 pub struct ArgumentTable {
-    count: u32,
-    rows: &'static [ArgumentRow],
+    pub(crate) count: u32,
+    pub(crate) resource_location: u32,
+    pub(crate) rows: &'static [ArgumentRow],
 }
 
 impl ArgumentTable {
     #[must_use]
-    pub const fn new(count: u32, rows: &'static [ArgumentRow]) -> Self {
-        Self { count, rows }
+    pub const fn form(&self, id: u32) -> Option<ArgumentForm> {
+        if id >= self.count {
+            return None;
+        }
+        let mut rows = self.rows;
+        while let [row, rest @ ..] = rows {
+            if row.id == id {
+                return Some(row.form);
+            }
+            rows = rest;
+        }
+        Some(ArgumentForm::Plain)
     }
 
     #[must_use]
-    pub fn form(&self, id: u32) -> Option<ArgumentForm> {
-        (id < self.count).then(|| {
-            self.rows
-                .iter()
-                .find(|row| row.id == id)
-                .map_or(ArgumentForm::Plain, |row| row.form)
-        })
+    pub fn resource(&self, kind: ResourceKind) -> Option<u32> {
+        self.rows
+            .iter()
+            .find(|row| row.form == ArgumentForm::Registry(kind))
+            .map(|row| row.id)
+    }
+
+    #[must_use]
+    pub const fn count(&self) -> usize {
+        self.count as usize
+    }
+
+    #[must_use]
+    pub const fn resource_location(&self) -> u32 {
+        self.resource_location
     }
 }
 
@@ -68,24 +96,15 @@ impl ArgumentForm {
         .any(is)
         {
             Self::VarInt
-        } else if [
-            parser::RESOURCE_OR_TAG,
-            parser::RESOURCE,
-            parser::RESOURCE_SELECTOR,
-        ]
-        .into_iter()
-        .any(is)
-        {
-            Self::Registry
+        } else if is(parser::RESOURCE_OR_TAG) {
+            Self::Registry(ResourceKind::OrTag)
+        } else if is(parser::RESOURCE) {
+            Self::Registry(ResourceKind::Resource)
+        } else if is(parser::RESOURCE_SELECTOR) {
+            Self::Registry(ResourceKind::Selector)
         } else {
             Self::Plain
         }
-    }
-
-    #[must_use]
-    pub fn native(id: u32) -> Option<Self> {
-        let index = usize::try_from(id).ok()?;
-        parser::ENTRIES.get(index).map(Self::of_key)
     }
 }
 

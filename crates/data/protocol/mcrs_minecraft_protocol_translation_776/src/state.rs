@@ -20,3 +20,9 @@ impl Default for InboundState {
         }
     }
 }
+
+impl State {
+    pub fn leave_game(&mut self) {
+        self.inbound = InboundState::default();
+    }
+}

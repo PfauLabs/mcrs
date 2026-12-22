@@ -24,6 +24,7 @@ static INDEX: [Option<&PacketLayout>; PacketIndex::size(&NAMES)] =
 
 pub(crate) static LAYOUTS_771: Layouts = Layouts {
     protocol: 771,
+    command_arguments: &mcrs_minecraft_command_tree::COMMAND_ARGUMENTS_771,
     level_particles_head: Some(46),
     particles: Some(&mcrs_minecraft_particle::PARTICLES_771),
     base: Some(&LAYOUTS_772),

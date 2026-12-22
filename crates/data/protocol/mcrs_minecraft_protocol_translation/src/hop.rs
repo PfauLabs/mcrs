@@ -170,7 +170,10 @@ const RULES_773: HopRules = HopRules {
         )
     },
     session_scope: |phase, id| hop773::HOP.is_session(phase, id),
-    level_end: None,
+    level_end: Some(|_, _, states, _| {
+        states.v773.level_end();
+        Ok(())
+    }),
 };
 
 #[cfg(feature = "oldest-772")]

@@ -9,7 +9,9 @@ use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as target;
-use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
+use mcrs_minecraft_protocol_translation_core::{
+    Editor, Frame, MALFORMED, SpawnInfo, TranslateError, split_login,
+};
 use mcrs_minecraft_protocol_translation_rules::map_explosion;
 use mcrs_minecraft_protocol_translation_rules::map_particle;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, OptionsLoss, Stacks, add_entity};
@@ -20,8 +22,6 @@ use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use crate::stack;
 use crate::state::{ClockState, State};
 
-const LOGIN_FLAGS: usize = 3;
-
 const TEXT: &str = "text";
 const TRANSLATE: &str = "translate";
 const LOW_DISK_SPACE: &str = "chunk.toast.lowDiskSpace";
@@ -29,12 +29,15 @@ const LOW_DISK_SPACE_DESCRIPTION: &str = "chunk.toast.lowDiskSpace.description";
 const SEPARATOR: &str = " ";
 
 pub(crate) fn login(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    c.state.spectator = is_spectator(login_game_mode(frame.body)?);
+    note_spectator(
+        c,
+        is_spectator(respawn_game_mode(split_login(frame.body)?.1)?),
+    );
     Ok(Handled::Pass)
 }
 
 pub(crate) fn respawn(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    c.state.spectator = is_spectator(respawn_game_mode(frame.body)?);
+    note_spectator(c, is_spectator(respawn_game_mode(frame.body)?));
     Ok(Handled::Pass)
 }
 
@@ -46,7 +49,7 @@ pub(crate) fn game_event(
     let event = i8::decode(&mut input).map_err(|_| MALFORMED)?;
     let value = f32::decode(&mut input).map_err(|_| MALFORMED)?;
     if event == GameEventKind::CHANGE_GAME_MODE_ID {
-        c.state.spectator = value == f32::from(GameMode::Spectator as u8);
+        note_spectator(c, value == f32::from(GameMode::Spectator as u8));
     }
     Ok(Handled::Pass)
 }
@@ -66,31 +69,20 @@ pub(crate) fn add_entity_packet(
     .map(|_| Handled::Done)
 }
 
+fn note_spectator(c: &mut Ctx<'_, State>, spectator: bool) {
+    let facts = &mut c.session.reader_facts;
+    if facts.get().spectator != spectator {
+        facts.edit().spectator = spectator;
+    }
+}
+
 fn is_spectator(game_mode: u8) -> bool {
     i32::from(game_mode) == GameMode::Spectator.id()
 }
 
-fn login_game_mode(body: &[u8]) -> Result<u8, TranslateError> {
-    let mut input = body;
-    i32::decode(&mut input).map_err(|_| MALFORMED)?;
-    bool::decode(&mut input).map_err(|_| MALFORMED)?;
-    let dimensions = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    for _ in 0..dimensions {
-        <&[u8]>::decode(&mut input).map_err(|_| MALFORMED)?;
-    }
-    for _ in 0..LOGIN_FLAGS {
-        VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
-    }
-    for _ in 0..LOGIN_FLAGS {
-        bool::decode(&mut input).map_err(|_| MALFORMED)?;
-    }
-    respawn_game_mode(input)
-}
-
 fn respawn_game_mode(body: &[u8]) -> Result<u8, TranslateError> {
     let mut input = body;
-    VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
-    <&[u8]>::decode(&mut input).map_err(|_| MALFORMED)?;
+    SpawnInfo::read(&mut input)?;
     i64::decode(&mut input).map_err(|_| MALFORMED)?;
     u8::decode(&mut input).map_err(|_| MALFORMED)
 }

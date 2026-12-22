@@ -23,6 +23,19 @@ pub fn source_slot_display(remaps: &Remaps, id: i32) -> Option<SlotDisplayType> 
     }
 }
 
+pub fn target_slot_display(
+    remaps: &Remaps,
+    kind: SlotDisplayType,
+) -> Result<VarInt, TranslateError> {
+    let id = match remaps.to.slot_displays {
+        Some(order) => order.id(kind),
+        None => Some(u32::from(kind.id().number())),
+    };
+    id.and_then(|id| i32::try_from(id).ok())
+        .map(VarInt)
+        .ok_or(TranslateError::Internal)
+}
+
 pub fn slot_display(
     rules: &StackRules,
     stacks: &mut Stacks<'_>,
@@ -96,10 +109,10 @@ fn tag_display<'a>(
         return Err(MALFORMED);
     }
     let items = listed.checked_sub(1).ok_or(MALFORMED)?;
-    let composite = i32::from(SlotDisplayType::Composite.id().number());
-    e.replace(kind, &VarInt(composite))?;
+    let composite = target_slot_display(down, SlotDisplayType::Composite)?;
+    e.replace(kind, &composite)?;
     e.replace(&listed_field, &VarInt(items))?;
-    let item = VarInt(i32::from(SlotDisplayType::Item.id().number()));
+    let item = target_slot_display(down, SlotDisplayType::Item)?;
     for _ in 0..items {
         let here = e.here();
         e.insert(&here, &item)?;

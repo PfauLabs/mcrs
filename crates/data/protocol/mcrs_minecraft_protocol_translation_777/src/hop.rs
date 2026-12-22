@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{
     HookRow, Hooks, Hop, LevelEvents, NodeChecks, PhaseHook, award_stats_round_trip, command_tree,
-    dropped, level_event, no_known_packs, section_blocks_update, update_tags,
+    creative_slot_packet, dropped, level_event, no_known_packs, section_blocks_update, update_tags,
 };
 
 use crate::configuration::HOVERS;
@@ -168,9 +168,8 @@ const UP: &[HookRow<State>] = &[
         no_known_packs,
     ),
     HookRow::play(upward::PLAYER_ACTION, serverbound::player_action),
-    HookRow::play(
-        upward::SET_CREATIVE_MODE_SLOT,
-        serverbound::creative_slot_packet,
-    ),
+    HookRow::play(upward::SET_CREATIVE_MODE_SLOT, |c, f| {
+        creative_slot_packet(c, f, &stack::RULES)
+    }),
     HookRow::play(upward::CONTAINER_CLICK, serverbound::container_click_packet),
 ];

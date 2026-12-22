@@ -95,7 +95,7 @@ pub(crate) fn decode_properties<'a>(id: VarInt, r: &mut &'a [u8]) -> Result<Pars
         ParserProperties::Pattern { regex, message }
     } else if form == ArgumentForm::VarInt {
         ParserProperties::ContextKeySet(VarInt::decode(r)?)
-    } else if form == ArgumentForm::Registry {
+    } else if matches!(form, ArgumentForm::Registry(_)) {
         ParserProperties::Registry(Decode::decode(r)?)
     } else {
         ParserProperties::None

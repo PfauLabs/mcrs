@@ -21,12 +21,12 @@ pub(crate) struct InteractAt {
 #[derive(Clone, Debug, Default)]
 pub struct State {
     pub(crate) world_clock: WorldClock,
-    pub(crate) spectator: bool,
     pub(crate) interact_at: Option<InteractAt>,
 }
 
 impl State {
     pub fn leave_game(&mut self) {
         self.world_clock = WorldClock::default();
+        self.interact_at = None;
     }
 }

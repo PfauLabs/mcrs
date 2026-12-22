@@ -7,13 +7,11 @@ use mcrs_minecraft_protocol_serverbound::action_id::{
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
-use crate::stack;
 use crate::state::State;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::{Edits, Frame, Records};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
-use mcrs_minecraft_protocol_translation_rules::{Stacks, creative_slot};
 use mcrs_minecraft_protocol_translation_rules::{container_click_with, entry_count};
 
 const UNSAFE_VALUES: [u16; 2] = [
@@ -26,24 +24,6 @@ pub(crate) fn player_action(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     swap_action(&mut c.session.edits, frame.body, &mut c.out)
-}
-
-pub(crate) fn creative_slot_packet(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let mut discarded = 0u64;
-    let mut stacks = Stacks::new(&c.hop.up, &[], &mut discarded);
-    creative_slot(
-        &stack::RULES,
-        &mut stacks,
-        &mut c.session.edits,
-        &mut c.session.scratch,
-        serverbound_v778::play_serverbound::SET_CREATIVE_MODE_SLOT,
-        frame.body,
-        &mut c.out,
-    )
-    .map(|()| Handled::Done)
 }
 
 pub(crate) fn container_click_packet(

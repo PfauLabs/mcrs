@@ -56,12 +56,13 @@ fn session_down(
     if releases_before(hop, npcs, frame)? {
         release(hop, state, npcs, out)?;
     }
+    if npcs.hold.is_none() {
+        return handle(hop, state, npcs, frame, out);
+    }
     let start = out.buf.len();
     let ends = ends_hold(npcs, frame)?;
     handle(hop, state, npcs, frame, out)?;
-    let Some(hold) = npcs.hold.as_mut() else {
-        return Ok(());
-    };
+    let hold = npcs.hold.as_mut().ok_or(TranslateError::Internal)?;
     let written = out.buf.get(start..).ok_or(TranslateError::Internal)?;
     hold.records.extend_from_slice(written);
     out.buf.truncate(start);

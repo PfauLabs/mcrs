@@ -83,10 +83,12 @@ impl<'a> Defaults<'a> {
         }
     }
 
-    pub(crate) fn mention(&mut self, component: u32) {
-        if let Some(bit) = 1u128.checked_shl(component) {
-            self.mentioned |= bit;
-        }
+    pub(crate) fn mention(&mut self, component: u32) -> Result<(), TranslateError> {
+        let bit = 1u128
+            .checked_shl(component)
+            .ok_or(TranslateError::Internal)?;
+        self.mentioned |= bit;
+        Ok(())
     }
 
     pub(crate) fn hold(&mut self, count: Part<'a, ()>) {
@@ -532,8 +534,10 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         entry(self.editor, self.remaps, table, id, form, token)
     }
 
-    pub fn mention(&mut self, component: u32) {
-        self.defaults.mention(component);
+    fn mention(&mut self, component: u32) -> Result<(), ShapeError> {
+        self.defaults
+            .mention(component)
+            .map_err(|error| self.fail(error))
     }
 
     pub fn retarget(
@@ -613,7 +617,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             return self.missing(raw, source, token).map(Component::Skip);
         };
         if self.direction() == Direction::Down {
-            self.mention(target);
+            self.mention(target)?;
         }
         Ok(Component::Mapped { source, target })
     }
@@ -678,7 +682,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
-        rewrite: impl FnOnce(&mut NbtCompound),
+        rewrite: impl FnOnce(&mut NbtCompound) -> u64,
     ) -> Result<(), ShapeError> {
         if let Some(Shape::TypedNbt(table)) = walk.node(root) {
             let at = *input;
@@ -693,7 +697,8 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         }
         let mut compound = without_nbt_budget(|| NbtCompound::decode(&mut &*span))
             .map_err(|_| self.fail(malformed()))?;
-        rewrite(&mut compound);
+        let dropped = rewrite(&mut compound);
+        self.count(dropped);
         let field = self.field(at, input)?;
         let replaced = self.editor.replace_changed(&field, &compound);
         replaced.map_err(|error| self.fail(error))

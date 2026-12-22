@@ -80,3 +80,9 @@ pub struct State {
     pub(crate) player_rotation: PlayerRotation,
     pub(crate) npcs: Npcs,
 }
+
+impl State {
+    pub fn leave_game(&mut self) {
+        self.player_rotation = PlayerRotation::default();
+    }
+}

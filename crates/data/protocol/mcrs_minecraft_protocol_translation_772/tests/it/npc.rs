@@ -177,3 +177,38 @@ fn a_mannequin_over_the_entity_limit_is_dropped() {
     assert_eq!(got, []);
     assert_eq!(session.counters(), counted(1, 0));
 }
+
+#[test]
+fn a_mannequin_that_comes_again_in_a_bundle_loses_its_old_entry_before_the_new_spawn() {
+    let mut session = Session::new();
+    session.spawned(ENTITY, "minecraft:mannequin");
+    session.down(Phase::Game, source::ADD_ENTITY, &mannequin());
+    session.down(Phase::Game, source::BUNDLE_DELIMITER, &[]);
+    assert_eq!(
+        session.down(Phase::Game, source::ADD_ENTITY, &mannequin()),
+        [
+            (
+                target::PLAYER_INFO_REMOVE,
+                [var_int(1), UUID.to_be_bytes().to_vec()].concat()
+            ),
+            (
+                target::SET_PLAYER_TEAM,
+                [string(TEAM), vec![LEAVE], var_int(1), string(NAME)].concat()
+            ),
+        ]
+    );
+    let ids: Vec<i32> = session
+        .down(Phase::Game, source::SET_ENTITY_DATA, &data())
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            target::PLAYER_INFO_UPDATE,
+            target::SET_PLAYER_TEAM,
+            target::ADD_ENTITY,
+            target::SET_ENTITY_DATA,
+        ]
+    );
+}

@@ -9,16 +9,17 @@ use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound as source;
+use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_field::entity_data_index::ZOMBIE_FROSTBITE_CONVERSION_777;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, Frame, HopContext, Part, Records, SessionState,
+    Editor, Edits, Frame, HopContext, Part, Records, SessionState, split_login,
 };
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, DataEntry, DataPacket, OptionsLoss, Walks, WindowEnd, add_entity, entity_ref,
-    hidden_window, login_head, map_entity_data, map_entity_value, map_particle, map_sound,
+    hidden_window, map_entity_data, map_entity_value, map_particle, map_sound,
 };
 
 use crate::configuration::HOVERS;
@@ -83,8 +84,9 @@ pub(crate) fn login(
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
     let seed = session.hashed_seed.unwrap_or(0);
+    let (head, _) = split_login(body)?;
     out.edit(&mut session.edits, target::LOGIN, body, |e| {
-        login_head(e)?;
+        e.bytes(head.len())?;
         spawn_info(seed, e)
     })
     .map(|()| Handled::Done)
@@ -203,7 +205,10 @@ pub(crate) fn knockback(
         session.count_drop();
         return Ok(Handled::Done);
     }
-    let knockback = lp_vec3(&mut input)?;
+    let knockback = LpVec3::decode(&mut input)
+        .map_err(|_| MALFORMED)?
+        .0
+        .to_array();
     let down = hop.down;
     out.edit(&mut session.edits, target::EXPLODE, &[], |e| {
         let at = e.here();
@@ -235,25 +240,6 @@ fn empty_particle<'a, T>(
     );
     let air = VarInt(down.block_state.wire(AIR_STATE)?);
     e.insert(after, &(particle, air))
-}
-
-fn lp_vec3(input: &mut &[u8]) -> Result<[f64; 3], TranslateError> {
-    let low = u64::from(byte(input)?);
-    if low == 0 {
-        return Ok([0.0; 3]);
-    }
-    let middle = u64::from(byte(input)?);
-    let high = u64::from(u32::decode(input).map_err(|_| MALFORMED)?);
-    let packed = high << 16 | middle << 8 | low;
-    let mut scale = low & 3;
-    if low & 4 != 0 {
-        scale |= u64::from(VarInt::decode(input)?.0 as u32) << 2;
-    }
-    let scale = scale as f64;
-    Ok([3, 18, 33].map(|shift| {
-        let quantized = ((packed >> shift) & 32767) as f64;
-        (quantized.min(32766.0) * 2.0 / 32766.0 - 1.0) * scale
-    }))
 }
 
 pub(crate) fn particle(
@@ -339,8 +325,4 @@ fn data_value(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<u64, Tr
             particle,
         },
     )
-}
-
-fn byte(input: &mut &[u8]) -> Result<u8, TranslateError> {
-    u8::decode(input).map_err(|_| MALFORMED)
 }

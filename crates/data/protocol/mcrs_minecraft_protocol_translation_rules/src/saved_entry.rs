@@ -1,13 +1,11 @@
-use alloc::format;
 use alloc::string::{String, ToString};
 
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_translation_core::{Schema, source_only_sound};
+use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::text::{KeySubstitute, direct_sound};
-
-const NAMESPACE: &str = "minecraft:";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EntryChange {
@@ -45,9 +43,5 @@ pub fn substitute_entry(
 
 #[must_use]
 pub fn full_key(key: &str) -> String {
-    if key.contains(':') {
-        key.to_string()
-    } else {
-        format!("{NAMESPACE}{key}")
-    }
+    ResourceLocationBuf::read(key).map_or_else(|_| key.to_string(), |name| name.to_string())
 }

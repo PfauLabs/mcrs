@@ -3,7 +3,6 @@ use mcrs_minecraft_protocol_clientbound::level_event;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v774::play_serverbound as older;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v775::play_serverbound as newer_serverbound;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
     HookRow, Hooks, Hop, LevelEvents, OptionsLoss, PhaseHook, award_stats_merged,
@@ -89,11 +88,6 @@ const UP: &[HookRow<State>] = &[
     HookRow::play(older::INTERACT, serverbound::interact_packet),
     HookRow::play(older::CONTAINER_CLICK, container_click),
     HookRow::play(older::SET_CREATIVE_MODE_SLOT, |c, f| {
-        creative_slot_packet(
-            c,
-            f,
-            &stack::RULES,
-            newer_serverbound::SET_CREATIVE_MODE_SLOT,
-        )
+        creative_slot_packet(c, f, &stack::RULES)
     }),
 ];

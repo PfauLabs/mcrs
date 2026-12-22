@@ -2,6 +2,7 @@ use core::fmt;
 
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_command_tree::{ArgumentForm, ArgumentTable};
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
 use mcrs_minecraft_enchantment_key::enchantment_entity_effect_type_keys::EnchantmentEntityEffectType;
 use mcrs_minecraft_enchantment_key::enchantment_level_based_value_type_keys::EnchantmentLevelBasedValueType;
@@ -114,6 +115,46 @@ pub(crate) const JSON_TEXT_LENGTH: u32 = 262_144;
 pub(crate) const EMPTY: Layout = Layout::Record(&[]);
 pub(crate) const ANGLE: Layout = I8;
 pub(crate) const BYTE: Layout = I8;
+
+const fn bounds(value: &'static [When]) -> Layout {
+    Layout::Flags {
+        width: FlagWidth::Byte,
+        fields: value,
+    }
+}
+
+const BOUNDS_4: Layout = bounds(&[When::set(0x01, I32), When::set(0x02, I32)]);
+const BOUNDS_8: Layout = bounds(&[When::set(0x01, I64), When::set(0x02, I64)]);
+
+const fn argument_layout(form: ArgumentForm) -> Layout {
+    match form {
+        ArgumentForm::Plain => EMPTY,
+        ArgumentForm::Range(4) => BOUNDS_4,
+        ArgumentForm::Range(8) => BOUNDS_8,
+        ArgumentForm::Range(_) => Layout::Undescribed("the bounds of a command argument"),
+        ArgumentForm::Fixed(4) => I32,
+        ArgumentForm::Fixed(_) => Layout::Undescribed("a fixed command argument"),
+        ArgumentForm::Flags => BYTE,
+        ArgumentForm::Bool => Layout::Bool,
+        ArgumentForm::Pattern => Layout::Record(&[STRING, Layout::Optional(&TEXT)]),
+        ArgumentForm::VarInt => Layout::VarInt,
+        ArgumentForm::Registry(_) => IDENTIFIER,
+    }
+}
+
+pub(crate) const fn argument_layouts<const N: usize>(table: &ArgumentTable) -> [Layout; N] {
+    let mut layouts = [EMPTY; N];
+    let mut rest = layouts.as_mut_slice();
+    let mut id = 0;
+    while let [layout, tail @ ..] = rest {
+        if let Some(form) = table.form(id) {
+            *layout = argument_layout(form);
+        }
+        rest = tail;
+        id += 1;
+    }
+    layouts
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextForm {
@@ -276,6 +317,7 @@ pub struct PacketTable {
 pub struct Layouts {
     pub protocol: i32,
     pub base: Option<&'static Layouts>,
+    pub command_arguments: &'static ArgumentTable,
     pub stacks: ShapeTable<'static>,
     pub entity_data: EntityDataTable,
     pub items: Option<&'static KeyOrder<Item>>,
