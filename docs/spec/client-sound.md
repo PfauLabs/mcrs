@@ -54,7 +54,9 @@ vanilla client that decodes packets and reads resource packs.
 Every rule derived from the reference carries `source_suggested` until a black-box experiment
 against the vanilla game confirms it. `docs/spec/fixtures/display-packets/sound.json` holds bodies
 of `sound`, `sound_entity` and `stop_sound` that a vanilla server sent. They confirm the layouts of
-CSND-NET-001 to CSND-NET-004. The experiments in section 8 have not run yet.
+CSND-NET-001 to CSND-NET-004. `client-reactions.json` in the same directory holds the reactions of
+the vanilla client to a category that is not in the table of CSND-CAT-001. The other experiments in
+section 8 have not run yet.
 
 ### 0.3 ID prefixes
 
@@ -275,9 +277,16 @@ Provenance: source_suggested. Kind: semantic. Confidence: medium. Experiment: CS
 
 Each category option slider stores a normalized volume in `[0.0, 1.0]` with default `1.0`.
 
+An ordinal below `0` or above `10` in `sound`, `sound_entity` or `stop_sound` is a decode error. The
+client must close the connection. It must not replace the ordinal with another category, and it must
+not play or stop a sound.
+
 **Postconditions**: Every sound packet category ordinal maps uniquely to one mixer category.
 
-Provenance: source_suggested. Kind: wire. Confidence: medium. Experiment: CSND-EXP-003.
+Provenance: source_suggested_black_box_confirmed for an ordinal that is not in the table
+(`docs/spec/fixtures/display-packets/client-reactions.json`, the cases with `category` in their
+name). source_suggested for the names of the table and the sliders. Kind: wire. Confidence: high for
+the first part, medium for the second part. Experiments: CSND-EXP-003, CSND-EXP-008.
 
 ### CSND-CAT-002: Effective volume calculation
 
@@ -690,7 +699,8 @@ Provenance: source_suggested. Kind: semantic. Confidence: medium. Experiment: CS
 
 ## 8. Experiments
 
-All experiments below are planned verification runs against the vanilla client and have not run.
+All experiments below are planned verification runs against the vanilla client. Only CSND-EXP-008
+has run.
 
 ### CSND-EXP-001: `sounds.json` stacking and validation
 
@@ -760,6 +770,16 @@ All experiments below are planned verification runs against the vanilla client a
 2. Break and hit a stone block and confirm sounds match CSND-LOC-002.
 3. Pick up an item entity and an experience orb and confirm `minecraft:entity.item.pickup` and
    `minecraft:entity.experience_orb.pickup` play with no server `sound` packet.
+
+### CSND-EXP-008: A category that is not in the table
+
+1. Connect the vanilla client through the injector with `hud-frames.txt` and `hud-sound-input.txt`
+   of `tools/vanilla-server/experiments/display-packets`. Its `README.md` gives the command lines.
+2. Send `sound` with the category ordinal `10`, then `11`, then `-1`, each in a new connection.
+3. Do step 2 again for `sound_entity` and for `stop_sound`.
+
+Result: the client stays connected with the ordinal `10`. With `11` and `-1`, the client closes the
+connection with a decode error.
 
 ---
 
