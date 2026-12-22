@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
-const PROBE: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/tools/mcrs_minecraft_probe");
+const PROBE: &str = "../../../tools/mcrs_minecraft_probe";
 
 const QUIET: Duration = Duration::from_millis(250);
 

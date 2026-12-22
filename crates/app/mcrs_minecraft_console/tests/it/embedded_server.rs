@@ -31,8 +31,6 @@ use std::sync::{Arc, LazyLock, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets");
-
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(30);
 
 static ENGLISH: LazyLock<Language> =
@@ -113,7 +111,12 @@ impl EmbeddedServer {
         let (answer_sender, answers) = flume::unbounded();
         let (tick_sender, ticks) = flume::unbounded();
         let mut plugins = MinecraftServerPlugins::embedded();
-        plugins.core.asset_path = Some(ASSETS.to_owned());
+        plugins.core.asset_path = Some(
+            std::fs::canonicalize("../../../assets")
+                .unwrap()
+                .display()
+                .to_string(),
+        );
         plugins.network.announce_on_lan = false;
         plugins.worlds.ops = OpList::new(target.operators.iter().map(|name| {
             let owner = OpListEntry::owner(offline_player_uuid(name), name.clone());
