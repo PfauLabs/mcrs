@@ -44,7 +44,7 @@ use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication::SpawnLook;
 use mcrs_voxel::{BlockStateId, SectionPos};
 
-fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
+pub(crate) fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
     ComputeTaskPool::get_or_init(TaskPool::default);
     let blocks = TestBlocks::new();
     let floor = floor(&blocks);

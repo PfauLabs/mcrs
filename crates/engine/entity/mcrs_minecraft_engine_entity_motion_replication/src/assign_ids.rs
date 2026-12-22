@@ -9,6 +9,7 @@ use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_dimension::CellEntityIds;
 use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
 use mcrs_minecraft_motion_state::{BodyState, OrientationState};
+use mcrs_minecraft_replication::ReportedEntry;
 
 use crate::Appearance;
 use crate::SpawnOrder;
@@ -18,11 +19,12 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 #[derive(Resource, Debug, Default)]
 pub(crate) struct Assigned(pub(crate) Vec<Release>);
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Release {
     pub(crate) subject: Subject,
     pub(crate) body: BodyState,
     pub(crate) orientation: Option<OrientationState>,
+    pub(crate) entries: Vec<ReportedEntry>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -69,6 +71,7 @@ pub(crate) fn assign_ids(
             subject: Subject { id, entity },
             body: newcomer.body,
             orientation: newcomer.orientation,
+            entries: Vec::new(),
         });
     }
 }

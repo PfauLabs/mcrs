@@ -3,6 +3,7 @@ use bevy_math::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_engine_channel::SourceMob;
+use mcrs_minecraft_engine_entity_data::CustomName;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -25,6 +26,7 @@ pub struct BodyView<'a> {
     pub entity_type: EntityType,
     pub size: EntitySize,
     pub living_kind: bool,
+    pub custom_name: Option<&'a CustomName>,
     pub mob: Option<&'a Mob>,
 }
 
@@ -48,10 +50,6 @@ impl<'a> BodyView<'a> {
         }
     }
 
-    pub fn is_living(&self) -> bool {
-        self.orientation.is_some()
-    }
-
     pub fn alive(&self) -> bool {
         !self.dying
     }
@@ -61,7 +59,7 @@ impl<'a> BodyView<'a> {
     }
 
     pub fn custom_name(&self) -> Option<&'a str> {
-        self.mob.and_then(|mob| mob.custom_name.as_deref())
+        self.custom_name.and_then(|name| name.0.as_deref())
     }
 
     pub fn tags(&self) -> &'a [String] {

@@ -27,6 +27,7 @@ mcrs_minecraft_engine_entity_motion_state.workspace = true
 mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_entity_data.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_shared.workspace = true

@@ -11,5 +11,8 @@ pub const fn has_kind(entity_type: EntityType) -> bool {
                 | EntityType::FallingBlock
                 | EntityType::Tnt
                 | EntityType::ExperienceOrb
+                | EntityType::TextDisplay
+                | EntityType::BlockDisplay
+                | EntityType::ItemDisplay
         )
 }

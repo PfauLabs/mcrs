@@ -93,7 +93,7 @@ pub(crate) fn run(
                 continue;
             };
             if let EntityView::Body { view, .. } = victim
-                && !view.is_living()
+                && view.health.is_none()
             {
                 output.effect(
                     &mut removals,

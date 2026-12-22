@@ -21,6 +21,10 @@ pub struct Body {
 }
 
 impl Body {
+    pub(crate) const fn new(state: BodyState) -> Self {
+        Self { state }
+    }
+
     #[must_use]
     pub const fn state(&self) -> &BodyState {
         &self.state
@@ -37,6 +41,10 @@ pub struct Orientation {
 }
 
 impl Orientation {
+    pub(crate) const fn new(state: OrientationState) -> Self {
+        Self { state }
+    }
+
     #[must_use]
     pub const fn state(&self) -> &OrientationState {
         &self.state
@@ -142,7 +150,7 @@ pub fn spawn_server_body(
 
 pub fn spawn_body(mut entity: EntityCommands, entity_type: EntityType, start: BodyStart) {
     entity.insert_if_new((
-        Body { state: start.body },
+        Body::new(start.body),
         NoGravity {
             state: start.no_gravity,
         },
@@ -159,9 +167,7 @@ pub fn spawn_body(mut entity: EntityCommands, entity_type: EntityType, start: Bo
     ));
     if moves_as_living(entity_type) {
         entity.insert_if_new((
-            Orientation {
-                state: start.orientation,
-            },
+            Orientation::new(start.orientation),
             Gait { state: start.gait },
         ));
     }

@@ -9,6 +9,9 @@ use crate::life::{HeadLimits, LivingKind, Tame};
 use crate::tracking::{TrackingRange, TracksVelocity, UpdateInterval};
 use crate::walk_target_factor::WalkTargetFactor;
 
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Display;
+
 macro_rules! kind {
     ($name:ident: living $(, $($require:tt)+)?) => {
         kind!($name:
@@ -48,3 +51,6 @@ kind!(Item);
 kind!(FallingBlock);
 kind!(Tnt);
 kind!(ExperienceOrb);
+kind!(TextDisplay: Display);
+kind!(BlockDisplay: Display);
+kind!(ItemDisplay: Display);

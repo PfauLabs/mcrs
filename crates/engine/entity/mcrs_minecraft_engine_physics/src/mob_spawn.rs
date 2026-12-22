@@ -8,6 +8,7 @@ use bevy_ecs::system::ResMut;
 use core::mem;
 use glam::DVec3;
 use mcrs_minecraft_engine_dimension::CellEntityIds;
+use mcrs_minecraft_engine_entity_data::CustomName;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::moves_as_living;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
@@ -113,7 +114,6 @@ pub(crate) fn spawn_mob_entities(
         looks.no_ai = request.extras.no_ai;
         let mob = Mob {
             looks,
-            custom_name: request.extras.custom_name,
             tags: request.extras.tags,
         };
         let mut spawned = commands.spawn_empty();
@@ -122,7 +122,7 @@ pub(crate) fn spawn_mob_entities(
         }
         spawned.insert(MotionId(id));
         spawn_server_body(spawned.reborrow(), key, entity_type, start);
-        spawned.insert(mob);
+        spawned.insert((mob, CustomName(request.extras.custom_name)));
         spawned_mobs.write(MobSpawned {
             entity: spawned.id(),
         });

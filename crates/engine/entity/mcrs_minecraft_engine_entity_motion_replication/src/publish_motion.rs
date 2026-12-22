@@ -24,6 +24,7 @@ use mcrs_minecraft_replication::MobReport;
 use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_replication::MobSpawn;
 use mcrs_minecraft_replication::MobState;
+use mcrs_minecraft_replication::ReportedEntry;
 use mcrs_minecraft_replication::SpawnLook;
 use uuid::Uuid;
 
@@ -46,7 +47,7 @@ type Entities<'world, 'state> = Query<
             &'static Body,
             Option<&'static Orientation>,
         ),
-        &'static StepOutcome,
+        Option<&'static StepOutcome>,
         Option<&'static Appearance>,
         Option<&'static Health>,
         Option<&'static Dying>,
@@ -65,7 +66,13 @@ pub(crate) struct KindValues {
 }
 
 impl KindValuesItem<'_, '_> {
-    fn spawn(&self, uuid: Uuid, state: MobState, look: SpawnLook) -> MobSpawn {
+    fn spawn(
+        &self,
+        uuid: Uuid,
+        state: MobState,
+        look: SpawnLook,
+        entries: Vec<ReportedEntry>,
+    ) -> MobSpawn {
         MobSpawn {
             entity_type: *self.entity_type,
             tracking_range: *self.tracking_range,
@@ -76,7 +83,7 @@ impl KindValuesItem<'_, '_> {
             uuid,
             state,
             look,
-            entries: Vec::new(),
+            entries,
         }
     }
 }
@@ -142,7 +149,7 @@ pub(crate) fn publish_motion(
                 orientation.map(Orientation::state),
                 health.map(Health::state),
                 dying,
-                &outcome.kernel,
+                &outcome.map_or_else(TickOutcome::default, |outcome| outcome.kernel),
             ),
         );
     }
@@ -229,6 +236,7 @@ fn publish_releases(
                 &TickOutcome::default(),
             ),
             appearance.look.clone(),
+            release.entries,
         );
         events.push(
             tile,
@@ -265,6 +273,7 @@ fn publish_mob_spawns(
                 &TickOutcome::default(),
             ),
             SpawnLook::Mob(mob.looks.clone()),
+            Vec::new(),
         );
         events.push(
             tile,

@@ -18,6 +18,9 @@ pub fn insert_kind(mut entity: EntityCommands, entity_type: EntityType) {
         EntityType::FallingBlock => entity.insert(kind::FallingBlock),
         EntityType::Tnt => entity.insert(kind::Tnt),
         EntityType::ExperienceOrb => entity.insert(kind::ExperienceOrb),
+        EntityType::TextDisplay => entity.insert(kind::TextDisplay),
+        EntityType::BlockDisplay => entity.insert(kind::BlockDisplay),
+        EntityType::ItemDisplay => entity.insert(kind::ItemDisplay),
         _ => return,
     };
 }

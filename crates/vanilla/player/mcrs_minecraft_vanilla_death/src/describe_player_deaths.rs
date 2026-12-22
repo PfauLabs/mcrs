@@ -9,7 +9,7 @@ use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_entity_data::CustomName;
 use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_player_death::DeathMessage;
 use mcrs_minecraft_engine_shared::GameProfile;
@@ -28,7 +28,7 @@ pub(crate) fn describe_player_deaths(
     registries: Option<Res<CurrentRegistries>>,
     players: Query<(&EntityUuid, &GameProfile), With<Player>>,
     mob_index: Option<Res<MobIndex>>,
-    mobs: Query<(&Mob, &EntityType)>,
+    mobs: Query<(Option<&CustomName>, &EntityType)>,
     mut messages: MessageWriter<DeathMessage>,
 ) {
     if !rules.is_some_and(|rules| rules.is_on(GameRule::ShowDeathMessages)) {
@@ -54,7 +54,7 @@ pub(crate) fn describe_player_deaths(
                 let mob = mob_index.as_deref()?.get(uuid)?;
                 mobs.get(mob)
                     .ok()
-                    .map(|(mob, &entity_type)| mob_name(mob, entity_type))
+                    .map(|(name, &entity_type)| mob_name(name, entity_type))
             })
         };
         let attacker = cause
@@ -78,8 +78,8 @@ fn player_name(
         .map(|(_, profile)| Text::text(profile.username.clone()))
 }
 
-fn mob_name(mob: &Mob, entity_type: EntityType) -> Text {
-    if let Some(name) = &mob.custom_name {
+fn mob_name(name: Option<&CustomName>, entity_type: EntityType) -> Text {
+    if let Some(CustomName(Some(name))) = name {
         Text::text(name.clone())
     } else {
         let location = entity_type.location();

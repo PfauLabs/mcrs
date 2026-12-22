@@ -263,7 +263,6 @@ impl TestScene {
         let living = moves_as_living(entity_type);
         let mob = Mob {
             looks: MobLooks::default(),
-            custom_name: None,
             tags: Vec::new(),
         };
         let mut commands = world.commands();

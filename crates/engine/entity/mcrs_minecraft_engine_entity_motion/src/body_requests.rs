@@ -1,6 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::entity::EntityHashMap;
 use bevy_ecs::message::Messages;
+use bevy_ecs::query::Has;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::InMut;
 use bevy_ecs::system::Local;
@@ -15,11 +16,14 @@ use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_entity_key::RequestRun;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_player_motion_state::apply_teleport;
 
 use crate::Body;
 use crate::NoGravity;
+use crate::Orientation;
 use crate::Rest;
+use crate::Still;
 
 #[derive(Debug, Default)]
 pub(crate) struct RequestBuffer {
@@ -27,8 +31,17 @@ pub(crate) struct RequestBuffer {
     waiting: Vec<BodyRequest>,
 }
 
-type Targets<'w, 's> =
-    Query<'w, 's, Option<(&'static mut Body, &'static mut NoGravity, &'static mut Rest)>>;
+type Targets<'w, 's> = Query<
+    'w,
+    's,
+    Option<(
+        &'static mut Body,
+        Option<&'static mut NoGravity>,
+        Option<&'static mut Rest>,
+        Option<&'static mut Orientation>,
+        Has<Still>,
+    )>,
+>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CallPoint {
@@ -49,7 +62,7 @@ pub(crate) fn apply_body_requests(
         let Ok(state) = states.get_mut(target) else {
             continue;
         };
-        let Some((mut body, mut no_gravity, mut rest)) = state else {
+        let Some((mut body, mut no_gravity, rest, orientation, still)) = state else {
             match call_point {
                 CallPoint::Earlier => waiting.extend(group.copied()),
                 CallPoint::Last => waiting.extend(
@@ -63,16 +76,30 @@ pub(crate) fn apply_body_requests(
             }
             continue;
         };
+        let mut turned = orientation.filter(|_| still);
         for request in group {
             match request.write {
-                BodyWrite::NoGravity(state) => no_gravity.set(state),
+                BodyWrite::NoGravity(state) => {
+                    if let Some(no_gravity) = &mut no_gravity {
+                        no_gravity.set(state);
+                    }
+                }
+                BodyWrite::Teleport(teleport) => {
+                    let rotation = teleported(body.step(), &teleport);
+                    if let Some(orientation) = &mut turned {
+                        *orientation.step() =
+                            OrientationState::facing(rotation.yaw, rotation.pitch);
+                    }
+                }
                 write => {
                     let next = written(*body.state(), write);
                     *body.step() = next;
                 }
             }
         }
-        *rest.step() = RestState::Awake;
+        if let Some(mut rest) = rest {
+            *rest.step() = RestState::Awake;
+        }
         movers.push(target);
     }
     messages.write_batch(waiting.drain(..));
@@ -85,7 +112,9 @@ fn written(mut body: BodyState, write: BodyWrite) -> BodyState {
         BodyWrite::OnGround(on_ground) => body.flags.on_ground = on_ground,
         BodyWrite::NoGravity(_) => {}
         BodyWrite::Impulse(impulse) => body.velocity += impulse,
-        BodyWrite::Teleport(teleport) => teleported(&mut body, &teleport),
+        BodyWrite::Teleport(teleport) => {
+            teleported(&mut body, &teleport);
+        }
         BodyWrite::TeleportVelocity(teleport) => {
             let mut moved = body;
             teleported(&mut moved, &teleport);
@@ -122,9 +151,10 @@ pub(crate) fn clear_pending_bodies(mut pending: ResMut<PendingBodies>) {
     pending.0.clear();
 }
 
-fn teleported(body: &mut BodyState, teleport: &BodyTeleport) {
+fn teleported(body: &mut BodyState, teleport: &BodyTeleport) -> OrientationState {
     let mut rotation = teleport.rotation;
     apply_teleport(body, &mut rotation, &teleport.teleport);
+    rotation
 }
 
 pub(crate) fn movers_listed(movers: Res<Movers>) -> bool {

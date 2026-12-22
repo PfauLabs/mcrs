@@ -41,6 +41,9 @@ impl UpdateInterval {
     #[must_use]
     pub const fn of(entity_type: EntityType) -> Self {
         match entity_type {
+            EntityType::TextDisplay | EntityType::BlockDisplay | EntityType::ItemDisplay => {
+                Self::ticks(1)
+            }
             EntityType::Player => Self::ticks(2),
             EntityType::Tnt => Self::ticks(10),
             EntityType::Item | EntityType::FallingBlock | EntityType::ExperienceOrb => {

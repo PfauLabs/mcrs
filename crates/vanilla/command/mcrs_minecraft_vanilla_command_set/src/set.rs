@@ -17,6 +17,7 @@ use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, HasWeather};
+use mcrs_minecraft_engine_entity_data::CustomName;
 use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::{Mob, MobIndex};
@@ -95,18 +96,26 @@ type BodyItem = (
     ),
     Option<&'static Health>,
     Has<Dying>,
-    Option<&'static Mob>,
+    (Option<&'static CustomName>, Option<&'static Mob>),
     (&'static EntityType, &'static EntitySize, Has<LivingKind>),
 );
 
 fn body_view<'a>(
-    (entity, id, (key, body, orientation), health, dying, mob, (&entity_type, &size, living_kind)): (
+    (
+        entity,
+        id,
+        (key, body, orientation),
+        health,
+        dying,
+        (custom_name, mob),
+        (&entity_type, &size, living_kind),
+    ): (
         Entity,
         &MotionId,
         (&'a EntityUuid, &'a Body, Option<&'a Orientation>),
         Option<&'a Health>,
         bool,
-        Option<&'a Mob>,
+        (Option<&'a CustomName>, Option<&'a Mob>),
         (&'a EntityType, &'a EntitySize, bool),
     ),
 ) -> BodyView<'a> {
@@ -121,6 +130,7 @@ fn body_view<'a>(
         entity_type,
         size,
         living_kind,
+        custom_name,
         mob,
     }
 }

@@ -20,6 +20,7 @@ mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_entity_data.workspace = true
 mcrs_minecraft_engine_entity_motion.workspace = true
 mcrs_minecraft_engine_entity_motion_state.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
@@ -53,3 +54,4 @@ mcrs_voxel.workspace = true
 mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_chunk.workspace = true
 mcrs_minecraft_item.workspace = true
+mcrs_minecraft_text.workspace = true

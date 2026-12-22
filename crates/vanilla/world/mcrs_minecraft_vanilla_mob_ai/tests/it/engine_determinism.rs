@@ -715,7 +715,6 @@ fn spawn_pig_attributes(entity: EntityCommands) {
 fn pig_mob() -> Mob {
     Mob {
         looks: MobLooks::default(),
-        custom_name: None,
         tags: Vec::new(),
     }
 }

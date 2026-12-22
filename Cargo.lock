@@ -6746,9 +6746,22 @@ dependencies = [
 name = "mcrs_minecraft_engine_entity_data"
 version = "0.5.8"
 dependencies = [
+ "bevy_app",
  "bevy_ecs",
+ "glam",
+ "mcrs_minecraft_codec",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_type_key",
+ "mcrs_minecraft_item",
+ "mcrs_minecraft_item_stack_wire",
+ "mcrs_minecraft_light_engine",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_field",
+ "mcrs_minecraft_registries",
+ "mcrs_minecraft_replication",
+ "mcrs_minecraft_text",
+ "tracing",
 ]
 
 [[package]]
@@ -6803,6 +6816,7 @@ dependencies = [
  "mcrs_minecraft_damage",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_entity_data",
  "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_entity_motion_state",
  "mcrs_minecraft_engine_mob",
@@ -6826,6 +6840,7 @@ dependencies = [
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_replication",
  "mcrs_minecraft_swing",
+ "mcrs_minecraft_text",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
  "tracing",
@@ -7183,6 +7198,7 @@ dependencies = [
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_entity_data",
  "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_entity_motion_state",
  "mcrs_minecraft_engine_mob",
@@ -12083,6 +12099,7 @@ dependencies = [
  "mcrs_minecraft_engine_channel",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_entity_data",
  "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_entity_motion_state",
  "mcrs_minecraft_engine_mob",
@@ -12129,6 +12146,7 @@ dependencies = [
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_entity",
+ "mcrs_minecraft_engine_entity_data",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_mob",
