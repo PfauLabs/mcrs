@@ -24,13 +24,13 @@ pub(crate) fn parser(
     };
     let registry = e.read::<&str>()?;
     let hold = session.registry_hold(hop.older, registry.value());
-    match resource_argument(hold, kind) {
-        Some(written) => e.replace_var_int(&field, resource_id(hop, written)?),
-        None => {
-            e.remove(&registry)?;
-            e.replace_var_int(&field, resource_location_id(hop)?)
-        }
-    }
+    let written = if let Some(written) = resource_argument(hold, kind) {
+        resource_id(hop, written)?
+    } else {
+        e.remove(&registry)?;
+        resource_location_id(hop)?
+    };
+    e.replace_var_int(&field, written)
 }
 
 pub fn argument_id(id: u32) -> Result<VarInt, TranslateError> {
