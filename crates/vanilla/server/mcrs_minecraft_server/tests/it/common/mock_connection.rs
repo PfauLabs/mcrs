@@ -116,7 +116,7 @@ pub fn drain_queue(world: &mut World, socket: Entity) -> Vec<QueuedPacket> {
     let mut q = world
         .get_mut::<OutboundQueue>(socket)
         .expect("OutboundQueue present");
-    q.drain().collect()
+    std::mem::take(&mut *q).iter().cloned().collect()
 }
 
 pub fn marker(seq: u32) -> PacketPayload {

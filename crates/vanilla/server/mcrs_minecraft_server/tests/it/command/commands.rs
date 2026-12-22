@@ -52,6 +52,7 @@ use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_text::{IntoText, TextContent, TranslateArg};
 
 use crate::host_app::{self, PlayServer};
+use crate::mock_connection::drain_queue;
 use crate::support::{chats, player_display_name};
 use mcrs_minecraft_engine_bridge::{
     OutboundFlush, OutboundQueue, PendingConnections, QueuedPacket, SessionConnection,
@@ -885,12 +886,8 @@ fn connect(server: &mut PlayServer, anchor: Entity) -> Entity {
 }
 
 fn received_by(server: &mut PlayServer, connection: Entity) -> Vec<PacketPayload> {
-    server
-        .app
-        .world_mut()
-        .get_mut::<OutboundQueue>(connection)
-        .unwrap()
-        .drain()
+    drain_queue(server.app.world_mut(), connection)
+        .into_iter()
         .filter_map(|packet| match packet {
             QueuedPacket::Payload(payload) => Some(payload),
             _ => None,

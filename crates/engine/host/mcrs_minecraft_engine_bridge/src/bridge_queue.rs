@@ -39,10 +39,6 @@ impl OutboundQueue {
     pub fn iter(&self) -> impl DoubleEndedIterator<Item = &QueuedPacket> + ExactSizeIterator {
         self.packets.iter()
     }
-
-    pub fn drain(&mut self) -> impl Iterator<Item = QueuedPacket> + '_ {
-        self.packets.drain(..)
-    }
 }
 
 #[derive(Clone, Debug)]
