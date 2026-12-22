@@ -4,7 +4,7 @@ Version: see `assets/minecraft/version.json`.
 
 A client sends a claim for each slot that a container click changes, and a claim for the cursor.
 The server compares each claim with its own stack, and sends a stack again when they do not match.
-This document states one model of a claim for each translated session, from protocol 772 to
+This document states one model of a claim for each translated session, from protocol 769 to
 protocol 777. Each translation hop states only its own list in section 3, and cites this document.
 
 ## 0. Conventions
@@ -91,7 +91,7 @@ Confidence: high.
   the upper version. It maps the type id of each value entry and of each removal entry in the same
   way.
 - **Behavior:** each up hop keeps each hash value and the count.
-- **Behavior:** an empty claim stays empty.
+- **Behavior:** an empty claim stays empty. TRC-HOP-001 gives one exception, at 769 to 770.
 - **Exceptions:** TRC-CLM-003 lists the claims that become a never-matching claim. A rename of a
   type with the same persistent form keeps the hash and changes only the type id (section 3).
 - **Result:** for a claim that no hop changes into a never-matching claim, the server compares the
@@ -179,6 +179,7 @@ Confidence: medium.
 
 | Hop | Rule of the hop | Never-matching claim when the claim has |
 |-----|-----------------|-----------------------------------------|
+| 769 to 770 | TR769-SB-002 | an added component or a removed component; the cursor after such a claim, until the menu closes |
 | 770 to 771 | TR770-SB-004 | an item or a type that the up hop cannot map |
 | 772 to 773 | TR772-SB-004 | an item or a type that the up hop cannot map |
 | 773 to 774 | TR773-SB-003 | an item or a type that the up hop cannot map |
@@ -187,6 +188,10 @@ Confidence: medium.
 | 776 to 777 | TR776-SB-006 | `minecraft:map_color`; a value of `minecraft:trim`, `minecraft:instrument`, `minecraft:block_entity_data`, `minecraft:entity_data` or `minecraft:bucket_entity_data` |
 | 777 to 778 | TR777-SB-003 | a value of `minecraft:consumable` or `minecraft:equippable` |
 
+- **769 to 770:** a 1.21.4 client sends full stacks and no hash, so the up hop makes each claim. A
+  stack with no patch gives a claim with no entries. Such a claim matches only a stack with no patch,
+  so it is no false match. An empty cursor after a never-matching claim also gives a never-matching
+  claim, which is an exception to TRC-CLM-002.
 - **777 to 778:** in 26.3, an absent sound of a consumable means the default sound of eating. An
   absent equip sound or shearing sound means the default sound. In 26.4, an absent sound means no
   sound. The down hop writes `minecraft:intentionally_empty` for an absent sound of 26.4. Thus a
