@@ -109,8 +109,8 @@ fn not_gamma(color: Vec3) -> Vec3 {
     color * (scaled / max)
 }
 
-const fn darken_light(color: Vec3, _world_darkness: f32) -> Vec3 {
-    color
+fn darken_light(color: Vec3, light: &WorldLight) -> Vec3 {
+    color * Vec3::from_array(light.darkness_tint())
 }
 
 fn lit_color(light: &WorldLight, brightness: f32, block_level: f32, sky_level: f32) -> [u8; 4] {
@@ -122,7 +122,7 @@ fn lit_color(light: &WorldLight, brightness: f32, block_level: f32, sky_level: f
     let f = block_level / 15.0;
     let parabolic = (2.0 * f - 1.0) * (2.0 * f - 1.0);
     color += rgb(light.block_light).lerp(Vec3::ONE, 0.9 * parabolic) * block_brightness;
-    let color = darken_light(color, light.world_darkness).clamp(Vec3::ZERO, Vec3::ONE);
+    let color = darken_light(color, light).clamp(Vec3::ZERO, Vec3::ONE);
     let color = color.lerp(not_gamma(color), brightness);
     let byte = |c: f32| (c * 255.0).round() as u8;
     [byte(color.x), byte(color.y), byte(color.z), 255]

@@ -1,4 +1,4 @@
-use mcrs_minecraft_fog::{CameraMedium, FogInputs, FogParameters, FogRamp, SkyDraw};
+use mcrs_minecraft_fog::{CameraMedium, DenseFog, FogInputs, FogParameters, FogRamp, SkyDraw};
 
 const COLOR_TOLERANCE: f32 = 2.5e-5;
 const DISTANCE_TOLERANCE: f32 = 1e-4;
@@ -702,5 +702,45 @@ fn the_sky_hides_in_lava_powder_snow_blindness_and_darkness() {
         ),
     ] {
         assert_eq!(FogParameters::from_inputs(&inputs).sky, sky, "{name}");
+    }
+}
+
+#[test]
+fn a_darkened_world_tints_the_fog_colour() {
+    let fog = FogParameters::from_inputs(&FogInputs {
+        medium: CameraMedium::Water,
+        water_fog_color: [176.0, 205.0, 255.0].map(|channel| channel / 255.0),
+        world_darkness: 1.0,
+        ..FogInputs::default()
+    });
+    assert_eq!(to_bytes(fog.color), [123, 123, 153]);
+}
+
+#[test]
+fn a_dense_fog_limits_the_distances_in_air() {
+    for (name, start, end, expected) in [
+        ("overworld", 0.0, 1024.0, FogRamp::new(0.0, 96.0)),
+        (
+            "farther than the limits",
+            40.0,
+            200.0,
+            FogRamp::new(10.0, 96.0),
+        ),
+        ("nearer than the limits", 5.0, 50.0, FogRamp::new(5.0, 50.0)),
+    ] {
+        let fog = FogParameters::from_inputs(&FogInputs {
+            fog_start_distance: start,
+            fog_end_distance: end,
+            cloud_fog_end_distance: 2048.0,
+            cloud_distance: 128,
+            dense_fog: DenseFog::On,
+            ..parity_scene(12)
+        });
+        assert_ramp(name, fog.environmental, expected);
+        assert_eq!(
+            (fog.cloud_end, fog.sky),
+            (expected.end, SkyDraw::Hidden),
+            "{name}"
+        );
     }
 }

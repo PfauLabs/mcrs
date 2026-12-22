@@ -46,9 +46,14 @@ impl Plugin for ClientWorldPlugin {
             )
             .add_systems(
                 FixedUpdate,
-                boss_bars::advance_world_darkness
-                    .in_set(WorldTicks)
-                    .run_if(boss_bars::world_darkness_moves),
+                (
+                    boss_bars::settle_world_darkness
+                        .before(WorldTicks)
+                        .run_if(boss_bars::world_darkness_unsettled),
+                    boss_bars::advance_world_darkness
+                        .in_set(WorldTicks)
+                        .run_if(boss_bars::world_darkness_moves),
+                ),
             )
             .add_systems(PostUpdate, aim_frame.in_set(FrameTargetSystems))
             .add_systems(

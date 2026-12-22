@@ -5789,6 +5789,7 @@ dependencies = [
  "mcrs_minecraft_text",
  "mcrs_minecraft_voxel_shape",
  "mcrs_voxel",
+ "uuid",
 ]
 
 [[package]]
@@ -11102,6 +11103,7 @@ version = "0.5.8"
 dependencies = [
  "bevy",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_fog",
  "mcrs_minecraft_mesh_format",
  "mcrs_minecraft_render_format",
  "wgpu",

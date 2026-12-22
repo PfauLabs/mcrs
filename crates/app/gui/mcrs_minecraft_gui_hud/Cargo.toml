@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_gui_hud"
-description = "The HUD of a Minecraft client over a world: hotbar, crosshair, health and game mode switcher"
+description = "The HUD of a Minecraft client over a world: hotbar, crosshair, health, titles, boss bars and game mode switcher"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -5,6 +5,7 @@ struct VolumeTerms {
     ambient: vec4<f32>,
     sky_light: vec4<f32>,
     block_light: vec4<f32>,
+    darkness_tint: vec4<f32>,
     brightness: f32,
     radius: i32,
     min_section_y: i32,
@@ -55,7 +56,7 @@ fn light_curve(level: f32) -> f32 {
 }
 
 fn finish(color: vec3<f32>) -> vec3<f32> {
-    let clamped = clamp(color, vec3<f32>(0.0), vec3<f32>(1.0));
+    let clamped = clamp(color * terms.darkness_tint.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
     let top = max(clamped.x, max(clamped.y, clamped.z));
     let rest = 1.0 - top;
     let lifted = clamped * ((1.0 - rest * rest * rest * rest) / top);

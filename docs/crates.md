@@ -601,7 +601,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_gui_creative`: The creative screen of a Minecraft client: its tabs, search, scroller, clicks and item tooltips
 - `mcrs_minecraft_gui_debug`: The F3 debug screen of a Minecraft client, its overlay toggle, the chunk map and the light levels view
 - `mcrs_minecraft_gui_figure`: The player figure of a Minecraft inventory screen: its entity, its pose and its projection into the GUI
-- `mcrs_minecraft_gui_hud`: The HUD of a Minecraft client over a world: hotbar, crosshair, health and game mode switcher
+- `mcrs_minecraft_gui_hud`: The HUD of a Minecraft client over a world: hotbar, crosshair, health, titles, boss bars and game mode switcher
 - `mcrs_minecraft_gui_in_world`: The screens over a running world of a Minecraft client: the pause menu, the pause overlay and the death screen
 - `mcrs_minecraft_gui_options`: The options screens of a Minecraft client: the options, video, accessibility, controls and mouse settings
 - `mcrs_minecraft_gui_session`: The screens that follow the session of a Minecraft client: the title, the connection loss, the level loading and the message screens

@@ -554,6 +554,7 @@ struct VolumeTerms {
     ambient: [f32; 4],
     sky_light: [f32; 4],
     block_light: [f32; 4],
+    darkness_tint: [f32; 4],
     brightness: f32,
     radius: i32,
     min_section_y: i32,
@@ -992,6 +993,9 @@ pub(crate) fn write_volume_terms(
         ambient: light.ambient,
         sky_light: light.sky_light,
         block_light: light.block_light,
+        darkness_tint: Vec3::from_array(light.darkness_tint())
+            .extend(1.0)
+            .to_array(),
         brightness: brightness.0,
         radius: i32::from(volume.radius),
         min_section_y: volume.min_section_y(),

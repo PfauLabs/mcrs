@@ -1,17 +1,42 @@
-use bevy::math::IVec2;
+use bevy::math::{IRect, IVec2};
 use bevy::prelude::*;
-use mcrs_minecraft_boss_bar::{BossBarLook, BossBarName, BossBarProgress};
+use mcrs_minecraft_boss_bar::{
+    BossBarColor, BossBarLook, BossBarName, BossBarProgress, BossBarStyle,
+};
 use mcrs_minecraft_client_world::{BossBarArrival, BossBarMotion};
-use mcrs_minecraft_font::{ClientLanguage, Font};
+use mcrs_minecraft_font::{ClientLanguage, Font, text_spans};
 use mcrs_minecraft_gui_atlas::{StitchRequest, StitchRequests};
+use mcrs_minecraft_gui_primitives::draw_centered_text;
 use mcrs_minecraft_gui_scene::{
-    GuiBand, GuiLayer, GuiPhase, GuiSize, QuadSink, gui_clock, layer_stale,
+    GuiBand, GuiLayer, GuiPhase, GuiQuad, GuiSize, QuadSink, WHITE, gui_clock, layer_stale, sprite,
 };
 use mcrs_minecraft_gui_screen::HidesHud;
 use mcrs_minecraft_gui_slots::redraws_on;
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::hud_visibility::{HudVisibility, hud_hidden};
+
+const BAR_SIZE: IVec2 = IVec2::new(182, 5);
+const FIRST_BAR_TOP: i32 = 12;
+const BAR_SPACING: i32 = 19;
+const NAME_ABOVE_BAR: i32 = 9;
+
+const COLORS: [BossBarColor; 7] = [
+    BossBarColor::Pink,
+    BossBarColor::Blue,
+    BossBarColor::Red,
+    BossBarColor::Green,
+    BossBarColor::Yellow,
+    BossBarColor::Purple,
+    BossBarColor::White,
+];
+const STYLES: [BossBarStyle; 5] = [
+    BossBarStyle::Progress,
+    BossBarStyle::Notched6,
+    BossBarStyle::Notched10,
+    BossBarStyle::Notched12,
+    BossBarStyle::Notched20,
+];
 
 pub struct BossBarHudPlugin;
 
@@ -46,13 +71,53 @@ type Bar = (
     &'static BossBarLook,
 );
 
-const fn boss_bar_sprites() -> [&'static str; 0] {
-    []
+#[derive(Clone, Copy)]
+struct BarSprites {
+    background: &'static str,
+    progress: &'static str,
+}
+
+macro_rules! bar_sprites {
+    ($name:literal) => {
+        BarSprites {
+            background: concat!("boss_bar/", $name, "_background"),
+            progress: concat!("boss_bar/", $name, "_progress"),
+        }
+    };
+}
+
+const fn color_sprites(color: BossBarColor) -> BarSprites {
+    match color {
+        BossBarColor::Pink => bar_sprites!("pink"),
+        BossBarColor::Blue => bar_sprites!("blue"),
+        BossBarColor::Red => bar_sprites!("red"),
+        BossBarColor::Green => bar_sprites!("green"),
+        BossBarColor::Yellow => bar_sprites!("yellow"),
+        BossBarColor::Purple => bar_sprites!("purple"),
+        BossBarColor::White => bar_sprites!("white"),
+    }
+}
+
+const fn style_sprites(style: BossBarStyle) -> Option<BarSprites> {
+    match style {
+        BossBarStyle::Progress => None,
+        BossBarStyle::Notched6 => Some(bar_sprites!("notched_6")),
+        BossBarStyle::Notched10 => Some(bar_sprites!("notched_10")),
+        BossBarStyle::Notched12 => Some(bar_sprites!("notched_12")),
+        BossBarStyle::Notched20 => Some(bar_sprites!("notched_20")),
+    }
+}
+
+fn boss_bar_sprites() -> impl Iterator<Item = &'static str> {
+    COLORS
+        .into_iter()
+        .map(color_sprites)
+        .chain(STYLES.into_iter().filter_map(style_sprites))
+        .flat_map(|sprites| [sprites.background, sprites.progress])
 }
 
 fn boss_bar_stitch_requests() -> impl Iterator<Item = StitchRequest> {
     boss_bar_sprites()
-        .into_iter()
         .filter_map(|path| ResourceLocation::new("minecraft", path).ok())
         .filter_map(StitchRequest::sprite)
 }
@@ -94,22 +159,83 @@ fn draw_boss_bars(
     }
 }
 
-const fn bar_corner(_index: usize, _size: GuiSize) -> Option<IVec2> {
-    None
+fn bar_corner(index: usize, size: GuiSize) -> Option<IVec2> {
+    let below_first = i32::try_from(index).ok()?.checked_mul(BAR_SPACING)?;
+    let top = FIRST_BAR_TOP.checked_add(below_first)?;
+    (index == 0 || top < size.height / 3).then(|| IVec2::new(size.width / 2 - BAR_SIZE.x / 2, top))
 }
 
-const fn filled_columns(_shown: f32) -> i32 {
-    0
+fn filled_columns(shown: f32) -> i32 {
+    if shown > 0.0 {
+        1 + ((BAR_SIZE.x - 1) as f32 * shown) as i32
+    } else {
+        0
+    }
 }
 
-fn push_boss_bar(_at: IVec2, _look: BossBarLook, _filled: i32, _out: &mut impl QuadSink) {}
+fn push_boss_bar(at: IVec2, look: BossBarLook, filled: i32, out: &mut impl QuadSink) {
+    let color = color_sprites(look.color);
+    let style = style_sprites(look.style);
+    let layers = [Some(color), style];
+    for sprites in layers.into_iter().flatten() {
+        out.push(sprite(at, BAR_SIZE, sprites.background));
+    }
+    if filled > 0 {
+        out.push(GuiQuad::Clip {
+            rect: IRect::from_corners(at, at + IVec2::new(filled, BAR_SIZE.y)),
+        });
+        for sprites in layers.into_iter().flatten() {
+            out.push(sprite(at, BAR_SIZE, sprites.progress));
+        }
+        out.push(GuiQuad::EndClip);
+    }
+}
 
 fn push_boss_bar_name(
-    _at: IVec2,
-    _name: &BossBarName,
-    _size: GuiSize,
-    _font: &Font,
-    _language: &ClientLanguage,
-    _out: &mut impl QuadSink,
+    at: IVec2,
+    name: &BossBarName,
+    size: GuiSize,
+    font: &Font,
+    language: &ClientLanguage,
+    out: &mut impl QuadSink,
 ) {
+    let spans = text_spans(&name.0, language, WHITE);
+    draw_centered_text(font, size.width / 2, at.y - NAME_ABOVE_BAR, &spans, out);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_filled_columns_show_each_progress_above_zero() {
+        let cases = [
+            (0.0, 0),
+            (0.001, 1),
+            (0.005, 1),
+            (0.006, 2),
+            (0.5, 91),
+            (0.994, 180),
+            (0.995, 181),
+            (0.999, 181),
+            (1.0, 182),
+        ];
+        for (shown, columns) in cases {
+            assert_eq!(filled_columns(shown), columns, "{shown}");
+        }
+    }
+
+    #[test]
+    fn the_stack_ends_at_a_third_of_the_screen() {
+        for (height, bars) in [(240, 4), (266, 4), (267, 5), (480, 8), (1, 1)] {
+            let size = GuiSize {
+                width: 427,
+                height,
+                scale: 1,
+                framebuffer: UVec2::ONE,
+            };
+            let drawn = (0..20).map_while(|index| bar_corner(index, size)).count();
+            assert_eq!(drawn, bars, "{height}");
+        }
+    }
 }
