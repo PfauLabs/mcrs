@@ -1,0 +1,67 @@
+# Console lines for run.sh and 1.21.6, with actions-new-771.txt and BOT_SECONDS=55. The console
+# creates each thing that only 1.21.6 has.
+fill -8 -61 -8 24 -61 8 minecraft:stone
+JOIN
+op Bot
+tp Bot 0 -60 0
+WAIT 2
+summon minecraft:happy_ghast 6 -55 0 {NoAI:1b}
+summon minecraft:happy_ghast 6 -58 6 {NoAI:1b,Age:-24000}
+summon minecraft:happy_ghast 12 -55 0 {NoAI:1b,equipment:{body:{id:"minecraft:red_harness"}}}
+summon minecraft:ghast 18 -55 0 {NoAI:1b}
+setblock 2 -60 2 minecraft:dried_ghast[facing=west,hydration=2]
+setblock 3 -60 2 minecraft:dried_ghast[waterlogged=true]
+summon minecraft:item_frame 4 -60 2 {Facing:1b,Item:{id:"minecraft:red_harness"}}
+summon minecraft:glow_item_frame 5 -60 2 {Facing:1b,ItemRotation:3b,Item:{id:"minecraft:stone"}}
+summon minecraft:item_display 6 -60 2 {item:{id:"minecraft:dried_ghast"}}
+summon minecraft:block_display 7 -60 2 {block_state:{Name:"minecraft:dried_ghast"}}
+WAIT 1
+summon minecraft:armor_stand 6 -60 4 {attributes:[{id:"minecraft:waypoint_transmit_range",base:100.0d}]}
+summon minecraft:armor_stand 7 -60 4 {attributes:[{id:"minecraft:waypoint_transmit_range",base:100.0d}]}
+WAIT 1
+waypoint list
+summon minecraft:armor_stand 300 -60 4 {attributes:[{id:"minecraft:waypoint_transmit_range",base:1000.0d}]}
+kill @e[type=armor_stand,x=7,y=-60,z=4,distance=..0.5]
+WAIT 1
+dialog show Bot minecraft:server_links
+dialog show Bot {type:"minecraft:notice",title:"inline"}
+dialog clear Bot
+WAIT 1
+tellraw Bot {text:"dialog",click_event:{action:"show_dialog",dialog:"minecraft:server_links"}}
+tellraw Bot {text:"inline",click_event:{action:"show_dialog",dialog:{type:"minecraft:notice",title:"inline"}}}
+tellraw Bot {text:"custom",click_event:{action:"custom",id:"mcrs:a"}}
+tellraw Bot {text:"payload",click_event:{action:"custom",id:"mcrs:a",payload:{a:1}}}
+tellraw Bot {text:"command",click_event:{action:"run_command",command:"/say hi"}}
+tellraw Bot {text:"item",hover_event:{action:"show_item",id:"minecraft:carved_pumpkin",count:1,components:{attribute_modifiers:[{type:"minecraft:armor",id:"mcrs:a",amount:1.0d,operation:"add_value",display:{type:"override",value:"shown"}}],equippable:{slot:"head",can_be_sheared:true}}}}
+WAIT 1
+item replace entity Bot hotbar.0 with minecraft:dried_ghast
+item replace entity Bot hotbar.1 with minecraft:red_harness
+item replace entity Bot hotbar.2 with minecraft:happy_ghast_spawn_egg
+item replace entity Bot hotbar.3 with minecraft:music_disc_tears
+item replace entity Bot hotbar.4 with minecraft:stone[attribute_modifiers=[{type:"minecraft:armor",id:"mcrs:a",amount:1.0d,operation:"add_value",slot:"head"},{type:"minecraft:armor",id:"mcrs:b",amount:1.0d,operation:"add_value",slot:"head",display:{type:"hidden"}},{type:"minecraft:armor",id:"mcrs:c",amount:1.0d,operation:"add_value",slot:"head",display:{type:"override",value:"shown"}}]]
+item replace entity Bot hotbar.5 with minecraft:stone[equippable={slot:"head"}]
+item replace entity Bot hotbar.6 with minecraft:stone[equippable={slot:"head",can_be_sheared:true,shearing_sound:"minecraft:item.saddle.unequip"}]
+item replace entity Bot hotbar.7 with minecraft:stone[custom_name={text:"a",click_event:{action:"custom",id:"mcrs:a"}}]
+item replace entity Bot hotbar.8 with minecraft:carved_pumpkin
+item replace entity Bot inventory.0 with minecraft:music_disc_tears[jukebox_playable="minecraft:tears"]
+item replace entity Bot inventory.1 with minecraft:saddle
+item replace entity Bot inventory.2 with minecraft:stone[item_name={text:"x",hover_event:{action:"show_item",id:"minecraft:red_harness",count:1}}]
+item replace entity Bot inventory.3 with minecraft:written_book[written_book_content={title:"a",author:"b",pages:[{text:"p",click_event:{action:"show_dialog",dialog:"minecraft:server_links"}}]}]
+WAIT 1
+data get entity Bot Inventory
+attribute Bot minecraft:camera_distance base set 8
+attribute Bot minecraft:waypoint_receive_range base set 8
+gamemode survival Bot
+gamemode creative Bot
+difficulty hard
+setworldspawn 3 -60 3
+setblock 9 -60 2 minecraft:jukebox{RecordItem:{id:"minecraft:music_disc_tears",count:1}}
+playsound minecraft:item.saddle.unequip ui Bot
+setblock 10 -60 2 minecraft:oak_sign{front_text:{messages:[{text:"a",click_event:{action:"custom",id:"mcrs:a"}},"","",""]}}
+setblock 11 -60 2 minecraft:decorated_pot{item:{id:"minecraft:red_harness",count:1}}
+setblock 12 -60 2 minecraft:campfire{Items:[{Slot:0b,id:"minecraft:dried_ghast",count:1}]}
+fillbiome 0 -60 0 4 -56 4 minecraft:desert
+execute as Bot if predicate {condition:"minecraft:entity_properties",entity:"this",predicate:{flags:{is_sneaking:true}}} run say sneak before
+WAIT 12
+execute as Bot if predicate {condition:"minecraft:entity_properties",entity:"this",predicate:{flags:{is_sneaking:true}}} run say sneak by player_input
+WAIT 20

@@ -1,0 +1,7 @@
+auto 200
+0 none 0 0
+20 shift 0 0
+40 none 0 0
+60 forward,sprint 0 0
+80 none 0 0
+120 leave

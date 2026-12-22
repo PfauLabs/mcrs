@@ -1,0 +1,5 @@
+auto 200
+0 none 0 0
+chat 20 c1
+chat 60 c2
+100 leave
