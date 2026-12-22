@@ -724,8 +724,10 @@ wire. Confidence: high.
   value is the index 8 of its entity data, with the serializer VarInt.
 - **1.21.4:** an orb comes as `add_experience_orb`: VarInt entity id, Double x, y and z, and a
   Short value. Its entity data has no index 8. `add_entity` never has this type.
-- **Behavior:** the writer copy holds the `add_entity` of an orb until its next input packet, or
-  until the end of the input that it has now.
+- **Behavior:** the writer copy holds the `add_entity` of an orb until its next input packet of one
+  of these types: `add_entity`, `remove_entities`, `set_entity_data`, `set_entity_motion`,
+  `set_equipment` or `bundle_delimiter`. A `respawn`, a `login` and the end of the session discard
+  the orb.
   1. When the next packet is `set_entity_data` of the same id with the index 8, the value of the
      orb is that value. The hop limits it to the range 1 to 32767.
   2. In each other case, the value is 1.
