@@ -5,6 +5,8 @@ extern crate std;
 
 mod body;
 mod chunk;
+mod clientbound;
+mod commands;
 mod configuration;
 mod creaking_heart;
 mod data;

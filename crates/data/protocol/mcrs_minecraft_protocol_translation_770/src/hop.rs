@@ -7,9 +7,11 @@ use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
     Handled, HookRow, Hooks, Hop, LevelEvents, NodeChecks, OptionsLoss, award_stats_merged,
     block_entity_data, command_tree_with, container_click, creative_slot_packet, dropped, explode,
-    level_event, level_particles, map_particle, no_known_packs, section_blocks_update,
-    suggestion_name, update_tags,
+    explosion_tail, item_cooldown, level_event, level_particles, map_particle, no_known_packs,
+    section_blocks_update, suggestion_name, update_tags,
 };
+
+use crate::data::KEY_SUBSTITUTES;
 
 use crate::body::{self, HOVERS};
 use crate::state::State;
@@ -77,7 +79,9 @@ const DOWN: &[HookRow<State>] = &[
     }),
     HookRow::play(source::EXPLODE, |c, f| {
         let hop = c.hop;
-        explode(c, f, |stacks, e| clientbound::explosion(hop, stacks, e))
+        explode(c, f, |stacks, e| {
+            explosion_tail(hop, &KEY_SUBSTITUTES, stacks, e, stack::down)
+        })
     }),
     HookRow::play(source::LEVEL_PARTICLES, |c, f| {
         level_particles(c, f, |stacks, e| {
@@ -87,7 +91,9 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::SOUND, clientbound::sound),
     HookRow::play(source::SOUND_ENTITY, clientbound::sound),
     HookRow::play(source::STOP_SOUND, clientbound::stop_sound),
-    HookRow::play(source::COOLDOWN, clientbound::cooldown),
+    HookRow::play(source::COOLDOWN, |c, f| {
+        item_cooldown(c, f, &KEY_SUBSTITUTES)
+    }),
     HookRow::play(source::AWARD_STATS, award_stats_merged),
     HookRow::play(source::COMMANDS, |c, f| {
         command_tree_with(

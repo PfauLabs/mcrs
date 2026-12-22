@@ -5,14 +5,17 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v769::configuration_serverb
 use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, LevelEvents, advancements_packet, bare_creative_slot_packet,
-    block_entity_data, level_event, no_known_packs, section_blocks_update, update_tags,
+    HookRow, Hooks, Hop, LevelEvents, NodeChecks, OptionsLoss, advancements_packet,
+    award_stats_merged, bare_creative_slot_packet, block_entity_data, command_tree, dropped,
+    explode, explosion_tail, item_cooldown, level_event, level_particles, map_particle,
+    no_known_packs, section_blocks_update, suggestion_name, update_tags,
 };
 
 use crate::body::HOVERS;
+use crate::data::KEY_SUBSTITUTES;
 use crate::stack::{RULES, advancements_tail};
 use crate::state::State;
-use crate::{chunk, configuration, spawner};
+use crate::{chunk, clientbound, commands, configuration, spawner};
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_4,
@@ -55,6 +58,28 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(newer::LEVEL_EVENT, |c, f| {
         level_event(c, f, LevelEvents::UNCHANGED)
     }),
+    HookRow::play(newer::EXPLODE, |c, f| {
+        let hop = c.hop;
+        explode(c, f, |stacks, e| {
+            explosion_tail(hop, &KEY_SUBSTITUTES, stacks, e, |s, e| RULES.down(s, e))
+        })
+    }),
+    HookRow::play(newer::LEVEL_PARTICLES, |c, f| {
+        level_particles(c, f, |stacks, e| {
+            map_particle(stacks, e, |s, e| RULES.down(s, e), OptionsLoss::Counted)
+        })
+    }),
+    HookRow::play(newer::SOUND, clientbound::sound),
+    HookRow::play(newer::SOUND_ENTITY, clientbound::sound),
+    HookRow::play(newer::STOP_SOUND, clientbound::stop_sound),
+    HookRow::play(newer::COOLDOWN, |c, f| {
+        item_cooldown(c, f, &KEY_SUBSTITUTES)
+    }),
+    HookRow::play(newer::AWARD_STATS, award_stats_merged),
+    HookRow::play(newer::COMMANDS, |c, f| {
+        command_tree(c, f, NodeChecks::Lenient, commands::parser, suggestion_name)
+    }),
+    HookRow::play(newer::TEST_INSTANCE_BLOCK_STATUS, dropped),
     HookRow::play(newer::UPDATE_ADVANCEMENTS, |c, f| {
         advancements_packet(c, f, &RULES, advancements_tail)
     }),

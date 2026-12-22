@@ -282,8 +282,9 @@ const RULES_769: HopRules = HopRules {
         )
     },
     session_scope: |phase, id| hop769::HOP.is_session(phase, id),
-    level_end: Some(|states, _| {
+    level_end: Some(|_, _, states, _| {
         states.v769.forget_entities();
+        Ok(())
     }),
 };
 
