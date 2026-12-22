@@ -160,9 +160,11 @@ fn on_game_response(
 }
 
 fn arrival(arrival: Option<Instant>, time: &Time<Real>) -> Duration {
-    arrival.map_or(time.elapsed(), |at| {
-        at.saturating_duration_since(time.startup())
-    })
+    arrival
+        .zip(time.first_update())
+        .map_or(time.elapsed(), |(at, first_update)| {
+            at.saturating_duration_since(first_update)
+        })
 }
 
 fn handle_keepalive_response(
@@ -222,10 +224,11 @@ mod tests {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let _guard = runtime.enter();
         let startup = Instant::now();
+        let first_update = startup + Duration::from_millis(500);
         let mut world = World::new();
         let mut time = Time::<Real>::new(startup);
-        time.update_with_instant(startup);
-        time.update_with_instant(startup + Duration::from_millis(100));
+        time.update_with_instant(first_update);
+        time.update_with_instant(first_update + Duration::from_millis(100));
         world.insert_resource(time);
         world.add_observer(on_game_response);
         let (raw, _outgoing, _inbound) = RawConnection::new_for_test_full(1);
@@ -237,7 +240,11 @@ mod tests {
             .spawn((ServerSideConnection { raw: Box::new(raw) }, awaiting))
             .id();
 
-        respond(&mut world, connection, startup + Duration::from_millis(60));
+        respond(
+            &mut world,
+            connection,
+            first_update + Duration::from_millis(60),
+        );
         assert_eq!(world.get::<Latency>(connection), Some(&Latency(20)));
 
         let changed = |world: &World| {
@@ -249,7 +256,11 @@ mod tests {
         let measured = changed(&world);
         world.increment_change_tick();
         world.entity_mut(connection).insert(awaiting);
-        respond(&mut world, connection, startup + Duration::from_millis(60));
+        respond(
+            &mut world,
+            connection,
+            first_update + Duration::from_millis(60),
+        );
         assert_eq!(
             changed(&world),
             measured,
