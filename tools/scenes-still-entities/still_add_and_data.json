@@ -1,0 +1,745 @@
+{
+ "name": "still_add_and_data",
+ "description": "Each kind on the client after add_entity and set_entity_data only: no health, no attributes and no other packet.",
+ "resolution": [
+  854,
+  480
+ ],
+ "world": {
+  "type": "flat_default",
+  "seed": "1",
+  "generate_structures": false,
+  "game_rules": {
+   "advance_time": false,
+   "advance_weather": false,
+   "spawn_mobs": false,
+   "mob_drops": false
+  }
+ },
+ "options": {
+  "renderDistance": "5",
+  "renderClouds": "\"false\""
+ },
+ "script": [
+  {
+   "commands": [
+    "gamerule minecraft:advance_time false",
+    "gamerule minecraft:spawn_mobs false",
+    "time set 6000",
+    "weather clear"
+   ]
+  },
+  {
+   "wait": 10
+  },
+  {
+   "commands": [
+    "fill -2 -60 -2 40 -56 12 air",
+    "setblock 4 -57 0 minecraft:stone"
+   ]
+  },
+  {
+   "wait": 5
+  },
+  {
+   "add_entity": {
+    "entity": 900020,
+    "type": "minecraft:item_frame",
+    "position": [
+     4.0,
+     -58.0,
+     0.0
+    ],
+    "data": 0,
+    "yaw": 45.0,
+    "pitch": 20.0
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900020,
+    "values": [
+     [
+      8,
+      "down"
+     ],
+     [
+      9,
+      "minecraft:diamond_sword"
+     ],
+     [
+      10,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900021,
+    "type": "minecraft:item_frame",
+    "position": [
+     4.0,
+     -56.0,
+     0.0
+    ],
+    "data": 1,
+    "yaw": 45.0,
+    "pitch": 20.0
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900021,
+    "values": [
+     [
+      8,
+      "up"
+     ],
+     [
+      9,
+      "minecraft:diamond_sword"
+     ],
+     [
+      10,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900022,
+    "type": "minecraft:item_frame",
+    "position": [
+     4.0,
+     -57.0,
+     -1.0
+    ],
+    "data": 2,
+    "yaw": 45.0,
+    "pitch": 20.0
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900022,
+    "values": [
+     [
+      8,
+      "north"
+     ],
+     [
+      9,
+      "minecraft:diamond_sword"
+     ],
+     [
+      10,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900023,
+    "type": "minecraft:item_frame",
+    "position": [
+     4.0,
+     -57.0,
+     1.0
+    ],
+    "data": 3,
+    "yaw": 45.0,
+    "pitch": 20.0
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900023,
+    "values": [
+     [
+      8,
+      "south"
+     ],
+     [
+      9,
+      "minecraft:diamond_sword"
+     ],
+     [
+      10,
+      3
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900024,
+    "type": "minecraft:item_frame",
+    "position": [
+     3.0,
+     -57.0,
+     0.0
+    ],
+    "data": 4,
+    "yaw": 45.0,
+    "pitch": 20.0
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900024,
+    "values": [
+     [
+      8,
+      "west"
+     ],
+     [
+      9,
+      "minecraft:diamond_sword"
+     ],
+     [
+      10,
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900025,
+    "type": "minecraft:item_frame",
+    "position": [
+     5.0,
+     -57.0,
+     0.0
+    ],
+    "data": 5,
+    "yaw": 45.0,
+    "pitch": 20.0
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900025,
+    "values": [
+     [
+      8,
+      "east"
+     ],
+     [
+      9,
+      "minecraft:diamond_sword"
+     ],
+     [
+      10,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900030,
+    "type": "minecraft:glow_item_frame",
+    "position": [
+     10.9,
+     -57.0,
+     0.9
+    ],
+    "data": 3
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900031,
+    "type": "minecraft:item_frame",
+    "position": [
+     12.0,
+     -57.0,
+     0.0
+    ],
+    "data": 3
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900031,
+    "values": [
+     [
+      8,
+      "east"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900032,
+    "type": "minecraft:item_frame",
+    "position": [
+     14.0,
+     -57.0,
+     0.0
+    ],
+    "data": 3
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900032,
+    "values": [
+     [
+      0,
+      32
+     ],
+     [
+      9,
+      "minecraft:apple"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900033,
+    "type": "minecraft:item_frame",
+    "position": [
+     7.0,
+     -57.0,
+     0.0
+    ],
+    "data": 3
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900033,
+    "values": [
+     [
+      8,
+      "south"
+     ],
+     [
+      9,
+      "minecraft:apple"
+     ],
+     [
+      2,
+      "FrameName"
+     ],
+     [
+      3,
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900001,
+    "type": "minecraft:armor_stand",
+    "position": [
+     0.5,
+     -60.0,
+     4.5
+    ],
+    "yaw": 90.0,
+    "head_yaw": 0.0
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900002,
+    "type": "minecraft:armor_stand",
+    "position": [
+     2.5,
+     -60.0,
+     4.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900002,
+    "values": [
+     [
+      15,
+      13
+     ],
+     [
+      16,
+      [
+       0,
+       0,
+       40
+      ]
+     ],
+     [
+      18,
+      [
+       -90,
+       0,
+       0
+      ]
+     ],
+     [
+      2,
+      "StandName"
+     ],
+     [
+      3,
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900003,
+    "type": "minecraft:pig",
+    "position": [
+     4.5,
+     -60.0,
+     4.5
+    ],
+    "yaw": 90.0,
+    "head_yaw": 45.0
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900004,
+    "type": "minecraft:pig",
+    "position": [
+     6.5,
+     -60.0,
+     4.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900004,
+    "values": [
+     [
+      2,
+      "PigName"
+     ],
+     [
+      3,
+      true
+     ],
+     [
+      4,
+      true
+     ],
+     [
+      5,
+      true
+     ],
+     [
+      15,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900005,
+    "type": "minecraft:armor_stand",
+    "position": [
+     0.5,
+     -57.0,
+     8.5
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900006,
+    "type": "minecraft:armor_stand",
+    "position": [
+     2.5,
+     -57.0,
+     8.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900006,
+    "values": [
+     [
+      5,
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900007,
+    "type": "minecraft:pig",
+    "position": [
+     8.5,
+     -57.0,
+     8.5
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900008,
+    "type": "minecraft:block_display",
+    "position": [
+     8.0,
+     -60.0,
+     4.0
+    ],
+    "yaw": 45.0,
+    "head_yaw": 10.0
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900008,
+    "values": [
+     [
+      23,
+      "minecraft:stone"
+     ],
+     [
+      2,
+      "DisplayName"
+     ],
+     [
+      3,
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900009,
+    "type": "minecraft:item_display",
+    "position": [
+     10.5,
+     -59.0,
+     4.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900009,
+    "values": [
+     [
+      23,
+      "minecraft:diamond_sword"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900010,
+    "type": "minecraft:text_display",
+    "position": [
+     12.5,
+     -59.0,
+     4.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900010,
+    "values": [
+     [
+      23,
+      "Text"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900011,
+    "type": "minecraft:interaction",
+    "position": [
+     14.5,
+     -60.0,
+     4.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900011,
+    "values": [
+     [
+      8,
+      2.0
+     ],
+     [
+      9,
+      3.0
+     ],
+     [
+      2,
+      "BoxName"
+     ],
+     [
+      3,
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900012,
+    "type": "minecraft:block_display",
+    "position": [
+     15.0,
+     -60.0,
+     4.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900012,
+    "values": [
+     [
+      23,
+      "minecraft:stone"
+     ],
+     [
+      0,
+      64
+     ],
+     [
+      22,
+      16711680
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900013,
+    "type": "minecraft:block_display",
+    "position": [
+     17.0,
+     -60.0,
+     4.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900013,
+    "values": [
+     [
+      23,
+      "minecraft:stone"
+     ],
+     [
+      0,
+      32
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900014,
+    "type": "minecraft:armor_stand",
+    "position": [
+     19.0,
+     -60.0,
+     4.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900014,
+    "values": [
+     [
+      0,
+      32
+     ]
+    ]
+   }
+  },
+  {
+   "wait": 2
+  },
+  {
+   "observe": "after 2 ticks"
+  },
+  {
+   "wait": 130
+  },
+  {
+   "observe": "after 130 ticks"
+  },
+  {
+   "capture": "frames_south_east",
+   "at": {
+    "position": [
+     7.0,
+     -54.5,
+     4.0
+    ],
+    "yaw": 135,
+    "pitch": 25
+   }
+  },
+  {
+   "capture": "frames_north_west_down",
+   "at": {
+    "position": [
+     1.5,
+     -58.8,
+     -3.0
+    ],
+    "yaw": -40,
+    "pitch": -15
+   }
+  },
+  {
+   "capture": "row_left",
+   "at": {
+    "position": [
+     4.0,
+     -57.5,
+     12.0
+    ],
+    "yaw": 180,
+    "pitch": 20
+   }
+  },
+  {
+   "capture": "row_right",
+   "at": {
+    "position": [
+     13.0,
+     -57.5,
+     12.0
+    ],
+    "yaw": 180,
+    "pitch": 20
+   }
+  },
+  {
+   "entity_types": "view"
+  }
+ ]
+}

@@ -1,0 +1,147 @@
+{
+ "name": "still_defaults",
+ "description": "Each kind on the client after an add_entity alone: the defaults of the entries and the shown state.",
+ "resolution": [
+  854,
+  480
+ ],
+ "world": {
+  "type": "flat_default",
+  "seed": "1",
+  "generate_structures": false,
+  "game_rules": {
+   "advance_time": false,
+   "advance_weather": false,
+   "spawn_mobs": false,
+   "mob_drops": false
+  }
+ },
+ "options": {
+  "renderDistance": "5",
+  "renderClouds": "\"false\""
+ },
+ "script": [
+  {
+   "commands": [
+    "gamerule minecraft:advance_time false",
+    "gamerule minecraft:spawn_mobs false",
+    "time set 6000",
+    "weather clear"
+   ]
+  },
+  {
+   "wait": 10
+  },
+  {
+   "add_entity": {
+    "entity": 900000,
+    "type": "minecraft:block_display",
+    "position": [
+     0.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900001,
+    "type": "minecraft:item_display",
+    "position": [
+     2.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900002,
+    "type": "minecraft:text_display",
+    "position": [
+     4.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900003,
+    "type": "minecraft:interaction",
+    "position": [
+     6.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900004,
+    "type": "minecraft:item_frame",
+    "position": [
+     8.5,
+     -60.0,
+     0.5
+    ],
+    "data": 3
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900005,
+    "type": "minecraft:glow_item_frame",
+    "position": [
+     10.5,
+     -60.0,
+     0.5
+    ],
+    "data": 3
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900006,
+    "type": "minecraft:armor_stand",
+    "position": [
+     12.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900007,
+    "type": "minecraft:pig",
+    "position": [
+     14.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "wait": 5
+  },
+  {
+   "entity_types": "defaults"
+  },
+  {
+   "observe": "defaults"
+  },
+  {
+   "capture": "defaults",
+   "at": {
+    "position": [
+     8.0,
+     -57.5,
+     8.0
+    ],
+    "yaw": 180,
+    "pitch": 15
+   }
+  }
+ ]
+}

@@ -1,0 +1,941 @@
+{
+ "name": "still_interpolation",
+ "description": "Displays that change their transformation with and without the start entry, a positive and a negative start, a new target in the middle and the start entry alone.",
+ "resolution": [
+  854,
+  480
+ ],
+ "world": {
+  "type": "flat_default",
+  "seed": "1",
+  "generate_structures": false,
+  "game_rules": {
+   "advance_time": false,
+   "advance_weather": false,
+   "spawn_mobs": false,
+   "mob_drops": false
+  }
+ },
+ "options": {
+  "renderDistance": "5",
+  "renderClouds": "\"false\""
+ },
+ "script": [
+  {
+   "commands": [
+    "gamerule minecraft:advance_time false",
+    "gamerule minecraft:spawn_mobs false",
+    "time set 6000",
+    "weather clear"
+   ]
+  },
+  {
+   "wait": 10
+  },
+  {
+   "add_entity": {
+    "entity": 900010,
+    "type": "minecraft:block_display",
+    "position": [
+     20.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900010,
+    "values": [
+     [
+      9,
+      10
+     ],
+     [
+      12,
+      [
+       1,
+       1,
+       1
+      ]
+     ],
+     [
+      19,
+      1.0
+     ],
+     [
+      23,
+      "minecraft:stone"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900001,
+    "type": "minecraft:block_display",
+    "position": [
+     2.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900001,
+    "values": [
+     [
+      9,
+      10
+     ],
+     [
+      11,
+      [
+       0,
+       1,
+       0
+      ]
+     ],
+     [
+      18,
+      1.0
+     ],
+     [
+      23,
+      "minecraft:stone"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900002,
+    "type": "minecraft:block_display",
+    "position": [
+     4.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900002,
+    "values": [
+     [
+      9,
+      10
+     ],
+     [
+      11,
+      [
+       0,
+       1,
+       0
+      ]
+     ],
+     [
+      18,
+      1.0
+     ],
+     [
+      23,
+      "minecraft:stone"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900003,
+    "type": "minecraft:block_display",
+    "position": [
+     6.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900003,
+    "values": [
+     [
+      9,
+      10
+     ],
+     [
+      11,
+      [
+       0,
+       1,
+       0
+      ]
+     ],
+     [
+      18,
+      1.0
+     ],
+     [
+      23,
+      "minecraft:stone"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900004,
+    "type": "minecraft:block_display",
+    "position": [
+     8.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900004,
+    "values": [
+     [
+      9,
+      10
+     ],
+     [
+      11,
+      [
+       0,
+       1,
+       0
+      ]
+     ],
+     [
+      18,
+      1.0
+     ],
+     [
+      23,
+      "minecraft:stone"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900005,
+    "type": "minecraft:block_display",
+    "position": [
+     10.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900005,
+    "values": [
+     [
+      9,
+      10
+     ],
+     [
+      11,
+      [
+       0,
+       1,
+       0
+      ]
+     ],
+     [
+      18,
+      1.0
+     ],
+     [
+      23,
+      "minecraft:stone"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900006,
+    "type": "minecraft:block_display",
+    "position": [
+     12.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900006,
+    "values": [
+     [
+      9,
+      10
+     ],
+     [
+      11,
+      [
+       0,
+       1,
+       0
+      ]
+     ],
+     [
+      18,
+      1.0
+     ],
+     [
+      23,
+      "minecraft:stone"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900007,
+    "type": "minecraft:block_display",
+    "position": [
+     14.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900007,
+    "values": [
+     [
+      9,
+      10
+     ],
+     [
+      11,
+      [
+       0,
+       1,
+       0
+      ]
+     ],
+     [
+      18,
+      1.0
+     ],
+     [
+      23,
+      "minecraft:stone"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900008,
+    "type": "minecraft:block_display",
+    "position": [
+     16.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900008,
+    "values": [
+     [
+      9,
+      10
+     ],
+     [
+      11,
+      [
+       0,
+       1,
+       0
+      ]
+     ],
+     [
+      18,
+      1.0
+     ],
+     [
+      23,
+      "minecraft:stone"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900009,
+    "type": "minecraft:text_display",
+    "position": [
+     18.5,
+     -60.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900009,
+    "values": [
+     [
+      9,
+      10
+     ],
+     [
+      11,
+      [
+       0,
+       1,
+       0
+      ]
+     ],
+     [
+      23,
+      "old"
+     ],
+     [
+      25,
+      -16777216
+     ],
+     [
+      26,
+      100
+     ]
+    ]
+   }
+  },
+  {
+   "observe": "before the first tick"
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "first tick"
+  },
+  {
+   "wait": 20
+  },
+  {
+   "observe": "tick -1"
+  },
+  {
+   "set_entity_data": {
+    "entity": 900001,
+    "values": [
+     [
+      8,
+      0
+     ],
+     [
+      11,
+      [
+       0,
+       3,
+       0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900002,
+    "values": [
+     [
+      11,
+      [
+       0,
+       3,
+       0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900003,
+    "values": [
+     [
+      8,
+      4
+     ],
+     [
+      11,
+      [
+       0,
+       3,
+       0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900004,
+    "values": [
+     [
+      8,
+      -4
+     ],
+     [
+      11,
+      [
+       0,
+       3,
+       0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900005,
+    "values": [
+     [
+      8,
+      0
+     ],
+     [
+      11,
+      [
+       0,
+       3,
+       0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900006,
+    "values": [
+     [
+      8,
+      0
+     ],
+     [
+      11,
+      [
+       0,
+       3,
+       0
+      ]
+     ],
+     [
+      18,
+      3.0
+     ],
+     [
+      23,
+      "minecraft:dirt"
+     ],
+     [
+      16,
+      240
+     ]
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900007,
+    "values": [
+     [
+      8,
+      0
+     ],
+     [
+      9,
+      0
+     ],
+     [
+      11,
+      [
+       0,
+       3,
+       0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900008,
+    "values": [
+     [
+      8,
+      0
+     ],
+     [
+      11,
+      [
+       0,
+       3,
+       0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900010,
+    "values": [
+     [
+      8,
+      0
+     ],
+     [
+      12,
+      [
+       3,
+       1,
+       1
+      ]
+     ],
+     [
+      13,
+      [
+       0,
+       0.70710677,
+       0,
+       0.70710677
+      ]
+     ],
+     [
+      19,
+      0.0
+     ]
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900009,
+    "values": [
+     [
+      8,
+      0
+     ],
+     [
+      11,
+      [
+       0,
+       3,
+       0
+      ]
+     ],
+     [
+      23,
+      "new"
+     ],
+     [
+      25,
+      -1
+     ],
+     [
+      26,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 0",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 1",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 2",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 3",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 4",
+   "partial_tick": 0.0
+  },
+  {
+   "set_entity_data": {
+    "entity": 900005,
+    "values": [
+     [
+      8,
+      0
+     ],
+     [
+      11,
+      [
+       0,
+       1,
+       0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 5",
+   "partial_tick": 0.0
+  },
+  {
+   "set_entity_data": {
+    "entity": 900008,
+    "values": [
+     [
+      9,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 6",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 7",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 8",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 9",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 10",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 11",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 12",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 13",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 14",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 15",
+   "partial_tick": 0.0
+  },
+  {
+   "set_entity_data": {
+    "entity": 900001,
+    "values": [
+     [
+      8,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 16",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 17",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 18",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 19",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 20",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 21",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 22",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 23",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 24",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 25",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 26",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 27",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 28",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 29",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 30",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 31",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 32",
+   "partial_tick": 0.0
+  },
+  {
+   "wait": 1
+  },
+  {
+   "observe": "tick 33",
+   "partial_tick": 0.0
+  }
+ ]
+}

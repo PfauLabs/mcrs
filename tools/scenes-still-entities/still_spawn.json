@@ -1,0 +1,465 @@
+{
+ "name": "still_spawn",
+ "description": "Each kind from the summon command, with its defaults and with each saved value; then one change at a time.",
+ "resolution": [
+  854,
+  480
+ ],
+ "world": {
+  "type": "flat_default",
+  "seed": "1",
+  "generate_structures": false,
+  "game_rules": {
+   "advance_time": false,
+   "advance_weather": false,
+   "spawn_mobs": false,
+   "mob_drops": false
+  }
+ },
+ "options": {
+  "renderDistance": "5",
+  "renderClouds": "\"false\""
+ },
+ "script": [
+  {
+   "commands": [
+    "gamerule minecraft:advance_time false",
+    "gamerule minecraft:spawn_mobs false",
+    "time set 6000",
+    "weather clear"
+   ]
+  },
+  {
+   "wait": 10
+  },
+  {
+   "commands": [
+    "fill -2 -60 -2 40 -56 12 air",
+    "setblock 4 -57 0 minecraft:stone"
+   ]
+  },
+  {
+   "wait": 5
+  },
+  {
+   "command": "summon minecraft:block_display 0.5 -60 8.5 {UUID:[I;0,0,2,1]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_display 2.5 -60 8.5 {UUID:[I;0,0,2,2]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:text_display 4.5 -60 8.5 {UUID:[I;0,0,2,3]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:interaction 6.5 -60 8.5 {UUID:[I;0,0,2,4]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_frame 8.5 -60 8.5 {Facing:3b,UUID:[I;0,0,2,5]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:glow_item_frame 10.5 -60 8.5 {Facing:3b,UUID:[I;0,0,2,6]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:armor_stand 12.5 -60 8.5 {UUID:[I;0,0,2,7]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:pig 14.5 -60 8.5 {NoAI:1b,NoGravity:1b,UUID:[I;0,0,2,8]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:block_display 0.5 -60 4.5 {block_state:{Name:\"minecraft:stone\"},transformation:{translation:[1f,2f,3f],left_rotation:[0f,0.6f,0f,0.8f],scale:[2f,3f,4f],right_rotation:[0.6f,0f,0f,0.8f]},billboard:\"center\",brightness:{block:7,sky:15},view_range:2f,shadow_radius:3f,shadow_strength:0.5f,width:2f,height:3f,glow_color_override:16711680,interpolation_duration:10,start_interpolation:5,teleport_duration:10,Rotation:[90f,30f],Glowing:1b,UUID:[I;0,0,2,9]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_display 2.5 -60 4.5 {item:{id:\"minecraft:diamond_sword\",count:1},item_display:\"head\",billboard:\"vertical\",UUID:[I;0,0,2,10]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:text_display 4.5 -60 4.5 {text:\"hi\",line_width:100,background:-1,text_opacity:16b,shadow:1b,billboard:\"horizontal\",UUID:[I;0,0,2,11]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:text_display 6.5 -60 4.5 {text:\"hi\",see_through:1b,UUID:[I;0,0,2,12]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:text_display 8.5 -60 4.5 {text:\"hi\",default_background:1b,UUID:[I;0,0,2,13]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:text_display 10.5 -60 4.5 {text:\"hi\",alignment:\"left\",UUID:[I;0,0,2,14]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:text_display 12.5 -60 4.5 {text:\"hi\",alignment:\"right\",UUID:[I;0,0,2,15]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:interaction 14.5 -60 4.5 {width:2f,height:3f,response:1b,UUID:[I;0,0,2,16]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:armor_stand 16.5 -60 4.5 {ShowArms:1b,NoBasePlate:1b,Pose:{Head:[1f,2f,3f],Body:[4f,5f,6f],LeftArm:[7f,8f,9f],RightArm:[10f,11f,12f],LeftLeg:[13f,14f,15f],RightLeg:[16f,17f,18f]},Rotation:[90f,0f],CustomName:\"Stand\",CustomNameVisible:1b,NoGravity:1b,UUID:[I;0,0,2,17]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:pig 18.5 -60 4.5 {NoAI:1b,NoGravity:1b,Silent:1b,CustomName:\"Pig\",CustomNameVisible:1b,Rotation:[90f,0f],UUID:[I;0,0,2,18]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_frame 4 -58 0 {Facing:0b,Item:{id:\"minecraft:apple\",count:1},ItemRotation:0b,UUID:[I;0,0,2,19]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_frame 4 -56 0 {Facing:1b,Item:{id:\"minecraft:apple\",count:1},ItemRotation:1b,UUID:[I;0,0,2,20]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_frame 4 -57 -1 {Facing:2b,Item:{id:\"minecraft:apple\",count:1},ItemRotation:2b,UUID:[I;0,0,2,21]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_frame 4 -57 1 {Facing:3b,Item:{id:\"minecraft:apple\",count:1},ItemRotation:3b,UUID:[I;0,0,2,22]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_frame 3 -57 0 {Facing:4b,Item:{id:\"minecraft:apple\",count:1},ItemRotation:4b,UUID:[I;0,0,2,23]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_frame 5 -57 0 {Facing:5b,Item:{id:\"minecraft:apple\",count:1},ItemRotation:5b,UUID:[I;0,0,2,24]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_frame 8 -57 0 {Facing:3b,Invisible:1b,Fixed:1b,UUID:[I;0,0,2,25]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_frame 10 -57 0 {Fixed:1b,UUID:[I;0,0,2,26]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_frame 14 -57 0 {Facing:3b,Fixed:1b,Item:{id:\"minecraft:filled_map\",count:1,components:{\"minecraft:map_id\":0}},UUID:[I;0,0,2,27]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_display 0 -60 0 {item:{id:\"minecraft:stick\",count:1},item_display:\"none\",UUID:[I;0,0,2,28]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_display 1 -60 0 {item:{id:\"minecraft:stick\",count:1},item_display:\"thirdperson_lefthand\",UUID:[I;0,0,2,29]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_display 2 -60 0 {item:{id:\"minecraft:stick\",count:1},item_display:\"thirdperson_righthand\",UUID:[I;0,0,2,30]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_display 3 -60 0 {item:{id:\"minecraft:stick\",count:1},item_display:\"firstperson_lefthand\",UUID:[I;0,0,2,31]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_display 4 -60 0 {item:{id:\"minecraft:stick\",count:1},item_display:\"firstperson_righthand\",UUID:[I;0,0,2,32]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_display 5 -60 0 {item:{id:\"minecraft:stick\",count:1},item_display:\"head\",UUID:[I;0,0,2,33]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_display 6 -60 0 {item:{id:\"minecraft:stick\",count:1},item_display:\"gui\",UUID:[I;0,0,2,34]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_display 7 -60 0 {item:{id:\"minecraft:stick\",count:1},item_display:\"ground\",UUID:[I;0,0,2,35]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_display 8 -60 0 {item:{id:\"minecraft:stick\",count:1},item_display:\"fixed\",UUID:[I;0,0,2,36]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:item_display 9 -60 0 {item:{id:\"minecraft:stick\",count:1},item_display:\"on_shelf\",UUID:[I;0,0,2,37]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:text_display 10 -60 0 {text:\"b\",billboard:\"fixed\",UUID:[I;0,0,2,38]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:text_display 11 -60 0 {text:\"b\",billboard:\"vertical\",UUID:[I;0,0,2,39]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:text_display 12 -60 0 {text:\"b\",billboard:\"horizontal\",UUID:[I;0,0,2,40]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "command": "summon minecraft:text_display 13 -60 0 {text:\"b\",billboard:\"center\",UUID:[I;0,0,2,41]}"
+  },
+  {
+   "wait": 2
+  },
+  {
+   "wait": 10
+  },
+  {
+   "entity_types": "spawned"
+  },
+  {
+   "observe": "spawned"
+  },
+  {
+   "command": "tick query"
+  },
+  {
+   "wait": 1
+  },
+  {
+   "command": "data merge entity 00000000-0000-0000-0000-000200000009 {view_range:3f}"
+  },
+  {
+   "wait": 4
+  },
+  {
+   "command": "data merge entity 00000000-0000-0000-0000-000200000009 {view_range:3f}"
+  },
+  {
+   "wait": 4
+  },
+  {
+   "command": "data merge entity 00000000-0000-0000-0000-00020000000a {billboard:\"center\"}"
+  },
+  {
+   "wait": 4
+  },
+  {
+   "command": "data merge entity 00000000-0000-0000-0000-00020000000b {text:\"bye\"}"
+  },
+  {
+   "wait": 4
+  },
+  {
+   "command": "data merge entity 00000000-0000-0000-0000-000200000010 {width:1f}"
+  },
+  {
+   "wait": 4
+  },
+  {
+   "command": "data merge entity 00000000-0000-0000-0000-000200000011 {Small:1b}"
+  },
+  {
+   "wait": 4
+  },
+  {
+   "command": "data merge entity 00000000-0000-0000-0000-000200000016 {ItemRotation:7b}"
+  },
+  {
+   "wait": 4
+  },
+  {
+   "command": "data merge entity 00000000-0000-0000-0000-000200000016 {Item:{id:\"minecraft:diamond\",count:1}}"
+  },
+  {
+   "wait": 4
+  },
+  {
+   "command": "data merge entity 00000000-0000-0000-0000-000200000012 {CustomName:\"Bob\"}"
+  },
+  {
+   "wait": 4
+  },
+  {
+   "command": "data merge entity 00000000-0000-0000-0000-000200000001 {Motion:[0.0d,0.0d,0.05d]}"
+  },
+  {
+   "wait": 6
+  },
+  {
+   "command": "data merge entity 00000000-0000-0000-0000-000200000004 {Motion:[0.0d,0.0d,0.05d]}"
+  },
+  {
+   "wait": 6
+  },
+  {
+   "command": "data merge entity 00000000-0000-0000-0000-000200000019 {Motion:[0.0d,0.0d,0.05d]}"
+  },
+  {
+   "wait": 6
+  },
+  {
+   "command": "data merge entity 00000000-0000-0000-0000-000200000007 {Motion:[0.0d,0.0d,0.05d]}"
+  },
+  {
+   "wait": 6
+  },
+  {
+   "command": "data merge entity 00000000-0000-0000-0000-000200000008 {Motion:[0.0d,0.0d,0.05d]}"
+  },
+  {
+   "wait": 6
+  },
+  {
+   "command": "tp 00000000-0000-0000-0000-000200000009 0.5 -56 4.5 180 0"
+  },
+  {
+   "wait": 16
+  },
+  {
+   "command": "tp 00000000-0000-0000-0000-000200000001 0.5 -58 8.5 90 0"
+  },
+  {
+   "wait": 6
+  },
+  {
+   "command": "tp 00000000-0000-0000-0000-000200000004 6.5 -58 8.5 90 0"
+  },
+  {
+   "wait": 6
+  },
+  {
+   "command": "tp 00000000-0000-0000-0000-000200000007 12.5 -58 8.5 90 0"
+  },
+  {
+   "wait": 10
+  },
+  {
+   "command": "tp 00000000-0000-0000-0000-00020000001a 10.7 -55.2 0.3"
+  },
+  {
+   "wait": 6
+  },
+  {
+   "command": "data merge entity 00000000-0000-0000-0000-000200000019 {Facing:5b}"
+  },
+  {
+   "wait": 6
+  },
+  {
+   "command": "tp 00000000-0000-0000-0000-000200000009 0.5 -60 4.5 180 0"
+  },
+  {
+   "wait": 5
+  },
+  {
+   "command": "tp 00000000-0000-0000-0000-000200000009 0.5 -58 4.5 180 0"
+  },
+  {
+   "wait": 16
+  },
+  {
+   "command": "rotate 00000000-0000-0000-0000-000200000007 180 0"
+  },
+  {
+   "wait": 10
+  },
+  {
+   "command": "rotate 00000000-0000-0000-0000-000200000001 180 45"
+  },
+  {
+   "wait": 6
+  },
+  {
+   "observe": "moved"
+  },
+  {
+   "capture": "server",
+   "at": {
+    "position": [
+     9.0,
+     -55.0,
+     14.0
+    ],
+    "yaw": 180,
+    "pitch": 25
+   }
+  }
+ ]
+}

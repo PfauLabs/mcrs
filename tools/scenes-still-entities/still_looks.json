@@ -1,0 +1,788 @@
+{
+ "name": "still_looks",
+ "description": "The looks that one entry gives: text flags, line width, background, opacity, brightness, view range, shadow, culling box and billboard.",
+ "resolution": [
+  854,
+  480
+ ],
+ "world": {
+  "type": "flat_default",
+  "seed": "1",
+  "generate_structures": false,
+  "game_rules": {
+   "advance_time": false,
+   "advance_weather": false,
+   "spawn_mobs": false,
+   "mob_drops": false
+  }
+ },
+ "options": {
+  "renderDistance": "5",
+  "renderClouds": "\"false\""
+ },
+ "script": [
+  {
+   "commands": [
+    "gamerule minecraft:advance_time false",
+    "gamerule minecraft:spawn_mobs false",
+    "time set 6000",
+    "weather clear"
+   ]
+  },
+  {
+   "wait": 10
+  },
+  {
+   "add_entity": {
+    "entity": 900000,
+    "type": "minecraft:text_display",
+    "position": [
+     1.0,
+     -57.0,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900000,
+    "values": [
+     [
+      23,
+      "A long line\nb"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900001,
+    "type": "minecraft:text_display",
+    "position": [
+     3.0,
+     -57.0,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900001,
+    "values": [
+     [
+      23,
+      "A long line\nb"
+     ],
+     [
+      27,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900002,
+    "type": "minecraft:text_display",
+    "position": [
+     5.0,
+     -57.0,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900002,
+    "values": [
+     [
+      23,
+      "A long line\nb"
+     ],
+     [
+      27,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900003,
+    "type": "minecraft:text_display",
+    "position": [
+     7.0,
+     -57.0,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900003,
+    "values": [
+     [
+      23,
+      "A long line\nb"
+     ],
+     [
+      27,
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900004,
+    "type": "minecraft:text_display",
+    "position": [
+     1.0,
+     -57.8,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900004,
+    "values": [
+     [
+      23,
+      "A long line\nb"
+     ],
+     [
+      27,
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900005,
+    "type": "minecraft:text_display",
+    "position": [
+     3.0,
+     -57.8,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900005,
+    "values": [
+     [
+      23,
+      "A long line\nb"
+     ],
+     [
+      27,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900006,
+    "type": "minecraft:text_display",
+    "position": [
+     5.0,
+     -57.8,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900006,
+    "values": [
+     [
+      23,
+      "A long line\nb"
+     ],
+     [
+      27,
+      24
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900007,
+    "type": "minecraft:text_display",
+    "position": [
+     7.0,
+     -57.8,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900007,
+    "values": [
+     [
+      23,
+      "A long line\nb"
+     ],
+     [
+      24,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900008,
+    "type": "minecraft:text_display",
+    "position": [
+     1.0,
+     -58.6,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900008,
+    "values": [
+     [
+      23,
+      "A long line\nb"
+     ],
+     [
+      25,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900009,
+    "type": "minecraft:text_display",
+    "position": [
+     3.0,
+     -58.6,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900009,
+    "values": [
+     [
+      23,
+      "A long line\nb"
+     ],
+     [
+      26,
+      100
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900010,
+    "type": "minecraft:text_display",
+    "position": [
+     5.0,
+     -58.6,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900010,
+    "values": [
+     [
+      23,
+      "A long line\nb"
+     ],
+     [
+      26,
+      30
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900011,
+    "type": "minecraft:text_display",
+    "position": [
+     7.0,
+     -58.6,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900011,
+    "values": [
+     [
+      23,
+      "A long line\nb"
+     ],
+     [
+      26,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "wait": 5
+  },
+  {
+   "capture": "text",
+   "at": {
+    "position": [
+     4.0,
+     -57.4,
+     4.5
+    ],
+    "yaw": 180,
+    "pitch": 0
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900020,
+    "type": "minecraft:block_display",
+    "position": [
+     20.0,
+     -59.99,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900020,
+    "values": [
+     [
+      23,
+      "minecraft:stone"
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900021,
+    "type": "minecraft:block_display",
+    "position": [
+     22.0,
+     -59.99,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900021,
+    "values": [
+     [
+      23,
+      "minecraft:stone"
+     ],
+     [
+      16,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900022,
+    "type": "minecraft:block_display",
+    "position": [
+     24.0,
+     -59.99,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900022,
+    "values": [
+     [
+      23,
+      "minecraft:stone"
+     ],
+     [
+      16,
+      15728880
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900023,
+    "type": "minecraft:block_display",
+    "position": [
+     26.0,
+     -59.99,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900023,
+    "values": [
+     [
+      23,
+      "minecraft:stone"
+     ],
+     [
+      17,
+      0.1
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900024,
+    "type": "minecraft:block_display",
+    "position": [
+     28.0,
+     -59.99,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900024,
+    "values": [
+     [
+      23,
+      "minecraft:stone"
+     ],
+     [
+      18,
+      1.0
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900025,
+    "type": "minecraft:block_display",
+    "position": [
+     30.0,
+     -59.99,
+     0.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900025,
+    "values": [
+     [
+      23,
+      "minecraft:stone"
+     ],
+     [
+      18,
+      1.0
+     ],
+     [
+      19,
+      0.3
+     ]
+    ]
+   }
+  },
+  {
+   "wait": 5
+  },
+  {
+   "capture": "block_near",
+   "at": {
+    "position": [
+     30.5,
+     -58.0,
+     5.0
+    ],
+    "yaw": 150,
+    "pitch": 25
+   }
+  },
+  {
+   "capture": "block_far",
+   "at": {
+    "position": [
+     25.5,
+     -57.0,
+     9.0
+    ],
+    "yaw": 180,
+    "pitch": 20
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900030,
+    "type": "minecraft:block_display",
+    "position": [
+     40.0,
+     -60.0,
+     20.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900030,
+    "values": [
+     [
+      23,
+      "minecraft:stone"
+     ],
+     [
+      11,
+      [
+       0,
+       0,
+       -14
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900031,
+    "type": "minecraft:block_display",
+    "position": [
+     42.0,
+     -60.0,
+     20.0
+    ]
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900031,
+    "values": [
+     [
+      23,
+      "minecraft:stone"
+     ],
+     [
+      11,
+      [
+       0,
+       0,
+       -14
+      ]
+     ],
+     [
+      20,
+      1.0
+     ],
+     [
+      21,
+      1.0
+     ]
+    ]
+   }
+  },
+  {
+   "wait": 5
+  },
+  {
+   "capture": "culling_behind",
+   "at": {
+    "position": [
+     41.5,
+     -58.5,
+     14.0
+    ],
+    "yaw": 180,
+    "pitch": 15
+   }
+  },
+  {
+   "capture": "culling_in_view",
+   "at": {
+    "position": [
+     41.5,
+     -58.5,
+     26.0
+    ],
+    "yaw": 180,
+    "pitch": 10
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900040,
+    "type": "minecraft:item_display",
+    "position": [
+     60.0,
+     -58.5,
+     0.0
+    ],
+    "yaw": 60.0
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900040,
+    "values": [
+     [
+      23,
+      "minecraft:diamond_sword"
+     ],
+     [
+      15,
+      0
+     ],
+     [
+      24,
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900041,
+    "type": "minecraft:item_display",
+    "position": [
+     62.0,
+     -58.5,
+     0.0
+    ],
+    "yaw": 60.0
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900041,
+    "values": [
+     [
+      23,
+      "minecraft:diamond_sword"
+     ],
+     [
+      15,
+      1
+     ],
+     [
+      24,
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900042,
+    "type": "minecraft:item_display",
+    "position": [
+     64.0,
+     -58.5,
+     0.0
+    ],
+    "yaw": 60.0
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900042,
+    "values": [
+     [
+      23,
+      "minecraft:diamond_sword"
+     ],
+     [
+      15,
+      2
+     ],
+     [
+      24,
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "add_entity": {
+    "entity": 900043,
+    "type": "minecraft:item_display",
+    "position": [
+     66.0,
+     -58.5,
+     0.0
+    ],
+    "yaw": 60.0
+   }
+  },
+  {
+   "set_entity_data": {
+    "entity": 900043,
+    "values": [
+     [
+      23,
+      "minecraft:diamond_sword"
+     ],
+     [
+      15,
+      3
+     ],
+     [
+      24,
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "wait": 5
+  },
+  {
+   "capture": "billboard",
+   "at": {
+    "position": [
+     63.0,
+     -56.0,
+     5.0
+    ],
+    "yaw": 180,
+    "pitch": 25
+   }
+  },
+  {
+   "capture": "billboard_side",
+   "at": {
+    "position": [
+     69.0,
+     -56.0,
+     5.0
+    ],
+    "yaw": 135,
+    "pitch": 25
+   }
+  }
+ ]
+}
