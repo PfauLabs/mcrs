@@ -10,11 +10,11 @@ use crate::chat_suggestions;
 use crate::chat_view::{
     BOTTOM, CHAT_WIDTH, ChatFocus, GRAY, LINE, RED, input_bounds, per_page, text_origin, text_under,
 };
-use crate::hud_visibility::{HudVisibility, hud_hidden};
 use mcrs_minecraft_client_chat::Chat;
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_font::{ClientLanguage, Font, Hover, Span, SpanEvents, Wrap, text_spans, wrap};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
+use mcrs_minecraft_gui_hud::{HudVisibility, hud_hidden};
 use mcrs_minecraft_gui_menu_draw::{EditBoxRun, draw_edit_box_part};
 use mcrs_minecraft_gui_primitives::Tooltip;
 use mcrs_minecraft_gui_primitives::{draw_centered_text, draw_tinted_text};
@@ -576,7 +576,7 @@ mod tests {
 
         #[test]
         fn chat_log_003_and_chat_recv_005_the_hidden_hud_hides_the_closed_chat_and_the_overlay() {
-            use crate::hud_visibility::HudVisibilityPlugin;
+            use mcrs_minecraft_gui_hud::HudVisibilityPlugin;
             use mcrs_minecraft_gui_primitives::gui_test_assets::ATLAS;
 
             let mut chat = Chat::default();

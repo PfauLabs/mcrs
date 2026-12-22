@@ -32,7 +32,8 @@ impl Plugin for HudVisibilityPlugin {
     }
 }
 
-pub(crate) fn hud_hidden(hud: Option<&HudVisibility>) -> bool {
+#[must_use]
+pub fn hud_hidden(hud: Option<&HudVisibility>) -> bool {
     hud == Some(&HudVisibility::Hidden)
 }
 

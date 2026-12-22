@@ -4833,6 +4833,7 @@ dependencies = [
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_gui_atlas",
+ "mcrs_minecraft_gui_chat",
  "mcrs_minecraft_gui_container",
  "mcrs_minecraft_gui_creative",
  "mcrs_minecraft_gui_debug",
@@ -8148,6 +8149,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_gui_chat"
+version = "0.5.8"
+dependencies = [
+ "bevy",
+ "mcrs_minecraft_chat_client",
+ "mcrs_minecraft_chat_message",
+ "mcrs_minecraft_client_chat",
+ "mcrs_minecraft_client_session",
+ "mcrs_minecraft_client_widget",
+ "mcrs_minecraft_client_world",
+ "mcrs_minecraft_command",
+ "mcrs_minecraft_edit_box",
+ "mcrs_minecraft_font",
+ "mcrs_minecraft_gui_atlas",
+ "mcrs_minecraft_gui_fixtures",
+ "mcrs_minecraft_gui_geometry",
+ "mcrs_minecraft_gui_hud",
+ "mcrs_minecraft_gui_menu",
+ "mcrs_minecraft_gui_menu_draw",
+ "mcrs_minecraft_gui_primitives",
+ "mcrs_minecraft_gui_scene",
+ "mcrs_minecraft_gui_screen",
+ "mcrs_minecraft_gui_slots",
+ "mcrs_minecraft_item",
+ "mcrs_minecraft_registries",
+ "mcrs_minecraft_text",
+ "mcrs_minecraft_widget_kernel",
+ "serde_json",
+]
+
+[[package]]
 name = "mcrs_minecraft_gui_container"
 version = "0.5.8"
 dependencies = [
@@ -8340,19 +8372,14 @@ dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
- "mcrs_minecraft_chat_client",
- "mcrs_minecraft_chat_message",
  "mcrs_minecraft_client_chat",
  "mcrs_minecraft_client_column_cache",
  "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_player",
  "mcrs_minecraft_client_session",
- "mcrs_minecraft_client_widget",
  "mcrs_minecraft_client_world",
  "mcrs_minecraft_collision_shape",
- "mcrs_minecraft_command",
  "mcrs_minecraft_core",
- "mcrs_minecraft_edit_box",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_visual",
@@ -8370,10 +8397,8 @@ dependencies = [
  "mcrs_minecraft_gui_atlas",
  "mcrs_minecraft_gui_debug",
  "mcrs_minecraft_gui_fixtures",
- "mcrs_minecraft_gui_geometry",
  "mcrs_minecraft_gui_item_icon",
  "mcrs_minecraft_gui_menu",
- "mcrs_minecraft_gui_menu_draw",
  "mcrs_minecraft_gui_primitives",
  "mcrs_minecraft_gui_scene",
  "mcrs_minecraft_gui_screen",
@@ -8391,14 +8416,10 @@ dependencies = [
  "mcrs_minecraft_player_holders",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_serverbound",
- "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_resource",
- "mcrs_minecraft_text",
- "mcrs_minecraft_widget_kernel",
  "mcrs_test_alloc",
  "mcrs_voxel",
- "serde_json",
 ]
 
 [[package]]

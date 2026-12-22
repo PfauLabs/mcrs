@@ -341,8 +341,8 @@ pub fn run() -> AppExit {
         mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin,
         mcrs_minecraft_gui_figure::InventoryFigurePlugin,
     ));
-    app.add_plugins(mcrs_minecraft_gui_hud::ChatScreenPlugin);
-    app.add_plugins(mcrs_minecraft_gui_hud::ChatDrawPlugin);
+    app.add_plugins(mcrs_minecraft_gui_chat::ChatScreenPlugin);
+    app.add_plugins(mcrs_minecraft_gui_chat::ChatDrawPlugin);
     let preselected = world
         .as_deref()
         .filter(|_| local_world)
