@@ -707,6 +707,9 @@ Confidence: medium.
 - **Behavior:** each slot display, each recipe display and each recipe has the same form in both
   versions. Its item ids map by a join by key, and a source-only item maps by TR770-SUB-002. The
   patch of an `item_stack` display maps by section 8.
+- **Order of the fields:** the stack of an `item_stack` display and the stack of an advancement icon
+  have the network form of an item stack. The count is before the item id, and the patch is after
+  the item id. 772, 773 and 774 have the same order. 775 has the item id before the count.
 - **Kept recipes:** a recipe of a new item stays in the recipe book, with its substitute. The ids
   of the recipes stay.
 - **Packets:** the rule applies to `recipe_book_add`, `update_recipes`, `place_ghost_recipe` and
@@ -715,6 +718,10 @@ Confidence: medium.
   keeps it one time.
 - **Experiment, server capture:** one decoder reads `recipe_book_add` of both versions to its last
   byte. 770 has 1360 recipes, and 771 has 1394.
+- **Experiment, order of the fields:** servers of 1.21.6, 1.21.8, 1.21.10 and 1.21.11 send
+  `update_recipes` with the recipe of `minecraft:andesite_slab`. The bytes of its stack are the count
+  2, the id of the slab and an empty patch. The 124 icons of 1.21.6 also have this order. A client of
+  1.21.5 closes the session when the two fields are in the other order.
 
 Provenance: `black_box_confirmed` (server capture) for the form, `design` for the map. Kind: wire.
 Confidence: high.
@@ -781,6 +788,8 @@ Reason: the client ignores the bytes, so they only cost space. Kind: wire. Confi
   - a compound `components` of an item stack, by TR770-ITEM-006;
   - a text, by TR770-TXT-001 and TR770-TXT-002. Examples are the lines of a sign and a custom
     name.
+- **Experiment, line of a sign:** the 1.21.6 server sends a sign with the click event `custom` in
+  one line. When the click event stays, the 1.21.5 client discards the four lines of that side.
 - **Dried ghast:** the block has no block entity, and its substitute has none.
 
 Provenance: `black_box_confirmed` (packet sweeps, `registries.json` of both folders) for the form,
@@ -916,8 +925,13 @@ high.
   except the happy ghast (TR770-ENT-003).
 - **Values:** each item stack, block state, particle and text of the entity data maps by its rule,
   for each entity type.
+- **Variant of a painting:** the value is a VarInt, which is the id of the variant plus 1. After the
+  VarInt 0, the variant follows in its direct form, and its title and its author map by section 7.
+  770, 771 and 772 have the same form.
 - **Experiment, summon sweep:** the entity data of each entity type of both versions is equal, index
   by index, except for the three types of the table.
+- **Experiment, painting:** the variant in the entity data of a summoned painting is the VarInt 24
+  at index 9 of 771. The client of 1.21.5 shows no error when it gets the same VarInt at index 8.
 
 Provenance: `black_box_confirmed` (summon sweep) for the layouts, `design` for the removal. Kind:
 wire. Confidence: high.
@@ -1016,6 +1030,12 @@ Confidence: medium.
   - the texts in a component of an item stack and in the entity data;
   - the texts in a body and in the NBT of a block entity;
   - the texts of a compound `components` in NBT.
+- **Page of a book in NBT:** an entry of `pages` of `minecraft:written_book_content` is a text, or a
+  compound with the text `raw` and the optional text `filtered`. The rule applies to each of these
+  texts.
+- **Experiment, page of a book:** the 1.21.6 server sends the hover of a written book in
+  `system_chat`. The page is a compound with the key `raw`. The 1.21.5 client closes the session when
+  the click event `show_dialog` stays in `raw`.
 - **Result for a player:** the text shows, and a click on it does nothing.
 - **Experiment, new features:** the 1.21.6 server sends both actions in `system_chat`, in these
   forms.
@@ -1175,6 +1195,12 @@ wire. Confidence: high.
 - **Block predicates:** the form is that of TR772-ITEM-004 in both versions.
 - **Experiment, component sweep:** the stacks with these components have the same bytes in both
   versions, except the registry ids.
+- **A tag and a variant:** the value of `minecraft:provides_banner_patterns` is the String key of a
+  tag. The value of `minecraft:chicken/variant` is a Boolean `h`. A VarInt id follows when `h` is
+  true, and a String key follows when `h` is false. 772, 773 and 774 have the same two forms.
+- **Experiment, tag and variant:** servers of 1.21.6, 1.21.8, 1.21.10 and 1.21.11 give one stone with
+  each of the two components. The patch of the first stone ends with the String
+  `minecraft:pattern_item/flower`. The patch of the second stone ends with a Boolean and a VarInt.
 
 Provenance: `black_box_confirmed` (component sweep), `design` for the map. Kind: wire. Confidence:
 high.
