@@ -1411,6 +1411,7 @@ mod tests {
             } else {
                 BTreeMap::new()
             },
+            renamed: BTreeMap::new(),
         };
         let west_true = 4;
         let cases = [
