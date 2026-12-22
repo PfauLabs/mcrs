@@ -11,7 +11,7 @@ entry_value!(Front(Direction) = Direction::South => MetaDataValue::Direction);
 pub struct ItemRotation(u8);
 
 impl ItemRotation {
-    pub const STEPS: u8 = 8;
+    pub(crate) const STEPS: u8 = 8;
 
     #[must_use]
     pub const fn new(steps: u8) -> Option<Self> {

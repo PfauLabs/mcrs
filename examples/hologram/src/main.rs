@@ -33,6 +33,8 @@ fn main() -> AppExit {
     server.network.login.online_mode = false;
     "flat".clone_into(&mut server.worlds.preset);
     server.worlds.spawn = Some(SPAWN.to_array());
+    // A local demo: the reader of the README runs `/kill`.
+    server.worlds.default_op_level = 4;
 
     let mut app = App::new();
     app.add_plugins((

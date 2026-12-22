@@ -89,7 +89,16 @@ pub(crate) fn apply_body_requests(
                 BodyWrite::Teleport(teleport) => {
                     let body = body.step();
                     let velocity = body.velocity;
-                    let rotation = teleported(body, &teleport);
+                    let from = turned
+                        .as_ref()
+                        .map_or(teleport.rotation, |orientation| *orientation.state());
+                    let rotation = teleported(
+                        body,
+                        &BodyTeleport {
+                            rotation: from,
+                            ..teleport
+                        },
+                    );
                     if still {
                         body.velocity = velocity;
                     }

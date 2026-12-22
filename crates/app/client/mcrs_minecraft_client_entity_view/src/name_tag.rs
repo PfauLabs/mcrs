@@ -267,7 +267,12 @@ fn sync_name_tags(
             .as_deref()
             .filter(|_| player)
             .and_then(|skins| skins.name(entity.uuid.as_u128()));
-        let text = name_text(host, data.custom_name.as_ref(), profile);
+        let frame = matches!(
+            entity.kind,
+            EntityType::ItemFrame | EntityType::GlowItemFrame
+        );
+        let custom_name = data.custom_name.as_ref().filter(|_| !frame);
+        let text = name_text(host, custom_name, profile);
         let position = motion.frame_position(run.partial_tick(partial_tick));
         let inputs = TagInputs {
             distance_squared: eye.distance_squared(position),

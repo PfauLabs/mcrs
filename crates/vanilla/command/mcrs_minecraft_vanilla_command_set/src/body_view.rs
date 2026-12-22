@@ -27,7 +27,7 @@ pub struct BodyView<'a> {
     pub dying: bool,
     pub entity_type: EntityType,
     pub size: EntitySize,
-    pub living_kind: bool,
+    pub still: bool,
     pub custom_name: Option<&'a CustomName>,
     pub mob: Option<&'a Mob>,
 }

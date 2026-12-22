@@ -18,13 +18,13 @@ use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, HasWeather};
 use mcrs_minecraft_engine_entity_data::CustomName;
-use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
+use mcrs_minecraft_engine_entity_motion::{Body, Orientation, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::{Mob, MobIndex};
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_entity_key::{EntityUuid, TileKey};
-use mcrs_minecraft_entity_kind::{EntitySize, LivingKind};
+use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_loot_table::BakedLoot;
@@ -97,7 +97,7 @@ type BodyItem = (
     Option<&'static Health>,
     Has<Dying>,
     (Option<&'static CustomName>, Option<&'static Mob>),
-    (&'static EntityType, &'static EntitySize, Has<LivingKind>),
+    (&'static EntityType, &'static EntitySize, Has<Still>),
 );
 
 fn body_view<'a>(
@@ -108,7 +108,7 @@ fn body_view<'a>(
         health,
         dying,
         (custom_name, mob),
-        (&entity_type, &size, living_kind),
+        (&entity_type, &size, still),
     ): (
         Entity,
         &MotionId,
@@ -129,7 +129,7 @@ fn body_view<'a>(
         dying,
         entity_type,
         size,
-        living_kind,
+        still,
         custom_name,
         mob,
     }

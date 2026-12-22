@@ -3,6 +3,9 @@
 A server with one plugin that owns entities which do not think or move. It runs in offline
 mode on a flat world, so a vanilla client of the same version can join.
 
+Every player is an operator, so that you can run commands such as `/kill`. Do not let this
+example face the internet.
+
 ```sh
 cargo run -p mcrs_minecraft_hologram -- 25565
 ```

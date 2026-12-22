@@ -41,7 +41,7 @@ pub(crate) struct AttributeCommand {
 struct Holder<'a> {
     entity: Entity,
     bases: AttributeBases,
-    set: &'a AttributeSet,
+    stored: Option<&'a AttributeSet>,
 }
 
 pub(crate) fn build(
@@ -120,19 +120,21 @@ pub(crate) fn run(
             .first()
             .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))?;
         let name = view.display_name();
-        let Some(holder) = holder(view, &attributes) else {
-            return Err(CommandFailure::translate(
+        let not_a_holder = || {
+            CommandFailure::translate(
                 "commands.attribute.failed.entity",
-                vec![TranslateArg::Text(name)],
-            ));
+                vec![TranslateArg::Text(name.clone())],
+            )
         };
+        let holder = holder(view, &attributes).ok_or_else(not_a_holder)?;
+        let set = holder.stored.unwrap_or(&NO_INSTANCES);
         let attribute_name = Text::translate(
             format!("attribute.name.{}", attribute.location().path()),
             vec![],
         );
         let (Some(base), Some(value), Some(type_base)) = (
-            holder.set.base(holder.bases, attribute),
-            holder.set.value(holder.bases, attribute),
+            set.base(holder.bases, attribute),
+            set.value(holder.bases, attribute),
             holder.bases.base(attribute),
         ) else {
             return Err(CommandFailure::translate(
@@ -152,12 +154,14 @@ pub(crate) fn run(
                 ("commands.attribute.base_value.get.success", base, result)
             }
             Branch::BaseSet => {
+                holder.stored.ok_or_else(not_a_holder)?;
                 let new_base = context.arg(&call.invocation, command.value)?;
                 let edit = edit(holder.entity, attribute, new_base);
                 output.effect(&mut edits, edit);
                 ("commands.attribute.base_value.set.success", new_base, 1)
             }
             Branch::BaseReset => {
+                holder.stored.ok_or_else(not_a_holder)?;
                 let edit = edit(holder.entity, attribute, type_base);
                 output.effect(&mut edits, edit);
                 ("commands.attribute.base_value.reset.success", type_base, 1)
@@ -187,15 +191,16 @@ fn holder<'a>(view: EntityView<'_>, attributes: &'a Query<&Attributes>) -> Optio
             Some(Holder {
                 entity,
                 bases: instances.bases(),
-                set: instances.set(),
+                stored: Some(instances.set()),
             })
         }
         EntityView::Body { view, .. } => Some(Holder {
             entity: view.entity,
             bases: mcrs_minecraft_entity::attribute_bases(view.entity_type)?,
-            set: attributes
+            stored: attributes
                 .get(view.entity)
-                .map_or(&NO_INSTANCES, |attributes| attributes.instances().set()),
+                .ok()
+                .map(|attributes| attributes.instances().set()),
         }),
     }
 }
