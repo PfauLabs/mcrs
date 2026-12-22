@@ -1,15 +1,22 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
+use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
+use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_mob::MobSpawned;
+use mcrs_minecraft_engine_mob::MobSwing;
 use mcrs_minecraft_engine_mob::MobSwung;
+use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::TileKey;
+use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_replication::MobSignal;
+use mcrs_minecraft_swing::SwingModifiers;
 
 use crate::subject::Subject;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
@@ -52,6 +59,16 @@ pub(crate) fn take_mob_news(
     mut swung: MessageReader<MobSwung>,
     mut damaged: MessageReader<Damaged>,
     targets: Query<(&MotionId, &Body)>,
+    mut swingers: Query<
+        (
+            &MotionId,
+            &mut MobSwing,
+            Option<&ActiveEffects>,
+            Option<&Dying>,
+        ),
+        With<Body>,
+    >,
+    clock: Res<BirthClock>,
     mut news: ResMut<MobNews>,
 ) {
     let news = &mut *news;
@@ -91,9 +108,19 @@ pub(crate) fn take_mob_news(
     news.strikes
         .sort_unstable_by_key(|strike| (strike.subject, strike.order));
     for swung in swung.read() {
-        let Ok((id, _)) = targets.get(swung.entity) else {
+        let Ok((id, mut swing, effects, dying)) = swingers.get_mut(swung.entity) else {
             continue;
         };
+        if dying.is_some_and(|dying| dying.state().corpse_removed()) {
+            continue;
+        }
+        let duration = swung.duration.max(0);
+        let modifiers = effects
+            .map(|effects| SwingModifiers::from_effects(effects.amplifiers()))
+            .unwrap_or_default();
+        if swing.0.try_start(clock.0, duration, modifiers).is_none() {
+            continue;
+        }
         news.swings.push(Swing {
             subject: Subject {
                 id: id.0,
@@ -102,7 +129,7 @@ pub(crate) fn take_mob_news(
             signal: MobSignal::Swing {
                 hand: swung.hand,
                 animation: swung.animation,
-                duration: swung.duration,
+                duration,
             },
         });
     }

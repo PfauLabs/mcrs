@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_mob_effect::{ActiveEffects, EffectDuration};
+use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_replication::SwingRecipients;
@@ -145,18 +145,6 @@ fn player_can_swing(
     }
 }
 
-fn swing_modifiers_for_player(effects: Option<&ActiveEffects>) -> SwingModifiers {
-    let Some(effects) = effects else {
-        return SwingModifiers::default();
-    };
-    SwingModifiers::from_effects(
-        effects
-            .iter()
-            .filter(|effect| effect.level.duration != EffectDuration::Ticks(0))
-            .map(|effect| (effect.kind, effect.level.amplifier)),
-    )
-}
-
 fn apply_player_swings(
     mut requests: MessageReader<SwingPlayer>,
     clock: Option<Res<BirthClock>>,
@@ -179,7 +167,9 @@ fn apply_player_swings(
         if !swing.0.can_start(now) {
             continue;
         }
-        let modifiers = swing_modifiers_for_player(effects);
+        let modifiers = effects
+            .map(|effects| SwingModifiers::from_effects(effects.amplifiers()))
+            .unwrap_or_default();
         let base_duration = request.duration.max(0);
         if swing.0.try_start(now, base_duration, modifiers).is_none() {
             continue;

@@ -366,6 +366,8 @@ fn an_accepted_mob_swing_publishes_one_swing_signal_and_no_move() {
         [],
         "a stationary mob swing is cleared after publishing and does not repeat"
     );
+    swing(&mut scene, pig, Hand::Main, SwingAnimationKind::Whack);
+    assert_eq!(tick(&mut scene), [], "the cooldown refuses the next swing");
 }
 
 fn summon_pig(scene: &mut TestScene) -> Entity {

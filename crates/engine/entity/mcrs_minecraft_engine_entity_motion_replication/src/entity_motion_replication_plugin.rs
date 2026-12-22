@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_mob::MobSwung;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, AttributeEdits};
 use mcrs_minecraft_engine_player_state::OwnAttributesSet;
 use mcrs_minecraft_engine_shared::TileEvents;
-use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 
 use crate::assign_ids::Assigned;
 use crate::assign_ids::assign_ids;
@@ -41,6 +41,7 @@ pub struct MotionPublish;
 impl Plugin for EntityMotionReplicationPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Assigned>();
+        app.init_resource::<BirthClock>();
         app.init_resource::<Departures>();
         app.init_resource::<MobNews>();
         app.init_resource::<NetworkIds>();

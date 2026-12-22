@@ -1,3 +1,4 @@
+use crate::effect_duration::EffectDuration;
 use alloc::vec::Vec;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_numeric::{Inserted, OnEqual, SortKey, SortValue, SortedVec};
@@ -42,6 +43,13 @@ impl ActiveEffects {
 
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &Effect> {
         self.effects.iter()
+    }
+
+    pub fn amplifiers(&self) -> impl Iterator<Item = (MobEffect, u8)> {
+        self.effects
+            .iter()
+            .filter(|effect| effect.level.duration != EffectDuration::Ticks(0))
+            .map(|effect| (effect.kind, effect.level.amplifier))
     }
 
     #[must_use]

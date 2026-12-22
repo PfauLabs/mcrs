@@ -10,9 +10,10 @@ Behaviour comes from `docs/spec/arm-swing.md` (SWG), `docs/spec/block-placing.md
 |-------|------|-------|
 | `PlayerSwing(SwingTracker)` on a player | authoritative truth (`started_at`, `scaled_duration`) | `apply_player_swings` in `mcrs_minecraft_engine`; preserved across dimension changes |
 | `UnloadedClient(u8)` on a player | authoritative truth (transient `SparseSet` component removed once loaded) | `on_player_loaded` and `tick_loaded_clients` in `mcrs_minecraft_engine`; reset on dimension change |
-| `MobSwing(SwingTracker)` on a `Mob` entity | authoritative truth (`started_at`, `scaled_duration`) | required on `Mob`; a gameplay plugin starts it and writes `MobSwung` |
+| `MobSwing(SwingTracker)` on a `Mob` entity | authoritative truth (`started_at`, `scaled_duration`) | `take_mob_news` in `mcrs_minecraft_engine_entity_motion_replication`; required on `Mob` |
 | `SwingPlayer` message | temporal fact (request to start a player swing, with `SwingRecipients` and `SwingEligibility`) | emitted by gameplay plugins (`vanilla_swing`, `vanilla_block_place`, `vanilla_inventory`), `player_order::swing`, or user plugins; consumed by `apply_player_swings` |
-| `PendingPlayerSwings` / `MobSwung` | per-tick replication outbox | drained into `TileEvents` once per tick (`publish_player_swings` / `take_mob_news` + `publish_motion`); `EntityCodec` and `MobTrackers` encode one `ClientboundSwingAnimation` `Bytes` buffer and share it across recipients |
+| `MobSwung` message | temporal fact (request to start a mob swing) | written by a gameplay plugin; `take_mob_news` applies the cooldown and drops a refused swing |
+| `PendingPlayerSwings` / `MobNews` | per-tick replication outbox | drained into `TileEvents` once per tick (`publish_player_swings` / `take_mob_news` + `publish_motion`); `EntityCodec` and `MobTrackers` encode one `ClientboundSwingAnimation` `Bytes` buffer and share it across recipients |
 
 ## 2. Crate map
 
@@ -41,5 +42,5 @@ arithmetic and effect scaling without taking Bevy, tokio, item codecs, or engine
 
 1. `TickSet::ClientInput`: `place_blocks` reads `InteractAnimation` before consuming the held item and writes `SwingPlayer`.
 2. `TickSet::Simulate`: `tick_loaded_clients` (`LoadedClientTickSet`) advances unloaded players toward the 60-tick fallback; `SwingSimulateSet` (`process_swing_inputs`) handles `ServerboundPunch` and `PlayerAction::Stab`; `swing_on_hand_drop` runs after `SwingSimulateSet`.
-3. `TickSet::Project`: `apply_player_swings` (gated on `on_message::<SwingPlayer>`) checks `SwingEligibility`, `BirthClock` cooldown (`SWG-STA-003`, `SWG-STA-004`, `SWG-STA-005`), and status-effect scaling (`SWG-STA-002`), then queues `PendingPlayerSwings`; `take_mob_news` and `publish_motion` forward the `MobSwung` messages into `TileEvents`.
+3. `TickSet::Project`: `apply_player_swings` (gated on `on_message::<SwingPlayer>`) checks `SwingEligibility`, `BirthClock` cooldown (`SWG-STA-003`, `SWG-STA-004`, `SWG-STA-005`), and status-effect scaling (`SWG-STA-002`), then queues `PendingPlayerSwings`; `take_mob_news` applies the same cooldown and scaling to each `MobSwung` message, and `publish_motion` forwards the swings that start into `TileEvents`.
 4. `FixedPostUpdate`, `dim_outputs::receive`, and `MuxerStage`: `publish_player_swings` emits player `TileEvents`; `MuxerStage` buffers `Dim` and `Entities` calls and flushes view packets, entity packets (`ClientboundSwingAnimation`), and block updates (`BlockUpdate`) in order at each `Send`/`Flush` batch boundary (`SWG-DST-003`).
