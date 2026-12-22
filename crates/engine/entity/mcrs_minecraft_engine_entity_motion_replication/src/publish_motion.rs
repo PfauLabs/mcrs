@@ -76,6 +76,7 @@ impl KindValuesItem<'_, '_> {
             uuid,
             state,
             look,
+            entries: Vec::new(),
         }
     }
 }

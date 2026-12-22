@@ -17,5 +17,6 @@ pub(crate) fn mob_spawn(entity_type: EntityType, state: MobState) -> MobSpawn {
         uuid: Uuid::nil(),
         state,
         look: SpawnLook::Mob(MobLooks::default()),
+        entries: Vec::new(),
     }
 }

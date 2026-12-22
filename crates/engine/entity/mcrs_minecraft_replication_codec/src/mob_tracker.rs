@@ -8,19 +8,19 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundSetEntityData, ClientboundSetEntityMotion, DeltaStep, PositionPath, PositionStep,
     VecDelta,
 };
-use mcrs_minecraft_protocol_field::entity::{Metadata, MetadataEntry, MobLooks};
+use mcrs_minecraft_protocol_field::entity::{Metadata, MobLooks};
 use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3, position_delta};
 use uuid::Uuid;
 
 use crate::delta_base::all_or_nothing;
-use crate::mob_bundle::{self, Entries, LivingEntries};
+use crate::mob_bundle::{self, Entries, EntryIndices, LivingEntries};
 use crate::move_choice::{
     Contact, Due, MOVED, MoveChoice, POSITION_REFRESH, Resync, UPDATES_PER_SYNC,
 };
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_stack_wire::WireStack;
-use mcrs_minecraft_replication::{MobSpawn, MobState};
+use mcrs_minecraft_replication::{MobSpawn, MobState, ReportedEntry};
 
 const VELOCITY_CHANGE: f64 = 1.0e-7;
 
@@ -36,6 +36,8 @@ pub(crate) struct MobTracker {
     latest: MobState,
     entries: Entries,
     sent_entries: Entries,
+    restart_indices: EntryIndices,
+    pending_restarts: EntryIndices,
     sent: Sent,
     since_sync: u32,
     open: u32,
@@ -67,6 +69,12 @@ impl Sent {
 impl MobTracker {
     pub(crate) fn new(spawn: &MobSpawn, entries: Entries, tick: u64) -> Self {
         let state = spawn.state;
+        let mut restart_indices = EntryIndices::default();
+        for reported in &spawn.entries {
+            if reported.restart {
+                restart_indices.insert(reported.entry.index);
+            }
+        }
         Self {
             entity_type: spawn.entity_type,
             update_interval: spawn.update_interval,
@@ -79,6 +87,8 @@ impl MobTracker {
             sent: Sent::of(&state),
             sent_entries: entries.clone(),
             entries,
+            restart_indices,
+            pending_restarts: EntryIndices::default(),
             since_sync: 0,
             open: 0,
         }
@@ -110,8 +120,20 @@ impl MobTracker {
         }
     }
 
-    pub(crate) fn record_entries(&mut self, entries: &[MetadataEntry<'static>]) {
+    pub(crate) fn record_entries(&mut self, entries: &[ReportedEntry]) {
+        if !matches!(self.entries, Entries::Custom(_)) {
+            return;
+        }
         self.entries.merge(entries);
+        for reported in entries {
+            let index = reported.entry.index;
+            if reported.restart {
+                self.restart_indices.insert(index);
+                self.pending_restarts.insert(index);
+            } else {
+                self.restart_indices.remove(index);
+            }
+        }
     }
 
     pub(crate) fn is_stale(&self, tick: u64) -> bool {
@@ -121,12 +143,28 @@ impl MobTracker {
     pub(crate) fn restart(&mut self) {
         self.sent = Sent::of(&self.latest);
         self.sent_entries = self.entries.clone();
+        self.drop_pending_restarts();
         self.since_sync = 0;
         self.open = 0;
     }
 
+    pub(crate) fn drop_pending_restarts(&mut self) {
+        self.pending_restarts = EntryIndices::default();
+    }
+
     fn dirty(&self) -> bool {
-        self.entries != self.sent_entries
+        !self.pending_restarts.is_empty() || self.entries != self.sent_entries
+    }
+
+    fn displaced(&self) -> bool {
+        let latest = Sent::of(&self.latest);
+        (latest.position, latest.yaw, latest.pitch, latest.head_yaw)
+            != (
+                self.sent.position,
+                self.sent.yaw,
+                self.sent.pitch,
+                self.sent.head_yaw,
+            )
     }
 
     pub(crate) fn add_entity(&self, id: VarInt, uuid: Uuid, data: VarInt) -> ClientboundAddEntity {
@@ -163,7 +201,8 @@ impl MobTracker {
         }
         let count = tick.wrapping_sub(start);
         let dirty = self.dirty();
-        if interval_ends || dirty {
+        let moved = self.update_interval == UpdateInterval::Never && self.displaced();
+        if interval_ends || dirty || moved {
             let (sent, since_sync) = (self.sent, self.since_sync);
             if let Err(error) = all_or_nothing(bytes, |bytes| {
                 self.update(id, count, dirty, attributes, bytes)
@@ -174,6 +213,7 @@ impl MobTracker {
             }
             if dirty {
                 self.sent_entries = self.entries.clone();
+                self.drop_pending_restarts();
             }
             attributes.mark_sent();
         }
@@ -209,9 +249,11 @@ impl MobTracker {
         let yaw = ByteAngle::from_degrees(state.yaw);
         let pitch = ByteAngle::from_degrees(state.pitch);
         let rotated = (yaw, pitch) != (self.sent.yaw, self.sent.pitch);
-        let at_rest = matches!(self.client_motion, ClientMotion::Simulated(_))
+        let only_on_change = self.update_interval == UpdateInterval::Never;
+        let at_rest = (only_on_change
+            || matches!(self.client_motion, ClientMotion::Simulated(_))
+                && state.on_ground == self.sent.on_ground)
             && state.position == self.sent.position
-            && state.on_ground == self.sent.on_ground
             && !rotated;
         if !at_rest {
             self.write_move(id, count, yaw, pitch, bytes)?;
@@ -221,7 +263,10 @@ impl MobTracker {
                 bytes,
                 &ClientboundSetEntityData {
                     entity_id: id,
-                    metadata: Metadata(self.entries.changed_from(&self.sent_entries)),
+                    metadata: Metadata(
+                        self.entries
+                            .changed_from(&self.sent_entries, self.pending_restarts),
+                    ),
                 },
             )?;
         }
@@ -261,9 +306,14 @@ impl MobTracker {
         } else {
             Resync::NotDue
         };
+        let position_due = if self.update_interval == UpdateInterval::Never {
+            state.position != self.sent.position
+        } else {
+            (state.position - self.sent.position).length_squared() >= MOVED
+                || count.is_multiple_of(POSITION_REFRESH)
+        };
         let due = Due {
-            position: (state.position - self.sent.position).length_squared() >= MOVED
-                || count.is_multiple_of(POSITION_REFRESH),
+            position: position_due,
             rotation: (yaw, pitch) != (self.sent.yaw, self.sent.pitch),
         };
         match MoveChoice::choose(resync, due, || self.delta(state.position)) {
@@ -304,6 +354,8 @@ impl MobTracker {
         bytes: &mut BytesMut,
     ) -> Result<()> {
         let sent = &self.sent;
+        let mut entries = self.sent_entries.all();
+        entries.retain(|entry| !self.restart_indices.contains(entry.index));
         all_or_nothing(bytes, |bytes| {
             write_record(
                 bytes,
@@ -329,7 +381,7 @@ impl MobTracker {
                 bytes,
                 &ClientboundSetEntityData {
                     entity_id: id,
-                    metadata: Metadata(self.sent_entries.all()),
+                    metadata: Metadata(entries),
                 },
             )?;
             attributes.write_all(id, bytes)
@@ -920,9 +972,12 @@ mod tests {
             bounced: true,
             ..MobState::default()
         });
-        tracker.record_entries(&[MetadataEntry {
-            index: 0xFF,
-            value: MetaDataValue::Byte(0),
+        tracker.record_entries(&[ReportedEntry {
+            entry: MetadataEntry {
+                index: 0xFF,
+                value: MetaDataValue::Byte(0),
+            },
+            restart: false,
         }]);
         let before = tracker.clone();
         let mut out = BytesMut::new();

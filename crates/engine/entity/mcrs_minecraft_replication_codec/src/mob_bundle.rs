@@ -11,7 +11,7 @@ use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
 use mcrs_minecraft_protocol_field::entity::MobLooks;
-use mcrs_minecraft_replication::{MobState, record};
+use mcrs_minecraft_replication::{MobState, ReportedEntry, record};
 use mcrs_voxel::BlockPos;
 
 const ITEM_STACK: u8 = 8;
@@ -51,6 +51,38 @@ pub(crate) enum Entries {
 
 pub(crate) struct ByIndex;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct EntryIndices([u64; 4]);
+
+impl EntryIndices {
+    pub(crate) fn insert(&mut self, index: u8) {
+        let (word, bit) = Self::slot(index);
+        if let Some(word) = self.0.get_mut(word) {
+            *word |= bit;
+        }
+    }
+
+    pub(crate) fn remove(&mut self, index: u8) {
+        let (word, bit) = Self::slot(index);
+        if let Some(word) = self.0.get_mut(word) {
+            *word &= !bit;
+        }
+    }
+
+    pub(crate) fn contains(self, index: u8) -> bool {
+        let (word, bit) = Self::slot(index);
+        self.0.get(word).is_some_and(|word| word & bit != 0)
+    }
+
+    pub(crate) fn is_empty(self) -> bool {
+        self == Self::default()
+    }
+
+    fn slot(index: u8) -> (usize, u64) {
+        (usize::from(index / 64), 1 << (index % 64))
+    }
+}
+
 impl SortKey<'_, MetadataEntry<'static>> for ByIndex {
     type Key = u8;
 
@@ -60,18 +92,18 @@ impl SortKey<'_, MetadataEntry<'static>> for ByIndex {
 }
 
 impl Entries {
-    pub(crate) fn custom(entries: &[MetadataEntry<'static>]) -> Self {
+    pub(crate) fn custom(entries: &[ReportedEntry]) -> Self {
         let mut custom = Self::Custom(SortedVec::from(Vec::with_capacity(entries.len())));
         custom.merge(entries);
         custom
     }
 
-    pub(crate) fn merge(&mut self, entries: &[MetadataEntry<'static>]) {
+    pub(crate) fn merge(&mut self, entries: &[ReportedEntry]) {
         let Self::Custom(custom) = self else {
             return;
         };
-        for entry in entries {
-            custom.insert(entry.clone(), OnEqual::Replace);
+        for reported in entries {
+            custom.insert(reported.entry.clone(), OnEqual::Replace);
         }
     }
 
@@ -91,7 +123,11 @@ impl Entries {
         }
     }
 
-    pub(crate) fn changed_from(&self, sent: &Self) -> Vec<MetadataEntry<'static>> {
+    pub(crate) fn changed_from(
+        &self,
+        sent: &Self,
+        restarting: EntryIndices,
+    ) -> Vec<MetadataEntry<'static>> {
         match (self, sent) {
             (Self::Living(now), Self::Living(sent)) => {
                 let mut changed = Vec::new();
@@ -105,7 +141,7 @@ impl Entries {
             }
             (Self::Custom(now), Self::Custom(sent)) => now
                 .iter()
-                .filter(|entry| !sent.contains(entry))
+                .filter(|entry| restarting.contains(entry.index) || !sent.contains(entry))
                 .cloned()
                 .collect(),
             _ => self.all(),
