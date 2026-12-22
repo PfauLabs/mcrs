@@ -115,14 +115,14 @@ impl Trigger {
                 "before a push: the commit checks and the ECS lints of the workspace; ci runs clippy, the tests and the builds"
             }
             Trigger::Lint => {
-                "in CI on every pull request and every push to main: the commit checks over the whole branch, the crate map, the key sources regenerated when an input of the generator changed, then the ECS lints of the workspace, then the lint baseline: no unused dependency of a manifest, no more expectations of clippy and the ECS lints than on the base, and korsai must report exactly the findings of .korsai-baseline.json"
+                "in CI on every pull request and every push to main: the commit checks over the whole branch, the crate map, the direct dependencies of each layer, the key sources regenerated when an input of the generator changed, then the ECS lints of the workspace, then the lint baseline: no unused dependency of a manifest, no more expectations of clippy and the ECS lints than on the base, and korsai must report exactly the findings of .korsai-baseline.json"
             }
             Trigger::Clippy => "in CI on every pull request and every push to main: clippy",
             Trigger::Test => {
                 "in CI on every pull request and every push to main: the tests of the changed crates and their dependents"
             }
             Trigger::Portability => {
-                "on demand, not in CI: the layer and profile dependency checks, the builds without Bevy, for wasm32 and for a target without std, and each changed crate and its direct dependents built with only their own features"
+                "on demand, not in CI: the linked packages of the wire layer, the model bakes and the profiles, the builds without Bevy, for wasm32 and for a target without std, and each changed crate and its direct dependents built with only their own features"
             }
             Trigger::Full => "the whole test suite, exhaustive sweeps included",
             Trigger::Gpu => "the tests that need a Metal GPU",
@@ -168,6 +168,7 @@ pub const fn checks(trigger: Trigger) -> &'static [Check] {
             Fmt,
             Keys,
             CrateMap,
+            LayerDependencies,
             EcsLint,
             Debt,
             UnusedDependencies,
@@ -177,7 +178,6 @@ pub const fn checks(trigger: Trigger) -> &'static [Check] {
         Trigger::Portability => &[
             NoBevy,
             Layers,
-            LayerDependencies,
             Profiles,
             ExampleDependencies,
             Wasm32,
