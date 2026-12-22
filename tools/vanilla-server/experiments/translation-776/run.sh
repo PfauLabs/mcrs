@@ -9,7 +9,7 @@ case "$actions" in '' | --*) actions= ;; *) actions=$(cd "$(dirname "$actions")"
 flags=
 for a in "$@"; do case "$a" in --known-packs | --no-accept) flags="$flags $a" ;; esac; done
 [ "${MINECRAFT_EULA:-}" = true ] || { echo "set MINECRAFT_EULA=true" >&2; exit 3; }
-case "$release" in 1.21.6) protocol=771 ;; 1.21.7 | 1.21.8) protocol=772 ;; 1.21.9 | 1.21.10) protocol=773 ;; 1.21.11) protocol=774 ;; 26.1 | 26.1.1 | 26.1.2) protocol=775 ;; 26.2) protocol=776 ;; 26.3) protocol=777 ;; 26.4) protocol=778 ;; *) echo "release 1.21.6 to 1.21.11, 26.1, 26.1.1, 26.1.2, 26.2, 26.3 or 26.4" >&2; exit 2 ;; esac
+case "$release" in 1.21.4) protocol=769 ;; 1.21.5) protocol=770 ;; 1.21.6) protocol=771 ;; 1.21.7 | 1.21.8) protocol=772 ;; 1.21.9 | 1.21.10) protocol=773 ;; 1.21.11) protocol=774 ;; 26.1 | 26.1.1 | 26.1.2) protocol=775 ;; 26.2) protocol=776 ;; 26.3) protocol=777 ;; 26.4) protocol=778 ;; *) echo "release 1.21.4 to 1.21.11, 26.1, 26.1.1, 26.1.2, 26.2, 26.3 or 26.4" >&2; exit 2 ;; esac
 port=${BOT_PORT:-25630}
 name=${VANILLA_CLIENT_NAME:-Recorder}
 jar=$(VANILLA_RELEASE=$release "$root/tools/vanilla-server/run.sh" fetch)

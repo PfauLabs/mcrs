@@ -1,6 +1,6 @@
 # translation-776
 
-Runs a vanilla server of release 1.21.6 to 1.21.11, 26.1, 26.1.1, 26.1.2, 26.2 or 26.3, then runs the console lines
+Runs a vanilla server of release 1.21.4 to 1.21.11, 26.1, 26.1.1, 26.1.2, 26.2 or 26.3, then runs the console lines
 of a file. A bot or a vanilla client joins the server and the session is recorded.
 
 ## Usage
@@ -8,7 +8,7 @@ of a file. A bot or a vanilla client joins the server and the session is recorde
     MINECRAFT_EULA=true run.sh RELEASE COMMANDS OUT_DIR [ACTIONS] [--known-packs] [--no-accept]
 
 - `MINECRAFT_EULA=true` is required. The script stops without it.
-- `RELEASE`: `1.21.6` (protocol 771), `1.21.7` or `1.21.8` (protocol 772), `1.21.9` or `1.21.10` (protocol 773), `1.21.11`
+- `RELEASE`: `1.21.4` (protocol 769), `1.21.5` (protocol 770), `1.21.6` (protocol 771), `1.21.7` or `1.21.8` (protocol 772), `1.21.9` or `1.21.10` (protocol 773), `1.21.11`
   (protocol 774), `26.1`, `26.1.1` or `26.1.2` (protocol 775), `26.2` (protocol 776) or `26.3`
   (protocol 777). The script sets `VANILLA_RELEASE` from it.
 - `COMMANDS`: a file of console lines. The lines before a line `JOIN` run before the bot joins.
