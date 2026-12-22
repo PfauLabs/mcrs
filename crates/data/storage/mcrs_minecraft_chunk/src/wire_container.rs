@@ -6,7 +6,7 @@ use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, VarInt};
 use mcrs_voxel::BlockStateId;
 
 use crate::section::{Biomes, Blocks, SectionKind};
-use crate::{Bits, DataLength, PackedArray, PalettedContainer, RemapError, VoxelId};
+use crate::{Bits, DataLength, PackedArray, PalettedContainer, VoxelId};
 
 const MAX_DIRECT_BITS: u32 = 16;
 
@@ -303,32 +303,23 @@ impl<'a> WireContainer<'a> {
         match self.form {
             Form::Single { id, .. } => Ok(PalettedContainer::Homogeneous(value_of(id)?)),
             Form::Indirect(words) => {
-                let ids = self.palette.ids();
-                let entries = ids
+                let entries = self
+                    .palette
+                    .ids()
                     .iter()
                     .map(|&id| value_of(id))
                     .collect::<Result<Vec<V>, _>>()?;
-                PalettedContainer::from_indices(words.bits, &words.words(), &entries).map_err(
-                    |error| match error {
-                        RemapError::DataLength(length) => ContainerError::DataLength(length),
-                        RemapError::Width(bits) => ContainerError::Width(bits),
-                        RemapError::PaletteIndex(index) => ContainerError::PaletteIndex {
+                words.to_container(|index| {
+                    entries
+                        .get(usize::from(index))
+                        .copied()
+                        .ok_or(ContainerError::PaletteIndex {
                             index,
-                            len: ids.len(),
-                        },
-                    },
-                )
+                            len: entries.len(),
+                        })
+                })
             }
-            Form::Direct(words) => {
-                let mut ids = vec![0u16; words.entry_count];
-                words.unpack(&mut ids)?;
-                let mut cube = Box::new([[[V::default(); DIM]; DIM]; DIM]);
-                let cells = cube.as_flattened_mut().as_flattened_mut();
-                for (cell, id) in cells.iter_mut().zip(ids) {
-                    *cell = value_of(id)?;
-                }
-                Ok(PalettedContainer::from_cube(cube))
-            }
+            Form::Direct(words) => words.to_container(value_of),
         }
     }
 }
@@ -386,13 +377,19 @@ impl<'a> PackedWords<'a> {
         Self::read(input, bits, entry_count)
     }
 
-    fn words(self) -> Vec<i64> {
-        self.bytes
-            .as_chunks::<8>()
-            .0
-            .iter()
-            .map(|word| i64::from_be_bytes(*word))
-            .collect()
+    fn to_container<V: SectionValue + Hash + Eq + Default, const DIM: usize>(
+        self,
+        mut value: impl FnMut(u16) -> Result<V, ContainerError>,
+    ) -> Result<PalettedContainer<V, DIM>, ContainerError> {
+        let mut entries = [[[0u16; DIM]; DIM]; DIM];
+        let entries = entries.as_flattened_mut().as_flattened_mut();
+        self.unpack(entries)?;
+        let mut cube = Box::new([[[V::default(); DIM]; DIM]; DIM]);
+        let cells = cube.as_flattened_mut().as_flattened_mut();
+        for (cell, &entry) in cells.iter_mut().zip(entries.iter()) {
+            *cell = value(entry)?;
+        }
+        Ok(PalettedContainer::from_cube(cube))
     }
 
     fn unpack(self, cells: &mut [u16]) -> Result<(), ContainerError> {
