@@ -14,8 +14,9 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_replication::{AttributeState, PlayerData, PlayerSpawn, Pose};
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::{IntoText, RawText, Text};
 
 use crate::publish_pose::pose_entries;
 use mcrs_minecraft_engine_player_flow::AnnounceJoin;
@@ -23,7 +24,7 @@ use mcrs_minecraft_engine_player_state::{
     ListedGameMode, PlayerSprinting, ShiftKey, player_network_id,
 };
 use mcrs_minecraft_engine_shared::{
-    GameProfile, Replicated, TileEvents, Visibility, player_display_name, presence_packet,
+    GameProfile, Replicated, TileEvents, Visibility, player_display_name, presence_text,
 };
 
 #[derive(Component, Clone, Copy, Debug, Default)]
@@ -242,6 +243,10 @@ pub fn publish_leave_message(
 }
 
 fn presence(name: Text, key: &'static str) -> Option<Bytes> {
-    let packet = presence_packet(name, key)?;
-    mcrs_minecraft_replication::record(&packet).ok()
+    let content = RawText::from_text(&presence_text(name, key)).ok()?;
+    mcrs_minecraft_replication::record(&ClientboundSystemChatPacket {
+        content,
+        overlay: false,
+    })
+    .ok()
 }

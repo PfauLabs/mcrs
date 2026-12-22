@@ -4,7 +4,7 @@ use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget, UnsignedPlayerChat,
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::chat::ChatTypeId;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundDisguisedChat;
-use mcrs_minecraft_text::{RawText, Style, Text, TextContent};
+use mcrs_minecraft_text::{RawText, Text};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChatSender {
@@ -52,7 +52,7 @@ pub(crate) fn apply(worlds: &mut Worlds, mut message: CommandChatEvent) {
         .as_ref()
         .zip(message.sender.uuid)
         .map(|(body, uuid)| {
-            let plain = is_plain(&message.content, &body.text);
+            let plain = message.content.collapse_to_string() == Some(body.text.as_str());
             (body, uuid, (!plain).then(|| content.clone()))
         });
     for delivery in &message.deliveries {
@@ -83,10 +83,4 @@ pub(crate) fn apply(worlds: &mut Worlds, mut message: CommandChatEvent) {
         };
         world.write_message(to_target(delivery.recipient.clone(), payload));
     }
-}
-
-pub(crate) fn is_plain(text: &Text, plain: &str) -> bool {
-    matches!(&text.content, TextContent::Text { text } if text == plain)
-        && text.extra.is_empty()
-        && text.style == Style::default()
 }

@@ -40,7 +40,7 @@ impl CommandOutput<'_> {
         if feedback == Feedback::Source {
             return;
         }
-        let Some(source) = self.targets.source_name(&invocation.source, |_| None) else {
+        let Some(source) = self.targets.source_name(&invocation.source) else {
             return;
         };
         self.outbox.broadcasts.push(OperatorBroadcast {

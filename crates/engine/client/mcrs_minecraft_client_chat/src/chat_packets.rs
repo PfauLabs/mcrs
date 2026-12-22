@@ -5,7 +5,7 @@ use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_game_registries::chat_type::ChatType;
+use mcrs_minecraft_game_registries::chat_type::decorate;
 use mcrs_minecraft_item::{Text, server_text};
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::chat::{CompletionAction, FilterMask};
@@ -14,8 +14,8 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDisguisedChat, ClientboundPlayerChat, ClientboundPlayerInfoRemove,
     ClientboundPlayerInfoUpdate, ClientboundSetActionBarText, ClientboundSystemChatPacket,
 };
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::{Color, IntoText};
 
@@ -115,23 +115,6 @@ pub(crate) fn on_action_bar(
     if let Some(text) = event.packet().and_then(|packet| server_text(&packet.text)) {
         chat.overlay.set(text, tick.0);
     }
-}
-
-fn decorate(
-    registries: Option<&Registries>,
-    chat_type: u32,
-    sender: &Text<Named>,
-    target: Option<&Text<Named>>,
-    content: Text<Named>,
-) -> Text<Named> {
-    let Some(decoration) = registries
-        .and_then(|registries| registries.registry::<ChatType>())
-        .and_then(|registry| registry.values().get(chat_type as usize))
-        .map(|chat_type| &chat_type.chat)
-    else {
-        return content;
-    };
-    decoration.decorate(sender, target, content)
 }
 
 pub(crate) fn on_player_chat(

@@ -12,7 +12,6 @@ use mcrs_minecraft_engine_generation::GenerationPlugin;
 use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
 use mcrs_minecraft_engine_player_death::PlayerDeathPlugin;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
-use mcrs_minecraft_engine_shared::WallClockStart;
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
 use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
@@ -209,7 +208,6 @@ pub struct VanillaChatPlugin;
 
 impl Plugin for VanillaChatPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<WallClockStart>();
         app.add_dimension_plugin(ChatPlugin);
         app.add_dimension_plugin(crate::operator_broadcast::OperatorBroadcastPlugin);
     }

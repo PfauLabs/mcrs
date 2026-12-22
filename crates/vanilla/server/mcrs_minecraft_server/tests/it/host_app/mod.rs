@@ -1,8 +1,11 @@
+use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_shared::{
     DefaultOpLevel, GameProfile, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn,
     OpList, OpListEntry, PersistedSnapshot, PlayerOpLevel,
 };
+use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use std::sync::Arc;
 
@@ -265,6 +268,17 @@ impl PlayServer {
         materialise_sub_apps(&mut app, dimensions);
         let dim = label_of(&app, dimensions[0].0);
         Self { app, dim }
+    }
+
+    pub fn connect(&mut self, anchor: Entity) -> (Entity, OutboundReceiver) {
+        let (mut raw, mut outgoing) = make_mock_raw_connection();
+        bring_client_to(ConnectionState::Game, &mut raw, &mut outgoing);
+        let world = self.app.world_mut();
+        let connection = world.get::<SessionConnection>(anchor).unwrap().entity();
+        world
+            .entity_mut(connection)
+            .insert(ServerSideConnection { raw: Box::new(raw) });
+        (connection, outgoing)
     }
 
     pub fn world(&mut self) -> &mut World {

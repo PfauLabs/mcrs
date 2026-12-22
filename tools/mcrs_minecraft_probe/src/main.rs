@@ -74,8 +74,7 @@ fn record(
     known: Option<&String>,
 ) -> anyhow::Result<()> {
     let jar = fs::canonicalize(jar).with_context(|| format!("no server jar at {jar}"))?;
-    let mut scenario: Scenario = serde_json::from_str(&fs::read_to_string(scenario_path)?)
-        .with_context(|| format!("{scenario_path} is not a scenario"))?;
+    let mut scenario: Scenario = read_json(scenario_path)?;
     if let Some(path) = known {
         let known: KnownDifferences = read_json(path)?;
         scenario = known.mcrs_scenario(&scenario);

@@ -18,7 +18,7 @@ use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_player::InboundDispatch;
 use mcrs_minecraft_engine_player::drain_inbound_player_despawn;
 use mcrs_minecraft_engine_player_state::PlayerMotionSet;
-use mcrs_minecraft_engine_shared::{CommandTreePackets, DimInboxDrain, WallClockStart};
+use mcrs_minecraft_engine_shared::{CommandTreePackets, DimInboxDrain};
 use std::marker::PhantomData;
 
 pub struct CommandPlugin<S>(PhantomData<fn() -> S>);
@@ -37,7 +37,6 @@ impl<S> Default for CommandPlugin<S> {
 
 impl<S: CommandSet> Plugin for CommandPlugin<S> {
     fn build(&self, app: &mut App) {
-        app.init_resource::<WallClockStart>();
         app.insert_resource(CommandTreeBuilder::<S>::default());
         app.init_resource::<CommandLimits>();
         app.add_observer(reject_illegal_command_line)

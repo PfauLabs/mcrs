@@ -140,9 +140,8 @@ fn serve() -> AppExit {
         },
         AccessCommandsPlugin,
         ConsolePlugin {
-            language: english(),
             lines: ConsoleLines::StandardInput,
-            answers: ConsoleAnswers::Log,
+            answers: ConsoleAnswers::Log(english()),
         },
     ));
     forward_shutdown_signal(&mut app);

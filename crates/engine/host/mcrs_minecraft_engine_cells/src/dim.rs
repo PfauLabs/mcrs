@@ -2,7 +2,6 @@ use std::mem;
 
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 use mcrs_engine_cell::CellId;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
@@ -15,7 +14,7 @@ use crate::dim_cells::{DimCells, DimTicked};
 use crate::dim_tick::DimOutput;
 use crate::entity_id_ranges::EntityIdRanges;
 use crate::roster::PlayerRoster;
-use mcrs_minecraft_engine_channel::{DimClosed, DimDelivered, RoutedDeparture, ShutdownRequest};
+use mcrs_minecraft_engine_channel::{DimClosed, DimDelivered, RoutedDeparture};
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 
 #[must_use = "the edits of the dimensions are applied after their packets are delivered"]
@@ -93,10 +92,8 @@ pub fn apply_dim_edits(world: &mut World, output: DimOutput) {
     for edit in output.server_edits {
         world.trigger(edit);
     }
-    if let Some(request) = output.shutdown
-        && let Some(mut requests) = world.get_resource_mut::<Messages<ShutdownRequest>>()
-    {
-        requests.write(request);
+    if let Some(request) = output.shutdown {
+        world.write_message(request);
     }
 }
 

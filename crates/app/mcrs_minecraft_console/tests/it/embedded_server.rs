@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_session::{PlayerSession, Session};
 use mcrs_minecraft_engine_shared::{GameProfile, OpList, OpListEntry};
 use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_probe_trace::{Host, PlayerBan, Target};
+use mcrs_minecraft_probe_trace::{Host, PlayerBan, Scenario, Target, Trace};
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_text_flatten::plain_text;
@@ -36,6 +36,8 @@ const ANSWER_TIMEOUT: Duration = Duration::from_secs(30);
 static ENGLISH: LazyLock<Language> =
     LazyLock::new(|| english(&ClientJar::Installed, &Progress::default()).unwrap());
 
+const QUIET: Duration = Duration::from_millis(250);
+
 const QUIET_TICKS: usize = 2;
 
 struct ServerTick {
@@ -45,7 +47,7 @@ struct ServerTick {
 }
 
 pub(crate) struct EmbeddedServer {
-    pub(crate) address: SocketAddr,
+    address: SocketAddr,
     lines: flume::Sender<String>,
     answers: flume::Receiver<ConsoleAnswer>,
     ticks: flume::Receiver<ServerTick>,
@@ -143,7 +145,6 @@ impl EmbeddedServer {
             },
             AccessCommandsPlugin,
             ConsolePlugin {
-                language: ENGLISH.clone(),
                 lines: ConsoleLines::Channel(line_receiver),
                 answers: ConsoleAnswers::Channel(answer_sender),
             },
@@ -175,6 +176,23 @@ impl EmbeddedServer {
         }
     }
 
+    pub(crate) fn run(
+        &self,
+        scenario: &Scenario,
+        ban_file: Option<PathBuf>,
+    ) -> anyhow::Result<Trace> {
+        let mut host = EmbeddedHost {
+            server: self,
+            ban_file,
+        };
+        tokio::runtime::Runtime::new()?.block_on(mcrs_minecraft_probe::run(
+            scenario,
+            self.address,
+            QUIET,
+            &mut host,
+        ))
+    }
+
     pub(crate) fn console(&self, lines: &[String]) -> anyhow::Result<Vec<String>> {
         self.answers.drain();
         for line in lines {
@@ -195,12 +213,7 @@ impl EmbeddedServer {
         Ok(output)
     }
 
-    pub(crate) fn await_command_completion(
-        &self,
-        player: &str,
-        since: Instant,
-        deadline: Instant,
-    ) -> bool {
+    fn await_command_completion(&self, player: &str, since: Instant, deadline: Instant) -> bool {
         loop {
             let Ok(tick) = self.ticks.recv_deadline(deadline) else {
                 return false;
@@ -262,9 +275,9 @@ impl Drop for EmbeddedServer {
     }
 }
 
-pub(crate) struct EmbeddedHost<'a> {
-    pub(crate) server: &'a EmbeddedServer,
-    pub(crate) ban_file: Option<PathBuf>,
+struct EmbeddedHost<'a> {
+    server: &'a EmbeddedServer,
+    ban_file: Option<PathBuf>,
 }
 
 impl Host for EmbeddedHost<'_> {

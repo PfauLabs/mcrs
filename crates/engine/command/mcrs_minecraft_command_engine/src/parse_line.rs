@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_text::{Color, IntoText, Text};
 
 pub(crate) enum ParseSource {
-    Player,
+    Player(LinePacket),
     Given(SourceState),
 }
 
@@ -20,7 +20,6 @@ pub(crate) struct LineToParse {
     pub(crate) player: PlayerSession,
     pub(crate) line: String,
     pub(crate) source: ParseSource,
-    pub(crate) packet: LinePacket,
     pub(crate) chain: Chain<Handler>,
 }
 
@@ -34,9 +33,9 @@ pub(crate) fn parse_line<S: CommandSet>(
     context: CommandContext<S>,
     tree: Res<CommandTree<S>>,
     levels: PlayerLevels,
-    clock: Option<Res<WallClock>>,
+    clock: Res<WallClock>,
     mut outbox: ResMut<CommandOutbox>,
-    mut queue: Option<ResMut<CommandQueue>>,
+    mut queue: ResMut<CommandQueue>,
     mut scratch: Local<ParseScratch<S::Error>>,
     mut signed_nodes: Local<Vec<NodeId>>,
 ) -> Option<ParsedLine> {
@@ -44,21 +43,18 @@ pub(crate) fn parse_line<S: CommandSet>(
         player,
         line,
         source,
-        packet,
         chain,
     } = input.0;
     let state = match source {
-        ParseSource::Player => player_source(context.targets(), &levels, *player)?.state,
+        ParseSource::Player(_) => player_source(context.targets(), &levels, *player)?.state,
         ParseSource::Given(state) => state.clone(),
     };
     let graph = tree.graph();
-    let source = context.source(&state).ok()?;
-    let parse = scratch.parse(graph, line, 0, &source);
-    let player_run = match packet {
-        LinePacket::Command => None,
-        LinePacket::Signed(signed) => {
+    let command_source = context.source(&state).ok()?;
+    let parse = scratch.parse(graph, line, 0, &command_source);
+    let player_run = match source {
+        ParseSource::Player(LinePacket::Signed(entries)) => {
             let stages = stages_before_root_redirect(&parse);
-            let entries = &signed.signed_arguments;
             signed_nodes.clear();
             signed_nodes.extend(
                 parse
@@ -78,24 +74,19 @@ pub(crate) fn parse_line<S: CommandSet>(
                     .iter()
                     .all(|name| arguments().any(|argument| argument == name))
                     && arguments().all(|argument| entries.iter().any(|name| name == argument)));
-            if let Some(queue) = queue.as_mut() {
-                queue.recycle_arguments(core::mem::take(&mut signed.signed_arguments));
-            }
+            queue.recycle_arguments(core::mem::take(entries));
             if !entries_match {
                 let refusal = Text::translate("chat.disabled.invalid_command_signature", vec![])
                     .color(Color::RED);
                 outbox.packets.extend(system_message(*player, &refusal));
                 return None;
             }
-            let Some(clock) = clock else {
-                tracing::error!("a signed command line arrived in a dimension with no wall clock");
-                return None;
-            };
             Some(PlayerRun {
                 timestamp: clock.unix_millis,
                 stages,
             })
         }
+        ParseSource::Player(LinePacket::Command) | ParseSource::Given(_) => None,
     };
     if let Err(error) = parse.command(graph) {
         let (message, context) = mcrs_minecraft_command::error_feedback(line, &error);
@@ -112,10 +103,11 @@ pub(crate) fn parse_line<S: CommandSet>(
 }
 
 fn stages_before_root_redirect<E: Copy>(parse: &ParseResult<'_, '_, E>) -> usize {
-    let mut contexts = parse.contexts().enumerate().skip(1);
-    contexts
-        .find(|(_, context)| context.root() == NodeId::ROOT)
-        .map_or_else(|| parse.contexts().count(), |(stage, _)| stage)
+    parse
+        .contexts()
+        .enumerate()
+        .take_while(|(stage, context)| *stage == 0 || context.root() != NodeId::ROOT)
+        .count()
 }
 
 fn signed_argument_name<S: CommandSet>(graph: &SetGraph<S>, node: NodeId) -> Option<&str> {

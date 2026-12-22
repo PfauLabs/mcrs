@@ -1,6 +1,5 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_engine_bridge::SessionConnection;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_item::Text;
@@ -10,15 +9,14 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin};
-use mcrs_minecraft_text::{IntoText, TranslateArg};
+use mcrs_minecraft_text::TranslateArg;
 use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::{load_stone_column, moved_to};
 use crate::host_app::{self, PlayServer};
-use crate::mock_connection;
 use crate::support::{chats, player_display_name};
 
 const DEAD: Uuid = Uuid::from_u128(1);
@@ -118,14 +116,9 @@ const CASES: [Case; 14] = [
         line: "tp @p ~ ~10 ~",
         runner: Runner::Dead,
         reply: || {
-            Text::translate(
-                "commands.teleport.success.location.single",
-                vec![
-                    player_display_name("Live", LIVE),
-                    "8.500000".into_text(),
-                    "74.000000".into_text(),
-                    "8.500000".into_text(),
-                ],
+            moved_to(
+                player_display_name("Live", LIVE),
+                ["8.500000", "74.000000", "8.500000"],
             )
         },
         after: After::Stays {
@@ -295,20 +288,7 @@ fn a_blocked_command_selects_no_dead_player_and_the_others_still_do() {
             Runner::Dead => world.dead,
             Runner::Live => world.live,
         };
-        let connection = world
-            .server
-            .app
-            .world()
-            .get::<SessionConnection>(world.dead)
-            .unwrap()
-            .entity();
-        let (raw, _outgoing) = mock_connection::make_mock_raw_connection();
-        world
-            .server
-            .app
-            .world_mut()
-            .entity_mut(connection)
-            .insert(ServerSideConnection { raw: Box::new(raw) });
+        let (connection, _outgoing) = world.server.connect(world.dead);
         let replies = world.run(runner, case.line);
         assert_eq!(replies.first(), Some(&(case.reply)()), "{}", case.line);
         let dead_disconnected = world

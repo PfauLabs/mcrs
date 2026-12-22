@@ -8,7 +8,7 @@ use bevy_ecs::system::{Commands, Query, Res, ResMut, SystemParam};
 use bevy_math::DVec3;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef};
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
@@ -21,7 +21,7 @@ use mcrs_minecraft_engine_session::{
 };
 use mcrs_minecraft_engine_shared::{
     GameProfile, InboundPlayerSpawn, PersistedError, PersistedRegistry, PersistedSnapshot,
-    SavedSpawn, SpawnOverride, presence_packet,
+    SavedSpawn, SpawnOverride, presence_text,
 };
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_resource::ResourceKeyBuf;
@@ -263,12 +263,11 @@ pub(crate) fn enter_world(
                 );
                 if sent {
                     placement.set(Place::Joining(dim));
-                    if let Some(packet) = presence_packet(
+                    let text = presence_text(
                         profile.username.clone().into_text(),
                         "multiplayer.player.joined",
-                    ) {
-                        console.write(to(PlayerSession::SERVER, PacketPayload::SystemChat(packet)));
-                    }
+                    );
+                    console.write_batch(system_message(PlayerSession::SERVER, &text));
                 }
                 sent
             })

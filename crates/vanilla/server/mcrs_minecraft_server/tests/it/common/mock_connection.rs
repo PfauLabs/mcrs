@@ -7,15 +7,18 @@ use bevy_ecs::message::MessageRegistry;
 use bevy_ecs::message::Messages;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
+use bytes::BytesMut;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, OutboundQueue, QueuedPacket, SessionBundle};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::{Place, PlayerSession, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::RawConnection;
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
+use mcrs_minecraft_protocol::frame::PacketFrame;
 use mcrs_minecraft_protocol::login::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
+use mcrs_minecraft_protocol::{Bounded, CompressionThreshold, PacketDecoder, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEvent;
 use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_voxel::BlockPos;
@@ -35,6 +38,30 @@ pub fn spawn_connection(world: &mut World) -> Entity {
     world
         .spawn((OutboundQueue::default(), ConnectionState::Game))
         .id()
+}
+
+pub fn spawn_mock_connection(world: &mut World) -> (Entity, OutboundReceiver) {
+    let (raw, rx) = make_mock_raw_connection();
+    let entity = world
+        .spawn((
+            ServerSideConnection { raw: Box::new(raw) },
+            OutboundQueue::default(),
+        ))
+        .id();
+    (entity, rx)
+}
+
+pub fn received_frames(outgoing: &mut OutboundReceiver) -> Vec<PacketFrame> {
+    let mut decoder = PacketDecoder::new();
+    while let Ok(blob) = outgoing.try_recv() {
+        decoder.queue_bytes(BytesMut::from(&blob[..]));
+    }
+    std::iter::from_fn(|| {
+        decoder
+            .try_next_packet(CompressionThreshold::default())
+            .unwrap()
+    })
+    .collect()
 }
 
 pub fn register_player(world: &mut World, socket: Entity, dim: Entity) -> (Entity, PlayerSession) {

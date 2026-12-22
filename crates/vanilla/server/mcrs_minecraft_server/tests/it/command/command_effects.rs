@@ -47,10 +47,7 @@ fn in_one_tick(server: &mut PlayServer, anchor: Entity, lines: &[&str]) -> Vec<(
     chats(&server.ticks(anchor, 2))
         .into_iter()
         .map(|reply| {
-            let shown = match (&reply.content, reply.extra.as_slice()) {
-                (TextContent::Text { text }, [failure]) if text.is_empty() => failure,
-                _ => &reply,
-            };
+            let shown = crate::support::unwrapped(&reply);
             let TextContent::Translate { translate, .. } = &shown.content else {
                 panic!("a translated answer: {reply:?}");
             };

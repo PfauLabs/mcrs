@@ -2,9 +2,8 @@ use bevy_ecs::component::Component;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::{Bounded, uuid};
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_text::{Color, IntoText, RawText, Text};
+use mcrs_minecraft_text::{Color, IntoText, Text};
 use std::borrow::Cow;
 
 #[derive(Debug, Clone, Component, serde::Serialize, serde::Deserialize)]
@@ -48,13 +47,6 @@ pub fn player_display_name(name: &str, uuid: uuid::Uuid) -> Text {
 }
 
 #[must_use]
-pub fn presence_packet(
-    name: Text,
-    key: &'static str,
-) -> Option<ClientboundSystemChatPacket<'static>> {
-    let text: Text = Text::translate(key, vec![name]).color(Color::YELLOW);
-    Some(ClientboundSystemChatPacket {
-        content: RawText::from_text(&text).ok()?,
-        overlay: false,
-    })
+pub fn presence_text(name: Text, key: &'static str) -> Text {
+    Text::translate(key, vec![name]).color(Color::YELLOW)
 }

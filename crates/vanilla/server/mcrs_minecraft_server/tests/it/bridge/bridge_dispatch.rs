@@ -1,4 +1,4 @@
-use crate::mock_connection;
+use crate::mock_connection::{self, spawn_mock_connection};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
 
@@ -12,7 +12,6 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarge
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionPlacement};
-use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
@@ -48,17 +47,6 @@ fn chunk_load(chunk_bytes: &[u8]) -> PacketPayload {
         column,
         packet: Bytes::from(packet),
     }
-}
-
-fn spawn_mock_connection(world: &mut World) -> (Entity, OutboundReceiver) {
-    let (raw, rx) = mock_connection::make_mock_raw_connection();
-    let entity = world
-        .spawn((
-            ServerSideConnection { raw: Box::new(raw) },
-            OutboundQueue::default(),
-        ))
-        .id();
-    (entity, rx)
 }
 
 fn enqueue(world: &mut World, entity: Entity, count: usize) {

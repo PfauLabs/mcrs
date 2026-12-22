@@ -9,9 +9,8 @@ use mcrs_minecraft_engine_channel::{CommandCompleted, CommandHandoff, SourceStat
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_session::PlayerSession;
 
-use mcrs_minecraft_game_registries::chat_type::ChatType;
-use mcrs_minecraft_lang::Language;
-use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_game_registries::chat_type::decorate;
+use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_text::{RawText, Text};
 
 use crate::answer_log::{AnswerSink, ConsoleAnswer, ConsoleAnswers};
@@ -22,14 +21,13 @@ const MAX_LINES_PER_TICK: usize = 2_000;
 const NOT_SECURE_MARK: &str = "[Not Secure] ";
 
 pub struct ConsolePlugin {
-    pub language: Language,
     pub lines: ConsoleLines,
     pub answers: ConsoleAnswers,
 }
 
 impl Plugin for ConsolePlugin {
     fn build(&self, app: &mut App) {
-        let log = match AnswerSink::new(self.language.clone(), self.answers.clone()) {
+        let log = match AnswerSink::new(self.answers.clone()) {
             Ok(log) => log,
             Err(error) => {
                 tracing::error!(%error, "the console log did not start; the server runs without a console");
@@ -115,45 +113,48 @@ fn log_answers(
     registries: Option<Res<CurrentRegistries>>,
     mut console: ResMut<Console>,
 ) {
-    let chat_types = registries
-        .as_deref()
-        .and_then(|registries| registries.registry::<ChatType>());
+    let registries = registries.as_deref().map(|registries| &**registries);
     for packet in packets.read() {
         let mark = match packet.target {
             PacketTarget::AllPlayers => Some(NOT_SECURE_MARK),
             PacketTarget::SinglePlayer(PlayerSession::SERVER) => None,
             _ => continue,
         };
-        let line = match &packet.data {
-            PacketPayload::SystemChat(chat) if !chat.overlay => Some(chat.content.clone()),
-            PacketPayload::PlayerChat(chat) => match &chat.unsigned_content {
-                Some(content) => content.to_text().ok(),
-                None => Some(Text::text(chat.content.clone())),
+        let (content, chat_type, sender, target) = match &packet.data {
+            PacketPayload::SystemChat(chat) if !chat.overlay => {
+                console.log.push(ConsoleAnswer::Line(chat.content.clone()));
+                continue;
             }
-            .and_then(|content| {
-                let decoration = chat_types
-                    .and_then(|types| types.values().get(usize::try_from(chat.chat_type.0).ok()?));
-                chat_line(
-                    decoration,
-                    mark,
-                    &chat.sender_name,
-                    chat.target_name.as_ref(),
+            PacketPayload::PlayerChat(chat) => {
+                let content = match &chat.unsigned_content {
+                    Some(content) => content.to_text().ok(),
+                    None => Some(Text::text(chat.content.clone())),
+                };
+                (
                     content,
-                )
-            }),
-            PacketPayload::DisguisedChat(chat) => chat.message.to_text().ok().and_then(|content| {
-                let decoration = chat_types
-                    .and_then(|types| types.values().get(usize::try_from(chat.chat_type.0).ok()?));
-                chat_line(
-                    decoration,
-                    mark,
+                    chat.chat_type.0,
                     &chat.sender_name,
-                    chat.target_name.as_ref(),
-                    content,
+                    &chat.target_name,
                 )
-            }),
+            }
+            PacketPayload::DisguisedChat(chat) => (
+                chat.message.to_text().ok(),
+                chat.chat_type.0,
+                &chat.sender_name,
+                &chat.target_name,
+            ),
             _ => continue,
         };
+        let line = content.and_then(|content| {
+            chat_line(
+                registries,
+                chat_type,
+                mark,
+                sender,
+                target.as_ref(),
+                content,
+            )
+        });
         if let Some(line) = line {
             console.log.push(ConsoleAnswer::Line(line));
         } else {
@@ -169,7 +170,8 @@ fn log_answers(
 }
 
 fn chat_line(
-    chat_type: Option<&ChatType>,
+    registries: Option<&Registries>,
+    chat_type: u32,
     mark: Option<&'static str>,
     sender: &RawText<'_>,
     target: Option<&RawText<'_>>,
@@ -177,10 +179,7 @@ fn chat_line(
 ) -> Option<RawText<'static>> {
     let sender = sender.to_text().ok()?;
     let target = target.map(RawText::to_text).transpose().ok()?;
-    let decorated = match chat_type {
-        Some(chat_type) => chat_type.chat.decorate(&sender, target.as_ref(), content),
-        None => content,
-    };
+    let decorated = decorate(registries, chat_type, &sender, target.as_ref(), content);
     let line = match mark {
         Some(mark) => Text::text(mark) + decorated,
         None => decorated,

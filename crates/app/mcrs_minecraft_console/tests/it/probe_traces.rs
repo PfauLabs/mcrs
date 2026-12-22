@@ -1,13 +1,10 @@
-use crate::embedded_server::{EmbeddedHost, EmbeddedServer};
+use crate::embedded_server::EmbeddedServer;
 use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_probe_trace::{KnownDifferences, Scenario, Trace, differences};
 use std::fs;
 use std::path::Path;
-use std::time::Duration;
 
 const PROBE: &str = "../../../tools/mcrs_minecraft_probe";
-
-const QUIET: Duration = Duration::from_millis(250);
 
 #[test]
 fn the_scenarios_on_the_embedded_server_match_the_vanilla_traces() {
@@ -37,17 +34,7 @@ fn the_scenarios_on_the_embedded_server_match_the_vanilla_traces() {
         .unwrap();
 
         let server = EmbeddedServer::start(&scenario.target, BanList::read(&ban_file));
-        let runtime = tokio::runtime::Runtime::new().unwrap();
-        let mut host = EmbeddedHost {
-            server: &server,
-            ban_file: Some(ban_file.clone()),
-        };
-        let mcrs = runtime.block_on(mcrs_minecraft_probe::run(
-            &run,
-            server.address,
-            QUIET,
-            &mut host,
-        ));
+        let mcrs = server.run(&run, Some(ban_file));
         server.stop();
         fs::remove_dir_all(&directory).ok();
 

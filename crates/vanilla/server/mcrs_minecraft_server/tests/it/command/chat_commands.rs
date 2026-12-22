@@ -1,16 +1,14 @@
 use crate::command::commands::{OPERATOR, start};
+use crate::host_app::PlayServer;
 use crate::mock_connection;
 use crate::support::{chats, reply};
 
-use bytes::BytesMut;
-use mcrs_minecraft_engine_bridge::SessionConnection;
+use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_bus::PacketPayload;
-use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_shared::WallClockStart;
+use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
-use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, ConnectionState, Decode, Packet, PacketDecoder, VarInt,
-};
+use mcrs_minecraft_protocol::{Bounded, Decode, Packet, VarInt};
 use mcrs_minecraft_protocol_field::player::{CommandArgumentSignature, MessageSignature};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommandSigned;
 use mcrs_minecraft_text::{Color, IntoText, TextContent};
@@ -187,9 +185,13 @@ const CASES: [(&str, &str, MessageSignature, &[&str], u64, Outcome); 18] = [
 #[test]
 fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
     use Outcome::{Disconnected, Refused, Runs};
+    let mut client = SignedClient::join();
     for (case, line, last_seen_messages, entries, timestamp, expected) in CASES {
         let SignedRun { disconnect, sent } =
-            send_signed(line, last_seen_messages, entries, timestamp);
+            client.send(line, last_seen_messages, entries, timestamp);
+        if disconnect.is_some() {
+            client = SignedClient::join();
+        }
         let replies = chats(&sent);
         let refused = replies.contains(&reply(SIGNATURE).color(Color::RED));
         let runs = sent.iter().any(|packet| {
@@ -226,64 +228,62 @@ struct SignedRun {
     sent: Vec<PacketPayload>,
 }
 
-fn send_signed(
-    line: &str,
-    last_seen_messages: MessageSignature,
-    entries: &[&str],
-    timestamp: u64,
-) -> SignedRun {
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
-    let connection = server
-        .app
-        .world()
-        .get::<SessionConnection>(op)
-        .unwrap()
-        .entity();
-    let (mut raw, mut outgoing) = mock_connection::make_mock_raw_connection();
-    mock_connection::bring_client_to(ConnectionState::Game, &mut raw, &mut outgoing);
-    server
-        .app
-        .world_mut()
-        .entity_mut(connection)
-        .insert(ServerSideConnection { raw: Box::new(raw) });
-    let argument_signatures = entries
-        .iter()
-        .map(|name| CommandArgumentSignature {
-            argument_name: Bounded(*name),
-            signature: &ZERO_SIGNATURE,
-        })
-        .collect();
-    server.app.insert_resource(WallClockStart::new(START));
-    let sent = server.send(
-        op,
-        &ServerboundChatCommandSigned {
-            command: Bounded(line),
-            timestamp,
-            salt: 0,
-            argument_signatures,
-            last_seen_messages,
-        },
-    );
+struct SignedClient {
+    server: PlayServer,
+    op: Entity,
+    outgoing: OutboundReceiver,
+}
 
-    let mut decoder = PacketDecoder::new();
-    while let Ok(blob) = outgoing.try_recv() {
-        decoder.queue_bytes(BytesMut::from(&blob[..]));
-    }
-    let mut disconnect = None;
-    while let Some(frame) = decoder
-        .try_next_packet(CompressionThreshold::default())
-        .unwrap()
-    {
-        if frame.id == ClientboundDisconnect::ID {
-            let reason = ClientboundDisconnect::decode(&mut &frame.body[..])
-                .unwrap()
-                .reason;
-            disconnect = match &reason.content {
-                TextContent::Translate { translate, .. } => Some(translate.to_string()),
-                other => panic!("{line}: {other:?}"),
-            };
+impl SignedClient {
+    fn join() -> Self {
+        let mut server = start();
+        let (op, _) = server.join(OPERATOR, "Op");
+        let (_, outgoing) = server.connect(op);
+        server.app.insert_resource(WallClockStart::new(START));
+        Self {
+            server,
+            op,
+            outgoing,
         }
     }
-    SignedRun { disconnect, sent }
+
+    fn send(
+        &mut self,
+        line: &str,
+        last_seen_messages: MessageSignature,
+        entries: &[&str],
+        timestamp: u64,
+    ) -> SignedRun {
+        let argument_signatures = entries
+            .iter()
+            .map(|name| CommandArgumentSignature {
+                argument_name: Bounded(*name),
+                signature: &ZERO_SIGNATURE,
+            })
+            .collect();
+        let sent = self.server.send(
+            self.op,
+            &ServerboundChatCommandSigned {
+                command: Bounded(line),
+                timestamp,
+                salt: 0,
+                argument_signatures,
+                last_seen_messages,
+            },
+        );
+        let disconnect = mock_connection::received_frames(&mut self.outgoing)
+            .iter()
+            .filter(|frame| frame.id == ClientboundDisconnect::ID)
+            .map(|frame| {
+                let reason = ClientboundDisconnect::decode(&mut &frame.body[..])
+                    .unwrap()
+                    .reason;
+                match &reason.content {
+                    TextContent::Translate { translate, .. } => translate.to_string(),
+                    other => panic!("{line}: {other:?}"),
+                }
+            })
+            .last();
+        SignedRun { disconnect, sent }
+    }
 }

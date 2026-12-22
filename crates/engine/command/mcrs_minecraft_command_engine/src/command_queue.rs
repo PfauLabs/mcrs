@@ -48,11 +48,7 @@ pub(crate) struct QueuedLine {
 
 pub(crate) enum LinePacket {
     Command,
-    Signed(SignedLine),
-}
-
-pub(crate) struct SignedLine {
-    pub(crate) signed_arguments: Vec<String>,
+    Signed(Vec<String>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -186,8 +182,11 @@ pub(crate) fn queue_signed_command_line(
         name.push_str(entry.argument_name.0);
         signed_arguments.push(name);
     }
-    let signed = SignedLine { signed_arguments };
-    queue.push_line(player, packet.command.0, LinePacket::Signed(signed));
+    queue.push_line(
+        player,
+        packet.command.0,
+        LinePacket::Signed(signed_arguments),
+    );
 }
 
 pub(crate) fn queue_suggestion_request(

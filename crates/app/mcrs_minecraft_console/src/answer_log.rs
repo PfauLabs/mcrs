@@ -8,7 +8,7 @@ use mcrs_minecraft_text::RawText;
 
 #[derive(Clone)]
 pub enum ConsoleAnswers {
-    Log,
+    Log(Language),
     Channel(flume::Sender<ConsoleAnswer>),
 }
 
@@ -24,9 +24,9 @@ pub(crate) enum AnswerSink {
 }
 
 impl AnswerSink {
-    pub(crate) fn new(language: Language, answers: ConsoleAnswers) -> io::Result<Self> {
+    pub(crate) fn new(answers: ConsoleAnswers) -> io::Result<Self> {
         match answers {
-            ConsoleAnswers::Log => AnswerLog::spawn(language).map(Self::Log),
+            ConsoleAnswers::Log(language) => AnswerLog::spawn(language).map(Self::Log),
             ConsoleAnswers::Channel(send) => Ok(Self::Channel(AnswerChannel {
                 send,
                 backlog: VecDeque::new(),

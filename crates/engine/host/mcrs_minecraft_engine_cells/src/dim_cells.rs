@@ -56,6 +56,7 @@ impl Plugin for DimCellsPlugin {
         app.init_resource::<EntityIdRanges>();
         app.init_resource::<PlayerRoster>();
         app.init_resource::<RunningDimensions>();
+        app.init_resource::<WallClockStart>();
         app.add_message::<DimOpened>();
         app.add_message::<DimClosed>();
         app.add_message::<JoinPrepared>();
@@ -749,7 +750,7 @@ fn lend(worlds: &mut Worlds, cell: CellId) {
 
 struct Globals {
     game_time: GameTime,
-    wall_clock: Option<WallClockStart>,
+    wall_clock: WallClock,
     pause: GamePause,
     birth_clock: BirthClock,
     clocks: Option<WorldClocks>,
@@ -769,7 +770,11 @@ impl Globals {
     fn read(host: &World) -> Self {
         Self {
             game_time: host.get_resource::<GameTime>().copied().unwrap_or_default(),
-            wall_clock: host.get_resource::<WallClockStart>().copied(),
+            wall_clock: host
+                .get_resource::<WallClockStart>()
+                .copied()
+                .unwrap_or_default()
+                .now(),
             pause: host
                 .get_resource::<GamePause>()
                 .copied()
@@ -802,7 +807,6 @@ impl Globals {
         entity_id_grant: Option<EntityIdRange>,
         save: Option<SaveRequest>,
         tick_timing: Option<TickTiming>,
-        wall_clock: Option<WallClock>,
     ) -> DimInput {
         let (control, serverbound, column_requests) = match routed {
             Some(RoutedInput {
@@ -816,7 +820,7 @@ impl Globals {
         DimInput {
             save,
             game_time: self.game_time,
-            wall_clock,
+            wall_clock: self.wall_clock,
             pause: self.pause,
             birth_clock: self.birth_clock,
             clocks: self.clocks.clone(),
@@ -896,15 +900,7 @@ pub fn tick_dimensions(world: &mut World) {
             && let Some(cell) = cells.owner(routed.dim)
         {
             let commands = routed.carries_commands();
-            let player_messages = routed.carries_player_messages();
-            split.insert(
-                cell,
-                CellInput {
-                    routed,
-                    commands,
-                    player_messages,
-                },
-            );
+            split.insert(cell, CellInput { routed, commands });
         }
     }
     let mut players: FxHashMap<CellId, Vec<RosterRow>> = world
@@ -932,18 +928,12 @@ pub fn tick_dimensions(world: &mut World) {
                 .as_ref()
                 .filter(|input| input.commands)
                 .and(tick_timing);
-            let wall_clock = input
-                .as_ref()
-                .filter(|input| input.player_messages)
-                .and(globals.wall_clock)
-                .map(WallClockStart::now);
             globals.input(
                 input.map(|input| input.routed),
                 players.remove(&cell),
                 granted.remove(&cell),
                 save,
                 timing,
-                wall_clock,
             )
         });
     }
@@ -952,7 +942,6 @@ pub fn tick_dimensions(world: &mut World) {
 struct CellInput {
     routed: RoutedInput,
     commands: bool,
-    player_messages: bool,
 }
 
 #[cfg(test)]

@@ -14,12 +14,10 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChat;
 use mcrs_minecraft_text::{Color, IntoText, RawText, Text, is_allowed_chat_character};
 use tracing::{info, warn};
 
-use mcrs_minecraft_game_registries::chat_type::ChatType;
-use mcrs_minecraft_protocol_clientbound::chat::ChatTypeId;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::rl;
 
-use crate::command_chat::is_plain;
+use crate::sender::chat_type_id;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ChatPlugin;
@@ -43,6 +41,7 @@ impl Plugin for ChatPlugin {
 fn handle_chat(
     event: On<Received<ServerboundChat<'static>>>,
     sender_query: Query<(&GameProfile, Option<&ClientInfo>, &Owner)>,
+    clock: Res<WallClock>,
     mut packet_writer: MessageWriter<OutboundPlayerPacket>,
     mut commands: Commands,
 ) {
@@ -76,26 +75,21 @@ fn handle_chat(
 
     let username = profile.username.clone();
     let uuid = profile.id;
+    let timestamp = clock.unix_millis;
     commands.queue(move |world: &mut World| {
         world.trigger_ref(&mut chat_event);
         if chat_event.cancelled {
             return;
         }
-        let Some(timestamp) = world.get_resource::<WallClock>().map(|clock| clock.unix_millis)
-        else {
-            warn!(player = %username, "dropping a chat line: the dimension has no wall clock");
-            return;
-        };
-        let Some(chat_type) = world
-            .get_resource::<CurrentRegistries>()
-            .and_then(|registries| registries.registry::<ChatType>())
-            .and_then(|registry| registry.by_name(rl!("minecraft:chat")))
-            .map(|id| ChatTypeId(u32::from(id.number())))
-        else {
+        let registries = world.get_resource::<CurrentRegistries>();
+        let Some(chat_type) = chat_type_id(
+            registries.map(|registries| &**registries),
+            rl!("minecraft:chat"),
+        ) else {
             warn!(player = %username, "dropping a chat line: the registries hold no chat type minecraft:chat");
             return;
         };
-        let unsigned_content = if is_plain(&chat_event.text, &body) {
+        let unsigned_content = if chat_event.text.collapse_to_string() == Some(body.as_str()) {
             None
         } else {
             match RawText::from_text(&chat_event.text) {

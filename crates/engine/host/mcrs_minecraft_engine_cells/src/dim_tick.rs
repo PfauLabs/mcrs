@@ -51,7 +51,7 @@ pub type DimWorld = SubAppWorld<DimInput, DimOutput>;
 pub struct DimInput {
     pub(crate) save: Option<mcrs_minecraft_engine_columns::SaveRequest>,
     pub(crate) game_time: GameTime,
-    pub(crate) wall_clock: Option<WallClock>,
+    pub(crate) wall_clock: WallClock,
     pub(crate) pause: GamePause,
     pub(crate) birth_clock: BirthClock,
     pub(crate) clocks: Option<WorldClocks>,
@@ -171,14 +171,7 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     if let Some(mut time) = world.get_resource_mut::<GameTime>() {
         time.set_if_neq(input.game_time);
     }
-    if let Some(wall_clock) = input.wall_clock {
-        match world.get_resource_mut::<WallClock>() {
-            Some(mut clock) => {
-                clock.set_if_neq(wall_clock);
-            }
-            None => world.insert_resource(wall_clock),
-        }
-    }
+    world.insert_resource(input.wall_clock);
     match world.get_resource_mut::<GamePause>() {
         Some(mut pause) => {
             pause.set_if_neq(input.pause);
@@ -383,7 +376,7 @@ mod tests {
         DimInput {
             save,
             game_time: GameTime(0),
-            wall_clock: None,
+            wall_clock: WallClock { unix_millis: 0 },
             pause: GamePause::Running,
             birth_clock: BirthClock(0),
             clocks: None,

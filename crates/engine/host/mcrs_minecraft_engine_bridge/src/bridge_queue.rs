@@ -1,10 +1,10 @@
 use std::collections::VecDeque;
 
 use bevy_ecs::component::Component;
-use bytes::{Bytes, BytesMut};
+use bytes::Bytes;
 use mcrs_minecraft_engine_connection::PacketKind;
 
-use crate::player_chat_index::{PlayerChatIndex, encode_body};
+use crate::player_chat_index::PlayerChatIndex;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 
 #[derive(Component, Default)]
@@ -15,17 +15,7 @@ pub struct OutboundQueue {
 
 impl OutboundQueue {
     pub fn push(&mut self, pkt: OutboundPlayerPacket) {
-        let packet = match pkt.data {
-            PacketPayload::PlayerChat(chat) => match encode_body(&chat, &mut BytesMut::new()) {
-                Ok(body) => QueuedPacket::PlayerChat(body),
-                Err(error) => {
-                    tracing::warn!("a player chat did not encode: {error:#}");
-                    return;
-                }
-            },
-            payload => QueuedPacket::from(payload),
-        };
-        self.push_queued(packet);
+        self.push_queued(QueuedPacket::from(pkt.data));
     }
 
     pub fn push_queued(&mut self, packet: QueuedPacket) {

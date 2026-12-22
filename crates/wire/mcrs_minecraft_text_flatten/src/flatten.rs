@@ -3,7 +3,7 @@ use std::fmt::Write;
 use mcrs_minecraft_lang::{Piece, template_pieces};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_text::FormatCode;
-use mcrs_minecraft_text::{Color, Style, Text, TextContent, TextTypes, TranslateArg};
+use mcrs_minecraft_text::{Color, Text, TextContent, TextTypes, TranslateArg};
 
 use crate::projection::Projection;
 use crate::resolved_style::{GlyphFont, ResolvedStyle};
@@ -140,7 +140,7 @@ impl<H: TextHost, F> Walk<'_, H, F> {
                 self.piece(&digits, style);
                 self.scratch = digits;
             }
-            TranslateArg::Text(text) => match plain_string(text) {
+            TranslateArg::Text(text) => match text.collapse_to_string() {
                 Some("") => {
                     self.spend_piece();
                 }
@@ -191,17 +191,6 @@ impl<H: TextHost, F> Walk<'_, H, F> {
         if !rest.is_empty() {
             (self.emit)(rest, style);
         }
-    }
-}
-
-fn plain_string<I: TextTypes>(text: &Text<I>) -> Option<&str> {
-    match &text.content {
-        TextContent::Text { text: literal }
-            if text.extra.is_empty() && text.style == Style::default() =>
-        {
-            Some(literal)
-        }
-        _ => None,
     }
 }
 

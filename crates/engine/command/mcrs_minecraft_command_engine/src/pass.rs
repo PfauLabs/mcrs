@@ -1,7 +1,7 @@
 use crate::answer_suggestion::answer_suggestion;
 use crate::command_event::CommandEvent;
 use crate::command_limits::CommandLimits;
-use crate::command_queue::{CommandQueue, LinePacket, QueuedLine};
+use crate::command_queue::{CommandQueue, QueuedLine};
 use crate::executor::{Deferred, DimExecutor, has_health, settle};
 use crate::parse_line::{LineToParse, ParseSource, ParsedLine, parse_line};
 use bevy_ecs::entity::Entity;
@@ -155,7 +155,6 @@ impl Run<'_> {
         player: PlayerSession,
         line: String,
         source: ParseSource,
-        packet: LinePacket,
     ) -> (String, Option<ParsedLine>) {
         let chain = self
             .world
@@ -166,7 +165,6 @@ impl Run<'_> {
             player,
             line,
             source,
-            packet,
             chain,
         };
         let parsed = self
@@ -201,7 +199,7 @@ impl Run<'_> {
             return line;
         };
         let id = self.open_line();
-        let (line, parsed) = self.parse::<S>(player, line, ParseSource::Player, packet);
+        let (line, parsed) = self.parse::<S>(player, line, ParseSource::Player(packet));
         let Some(ParsedLine { source, player_run }) = parsed else {
             self.end_line(id, player, 0);
             return line;
@@ -245,12 +243,7 @@ impl Run<'_> {
             ..
         } = handoff;
         let id = line_id.unwrap_or_else(|| self.open_line());
-        let (line, parsed) = self.parse::<S>(
-            output,
-            line,
-            ParseSource::Given(origin),
-            LinePacket::Command,
-        );
+        let (line, parsed) = self.parse::<S>(output, line, ParseSource::Given(origin));
         let Some(ParsedLine { source: origin, .. }) = parsed else {
             self.end_line(id, output, 0);
             return;

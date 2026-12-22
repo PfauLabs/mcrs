@@ -64,7 +64,7 @@ use mcrs_minecraft_protocol::common::{
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{Bounded, Encode, ErrorKind, Packet, RawBytes, WritePacket};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundCustomPayload, ClientboundPing, ClientboundPlayerInfoUpdate,
+    ClientboundCustomPayload, ClientboundPing, ClientboundPlayerChat, ClientboundPlayerInfoUpdate,
 };
 use mcrs_minecraft_protocol_clientbound::player_list::{PlayerListActions, PlayerListEntry};
 use mcrs_minecraft_protocol_translation::Transform;
@@ -151,9 +151,7 @@ pub fn bridge_outbound(
             continue;
         };
         let packet = match msg.data {
-            payload if rest.is_empty() && !matches!(payload, PacketPayload::PlayerChat(_)) => {
-                Ok(QueuedPacket::from(payload))
-            }
+            payload if rest.is_empty() => Ok(QueuedPacket::from(payload)),
             payload => encode_once(buffer, payload, &mut telemetry),
         };
         let packet = match packet {
@@ -562,6 +560,16 @@ fn write_queue(
                     let packet = IndexedPlayerChat {
                         index: chat_index.next(),
                         body: &body,
+                    };
+                    if append_packet(entity, raw, &packet, telemetry) {
+                        chat_index.advance();
+                    }
+                }
+                QueuedPacket::Payload(PacketPayload::PlayerChat(chat)) => {
+                    telemetry.packets.count(PacketKind::Other);
+                    let packet = ClientboundPlayerChat {
+                        global_index: chat_index.next(),
+                        body: chat.body(),
                     };
                     if append_packet(entity, raw, &packet, telemetry) {
                         chat_index.advance();

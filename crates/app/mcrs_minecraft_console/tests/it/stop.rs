@@ -1,9 +1,6 @@
-use crate::embedded_server::{EmbeddedHost, EmbeddedServer};
+use crate::embedded_server::EmbeddedServer;
 use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_probe_trace::{Observed, Scenario};
-use std::time::Duration;
-
-const QUIET: Duration = Duration::from_millis(250);
 
 const STOP_FROM_THE_OWNER: &str = r#"{
     "target": { "operators": ["stopowner"], "operator_levels": { "stopowner": 4 } },
@@ -52,18 +49,7 @@ fn stop_gives_its_feedback_and_then_shuts_the_server_down() {
         let scenario: Scenario = serde_json::from_str(scenario).unwrap();
         let expected: Observed = serde_json::from_str(expected).unwrap();
         let server = EmbeddedServer::start(&scenario.target, BanList::default());
-        let runtime = tokio::runtime::Runtime::new().unwrap();
-        let trace = runtime
-            .block_on(mcrs_minecraft_probe::run(
-                &scenario,
-                server.address,
-                QUIET,
-                &mut EmbeddedHost {
-                    server: &server,
-                    ban_file: None,
-                },
-            ))
-            .unwrap();
+        let trace = server.run(&scenario, None).unwrap();
         server.wait_for_exit();
 
         let stop = trace.steps.last().unwrap();
