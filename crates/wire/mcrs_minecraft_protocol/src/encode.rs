@@ -50,7 +50,7 @@ impl PacketEncoder {
     }
 
     pub fn take(&mut self) -> BytesMut {
-        if self.buf.len() > KEPT_CAPACITY {
+        if self.buf.capacity() > KEPT_CAPACITY {
             mem::take(&mut self.buf)
         } else {
             self.buf.split()
@@ -229,14 +229,30 @@ mod tests {
     }
 
     #[test]
+    fn a_large_compressed_packet_does_not_stay_in_the_buffer() {
+        let mut encoder = PacketEncoder::new();
+        encoder
+            .append_encoded(&[0; KEPT_CAPACITY * 2], CompressionThreshold(256))
+            .unwrap();
+        assert!(encoder.buf.len() <= KEPT_CAPACITY);
+        assert!(encoder.buf.capacity() > KEPT_CAPACITY);
+        drop(encoder.take());
+        encoder.buf.reserve(1);
+        assert!(encoder.buf.capacity() <= KEPT_CAPACITY);
+    }
+
+    #[test]
     fn a_small_batch_reuses_the_buffer() {
         let mut encoder = PacketEncoder::new();
-        let [_, second, third] = [(); 3].map(|()| {
+        let mut pointers = Vec::new();
+        for _ in 0..3 {
             encoder
                 .append_encoded(&[0; 1024], CompressionThreshold(-1))
                 .unwrap();
-            encoder.take().as_ptr()
-        });
-        assert_eq!(second, third);
+            let batch = encoder.take();
+            assert!(encoder.buf.capacity() > 0);
+            pointers.push(batch.as_ptr());
+        }
+        assert_eq!(pointers[1], pointers[2]);
     }
 }
