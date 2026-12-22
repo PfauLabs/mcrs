@@ -45,15 +45,18 @@ pub fn on_player_disconnect(
     mut dim_channels: ResMut<DimInputs>,
     mut commands: Commands,
 ) {
-    let Ok(host_anchor_ref) = connection_refs.get(trigger.event().entity) else {
-        return;
-    };
-    process_disconnect(
-        host_anchor_ref.0,
-        sessions.reborrow(),
-        &mut dim_channels,
-        commands.reborrow(),
-    );
+    let socket = trigger.event().entity;
+    if let Ok(host_anchor_ref) = connection_refs.get(socket) {
+        process_disconnect(
+            host_anchor_ref.0,
+            sessions.reborrow(),
+            &mut dim_channels,
+            commands.reborrow(),
+        );
+    }
+    if let Ok(mut socket_entity) = commands.get_entity(socket) {
+        socket_entity.try_despawn();
+    }
 }
 
 pub fn process_disconnect(
