@@ -102,6 +102,16 @@ fn shared() -> Vec<Case> {
             }]}),
         ),
         same(
+            json!({"minecraft:container": [{"slot": 3, "item": {
+                "id": "minecraft:stick", "count": 1,
+                "components": {"minecraft:dyed_color": 7}
+            }}]}),
+            json!({"minecraft:container": [{"slot": 3, "item": {
+                "id": "minecraft:stick", "count": 1,
+                "components": {"minecraft:dyed_color": {"rgb": 7}}
+            }}]}),
+        ),
+        same(
             json!({"minecraft:trim": {
                 "material": {
                     "asset_name": "gold", "description": "m",
