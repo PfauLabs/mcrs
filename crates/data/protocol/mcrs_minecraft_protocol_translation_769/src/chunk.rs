@@ -111,8 +111,8 @@ fn heightmaps(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     e.replace(&maps, maps.value())
 }
 
-fn section_data<'a>(
-    e: &mut Editor<'a, '_>,
+fn section_data(
+    e: &mut Editor<'_, '_>,
     scratch: &mut Vec<u8>,
     write: impl FnOnce(&mut &[u8], &mut Vec<u8>) -> Result<(), TranslateError>,
 ) -> Result<(), TranslateError> {

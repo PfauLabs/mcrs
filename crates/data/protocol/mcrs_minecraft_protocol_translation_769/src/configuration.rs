@@ -92,9 +92,10 @@ fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), Transla
         }
         "minecraft:trim_pattern" => {
             let template = alloc::format!("minecraft:{path}_armor_trim_smithing_template");
-            let template = match ITEM_769.id_of(&template).is_some() {
-                true => template,
-                false => DEFAULT_TEMPLATE.to_string(),
+            let template = if ITEM_769.id_of(&template).is_some() {
+                template
+            } else {
+                DEFAULT_TEMPLATE.to_string()
             };
             body.put_string("template_item", template);
         }

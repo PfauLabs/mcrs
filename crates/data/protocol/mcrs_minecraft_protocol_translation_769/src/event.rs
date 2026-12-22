@@ -57,11 +57,8 @@ pub(crate) fn up(text: &mut NbtCompound, mapped: &mut Mapped) {
 }
 
 pub(crate) fn take(compound: &mut NbtCompound, name: &str) -> Option<NbtTag> {
-    let at = compound
-        .child_tags
-        .iter()
-        .position(|(key, _)| key == name)?;
-    Some(compound.child_tags.remove(at).1)
+    let mut taken = compound.child_tags.extract_if(.., |(key, _)| key == name);
+    taken.next().map(|(_, value)| value)
 }
 
 fn rename(
