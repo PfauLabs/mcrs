@@ -14,6 +14,14 @@ pub const SIMULATION_DISTANCE_DEFAULT: u8 = 12;
 pub const MENU_BACKGROUND_BLUR_RANGE: RangeInclusive<u8> = 0..=10;
 pub const MENU_BACKGROUND_BLUR_DEFAULT: u8 = 5;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextBackground {
+    #[default]
+    Chat,
+    Everywhere,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 #[serde(default, deny_unknown_fields)]
@@ -39,6 +47,7 @@ pub struct ClientOptions {
     pub save_unsent_chats: bool,
     pub auto_suggest_commands: bool,
     pub text_background_opacity: f32,
+    pub text_background: TextBackground,
     pub pause_on_lost_focus: bool,
 }
 
@@ -65,6 +74,7 @@ impl Default for ClientOptions {
             save_unsent_chats: false,
             auto_suggest_commands: true,
             text_background_opacity: 0.5,
+            text_background: TextBackground::default(),
             pause_on_lost_focus: true,
         }
     }
@@ -130,6 +140,7 @@ impl ClientOptions {
             save_unsent_chats,
             auto_suggest_commands,
             text_background_opacity,
+            text_background,
             pause_on_lost_focus,
         } = *after;
         let kept = *self;
@@ -188,6 +199,11 @@ impl ClientOptions {
             &mut self.text_background_opacity,
             before.text_background_opacity,
             text_background_opacity,
+        );
+        take_change(
+            &mut self.text_background,
+            before.text_background,
+            text_background,
         );
         take_change(
             &mut self.pause_on_lost_focus,

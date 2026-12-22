@@ -142,6 +142,7 @@ fn project_options(
                 auto_suggest: options.auto_suggest_commands,
                 save_unsent: options.save_unsent_chats,
                 text_background_opacity: options.text_background_opacity,
+                text_background: options.text_background,
             });
     }
 }

@@ -315,6 +315,7 @@ pub fn span_quads(
             image,
             color,
             style,
+            scale: _,
         } = *quad
         else {
             continue;

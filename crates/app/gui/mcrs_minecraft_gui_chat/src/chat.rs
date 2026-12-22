@@ -10,7 +10,8 @@ use crate::chat_suggestions;
 use crate::chat_view::{
     BOTTOM, CHAT_WIDTH, ChatFocus, GRAY, LINE, RED, input_bounds, per_page, text_origin, text_under,
 };
-use mcrs_minecraft_client_chat::Chat;
+use mcrs_minecraft_client_chat::{Chat, ChatOptions};
+use mcrs_minecraft_client_options::TextBackground;
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_font::{ClientLanguage, Font, Hover, Span, SpanEvents, Wrap, text_spans, wrap};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
@@ -47,6 +48,13 @@ const MODIFIED_ICON: &str = "icon/chat_modified";
 fn with_alpha(color: u32, alpha: f32) -> u32 {
     let base = f32::from((color >> 24) as u8);
     ((base * alpha) as u32) << 24 | (color & 0x00FF_FFFF)
+}
+
+fn input_fill(options: &ChatOptions) -> u32 {
+    match options.text_background {
+        TextBackground::Chat => INPUT_FILL,
+        TextBackground::Everywhere => with_alpha(0xFF00_0000, options.text_background_opacity),
+    }
 }
 
 pub(crate) struct ChatPointer<'a> {
@@ -254,10 +262,6 @@ fn input_box(
     runs: &mut Vec<EditBoxRun>,
     out: &mut impl QuadSink,
 ) {
-    out.push(GuiQuad::Fill {
-        rect: IRect::new(2, size.height - 14, size.width - 2, size.height - 2),
-        color: INPUT_FILL,
-    });
     runs.clear();
     input_runs(screen, runs);
     screen.draw_input(
@@ -326,7 +330,17 @@ pub(crate) fn draw(
     );
     if let Some((text, alpha)) = chat.overlay.shown(tick.0, 0.0).filter(|_| !hud_hidden) {
         let spans = text_spans(text, &language, u32::from(alpha) << 24 | 0x00FF_FFFF);
-        draw_centered_text(font, size.width / 2, size.height - 72, &spans, &mut out);
+        let (center, top) = (size.width / 2, size.height - 72);
+        if chat.options.text_background == TextBackground::Everywhere {
+            let width = font.width(&spans);
+            let left = center - width / 2;
+            let alpha = chat.options.text_background_opacity * f32::from(alpha);
+            out.push(GuiQuad::Fill {
+                rect: IRect::new(left - 2, top - 2, left + width + 2, top + 11),
+                color: (alpha as u32) << 24,
+            });
+        }
+        draw_centered_text(font, center, top, &spans, &mut out);
     }
     let Some(screen) = input else {
         return;
@@ -334,6 +348,10 @@ pub(crate) fn draw(
     let screen = *screen;
     let now_ms = gui_clock(&time);
     let blink = screen.next_blink_ms(now_ms);
+    out.push(GuiQuad::Fill {
+        rect: IRect::new(2, size.height - 14, size.width - 2, size.height - 2),
+        color: input_fill(&chat.options),
+    });
     input_box(size, &atlas, font, screen, now_ms, &mut runs, &mut out);
     if let Some(rows) = chat_suggestions::list_rows(size, font, screen) {
         chat_suggestions::suggestion_list(font, screen, &rows, &mut out);
@@ -679,6 +697,7 @@ mod tests {
                     image: font.glyph('h').image.unwrap(),
                     color: 0xFFFF_FFFF,
                     style: GlyphStyle::default(),
+                    scale: 1.0,
                 }),
                 "{out:?}"
             );

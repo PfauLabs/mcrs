@@ -358,6 +358,7 @@ mod tests {
                     image: corpus_font().glyph('_').image.unwrap(),
                     color: shadow_color(text),
                     style: mcrs_minecraft_font::GlyphStyle::default(),
+                    scale: 1.0,
                 },
                 GuiQuad::Glyph {
                     pen: Vec2::new((after_end) as f32, (ty) as f32),
@@ -365,6 +366,7 @@ mod tests {
                     image: corpus_font().glyph('_').image.unwrap(),
                     color: text,
                     style: mcrs_minecraft_font::GlyphStyle::default(),
+                    scale: 1.0,
                 },
             ];
             let bar = GuiQuad::Fill {

@@ -319,6 +319,7 @@ mod tests {
             image: font.glyph(glyph).image.unwrap(),
             color,
             style: GlyphStyle::default(),
+            scale: 1.0,
         };
         assert_eq!(
             layer_quads(&mut app),

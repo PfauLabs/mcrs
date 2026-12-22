@@ -6,6 +6,7 @@ use mcrs_minecraft_chat_client::{
     ChatAbilities, ChatLog, ChatScreen, Context, History, Overlay, RequestIds, Tag,
 };
 use mcrs_minecraft_client_connection::ClientConnection;
+use mcrs_minecraft_client_options::TextBackground;
 use mcrs_minecraft_client_session::{CurrentDimension, JoinedGame, LocalPlayer};
 use mcrs_minecraft_command::{CommandLevel, Lookup, Source};
 use mcrs_minecraft_command_argument::TimeLookup;
@@ -77,6 +78,7 @@ pub struct ChatOptions {
     pub auto_suggest: bool,
     pub save_unsent: bool,
     pub text_background_opacity: f32,
+    pub text_background: TextBackground,
 }
 
 impl Default for ChatOptions {
@@ -85,6 +87,7 @@ impl Default for ChatOptions {
             auto_suggest: true,
             save_unsent: false,
             text_background_opacity: 0.5,
+            text_background: TextBackground::default(),
         }
     }
 }

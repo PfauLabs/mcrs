@@ -35,6 +35,7 @@ pub enum GuiQuad {
         image: GlyphImage,
         color: u32,
         style: GlyphStyle,
+        scale: f32,
     },
     Icon {
         origin: IVec2,

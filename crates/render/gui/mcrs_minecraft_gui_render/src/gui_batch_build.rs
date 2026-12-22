@@ -395,12 +395,15 @@ pub(crate) fn push_flat_quad(
             image,
             color,
             style,
+            scale,
         } => {
             let Some(texels) = atlas.glyph_texels(image.source, glyph, cache) else {
                 return;
             };
             AtlasQuad {
-                corners: image.corners(pen, style),
+                corners: image
+                    .corners(Vec2::ZERO, style)
+                    .map(|corner| pen + corner * scale),
                 uv: atlas.texel_uv(texels),
                 colors: [color; 4],
             }
@@ -630,6 +633,7 @@ mod tests {
             image,
             color: WHITE,
             style,
+            scale: 1.0,
         });
         let mut world = World::new();
         world.spawn(layer);

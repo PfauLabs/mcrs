@@ -15,7 +15,7 @@ pub fn draw_text(
     shadow: Shadow,
     out: &mut impl QuadSink,
 ) {
-    draw_spans(font, origin, spans, |color| color, shadow, out);
+    draw_spans(font, origin, spans, |color| color, shadow, 1.0, out);
 }
 
 pub fn draw_tinted_text(
@@ -25,7 +25,18 @@ pub fn draw_tinted_text(
     tint: impl Fn(u32) -> u32,
     out: &mut impl QuadSink,
 ) {
-    draw_spans(font, origin, spans, tint, Shadow::Drawn, out);
+    draw_spans(font, origin, spans, tint, Shadow::Drawn, 1.0, out);
+}
+
+pub fn draw_scaled_text(
+    font: &Font,
+    origin: IVec2,
+    spans: &[Span],
+    scale: f32,
+    tint: impl Fn(u32) -> u32,
+    out: &mut impl QuadSink,
+) {
+    draw_spans(font, origin, spans, tint, Shadow::Drawn, scale, out);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -40,16 +51,18 @@ fn draw_spans(
     spans: &[Span],
     tint: impl Fn(u32) -> u32,
     shadow: Shadow,
+    scale: f32,
     out: &mut impl QuadSink,
 ) {
     let mut x = origin.x as f32;
     for span in spans {
-        x = draw_glyphs(
+        x = draw_scaled_glyphs(
             font,
             Vec2::new(x, origin.y as f32),
             span.text.chars().map(|ch| (ch, span.style)),
             tint(span.color),
             shadow,
+            scale,
             out,
         );
     }
@@ -75,6 +88,18 @@ pub fn draw_glyphs(
     shadow: Shadow,
     out: &mut impl QuadSink,
 ) -> f32 {
+    draw_scaled_glyphs(font, origin, glyphs, color, shadow, 1.0, out)
+}
+
+fn draw_scaled_glyphs(
+    font: &Font,
+    origin: Vec2,
+    glyphs: impl Iterator<Item = (char, GlyphStyle)>,
+    color: u32,
+    shadow: Shadow,
+    scale: f32,
+    out: &mut impl QuadSink,
+) -> f32 {
     let mut x = origin.x;
     for (ch, style) in glyphs {
         let strikes = match style.weight {
@@ -87,20 +112,24 @@ pub fn draw_glyphs(
             for (shift, color) in under.into_iter().chain([(0.0, color)]) {
                 for strike in 0..strikes {
                     out.push(GuiQuad::Glyph {
-                        pen: Vec2::new(x + shift + strike as f32 * glyph.offset, origin.y + shift),
+                        pen: Vec2::new(
+                            x + shift * scale + strike as f32 * glyph.offset * scale,
+                            origin.y + shift * scale,
+                        ),
                         glyph: ch,
                         image,
                         color,
                         style,
+                        scale,
                     });
                 }
             }
         }
-        x += glyph.advance
-            + match style.weight {
-                Weight::Bold => glyph.offset,
-                Weight::Regular => 0.0,
-            };
+        let bold = match style.weight {
+            Weight::Bold => glyph.offset,
+            Weight::Regular => 0.0,
+        };
+        x += (glyph.advance + bold) * scale;
     }
     x
 }
@@ -124,6 +153,41 @@ mod tests {
 
     mod jar {
         use super::*;
+
+        #[test]
+        fn a_scaled_glyph_covers_the_scaled_extent_from_its_pen() {
+            let span = [Span::new("A", 0xFFFF_FFFF).bold().italic()];
+            let extents = |scale: f32| {
+                let mut out = Vec::new();
+                draw_scaled_text(
+                    corpus_font(),
+                    IVec2::ZERO,
+                    &span,
+                    scale,
+                    |color| color,
+                    &mut out,
+                );
+                out.into_iter()
+                    .map(|quad| match quad {
+                        GuiQuad::Glyph {
+                            pen,
+                            image,
+                            style,
+                            scale,
+                            ..
+                        } => image
+                            .corners(Vec2::ZERO, style)
+                            .map(|corner| pen + corner * scale),
+                        other => panic!("{other:?}"),
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let four_times: Vec<_> = extents(1.0)
+                .into_iter()
+                .map(|corners| corners.map(|corner| corner * 4.0))
+                .collect();
+            assert_eq!(extents(4.0), four_times);
+        }
 
         #[test]
         fn a_plain_string_is_drawn_as_wide_as_it_measures() {
