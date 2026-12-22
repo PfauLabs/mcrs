@@ -73,7 +73,8 @@ Fixtures and developer tools live in `tools/`, outside the layers.
   not check it again.
 - A `pub` item in layers 1–5 is a commitment to users. Keep the rest
   `pub(crate)`, and give errors that cross a public boundary a type a caller can
-  match on.
+  match on. `anyhow` is only for tests, `tools/` and `examples/`; `xtask lint`
+  rejects it in the dependencies of a crate under `crates/`.
 - A crate that is specific to the game is named `mcrs_minecraft_*`. `mcrs_*`
   is for a concept that is proven generic.
 

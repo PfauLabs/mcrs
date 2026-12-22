@@ -82,6 +82,8 @@ fn allowed(from: &str, to: &str, kind: Kind) -> Result<bool, String> {
     })
 }
 
+const UNTYPED_ERRORS: &str = "anyhow";
+
 pub fn check(workspace: &Workspace) -> Result<String, String> {
     let dirs: BTreeMap<&str, &str> = workspace
         .packages
@@ -89,8 +91,15 @@ pub fn check(workspace: &Workspace) -> Result<String, String> {
         .map(|package| (package.name.as_str(), package.dir.as_str()))
         .collect();
     let mut forbidden = Vec::new();
+    let mut untyped = Vec::new();
     for package in &workspace.packages {
         for dependency in &package.dependencies {
+            if dependency.name == UNTYPED_ERRORS
+                && dependency.kind == Kind::Normal
+                && place(&package.dir)? != Place::Outside
+            {
+                untyped.push(format!("{} ({})", package.name, package.dir));
+            }
             let Some(to) = dirs.get(dependency.name.as_str()) else {
                 continue;
             };
@@ -101,6 +110,12 @@ pub fn check(workspace: &Workspace) -> Result<String, String> {
                 ));
             }
         }
+    }
+    if !untyped.is_empty() {
+        return Err(format!(
+            "a crate under crates/ depends on {UNTYPED_ERRORS} other than as a dev-dependency; return an error type that a caller can match on: {}",
+            untyped.join("; ")
+        ));
     }
     if forbidden.is_empty() {
         Ok(format!(
