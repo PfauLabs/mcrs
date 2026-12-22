@@ -2,9 +2,12 @@ use bytes::{BufMut, BytesMut};
 use tracing::warn;
 
 use std::fmt::Display;
+use std::mem;
 
 use crate::frame::{Deflate, FrameError, encode_frame};
 use crate::{CompressionThreshold, Encode, ErrorKind, Packet, PacketError, Result};
+
+const KEPT_CAPACITY: usize = 64 * 1024;
 
 #[derive(Default)]
 pub struct PacketEncoder {
@@ -47,7 +50,11 @@ impl PacketEncoder {
     }
 
     pub fn take(&mut self) -> BytesMut {
-        self.buf.split()
+        if self.buf.len() > KEPT_CAPACITY {
+            mem::take(&mut self.buf)
+        } else {
+            self.buf.split()
+        }
     }
 }
 
@@ -204,5 +211,32 @@ mod tests {
                 "threshold {threshold}"
             );
         }
+    }
+
+    #[test]
+    fn a_large_batch_does_not_stay_in_the_buffer() {
+        let mut encoder = PacketEncoder::new();
+        for packets in [3, 1] {
+            for _ in 0..packets {
+                encoder
+                    .append_encoded(&[0; KEPT_CAPACITY / 2], CompressionThreshold(-1))
+                    .unwrap();
+            }
+            drop(encoder.take());
+        }
+        encoder.buf.reserve(1);
+        assert!(encoder.buf.capacity() <= KEPT_CAPACITY);
+    }
+
+    #[test]
+    fn a_small_batch_reuses_the_buffer() {
+        let mut encoder = PacketEncoder::new();
+        let [_, second, third] = [(); 3].map(|()| {
+            encoder
+                .append_encoded(&[0; 1024], CompressionThreshold(-1))
+                .unwrap();
+            encoder.take().as_ptr()
+        });
+        assert_eq!(second, third);
     }
 }
