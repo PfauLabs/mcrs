@@ -175,10 +175,12 @@ pub(crate) fn entity_data(
                 (EntityType::Cat, 19, Some(EntityDataKind::CatVariant)) => {
                     let keys = &cat_variant::KEYS;
                     variant(e, &holders, CAT_VARIANT, keys, DEFAULT_CAT)?;
+                    convert(e, hop, &field)?;
                 }
                 (EntityType::Frog, 17, Some(EntityDataKind::FrogVariant)) => {
                     let keys = &frog_variant::KEYS;
                     variant(e, &holders, FROG_VARIANT, keys, DEFAULT_FROG)?;
+                    convert(e, hop, &field)?;
                 }
                 (EntityType::Wolf, 22, Some(EntityDataKind::WolfVariant)) => {
                     let id = e.read::<VarInt>()?;

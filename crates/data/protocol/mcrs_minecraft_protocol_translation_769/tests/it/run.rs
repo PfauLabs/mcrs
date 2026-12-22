@@ -8,7 +8,8 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound::SYS
 use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound::SET_CREATIVE_MODE_SLOT;
 use mcrs_minecraft_protocol_translation_769::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
-    Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
+    Domain, Frame, HopContext, Phase, Records, Registry, Remap, Schema, SessionState, Settings,
+    next_record,
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx, json_to_text};
 use serde_json::Value;
@@ -18,12 +19,35 @@ pub const OLDER: i32 = 769;
 
 type Registries = BTreeMap<String, Vec<String>>;
 
-fn registries(protocol: i32) -> Registries {
+fn report(protocol: i32, name: &str) -> Value {
     let path = format!(
-        "{}/assets/mcrs/protocol_translation/{protocol}/registries.json",
+        "{}/assets/mcrs/protocol_translation/{protocol}/{name}.json",
         std::fs::canonicalize("../../../..").unwrap().display()
     );
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+fn registries(protocol: i32) -> Registries {
+    serde_json::from_value(report(protocol, "registries")).unwrap()
+}
+
+pub fn state(protocol: i32, block: &str) -> i32 {
+    static NEWER_BLOCKS: LazyLock<Value> = LazyLock::new(|| report(NEWER, "blocks"));
+    static OLDER_BLOCKS: LazyLock<Value> = LazyLock::new(|| report(OLDER, "blocks"));
+    let blocks = if protocol == NEWER {
+        &NEWER_BLOCKS
+    } else {
+        &OLDER_BLOCKS
+    };
+    let name = format!("minecraft:{block}");
+    let found = blocks["blocks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|block| block["name"] == name.as_str())
+        .unwrap();
+    let id = found["first_state"].as_i64().unwrap() + found["default_offset"].as_i64().unwrap();
+    i32::try_from(id).unwrap()
 }
 
 pub fn id(protocol: i32, registry: &str, key: &str) -> i32 {
@@ -84,6 +108,30 @@ impl Run {
     }
 
     pub fn send_in(&mut self, phase: Phase, up: bool, packet: i32, body: &[u8]) -> Vec<u8> {
+        let mut sent = self.frames(phase, up, packet, body);
+        assert_eq!(sent.len(), 1);
+        sent.remove(0).1
+    }
+
+    pub fn track(&mut self, entity: i32, kind: &str) {
+        let registry = Registry::named("minecraft:entity_type").unwrap();
+        let native = Remap::new(self.hop.newer, Schema::native(), Domain::Registry(registry));
+        let newer = u32::try_from(id(NEWER, "entity_type", kind)).unwrap();
+        let native = native.unwrap().get(newer).unwrap();
+        self.session.entities.insert(entity, native);
+    }
+
+    pub fn play(&mut self, packet: i32, body: &[u8]) -> Vec<(i32, Vec<u8>)> {
+        self.frames(Phase::Game, false, packet, body)
+    }
+
+    pub fn frames(
+        &mut self,
+        phase: Phase,
+        up: bool,
+        packet: i32,
+        body: &[u8],
+    ) -> Vec<(i32, Vec<u8>)> {
         let mut buf = Vec::new();
         let mut ctx = Ctx::new(
             &self.hop,
@@ -99,11 +147,14 @@ impl Run {
         }
         .unwrap();
         if translated == Translated::Unchanged {
-            return body.to_vec();
+            return vec![(packet, body.to_vec())];
         }
-        let mut record = &buf[4..];
-        VarInt::decode(&mut record).unwrap();
-        record.to_vec()
+        let mut rest = buf.as_slice();
+        let mut sent = Vec::new();
+        while let Some(record) = next_record(&mut rest).unwrap() {
+            sent.push((record.id, record.body.to_vec()));
+        }
+        sent
     }
 }
 
