@@ -8,7 +8,8 @@ use mcrs_voxel::BlockPos;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::Frame;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError, split_login,
+    Editor, Edits, HopContext, LoginParts, MALFORMED, Records, SessionState, TranslateError,
+    split_login,
 };
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, LevelEvents, level_event as rules_level_event,
@@ -50,7 +51,7 @@ const ANIMATIONS: [Animation; 3] = [
 ];
 
 pub(crate) fn login(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    let (head, _) = split_login(frame.body)?;
+    let LoginParts { head, .. } = split_login(frame.body)?;
     c.out
         .edit(&mut c.session.edits, target::LOGIN, frame.body, |e| {
             e.bytes(head.len())?;

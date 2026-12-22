@@ -31,7 +31,7 @@ const SEPARATOR: &str = " ";
 pub(crate) fn login(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
     note_spectator(
         c,
-        is_spectator(respawn_game_mode(split_login(frame.body)?.1)?),
+        is_spectator(respawn_game_mode(split_login(frame.body)?.spawn_info)?),
     );
     Ok(Handled::Pass)
 }

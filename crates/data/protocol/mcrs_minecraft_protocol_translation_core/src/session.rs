@@ -274,7 +274,7 @@ impl Dimensions {
     }
 
     pub fn enter_login(&mut self, body: &[u8]) -> Result<(), TranslateError> {
-        self.enter_respawn(split_login(body)?.1)
+        self.enter_respawn(split_login(body)?.spawn_info)
     }
 
     pub fn enter_respawn(&mut self, mut body: &[u8]) -> Result<(), TranslateError> {
@@ -413,7 +413,7 @@ impl SessionState {
         }
         if side.login == Some(id) {
             let player = i32::decode(&mut &*body).map_err(|_| MALFORMED)?;
-            let info = SpawnInfo::read(&mut split_login(body)?.1)?;
+            let info = SpawnInfo::read(&mut split_login(body)?.spawn_info)?;
             return Ok(Passage::Level {
                 player: Some(player),
                 level: info.level.to_owned(),

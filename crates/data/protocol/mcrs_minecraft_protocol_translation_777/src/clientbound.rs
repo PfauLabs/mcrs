@@ -13,7 +13,7 @@ use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_field::entity_data_index::ZOMBIE_FROSTBITE_CONVERSION_777;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, Frame, HopContext, Part, Records, SessionState, split_login,
+    Editor, Edits, Frame, HopContext, LoginParts, Part, Records, SessionState, split_login,
 };
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
@@ -84,7 +84,7 @@ pub(crate) fn login(
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
     let seed = session.hashed_seed.unwrap_or(0);
-    let (head, _) = split_login(body)?;
+    let LoginParts { head, .. } = split_login(body)?;
     out.edit(&mut session.edits, target::LOGIN, body, |e| {
         e.bytes(head.len())?;
         spawn_info(seed, e)

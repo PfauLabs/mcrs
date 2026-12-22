@@ -84,7 +84,7 @@ pub(crate) fn clears_creative_slot(body: &[u8]) -> Result<bool, TranslateError> 
     }
 }
 
-pub fn creative_slot(
+pub(crate) fn creative_slot(
     rules: &StackRules,
     stacks: &mut Stacks<'_>,
     edits: &mut Edits,

@@ -22,7 +22,13 @@ impl<'a> SpawnInfo<'a> {
     }
 }
 
-pub fn split_login(body: &[u8]) -> Result<(&[u8], &[u8]), TranslateError> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LoginParts<'a> {
+    pub head: &'a [u8],
+    pub spawn_info: &'a [u8],
+}
+
+pub fn split_login(body: &[u8]) -> Result<LoginParts<'_>, TranslateError> {
     let mut input = body.get(ENTITY_BYTES..).ok_or(MALFORMED)?;
     for _ in 0..VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0 {
         <&[u8]>::decode(&mut input).map_err(|_| MALFORMED)?;
@@ -32,5 +38,6 @@ pub fn split_login(body: &[u8]) -> Result<(&[u8], &[u8]), TranslateError> {
     }
     let spawn_info = input.get(FLAGS..).ok_or(MALFORMED)?;
     let head = body.len().checked_sub(spawn_info.len()).ok_or(MALFORMED)?;
-    body.split_at_checked(head).ok_or(MALFORMED)
+    let (head, spawn_info) = body.split_at_checked(head).ok_or(MALFORMED)?;
+    Ok(LoginParts { head, spawn_info })
 }

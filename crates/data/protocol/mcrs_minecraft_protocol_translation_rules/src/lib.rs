@@ -107,7 +107,6 @@ pub use hashed::map_claim_with;
 pub use item_packets::HiddenWindows;
 pub use item_packets::ItemRoute;
 pub use item_packets::WindowEnd;
-pub use item_packets::creative_slot;
 pub use item_packets::item_packet;
 pub use item_packets::item_route;
 pub use particles::OptionsLoss;
