@@ -1,3 +1,4 @@
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v769::play_clientbound as older;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
 
@@ -136,8 +137,8 @@ fn a_variant_of_a_cat_a_frog_and_a_wolf_gets_the_older_id() {
     ];
     for (kind, index, serializer, sent, target, expected) in cases {
         let mut run = Run::new();
-        register(&mut run, "cat_variant", &["all_black"]);
-        register(&mut run, "frog_variant", &["cold"]);
+        run.register("cat_variant", &[("all_black", NbtCompound::new())]);
+        run.register("frog_variant", &[("cold", NbtCompound::new())]);
         spawn(&mut run, kind);
         assert_eq!(
             run.play(
@@ -151,35 +152,6 @@ fn a_variant_of_a_cat_a_frog_and_a_wolf_gets_the_older_id() {
             "{kind}"
         );
     }
-}
-
-fn register(run: &mut Run, registry: &str, keys: &[&str]) {
-    use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
-    use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-    use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientbound;
-    use mcrs_minecraft_protocol_translation_core::Phase;
-    use mcrs_minecraft_resource::ResourceLocation;
-
-    let name = format!("minecraft:{registry}");
-    let keys: Vec<String> = keys.iter().map(|key| format!("minecraft:{key}")).collect();
-    let body = encoded(ClientboundRegistryData {
-        registry: ResourceLocation::read(&name).unwrap(),
-        entries: keys
-            .iter()
-            .map(|key| Entry {
-                id: ResourceLocation::read(key).unwrap(),
-                data: Some(std::borrow::Cow::Owned(
-                    NbtTag::Compound(NbtCompound::new()),
-                )),
-            })
-            .collect(),
-    });
-    run.frames(
-        Phase::Configuration,
-        false,
-        configuration_clientbound::REGISTRY_DATA,
-        &body,
-    );
 }
 
 #[test]

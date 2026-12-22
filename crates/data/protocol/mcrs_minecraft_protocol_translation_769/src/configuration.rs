@@ -50,6 +50,7 @@ pub(crate) fn registry(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
+    c.session.dimensions.read_dimension_types(frame.body)?;
     registry_data(c, frame, record_holders, entry)
 }
 

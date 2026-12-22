@@ -5,7 +5,7 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v769::configuration_serverb
 use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, LevelEvents, NodeChecks, OptionsLoss, advancements_packet,
+    Handled, HookRow, Hooks, Hop, LevelEvents, NodeChecks, OptionsLoss, advancements_packet,
     award_stats_merged, bare_creative_slot_packet, block_entity_data, command_tree, dropped,
     explode, explosion_tail, item_cooldown, level_event, level_particles, map_particle,
     no_known_packs, section_blocks_update, suggestion_name, update_tags,
@@ -57,6 +57,14 @@ const DOWN: &[HookRow<State>] = &[
     ),
     HookRow::play(newer::UPDATE_TAGS, |c, f| {
         update_tags(c, f, &configuration::ADDED_TAGS)
+    }),
+    HookRow::play(newer::LOGIN, |c, f| {
+        c.session.dimensions.enter_login(f.body)?;
+        Ok(Handled::Pass)
+    }),
+    HookRow::play(newer::RESPAWN, |c, f| {
+        c.session.dimensions.enter_respawn(f.body)?;
+        Ok(Handled::Pass)
     }),
     HookRow::play(newer::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk),
     HookRow::play(newer::CHUNKS_BIOMES, chunk::chunks_biomes),

@@ -1,9 +1,12 @@
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
+use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientbound::REGISTRY_DATA;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound::SYSTEM_CHAT;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound::SET_CREATIVE_MODE_SLOT;
 use mcrs_minecraft_protocol_translation_769::{HOP, State};
@@ -12,6 +15,7 @@ use mcrs_minecraft_protocol_translation_core::{
     next_record,
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx, json_to_text};
+use mcrs_minecraft_resource::ResourceLocation;
 use serde_json::Value;
 
 pub const NEWER: i32 = 770;
@@ -119,6 +123,25 @@ impl Run {
         let newer = u32::try_from(id(NEWER, "entity_type", kind)).unwrap();
         let native = native.unwrap().get(newer).unwrap();
         self.session.entities.insert(entity, native);
+    }
+
+    pub fn register(&mut self, registry: &str, entries: &[(&str, NbtCompound)]) {
+        let name = format!("minecraft:{registry}");
+        let entries: Vec<_> = entries
+            .iter()
+            .map(|(key, body)| (format!("minecraft:{key}"), body))
+            .collect();
+        let body = encoded(ClientboundRegistryData {
+            registry: ResourceLocation::read(&name).unwrap(),
+            entries: entries
+                .iter()
+                .map(|(key, body)| Entry {
+                    id: ResourceLocation::read(key).unwrap(),
+                    data: Some(Cow::Owned(NbtTag::Compound((*body).clone()))),
+                })
+                .collect(),
+        });
+        self.frames(Phase::Configuration, false, REGISTRY_DATA, &body);
     }
 
     pub fn play(&mut self, packet: i32, body: &[u8]) -> Vec<(i32, Vec<u8>)> {

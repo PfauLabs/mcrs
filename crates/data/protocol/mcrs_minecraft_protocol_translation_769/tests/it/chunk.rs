@@ -104,12 +104,9 @@ fn spawner(protocol: i32) -> NbtTag {
             }
         })));
     }
-    let NbtTag::Compound(mut entity) = tag(&json!({
-        "id": "minecraft:pig",
-        "CustomName": "\"p\"",
-    })) else {
-        unreachable!()
-    };
+    let mut entity = NbtCompound::new();
+    entity.put("CustomName", tag(&json!("\"p\"")));
+    entity.put("id", tag(&json!("minecraft:pig")));
     entity.put(
         "HandItems",
         tag(&json!([{ "id": "minecraft:egg", "count": 1 }, {}])),
@@ -133,10 +130,24 @@ fn level_chunk(protocol: i32, block: &str) -> Vec<u8> {
     .concat()
 }
 
+fn enter_level(run: &mut Run, height: i32) {
+    let dimension = |height| {
+        let mut body = NbtCompound::new();
+        body.put_int("height", height);
+        body
+    };
+    run.register(
+        "dimension_type",
+        &[("other", dimension(16)), ("level", dimension(height))],
+    );
+    let spawn_info = [var(1), encoded("minecraft:level")].concat();
+    run.play(newer::RESPAWN, &spawn_info);
+}
+
 #[test]
 fn a_chunk_gets_the_older_containers_heightmaps_and_block_entities() {
     let mut run = Run::new();
-    run.session.dimensions.level_height = Some(48);
+    enter_level(&mut run, 48);
     assert_eq!(
         run.play(
             newer::LEVEL_CHUNK_WITH_LIGHT,
@@ -206,7 +217,7 @@ fn the_biomes_of_a_chunk_get_the_long_counts() {
         [var(1), vec![0; 8], size, biomes].concat()
     };
     let mut run = Run::new();
-    run.session.dimensions.level_height = Some(48);
+    enter_level(&mut run, 48);
     assert_eq!(
         run.play(newer::CHUNKS_BIOMES, &packet(NEWER)),
         [(older::CHUNKS_BIOMES, packet(OLDER))]
