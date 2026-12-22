@@ -6,9 +6,11 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::body::HOVERS;
+use crate::click::{container_click, container_close};
 use crate::stack::{RULES, advancements_tail};
+use crate::state::State;
 
-pub static HOP: Hop<()> = Hop {
+pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_4,
     session: &[],
     hovers: &HOVERS,
@@ -25,10 +27,14 @@ pub static HOP: Hop<()> = Hop {
 
 const _: () = assert!(HOP.unique(), "a key of the hop 769 table has two rules");
 
-const DOWN: &[HookRow<()>] = &[HookRow::play(newer::UPDATE_ADVANCEMENTS, |c, f| {
+const DOWN: &[HookRow<State>] = &[HookRow::play(newer::UPDATE_ADVANCEMENTS, |c, f| {
     advancements_packet(c, f, &RULES, advancements_tail)
 })];
 
-const UP: &[HookRow<()>] = &[HookRow::play(older::SET_CREATIVE_MODE_SLOT, |c, f| {
-    bare_creative_slot_packet(c, f, &RULES)
-})];
+const UP: &[HookRow<State>] = &[
+    HookRow::play(older::CONTAINER_CLICK, container_click),
+    HookRow::play(older::CONTAINER_CLOSE, container_close),
+    HookRow::play(older::SET_CREATIVE_MODE_SLOT, |c, f| {
+        bare_creative_slot_packet(c, f, &RULES)
+    }),
+];

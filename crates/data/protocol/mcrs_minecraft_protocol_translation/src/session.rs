@@ -24,6 +24,8 @@ pub struct HopStates {
     pub(crate) v772: mcrs_minecraft_protocol_translation_772::State,
     #[cfg(feature = "oldest-770")]
     pub(crate) v770: mcrs_minecraft_protocol_translation_770::State,
+    #[cfg(feature = "oldest-769")]
+    pub(crate) v769: mcrs_minecraft_protocol_translation_769::State,
 }
 
 impl HopStates {
@@ -40,6 +42,8 @@ impl HopStates {
         self.v772.leave_game();
         #[cfg(feature = "oldest-770")]
         self.v770.forget_entities();
+        #[cfg(feature = "oldest-769")]
+        self.v769.leave_game();
     }
 }
 
