@@ -41,7 +41,7 @@ impl Edits {
         Ok(value)
     }
 
-    pub fn release_large(&mut self, max_capacity: usize) {
+    pub(crate) fn release_large(&mut self, max_capacity: usize) {
         if self.bytes.capacity() > max_capacity {
             self.bytes = Vec::new();
         }
