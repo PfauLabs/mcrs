@@ -90,6 +90,11 @@ impl NamedColor {
         Self::White,
     ];
 
+    #[must_use]
+    pub fn from_index(index: usize) -> Option<Self> {
+        Self::ALL.get(index).copied()
+    }
+
     pub fn from_hex_digit(digit: char) -> Option<Self> {
         let digit = digit.to_ascii_lowercase();
         Self::ALL

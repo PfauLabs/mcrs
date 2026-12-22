@@ -157,7 +157,7 @@ pub(crate) fn clear_boss_bars(bars: Query<Entity, With<BossBarId>>, mut commands
 }
 
 fn target_darkness(flags: &Query<&BossBarFlags>) -> f32 {
-    if flags.iter().any(|flags| flags.darken_sky()) {
+    if flags.iter().any(BossBarFlags::darken_sky) {
         1.0
     } else {
         0.0

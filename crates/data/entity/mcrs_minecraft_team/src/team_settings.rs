@@ -46,9 +46,8 @@ impl<'a> Decode<'a> for TeamSettings<'a> {
 }
 
 fn color_of_id(VarInt(id): VarInt) -> NamedColor {
-    u32::try_from(id)
+    usize::try_from(id)
         .ok()
-        .and_then(|id| char::from_digit(id, 16))
-        .and_then(NamedColor::from_hex_digit)
+        .and_then(NamedColor::from_index)
         .unwrap_or(NamedColor::Black)
 }

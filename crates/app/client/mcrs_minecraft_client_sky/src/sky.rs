@@ -394,7 +394,7 @@ impl Viewer<'_, '_> {
     }
 
     fn dense_fog(&self) -> DenseFog {
-        if self.boss_bar_flags.iter().any(|flags| flags.dense_fog()) {
+        if self.boss_bar_flags.iter().any(BossBarFlags::dense_fog) {
             DenseFog::On
         } else {
             DenseFog::Off
