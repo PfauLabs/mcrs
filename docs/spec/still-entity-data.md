@@ -525,6 +525,17 @@ and `rotate_head` (TRK-UPD-008). The equipment of an armor stand goes in `set_eq
 - **Bug reference**: none.
 - **Test**: a differential test removes the entries with a default value from the two bundles.
 
+**D4.**
+
+- **Rule**: SED-FRM-002.
+- **Reference**: the field "data" of `add_entity` for a frame has the current front.
+- **Reason**: the server keeps the field "data" of the spawn. A viewer that arrives after a change
+  of the front gets the front of the spawn in that field.
+- **Visible to the client**: no. The spawn bundle has the entry 8, and the entry wins.
+- **Bug reference**: none.
+- **Test**: a differential test of a frame with a changed front compares the entry 8. It does not
+  compare the field "data".
+
 ### 9.2 Experiments
 
 `tools/vanilla-oracle/README.md`, section "Client frames", states how to run the scenes of
