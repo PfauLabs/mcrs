@@ -115,3 +115,20 @@ fn a_boolean_in_a_file_is_a_json_boolean() {
         assert_eq!(read.is_ok(), loads, "{entry}: {read:?}");
     }
 }
+
+#[test]
+fn a_keyframe_of_a_boolean_attribute_refuses_a_number_that_is_no_boolean() {
+    let loads = |value: serde_json::Value| {
+        serde_json::from_value::<Timeline<Named>>(json!({
+            "clock": "minecraft:overworld",
+            "tracks": {"minecraft:gameplay/monsters_burn": {
+                "keyframes": [{"ticks": 0, "value": value}],
+            }},
+        }))
+        .is_ok()
+    };
+    assert_eq!(
+        [json!(true), json!(5), json!(0.5)].map(loads),
+        [true, false, false]
+    );
+}

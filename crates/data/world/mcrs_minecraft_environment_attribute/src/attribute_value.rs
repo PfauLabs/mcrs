@@ -159,10 +159,14 @@ fn decode<T: DeserializeOwned>(tag: &NbtTag) -> Result<T, AttributeReadError> {
         .map_err(|error| AttributeReadError::Decode(error.to_string()))
 }
 
-fn boolean(tag: &NbtTag) -> Result<bool, AttributeReadError> {
-    color::number(tag)
-        .map(Number::boolean)
-        .ok_or(AttributeReadError::Expected("a boolean"))
+fn boolean(tag: &NbtTag, form: Form) -> Result<bool, AttributeReadError> {
+    let read = match (form, tag) {
+        (Form::File, NbtTag::Byte(0)) => Some(false),
+        (Form::File, NbtTag::Byte(1)) => Some(true),
+        (Form::File, _) => None,
+        (Form::Network, tag) => color::number(tag).map(Number::boolean),
+    };
+    read.ok_or(AttributeReadError::Expected("a boolean"))
 }
 
 pub fn read_float(tag: &NbtTag) -> Result<f32, AttributeReadError> {
@@ -171,10 +175,12 @@ pub fn read_float(tag: &NbtTag) -> Result<f32, AttributeReadError> {
         .ok_or(AttributeReadError::Expected("a number"))
 }
 
-fn read_integer(tag: &NbtTag) -> Result<i32, AttributeReadError> {
-    color::number(tag)
-        .map(Number::integer)
-        .ok_or(AttributeReadError::Expected("an int"))
+fn read_integer(tag: &NbtTag, form: Form) -> Result<i32, AttributeReadError> {
+    let read = match form {
+        Form::File => color::integer(tag).and_then(|value| i32::try_from(value).ok()),
+        Form::Network => color::number(tag).map(Number::integer),
+    };
+    read.ok_or(AttributeReadError::Expected("an int"))
 }
 
 fn tri_state(tag: &NbtTag) -> Result<TriState, AttributeReadError> {
@@ -208,10 +214,10 @@ impl AttributeValue {
         use AttributeType as T;
         use PlainValue as P;
         Ok(match kind {
-            T::Boolean => AttributeValue::Plain(P::Boolean(boolean(tag)?)),
+            T::Boolean => AttributeValue::Plain(P::Boolean(boolean(tag, form)?)),
             T::TriState => AttributeValue::Plain(P::TriState(tri_state(tag)?)),
             T::Float | T::AngleDegrees => AttributeValue::Plain(P::Float(read_float(tag)?)),
-            T::Integer => AttributeValue::Plain(P::Integer(read_integer(tag)?)),
+            T::Integer => AttributeValue::Plain(P::Integer(read_integer(tag, form)?)),
             T::RgbColor => AttributeValue::Plain(P::Rgb(color::read_rgb(tag, form)?)),
             T::ArgbColor => AttributeValue::Plain(P::Argb(color::read_argb(tag, form)?)),
             T::MoonPhase => AttributeValue::Plain(P::MoonPhase(decode(tag)?)),

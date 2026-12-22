@@ -42,7 +42,7 @@ pub(crate) fn number(tag: &NbtTag) -> Option<Number> {
     }
 }
 
-fn integer(tag: &NbtTag) -> Option<i64> {
+pub(crate) fn integer(tag: &NbtTag) -> Option<i64> {
     match tag {
         NbtTag::Byte(value) => Some(i64::from(*value)),
         NbtTag::Short(value) => Some(i64::from(*value)),
