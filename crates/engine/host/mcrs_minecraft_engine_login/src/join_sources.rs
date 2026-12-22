@@ -8,7 +8,7 @@ use bevy_ecs::system::{Commands, Query, Res, ResMut, SystemParam};
 use bevy_math::DVec3;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef};
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, broadcast_message};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
@@ -16,9 +16,7 @@ use mcrs_minecraft_engine_dimension::{DimensionList, WorldSave};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_player_state::ClientInfo;
-use mcrs_minecraft_engine_session::{
-    Place, PlayerSession, PlayerViewDistance, Session, SessionPlacement,
-};
+use mcrs_minecraft_engine_session::{Place, PlayerViewDistance, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{
     GameProfile, InboundPlayerSpawn, PersistedError, PersistedRegistry, PersistedSnapshot,
     SavedSpawn, SpawnOverride, presence_text,
@@ -218,7 +216,7 @@ pub(crate) fn enter_world(
     mut dim_inputs: ResMut<DimInputs>,
     dimension_list: Option<Res<DimensionList>>,
     sources: JoinSources,
-    mut console: MessageWriter<OutboundPlayerPacket>,
+    mut broadcasts: MessageWriter<OutboundPlayerPacket>,
     mut commands: Commands,
 ) {
     let connection: Entity = due.connection;
@@ -267,7 +265,7 @@ pub(crate) fn enter_world(
                         profile.username.clone().into_text(),
                         "multiplayer.player.joined",
                     );
-                    console.write_batch(system_message(PlayerSession::SERVER, &text));
+                    broadcasts.write_batch(broadcast_message(&text));
                 }
                 sent
             })

@@ -5,7 +5,7 @@ use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::{Commands, Query, ResMut};
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, broadcast_message};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::{
     Place, PlayerSession, Session, SessionAnchors, SessionPlacement,
@@ -109,14 +109,14 @@ pub fn despawn_from_dim(
 fn announce_leave(
     removed: On<Remove<Departing>>,
     departing: Query<&Departing>,
-    mut console: MessageWriter<OutboundPlayerPacket>,
+    mut broadcasts: MessageWriter<OutboundPlayerPacket>,
 ) {
     if let Ok(departing) = departing.get(removed.event().entity) {
         let text = presence_text(
             player_display_name(&departing.name, departing.id),
             "multiplayer.player.left",
         );
-        console.write_batch(system_message(PlayerSession::SERVER, &text));
+        broadcasts.write_batch(broadcast_message(&text));
     }
 }
 
