@@ -29,6 +29,7 @@ paths:
   - "crates/render/gui/mcrs_minecraft_gui_menu_draw/**"
   - "crates/app/gui/mcrs_minecraft_gui_slots/**"
   - "crates/app/gui/mcrs_minecraft_gui_hud/**"
+  - "crates/app/gui/mcrs_minecraft_gui_chat/**"
   - "crates/app/gui/mcrs_minecraft_gui_container/**"
   - "crates/app/gui/mcrs_minecraft_gui_creative/**"
   - "crates/app/gui/mcrs_minecraft_gui_in_world/**"
