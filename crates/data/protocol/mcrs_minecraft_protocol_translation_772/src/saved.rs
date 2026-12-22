@@ -2,11 +2,11 @@ use alloc::string::ToString;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_7;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_shape::{NameTable, NodeId, Shape, ShapeError};
+use mcrs_minecraft_item_shape::{NameTable, NodeId, ShapeError};
 use mcrs_minecraft_item_shape_codec::{Rejected, SavedSink, walk_saved, walk_stack};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
-    EntryChange, HoverItem, Hovers, ObjectContent, full_key, retain_counted, substitute_entry,
+    EntryChange, HoverItem, Hovers, ObjectContent, filter_debug_stick, full_key, substitute_entry,
 };
 use mcrs_minecraft_text::parse_hyphenated_uuid;
 
@@ -53,24 +53,9 @@ pub(crate) struct Walked {
     pub(crate) lost: u64,
 }
 
-pub(crate) fn debug_stick_node(from: &Layouts, node: NodeId) -> bool {
-    let input = from.stacks;
-    let Some(component) = from.component_id(DataComponentType::DebugStickState) else {
-        return false;
-    };
-    let root = input.component_root(ComponentType(component));
-    matches!(root.and_then(|root| input.node(root)), Some(Shape::SavedNbt(inner)) if *inner == node)
-}
-
 pub(crate) fn debug_stick(hop: Direction, state: &mut NbtTag) -> Walked {
-    let NbtTag::Compound(state) = state else {
-        return Walked {
-            changed: false,
-            lost: 0,
-        };
-    };
     let mut renamed = false;
-    let lost = retain_counted(&mut state.child_tags, |(key, _)| {
+    let lost = filter_debug_stick(&KEY_SUBSTITUTES, hop, state, |key, _| {
         let full = full_key(key);
         let rename = KEY_RENAMES
             .iter()
@@ -82,12 +67,7 @@ pub(crate) fn debug_stick(hop: Direction, state: &mut NbtTag) -> Walked {
         if let Some(rename) = rename {
             *key = rename.to_string();
             renamed = true;
-            return true;
         }
-        hop == Direction::Up
-            || !KEY_SUBSTITUTES
-                .iter()
-                .any(|row| row.registry == BLOCK && row.key == full)
     });
     Walked {
         changed: renamed || lost > 0,

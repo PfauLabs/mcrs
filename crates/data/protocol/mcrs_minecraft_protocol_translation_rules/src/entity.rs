@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::{EntityDataTable, EntityDataValue, IdValue};
-use mcrs_minecraft_protocol_translation_core::POSITION_BYTES;
+use mcrs_minecraft_protocol_translation_core::{POSITION_BYTES, UUID_BYTES};
 
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, HopContext, MALFORMED, Part, Records, Remap, Remaps, SessionState,
@@ -34,7 +34,7 @@ pub fn add_entity(
     let mut added = AddedEntity { entity: 0, kind: 0 };
     out.edit(edits, target, body, |e| {
         added.entity = e.read::<VarInt>()?.value().0;
-        e.bytes(16)?;
+        e.bytes(UUID_BYTES)?;
         let source = e.read::<VarInt>()?;
         let kind = u32::try_from(source.value().0).map_err(|_| MALFORMED)?;
         added.kind = kind;
@@ -60,7 +60,6 @@ pub fn add_entity(
     Ok(added)
 }
 
-const ENTITY_UUID_BYTES: usize = 16;
 const ENTITY_ANGLE_BYTES: usize = 3;
 const ENTITY_VELOCITY_BYTES: usize = 6;
 
@@ -74,7 +73,7 @@ pub fn map_added_entity(
     let falling_block = hop.down.entity_type.from().falling_block();
     out.edit_changed(&mut session.edits, target, body, |e| {
         e.read::<VarInt>()?;
-        e.bytes(ENTITY_UUID_BYTES)?;
+        e.bytes(UUID_BYTES)?;
         let field = e.read::<VarInt>()?;
         let kind = u32::try_from(field.value().0).map_err(|_| MALFORMED)?;
         e.replace_var_int(&field, hop.down.entity_type.wire(kind)?)?;

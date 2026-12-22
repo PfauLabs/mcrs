@@ -5,8 +5,7 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::{
-    Cut, IdForm, NameTable, NodeId, Patch, PatchEntry, Shape, ShapeError, Token, WireCheck,
-    WireSink,
+    Cut, IdForm, NameTable, NodeId, Patch, PatchEntry, ShapeError, Token, WireCheck, WireSink,
 };
 use mcrs_minecraft_item_shape_codec::SavedPlace;
 use mcrs_minecraft_nbt::split_wire;
@@ -17,8 +16,8 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
-    StackSplice, Stacks, TagForm, mapped_component, no_prelude, same_key, slot_display,
-    substitute_key,
+    StackSplice, Stacks, TagForm, debug_stick_node, mapped_component, no_prelude, same_key,
+    slot_display, substitute_key,
 };
 
 use crate::body::{self, HOVERS};
@@ -318,14 +317,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         }
         let remaps = self.core.remaps();
         let shapes = remaps.from.stacks;
-        let debug_stick = remaps
-            .from
-            .component_id(DataComponentType::DebugStickState)
-            .and_then(|component| shapes.component_root(ComponentType(component)))
-            .is_some_and(
-                |root| matches!(shapes.node(root), Some(Shape::SavedNbt(inner)) if *inner == node),
-            );
-        let walk: fn(&mut _) -> u64 = if debug_stick {
+        let walk: fn(&mut _) -> u64 = if debug_stick_node(remaps.from, node) {
             body::debug_stick
         } else if SavedPlace::of(shapes, remaps.to.stacks, node).is_some()
             && !self.custom_data_predicate(node)

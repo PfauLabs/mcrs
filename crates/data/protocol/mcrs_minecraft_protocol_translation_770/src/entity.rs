@@ -5,7 +5,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Frame, HopContext, MALFORMED, Part, TranslateError,
+    Editor, EntityHead, Frame, HopContext, MALFORMED, Part, TranslateError, removed_entities,
 };
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, DataEnd, DataEntry, DataPacket, Handled, OptionsLoss, Stacks, Walks, filter_entity_data,
@@ -16,7 +16,6 @@ use crate::body::HOVERS;
 use crate::stack;
 use crate::state::{Ghast, State, Tracked};
 
-const UUID_BYTES: usize = 16;
 const VALUE_BYTES: usize = 8;
 const FRAME_DIRECTION: u8 = 8;
 const PAINTING_DIRECTION: u8 = 8;
@@ -28,11 +27,7 @@ pub(crate) fn add_entity(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let (hop, target) = (c.hop, c.target()?);
-    let mut input = frame.body;
-    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    input = input.get(UUID_BYTES..).ok_or(MALFORMED)?;
-    let kind = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let kind = u32::try_from(kind).map_err(|_| MALFORMED)?;
+    let EntityHead { entity, kind, .. } = EntityHead::read(frame.body)?;
     let types = hop.down.from.entity_types.ok_or(TranslateError::Internal)?;
     let tracked = match types.key(kind) {
         Some(EntityType::ItemFrame | EntityType::GlowItemFrame) => Some(Tracked::ItemFrame),
@@ -64,10 +59,7 @@ pub(crate) fn remove_entities(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let mut input = frame.body;
-    let count = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    for _ in 0..count {
-        let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    for entity in removed_entities(frame.body)? {
         c.state.entities.remove(&entity);
     }
     Ok(Handled::Pass)

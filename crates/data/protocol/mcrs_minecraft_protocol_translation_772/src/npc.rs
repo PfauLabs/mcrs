@@ -16,6 +16,7 @@ use mcrs_minecraft_protocol_field::ByteAngle;
 use mcrs_minecraft_protocol_field::position_delta::STEPS_PER_BLOCK;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, MALFORMED, Phase, Records, SessionState, TranslateError, drop_unmapped,
+    removed_entities,
 };
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 
@@ -85,17 +86,6 @@ fn first_entity(body: &[u8]) -> Result<i32, TranslateError> {
     VarInt::decode(&mut input)
         .map(|entity| entity.0)
         .map_err(|_| MALFORMED)
-}
-
-fn removed_entities(body: &[u8]) -> Result<impl Iterator<Item = i32> + '_, TranslateError> {
-    let mut input = body;
-    let count = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let count = usize::try_from(count).map_err(|_| MALFORMED)?;
-    let mut entities = input;
-    for _ in 0..count {
-        VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
-    }
-    Ok((0..count).filter_map(move |_| VarInt::decode(&mut entities).ok().map(|entity| entity.0)))
 }
 
 fn is_mannequin(hop: &HopContext, kind: u32) -> Result<bool, TranslateError> {

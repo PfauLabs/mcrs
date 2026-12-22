@@ -1,3 +1,5 @@
+use core::convert::identity;
+
 use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientbound as newer_configuration;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
@@ -8,7 +10,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     Handled, HookRow, Hooks, Hop, LevelEvents, NodeChecks, OptionsLoss, advancements_packet,
     award_stats_merged, bare_creative_slot_packet, block_entity_data, command_tree, dropped,
     explode, explosion_tail, item_cooldown, level_event, level_particles, map_particle,
-    no_known_packs, section_blocks_update, suggestion_name, update_tags,
+    no_known_packs, section_blocks_update, sound, stop_sound, suggestion_name, update_tags,
 };
 
 use crate::data::KEY_SUBSTITUTES;
@@ -91,9 +93,13 @@ const DOWN: &[HookRow<State>] = &[
             map_particle(stacks, e, |s, e| RULES.down(s, e), OptionsLoss::Counted)
         })
     }),
-    HookRow::play(newer::SOUND, clientbound::sound),
-    HookRow::play(newer::SOUND_ENTITY, clientbound::sound),
-    HookRow::play(newer::STOP_SOUND, clientbound::stop_sound),
+    HookRow::play(newer::SOUND, |c, f| sound(c, f, &KEY_SUBSTITUTES, identity)),
+    HookRow::play(newer::SOUND_ENTITY, |c, f| {
+        sound(c, f, &KEY_SUBSTITUTES, identity)
+    }),
+    HookRow::play(newer::STOP_SOUND, |c, f| {
+        stop_sound(c, f, &KEY_SUBSTITUTES, identity)
+    }),
     HookRow::play(newer::COOLDOWN, |c, f| {
         item_cooldown(c, f, &KEY_SUBSTITUTES)
     }),

@@ -7,7 +7,9 @@ use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::entity_data_index::{
     BABY, BEE_ANGER_END_774, WOLF_ANGER_END_774,
 };
-use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, Remaps, TranslateError};
+use mcrs_minecraft_protocol_translation_core::{
+    Editor, Frame, MALFORMED, Remaps, TranslateError, removed_entities,
+};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, DataEnd, DataEntry, DataPacket, EntityRef, Handled, OptionsLoss, Walks, WindowEnd,
@@ -58,10 +60,7 @@ pub(crate) fn remove_entities(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let mut input = frame.body;
-    let count = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    for _ in 0..count {
-        let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    for entity in removed_entities(frame.body)? {
         c.state.angers.retain(|anger| anger.entity != entity);
     }
     Ok(Handled::Pass)

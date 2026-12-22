@@ -1,4 +1,4 @@
-use crate::chunk::child_mut;
+use crate::chunk::{child_mut, retain_counted};
 use crate::json_text::{json_to_text, text_to_json};
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -13,7 +13,9 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{WireNbt, WireString, split_wire_strings, without_nbt_budget};
 use mcrs_minecraft_protocol::wire::VarInt;
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
-use mcrs_minecraft_protocol_translation_core::{Editor, Part, Schema, source_only_sound};
+use mcrs_minecraft_protocol_translation_core::{
+    Direction, Editor, Part, Schema, source_only_sound,
+};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::field_name::{
@@ -28,6 +30,7 @@ const SOUND_ID: &str = "sound_id";
 const ITEM: &str = "minecraft:item";
 const SIGNATURE_BYTES: usize = 256;
 const FILTER_PARTIAL: i32 = 2;
+const BLOCK: &str = "minecraft:block";
 const ENTITY_TYPE: &str = "minecraft:entity_type";
 const NAMESPACE: &str = "minecraft:";
 const CHAT_DECORATIONS: usize = 2;
@@ -695,6 +698,27 @@ pub fn source_only_in(layouts: Option<LayoutPair>, table: KeyTable, key: &str) -
 pub(crate) fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {
     let named = |keys: &[&str]| keys.iter().any(|known| same_key(known, key));
     named(newer) && !named(older)
+}
+
+pub fn filter_debug_stick(
+    table: &[KeySubstitute],
+    direction: Direction,
+    state: &mut NbtTag,
+    mut rename: impl FnMut(&mut String, &mut NbtTag),
+) -> u64 {
+    let NbtTag::Compound(state) = state else {
+        return 0;
+    };
+    retain_counted(&mut state.child_tags, |(block, property)| {
+        rename(block, property);
+        direction == Direction::Up || !source_only_block(table, block)
+    })
+}
+
+fn source_only_block(table: &[KeySubstitute], block: &str) -> bool {
+    KeySubstitute::rows(table, &full_key(block))
+        .iter()
+        .any(|row| row.registry == BLOCK && row.key != row.substitute)
 }
 
 pub fn substitute_key(table: &[KeySubstitute], key: &mut String) {

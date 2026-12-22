@@ -7,7 +7,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_rules::{child_mut, same_key};
+use mcrs_minecraft_protocol_translation_rules::{child_mut, filter_debug_stick, same_key};
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID, TYPE};
 
 use crate::data::{HIDDEN_DEFAULTS, KEY_SUBSTITUTES};
@@ -55,7 +55,6 @@ const INGREDIENTS: [(&str, &str); 11] = [
     ("redstone", "minecraft:redstone"),
     ("resin", "minecraft:resin_brick"),
 ];
-const BLOCK: &str = "minecraft:block";
 const CREAKING_HEART: &str = "minecraft:creaking_heart";
 const HEART_STATE: &str = "creaking_heart_state";
 const ACTIVE: &str = "active";
@@ -532,30 +531,14 @@ pub(crate) fn property(direction: Direction, name: &str, value: &str) -> Option<
 }
 
 pub(crate) fn debug_stick(direction: Direction, state: &mut NbtTag) -> u64 {
-    let NbtTag::Compound(state) = state else {
-        return 0;
-    };
-    let before = state.child_tags.len();
-    if direction == Direction::Down {
-        state
-            .child_tags
-            .retain(|(block, _)| !source_only_block(block));
-    }
-    for (block, property) in &mut state.child_tags {
+    filter_debug_stick(&KEY_SUBSTITUTES, direction, state, |block, property| {
         if same_key(block, CREAKING_HEART)
             && let NbtTag::String(property) = property
             && let Some(name) = renamed(direction, property)
         {
             *property = name.to_string();
         }
-    }
-    u64::try_from(before.saturating_sub(state.child_tags.len())).unwrap_or(u64::MAX)
-}
-
-fn source_only_block(block: &str) -> bool {
-    KEY_SUBSTITUTES
-        .iter()
-        .any(|row| row.registry == BLOCK && row.key != row.substitute && same_key(row.key, block))
+    })
 }
 
 fn path(key: &str) -> &str {

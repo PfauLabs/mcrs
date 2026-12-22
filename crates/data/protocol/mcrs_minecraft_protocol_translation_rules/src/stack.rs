@@ -30,6 +30,7 @@ use mcrs_minecraft_protocol::configuration::Entry;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
+use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::HolderId;
@@ -326,6 +327,14 @@ pub(crate) fn check_source(
     )
     .map(drop)
     .map_err(TranslateError::from)
+}
+
+#[must_use]
+pub fn debug_stick_node(from: &Layouts, node: NodeId) -> bool {
+    from.component_id(DataComponentType::DebugStickState)
+        .and_then(|component| from.stacks.component_root(ComponentType(component)))
+        .and_then(|root| from.stacks.node(root))
+        .is_some_and(|shape| matches!(shape, Shape::SavedNbt(inner) if *inner == node))
 }
 
 fn splice_required(

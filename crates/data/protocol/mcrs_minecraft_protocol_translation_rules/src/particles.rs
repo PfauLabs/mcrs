@@ -158,7 +158,7 @@ pub fn map_explosion(
     Ok(())
 }
 
-pub fn sound_holder_field(
+pub(crate) fn sound_holder_field(
     hop: &HopContext,
     table: &[KeySubstitute],
     e: &mut Editor<'_, '_>,
@@ -179,7 +179,7 @@ pub fn sound_holder_field(
     Ok(())
 }
 
-pub fn sound_key_field(
+pub(crate) fn sound_key_field(
     table: &[KeySubstitute],
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
@@ -188,6 +188,18 @@ pub fn sound_key_field(
     substitute_key(table, &mut mapped);
     if mapped != *field.value() {
         e.replace(&field, &mapped.as_str())?;
+    }
+    Ok(())
+}
+
+pub(crate) fn sound_source_field(
+    e: &mut Editor<'_, '_>,
+    source: impl Fn(i32) -> i32,
+) -> Result<(), TranslateError> {
+    let field = e.read::<VarInt>()?;
+    let mapped = source(field.value().0);
+    if mapped != field.value().0 {
+        e.replace_var_int(&field, mapped)?;
     }
     Ok(())
 }

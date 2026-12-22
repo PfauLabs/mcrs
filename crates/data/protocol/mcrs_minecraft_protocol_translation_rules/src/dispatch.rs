@@ -23,10 +23,13 @@ use crate::item_packets::{
     ClientStack, CreativeSlot, HiddenWindows, WindowEnd, advancements, clears_creative_slot,
     creative_slot, item_packet, item_route,
 };
+use crate::particles::{sound_holder_field, sound_key_field, sound_source_field};
 use crate::stack::{StackRules, Stacks};
 use crate::text::{Hovers, KeySubstitute, same_key};
 use crate::walk::walk;
 
+const STOPS_SOURCE: u8 = 1;
+const STOPS_SOUND: u8 = 2;
 const ITEM: &str = "minecraft:item";
 
 pub struct Ctx<'c, S> {
@@ -289,6 +292,43 @@ pub fn advancements_packet<S>(
         tail(&mut stacks, e)
     })
     .map(Handled::edited)
+}
+
+pub fn sound<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    table: &[KeySubstitute],
+    source: impl Fn(i32) -> i32,
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let hop = c.hop;
+    c.out
+        .edit_changed(&mut c.session.edits, target, frame.body, |e| {
+            sound_holder_field(hop, table, e)?;
+            sound_source_field(e, source)
+        })
+        .map(Handled::edited)
+}
+
+pub fn stop_sound<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    table: &[KeySubstitute],
+    source: impl Fn(i32) -> i32,
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    c.out
+        .edit_changed(&mut c.session.edits, target, frame.body, |e| {
+            let flags = *e.read::<u8>()?.value();
+            if flags & STOPS_SOURCE != 0 {
+                sound_source_field(e, source)?;
+            }
+            if flags & STOPS_SOUND != 0 {
+                sound_key_field(table, e)?;
+            }
+            Ok(())
+        })
+        .map(Handled::edited)
 }
 
 pub fn item_cooldown<S>(

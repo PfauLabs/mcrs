@@ -8,7 +8,8 @@ use mcrs_minecraft_protocol_field::EntityDataKind;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_layout::registry_ids::v769::{cat_variant, frog_variant};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Frame, HolderId, HopContext, MALFORMED, Part, TranslateError, UUID_BYTES,
+    Editor, EntityHead, Frame, HolderId, HopContext, MALFORMED, Part, TranslateError,
+    removed_entities,
 };
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, DataEnd, DataEntry, DataPacket, Handled, OptionsLoss, Stacks, Walks, entity_ref,
@@ -463,8 +464,7 @@ pub(crate) fn set_equipment(
             },
         ),
     };
-    let emulated = &mut c.session.counters.emulated;
-    *emulated = emulated.saturating_add(1);
+    c.session.count_emulation();
     insert_packet(
         c,
         target_ids::SET_ENTITY_DATA,
@@ -486,8 +486,7 @@ fn release_orb(c: &mut Ctx<'_, State>, value: Option<i32>) -> Result<(), Transla
         i16::try_from(value.clamp(i32::from(DEFAULT_ORB_VALUE), i32::from(i16::MAX)))
             .unwrap_or(DEFAULT_ORB_VALUE)
     });
-    let emulated = &mut c.session.counters.emulated;
-    *emulated = emulated.saturating_add(1);
+    c.session.count_emulation();
     insert_packet(
         c,
         target_ids::ADD_EXPERIENCE_ORB,
@@ -500,11 +499,7 @@ pub(crate) fn add_entity(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     release_orb(c, None)?;
-    let mut input = frame.body;
-    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    input = input.get(UUID_BYTES..).ok_or(MALFORMED)?;
-    let kind = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let kind = u32::try_from(kind).map_err(|_| MALFORMED)?;
+    let EntityHead { entity, kind, rest } = EntityHead::read(frame.body)?;
     let types = c
         .hop
         .down
@@ -513,7 +508,7 @@ pub(crate) fn add_entity(
         .ok_or(TranslateError::Internal)?;
     c.state.forget(entity);
     if types.key(kind) == Some(EntityType::ExperienceOrb) {
-        let position = *input.first_chunk().ok_or(MALFORMED)?;
+        let position = *rest.first_chunk().ok_or(MALFORMED)?;
         c.state.orb = Some(HeldOrb { entity, position });
         return Ok(Handled::Done);
     }
@@ -526,10 +521,7 @@ pub(crate) fn remove_entities(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     release_orb(c, None)?;
-    let mut input = frame.body;
-    let count = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    for _ in 0..count {
-        let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    for entity in removed_entities(frame.body)? {
         c.state.forget(entity);
     }
     Ok(Handled::Pass)

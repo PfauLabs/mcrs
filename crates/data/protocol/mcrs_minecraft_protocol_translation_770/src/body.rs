@@ -1,15 +1,15 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_5;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
-use mcrs_minecraft_protocol_translation_core::{Schema, source_only_sound};
+use mcrs_minecraft_protocol_translation_core::{Direction, Schema, source_only_sound};
 use mcrs_minecraft_protocol_translation_rules::{
     HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule, any_uuid,
-    apply_block_rules, child_mut, direct_sound, same_key, source_only_in, substitute_key,
+    apply_block_rules, child_mut, direct_sound, filter_debug_stick, same_key, source_only_in,
+    substitute_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 
-const BLOCK: &str = "minecraft:block";
 const ATTRIBUTE_MODIFIERS: &str = "minecraft:attribute_modifiers";
 const DEBUG_STICK_STATE: &str = "minecraft:debug_stick_state";
 const LISTS_OF_TEXTS: [&str; 3] = ["minecraft:lore", "messages", "filtered_messages"];
@@ -189,16 +189,7 @@ fn names_source_only(value: &NbtTag) -> bool {
 }
 
 pub(crate) fn debug_stick(state: &mut NbtTag) -> u64 {
-    let NbtTag::Compound(state) = state else {
-        return 0;
-    };
-    let before = state.child_tags.len();
-    state.child_tags.retain(|(block, _)| {
-        !KEY_SUBSTITUTES
-            .iter()
-            .any(|row| row.registry == BLOCK && same_key(row.key, block))
-    });
-    u64::try_from(before.saturating_sub(state.child_tags.len())).unwrap_or(u64::MAX)
+    filter_debug_stick(&KEY_SUBSTITUTES, Direction::Down, state, |_, _| {})
 }
 
 pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
