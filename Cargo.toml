@@ -609,7 +609,7 @@ mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_vanilla_worldgen_noise.workspace = true
 
 [features]
-default = ["oldest-771"]
+default = ["oldest-769"]
 oldest-777 = ["mcrs_minecraft_engine_server/oldest-777"]
 oldest-776 = ["mcrs_minecraft_engine_server/oldest-776"]
 oldest-775 = ["mcrs_minecraft_engine_server/oldest-775"]

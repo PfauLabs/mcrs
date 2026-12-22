@@ -48,7 +48,7 @@ If you run a server for players, read [What mcrs is, and what it is not](/docs/e
 
 ## Support for older clients is planned
 
-Most players stay on releases, so a lobby or a proxy needs to accept their clients. A proposal in review adds a translator at the network edge.[^537] It is a chain of steps that converts frames between the client protocol and the targeted protocol, from the targeted version down to 1.21.6, which is protocol 771. The engine would still see only one version. Each step would list what it degrades, and a new snapshot would change only the newest step.
+Most players stay on releases, so a lobby or a proxy needs to accept their clients. A proposal in review adds a translator at the network edge.[^537] It is a chain of steps that converts frames between the client protocol and the targeted protocol, from the targeted version down to 1.21.4, which is protocol 769. The engine would still see only one version. Each step would list what it degrades, and a new snapshot would change only the newest step.
 
 <Aside type="caution" title="WIP">
 The translator is a decision in review and has no code.[^537] Saves and data packs of older versions stay refused.[^412]
@@ -58,4 +58,4 @@ Next: [Status: what works today](/docs/en/start/status/).
 
 [^412]: <Status issue={412} /> The decision to target one version at a time, with no backward compatibility.
 [^388]: <Status issue={388} /> The decision that saves are read at exactly the targeted data version, with no datafixers.
-[^537]: <Status issue={537} /> The proposed decision that the network edge translates client protocols down to 1.21.6.
+[^537]: <Status issue={537} /> The proposed decision that the network edge translates client protocols down to 1.21.4.

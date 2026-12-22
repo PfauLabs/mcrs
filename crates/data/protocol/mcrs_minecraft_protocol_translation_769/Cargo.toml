@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_protocol_translation_769"
-description = "The translation hop between protocol 770 and protocol 769 of Minecraft: Java Edition, release 1.21.4: the hop table and the data of the hop"
+description = "The translation hop between protocol 770 and protocol 769 of Minecraft: Java Edition, release 1.21.4: the rules of each changed packet in both directions, item stacks, texts, entities, chunks and the data of the hop"
 version.workspace = true
 edition.workspace = true
 
