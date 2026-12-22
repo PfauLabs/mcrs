@@ -20,11 +20,11 @@ impl PacketDecoder {
     pub fn try_next_packet(
         &mut self,
         threshold: CompressionThreshold,
-    ) -> anyhow::Result<Option<PacketFrame>> {
+    ) -> Result<Option<PacketFrame>, FrameError> {
         let frame = match split_frame(&mut self.buf) {
             Ok(frame) => frame,
             Err(error) if error.is_incomplete() => return Ok(None),
-            Err(error) => return Err(error.into()),
+            Err(error) => return Err(error),
         };
         let packet = decompress(frame, threshold, &mut self.inflater)?;
 

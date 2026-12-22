@@ -4,6 +4,7 @@ use crate::pose::Pose;
 use anyhow::Context;
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_core::{Direction, VERSION};
+use mcrs_minecraft_network::PacketIoError;
 use mcrs_minecraft_network::join::{Configuration, VanillaPack};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_probe_trace::{
@@ -199,7 +200,7 @@ pub(crate) async fn log_in(address: SocketAddr, name: &str) -> anyhow::Result<Lo
                     reason: None,
                 });
             }
-            Err(error) => return Err(error),
+            Err(error) => return Err(error.into()),
         };
         let reason = match state {
             ConnectionState::Login if id == ClientboundLoginDisconnect::ID => {
@@ -335,7 +336,7 @@ pub(crate) async fn session(
                 let (id, body) = match frame {
                     Ok(frame) => frame,
                     Err(error) if is_close(&error) => break Signal::Closed,
-                    Err(error) => break failure(&client, &error),
+                    Err(error) => break failure(&client, &error.into()),
                 };
                 match read_game_packet(&mut io, &mut state, id, &body).await {
                     Ok(Some(signal)) if is_relayed(&signal) => {
@@ -516,33 +517,33 @@ async fn send_order(
             io.send_packet(&ServerboundChatCommand {
                 command: Bounded(line.as_str()),
             })
-            .await
+            .await?;
         }
         Order::Suggest { id, line } => {
             io.send_packet(&ServerboundCommandSuggestion {
                 id: VarInt(id),
                 text: Bounded(line.as_str()),
             })
-            .await
+            .await?;
         }
         Order::ClientMainArm(arm) => {
             io.send_packet(&GameClientInformation(client_information(arm)))
-                .await
+                .await?;
         }
-        Order::PunchExtraByte => io.send_packet(&PunchWithExtraByte).await,
-        Order::Leave => Ok(()),
-        Order::SendLoaded => io.send_packet(&ServerboundPlayerLoaded).await,
-        Order::SyncPosition => send_sync_position(io, state).await,
-        Order::Click(click) => send_click(io, &state.view, click).await,
+        Order::PunchExtraByte => io.send_packet(&PunchWithExtraByte).await?,
+        Order::Leave => {}
+        Order::SendLoaded => io.send_packet(&ServerboundPlayerLoaded).await?,
+        Order::SyncPosition => send_sync_position(io, state).await?,
+        Order::Click(click) => send_click(io, &state.view, click).await?,
         Order::Close(container) => {
             let container_id = VarInt(container.unwrap_or(state.view.container()));
             state.view.close();
             io.send_packet(&ServerboundContainerClose { container_id })
-                .await
+                .await?;
         }
         Order::SelectSlot(slot) => {
             let slot = slot.cast_unsigned();
-            io.send_packet(&ServerboundSetCarriedItem { slot }).await
+            io.send_packet(&ServerboundSetCarriedItem { slot }).await?;
         }
         Order::PlayerAction {
             action,
@@ -555,24 +556,23 @@ async fn send_order(
                 direction: face,
                 sequence: VarInt(0),
             })
-            .await
+            .await?;
         }
         Order::CreativeSlot { slot, stack } => {
             io.send_packet(&ServerboundSetCreativeModeSlot {
                 slot,
                 item: PredictedStack::with_length(stack)?,
             })
-            .await
+            .await?;
         }
         Order::UseBlock(position) => {
-            send_use_item_on(io, Hand::Main, position, Direction::Up, 0).await
+            send_use_item_on(io, Hand::Main, position, Direction::Up, 0).await?;
         }
-        Order::Punch => io.send_packet(&ServerboundPunch).await,
+        Order::Punch => io.send_packet(&ServerboundPunch).await?,
         Order::PunchBurst(count) => {
             for _ in 0..count {
                 io.send_packet(&ServerboundPunch).await?;
             }
-            Ok(())
         }
         Order::UseItem { hand, sequence } => {
             io.send_packet(&ServerboundUseItem {
@@ -580,17 +580,17 @@ async fn send_order(
                 sequence: VarInt(sequence),
                 look: state.pose.look(),
             })
-            .await
+            .await?;
         }
         Order::UseItemOn {
             hand,
             position,
             face,
             sequence,
-        } => send_use_item_on(io, hand, position, face, sequence).await,
+        } => send_use_item_on(io, hand, position, face, sequence).await?,
         Order::Attack(target) => {
             let entity_id = resolve_target_id(state, &target)?;
-            io.send_packet(&ServerboundAttack { entity_id }).await
+            io.send_packet(&ServerboundAttack { entity_id }).await?;
         }
         Order::Interact {
             target,
@@ -604,9 +604,10 @@ async fn send_order(
                 location: LpVec3::default(),
                 using_secondary_action: secondary,
             })
-            .await
+            .await?;
         }
     }
+    Ok(())
 }
 
 fn resolve_target_id(state: &SessionState<'_>, target: &str) -> anyhow::Result<VarInt> {
@@ -620,7 +621,7 @@ async fn send_sync_position(
     state: &SessionState<'_>,
 ) -> anyhow::Result<()> {
     match state.pose.move_pos_rot() {
-        Some(packet) => io.send_packet(&packet).await,
+        Some(packet) => Ok(io.send_packet(&packet).await?),
         None => anyhow::bail!(
             "{} cannot sync_position before accepting a player_position packet",
             state.client
@@ -660,7 +661,8 @@ async fn send_click(
         changed_slots: Bounded(changed_slots),
         carried_item: click.carried.map(PredictedStack::hashed),
     })
-    .await
+    .await?;
+    Ok(())
 }
 
 struct FaceHitPoint {
@@ -723,7 +725,8 @@ async fn send_use_item_on(
         world_border_hit: false,
         sequence: VarInt(sequence),
     })
-    .await
+    .await?;
+    Ok(())
 }
 
 fn apply_motion(state: &mut SessionState<'_>, id: i32, body: &[u8]) -> anyhow::Result<bool> {
@@ -871,7 +874,8 @@ where
 {
     time::timeout(WRITE_LIMIT, io.send_packet(packet))
         .await
-        .context("automatic packet write timed out")?
+        .context("automatic packet write timed out")??;
+    Ok(())
 }
 
 fn packet_order_kind(id: i32) -> Option<PacketKind> {
@@ -892,13 +896,14 @@ fn packet_order_kind(id: i32) -> Option<PacketKind> {
     }
 }
 
-fn is_close(error: &anyhow::Error) -> bool {
-    error.downcast_ref::<io::Error>().is_some_and(|error| {
-        matches!(
+fn is_close(error: &PacketIoError) -> bool {
+    matches!(
+        error,
+        PacketIoError::Io(error) if matches!(
             error.kind(),
             io::ErrorKind::UnexpectedEof
                 | io::ErrorKind::ConnectionReset
                 | io::ErrorKind::ConnectionAborted
         )
-    })
+    )
 }

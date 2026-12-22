@@ -62,7 +62,7 @@ use mcrs_minecraft_protocol::common::{
     ClientboundPayload, ClientboundRawPayload, MAX_CLIENTBOUND_PAYLOAD,
 };
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
-use mcrs_minecraft_protocol::{Bounded, Encode, Packet, RawBytes, WritePacket, anyhow};
+use mcrs_minecraft_protocol::{Bounded, Encode, ErrorKind, Packet, RawBytes, WritePacket};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundCustomPayload, ClientboundPing, ClientboundPlayerInfoUpdate,
 };
@@ -245,7 +245,7 @@ fn encode_once(
     buffer: &mut PacketBuffer,
     payload: PacketPayload,
     telemetry: &mut BridgeTelemetry,
-) -> anyhow::Result<QueuedPacket> {
+) -> mcrs_minecraft_protocol::Result<QueuedPacket> {
     let queued = QueuedPacket::from(payload);
     let QueuedPacket::Payload(payload) = queued else {
         return Ok(queued);
@@ -268,12 +268,13 @@ fn encode_once(
 struct PacketBuffer(BytesMut);
 
 impl WritePacket for PacketBuffer {
-    fn write_packet_fallible<P>(&mut self, packet: &P) -> anyhow::Result<()>
+    type Error = mcrs_minecraft_protocol::Error;
+
+    fn write_packet_fallible<P>(&mut self, packet: &P) -> mcrs_minecraft_protocol::Result<()>
     where
         P: Encode + Packet,
     {
-        packet.encode_with_id((&mut self.0).writer())?;
-        Ok(())
+        packet.encode_with_id((&mut self.0).writer())
     }
 }
 
@@ -638,7 +639,10 @@ fn append_encoded(
     }
 }
 
-fn write_payload<W: WritePacket>(sink: &mut W, data: PacketPayload) -> anyhow::Result<()> {
+fn write_payload<W: WritePacket>(sink: &mut W, data: PacketPayload) -> Result<(), W::Error>
+where
+    W::Error: From<mcrs_minecraft_protocol::Error>,
+{
     match data {
         PacketPayload::LightUpdate(p) => sink.write_packet_fallible(&p),
         PacketPayload::BlockUpdate(p) => sink.write_packet_fallible(&p),
@@ -658,9 +662,10 @@ fn write_payload<W: WritePacket>(sink: &mut W, data: PacketPayload) -> anyhow::R
         PacketPayload::ChunkLoad { .. }
         | PacketPayload::Commands(_)
         | PacketPayload::Replication(_)
-        | PacketPayload::OwnEntityState(_) => {
-            anyhow::bail!("a serialized packet reached the encoder")
-        }
+        | PacketPayload::OwnEntityState(_) => Err(mcrs_minecraft_protocol::Error::invalid(
+            "a serialized packet reached the encoder",
+        )
+        .into()),
         PacketPayload::ChunkBatchStart(p) => sink.write_packet_fallible(&p),
         PacketPayload::ChunkBatchFinished(p) => sink.write_packet_fallible(&p),
         PacketPayload::PlayerLogin(p) => sink.write_packet_fallible(&p),
@@ -701,7 +706,11 @@ fn write_payload<W: WritePacket>(sink: &mut W, data: PacketPayload) -> anyhow::R
         PacketPayload::ContainerClose(p) => sink.write_packet_fallible(&p),
         PacketPayload::CustomPayload { channel, data } => {
             if data.len() > MAX_CLIENTBOUND_PAYLOAD {
-                anyhow::bail!("a custom payload exceeded the maximum length");
+                return Err(mcrs_minecraft_protocol::Error::from(ErrorKind::TooLong {
+                    len: data.len(),
+                    max: MAX_CLIENTBOUND_PAYLOAD,
+                })
+                .into());
             }
             let raw = RawBytes(data.as_ref());
             sink.write_packet_fallible(&ClientboundCustomPayload(ClientboundPayload::Raw(

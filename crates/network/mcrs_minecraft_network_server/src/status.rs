@@ -1,3 +1,4 @@
+use crate::listen_error::EncodeError;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
@@ -35,7 +36,7 @@ pub struct StatusFrames {
 }
 
 impl StatusFrames {
-    pub fn publish(&self, players: &StatusPlayers) -> anyhow::Result<()> {
+    pub fn publish(&self, players: &StatusPlayers) -> Result<(), EncodeError> {
         self.sender
             .send_replace(status_frame(players, &self.settings)?);
         Ok(())
@@ -75,7 +76,7 @@ struct Players {
 pub(crate) fn status_frame(
     players: &StatusPlayers,
     settings: &StatusSettings,
-) -> anyhow::Result<Bytes> {
+) -> Result<Bytes, EncodeError> {
     let mut samples = Vec::new();
 
     if !settings.hide_online_players {

@@ -1,7 +1,7 @@
 use crate::InboundPacketRate;
 use bevy_ecs::prelude::Component;
 use mcrs_minecraft_engine_packet_events::Malformed;
-use mcrs_minecraft_network::RawConnection;
+use mcrs_minecraft_network::{RawConnection, SendError};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::{Bounded, Encode, Packet, WritePacket};
@@ -62,7 +62,9 @@ impl ServerSideConnection {
 }
 
 impl WritePacket for ServerSideConnection {
-    fn write_packet_fallible<P>(&mut self, packet: &P) -> anyhow::Result<()>
+    type Error = SendError;
+
+    fn write_packet_fallible<P>(&mut self, packet: &P) -> Result<(), SendError>
     where
         P: Encode + Packet,
     {

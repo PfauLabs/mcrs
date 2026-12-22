@@ -1,7 +1,7 @@
+use crate::JoinError;
 use crate::RawConnection;
 use crate::identity;
-use crate::packet_io::{ByteStream, Inbound, PacketIo, decode_body};
-use anyhow::{anyhow, bail, ensure};
+use crate::packet_io::{ByteStream, Inbound, PacketIo, decode_body, decode_whole};
 use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_key_exchange::StreamKeyPair;
@@ -36,7 +36,7 @@ use mcrs_minecraft_protocol::login::{
 use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, Decode, PROTOCOL_26_2, Packet, VarInt, WritePacket,
+    Bounded, CompressionThreshold, PROTOCOL_26_2, Packet, VarInt, WritePacket,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, KeyForm, SwitchMode};
 use mcrs_minecraft_session::JoinFailure;
@@ -65,17 +65,6 @@ impl fmt::Debug for AccessToken {
         formatter.write_str("AccessToken(..)")
     }
 }
-
-#[derive(Clone, Debug)]
-pub struct LoginRefused(pub Text);
-
-impl fmt::Display for LoginRefused {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "the login was refused: {}", self.0)
-    }
-}
-
-impl core::error::Error for LoginRefused {}
 
 fn login_failed(failure: &JoinFailure) -> Text {
     let argument = match failure {
@@ -147,7 +136,7 @@ pub struct Joined {
     pub configuration: Configuration,
 }
 
-pub async fn join<S: ByteStream>(io: PacketIo<S>, join: Join) -> anyhow::Result<Joined> {
+pub async fn join<S: ByteStream>(io: PacketIo<S>, join: Join) -> Result<Joined, JoinError> {
     let mut joined = configure(io, join).await?;
     joined
         .connection
@@ -156,7 +145,10 @@ pub async fn join<S: ByteStream>(io: PacketIo<S>, join: Join) -> anyhow::Result<
     Ok(joined)
 }
 
-pub async fn configure<S: ByteStream>(mut io: PacketIo<S>, join: Join) -> anyhow::Result<Joined> {
+pub async fn configure<S: ByteStream>(
+    mut io: PacketIo<S>,
+    join: Join,
+) -> Result<Joined, JoinError> {
     let LoggedIn { profile, endpoint } = log_in(&mut io, &join).await?;
     write_first_configuration_packets(&mut io, join.view_distance);
     io.flush().await?;
@@ -196,12 +188,12 @@ pub async fn configure<S: ByteStream>(mut io: PacketIo<S>, join: Join) -> anyhow
     })
 }
 
-pub async fn log_in<S: ByteStream>(io: &mut PacketIo<S>, join: &Join) -> anyhow::Result<LoggedIn> {
+pub async fn log_in<S: ByteStream>(
+    io: &mut PacketIo<S>,
+    join: &Join,
+) -> Result<LoggedIn, JoinError> {
     let Some(endpoint) = EndpointProfile::of(join.protocol_version) else {
-        bail!(
-            "no login switch mode is known for protocol version {}",
-            join.protocol_version
-        );
+        return Err(JoinError::UnknownProtocol(join.protocol_version));
     };
     let switch_mode = endpoint.switch_mode();
     io.send_packet(&ServerboundHandshake {
@@ -227,12 +219,11 @@ pub async fn log_in<S: ByteStream>(io: &mut PacketIo<S>, join: &Join) -> anyhow:
                 .0
                 .parse()
                 .unwrap_or_else(|_| Text::text(packet.reason.0.to_owned()));
-            return Err(LoginRefused(reason).into());
+            return Err(JoinError::Refused(reason));
         } else if id == ClientboundKey::ID {
-            ensure!(
-                !io.cipher_inbound_is_on() && keys.is_none(),
-                "a second key exchange"
-            );
+            if io.cipher_inbound_is_on() || keys.is_some() {
+                return Err(JoinError::SecondKeyExchange);
+            }
             match endpoint.key_form() {
                 KeyForm::Rsa => rsa_key_exchange(io, join, &body).await?,
                 KeyForm::X25519 => {
@@ -250,13 +241,7 @@ pub async fn log_in<S: ByteStream>(io: &mut PacketIo<S>, join: &Join) -> anyhow:
         } else if id == ClientboundLoginFinished::ID {
             let (profile, options) = match switch_mode {
                 SwitchMode::Immediate if endpoint.protocol() < PROTOCOL_26_2 => {
-                    let mut rest = body.as_ref();
-                    let profile = GameProfile::decode(&mut rest)?;
-                    ensure!(
-                        rest.is_empty(),
-                        "{} bytes left over in login_finished",
-                        rest.len()
-                    );
+                    let profile: GameProfile = decode_whole(&body, ClientboundLoginFinished::NAME)?;
                     (profile, OptionFlags::new())
                 }
                 SwitchMode::Immediate => (
@@ -276,7 +261,7 @@ pub async fn log_in<S: ByteStream>(io: &mut PacketIo<S>, join: &Join) -> anyhow:
                 .await?;
             break profile;
         } else {
-            bail!("unexpected login packet {id:#04x}");
+            return Err(JoinError::UnexpectedPacket(id));
         }
     };
     Ok(LoggedIn { profile, endpoint })
@@ -286,14 +271,12 @@ async fn rsa_key_exchange<S: ByteStream>(
     io: &mut PacketIo<S>,
     join: &Join,
     body: &[u8],
-) -> anyhow::Result<()> {
+) -> Result<(), JoinError> {
     let hello = decode_body::<login_26_3::ClientboundHello>(body)?;
-    let challenge: [u8; 4] = hello.verify_token.try_into().map_err(|_| {
-        anyhow!(
-            "the challenge has {} bytes, not 4",
-            hello.verify_token.len()
-        )
-    })?;
+    let challenge: [u8; 4] = hello
+        .verify_token
+        .try_into()
+        .map_err(|_| JoinError::ChallengeLength(hello.verify_token.len()))?;
     let mut secret = [0u8; 16];
     let encrypted = {
         let mut rng = rand::rng();
@@ -318,14 +301,15 @@ async fn x25519_key_exchange<S: ByteStream>(
     join: &Join,
     endpoint: &EndpointProfile,
     body: &[u8],
-) -> anyhow::Result<StreamKeyPair> {
+) -> Result<StreamKeyPair, JoinError> {
     let key = decode_body::<ClientboundKey>(body)?;
     let server_key = PublicKey::decode(key.server_key.0)?;
     let pair = X25519KeyPair::generate(&mut rand::rng());
     let secret = pair.agree(&server_key)?;
     let public = pair.public();
     let parameters = LoginParameters {
-        protocol_version: u32::try_from(endpoint.protocol())?,
+        protocol_version: u32::try_from(endpoint.protocol())
+            .map_err(|_| JoinError::UnknownProtocol(endpoint.protocol()))?,
         salt: key.salt,
         authenticate: key.authenticate,
         name_a: key.server_id.0,
@@ -351,7 +335,7 @@ async fn x25519_key_exchange<S: ByteStream>(
     })
 }
 
-async fn join_session_server(join: &Join, server_hash: &str) -> anyhow::Result<()> {
+async fn join_session_server(join: &Join, server_hash: &str) -> Result<(), JoinError> {
     let result = match &join.online.access_token {
         Some(token) => run_join_call(join, token, server_hash).await,
         None => Err(JoinFailure::InvalidSession),
@@ -365,7 +349,7 @@ async fn join_session_server(join: &Join, server_hash: &str) -> anyhow::Result<(
             );
             Ok(())
         }
-        Err(failure) => Err(LoginRefused(login_failed(&failure)).into()),
+        Err(failure) => Err(JoinError::Refused(login_failed(&failure))),
     }
 }
 
@@ -452,13 +436,16 @@ pub struct Configuration {
 }
 
 impl Configuration {
-    pub fn read(
+    pub fn read<W: WritePacket>(
         &mut self,
         id: i32,
         body: &Bytes,
         vanilla_pack: VanillaPack,
-        out: &mut impl WritePacket,
-    ) -> anyhow::Result<Option<Configuration>> {
+        out: &mut W,
+    ) -> Result<Option<Configuration>, JoinError>
+    where
+        JoinError: From<W::Error>,
+    {
         if id == ClientboundSelectKnownPacks::ID {
             let offer = decode_body::<ClientboundSelectKnownPacks>(body)?;
             let vanilla = KnownPack {
@@ -499,7 +486,7 @@ mod tests {
     use mcrs_minecraft_protocol::login::GameProfile;
     use mcrs_minecraft_protocol::login::ServerboundLoginAcknowledged;
     use mcrs_minecraft_protocol::status::StatusResponse;
-    use mcrs_minecraft_protocol::{Decode, Encode, PacketEncoder};
+    use mcrs_minecraft_protocol::{Decode, Encode, PacketEncoder, PacketError};
     use std::borrow::Cow;
     use std::time::Duration;
 
@@ -529,7 +516,9 @@ mod tests {
     struct Written(PacketEncoder);
 
     impl WritePacket for Written {
-        fn write_packet_fallible<P>(&mut self, packet: &P) -> anyhow::Result<()>
+        type Error = PacketError;
+
+        fn write_packet_fallible<P>(&mut self, packet: &P) -> Result<(), PacketError>
         where
             P: Packet + Encode,
         {

@@ -8,8 +8,9 @@ use mcrs_minecraft_engine_login::login::{
 use mcrs_minecraft_engine_server::ServerNetworkPlugin;
 use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_login_rsa::EncryptedKeyExchange;
+use mcrs_minecraft_network::JoinError;
 use mcrs_minecraft_network::join::{
-    AccessToken, Join, Joined, LoginRefused, OnlineLogin, ServerProfile, join, log_in,
+    AccessToken, Join, Joined, OnlineLogin, ServerProfile, join, log_in,
 };
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::handshake::Intent;
@@ -245,11 +246,8 @@ fn login_cfg_002_the_owner_of_an_online_server_joins_without_an_account_and_a_gu
             .await;
             match (owner, joined) {
                 (true, Ok(joined)) => assert_eq!(joined.profile.id, owner_id),
-                (false, Err(error)) => {
-                    let refused = error
-                        .downcast_ref::<LoginRefused>()
-                        .unwrap_or_else(|| panic!("{name}: {error:#}"));
-                    let reason = format!("{:?}", refused.0);
+                (false, Err(JoinError::Refused(reason))) => {
+                    let reason = format!("{reason:?}");
                     assert!(
                         reason.contains("disconnect.loginFailedInfo.invalidSession"),
                         "{reason}"

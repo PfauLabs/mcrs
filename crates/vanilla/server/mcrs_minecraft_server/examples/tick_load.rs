@@ -34,7 +34,7 @@ use mcrs_minecraft_engine_cells::DimCells;
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_server::{BoundAddress, runner};
-use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket, anyhow};
+use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundMovePlayerPos,

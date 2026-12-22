@@ -48,26 +48,26 @@ impl Plugin for JoinedGamePlugin {
     }
 }
 
-fn in_session(
-    registries: Option<&CurrentRegistries>,
-    spawn: &PlayerSpawnInfo,
-) -> anyhow::Result<()> {
-    let id = spawn.dimension_type_id;
-    anyhow::ensure!(
-        registries.is_some_and(|registries| Namer::name(&**registries, id).is_some()),
-        "dimension type {} is not an entry of the session registries",
-        id.number()
-    );
-    Ok(())
+fn in_session(registries: Option<&CurrentRegistries>, spawn: &PlayerSpawnInfo) -> bool {
+    registries
+        .is_some_and(|registries| Namer::name(&**registries, spawn.dimension_type_id).is_some())
 }
 
-fn refuse(mut commands: Commands, connection: Entity, packet: &'static str, error: &anyhow::Error) {
+fn refuse(
+    mut commands: Commands,
+    connection: Entity,
+    packet: &'static str,
+    spawn: &PlayerSpawnInfo,
+) {
     close_connection_later(
         commands.reborrow(),
         connection,
         ConnectionEnd::PacketError {
             packet,
-            cause: format!("{error:#}"),
+            cause: format!(
+                "dimension type {} is not an entry of the session registries",
+                spawn.dimension_type_id.number()
+            ),
         },
     );
 }
@@ -80,24 +80,28 @@ fn on_login(
     let Some(login) = event.packet() else {
         return;
     };
-    match in_session(registries.as_deref(), &login.player_spawn_info) {
-        Ok(()) => {
-            commands.entity(event.entity).insert((
-                JoinedGame {
-                    player_id: login.player_id,
-                    dimensions: login.dimensions,
-                },
-                CurrentDimension::of(&login.player_spawn_info),
-                WeatherLevel::default(),
-                JoinSettings {
-                    hardcore: login.hardcore,
-                    show_death_screen: login.show_death_screen,
-                    spawn: login.player_spawn_info,
-                },
-            ));
-        }
-        Err(error) => refuse(commands, event.entity, ClientboundLogin::NAME, &error),
+    if !in_session(registries.as_deref(), &login.player_spawn_info) {
+        refuse(
+            commands,
+            event.entity,
+            ClientboundLogin::NAME,
+            &login.player_spawn_info,
+        );
+        return;
     }
+    commands.entity(event.entity).insert((
+        JoinedGame {
+            player_id: login.player_id,
+            dimensions: login.dimensions,
+        },
+        CurrentDimension::of(&login.player_spawn_info),
+        WeatherLevel::default(),
+        JoinSettings {
+            hardcore: login.hardcore,
+            show_death_screen: login.show_death_screen,
+            spawn: login.player_spawn_info,
+        },
+    ));
 }
 
 fn on_respawn(
@@ -109,19 +113,23 @@ fn on_respawn(
     let Some(respawn) = event.packet() else {
         return;
     };
-    match in_session(registries.as_deref(), &respawn.player_spawn_info) {
-        Ok(()) => {
-            let target = CurrentDimension::of(&respawn.player_spawn_info);
-            if current
-                .get(event.entity)
-                .is_ok_and(|current| current.key == target.key)
-            {
-                return;
-            }
-            commands
-                .entity(event.entity)
-                .insert((target, WeatherLevel::default()));
-        }
-        Err(error) => refuse(commands, event.entity, ClientboundRespawn::NAME, &error),
+    if !in_session(registries.as_deref(), &respawn.player_spawn_info) {
+        refuse(
+            commands,
+            event.entity,
+            ClientboundRespawn::NAME,
+            &respawn.player_spawn_info,
+        );
+        return;
     }
+    let target = CurrentDimension::of(&respawn.player_spawn_info);
+    if current
+        .get(event.entity)
+        .is_ok_and(|current| current.key == target.key)
+    {
+        return;
+    }
+    commands
+        .entity(event.entity)
+        .insert((target, WeatherLevel::default()));
 }

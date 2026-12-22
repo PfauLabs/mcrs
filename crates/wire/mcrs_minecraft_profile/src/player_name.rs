@@ -4,8 +4,8 @@ use crate::ProfileError;
 
 pub type PlayerName = BoundedString<16>;
 
-pub(crate) fn player_name(text: &str) -> Result<PlayerName, String> {
-    check_player_name(text).map_err(|error| error.to_string())?;
+pub(crate) fn player_name(text: &str) -> Result<PlayerName, ProfileError<'_>> {
+    check_player_name(text)?;
     Ok(BoundedString(text.to_owned()))
 }
 

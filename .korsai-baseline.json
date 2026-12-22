@@ -52,21 +52,6 @@
       "fingerprint": "7789ce37bb5cac03"
     },
     {
-      "rule": "error-source-erasure",
-      "key": "mcrs_minecraft_registry_fixtures::corpus_biomes::biome_id mcrs_minecraft_resource_id::Resolver::id",
-      "fingerprint": "fbbab5cedfa65b2c"
-    },
-    {
-      "rule": "error-source-erasure",
-      "key": "mcrs_minecraft_registry_fixtures::registries_over::registries_over mcrs_minecraft_resource::ResourceLocationBuf::read",
-      "fingerprint": "77a6e15f069191bd"
-    },
-    {
-      "rule": "error-source-erasure",
-      "key": "mcrs_minecraft_registry_fixtures::registries_over::registries_over test_registries::load_received",
-      "fingerprint": "997e4fd5d50cdc1d"
-    },
-    {
       "rule": "field-leak",
       "key": "mcrs_minecraft_engine_columns::scheduled_ticks::ScheduledTicks::block_ticks",
       "fingerprint": "215b52d0fb56e65c"

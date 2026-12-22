@@ -1,8 +1,10 @@
 use bytes::{BufMut, BytesMut};
 use tracing::warn;
 
-use crate::frame::{Deflate, encode_frame};
-use crate::{CompressionThreshold, Encode, ErrorKind, Packet, Result};
+use std::fmt::Display;
+
+use crate::frame::{Deflate, FrameError, encode_frame};
+use crate::{CompressionThreshold, Encode, ErrorKind, Packet, PacketError, Result};
 
 #[derive(Default)]
 pub struct PacketEncoder {
@@ -19,7 +21,7 @@ impl PacketEncoder {
         &mut self,
         pkt: &P,
         threshold: CompressionThreshold,
-    ) -> anyhow::Result<()>
+    ) -> Result<(), PacketError>
     where
         P: Packet + Encode,
     {
@@ -38,11 +40,10 @@ impl PacketEncoder {
         &mut self,
         packet: &[u8],
         threshold: CompressionThreshold,
-    ) -> anyhow::Result<()> {
+    ) -> Result<(), FrameError> {
         let start = self.buf.len();
         self.buf.extend_from_slice(packet);
-        encode_frame(&mut self.buf, start, threshold, &mut self.deflate)?;
-        Ok(())
+        encode_frame(&mut self.buf, start, threshold, &mut self.deflate)
     }
 
     pub fn take(&mut self) -> BytesMut {
@@ -51,13 +52,15 @@ impl PacketEncoder {
 }
 
 pub trait WritePacket {
+    type Error: Display;
+
     fn write_packet<P>(&mut self, packet: &P)
     where
         P: Packet + Encode,
     {
         if let Err(e) = self.write_packet_fallible(packet) {
             warn!(
-                "failed to write {:?} {:?} packet '{}': {e:#}",
+                "failed to write {:?} {:?} packet '{}': {e}",
                 P::STATE,
                 P::SIDE,
                 P::NAME
@@ -65,7 +68,7 @@ pub trait WritePacket {
         }
     }
 
-    fn write_packet_fallible<P>(&mut self, packet: &P) -> anyhow::Result<()>
+    fn write_packet_fallible<P>(&mut self, packet: &P) -> Result<(), Self::Error>
     where
         P: Packet + Encode;
 }
@@ -188,10 +191,9 @@ mod tests {
             let refused = encoder
                 .append_packet(&packet_of(encoded_len), at)
                 .unwrap_err();
-            assert_eq!(
-                refused.downcast_ref::<FrameError>(),
-                Some(&error),
-                "threshold {threshold}"
+            assert!(
+                matches!(&refused, PacketError::Frame(frame) if *frame == error),
+                "threshold {threshold}: {refused:?}"
             );
             assert_eq!(encoder.buf, before, "threshold {threshold}");
 

@@ -8,6 +8,7 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
+use crate::corpus_error::CorpusError;
 use crate::test_registries::test_registries;
 
 pub type Biomes = Registry<BiomeFile>;
@@ -16,9 +17,11 @@ pub fn biomes_of(registries: &Registries) -> Option<&Biomes> {
     registries.registry::<BiomeFile>()
 }
 
-pub fn biome_id(registries: &Registries, name: &str) -> anyhow::Result<Id<Biome>> {
-    let key = name.parse::<ResourceKeyBuf<Biome>>()?;
-    Resolver::id(registries, &key).map_err(|e| anyhow::anyhow!("{e}"))
+pub fn biome_id(registries: &Registries, name: &str) -> Result<Id<Biome>, CorpusError> {
+    let key = name
+        .parse::<ResourceKeyBuf<Biome>>()
+        .map_err(|_| CorpusError::BiomeName(name.to_owned()))?;
+    Ok(Resolver::id(registries, &key)?)
 }
 
 pub fn corpus_biomes() -> Option<&'static Biomes> {

@@ -2,7 +2,9 @@ use std::{fmt, io};
 
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{Budget, CloseClass, FrameError, TransformFault};
-use mcrs_minecraft_protocol::{ConnectionState, Encode, Packet, RECORD_LENGTH_BYTES, write_record};
+use mcrs_minecraft_protocol::{
+    ConnectionState, Encode, Packet, PacketError, RECORD_LENGTH_BYTES, write_record,
+};
 
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,19 +33,25 @@ impl fmt::Display for EndReason {
 #[derive(Debug)]
 pub enum SendError {
     Ended(EndReason),
-    Encode(anyhow::Error),
+    Encode(PacketError),
 }
 
 impl fmt::Display for SendError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Ended(reason) => write!(f, "the session has ended: {reason}"),
-            Self::Encode(error) => write!(f, "{error:#}"),
+            Self::Encode(error) => write!(f, "{error}"),
         }
     }
 }
 
 impl std::error::Error for SendError {}
+
+impl From<mcrs_minecraft_protocol::Error> for SendError {
+    fn from(error: mcrs_minecraft_protocol::Error) -> Self {
+        Self::Encode(error.into())
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WriterReport {

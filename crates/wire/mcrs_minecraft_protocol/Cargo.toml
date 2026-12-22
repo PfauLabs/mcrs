@@ -19,7 +19,6 @@ mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_wire = { workspace = true, features = ["uuid", "serde"] }
-anyhow.workspace = true
 thiserror.workspace = true
 serde = { workspace = true, features = ["derive"] }
 uuid = { workspace = true, features = ["serde"] }

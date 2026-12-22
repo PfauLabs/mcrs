@@ -1,5 +1,6 @@
 use crate::accept::{self, AcceptSettings};
 use crate::intent::{DisconnectTexts, IntentSettings};
+use crate::listen_error::ListenError;
 use crate::status::{StatusFrames, StatusPlayers, StatusSettings};
 use crate::{lan, webtransport};
 use bytes::Bytes;
@@ -104,7 +105,7 @@ fn bind_listener(address: SocketAddr) -> std::io::Result<std::net::TcpListener> 
 pub fn listen<S: TransformSelector>(
     settings: ListenSettings<S>,
     runtime: &Handle,
-) -> anyhow::Result<Listening<S>> {
+) -> Result<Listening<S>, ListenError> {
     let std_listener = bind_listener(settings.address)?;
     let bound = std_listener.local_addr()?;
     let listener = {

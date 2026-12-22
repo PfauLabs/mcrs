@@ -33,10 +33,10 @@ pub struct Profile {
 }
 
 impl Profile {
-    pub fn named(name: &str) -> anyhow::Result<Self> {
+    pub fn named(name: &str) -> Result<Self, ProfileError<'_>> {
         Ok(Profile {
             profile: ProfileIdentity::Partial {
-                name: Some(player_name(name).map_err(anyhow::Error::msg)?),
+                name: Some(player_name(name)?),
                 id: None,
                 properties: Vec::new(),
             },
@@ -132,7 +132,12 @@ impl TryFrom<ProfileRepr> for Profile {
     type Error = String;
 
     fn try_from(repr: ProfileRepr) -> Result<Self, String> {
-        let name = repr.name.as_deref().map(player_name).transpose()?;
+        let name = repr
+            .name
+            .as_deref()
+            .map(player_name)
+            .transpose()
+            .map_err(|error| error.to_string())?;
         let id = repr.id.map(ints_uuid);
         let profile = match (id, name) {
             (Some(id), Some(name)) => ProfileIdentity::Full(GameProfileValue {

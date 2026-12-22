@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use bytes::Bytes;
+use mcrs_minecraft_protocol::frame::FrameError;
 use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
 
 #[derive(Default)]
@@ -68,7 +69,7 @@ impl SharedFrames {
         &mut self,
         packet: &Bytes,
         compression: CompressionThreshold,
-    ) -> anyhow::Result<Option<FoundFrame>> {
+    ) -> Result<Option<FoundFrame>, FrameError> {
         let Some(entry) = self.packets.get_mut(&PacketKey::of(packet)) else {
             return Ok(None);
         };

@@ -1,5 +1,7 @@
 use crate::accept::{AcceptGate, HANDLE_CONNECTION_TIMEOUT};
 use crate::intent::{IntentSettings, handle_intent};
+use crate::listen_error::ListenError;
+use crate::session_error::SessionError;
 use mcrs_minecraft_network::certificate_hash_to_hex;
 use mcrs_minecraft_network::packet_io::{ByteStream, PacketIo};
 use mcrs_minecraft_protocol::frame::TransformSelector;
@@ -65,13 +67,13 @@ impl ByteStream for SessionStream<BiStream> {
 
 pub(crate) fn bind(
     address: SocketAddr,
-) -> anyhow::Result<(Endpoint<Server>, SocketAddr, [u8; 32])> {
+) -> Result<(Endpoint<Server>, SocketAddr, [u8; 32]), ListenError> {
     let identity = Identity::self_signed(["localhost", "127.0.0.1", "::1"])?;
     let certificate_hash = *identity
         .certificate_chain()
         .as_slice()
         .first()
-        .ok_or_else(|| anyhow::anyhow!("the self-signed identity holds no certificate"))?
+        .ok_or(ListenError::NoCertificate)?
         .hash()
         .as_ref();
     let config = ServerConfig::builder()
@@ -122,7 +124,7 @@ async fn handle_session<X: TransformSelector>(
     intent: IntentSettings<X>,
     incoming: IncomingSession,
     remote_addr: SocketAddr,
-) -> anyhow::Result<()> {
+) -> Result<(), SessionError> {
     let session = incoming.await?.accept().await?;
     let stream = BiStream::join(session.accept_bi().await?);
     let io = PacketIo::new(SessionStream { stream, session });

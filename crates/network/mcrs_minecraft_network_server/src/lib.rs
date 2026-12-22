@@ -3,9 +3,11 @@ mod forwarding_secret;
 mod intent;
 mod lan;
 mod listen;
+mod listen_error;
 mod ping_limits;
 mod play_pings;
 mod proxy_header;
+mod session_error;
 mod status;
 mod webtransport;
 
@@ -18,6 +20,7 @@ pub use crate::forwarding_secret::{
 };
 pub use crate::intent::DisconnectTexts;
 pub use crate::listen::{ListenSettings, Listening, PendingAccept, listen};
+pub use crate::listen_error::{EncodeError, ListenError};
 pub use crate::ping_limits::PingLimits;
 pub use crate::play_pings::PlayPings;
 pub use crate::status::{StatusFrames, StatusPlayers, default_favicon};

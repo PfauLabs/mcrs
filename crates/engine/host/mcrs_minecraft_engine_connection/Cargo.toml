@@ -11,7 +11,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-anyhow.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_minecraft_nbt.workspace = true
@@ -26,6 +25,7 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+anyhow.workspace = true
 base64.workspace = true
 bytes.workspace = true
 mcrs_minecraft_core.workspace = true

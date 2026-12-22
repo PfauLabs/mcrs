@@ -12,7 +12,6 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_profile.workspace = true
-anyhow.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 bytes.workspace = true

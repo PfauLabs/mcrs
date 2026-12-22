@@ -5,7 +5,7 @@ use mcrs_minecraft_command_context::{CommandSet, SetGraph};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::PlayerOpLevel;
-use mcrs_minecraft_protocol::{Packet, anyhow};
+use mcrs_minecraft_protocol::{Error, Packet, Result};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCommands;
 
 #[derive(Resource, Clone, Debug)]
@@ -26,12 +26,12 @@ impl CommandTreePackets {
         ))
     }
 
-    pub(crate) fn new<S: CommandSet>(graph: &SetGraph<S>) -> anyhow::Result<Self> {
+    pub(crate) fn new<S: CommandSet>(graph: &SetGraph<S>) -> Result<Self> {
         let mut by_level: [Bytes; 5] = Default::default();
         for (id, packet) in (0..).zip(&mut by_level) {
             let source = Source::new(CommandLevel::from(id), &NoLookup);
             let mut bytes = Vec::new();
-            let tree = mcrs_minecraft_command::player_tree(graph, &source)?;
+            let tree = mcrs_minecraft_command::player_tree(graph, &source).map_err(Error::other)?;
             ClientboundCommands {
                 nodes: tree.nodes,
                 root: tree.root,

@@ -11,7 +11,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-anyhow.workspace = true
 mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_client_connection.workspace = true
 mcrs_minecraft_client_session.workspace = true

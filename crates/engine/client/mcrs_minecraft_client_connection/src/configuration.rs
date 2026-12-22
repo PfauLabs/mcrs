@@ -67,7 +67,7 @@ pub(crate) fn on_configuration_packet<R: Row>(
             event.entity,
             ConnectionEnd::PacketError {
                 packet: <R::Packet<'static> as Packet>::NAME,
-                cause: format!("{error:#}"),
+                cause: format!("{error}"),
             },
         ),
     }

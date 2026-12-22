@@ -6,6 +6,7 @@ use crate::outbound::OutboundReceiver;
 use crate::outbound::{
     AppendError, FrameWriter, OutboundBatch, PhaseIds, Stop, WirePhase, WriterQueue,
 };
+use crate::packet_io_error::PacketIoError;
 use crate::session_end::{DisconnectBodies, EndReason, SendError, WriterReport};
 use crate::shared_frames::{SharedAppend, SharedFrames};
 use crate::writer_signal::WriterSignal;
@@ -18,8 +19,7 @@ use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::{
-    Budget, CloseClass, FrameError, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT,
-    Translated,
+    Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, Translated,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::login::GameProfile;
@@ -28,8 +28,8 @@ use mcrs_minecraft_protocol::login::{ClientboundLoginFinished, LoginCompression,
 use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
-    CompressionThreshold, ConnectionState, Decode, Encode, Packet, PacketDecoder, PacketEncoder,
-    PacketSide, VarInt, WritePacket,
+    CompressionThreshold, ConnectionState, Context as _, Decode, Encode, Packet, PacketDecoder,
+    PacketEncoder, PacketError, PacketSide, VarInt, WritePacket,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, SwitchMode};
 use std::io;
@@ -168,7 +168,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         }
     }
 
-    pub async fn acknowledge_login(&mut self, options: OptionFlags) -> anyhow::Result<()> {
+    pub async fn acknowledge_login(&mut self, options: OptionFlags) -> Result<(), PacketIoError> {
         self.apply_options(options, &ServerboundLoginAcknowledged, None)
             .await
     }
@@ -178,18 +178,15 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         options: OptionFlags,
         acknowledgement: &P,
         keys: Option<&StreamKeyPair>,
-    ) -> anyhow::Result<()>
+    ) -> Result<(), PacketIoError>
     where
         P: Packet + Encode,
     {
         let cipher = if options.cipher() {
-            anyhow::ensure!(
-                !self.cipher_inbound_is_on(),
-                "the server asked for encryption that is already on"
-            );
-            let keys = keys.ok_or_else(|| {
-                anyhow::anyhow!("the server asked for encryption before a key exchange")
-            })?;
+            if self.cipher_inbound_is_on() {
+                return Err(PacketIoError::CipherAlreadyOn);
+            }
+            let keys = keys.ok_or(PacketIoError::CipherWithoutKeys)?;
             self.switch_cipher_inbound(&keys.inbound);
             Some(keys)
         } else {
@@ -209,7 +206,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         Ok(())
     }
 
-    pub async fn recv_frame(&mut self) -> anyhow::Result<(i32, Bytes)> {
+    pub async fn recv_frame(&mut self) -> Result<(i32, Bytes), PacketIoError> {
         loop {
             if let Some(frame) = self.dec.try_next_packet(self.inbound)? {
                 return Ok((frame.id, frame.body));
@@ -234,41 +231,40 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         Ok(())
     }
 
-    pub async fn send_packet<P>(&mut self, pkt: &P) -> anyhow::Result<()>
+    pub async fn send_packet<P>(&mut self, pkt: &P) -> Result<(), PacketIoError>
     where
         P: Packet + Encode,
     {
         self.enc.append_packet(pkt, self.outbound)?;
-        self.flush().await
+        Ok(self.flush().await?)
     }
 
-    pub async fn send_encoded(&mut self, frame: &[u8]) -> anyhow::Result<()> {
-        self.stream.write_all(frame).await?;
-        Ok(())
+    pub async fn send_encoded(&mut self, frame: &[u8]) -> io::Result<()> {
+        self.stream.write_all(frame).await
     }
 
-    pub async fn flush(&mut self) -> anyhow::Result<()> {
+    pub async fn flush(&mut self) -> io::Result<()> {
         let mut bytes = self.enc.take();
         if let Some(cipher) = &mut self.outbound_cipher {
             cipher.encrypt(&mut bytes);
         }
-        self.stream.write_all(&bytes).await?;
-        Ok(())
+        self.stream.write_all(&bytes).await
     }
 
-    pub async fn recv_packet<'a, P>(&'a mut self) -> anyhow::Result<P>
+    pub async fn recv_packet<'a, P>(&'a mut self) -> Result<P, PacketIoError>
     where
         P: Packet + Decode<'a>,
     {
         let (id, body) = self.recv_frame().await?;
-        anyhow::ensure!(
-            id == P::ID,
-            "expected {} (id {}), received id {id}",
-            P::NAME,
-            P::ID
-        );
+        if id != P::ID {
+            return Err(PacketIoError::UnexpectedPacket {
+                expected: P::NAME,
+                expected_id: P::ID,
+                received: id,
+            });
+        }
         self.buf = body;
-        decode_body(&self.buf)
+        Ok(decode_body(&self.buf)?)
     }
 
     pub fn into_raw_connection<T: FrameTransform + MaybeSend>(
@@ -354,7 +350,9 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
 }
 
 impl<S> WritePacket for PacketIo<S> {
-    fn write_packet_fallible<P>(&mut self, packet: &P) -> anyhow::Result<()>
+    type Error = PacketError;
+
+    fn write_packet_fallible<P>(&mut self, packet: &P) -> Result<(), PacketError>
     where
         P: Encode + Packet,
     {
@@ -362,12 +360,23 @@ impl<S> WritePacket for PacketIo<S> {
     }
 }
 
-pub(crate) fn decode_body<'a, P: Decode<'a> + Packet>(body: &'a [u8]) -> anyhow::Result<P> {
-    let mut r = body;
-    let packet =
-        anyhow::Context::with_context(P::decode(&mut r), || format!("reading {}", P::NAME))?;
-    anyhow::ensure!(r.is_empty(), "{} bytes left over in {}", r.len(), P::NAME);
-    Ok(packet)
+pub(crate) fn decode_body<'a, P: Decode<'a> + Packet>(
+    body: &'a [u8],
+) -> mcrs_minecraft_protocol::Result<P> {
+    decode_whole(body, P::NAME)
+}
+
+pub(crate) fn decode_whole<'a, T: Decode<'a>>(
+    body: &'a [u8],
+    packet: &'static str,
+) -> mcrs_minecraft_protocol::Result<T> {
+    let mut rest = body;
+    T::decode(&mut rest)
+        .and_then(|value| match rest.len() {
+            0 => Ok(value),
+            left => Err(mcrs_minecraft_protocol::ErrorKind::TrailingBytes(left).into()),
+        })
+        .with_context(|| format!("reading {packet}"))
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -455,11 +464,7 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
                 }
                 continue;
             }
-            Err(error) => {
-                return error
-                    .downcast_ref::<FrameError>()
-                    .map_or(EndReason::Internal, |error| EndReason::Frame(*error));
-            }
+            Err(error) => return EndReason::Frame(error),
         };
         sources = sources.saturating_add(1);
         match transform.inbound(&frame, &mut translated) {
@@ -1042,7 +1047,7 @@ impl<T: FrameTransform> RawConnection<T> {
                 }
                 Ok(())
             }
-            Err(AppendError::Encode(error)) => Err(SendError::Encode(error)),
+            Err(AppendError::Encode(error)) => Err(error.into()),
             Err(AppendError::Transform(fault)) => Err(self.end_by_transform(fault)),
         }
     }
@@ -1087,7 +1092,7 @@ impl<T: FrameTransform> RawConnection<T> {
         }
         let found = frames
             .frame(&packet, self.queue.compression())
-            .map_err(SendError::Encode)?;
+            .map_err(|error| SendError::Encode(error.into()))?;
         let Some(found) = found else {
             self.queue.append_shared(packet);
             return Ok(SharedAppend::Unframed);
@@ -1117,24 +1122,29 @@ impl<T: FrameTransform> RawConnection<T> {
         }
     }
 
-    pub fn flush(&mut self) -> anyhow::Result<()> {
+    pub fn flush(&mut self) -> Result<(), SendError> {
         self.queue.close();
         let handed = self.send_unsent();
         let closed = (!handed.sent || !handed.room) && self.outgoing.is_closed();
         if handed.sent {
             self.signal.wake();
         }
-        anyhow::ensure!(!closed, "connection closed");
+        if closed {
+            self.observe_writer();
+            return Err(SendError::Ended(self.end.unwrap_or(EndReason::Internal)));
+        }
         Ok(())
     }
 }
 
 impl<T: FrameTransform> WritePacket for RawConnection<T> {
-    fn write_packet_fallible<P>(&mut self, packet: &P) -> anyhow::Result<()>
+    type Error = SendError;
+
+    fn write_packet_fallible<P>(&mut self, packet: &P) -> Result<(), SendError>
     where
         P: Encode + Packet,
     {
-        Ok(self.append(packet)?)
+        self.append(packet)
     }
 }
 
@@ -1142,7 +1152,7 @@ impl<T: FrameTransform> WritePacket for RawConnection<T> {
 #[cfg(not(target_family = "wasm"))]
 mod tests {
     use super::*;
-    use mcrs_minecraft_protocol::frame::{MAX_FRAME_BODY, PacketFrame, TransformFault};
+    use mcrs_minecraft_protocol::frame::{FrameError, MAX_FRAME_BODY, PacketFrame, TransformFault};
     use mcrs_minecraft_protocol::login::{ClientboundLoginDisconnect, LoginCompression};
     use mcrs_minecraft_protocol::status::PingRequest;
     use mcrs_minecraft_protocol::status::StatusResponse;

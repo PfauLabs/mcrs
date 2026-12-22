@@ -5017,7 +5017,6 @@ dependencies = [
 name = "mcrs_minecraft_client_connection"
 version = "0.5.8"
 dependencies = [
- "anyhow",
  "bevy_app",
  "bevy_ecs",
  "bytes",
@@ -5454,7 +5453,6 @@ dependencies = [
 name = "mcrs_minecraft_client_player"
 version = "0.5.8"
 dependencies = [
- "anyhow",
  "bevy",
  "getrandom 0.4.1",
  "mcrs_minecraft_attribute_key",
@@ -5554,7 +5552,6 @@ dependencies = [
 name = "mcrs_minecraft_client_session"
 version = "0.5.8"
 dependencies = [
- "anyhow",
  "bevy",
  "bytes",
  "getrandom 0.4.1",
@@ -9909,7 +9906,6 @@ dependencies = [
 name = "mcrs_minecraft_network"
 version = "0.5.8"
 dependencies = [
- "anyhow",
  "bevy_ecs",
  "bytes",
  "js-sys",
@@ -9928,6 +9924,7 @@ dependencies = [
  "mcrs_minecraft_wire",
  "mcrs_test_alloc",
  "rand 0.10.0",
+ "thiserror 2.0.18",
  "tokio",
  "tracing",
  "wasm-bindgen",
@@ -9940,7 +9937,6 @@ dependencies = [
 name = "mcrs_minecraft_network_server"
 version = "0.5.8"
 dependencies = [
- "anyhow",
  "base64 0.22.1",
  "bevy_ecs",
  "bytes",
@@ -9961,6 +9957,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "socket2",
+ "thiserror 2.0.18",
  "tokio",
  "tracing",
  "wtransport",
@@ -10279,7 +10276,6 @@ dependencies = [
 name = "mcrs_minecraft_profile"
 version = "0.5.8"
 dependencies = [
- "anyhow",
  "bevy_ecs",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_resource",
@@ -10294,7 +10290,6 @@ dependencies = [
 name = "mcrs_minecraft_protocol"
 version = "0.5.8"
 dependencies = [
- "anyhow",
  "bevy_ecs",
  "bitfield-struct",
  "bytes",
@@ -10880,7 +10875,6 @@ dependencies = [
 name = "mcrs_minecraft_registry_fixtures"
 version = "0.5.8"
 dependencies = [
- "anyhow",
  "bytes",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_biome",
@@ -10933,6 +10927,7 @@ dependencies = [
  "mcrs_voxel",
  "serde",
  "serde_json",
+ "thiserror 2.0.18",
 ]
 
 [[package]]

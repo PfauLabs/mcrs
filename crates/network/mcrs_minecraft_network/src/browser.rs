@@ -1,5 +1,5 @@
 use crate::packet_io::ByteStream;
-use anyhow::anyhow;
+use crate::{CertificateHashError, certificate_hash_from_hex};
 use bytes::{Bytes, BytesMut};
 use js_sys::{Reflect, Uint8Array};
 use std::future::Future;
@@ -32,14 +32,17 @@ impl WebTransportTarget {
     }
 }
 
-pub fn target_from_query(url: &str, certificate_hash: &str) -> anyhow::Result<WebTransportTarget> {
+pub fn target_from_query(
+    url: &str,
+    certificate_hash: &str,
+) -> Result<WebTransportTarget, CertificateHashError> {
     Ok(WebTransportTarget {
         url: url.to_owned(),
-        certificate_hash: crate::certificate_hash_from_hex(certificate_hash)?,
+        certificate_hash: certificate_hash_from_hex(certificate_hash)?,
     })
 }
 
-pub async fn connect(target: &WebTransportTarget) -> anyhow::Result<BrowserStream> {
+pub async fn connect(target: &WebTransportTarget) -> io::Result<BrowserStream> {
     let hash = WebTransportHash::new();
     hash.set_algorithm("sha-256");
     hash.set_value(Uint8Array::from(&target.certificate_hash[..]).unchecked_ref());
@@ -47,21 +50,21 @@ pub async fn connect(target: &WebTransportTarget) -> anyhow::Result<BrowserStrea
     let options = WebTransportOptions::new();
     options.set_server_certificate_hashes(&[hash]);
 
-    let transport = WebTransport::new_with_options(&target.url, &options).map_err(js_error)?;
+    let transport = WebTransport::new_with_options(&target.url, &options).map_err(io_error)?;
     JsFuture::from(transport.ready()).await.map_err(|e| {
-        anyhow!(
+        io::Error::other(format!(
             "WebTransport to {} never became ready: {}",
             target.url,
             js(e)
-        )
+        ))
     })?;
 
     let stream = JsFuture::from(transport.create_bidirectional_stream())
         .await
-        .map_err(js_error)?;
+        .map_err(io_error)?;
 
-    let reader = ReadableStreamDefaultReader::new(&stream.readable()).map_err(js_error)?;
-    let writer = WritableStreamDefaultWriter::new(&stream.writable()).map_err(js_error)?;
+    let reader = ReadableStreamDefaultReader::new(&stream.readable()).map_err(io_error)?;
+    let writer = WritableStreamDefaultWriter::new(&stream.writable()).map_err(io_error)?;
     Ok(BrowserStream {
         reader: StreamReader {
             reader,
@@ -211,10 +214,6 @@ impl AsyncWrite for StreamWriter {
 
 fn js(value: JsValue) -> String {
     format!("{value:?}")
-}
-
-fn js_error(value: JsValue) -> anyhow::Error {
-    anyhow!("{}", js(value))
 }
 
 fn io_error(value: JsValue) -> io::Error {

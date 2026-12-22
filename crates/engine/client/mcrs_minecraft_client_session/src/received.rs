@@ -1,15 +1,14 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::borrow::Cow;
 
-use anyhow::Context as _;
 use mcrs_minecraft_network::join::Configuration;
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, RegistryTags,
 };
+use mcrs_minecraft_protocol::{Context as _, Decode};
 use mcrs_minecraft_registry_receive::{Received, ReceivedTags};
 
-pub(crate) fn received(configuration: &Configuration) -> anyhow::Result<Received> {
+pub(crate) fn received(configuration: &Configuration) -> mcrs_minecraft_protocol::Result<Received> {
     let mut received = Received::default();
     for body in &configuration.registry_data {
         let data =

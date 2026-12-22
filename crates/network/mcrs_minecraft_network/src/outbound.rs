@@ -4,7 +4,7 @@ use std::{iter, mem};
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_cipher::{StreamEncryptor, StreamKey};
 use mcrs_minecraft_protocol::frame::{
-    Budget, CloseClass, FrameError, FrameTransform, Identity, TransformFault, Translated,
+    Budget, CloseClass, FrameTransform, Identity, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::{
     CompressionThreshold, ConnectionState, Decode, Encode, EndpointProfile, Packet, PacketEncoder,
@@ -59,7 +59,7 @@ const DEFERRED_BATCH_BYTES: usize = 64 * 1024;
 
 #[derive(Debug)]
 pub(crate) enum AppendError {
-    Encode(anyhow::Error),
+    Encode(mcrs_minecraft_protocol::Error),
     Transform(TransformFault),
 }
 
@@ -95,8 +95,7 @@ impl<T: FrameTransform> WriterQueue<T> {
 
     pub(crate) fn append<P: Packet + Encode>(&mut self, packet: &P) -> Result<(), AppendError> {
         let start = self.records.len();
-        write_record(&mut self.records, packet)
-            .map_err(|error| AppendError::Encode(error.into()))?;
+        write_record(&mut self.records, packet).map_err(AppendError::Encode)?;
         self.scratch.clear();
         let encoded = self
             .records
@@ -505,14 +504,7 @@ impl<T: FrameTransform> FrameWriter<T> {
                 self.observe(packet);
                 None
             }
-            Err(error) => {
-                let reason = error
-                    .downcast_ref::<FrameError>()
-                    .map_or(EndReason::Internal, |error| {
-                        EndReason::Budget(Budget::Output(*error))
-                    });
-                Some(self.end(reason, class))
-            }
+            Err(error) => Some(self.end(EndReason::Budget(Budget::Output(error)), class)),
         }
     }
 

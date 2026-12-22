@@ -8,7 +8,9 @@ use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::{RawConnection, certificate_hash_to_hex};
-use mcrs_minecraft_network_server::{DisconnectTexts, ListenSettings, default_favicon, listen};
+use mcrs_minecraft_network_server::{
+    DisconnectTexts, ListenError, ListenSettings, default_favicon, listen,
+};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
@@ -87,13 +89,13 @@ impl WebTransportEndpoint {
 impl Plugin for NetworkPlugin {
     fn build(&self, app: &mut App) {
         if let Err(error) = build_plugin(app, self) {
-            tracing::error!("the network did not start: {error:#}");
+            tracing::error!("the network did not start: {error}");
             app.world_mut().write_message(AppExit::error());
         }
     }
 }
 
-fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> anyhow::Result<()> {
+fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError> {
     let runtime = Runtime::new()?;
     let listening = listen(
         ListenSettings {

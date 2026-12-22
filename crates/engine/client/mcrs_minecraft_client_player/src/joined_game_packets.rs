@@ -40,15 +40,12 @@ fn refuse_packet(
     mut commands: Commands<'_, '_>,
     connection: Entity,
     packet: &'static str,
-    error: anyhow::Error,
+    cause: String,
 ) {
     close_connection_later(
         commands.reborrow(),
         connection,
-        ConnectionEnd::PacketError {
-            packet,
-            cause: format!("{error:#}"),
-        },
+        ConnectionEnd::PacketError { packet, cause },
     );
 }
 
@@ -120,6 +117,8 @@ fn on_respawn(
     }
 }
 
+const UNKNOWN_ID: &str = "an id is not an entry of the session registries";
+
 fn on_set_entity_data(
     event: On<Received<ClientboundSetEntityData<'static>>>,
     registries: Option<Res<CurrentRegistries>>,
@@ -130,25 +129,22 @@ fn on_set_entity_data(
         return;
     };
     let checked = match (registries.as_deref(), table.as_deref()) {
-        (Some(registries), Some(table)) => anyhow::Context::context(
-            data.metadata
-                .check(registries, &RegistryNames::new(registries, table)),
-            "an id is not an entry of the session registries",
-        ),
-        (Some(registries), None) => anyhow::Context::context(
-            data.metadata.check(registries, &NoNames),
-            "an id is not an entry of the session registries",
-        ),
-        (None, _) => Err(anyhow::anyhow!(
-            "an id is not an entry of the session registries"
-        )),
+        (Some(registries), Some(table)) => data
+            .metadata
+            .check(registries, &RegistryNames::new(registries, table))
+            .map_err(|error| format!("{UNKNOWN_ID}: {error}")),
+        (Some(registries), None) => data
+            .metadata
+            .check(registries, &NoNames)
+            .map_err(|error| format!("{UNKNOWN_ID}: {error}")),
+        (None, _) => Err(UNKNOWN_ID.to_owned()),
     };
-    if let Err(error) = checked {
+    if let Err(cause) = checked {
         refuse_packet(
             commands.reborrow(),
             event.entity,
             ClientboundSetEntityData::NAME,
-            error,
+            cause,
         );
     }
 }

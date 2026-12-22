@@ -8,9 +8,8 @@ use bevy_ecs::prelude::{Commands, Query, Res, With};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Populated;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_network::join::{
-    AccessToken, Configuration, Join, Joined, LoginRefused, OnlineLogin,
-};
+use mcrs_minecraft_network::JoinError;
+use mcrs_minecraft_network::join::{AccessToken, Configuration, Join, Joined, OnlineLogin};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -134,7 +133,7 @@ pub(crate) fn start_joins(
             })
             .await;
             if let Some(outcome) = outcome {
-                let _ = send.send(outcome.map_err(|error| join_failure_text(&error)));
+                let _ = send.send(outcome.map_err(join_failure_text));
             }
         };
         #[cfg(not(target_family = "wasm"))]
@@ -202,14 +201,14 @@ pub(crate) fn collect_joins(
     }
 }
 
-fn join_failure_text(error: &anyhow::Error) -> Text {
-    match error.downcast_ref::<LoginRefused>() {
-        Some(refused) => refused.0.clone(),
-        None => Text::text(format!("{error:#}")),
+fn join_failure_text(error: JoinError) -> Text {
+    match error {
+        JoinError::Refused(reason) => reason,
+        error => Text::text(error.to_string()),
     }
 }
 
-async fn connect_and_join(server: ServerAddress, join: Join) -> anyhow::Result<Joined> {
+async fn connect_and_join(server: ServerAddress, join: Join) -> Result<Joined, JoinError> {
     #[cfg(not(target_family = "wasm"))]
     let io = PacketIo::connect(server).await?;
     #[cfg(target_family = "wasm")]

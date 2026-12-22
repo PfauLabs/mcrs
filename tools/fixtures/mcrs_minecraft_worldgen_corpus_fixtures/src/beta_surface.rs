@@ -15,7 +15,7 @@ pub fn build_beta_biome_source() -> anyhow::Result<(BiomeSource, Registries)> {
     ];
     let names: Vec<&str> = land.iter().map(String::as_str).chain(surface).collect();
     let registry = mcrs_minecraft_registry_fixtures::biome_registry(&names)?;
-    let land_biomes: anyhow::Result<Vec<_>> = land
+    let land_biomes: Result<Vec<_>, _> = land
         .iter()
         .map(|name| mcrs_minecraft_registry_fixtures::biome_id(&registry, name))
         .collect();

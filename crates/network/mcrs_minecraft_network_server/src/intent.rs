@@ -1,3 +1,5 @@
+use crate::listen_error::EncodeError;
+use crate::session_error::SessionError;
 use bytes::Bytes;
 use mcrs_minecraft_network::packet_io::{ByteStream, Inbound, PacketIo};
 use mcrs_minecraft_network::{DisconnectBodies, RawConnection};
@@ -48,7 +50,7 @@ impl Default for DisconnectTexts {
 }
 
 impl DisconnectTexts {
-    pub(crate) fn bodies(&self) -> anyhow::Result<DisconnectBodies> {
+    pub(crate) fn bodies(&self) -> Result<DisconnectBodies, EncodeError> {
         let mut bodies = DisconnectBodies::default();
         for (class, text) in [
             (CloseClass::Protocol, &self.protocol),
@@ -99,7 +101,10 @@ fn unsupported_version_reason(selector: &impl TransformSelector, protocol_versio
 
 const REFUSAL_CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
 
-async fn refuse_login<S: ByteStream>(mut io: PacketIo<S>, reason: &Text) -> anyhow::Result<()> {
+async fn refuse_login<S: ByteStream>(
+    mut io: PacketIo<S>,
+    reason: &Text,
+) -> Result<(), SessionError> {
     let reason = serde_json::to_string(reason)?;
     io.send_packet(&ClientboundLoginDisconnect {
         reason: Bounded(&reason),
@@ -121,7 +126,7 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
     settings: IntentSettings<X>,
     mut io: PacketIo<S>,
     remote_addr: std::net::SocketAddr,
-) -> anyhow::Result<()> {
+) -> Result<(), SessionError> {
     debug!("Handling intent from {}", remote_addr);
     let handshake = io.recv_packet::<ServerboundHandshake>().await?;
     let intent = handshake.intent;
@@ -170,7 +175,7 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
                 .connections
                 .send(Box::new(raw_connection))
                 .await
-                .map_err(|_| anyhow::anyhow!("the connection receiver is closed"))?;
+                .map_err(|_| SessionError::ReceiverClosed)?;
         }
     }
     Ok(())

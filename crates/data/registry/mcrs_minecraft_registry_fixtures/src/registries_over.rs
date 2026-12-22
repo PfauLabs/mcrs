@@ -1,13 +1,12 @@
 use std::sync::OnceLock;
 
-use anyhow::Context as _;
-
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
+use crate::corpus_error::CorpusError;
 use crate::test_registries::{ClientPacks, test_registries};
 
-pub fn registries_over(leading: &[&str]) -> anyhow::Result<Registries> {
+pub fn registries_over(leading: &[&str]) -> Result<Registries, CorpusError> {
     use std::collections::HashMap;
     use std::sync::Mutex;
 
@@ -40,17 +39,17 @@ pub fn registries_over(leading: &[&str]) -> anyhow::Result<Registries> {
         .registries
         .iter_mut()
         .find(|(registry, _)| *registry == biome_key)
-        .context("the server sends its biomes")?;
+        .ok_or(CorpusError::NotSent("biomes"))?;
     let stand_in = entries
         .iter()
         .find(|(name, _)| name.as_str() == "minecraft:plains")
         .map(|(_, data)| data.clone())
-        .context("the server sends minecraft:plains")?;
+        .ok_or(CorpusError::NotSent("minecraft:plains"))?;
     let loaded = entries.len();
     for name in leading {
         if !entries.iter().any(|(entry, _)| entry.as_str() == *name) {
-            let name =
-                ResourceLocationBuf::read(name).map_err(|e| anyhow::anyhow!("{name}: {e}"))?;
+            let name = ResourceLocationBuf::read(name)
+                .map_err(|_| CorpusError::BiomeName((*name).to_owned()))?;
             entries.push((name, stand_in.clone()));
         }
     }
@@ -85,17 +84,16 @@ pub fn registries_over(leading: &[&str]) -> anyhow::Result<Registries> {
             for member in members {
                 *member = *renumbered
                     .get(*member as usize)
-                    .context("a biome tag names a loaded biome")?;
+                    .ok_or(CorpusError::TagMember(*member))?;
             }
         }
     }
-    let (loaded, _) = load_received(REPORTS, &received, None)
-        .map_err(|error| anyhow::anyhow!("the renumbered biomes do not load: {error}"))?;
+    let (loaded, _) = load_received(REPORTS, &received, None)?;
     over.insert(key, loaded.clone());
     Ok(loaded)
 }
 
-pub fn biome_registry(names: &[&str]) -> anyhow::Result<Registries> {
+pub fn biome_registry(names: &[&str]) -> Result<Registries, CorpusError> {
     let mut names = names.to_vec();
     names.sort_unstable();
     registries_over(&names)
@@ -112,7 +110,7 @@ pub fn preset_ids() -> std::collections::HashMap<String, u8> {
 
 pub fn registry_numbered_as(
     ids: &std::collections::HashMap<String, u8>,
-) -> anyhow::Result<Registries> {
+) -> Result<Registries, CorpusError> {
     let mut named: Vec<(&u8, &String)> = ids.iter().map(|(name, id)| (id, name)).collect();
     named.sort();
     let names: Vec<&str> = named.into_iter().map(|(_, name)| name.as_str()).collect();

@@ -13,7 +13,6 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_network::join::{Join, Joined, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network::{RawConnection, ReceivedPacket};
-use mcrs_minecraft_protocol::anyhow;
 use mcrs_minecraft_protocol::common::KeepAlive;
 use mcrs_minecraft_protocol::game::ClientboundKeepAlive;
 use mcrs_minecraft_protocol::game::ServerboundKeepAlive;

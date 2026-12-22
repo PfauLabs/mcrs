@@ -17,7 +17,6 @@ use bevy_app::{App, PluginGroup};
 use bevy_math::DVec3;
 use mcrs_minecraft_engine_server::{BoundAddress, runner};
 use mcrs_minecraft_network::ReceivedPacket;
-use mcrs_minecraft_protocol::anyhow;
 use mcrs_minecraft_protocol::{Decode, Packet, WritePacket};
 use mcrs_minecraft_protocol_clientbound::chunk::LightData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
