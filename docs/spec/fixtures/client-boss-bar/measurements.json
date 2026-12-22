@@ -1,0 +1,105 @@
+{
+ "about": "Pixels of the vanilla client. A colour is [red, green, blue]. Positions are GUI units.",
+ "order": [
+  {"marker": "bars-3, bars-4-more", "colours_from_the_top": ["pink", "red", "green", "yellow"]},
+  {"marker": "add-a-again", "note": "an add for the known bar id of the first bar with the colour white", "colours_from_the_top": ["white", "red", "green", "yellow"]},
+  {"marker": "remove-a, add-a-new", "note": "an add after a remove of the same bar id: the bar is the last of seven", "colours_from_the_top": ["red", "green", "yellow", "yellow"]},
+  {"scene": "bars_scale_1", "capture": "removed", "note": "after the remove of the third bar, each later bar is one place higher"}
+ ],
+ "stack": [
+  {"scene": "bars_scale_1", "W": 854, "H": 480, "bars": 9, "drawn": 8, "left": 336, "tops": [12, 31, 50, 69, 88, 107, 126, 145], "largest_difference_to_the_sprites": 0.5},
+  {"scene": "bars_scale_2", "W": 427, "H": 240, "bars": 9, "drawn": 4, "left": 122, "tops": [12, 31, 50, 69], "largest_difference_to_the_sprites": 1.0}
+ ],
+ "limit": [
+  {"H": 240, "bars": 9, "drawn": 4},
+  {"H": 266, "bars": 7, "drawn": 4},
+  {"H": 267, "bars": 7, "drawn": 5},
+  {"H": 480, "bars": 9, "drawn": 8}
+ ],
+ "filled": [
+  {"scene": "bars_scale_1", "value_of_1000": 0, "filled_columns": 0},
+  {"scene": "bars_scale_1", "value_of_1000": 1, "filled_columns": 1},
+  {"scene": "bars_scale_1", "value_of_1000": 5, "filled_columns": 1},
+  {"scene": "bars_scale_1", "value_of_1000": 6, "filled_columns": 2},
+  {"scene": "bars_scale_1", "value_of_1000": 500, "filled_columns": 91},
+  {"scene": "bars_scale_1", "value_of_1000": 994, "filled_columns": 180},
+  {"scene": "bars_scale_1", "value_of_1000": 995, "filled_columns": 181},
+  {"scene": "bars_scale_1", "value_of_1000": 999, "filled_columns": 181},
+  {"scene": "bars_scale_1", "value_of_1000": 1000, "filled_columns": 182}
+ ],
+ "names": [
+  {"scene": "bars_scale_1", "W": 854, "text_widths": [103, 109, 112, 124, 117, 113], "left_edges": [376, 373, 371, 365, 369, 371], "top_edge_above_the_bar": 9},
+  {"scene": "bars_scale_2", "W": 427, "text_widths": [103, 109, 112, 124], "left_edges": [162, 159, 157, 151], "top_edge_above_the_bar": 9},
+  {"scene": "bar_names", "text_background": "Everywhere", "opacity_option": 1.0, "wall_beside_the_name": [1, 1, 2], "wall_between_the_letters": [1, 1, 2], "behind_a_line_of_the_chat": [0, 0, 0]}
+ ],
+ "movement": [
+  {"marker": "move-full", "from_progress": 0.25, "to_progress": 1, "milliseconds_and_filled_columns": [[0, 46], [28, 46], [36, 57], [45, 69], [82, 80], [130, 131], [173, 182], [329, 182]]},
+  {"marker": "move-empty", "from_progress": 1, "to_progress": 0, "milliseconds_and_filled_columns": [[0, 182], [115, 182], [122, 176], [131, 162], [148, 147], [156, 116], [166, 102], [173, 84], [182, 71], [190, 55], [198, 40], [206, 26], [216, 11], [223, 0], [323, 0]]},
+  {"marker": "move-half", "from_progress": 0, "to_progress": 0.5, "milliseconds_and_filled_columns": [[0, 0], [94, 0], [96, 16], [105, 19], [114, 26], [122, 34], [147, 41], [179, 70], [189, 91], [330, 91]]},
+  {"marker": "move-full, then move-empty after 50 ms", "from_progress": 0.5, "to_progress": "1, then 0", "milliseconds_and_filled_columns": [[0, 91], [12, 91], [20, 92], [29, 103], [38, 108], [46, 115], [63, 123], [73, 138], [79, 142], [87, 134], [96, 122], [104, 109], [112, 98], [121, 86], [130, 73], [138, 60], [146, 48], [155, 37], [163, 24], [171, 12], [180, 0], [328, 0]]},
+  {"marker": "move-again", "note": "an add for the known bar id with the progress 0.25: the filled part shows it in one frame", "milliseconds_and_filled_columns": [[0, 91], [25, 91], [36, 46], [250, 46]]},
+  {"marker": "move-full, then move-style after 50 ms", "note": "the colour and the style change in one frame, and the filled part continues to the progress 1"}
+ ],
+ "states": [
+  {"scene": "hud_states", "capture": "spectator", "bars": true},
+  {"capture": "creative", "bars": true},
+  {"capture": "hidden", "condition": "hidden HUD", "bars": false},
+  {"capture": "chat", "condition": "open chat", "bars": true},
+  {"capture": "inventory", "condition": "open inventory", "bars": true},
+  {"capture": "respawn", "bars": true},
+  {"capture": "dimension", "bars": true},
+  {"scene": "session_2", "capture": "start", "note": "the second world of one client", "bars": false, "darkness": 0},
+  {"marker": "reconfigure", "client_ticks_after": 40, "bars": false, "horizon": [134, 141, 176], "horizon_before": [123, 123, 153]},
+  {"marker": "reconfigure", "client_ticks_after": 120, "bars": false, "horizon": [175, 205, 255]}
+ ],
+ "fog": [
+  {"marker": "none", "horizon": [174, 204, 254], "sky": [164, 196, 253]},
+  {"marker": "fog-a", "client_ticks_after": 2, "note": "the result is complete"},
+  {"marker": "fog-a", "horizon": [175, 204, 254], "sky": [174, 204, 254]},
+  {"marker": "fog-hidden-bar", "note": "the bar with the flag is the seventh of seven, and the client draws four", "horizon": [175, 205, 255], "sky": [175, 205, 255]},
+  {"marker": "fog-off-hidden-bar", "horizon": [175, 205, 255], "sky": [165, 198, 255]},
+  {"marker": "fog-a", "place": "the overworld with the fog start 40 and the fog end 200", "distance_in_blocks_and_fog_value": [[41.1, 0.363], [32.9, 0.266], [24.5, 0.166], [16.1, 0.071]], "start_and_end_that_agree": [10, 96]}
+ ],
+ "darkness": [
+  {"scene": "bar_darkness_day", "ticks_with_the_flag": 0, "horizon": [176, 205, 255], "D": 0.0},
+  {"scene": "bar_darkness_day", "ticks_with_the_flag": 3, "horizon": [168, 193, 240], "D": 0.15},
+  {"scene": "bar_darkness_day", "ticks_with_the_flag": 7, "horizon": [158, 176, 219], "D": 0.35},
+  {"scene": "bar_darkness_day", "ticks_with_the_flag": 11, "horizon": [147, 160, 199], "D": 0.55},
+  {"scene": "bar_darkness_day", "ticks_with_the_flag": 15, "horizon": [136, 144, 178], "D": 0.74},
+  {"scene": "bar_darkness_day", "ticks_with_the_flag": 60, "horizon": [123, 123, 153], "D": 1.0},
+  {"scene": "bar_darkness_day", "ticks_without_the_flag_from_D_1": 10, "horizon": [130, 133, 166], "D": 0.88},
+  {"scene": "bar_darkness_day", "ticks_without_the_flag_from_D_1": 20, "horizon": [136, 144, 178], "D": 0.74},
+  {"scene": "bar_darkness_day", "ticks_without_the_flag_from_D_1": 30, "horizon": [143, 154, 191], "D": 0.62},
+  {"scene": "bar_darkness_day", "zenith_with_D_0": [136, 178, 255], "zenith_with_D_1": [121, 154, 225]},
+  {"scene": "bar_darkness", "capture": "frozen", "note": "the flag is off, the game is frozen", "wall": [18, 16, 29], "wall_with_D_1": [18, 16, 29]},
+  {"scene": "bar_darkness", "capture": "one_hidden", "note": "hidden HUD", "wall": [18, 16, 29]},
+  {"scene": "bar_darkness_pause", "capture": "after_pause", "note": "the flag is off, 200 ticks behind a screen that pauses the game, and 52 ticks for the capture", "horizon": [157, 175, 218], "D": 0.37}
+ ],
+ "medium": [
+  {"marker": "fog-a", "medium": "water with the fog end 200", "distances_in_blocks": [16, 24, 33, 41], "note": "the black posts and the ground have the same colours with and without the flag", "post_without_the_flag": [12, 15, 82], "post_with_the_flag": [12, 15, 82], "ground_without_the_flag": [42, 52, 157], "ground_with_the_flag": [42, 52, 157]},
+  {"marker": "fog-a", "medium": "water, a view up through the water", "note": "without the flag the sky shows, with the flag it does not show"},
+  {"marker": "dark-b", "medium": "water", "C_with_D_0": [24, 25, 239], "C_with_D_1": [27, 25, 239]},
+  {"marker": "fog-a", "medium": "lava", "note": "the flag changes nothing"},
+  {"marker": "dark-b", "medium": "lava", "C_of_CMFG_LAVA_001": [153, 25, 0], "C_with_D_1": [107, 15, 0]},
+  {"marker": "dark-b", "effect": "night vision", "C_with_D_0": [175, 205, 255], "C_with_D_1": [204, 205, 255]},
+  {"marker": "fog-a", "effect": "blindness", "note": "the last 20 ticks of the effect, render distance 16; black posts at 32, 24 and 16 blocks; the same colours in each tick with and without the flag", "horizon_and_posts_in_the_last_tick": [[158, 185, 230], [65, 76, 96], [36, 43, 55], [9, 11, 16]], "posts_after_the_effect_without_the_flag": [[13, 15, 20], [10, 13, 18], [9, 11, 16]], "posts_after_the_effect_with_the_flag": [[65, 76, 95], [49, 58, 74], [35, 41, 53]]},
+  {"marker": "fog-a", "effect": "darkness", "note": "a white wall 12.5 blocks away; the same colours with and without the flag", "distance_in_blocks_and_red": [[12.58, 106], [12.68, 102], [13.04, 86], [13.49, 66], [14.08, 40], [14.61, 17], [14.99, 0]]}
+ ],
+ "light": [
+  {"scene": "bar_darkness_day", "place": "a room with block light", "with_D_0": [54, 55, 54], "with_D_1": [37, 32, 32]},
+  {"scene": "bar_darkness_day", "place": "a room with block light", "with_D_0": [62, 62, 59], "with_D_1": [43, 37, 35]},
+  {"scene": "bar_darkness_day", "place": "the ground in daylight", "with_D_0": [88, 114, 57], "with_D_1": [64, 71, 35]},
+  {"scene": "bar_darkness", "place": "a white wall at night", "with_D_0": [25, 26, 48], "with_D_1": [18, 16, 29]}
+ ],
+ "flash": [
+  {"place": "a white wall in the End", "condition": "no flash", "colour": [41.1, 47.2, 42.2]},
+  {"condition": "the largest flash", "colour": [152.5, 111.4, 171.2]},
+  {"condition": "the largest flash and the flag 0x04, without the fog value of the wall", "colour": [77.4, 68.4, 87.3]},
+  {"condition": "a smaller flash", "colour": [77.8, 68.8, 87.9]},
+  {"condition": "a smaller flash and the flag 0x04, without the fog value of the wall", "colour": [52.6, 54.1, 57.0]}
+ ],
+ "music": [
+  {"marker": "music-c", "dimension": "minecraft:the_end", "client_ticks_after": 20, "toast": "C418 - Boss"},
+  {"marker": "music-c", "dimension": "minecraft:overworld", "client_ticks_after": 50, "toast": "Amos Roddy - Below and Above"}
+ ]
+}

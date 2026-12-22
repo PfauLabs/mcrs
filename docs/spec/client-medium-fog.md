@@ -68,8 +68,8 @@ Out of scope, one line for each:
 - The fog mix and the draws of terrain, entities, sky and clouds (`client-fog.md`, sections 5–8).
 - The effects that the client holds, and the fog formulas of blindness, darkness and night vision
   (`client-effects.md`). CMFG-PRIO-001 states their order.
-- The world darkness of a boss bar (`client-effects.md`, section 0.5, states its place in the
-  order).
+- The world darkness and the dense fog of a boss bar (`client-boss-bar.md`, CBAR-DARK-002,
+  CBAR-FOG-001 and CBAR-FOG-002).
 - The underwater screen overlay texture (`client-camera.md`).
 
 ### 0.6 Artefacts cited
@@ -122,7 +122,8 @@ Out of scope, one line for each:
   7. The client draws no sky element of CFOG-SKY-001 to CFOG-SKY-003 when one of these
      conditions is true:
      - the camera medium is lava or powder snow;
-     - the camera entity holds blindness or darkness.
+     - the camera entity holds blindness or darkness;
+     - a boss bar makes the dense fog (`client-boss-bar.md`, CBAR-FOG-002).
 
      In such a frame, the sky image keeps the colour `C` (CFOG-TIME-002, step 2.2). With Improved
      Fog off, the clear colour `C` shows where no draw covers the main image.

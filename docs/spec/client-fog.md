@@ -103,7 +103,7 @@ Out of scope, one line for each:
 - The fog of the effects blindness and darkness, and the brighter fog of night vision
   (`client-effects.md`, section 6).
 - The fog of the panorama and of the menus. The GUI takes no fog (CFOG-TIME-001).
-- The fog and the darker world of a boss bar.
+- The fog and the darker world of a boss bar (`client-boss-bar.md`, section 5).
 - The fade of a new chunk section, the option `options.chunkFade`.
 - The sky of the skybox `end`.
 - The geometry of the sun, the moon, the stars and the sunrise fan, and the shape of the clouds.

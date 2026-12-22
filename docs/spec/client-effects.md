@@ -73,7 +73,8 @@ Out of scope, one line for each:
   the option `options.darknessEffectScale`.
 - The world darkness of a boss bar, and the boss fog. The world darkness changes `C` of every
   camera medium after CEFX-FOG-003 and before CEFX-FOG-004 and `client-medium-fog.md`,
-  CMFG-WATR-003, step 3. A boss-bar specification states it. In this document, its value is `0`.
+  CMFG-WATR-003, step 3. `client-boss-bar.md`, CBAR-DARK-002, states it. In this document, its value
+  is `0`.
 - Each other use of an effect in the client, for example the field of view with `speed`
   (`client-camera.md`).
 - The particles of an effect (`status-effects.md`, EFX-NET-005).
