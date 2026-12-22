@@ -1,0 +1,4 @@
+auto 60
+0 none 0 0
+chat 5 MARKER
+205 leave

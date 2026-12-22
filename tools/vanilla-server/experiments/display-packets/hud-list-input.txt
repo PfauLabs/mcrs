@@ -1,0 +1,6 @@
+auto 60
+0 none 0 0
+chat 5 bars-3
+chat 7 titles
+chat 9 tall-list
+150 leave

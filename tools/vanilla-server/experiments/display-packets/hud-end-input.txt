@@ -1,0 +1,21 @@
+auto 360
+0 none 0 0
+chat 2 /execute in minecraft:the_end run tp @s 600.5 100 0.5 0 0
+chat 62 /fill 580 99 -4 620 99 8 minecraft:white_concrete
+chat 63 /tp @s 600.5 100 0.5 0 0
+chat 64 /fill 594 100 8 598 108 8 minecraft:white_concrete
+chat 65 /fill 601 99 16 602 110 16 minecraft:black_concrete
+chat 66 /fill 603 99 24 604 110 24 minecraft:black_concrete
+chat 67 /fill 605 99 32 607 110 32 minecraft:black_concrete
+chat 68 /fill 608 99 40 610 110 40 minecraft:black_concrete
+chat 69 /fill 611 99 48 614 110 48 minecraft:black_concrete
+chat 75 bars-3
+chat 80 /time of minecraft:the_end set 2600
+chat 120 fog-a
+chat 160 fog-off-a
+chat 180 /time of minecraft:the_end set 2680
+chat 220 fog-a
+chat 260 fog-off-a
+chat 300 music-c
+chat 380 music-off-c
+520 leave

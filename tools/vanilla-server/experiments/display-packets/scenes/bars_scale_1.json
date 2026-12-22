@@ -1,0 +1,39 @@
+{
+ "name": "bars_scale_1",
+ "description": "Nine boss bars at GUI scale 1: the sprites, the filled widths and the number of drawn bars.",
+ "resolution": [
+  854,
+  480
+ ],
+ "options": {
+  "fov": "0.0",
+  "fovEffectScale": "0.0",
+  "bobView": "false",
+  "ao": "false",
+  "entityShadows": "false",
+  "renderClouds": "\"false\"",
+  "renderDistance": "5",
+  "gamma": "0.5",
+  "vignette": "false",
+  "chunkSectionFadeInTime": "0.0",
+  "guiScale": "1",
+  "backgroundForChatOnly": "true",
+  "textBackgroundOpacity": "0.5",
+  "soundCategory_master": "0.0"
+ },
+ "script": [
+  {"commands": ["gamerule minecraft:advance_time false", "gamerule minecraft:advance_weather false", "gamerule minecraft:spawn_mobs false", "time set 6000", "weather clear", "gamerule minecraft:send_command_feedback false", "fill -3 100 -3 3 106 3 minecraft:black_concrete hollow"]},
+  {"wait": 20},
+  {"hud": true},
+  {"commands": ["bossbar add mcrs:b0 \"Bar 0 pink progress\"", "bossbar set mcrs:b0 color pink", "bossbar set mcrs:b0 style progress", "bossbar set mcrs:b0 max 1000", "bossbar set mcrs:b0 value 500", "bossbar set mcrs:b0 players @a", "bossbar add mcrs:b1 \"Bar 1 blue notched_6\"", "bossbar set mcrs:b1 color blue", "bossbar set mcrs:b1 style notched_6", "bossbar set mcrs:b1 max 1000", "bossbar set mcrs:b1 value 500", "bossbar set mcrs:b1 players @a", "bossbar add mcrs:b2 \"Bar 2 red notched_10\"", "bossbar set mcrs:b2 color red", "bossbar set mcrs:b2 style notched_10", "bossbar set mcrs:b2 max 1000", "bossbar set mcrs:b2 value 500", "bossbar set mcrs:b2 players @a", "bossbar add mcrs:b3 \"Bar 3 green notched_12\"", "bossbar set mcrs:b3 color green", "bossbar set mcrs:b3 style notched_12", "bossbar set mcrs:b3 max 1000", "bossbar set mcrs:b3 value 500", "bossbar set mcrs:b3 players @a", "bossbar add mcrs:b4 \"Bar 4 yellow notched_20\"", "bossbar set mcrs:b4 color yellow", "bossbar set mcrs:b4 style notched_20", "bossbar set mcrs:b4 max 1000", "bossbar set mcrs:b4 value 500", "bossbar set mcrs:b4 players @a", "bossbar add mcrs:b5 \"Bar 5 purple progress\"", "bossbar set mcrs:b5 color purple", "bossbar set mcrs:b5 style progress", "bossbar set mcrs:b5 max 1000", "bossbar set mcrs:b5 value 500", "bossbar set mcrs:b5 players @a", "bossbar add mcrs:b6 \"Bar 6 white notched_6\"", "bossbar set mcrs:b6 color white", "bossbar set mcrs:b6 style notched_6", "bossbar set mcrs:b6 max 1000", "bossbar set mcrs:b6 value 500", "bossbar set mcrs:b6 players @a", "bossbar add mcrs:b7 \"Bar 7 pink notched_10\"", "bossbar set mcrs:b7 color pink", "bossbar set mcrs:b7 style notched_10", "bossbar set mcrs:b7 max 1000", "bossbar set mcrs:b7 value 500", "bossbar set mcrs:b7 players @a", "bossbar add mcrs:b8 \"Bar 8 blue notched_12\"", "bossbar set mcrs:b8 color blue", "bossbar set mcrs:b8 style notched_12", "bossbar set mcrs:b8 max 1000", "bossbar set mcrs:b8 value 500", "bossbar set mcrs:b8 players @a"]},
+  {"capture": "half", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"commands": ["bossbar set mcrs:b0 value 0", "bossbar set mcrs:b1 value 1", "bossbar set mcrs:b2 value 5", "bossbar set mcrs:b3 value 6", "bossbar set mcrs:b4 value 500", "bossbar set mcrs:b5 value 994", "bossbar set mcrs:b6 value 995", "bossbar set mcrs:b7 value 999"]},
+  {"capture": "values", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"commands": ["bossbar set mcrs:b0 value 1000", "bossbar set mcrs:b1 value 1000", "bossbar set mcrs:b2 value 1000", "bossbar set mcrs:b3 value 1000", "bossbar set mcrs:b4 value 1000", "bossbar set mcrs:b5 value 1000", "bossbar set mcrs:b6 value 1000", "bossbar set mcrs:b7 value 1000", "bossbar set mcrs:b8 value 1000"]},
+  {"capture": "full", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"commands": ["bossbar set mcrs:b0 style notched_10", "bossbar set mcrs:b1 style notched_12", "bossbar set mcrs:b2 style notched_20", "bossbar set mcrs:b3 style progress", "bossbar set mcrs:b4 style notched_6", "bossbar set mcrs:b5 style notched_10", "bossbar set mcrs:b6 style notched_12", "bossbar set mcrs:b7 style notched_20", "bossbar set mcrs:b8 style progress"]},
+  {"capture": "full_other_style", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"commands": ["bossbar remove mcrs:b2", "bossbar set mcrs:b0 name \"New name\"", "bossbar set mcrs:b1 color white"]},
+  {"capture": "removed", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}}
+ ]
+}

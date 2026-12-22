@@ -1,0 +1,13 @@
+auto 360
+0 none 0 0
+chat 2 /tp @s 0.5 -60 0.5 0 0
+chat 3 /tp Obs 0.5 -60 -20.5
+chat 4 /fill 1 -60 16 2 -50 16 minecraft:black_concrete
+chat 5 /fill 3 -60 24 4 -50 24 minecraft:black_concrete
+chat 6 /fill 5 -60 32 7 -50 32 minecraft:black_concrete
+chat 7 /fill 8 -60 40 10 -50 40 minecraft:black_concrete
+chat 10 bars-3
+chat 100 /effect give @s minecraft:blindness 3 0 true
+chat 200 fog-a
+chat 230 /effect give @s minecraft:blindness 3 0 true
+335 leave

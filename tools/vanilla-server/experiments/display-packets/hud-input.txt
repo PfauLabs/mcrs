@@ -1,0 +1,40 @@
+auto 360
+0 none 0 0
+chat 2 /tp @s 0.5 -60 0.5 0 0
+chat 4 /fill 1 -60 16 2 -50 16 minecraft:black_concrete
+chat 5 /fill 3 -60 24 4 -50 24 minecraft:black_concrete
+chat 6 /fill 5 -60 32 7 -50 32 minecraft:black_concrete
+chat 7 /fill 8 -60 40 10 -50 40 minecraft:black_concrete
+chat 8 /fill 11 -60 48 14 -50 48 minecraft:black_concrete
+chat 20 bars-3
+chat 60 fog-a
+chat 90 dark-b
+chat 130 fog-off-a
+chat 160 dark-off-b
+chat 270 bars-4-more
+chat 300 fog-hidden-bar
+chat 330 fog-off-hidden-bar
+chat 360 add-a-again
+chat 390 titles
+chat 430 titles-end
+chat 440 remove-a
+chat 460 add-a-new
+chat 490 remove-all
+chat 500 move-new
+chat 520 move-full
+chat 540 move-empty
+chat 560 move-half
+chat 580 move-full
+chat 581 move-empty
+chat 600 move-half
+chat 620 move-again
+chat 640 move-full
+chat 641 move-style
+chat 660 move-name
+chat 680 bars-3
+chat 685 dark-b
+chat 690 titles
+chat 720 reconfigure
+chat 900 title-after
+chat 1040 titles-fade
+1120 leave

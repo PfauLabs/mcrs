@@ -1,0 +1,38 @@
+{
+ "name": "bar_darkness_pause",
+ "description": "The world darkness that goes down while a screen pauses the game for 200 ticks.",
+ "resolution": [
+  854,
+  480
+ ],
+ "options": {
+  "fov": "0.0",
+  "fovEffectScale": "0.0",
+  "bobView": "false",
+  "ao": "false",
+  "entityShadows": "false",
+  "renderClouds": "\"false\"",
+  "renderDistance": "5",
+  "gamma": "0.0",
+  "vignette": "false",
+  "chunkSectionFadeInTime": "0.0",
+  "guiScale": "2",
+  "backgroundForChatOnly": "true",
+  "textBackgroundOpacity": "0.5",
+  "soundCategory_master": "0.0"
+ },
+ "script": [
+  {"commands": ["gamerule minecraft:advance_time false", "gamerule minecraft:advance_weather false", "gamerule minecraft:spawn_mobs false", "time set 6000", "weather clear", "gamerule minecraft:send_command_feedback false", "fill 1 -60 3 6 -55 8 minecraft:white_concrete", "fill 2 -59 4 5 -56 7 minecraft:air", "setblock 2 -57 5 minecraft:light[level=6]", "fill 3 -58 3 4 -57 3 minecraft:glass"]},
+  {"wait": 20},
+  {"hud": true},
+  {"commands": ["summon minecraft:wither 0.5 -50 -40 {NoAI:1b,Silent:1b}"]},
+  {"wait": 60},
+  {"capture": "one", "at": {"position": [-20.5, -57.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"commands": ["tp @e[type=minecraft:wither] 0.5 -50 5000", "dialog show @a {type:\"minecraft:notice\",title:\"Dialog\",pause:true}"]},
+  {"wait": 200},
+  {"close_screen": true},
+  {"capture": "after_pause", "at": {"position": [-20.5, -57.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"wait": 100},
+  {"capture": "end", "at": {"position": [-20.5, -57.0, 0.5], "yaw": 0.0, "pitch": 0.0}}
+ ]
+}

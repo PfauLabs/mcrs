@@ -1,0 +1,35 @@
+auto 360
+0 none 0 0
+chat 2 /tp @s 0.5 -60 0.5 0 0
+chat 3 /tp Obs 0.5 -60 -20.5
+chat 4 /fill 1 -60 16 2 -50 16 minecraft:black_concrete
+chat 5 /fill 3 -60 24 4 -50 24 minecraft:black_concrete
+chat 6 /fill 5 -60 32 7 -50 32 minecraft:black_concrete
+chat 7 /fill 8 -60 40 10 -50 40 minecraft:black_concrete
+chat 8 /fill 11 -60 48 14 -50 48 minecraft:black_concrete
+chat 20 bars-3
+chat 60 fog-a
+chat 90 fog-off-a
+chat 100 /effect give @s minecraft:night_vision infinite 0 true
+chat 130 dark-b
+chat 170 /effect clear @s
+chat 200 /effect give @s minecraft:blindness infinite 0 true
+chat 230 fog-a
+chat 260 /effect clear @s
+chat 262 fog-off-a
+chat 264 dark-off-b
+chat 270 /fill -3 -60 -3 3 -60 3 minecraft:black_concrete
+chat 272 /fill -3 -59 -3 3 -53 3 minecraft:glass
+chat 274 /fill -2 -59 -2 2 -53 2 minecraft:water
+chat 276 /tp @s 0.5 -59 0.5 0 0
+chat 905 fog-a
+chat 930 fog-off-a
+chat 935 dark-b
+chat 980 dark-off-b
+chat 984 /fill -2 -59 -2 2 -53 2 minecraft:air
+chat 990 /fill -2 -59 -2 2 -53 2 minecraft:lava
+chat 994 /tp @s 0.5 -59 0.5 0 0
+chat 1025 fog-a
+chat 1050 fog-off-a
+chat 1055 dark-b
+1100 leave

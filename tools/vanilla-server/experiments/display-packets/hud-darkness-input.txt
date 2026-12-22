@@ -1,0 +1,10 @@
+auto 360
+0 none 0 0
+chat 2 /tp @s 0.5 -60 0.5 0 0
+chat 3 /tp Obs 0.5 -60 -20.5
+chat 4 /fill -10 -60 13 10 -52 13 minecraft:white_concrete
+chat 10 bars-3
+chat 12 /effect give @s minecraft:darkness infinite 0 true
+chat 115 fog-a
+chat 145 fog-off-a
+175 leave

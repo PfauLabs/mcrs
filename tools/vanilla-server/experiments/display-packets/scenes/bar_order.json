@@ -1,0 +1,41 @@
+{
+ "name": "bar_order",
+ "description": "Four boss bars below a wide sidebar, below the backdrop of a title, and below the lines of the open chat.",
+ "resolution": [
+  854,
+  480
+ ],
+ "options": {
+  "fov": "0.0",
+  "fovEffectScale": "0.0",
+  "bobView": "false",
+  "ao": "false",
+  "entityShadows": "false",
+  "renderClouds": "\"false\"",
+  "renderDistance": "5",
+  "gamma": "0.5",
+  "vignette": "false",
+  "chunkSectionFadeInTime": "0.0",
+  "guiScale": "2",
+  "backgroundForChatOnly": "false",
+  "textBackgroundOpacity": "1.0",
+  "soundCategory_master": "0.0"
+ },
+ "script": [
+  {"commands": ["gamerule minecraft:advance_time false", "gamerule minecraft:advance_weather false", "gamerule minecraft:spawn_mobs false", "time set 6000", "weather clear", "gamerule minecraft:send_command_feedback false", "fill -3 100 -3 3 106 3 minecraft:black_concrete hollow"]},
+  {"wait": 20},
+  {"hud": true},
+  {"commands": ["bossbar add mcrs:o0 \"Bar\"", "bossbar set mcrs:o0 players @a", "bossbar set mcrs:o0 color white", "bossbar set mcrs:o0 value 100", "bossbar add mcrs:o1 \"Bar\"", "bossbar set mcrs:o1 players @a", "bossbar set mcrs:o1 color yellow", "bossbar set mcrs:o1 value 100", "bossbar add mcrs:o2 \"Bar\"", "bossbar set mcrs:o2 players @a", "bossbar set mcrs:o2 color green", "bossbar set mcrs:o2 value 100", "bossbar add mcrs:o3 \"Bar\"", "bossbar set mcrs:o3 players @a", "bossbar set mcrs:o3 color blue", "bossbar set mcrs:o3 value 100"]},
+  {"capture": "bars", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"commands": ["scoreboard objectives add w dummy \"A wide sidebar that is over the boss bars at the right\"", "scoreboard objectives setdisplay sidebar w", "scoreboard players set line0 w 0", "scoreboard players set line1 w 1", "scoreboard players set line2 w 2", "scoreboard players set line3 w 3", "scoreboard players set line4 w 4", "scoreboard players set line5 w 5", "scoreboard players set line6 w 6", "scoreboard players set line7 w 7", "scoreboard players set line8 w 8", "scoreboard players set line9 w 9", "scoreboard players set line10 w 10", "scoreboard players set line11 w 11", "scoreboard players set line12 w 12", "scoreboard players set line13 w 13", "scoreboard players set line14 w 14"]},
+  {"capture": "sidebar", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"commands": ["scoreboard objectives setdisplay sidebar"]},
+  {"commands": ["title @a times 0 100000 0", "title @a subtitle \"\"", "title @a title \"Title\""]},
+  {"capture": "title", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"commands": ["title @a clear"]},
+  {"commands": ["tellraw @a \"A line of the chat that is long and that is over the boss bars 0\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 1\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 2\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 3\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 4\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 5\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 6\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 7\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 8\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 9\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 10\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 11\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 12\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 13\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 14\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 15\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 16\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 17\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 18\"", "tellraw @a \"A line of the chat that is long and that is over the boss bars 19\""]},
+  {"press_key": "key.chat"},
+  {"capture": "chat", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"close_screen": true}
+ ]
+}

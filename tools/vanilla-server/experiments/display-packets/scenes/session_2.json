@@ -1,0 +1,33 @@
+{
+ "name": "session_2",
+ "description": "The next world of the same client after session_1.",
+ "resolution": [
+  854,
+  480
+ ],
+ "options": {
+  "fov": "0.0",
+  "fovEffectScale": "0.0",
+  "bobView": "false",
+  "ao": "false",
+  "entityShadows": "false",
+  "renderClouds": "\"false\"",
+  "renderDistance": "5",
+  "gamma": "0.5",
+  "vignette": "false",
+  "chunkSectionFadeInTime": "0.0",
+  "guiScale": "2",
+  "backgroundForChatOnly": "true",
+  "textBackgroundOpacity": "0.5",
+  "soundCategory_master": "0.0"
+ },
+ "script": [
+  {"commands": ["gamerule minecraft:advance_time false", "gamerule minecraft:advance_weather false", "gamerule minecraft:spawn_mobs false", "time set 6000", "weather clear", "gamerule minecraft:send_command_feedback false", "time set 18000", "fill 1 -59 3 6 -55 3 minecraft:white_concrete", "fill 1 -59 -3 6 -55 -3 minecraft:white_concrete"]},
+  {"wait": 20},
+  {"hud": true},
+  {"capture": "start", "at": {"position": [0.5, -57.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"commands": ["title @a title \"Default\""]},
+  {"capture": "title_52_ticks", "at": {"position": [0.5, -57.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"capture": "title_104_ticks", "at": {"position": [0.5, -57.0, 0.5], "yaw": 0.0, "pitch": 0.0}}
+ ]
+}

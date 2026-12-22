@@ -1,0 +1,38 @@
+{
+ "name": "title_fade_out",
+ "description": "The opacity of a title in the fade-out phase of 1000 ticks, at several ticks and partial ticks.",
+ "resolution": [
+  854,
+  480
+ ],
+ "options": {
+  "fov": "0.0",
+  "fovEffectScale": "0.0",
+  "bobView": "false",
+  "ao": "false",
+  "entityShadows": "false",
+  "renderClouds": "\"false\"",
+  "renderDistance": "5",
+  "gamma": "0.5",
+  "vignette": "false",
+  "chunkSectionFadeInTime": "0.0",
+  "guiScale": "2",
+  "backgroundForChatOnly": "true",
+  "textBackgroundOpacity": "0.5",
+  "soundCategory_master": "0.0"
+ },
+ "script": [
+  {"commands": ["gamerule minecraft:advance_time false", "gamerule minecraft:advance_weather false", "gamerule minecraft:spawn_mobs false", "time set 6000", "weather clear", "gamerule minecraft:send_command_feedback false", "fill -3 100 -3 3 106 3 minecraft:black_concrete hollow"]},
+  {"wait": 20},
+  {"hud": true},
+  {"commands": ["title @a times 0 0 1000", "title @a subtitle \"Subtitle\"", "title @a title \"Title\""]},
+  {"capture": "a0", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}, "partial_tick": 0.0},
+  {"capture": "a1", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}, "partial_tick": 0.5},
+  {"capture": "a2", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}, "partial_tick": 1.0},
+  {"capture": "a3", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}, "partial_tick": 1.0},
+  {"capture": "a4", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}, "partial_tick": 1.0},
+  {"capture": "a5", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}, "partial_tick": 1.0},
+  {"capture": "a6", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}, "partial_tick": 1.0},
+  {"capture": "a7", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}, "partial_tick": 1.0}
+ ]
+}

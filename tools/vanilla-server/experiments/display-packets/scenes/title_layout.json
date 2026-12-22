@@ -1,0 +1,39 @@
+{
+ "name": "title_layout",
+ "description": "The place, the size and the shadow of a title and a subtitle.",
+ "resolution": [
+  854,
+  480
+ ],
+ "options": {
+  "fov": "0.0",
+  "fovEffectScale": "0.0",
+  "bobView": "false",
+  "ao": "false",
+  "entityShadows": "false",
+  "renderClouds": "\"false\"",
+  "renderDistance": "5",
+  "gamma": "0.5",
+  "vignette": "false",
+  "chunkSectionFadeInTime": "0.0",
+  "guiScale": "2",
+  "backgroundForChatOnly": "true",
+  "textBackgroundOpacity": "0.5",
+  "soundCategory_master": "0.0"
+ },
+ "script": [
+  {"commands": ["gamerule minecraft:advance_time false", "gamerule minecraft:advance_weather false", "gamerule minecraft:spawn_mobs false", "time set 6000", "weather clear", "gamerule minecraft:send_command_feedback false", "fill -3 100 -3 3 106 3 minecraft:black_concrete hollow"]},
+  {"wait": 20},
+  {"hud": true},
+  {"commands": ["title @a times 0 100000 0", "title @a subtitle \"Subtitle\"", "title @a title \"Title\""]},
+  {"capture": "even", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"commands": ["title @a times 0 100000 0", "title @a subtitle \"Subtitle i\"", "title @a title \"Title i\""]},
+  {"capture": "odd", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"commands": ["title @a times 0 100000 0", "title @a subtitle {\"text\":\"Red\",\"color\":\"red\"}", "title @a title [{\"text\":\"Green\",\"color\":\"green\"},{\"text\":\" bold\",\"bold\":true}]"]},
+  {"capture": "styled", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"commands": ["title @a times 0 100000 0", "title @a subtitle \"This subtitle is wider than the screen, and the client does not break it\"", "title @a title \"Wider than the screen\""]},
+  {"capture": "wide", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"commands": ["title @a times 0 100000 0", "title @a subtitle \"\"", "title @a title {\"text\":\"SMALL\",\"font\":\"minecraft:alt\"}"]},
+  {"capture": "empty_subtitle", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}}
+ ]
+}

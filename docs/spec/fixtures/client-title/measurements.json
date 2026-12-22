@@ -1,0 +1,61 @@
+{
+ "about": "Pixels of the vanilla client. A box is [left, top, right, bottom] in pixels of a frame with 854 x 480 pixels at the GUI scale 2. The right and the bottom are the first pixels outside.",
+ "layout": [
+  {"scene": "title_layout", "capture": "even", "text": "Title", "text_width": 21, "white_and_shadow": [346, 160, 514, 224], "title_starts_at_gui_unit": [173, 80]},
+  {"scene": "title_background_full", "capture": "show", "text": "Title", "text_width": 21, "backdrop": [330, 144, 530, 248]},
+  {"scene": "title_background_full", "capture": "show", "text": "Subtitle", "text_width": 37, "backdrop": [346, 252, 510, 304]},
+  {"scene": "title_background_full", "capture": "empty_subtitle", "text": "Title i", "backdrop": [306, 144, 554, 248]}
+ ],
+ "colour": [
+  {"scene": "title_layout", "capture": "even", "text": [255, 255, 255], "shadow": [63, 63, 63]},
+  {"scene": "title_layout", "capture": "styled", "note": "The parts with the colours green and red keep these colours."}
+ ],
+ "backdrop": [
+  {"scene": "title_layout", "capture": "even", "text_background": "Chat", "result": "no backdrop"},
+  {"scene": "title_background_half", "capture": "show", "opacity_option": 0.5, "wall": [121, 109, 79], "wall_behind_backdrop": [61, 55, 40]},
+  {"scene": "title_background_full", "capture": "show", "opacity_option": 1.0, "wall": [121, 109, 79], "wall_behind_backdrop": [0, 0, 0]},
+  {"scene": "title_background_full", "capture": "empty_subtitle", "text": "", "backdrop": [418, 252, 434, 304]},
+  {"scene": "title_background_full", "capture": "fade", "note": "The backdrop is partly transparent in the fade-out, as the text."}
+ ],
+ "fade": [
+  {"scene": "title_fade_in", "fade_in": 1000, "stay": 100, "fade_out": 100, "client_ticks_between_captures": 52, "red_of_a_white_pixel_on_black": [1, 1, 39, 52, 65, 79, 92, 105]},
+  {"scene": "title_fade_out", "fade_in": 0, "stay": 0, "fade_out": 1000, "client_ticks_between_captures": 52, "red_of_a_white_pixel_on_black": [242, 229, 215, 202, 189, 176, 163, 149]}
+ ],
+ "fade_frames": [
+  {"marker": "titles-fade", "title_times": [20, 0, 20], "milliseconds_and_opacity_from_0_to_255": [[-16, 0], [9, 0], [34, 0], [59, 0], [84, 0], [109, 29], [134, 35], [159, 41], [184, 48], [209, 54], [234, 61], [259, 67], [284, 73], [308, 80], [334, 86], [360, 92], [383, 99], [409, 105], [434, 112], [460, 118], [484, 124], [509, 131], [534, 137], [558, 143], [584, 150], [609, 156], [633, 163], [659, 169], [684, 175], [709, 182], [734, 188], [759, 194], [784, 201], [809, 207], [833, 214], [859, 220], [883, 226], [908, 233], [934, 239], [959, 245], [984, 252], [1008, 252], [1034, 245], [1059, 239], [1084, 233], [1109, 226], [1133, 220], [1159, 214], [1183, 207], [1209, 201], [1234, 194], [1259, 188], [1284, 182], [1309, 175], [1334, 169], [1359, 163], [1384, 156], [1409, 150], [1434, 143], [1459, 137], [1484, 131], [1509, 124], [1534, 118]]}
+ ],
+ "clock": [
+  {"scene": "title_clock", "title_times": [0, 0, 2000], "capture": "start", "opacity": 248},
+  {"capture": "plain", "after": "200 client ticks", "opacity": 216},
+  {"capture": "after_pause", "after": "200 client ticks behind a screen that pauses the game, and the time of one capture", "opacity": 209},
+  {"capture": "after_dialog", "after": "200 client ticks behind a screen that does not pause the game", "opacity": 177},
+  {"capture": "after_freeze", "after": "200 ticks of a frozen game", "opacity": 144}
+ ],
+ "states": [
+  {"scene": "hud_states", "capture": "spectator", "shows": ["Title", "Subtitle"]},
+  {"capture": "creative", "shows": ["Title", "Subtitle"]},
+  {"capture": "hidden", "condition": "hidden HUD", "shows": []},
+  {"capture": "chat", "condition": "open chat", "shows": ["Title", "Subtitle"]},
+  {"capture": "inventory", "condition": "open inventory", "shows": ["Title", "Subtitle"], "note": "The background of the screen makes both texts darker."},
+  {"capture": "respawn", "shows": ["Title", "Subtitle"]},
+  {"capture": "dimension", "shows": ["Title", "Subtitle"]},
+  {"capture": "zero", "packets": "title times 0, 0, 0; subtitle Kept; title Zero", "shows": []},
+  {"capture": "zero_then_times", "packets": "title times 0, 100000, 0", "shows": []},
+  {"capture": "zero_then_title", "packets": "title Next", "shows": ["Next", "Kept"]},
+  {"capture": "times_zero_in_show", "packets": "title times 0, 0, 0", "shows": []},
+  {"capture": "times_after_stop", "packets": "title times 0, 100000, 0", "shows": []},
+  {"capture": "title_after_stop", "packets": "title Again", "shows": ["Again", "Kept"]},
+  {"capture": "overflow", "packets": "title times 10, 2147483647, 20; subtitle Wrap; title Long", "shows": []},
+  {"capture": "subtitle_in_show", "packets": "title One; 10 ticks later subtitle New subtitle", "shows": ["One", "New subtitle"]}
+ ],
+ "session": [
+  {"scene": "session_1", "capture": "show", "shows": ["Title", "Subtitle"]},
+  {"scene": "session_2", "capture": "start", "shows": []},
+  {"scene": "session_2", "capture": "title_52_ticks", "packets": "title Default", "shows": ["Default"]},
+  {"scene": "session_2", "capture": "title_104_ticks", "shows": []},
+  {"marker": "reconfigure", "after": "title Title and subtitle Subtitle with the title times 0, 100000, 0", "shows": []},
+  {"marker": "title-after", "client_ticks_after": 5, "shows": ["After"], "note": "in the fade-in"},
+  {"marker": "title-after", "client_ticks_after": 90, "shows": ["After"], "note": "in the fade-out"},
+  {"marker": "title-after", "client_ticks_after": 110, "shows": []}
+ ]
+}

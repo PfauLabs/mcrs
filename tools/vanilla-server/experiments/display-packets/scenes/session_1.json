@@ -1,0 +1,34 @@
+{
+ "name": "session_1",
+ "description": "A title, a subtitle, title times and the bar of a wither that stay when the player leaves the world.",
+ "resolution": [
+  854,
+  480
+ ],
+ "options": {
+  "fov": "0.0",
+  "fovEffectScale": "0.0",
+  "bobView": "false",
+  "ao": "false",
+  "entityShadows": "false",
+  "renderClouds": "\"false\"",
+  "renderDistance": "5",
+  "gamma": "0.5",
+  "vignette": "false",
+  "chunkSectionFadeInTime": "0.0",
+  "guiScale": "2",
+  "backgroundForChatOnly": "true",
+  "textBackgroundOpacity": "0.5",
+  "soundCategory_master": "0.0"
+ },
+ "script": [
+  {"commands": ["gamerule minecraft:advance_time false", "gamerule minecraft:advance_weather false", "gamerule minecraft:spawn_mobs false", "time set 6000", "weather clear", "gamerule minecraft:send_command_feedback false", "time set 18000", "fill 1 -59 3 6 -55 3 minecraft:white_concrete", "fill 1 -59 -3 6 -55 -3 minecraft:white_concrete"]},
+  {"wait": 20},
+  {"hud": true},
+  {"commands": ["summon minecraft:wither 0.5 -50 -40 {NoAI:1b,Silent:1b}"]},
+  {"commands": ["title @a times 0 100000 0", "title @a subtitle \"Subtitle\"", "title @a title \"Title\""]},
+  {"commands": ["bossbar add mcrs:a \"Bar\"", "bossbar set mcrs:a players @a", "bossbar set mcrs:a max 2", "bossbar set mcrs:a value 1"]},
+  {"wait": 40},
+  {"capture": "show", "at": {"position": [0.5, -57.0, 0.5], "yaw": 0.0, "pitch": 0.0}}
+ ]
+}

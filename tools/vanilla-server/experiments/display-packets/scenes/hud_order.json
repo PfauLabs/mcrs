@@ -1,0 +1,36 @@
+{
+ "name": "hud_order",
+ "description": "A title, a subtitle, a boss bar, the effect icons, the sidebar and the chat that overlap at GUI scale 2.",
+ "resolution": [
+  854,
+  480
+ ],
+ "options": {
+  "fov": "0.0",
+  "fovEffectScale": "0.0",
+  "bobView": "false",
+  "ao": "false",
+  "entityShadows": "false",
+  "renderClouds": "\"false\"",
+  "renderDistance": "5",
+  "gamma": "0.5",
+  "vignette": "false",
+  "chunkSectionFadeInTime": "0.0",
+  "guiScale": "2",
+  "backgroundForChatOnly": "true",
+  "textBackgroundOpacity": "0.5",
+  "soundCategory_master": "0.0"
+ },
+ "script": [
+  {"commands": ["gamerule minecraft:advance_time false", "gamerule minecraft:advance_weather false", "gamerule minecraft:spawn_mobs false", "time set 6000", "weather clear", "gamerule minecraft:send_command_feedback false", "fill -3 100 -3 3 106 3 minecraft:black_concrete hollow"]},
+  {"wait": 20},
+  {"hud": true},
+  {"commands": ["effect give @a minecraft:night_vision infinite 0 true", "effect give @a minecraft:speed infinite 0 false", "effect give @a minecraft:haste infinite 0 false", "effect give @a minecraft:strength infinite 0 false", "effect give @a minecraft:jump_boost infinite 0 false", "effect give @a minecraft:regeneration infinite 0 false", "effect give @a minecraft:resistance infinite 0 false", "effect give @a minecraft:fire_resistance infinite 0 false", "effect give @a minecraft:water_breathing infinite 0 false"]},
+  {"commands": ["bossbar add mcrs:a \"Bar\"", "bossbar set mcrs:a players @a", "bossbar set mcrs:a max 2", "bossbar set mcrs:a value 1", "bossbar set mcrs:a name \"A name that is as wide as the bar\"", "bossbar add mcrs:b \"Second bar\"", "bossbar set mcrs:b players @a", "bossbar set mcrs:b color red"]},
+  {"commands": ["scoreboard objectives add s dummy \"Sidebar of this world\"", "scoreboard objectives setdisplay sidebar s", "scoreboard players set p0 s 0", "scoreboard players set p1 s 1", "scoreboard players set p2 s 2", "scoreboard players set p3 s 3", "scoreboard players set p4 s 4", "scoreboard players set p5 s 5", "scoreboard players set p6 s 6", "scoreboard players set p7 s 7", "scoreboard players set p8 s 8"]},
+  {"capture": "without_title", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}},
+  {"commands": ["title @a times 0 100000 0", "title @a subtitle {\"text\":\"MMMMMMMMMMMMMMMMMMMMMMMM\",\"color\":\"gold\"}", "title @a title [{\"text\":\"MMMMMMMMMMMM\",\"color\":\"green\"}]"]},
+  {"commands": ["gamerule minecraft:send_command_feedback true", "tellraw @a \"chat chat chat chat chat chat chat 0\"", "tellraw @a \"chat chat chat chat chat chat chat 1\"", "tellraw @a \"chat chat chat chat chat chat chat 2\"", "tellraw @a \"chat chat chat chat chat chat chat 3\"", "tellraw @a \"chat chat chat chat chat chat chat 4\"", "tellraw @a \"chat chat chat chat chat chat chat 5\"", "tellraw @a \"chat chat chat chat chat chat chat 6\"", "tellraw @a \"chat chat chat chat chat chat chat 7\""]},
+  {"capture": "title", "at": {"position": [0.5, 103.0, 0.5], "yaw": 0.0, "pitch": 0.0}}
+ ]
+}
