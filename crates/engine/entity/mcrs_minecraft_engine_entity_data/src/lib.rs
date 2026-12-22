@@ -1,3 +1,4 @@
+mod armor_stand_values;
 mod display_values;
 mod entity_data_app_ext;
 mod entity_data_plugin;
@@ -5,9 +6,15 @@ mod entry_changes;
 mod entry_table;
 mod entry_value;
 mod insert_kind;
+mod interaction_values;
+mod item_frame_values;
 mod shared_values;
 mod text_display_values;
 
+pub use armor_stand_values::{
+    BodyPose, HeadPose, LeftArmPose, LeftLegPose, Marker, NoBasePlate, RightArmPose, RightLegPose,
+    ShowArms, Small,
+};
 pub use display_values::{
     Billboard, Brightness, CullingHeight, CullingWidth, DisplayScale, InterpolationDuration,
     InterpolationStart, ItemDisplayContext, LeftRotation, OutlineColor, RightRotation,
@@ -17,8 +24,10 @@ pub use entity_data_app_ext::{EntityDataAppExt, EntityDataRows};
 pub use entity_data_plugin::EntityDataPlugin;
 pub use entry_changes::{EntryChange, EntryChanges, entries_changed};
 pub use entry_table::EntryTable;
-pub use entry_value::{BitsValue, BitsValues, EntryValue};
+pub use entry_value::{BitsValue, BitsValues, EntryValue, SpawnData};
 pub use insert_kind::insert_kind;
+pub use interaction_values::{InteractionHeight, InteractionResponse, InteractionWidth};
+pub use item_frame_values::{Front, ItemRotation};
 pub use shared_values::{CustomName, Glowing, Invisible, NameVisible};
 pub use text_display_values::{
     DefaultBackground, DisplayText, LineWidth, SeeThrough, TextAlignment, TextBackground,

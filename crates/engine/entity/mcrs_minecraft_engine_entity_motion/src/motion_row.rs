@@ -9,7 +9,6 @@ pub fn motion_row(entity_type: EntityType) -> Option<MotionRow> {
     match entity_type {
         EntityType::Player => None,
         EntityType::Zombie => Some(MotionRow::zombie()),
-        EntityType::ArmorStand => Some(MotionRow::armor_stand()),
         _ => type_row(entity_type),
     }
 }

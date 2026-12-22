@@ -12,7 +12,8 @@ impl BabyScale {
             | EntityType::Cow
             | EntityType::Sheep
             | EntityType::Cat
-            | EntityType::Wolf => Self(0.5),
+            | EntityType::Wolf
+            | EntityType::ArmorStand => Self(0.5),
             _ => Self(1.0),
         }
     }

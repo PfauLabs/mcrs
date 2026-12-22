@@ -1,11 +1,16 @@
 use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::MotionRow;
+use mcrs_minecraft_motion_state::{Category, MotionRow};
 use mcrs_minecraft_pose::Dimensions;
 
 fn dimensions(entity_type: EntityType) -> Dimensions {
     let size = EntitySize::of(entity_type);
     Dimensions::scalable(size.width, size.height).with_eye_height(size.eye_height)
+}
+
+#[must_use]
+pub fn armor_stand_row() -> MotionRow {
+    MotionRow::living(Category::Walker, dimensions(EntityType::ArmorStand))
 }
 
 #[must_use]

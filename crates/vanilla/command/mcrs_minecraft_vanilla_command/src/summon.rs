@@ -192,7 +192,7 @@ pub(crate) fn run(
     let uuid = uuid.unwrap_or_else(|| births.born(&birth, sequence).as_u128());
     order.uuids.insert(uuid);
     let custom_name = match &summon {
-        Summon::Mob { extras, .. } => extras.custom_name.as_deref(),
+        Summon::Mob { extras, .. } => extras.custom_name.clone().map(Text::text),
         Summon::Item(_) => None,
     };
     let name = display_name(entity_type, Uuid::from_u128(uuid), custom_name);

@@ -84,8 +84,15 @@ pub(crate) fn apply_body_requests(
                         no_gravity.set(state);
                     }
                 }
+                BodyWrite::Velocity(_) | BodyWrite::Impulse(_) | BodyWrite::TeleportVelocity(_)
+                    if still => {}
                 BodyWrite::Teleport(teleport) => {
-                    let rotation = teleported(body.step(), &teleport);
+                    let body = body.step();
+                    let velocity = body.velocity;
+                    let rotation = teleported(body, &teleport);
+                    if still {
+                        body.velocity = velocity;
+                    }
                     if let Some(orientation) = &mut turned {
                         *orientation.step() =
                             OrientationState::facing(rotation.yaw, rotation.pitch);

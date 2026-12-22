@@ -24,6 +24,7 @@ pub(crate) struct Release {
     pub(crate) subject: Subject,
     pub(crate) body: BodyState,
     pub(crate) orientation: Option<OrientationState>,
+    pub(crate) spawn_data: Option<i32>,
     pub(crate) entries: Vec<ReportedEntry>,
 }
 
@@ -71,6 +72,7 @@ pub(crate) fn assign_ids(
             subject: Subject { id, entity },
             body: newcomer.body,
             orientation: newcomer.orientation,
+            spawn_data: None,
             entries: Vec::new(),
         });
     }

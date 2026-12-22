@@ -38,6 +38,7 @@ pub(crate) fn read_spawn_entries(
 ) {
     for release in &mut assigned.0 {
         if let Ok((&entity_type, entity)) = entities.get(release.subject.entity) {
+            release.spawn_data = table.spawn_data(entity_type, &entity);
             release.entries = table.spawn_entries(entity_type, &entity);
         }
     }

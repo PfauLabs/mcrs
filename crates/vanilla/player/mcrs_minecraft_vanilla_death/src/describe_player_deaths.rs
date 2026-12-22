@@ -17,6 +17,7 @@ use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
+use mcrs_minecraft_item::ItemHoverMap;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::Text;
 
@@ -79,8 +80,11 @@ fn player_name(
 }
 
 fn mob_name(name: Option<&CustomName>, entity_type: EntityType) -> Text {
-    if let Some(CustomName(Some(name))) = name {
-        Text::text(name.clone())
+    let custom_name = name
+        .and_then(|name| name.0.as_ref())
+        .and_then(|name| name.map(&ItemHoverMap).ok());
+    if let Some(name) = custom_name {
+        name
     } else {
         let location = entity_type.location();
         let key = format!("entity.{}.{}", location.namespace(), location.path());

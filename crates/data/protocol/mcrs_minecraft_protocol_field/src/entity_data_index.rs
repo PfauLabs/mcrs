@@ -41,6 +41,25 @@ pub const TEXT_DISPLAY_BACKGROUND: u8 = 25;
 pub const TEXT_DISPLAY_OPACITY: u8 = 26;
 pub const TEXT_DISPLAY_FLAGS: u8 = 27;
 
+pub const INTERACTION_WIDTH: u8 = 8;
+pub const INTERACTION_HEIGHT: u8 = 9;
+pub const INTERACTION_RESPONSE: u8 = 10;
+pub const ITEM_FRAME_FRONT: u8 = 8;
+pub const ITEM_FRAME_ITEM: u8 = 9;
+pub const ITEM_FRAME_ROTATION: u8 = 10;
+pub const ARMOR_STAND_FLAGS: u8 = 15;
+pub const ARMOR_STAND_HEAD: u8 = 16;
+pub const ARMOR_STAND_BODY: u8 = 17;
+pub const ARMOR_STAND_LEFT_ARM: u8 = 18;
+pub const ARMOR_STAND_RIGHT_ARM: u8 = 19;
+pub const ARMOR_STAND_LEFT_LEG: u8 = 20;
+pub const ARMOR_STAND_RIGHT_LEG: u8 = 21;
+
+pub const ARMOR_STAND_FLAG_SMALL: u8 = 1 << 0;
+pub const ARMOR_STAND_FLAG_ARMS: u8 = 1 << 2;
+pub const ARMOR_STAND_FLAG_NO_BASE_PLATE: u8 = 1 << 3;
+pub const ARMOR_STAND_FLAG_MARKER: u8 = 1 << 4;
+
 pub const SHARED_FLAG_SHIFT: u8 = 1 << 1;
 pub const SHARED_FLAG_SPRINT: u8 = 1 << 3;
 pub const SHARED_FLAG_INVISIBLE: u8 = 1 << 5;

@@ -5,17 +5,15 @@ use mcrs_minecraft_entity_visual::{BodyData, SyncedData, UPSIDE_DOWN_NAMES, Vari
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry, SnifferState};
 use mcrs_minecraft_protocol_field::entity_data_index::{
-    AGE_LOCKED, BABY, CUSTOM_NAME, HEALTH, LIVING_FLAGS, MOB_FLAGS, NAME_VISIBLE, POSE,
-    SHARED_FLAGS, SLEEPING_POSITION, TAME_FLAGS, TICKS_FROZEN,
+    AGE_LOCKED, ARMOR_STAND_FLAG_MARKER, ARMOR_STAND_FLAG_SMALL, ARMOR_STAND_FLAGS, BABY,
+    CUSTOM_NAME, DISPLAY_TELEPORT_DURATION, HEALTH, INTERACTION_HEIGHT, INTERACTION_WIDTH,
+    LIVING_FLAGS, MOB_FLAGS, NAME_VISIBLE, POSE, SHARED_FLAGS, SLEEPING_POSITION, TAME_FLAGS,
+    TICKS_FROZEN,
 };
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::TextContent;
 
-const INTERACTION_WIDTH: u8 = 8;
-const INTERACTION_HEIGHT: u8 = 9;
 const PIGLIN_BABY: u8 = 17;
-const ARMOR_STAND_SMALL: u8 = 0x01;
-const ARMOR_STAND_MARKER: u8 = 0x10;
 
 pub fn apply_entity_data<'a>(
     synced: &mut SyncedData,
@@ -127,11 +125,16 @@ fn apply_body_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataE
         (T::Sniffer, 18, MetaDataValue::SnifferState(state)) => {
             BodyData::Digging(*state == SnifferState::Digging)
         }
-        (T::ArmorStand, 15, MetaDataValue::Byte(flags)) => {
-            synced.baby = *flags as u8 & ARMOR_STAND_SMALL != 0;
-            BodyData::Marker(*flags as u8 & ARMOR_STAND_MARKER != 0)
+        (
+            T::TextDisplay | T::BlockDisplay | T::ItemDisplay,
+            DISPLAY_TELEPORT_DURATION,
+            MetaDataValue::VarInt(ticks),
+        ) => BodyData::TeleportDuration(ticks.0),
+        (T::ArmorStand, ARMOR_STAND_FLAGS, MetaDataValue::Byte(flags)) => {
+            synced.baby = *flags as u8 & ARMOR_STAND_FLAG_SMALL != 0;
+            BodyData::Marker(*flags as u8 & ARMOR_STAND_FLAG_MARKER != 0)
         }
-        (T::Interaction, 8, MetaDataValue::Float(width)) => match body {
+        (T::Interaction, INTERACTION_WIDTH, MetaDataValue::Float(width)) => match body {
             BodyData::Interaction {
                 height,
                 size_received,
@@ -143,7 +146,7 @@ fn apply_body_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataE
             },
             _ => return false,
         },
-        (T::Interaction, 9, MetaDataValue::Float(height)) => match body {
+        (T::Interaction, INTERACTION_HEIGHT, MetaDataValue::Float(height)) => match body {
             BodyData::Interaction {
                 width,
                 size_received,

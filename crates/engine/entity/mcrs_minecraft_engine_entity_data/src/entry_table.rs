@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
 use mcrs_minecraft_replication::ReportedEntry;
 
 use crate::entry_changes::{EntryChange, queue_changes};
-use crate::entry_value::{BitsValues, EntryValue, byte};
+use crate::entry_value::{BitsValues, EntryValue, SpawnData, byte};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Arrival {
@@ -69,18 +69,39 @@ impl EntryRow {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SpawnDataRow {
+    component: ComponentId,
+    read: fn(&FilteredEntityRef<'_, '_>) -> i32,
+}
+
+impl SpawnDataRow {
+    pub(crate) fn of<C: SpawnData>(world: &mut World) -> Self {
+        Self {
+            component: world.register_component::<C>(),
+            read: |entity| {
+                entity
+                    .get::<C>()
+                    .map_or_else(|| C::default().spawn_data(), C::spawn_data)
+            },
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+struct KindRows {
+    entries: Vec<EntryRow>,
+    spawn_data: Option<SpawnDataRow>,
+}
+
 #[derive(Resource, Debug, Default)]
 pub struct EntryTable {
-    rows: Vec<Vec<EntryRow>>,
+    kinds: Vec<KindRows>,
 }
 
 impl EntryTable {
     pub(crate) fn bind(&mut self, entity_type: EntityType, row: EntryRow) {
-        let at = entity_type.id().index();
-        if self.rows.len() <= at {
-            self.rows.resize_with(at + 1, Vec::new);
-        }
-        let Some(rows) = self.rows.get_mut(at) else {
+        let Some(KindRows { entries: rows, .. }) = self.kind_mut(entity_type) else {
             return;
         };
         match rows.binary_search_by_key(&row.index, |row| row.index) {
@@ -98,11 +119,25 @@ impl EntryTable {
         }
     }
 
+    pub(crate) fn bind_spawn_data(&mut self, entity_type: EntityType, row: SpawnDataRow) {
+        let Some(kind) = self.kind_mut(entity_type) else {
+            return;
+        };
+        if kind.spawn_data.replace(row).is_some() {
+            tracing::warn!(
+                ?entity_type,
+                "a second row for the spawn data of a kind replaces the first row"
+            );
+        }
+    }
+
     pub fn components(&self) -> impl Iterator<Item = ComponentId> {
-        self.rows
-            .iter()
-            .flatten()
-            .flat_map(|row| row.components.iter().copied())
+        self.kinds.iter().flat_map(|kind| {
+            kind.entries
+                .iter()
+                .flat_map(|row| row.components.iter().copied())
+                .chain(kind.spawn_data.iter().map(|row| row.component))
+        })
     }
 
     #[must_use]
@@ -115,6 +150,18 @@ impl EntryTable {
             .iter()
             .filter_map(|row| row.at_spawn(entity))
             .collect()
+    }
+
+    #[must_use]
+    pub fn spawn_data(
+        &self,
+        entity_type: EntityType,
+        entity: &FilteredEntityRef<'_, '_>,
+    ) -> Option<i32> {
+        self.kinds
+            .get(entity_type.id().index())
+            .and_then(|kind| kind.spawn_data)
+            .map(|row| (row.read)(entity))
     }
 
     #[must_use]
@@ -135,9 +182,17 @@ impl EntryTable {
             .collect()
     }
 
+    fn kind_mut(&mut self, entity_type: EntityType) -> Option<&mut KindRows> {
+        let at = entity_type.id().index();
+        if self.kinds.len() <= at {
+            self.kinds.resize_with(at + 1, KindRows::default);
+        }
+        self.kinds.get_mut(at)
+    }
+
     fn rows_of(&self, entity_type: EntityType) -> &[EntryRow] {
-        self.rows
+        self.kinds
             .get(entity_type.id().index())
-            .map_or(&[], Vec::as_slice)
+            .map_or(&[], |kind| kind.entries.as_slice())
     }
 }

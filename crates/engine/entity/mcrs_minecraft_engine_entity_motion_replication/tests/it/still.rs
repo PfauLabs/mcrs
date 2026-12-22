@@ -3,11 +3,14 @@ use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use glam::DVec3;
 use mcrs_engine_tile_delta::EntityEvent;
-use mcrs_minecraft_engine_entity_data::{DisplayText, ShownBlock, TextAlignment, TextShadow};
+use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_engine_entity_data::{
+    DisplayText, Front, ShownBlock, TextAlignment, TextShadow,
+};
 use mcrs_minecraft_engine_entity_motion::still_body;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_kind::kind::TextDisplay;
+use mcrs_minecraft_entity_kind::kind::{ItemFrame, TextDisplay};
 use mcrs_minecraft_entity_kind::{ClientMotion, TrackingRange, TracksVelocity, UpdateInterval};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::OrientationState;
@@ -109,4 +112,37 @@ fn a_text_display_of_components_spawns_and_reports_each_change_once() {
 
     app.world_mut().despawn(hologram);
     assert_eq!(tick(&mut app), [EntityEvent::Despawn]);
+}
+
+#[test]
+fn an_item_frame_spawns_with_its_front_as_the_spawn_data() {
+    let mut app = app(|blocks| blocks.stone);
+    let uuid = EntityUuid::from_u128(8);
+    let position = DVec3::new(0.0, 3.0, 0.0);
+    app.world_mut().spawn((
+        ItemFrame,
+        still_body(uuid, position, OrientationState::default()),
+        Front(Direction::East),
+    ));
+    assert_eq!(
+        tick(&mut app),
+        [EntityEvent::Spawn(
+            MobReport::Spawn(MobSpawn {
+                entity_type: EntityType::ItemFrame,
+                tracking_range: TrackingRange(10),
+                update_interval: UpdateInterval::Never,
+                tracks_velocity: TracksVelocity(false),
+                client_motion: ClientMotion::of(EntityType::ItemFrame),
+                living: false,
+                uuid: uuid.0,
+                state: MobState {
+                    position,
+                    ..MobState::default()
+                },
+                look: SpawnLook::Custom { data: 5 },
+                entries: vec![entry(8, MetaDataValue::Direction(Direction::East))],
+            })
+            .into()
+        )]
+    );
 }

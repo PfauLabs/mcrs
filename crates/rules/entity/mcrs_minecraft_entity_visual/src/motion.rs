@@ -42,6 +42,20 @@ impl Motion {
         }
     }
 
+    pub fn replace_target(
+        &mut self,
+        path: Option<PacketPath>,
+        rotation: Option<Rotation>,
+        length: u32,
+    ) {
+        if let Start::Snap(placement) =
+            self.interpolation
+                .replace_target(self.current, path, rotation, length)
+        {
+            self.snap(placement);
+        }
+    }
+
     #[must_use]
     pub fn movement(&self) -> DVec3 {
         self.current.position - self.previous.position

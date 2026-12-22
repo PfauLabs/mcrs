@@ -3,11 +3,17 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol_field::entity_data_index as index;
 
 use crate::EntityDataAppExt;
+use crate::armor_stand_values::{
+    BodyPose, HeadPose, LeftArmPose, LeftLegPose, Marker, NoBasePlate, RightArmPose, RightLegPose,
+    ShowArms, Small,
+};
 use crate::display_values::{
     Billboard, Brightness, CullingHeight, CullingWidth, DisplayScale, InterpolationDuration,
     InterpolationStart, ItemDisplayContext, LeftRotation, OutlineColor, RightRotation,
     ShadowRadius, ShadowStrength, ShownBlock, ShownItem, TeleportDuration, Translation, ViewRange,
 };
+use crate::interaction_values::{InteractionHeight, InteractionResponse, InteractionWidth};
+use crate::item_frame_values::{Front, ItemRotation};
 use crate::shared_values::{CustomName, Glowing, Invisible, NameVisible};
 use crate::text_display_values::{
     DefaultBackground, DisplayText, LineWidth, SeeThrough, TextAlignment, TextBackground,
@@ -58,5 +64,22 @@ impl Plugin for EntityDataPlugin {
             .bits::<(TextShadow, SeeThrough, DefaultBackground, TextAlignment)>(
                 index::TEXT_DISPLAY_FLAGS,
             );
+        app.entity_data(&[EntityType::Interaction])
+            .entry::<InteractionWidth>(index::INTERACTION_WIDTH)
+            .entry::<InteractionHeight>(index::INTERACTION_HEIGHT)
+            .entry::<InteractionResponse>(index::INTERACTION_RESPONSE);
+        app.entity_data(&[EntityType::ItemFrame, EntityType::GlowItemFrame])
+            .spawn_data::<Front>()
+            .entry::<Front>(index::ITEM_FRAME_FRONT)
+            .entry::<ShownItem>(index::ITEM_FRAME_ITEM)
+            .entry::<ItemRotation>(index::ITEM_FRAME_ROTATION);
+        app.entity_data(&[EntityType::ArmorStand])
+            .bits::<(Small, ShowArms, NoBasePlate, Marker)>(index::ARMOR_STAND_FLAGS)
+            .entry::<HeadPose>(index::ARMOR_STAND_HEAD)
+            .entry::<BodyPose>(index::ARMOR_STAND_BODY)
+            .entry::<LeftArmPose>(index::ARMOR_STAND_LEFT_ARM)
+            .entry::<RightArmPose>(index::ARMOR_STAND_RIGHT_ARM)
+            .entry::<LeftLegPose>(index::ARMOR_STAND_LEFT_LEG)
+            .entry::<RightLegPose>(index::ARMOR_STAND_RIGHT_LEG);
     }
 }

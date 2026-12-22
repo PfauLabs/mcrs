@@ -3,7 +3,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Dimensions;
 use uuid::Uuid;
 
-use crate::synced_data::SyncedData;
+use crate::synced_data::{BodyData, SyncedData};
 
 const INTERACTION_EYE_FACTOR: f32 = 0.85;
 
@@ -21,7 +21,13 @@ pub struct ClientEntity {
 
 impl ClientEntity {
     #[must_use]
-    pub fn update_interval(&self) -> u32 {
+    pub fn interpolation_length(&self, data: &SyncedData) -> u32 {
+        if let BodyData::TeleportDuration(ticks) = data.body {
+            return ticks.max(0).cast_unsigned();
+        }
+        if self.kind == EntityType::Interaction {
+            return 0;
+        }
         match UpdateInterval::of(self.kind) {
             UpdateInterval::Ticks(ticks) => ticks.get(),
             UpdateInterval::Never => 0,
@@ -35,6 +41,13 @@ impl ClientEntity {
 
     #[must_use]
     pub fn dimensions(&self, data: &SyncedData) -> Option<Dimensions> {
+        match data.body {
+            BodyData::Marker(true) => return Some(Dimensions::fixed(0.0, 0.0)),
+            BodyData::Interaction { width, height, .. } => {
+                return Some(Dimensions::fixed(width, height));
+            }
+            _ => {}
+        }
         let dimensions = if self.kind == EntityType::Player {
             data.pose.player_dimensions()
         } else if has_kind(self.kind) {

@@ -54,3 +54,7 @@ kind!(ExperienceOrb);
 kind!(TextDisplay: Display);
 kind!(BlockDisplay: Display);
 kind!(ItemDisplay: Display);
+kind!(Interaction);
+kind!(ItemFrame);
+kind!(GlowItemFrame);
+kind!(ArmorStand: living);

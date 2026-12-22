@@ -134,10 +134,11 @@ fn on_add_entity(
         spawned.insert(PlayerPoseTicks::default());
     }
     if LivingKind::of(client.kind).is_some() {
-        spawned.insert((
-            Living::new(packet.head_yaw.to_degrees()),
-            Equipment::default(),
-        ));
+        let head_yaw = match client.kind {
+            EntityType::ArmorStand => packet.yaw,
+            _ => packet.head_yaw,
+        };
+        spawned.insert((Living::new(head_yaw.to_degrees()), Equipment::default()));
         if let Some(bases) = attribute_bases(client.kind) {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }

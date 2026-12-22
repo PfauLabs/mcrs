@@ -235,7 +235,10 @@ fn publish_releases(
                 dying,
                 &TickOutcome::default(),
             ),
-            appearance.look.clone(),
+            release.spawn_data.map_or_else(
+                || appearance.look.clone(),
+                |data| SpawnLook::Custom { data },
+            ),
             release.entries,
         );
         events.push(

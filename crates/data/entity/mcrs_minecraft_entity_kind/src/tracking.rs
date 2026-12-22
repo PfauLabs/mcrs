@@ -44,6 +44,7 @@ impl UpdateInterval {
             EntityType::TextDisplay | EntityType::BlockDisplay | EntityType::ItemDisplay => {
                 Self::ticks(1)
             }
+            EntityType::ItemFrame | EntityType::GlowItemFrame => Self::Never,
             EntityType::Player => Self::ticks(2),
             EntityType::Tnt => Self::ticks(10),
             EntityType::Item | EntityType::FallingBlock | EntityType::ExperienceOrb => {
@@ -61,6 +62,9 @@ pub struct TracksVelocity(pub bool);
 impl TracksVelocity {
     #[must_use]
     pub const fn of(entity_type: EntityType) -> Self {
-        Self(!matches!(entity_type, EntityType::Player))
+        Self(!matches!(
+            entity_type,
+            EntityType::Player | EntityType::ItemFrame | EntityType::GlowItemFrame
+        ))
     }
 }

@@ -7,7 +7,9 @@ pub struct LivingKind;
 impl LivingKind {
     #[must_use]
     pub const fn of(entity_type: EntityType) -> Option<Self> {
-        if matches!(entity_type, EntityType::Player) || HeadLimits::of(entity_type).is_some() {
+        if matches!(entity_type, EntityType::Player | EntityType::ArmorStand)
+            || HeadLimits::of(entity_type).is_some()
+        {
             Some(Self)
         } else {
             None

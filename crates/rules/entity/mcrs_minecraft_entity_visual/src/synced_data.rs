@@ -60,6 +60,7 @@ pub enum BodyData {
         height: f32,
         size_received: bool,
     },
+    TeleportDuration(i32),
 }
 
 impl BodyData {
@@ -88,6 +89,9 @@ impl BodyData {
                 height: 1.0,
                 size_received: false,
             },
+            EntityType::TextDisplay | EntityType::BlockDisplay | EntityType::ItemDisplay => {
+                Self::TeleportDuration(0)
+            }
             _ => Self::None,
         }
     }

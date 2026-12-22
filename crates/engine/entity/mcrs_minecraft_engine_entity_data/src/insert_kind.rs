@@ -21,6 +21,10 @@ pub fn insert_kind(mut entity: EntityCommands, entity_type: EntityType) {
         EntityType::TextDisplay => entity.insert(kind::TextDisplay),
         EntityType::BlockDisplay => entity.insert(kind::BlockDisplay),
         EntityType::ItemDisplay => entity.insert(kind::ItemDisplay),
+        EntityType::Interaction => entity.insert(kind::Interaction),
+        EntityType::ItemFrame => entity.insert(kind::ItemFrame),
+        EntityType::GlowItemFrame => entity.insert(kind::GlowItemFrame),
+        EntityType::ArmorStand => entity.insert(kind::ArmorStand),
         _ => return,
     };
 }

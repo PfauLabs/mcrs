@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_argument_vanilla::{Candidate, EntityBounds};
@@ -10,6 +12,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text_flatten::{NoHost, plain_text};
 use mcrs_minecraft_vanilla_command_set::BodyView;
 
 #[derive(Clone, Copy, Debug)]
@@ -96,10 +99,12 @@ impl Candidate for EntityView<'_> {
         }
     }
 
-    fn name(&self) -> &str {
+    fn name(&self) -> Cow<'_, str> {
         match self {
-            Self::Player(player) => &player.name,
-            Self::Body { view, .. } => view.custom_name().unwrap_or_default(),
+            Self::Player(player) => Cow::Borrowed(&player.name),
+            Self::Body { view, .. } => view.custom_name().map_or(Cow::Borrowed(""), |name| {
+                Cow::Owned(plain_text(&NoHost, name))
+            }),
         }
     }
 

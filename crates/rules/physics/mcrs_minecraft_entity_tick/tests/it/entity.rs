@@ -33,6 +33,7 @@ use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::TestRng;
 use mcrs_minecraft_physics_fixtures::TestWorld;
+use mcrs_minecraft_physics_fixtures::armor_stand_row;
 use mcrs_minecraft_physics_fixtures::experience_orb_row;
 use mcrs_minecraft_physics_fixtures::falling_block_row;
 use mcrs_minecraft_physics_fixtures::item_row;
@@ -176,7 +177,7 @@ fn bits(vector: DVec3) -> [u64; 3] {
 fn skip_003_rest_states_on_a_flat_block_top() {
     let mut fixture = TestFixture::new();
     floor(&mut fixture.world, fixture.blocks.stone);
-    let walker = velocity_after(&mut fixture, &MotionRow::armor_stand(), true, 40);
+    let walker = velocity_after(&mut fixture, &armor_stand_row(), true, 40);
     assert_eq!(walker[39].y, -0.0784000015258789);
     assert_eq!(walker[39].y, walker[38].y);
     let tnt = velocity_after(&mut fixture, &primed_tnt_row(), false, 40);
@@ -279,7 +280,7 @@ fn fall_004_a_resetting_block_keeps_the_fall_of_the_tick() {
     let blocks = TestBlocks::new();
     for (row, living, block) in [
         (item_row(), false, blocks.sweet_berry_bush),
-        (MotionRow::armor_stand(), true, blocks.cobweb),
+        (armor_stand_row(), true, blocks.cobweb),
     ] {
         let (fall, drop) = fall_into(&row, living, block);
         assert!(drop > 0.0, "the {:?} falls", row.category);
@@ -419,7 +420,7 @@ fn inv_011_horizontal_speed_decays_by_the_ground_factor() {
         BlockPos::new(64, 0, 64),
         fixture.blocks.stone,
     );
-    let row = MotionRow::armor_stand();
+    let row = armor_stand_row();
     let mut rng = TestRng(11);
     for _ in 0..CASES / 20 {
         let mut state = entity(
@@ -468,7 +469,7 @@ fn scene(fixture: &mut TestFixture, rng: &mut TestRng) -> (MotionRow, Subject) {
     }
     fixture.world = world;
     let rows = [
-        MotionRow::armor_stand(),
+        armor_stand_row(),
         MotionRow::zombie(),
         item_row(),
         primed_tnt_row(),

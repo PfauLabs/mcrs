@@ -190,7 +190,8 @@ app.entity_data(&[EntityType::TextDisplay])
 
 The system reads only entities with `Still`. A mob, an item and a falling block keep their present
 path, and the table does not change what they send. The custom name moves from `Mob` to the new
-component, so that the selectors of commands find a named entity of each kind.
+component, so that the selectors of commands find a named entity of each kind. The component holds a
+styled text, and the selectors compare its plain text.
 
 A component of this table is immutable in the sense of Bevy: a system replaces it with `insert` and
 cannot borrow it mutably. An observer then sees each change. It puts the entity and the component
@@ -235,7 +236,8 @@ see the table. The codec changes in three points:
 A system before `publish_motion` reads the components of each entity that got its network id in
 this tick, and `publish_motion` moves them into the spawn. An item stack needs the registries for its conversion, so
 `ShownItem` holds the `WireStack`. The row `spawn_data::<Front>()` of the item frames gives the
-field "data" of their spawn packet.
+field "data" of their spawn packet. Without the component, the field has the value of the default
+front. A kind without such a row keeps the "data" of its `Appearance`.
 
 **What was tried.** A prototype outside the repository used `bevy_ecs` 0.20.1. The inheritance and
 the override of a required component, `entry`, `bits`, `remove` and the wrong kind worked as
@@ -289,7 +291,10 @@ These systems change so that a still body works in them:
   new position, a new rotation or an entry then makes an update due. With the present tracker a
   moved item frame would stay at its old place for each viewer (SED-TRK-002, SED-FRM-004).
 - `apply_body_requests` takes `NoGravity` and `Rest` as optional, and writes the rotation of a
-  teleport into the `Orientation` of a still body, the yaw of the head included (SED-ARM-003).
+  teleport into the `Orientation` of a still body, the yaw of the head included (SED-ARM-003). It
+  ignores a velocity and an impulse for a still body, also the velocity of a teleport.
+- `MobSpawnRequest` accepts only a mob. An armor stand is a living entity and not a mob, so the
+  request refuses it.
 
 A plugin then moves its entity through `BodyRequest`. The command `tp` moves only players today,
 and this RFD does not change that.
@@ -306,9 +311,10 @@ display, the interaction entity, the item frame, the glow item frame and the arm
   and the spawn data. A kind must set them.
 
 The mcrs client uses the same kinds, so the new ones change it. An armor stand becomes a living
-entity there. The client also takes the length of a movement from the update interval. It must
-follow CENTS-INTERP-005 instead: an item frame moves at once, and a display uses its entry 10. The
-pull request needs a run of the client.
+entity there. The client takes the length of a movement from the update interval of most kinds. It
+follows CENTS-INTERP-005 for the new kinds: an interaction and an item frame move at once, and a
+display uses its entry 10. A display and an item frame are not targets of the crosshair. The pull
+request needs a run of the client.
 
 ### The example
 
