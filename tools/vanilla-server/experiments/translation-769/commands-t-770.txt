@@ -1,0 +1,77 @@
+forceload add -16 -16 16 16
+setworldspawn 0 -60 0
+summon minecraft:villager 0.5 -60 2.5 {NoAI:1b,Rotation:[180f,0f],VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:3,components:{"minecraft:enchantments":{"minecraft:sharpness":1},"minecraft:custom_name":"n"}},buyB:{id:"minecraft:paper",count:2},sell:{id:"minecraft:diamond_sword",count:1,components:{"minecraft:enchantments":{"minecraft:sharpness":1}}},maxUses:5,uses:1,xp:4,priceMultiplier:0.5f,specialPrice:1,demand:2,rewardExp:1b}]}}
+summon minecraft:horse -2.5 -60 0.5 {NoAI:1b,Tame:1b}
+summon minecraft:sheep 4.5 -60 4.5 {NoAI:1b}
+setblock 3 -60 4 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:shears",count:1}]}
+summon minecraft:oak_boat 2.5 -60 -2.5
+setblock 0 -60 -4 minecraft:test_instance_block
+setblock 0 -60 -5 minecraft:test_block[mode=fail]{message:"m"}
+fill -6 -60 -6 -6 -60 6 minecraft:rail
+summon minecraft:minecart -5.5 -60 -5.5 {Motion:[0.0d,0.0d,0.4d]}
+datapack list
+setblock 5 -60 -5 minecraft:oak_sign{front_text:{messages:[{"text":"a","click_event":{"action":"run_command","command":"/say a"},"hover_event":{"action":"show_text","value":"h"}},"b","",""],color:"red",has_glowing_text:1b},is_waxed:1b}
+setblock 5 -60 -4 minecraft:red_banner{patterns:[{pattern:"minecraft:creeper",color:"red"}],CustomName:{"text":"n"}}
+setblock 5 -60 -3 minecraft:player_head{profile:{name:"Steve"},custom_name:"n",note_block_sound:"minecraft:block.stone.break"}
+setblock 5 -60 -2 minecraft:decorated_pot{sherds:["minecraft:brick","minecraft:angler_pottery_sherd"],item:{id:"minecraft:stone",count:1,components:{"minecraft:custom_name":"n","minecraft:unbreakable":{}}}}
+setblock 5 -60 -1 minecraft:spawner{SpawnData:{entity:{id:"minecraft:pig",equipment:{saddle:{id:"minecraft:saddle",count:1}},CustomName:"n"}}}
+setblock 5 -60 0 minecraft:trial_spawner{spawn_data:{entity:{id:"minecraft:splash_potion"}}}
+setblock 5 -60 1 minecraft:vault{config:{key_item:{id:"minecraft:trial_key",count:1}},shared_data:{display_item:{id:"minecraft:diamond_sword",count:1,components:{"minecraft:unbreakable":{}}}}}
+setblock 5 -60 2 minecraft:campfire{Items:[{Slot:0b,id:"minecraft:beef",count:1}]}
+setblock 5 -60 3 minecraft:suspicious_sand{item:{id:"minecraft:stone",count:1,components:{"minecraft:custom_name":"n"}}}
+setblock 5 -60 5 minecraft:structure_block{mode:"SAVE",name:"a"}
+setblock 5 -60 6 minecraft:command_block{Command:"say a",CustomName:"n"}
+setblock 5 -60 7 minecraft:beehive{bees:[{entity_data:{id:"minecraft:bee"},ticks_in_hive:1,min_ticks_in_hive:2}]}
+setblock 5 -60 8 minecraft:jigsaw
+setblock 5 -60 9 minecraft:beacon{CustomName:"n"}
+setblock 5 -60 10 minecraft:lectern[has_book=true]{Book:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{title:"t",author:"a",pages:["p"]}}}}
+setblock 5 -60 11 minecraft:enchanting_table{CustomName:"n"}
+setblock 5 -60 12 minecraft:jukebox{RecordItem:{id:"minecraft:music_disc_13",count:1}}
+setblock 5 -60 13 minecraft:conduit
+setblock 5 -60 14 minecraft:end_gateway{Age:300L,exit_portal:[I;1,2,3]}
+JOIN
+op Bot
+tp Bot 0.5 -60 0.5 0 0
+gamemode survival Bot
+recipe give Bot *
+WAIT 1
+setblock 3 -59 4 minecraft:redstone_block
+summon minecraft:fireball 0.5 -57 6.5 {Motion:[0.0d,0.1d,0.0d],acceleration_power:0.05d}
+WAIT 8
+setblock 5 -59 -5 minecraft:oak_sign{front_text:{messages:[{"text":"a","click_event":{"action":"run_command","command":"/say a"},"hover_event":{"action":"show_text","value":"h"}},"b","",""],color:"red",has_glowing_text:1b},is_waxed:1b}
+setblock 5 -59 -4 minecraft:red_banner{patterns:[{pattern:"minecraft:creeper",color:"red"}],CustomName:{"text":"n"}}
+setblock 5 -59 -3 minecraft:player_head{profile:{name:"Steve"},custom_name:"n",note_block_sound:"minecraft:block.stone.break"}
+setblock 5 -59 -2 minecraft:decorated_pot{sherds:["minecraft:brick","minecraft:angler_pottery_sherd"],item:{id:"minecraft:stone",count:1,components:{"minecraft:custom_name":"n","minecraft:unbreakable":{}}}}
+setblock 5 -59 -1 minecraft:spawner{SpawnData:{entity:{id:"minecraft:pig",equipment:{saddle:{id:"minecraft:saddle",count:1}},CustomName:"n"}}}
+setblock 5 -59 0 minecraft:trial_spawner{spawn_data:{entity:{id:"minecraft:splash_potion"}}}
+setblock 5 -59 1 minecraft:vault{config:{key_item:{id:"minecraft:trial_key",count:1}},shared_data:{display_item:{id:"minecraft:diamond_sword",count:1,components:{"minecraft:unbreakable":{}}}}}
+setblock 5 -59 2 minecraft:campfire{Items:[{Slot:0b,id:"minecraft:beef",count:1}]}
+setblock 5 -59 3 minecraft:suspicious_sand{item:{id:"minecraft:stone",count:1,components:{"minecraft:custom_name":"n"}}}
+setblock 5 -59 5 minecraft:structure_block{mode:"SAVE",name:"a"}
+setblock 5 -59 6 minecraft:command_block{Command:"say a",CustomName:"n"}
+setblock 5 -59 7 minecraft:beehive{bees:[{entity_data:{id:"minecraft:bee"},ticks_in_hive:1,min_ticks_in_hive:2}]}
+setblock 5 -59 8 minecraft:jigsaw
+setblock 5 -59 9 minecraft:beacon{CustomName:"n"}
+setblock 5 -59 10 minecraft:lectern[has_book=true]{Book:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{title:"t",author:"a",pages:["p"]}}}}
+setblock 5 -59 11 minecraft:enchanting_table{CustomName:"n"}
+setblock 5 -59 12 minecraft:jukebox{RecordItem:{id:"minecraft:music_disc_13",count:1}}
+setblock 5 -59 13 minecraft:conduit
+setblock 5 -59 14 minecraft:end_gateway{Age:300L,exit_portal:[I;1,2,3]}
+tellraw Bot {text:"a",click_event:{action:"open_url",url:"https://a.b"},hover_event:{action:"show_entity",id:"minecraft:pig",uuid:"00000001-0000-0002-0000-000300000004",name:"n"}}
+tellraw Bot {text:"a",click_event:{action:"suggest_command",command:"x"},extra:[{text:"b",click_event:{action:"copy_to_clipboard",value:"y"}}]}
+tellraw Bot {"selector":"@e[type=minecraft:villager]"}
+tellraw Bot {"nbt":"Offers","entity":"@e[type=minecraft:villager]"}
+me hi
+team add t
+team modify t nametagVisibility hideForOtherTeams
+team modify t collisionRule pushOwnTeam
+team join t Bot
+team remove t
+item replace entity Bot player.cursor with minecraft:stone
+WAIT 7
+tp @e[type=minecraft:oak_boat] 2.5 -60 -6.5
+WAIT 2
+ride Bot dismount
+gamemode creative Bot
+tp Bot 0.5 -60 0.5 0 0
+WAIT 10

@@ -1,0 +1,16 @@
+forceload add -16 -16 16 16
+setworldspawn 0 -60 0
+JOIN
+WAIT 1
+tp Bot 0 -60 0
+WAIT 1
+summon minecraft:cat -8.5 -60 2.5 {NoAI:1b,variant:"minecraft:tabby"}
+summon minecraft:cat -6.5 -60 2.5 {NoAI:1b,variant:"minecraft:black"}
+summon minecraft:cat -4.5 -60 2.5 {NoAI:1b,variant:"minecraft:red"}
+summon minecraft:cat -2.5 -60 2.5 {NoAI:1b,variant:"minecraft:all_black"}
+summon minecraft:cat 0.5 -60 2.5 {NoAI:1b,variant:"minecraft:jellie"}
+summon minecraft:frog 2.5 -60 2.5 {NoAI:1b,variant:"minecraft:cold"}
+summon minecraft:frog 4.5 -60 2.5 {NoAI:1b,variant:"minecraft:temperate"}
+summon minecraft:frog 6.5 -60 2.5 {NoAI:1b,variant:"minecraft:warm"}
+summon minecraft:wolf 8.5 -60 2.5 {NoAI:1b,variant:"minecraft:pale"}
+summon minecraft:wolf 10.5 -60 2.5 {NoAI:1b,variant:"minecraft:ashen"}

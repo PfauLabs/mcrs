@@ -1,0 +1,10 @@
+forceload add -16 -16 16 16
+setworldspawn 0 -60 0
+WAIT 1
+JOIN
+WAIT 1
+gamemode creative Bot
+WAIT 6
+data get entity Bot Inventory
+WAIT 6
+data get entity Bot Inventory

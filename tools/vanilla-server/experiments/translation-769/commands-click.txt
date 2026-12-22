@@ -1,0 +1,15 @@
+forceload add -16 -16 16 16
+setworldspawn 0 -60 0
+defaultgamemode survival
+WAIT 1
+JOIN
+WAIT 1
+gamemode survival Bot
+item replace entity Bot hotbar.0 with minecraft:stone 10
+item replace entity Bot hotbar.1 with minecraft:diamond_sword[minecraft:damage=5]
+WAIT 16
+gamemode creative Bot
+WAIT 6
+data get entity Bot Inventory
+WAIT 6
+data get entity Bot Inventory
