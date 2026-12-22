@@ -15,7 +15,7 @@ use mcrs_minecraft_gui_in_world::{PausePlugin, PauseScreen};
 use mcrs_minecraft_gui_menu_draw::MenuDrawPlugin;
 use mcrs_minecraft_gui_options::{OptionsPlugin, OptionsScreen};
 use mcrs_minecraft_gui_primitives::gui_test_assets::{ATLAS, insert_gui_assets};
-use mcrs_minecraft_gui_scene::{DebugChordPlugin, GuiPointer};
+use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_session::{
     MessageLayer, MessageScreen, ScreenMessage, SessionScreensPlugin, TitlePlugin,
@@ -37,7 +37,6 @@ const CONTROLS_BUTTON: (i32, i32) = (250, 100);
 fn install_screens(app: &mut App) {
     app.add_plugins((
         MenuDrawPlugin,
-        DebugChordPlugin,
         OptionsPlugin,
         PausePlugin,
         TitlePlugin,
