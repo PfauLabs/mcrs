@@ -24,7 +24,7 @@ use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
 use mcrs_minecraft_vanilla_server_state::{ServerStatePlugin, VanillaDifficultyRequestsPlugin};
 
 use crate::command::commands::{
-    GUEST, OPERATOR, THIRD as VIEWER, command, command_host, load_stone_column,
+    GUEST, OPERATOR, THIRD as VIEWER, command, command_host, load_stone_column, red,
 };
 use crate::host_app::{self, PlayServer, sent_to};
 use crate::support::{changes, chats};
@@ -177,7 +177,10 @@ fn a_locked_difficulty_refuses_requests_and_the_command_still_sets_it() {
     );
     assert_eq!(
         chats(&packets),
-        [difficulty_text("commands.difficulty.failure", Difficulty::Peaceful).color(Color::RED)]
+        [red(difficulty_text(
+            "commands.difficulty.failure",
+            Difficulty::Peaceful
+        ))]
     );
     assert_eq!(
         chats(&command(&mut server, operator, "difficulty")),

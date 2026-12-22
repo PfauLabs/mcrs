@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_shared::WallClockStart;
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, Decode, Packet, PacketDecoder, VarInt,
+    Bounded, CompressionThreshold, ConnectionState, Decode, Packet, PacketDecoder, VarInt,
 };
 use mcrs_minecraft_protocol_field::player::{CommandArgumentSignature, MessageSignature};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommandSigned;
@@ -240,7 +240,8 @@ fn send_signed(
         .get::<SessionConnection>(op)
         .unwrap()
         .entity();
-    let (raw, mut outgoing) = mock_connection::make_mock_raw_connection();
+    let (mut raw, mut outgoing) = mock_connection::make_mock_raw_connection();
+    mock_connection::bring_client_to(ConnectionState::Game, &mut raw, &mut outgoing);
     server
         .app
         .world_mut()

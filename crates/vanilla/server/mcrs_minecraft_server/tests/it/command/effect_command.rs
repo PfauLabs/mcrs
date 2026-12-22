@@ -9,7 +9,7 @@ use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 use crate::host_app::{self, PlayServer};
-use crate::support::replies;
+use crate::support::{replies, unwrapped};
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
 
@@ -30,7 +30,7 @@ fn answer(server: &mut PlayServer, operator: Entity, line: &str) -> (String, Vec
         .unwrap_or_else(|| panic!("{line} gets an answer"));
     let TextContent::Translate {
         translate, with, ..
-    } = &reply.content
+    } = &unwrapped(&reply).content
     else {
         panic!("{line}: a translated answer: {reply:?}");
     };
