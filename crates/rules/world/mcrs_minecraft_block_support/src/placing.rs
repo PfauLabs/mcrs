@@ -186,6 +186,15 @@ impl BlockPlacing {
     }
 }
 
+#[must_use]
+pub fn replaceable_beside(definitions: &BlockDefinitions, state: BlockStateId) -> bool {
+    replaces(
+        definitions.block_index(state),
+        replace_of(definitions, state),
+        Spot::Adjacent,
+    )
+}
+
 fn replaces(block: Option<Id<Block>>, replace: Replace, spot: Spot) -> bool {
     block.is_some()
         && match replace {

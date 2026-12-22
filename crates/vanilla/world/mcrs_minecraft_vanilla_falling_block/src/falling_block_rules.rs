@@ -4,7 +4,6 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
-use mcrs_minecraft_block_support::BlockPlacing;
 use mcrs_minecraft_falling_block::ConcreteTable;
 use mcrs_minecraft_falling_block::FallingBlockTable;
 use mcrs_minecraft_falling_block::PackConcretePairs;
@@ -18,7 +17,6 @@ use mcrs_voxel::BlockStateId;
 pub(crate) struct FallingBlockRules {
     pub(crate) table: FallingBlockTable,
     pub(crate) settings: Settings,
-    pub(crate) placing: BlockPlacing,
     items: Box<[Option<Kind>]>,
 }
 
@@ -69,7 +67,6 @@ pub(crate) fn build_rules(
     commands.insert_resource(FallingBlockRules {
         table: FallingBlockTable::new(blocks, &block_tags, &fluid_tags, &concrete),
         settings,
-        placing: BlockPlacing::bake(blocks),
         items: block_items,
     });
 }

@@ -8,7 +8,7 @@ use bevy_ecs::world::Ref;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_block_support::Spot;
+use mcrs_minecraft_block_support::replaceable_beside;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, GameRules};
 use mcrs_minecraft_engine_entity_motion::Body;
@@ -176,11 +176,7 @@ impl<S: Fn(BlockPos) -> Option<BlockStateId> + Copy> Tick<'_, S> {
         let table = &self.rules.table;
         let target = touchdown.cell.pos;
         let replaceable_at = |state| {
-            if self
-                .rules
-                .placing
-                .replaceable(state, Block::Barrier.id(), Spot::Adjacent)
-            {
+            if replaceable_beside(self.definitions, state) {
                 Replaceable::Replaceable
             } else {
                 Replaceable::Occupied
