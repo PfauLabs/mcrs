@@ -11,7 +11,7 @@ use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::TravelState;
 
-use crate::motion_row::motion_row;
+use crate::motion_row::moves_as_living;
 
 #[derive(Component, Debug, PartialEq)]
 #[require(Age = Age::new(0))]
@@ -107,25 +107,7 @@ impl Rest {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct LifelessStart {
-    pub body: BodyState,
-    pub travel: TravelState,
-    pub no_gravity: bool,
-}
-
-impl LifelessStart {
-    #[must_use]
-    pub fn new(body: BodyState) -> Self {
-        Self {
-            body,
-            travel: TravelState::default(),
-            no_gravity: false,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct LivingStart {
+pub struct BodyStart {
     pub body: BodyState,
     pub orientation: OrientationState,
     pub travel: TravelState,
@@ -133,7 +115,7 @@ pub struct LivingStart {
     pub no_gravity: bool,
 }
 
-impl LivingStart {
+impl BodyStart {
     #[must_use]
     pub fn new(body: BodyState) -> Self {
         Self {
@@ -146,114 +128,39 @@ impl LivingStart {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum BodyStart {
-    Living(LivingStart),
-    Lifeless(LifelessStart),
-}
-
-impl From<LivingStart> for BodyStart {
-    fn from(start: LivingStart) -> Self {
-        Self::Living(start)
-    }
-}
-
-impl From<LifelessStart> for BodyStart {
-    fn from(start: LifelessStart) -> Self {
-        Self::Lifeless(start)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StartKind {
-    Living,
-    Lifeless,
-}
-
-impl StartKind {
-    #[must_use]
-    pub fn of(entity_type: EntityType) -> Self {
-        if motion_row(entity_type).is_some_and(|row| row.category.is_living()) {
-            Self::Living
-        } else {
-            Self::Lifeless
-        }
-    }
-
-    pub fn check(self, entity_type: EntityType) -> Result<(), BodyStartError> {
-        match (self, Self::of(entity_type)) {
-            (Self::Living, Self::Living) | (Self::Lifeless, Self::Lifeless) => Ok(()),
-            (Self::Living, Self::Lifeless) => Err(BodyStartError::NeedsLifeless(entity_type)),
-            (Self::Lifeless, Self::Living) => Err(BodyStartError::NeedsLiving(entity_type)),
-        }
-    }
-}
-
-impl BodyStart {
-    const fn kind(&self) -> StartKind {
-        match self {
-            Self::Living(_) => StartKind::Living,
-            Self::Lifeless(_) => StartKind::Lifeless,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum BodyStartError {
-    #[error("the type {0:?} is living and takes a living start")]
-    NeedsLiving(EntityType),
-    #[error("the type {0:?} is not living and takes a lifeless start")]
-    NeedsLifeless(EntityType),
-}
-
 pub fn spawn_server_body(
     mut entity: EntityCommands,
     key: EntityUuid,
     entity_type: EntityType,
-    start: impl Into<BodyStart>,
-) -> Result<(), BodyStartError> {
-    spawn_body(entity.reborrow(), entity_type, start)?;
+    start: BodyStart,
+) {
+    spawn_body(entity.reborrow(), entity_type, start);
     entity.insert((key, entity_type));
-    Ok(())
 }
 
-pub fn spawn_body(
-    mut entity: EntityCommands,
-    entity_type: EntityType,
-    start: impl Into<BodyStart>,
-) -> Result<(), BodyStartError> {
-    let start = start.into();
-    start.kind().check(entity_type)?;
-    match start {
-        BodyStart::Living(start) => {
-            let parts = body_parts(start.body, start.travel, start.no_gravity);
-            let orientation = Orientation {
-                state: start.orientation,
-            };
-            entity.insert_if_new((parts, orientation, Gait { state: start.gait }));
-        }
-        BodyStart::Lifeless(start) => {
-            entity.insert_if_new(body_parts(start.body, start.travel, start.no_gravity));
-        }
-    }
-    Ok(())
-}
-
-fn body_parts(
-    body: BodyState,
-    travel: TravelState,
-    no_gravity: bool,
-) -> (Body, NoGravity, Travel, Rest, StepOutcome) {
-    (
-        Body { state: body },
-        NoGravity { state: no_gravity },
-        Travel { state: travel },
+pub fn spawn_body(mut entity: EntityCommands, entity_type: EntityType, start: BodyStart) {
+    entity.insert_if_new((
+        Body { state: start.body },
+        NoGravity {
+            state: start.no_gravity,
+        },
+        Travel {
+            state: start.travel,
+        },
         Rest {
             state: RestState::Awake,
         },
         StepOutcome {
-            path: MovePath::at(body.position),
+            path: MovePath::at(start.body.position),
             ..StepOutcome::default()
         },
-    )
+    ));
+    if moves_as_living(entity_type) {
+        entity.insert_if_new((
+            Orientation {
+                state: start.orientation,
+            },
+            Gait { state: start.gait },
+        ));
+    }
 }

@@ -31,14 +31,13 @@ use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_entity_motion::BlockPass;
 use mcrs_minecraft_engine_entity_motion::BlockSource;
 use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::CrowdCandidates;
 use mcrs_minecraft_engine_entity_motion::Crowding;
 use mcrs_minecraft_engine_entity_motion::Expired;
 use mcrs_minecraft_engine_entity_motion::Expiry;
 use mcrs_minecraft_engine_entity_motion::ExpiryCause;
 use mcrs_minecraft_engine_entity_motion::Gait;
-use mcrs_minecraft_engine_entity_motion::LifelessStart;
-use mcrs_minecraft_engine_entity_motion::LivingStart;
 use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
 use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_entity_motion::Rest;
@@ -103,10 +102,10 @@ fn app(crowding: Crowding) -> App {
     app
 }
 
-fn start(position: DVec3) -> LivingStart {
-    LivingStart {
+fn start(position: DVec3) -> BodyStart {
+    BodyStart {
         no_gravity: true,
-        ..LivingStart::new(BodyState {
+        ..BodyStart::new(BodyState {
             position,
             ..BodyState::default()
         })
@@ -117,7 +116,7 @@ fn mob(app: &mut App, index: u32, position: DVec3) -> Entity {
     spawn_mob(app, index, start(position))
 }
 
-fn spawn_mob(app: &mut App, index: u32, start: LivingStart) -> Entity {
+fn spawn_mob(app: &mut App, index: u32, start: BodyStart) -> Entity {
     let key = EntityUuid::from_u128(u128::from(index));
     let id = MotionId(EntityId(u64::from(index)));
     let world = app.world_mut();
@@ -127,8 +126,7 @@ fn spawn_mob(app: &mut App, index: u32, start: LivingStart) -> Entity {
         key,
         EntityType::Zombie,
         start,
-    )
-    .expect("a zombie takes a living start");
+    );
     if let Some(bases) = mcrs_minecraft_entity::attribute_bases(EntityType::Zombie) {
         spawn_attributes(
             world.commands().entity(entity),
@@ -510,15 +508,14 @@ fn a_body_at_rest_for_a_step_shows_no_change() {
         app.world_mut().commands().entity(item),
         EntityUuid::from_u128(2),
         EntityType::Item,
-        LifelessStart {
+        BodyStart {
             no_gravity: true,
-            ..LifelessStart::new(BodyState {
+            ..BodyStart::new(BodyState {
                 position: resting,
                 ..BodyState::default()
             })
         },
-    )
-    .expect("an item takes a lifeless start");
+    );
     app.world_mut().flush();
     for _ in 0..10 {
         tick(&mut app);

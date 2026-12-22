@@ -14,6 +14,11 @@ pub fn motion_row(entity_type: EntityType) -> Option<MotionRow> {
     }
 }
 
+#[must_use]
+pub fn moves_as_living(entity_type: EntityType) -> bool {
+    motion_row(entity_type).is_some_and(|row| row.category.is_living())
+}
+
 fn type_row(data: &EntityTypeData) -> Option<MotionRow> {
     let dimensions = Dimensions::scalable(data.width, data.height).with_eye_height(data.eye_height);
     let row = match data.entity_type {

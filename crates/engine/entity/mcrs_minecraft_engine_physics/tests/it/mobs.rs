@@ -44,15 +44,13 @@ use mcrs_minecraft_motion_state::WantedRotation;
 fn pig(scene: &mut TestScene, id: u64, position: DVec3) -> Entity {
     let key = EntityUuid::from_u128(u128::from(id));
     let health = type_max_health(EntityType::Pig);
-    scene
-        .spawn_with_health(
-            EntityId(id),
-            key,
-            mob_body(position),
-            EntityType::Pig,
-            health,
-        )
-        .expect("a pig takes a living start")
+    scene.spawn_with_health(
+        EntityId(id),
+        key,
+        mob_body(position),
+        EntityType::Pig,
+        health,
+    )
 }
 
 fn position(scene: &TestScene, entity: Entity) -> DVec3 {
@@ -114,7 +112,7 @@ fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
         ),
     ];
     for (case, start, decayed) in cases {
-        let mut scene = TestScene::at_rest_with_input(1, 1, 3).expect("a pig takes a living start");
+        let mut scene = TestScene::at_rest_with_input(1, 1, 3);
         let world = scene.app.world_mut();
         let mob = world
             .query_filtered::<Entity, With<MobAiState<StillAi>>>()

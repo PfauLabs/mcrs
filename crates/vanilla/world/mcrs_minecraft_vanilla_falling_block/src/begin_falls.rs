@@ -8,7 +8,7 @@ use bevy_ecs::system::Single;
 use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_dimension::{Dimension, EntityBirths};
-use mcrs_minecraft_engine_entity_motion::{LifelessStart, StartKind, spawn_server_body};
+use mcrs_minecraft_engine_entity_motion::{BodyStart, spawn_server_body};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::BirthSequences;
@@ -30,10 +30,6 @@ pub(crate) fn begin_falls(
     mut sequences: Local<BirthSequences>,
     mut blocks: MessageWriter<BlockSetRequest>,
 ) {
-    if let Err(error) = StartKind::Lifeless.check(EntityType::FallingBlock) {
-        tracing::error!(%error, "a falling block keeps its block");
-        return;
-    }
     for (entity, PendingFall(start)) in &pending {
         let falling_block = start.falling_block;
         let pos = BlockPos::from(falling_block.start);
@@ -56,13 +52,6 @@ pub(crate) fn begin_falls(
                 },
             },
         ));
-        if let Err(error) = spawn_server_body(
-            fall,
-            key,
-            EntityType::FallingBlock,
-            LifelessStart::new(body),
-        ) {
-            tracing::error!(%error, "a falling block gets no body");
-        }
+        spawn_server_body(fall, key, EntityType::FallingBlock, BodyStart::new(body));
     }
 }

@@ -8,7 +8,7 @@ use bevy_ecs::system::Res;
 use glam::DVec3;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::EntityBirths;
-use mcrs_minecraft_engine_entity_motion::{Body, LifelessStart, StartKind, spawn_server_body};
+use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, spawn_server_body};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::SpawnOrder;
 use mcrs_minecraft_engine_item::Dropped;
@@ -62,10 +62,6 @@ pub(crate) fn spawn_motions(
     mut bytes: Local<Vec<u8>>,
     mut batch: Local<Vec<Newcomer>>,
 ) {
-    if let Err(error) = StartKind::Lifeless.check(EntityType::Item) {
-        tracing::error!(%error, "a dropped stack waits for its item entity");
-        return;
-    }
     batch.clear();
     for (index, (stack, _, launching, _)) in pending.iter().enumerate() {
         batch.push(Newcomer {
@@ -117,14 +113,12 @@ pub(crate) fn spawn_motions(
             Some(sequence) => entity.insert((motion, SpawnOrder(sequence))),
             None => entity.insert(motion),
         };
-        if let Err(error) = spawn_server_body(
+        spawn_server_body(
             entity.reborrow(),
             key,
             EntityType::Item,
-            LifelessStart::new(body),
-        ) {
-            tracing::error!(%error, "an item entity gets no body");
-        }
+            BodyStart::new(body),
+        );
         entity.insert_if_new(ItemEntity::default());
     }
 }

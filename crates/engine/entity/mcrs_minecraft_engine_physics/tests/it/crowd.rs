@@ -20,8 +20,8 @@ use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Gait;
-use mcrs_minecraft_engine_entity_motion::LivingStart;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
@@ -127,14 +127,12 @@ fn pen() -> TestScene {
             ..BodyState::default()
         };
         let key = EntityUuid::from_u128(u128::from(index));
-        scene
-            .spawn(
-                EntityId(u64::from(index)),
-                key,
-                LivingStart::new(body),
-                motion,
-            )
-            .expect("a pig takes a living start");
+        scene.spawn(
+            EntityId(u64::from(index)),
+            key,
+            BodyStart::new(body),
+            motion,
+        );
     }
     scene
 }
@@ -174,15 +172,13 @@ fn add_pig(scene: &mut TestScene, index: u32, position: DVec3, health: f32) -> E
         position,
         ..BodyState::default()
     };
-    scene
-        .spawn_with_health(
-            EntityId(u64::from(index)),
-            EntityUuid::from_u128(u128::from(index)),
-            LivingStart::new(body),
-            motion,
-            health,
-        )
-        .expect("a pig takes a living start")
+    scene.spawn_with_health(
+        EntityId(u64::from(index)),
+        EntityUuid::from_u128(u128::from(index)),
+        BodyStart::new(body),
+        motion,
+        health,
+    )
 }
 
 fn alive(scene: &mut TestScene) -> usize {

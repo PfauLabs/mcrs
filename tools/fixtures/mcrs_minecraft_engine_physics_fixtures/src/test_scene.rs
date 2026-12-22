@@ -22,8 +22,7 @@ use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::{
-    Body, BodyStart, BodyStartError, Gait, LifelessStart, LivingStart, Orientation, motion_row,
-    spawn_server_body,
+    Body, BodyStart, Gait, Orientation, moves_as_living, spawn_server_body,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob_ai::AiDriver;
@@ -123,22 +122,16 @@ impl TestScene {
                 yaw: yaw.unwrap_or_default(),
                 ..OrientationState::default()
             };
-            let start: BodyStart = match yaw {
-                Some(_) => LivingStart {
-                    orientation,
-                    ..LivingStart::new(body)
-                }
-                .into(),
-                None => LifelessStart::new(body).into(),
+            let start = BodyStart {
+                orientation,
+                ..BodyStart::new(body)
             };
             let id = EntityId(u64::from(index));
             spawns.push((id, key, body.position, start, orientation, motion, steering));
         }
         spawns.sort_by_key(|(_, key, position, ..)| (TileKey::at(*position), *key));
         for (id, key, _, start, orientation, motion, steering) in spawns {
-            let Ok(entity) = scene.spawn(id, key, start, motion) else {
-                continue;
-            };
+            let entity = scene.spawn(id, key, start, motion);
             if let Some(steering) = steering {
                 let steering = Steering {
                     wanted: WantedRotation::from(orientation),
@@ -246,9 +239,9 @@ impl TestScene {
         &mut self,
         id: EntityId,
         key: EntityUuid,
-        start: impl Into<BodyStart>,
+        start: BodyStart,
         entity_type: EntityType,
-    ) -> Result<Entity, BodyStartError> {
+    ) -> Entity {
         self.spawn_with_health(
             id,
             key,
@@ -262,12 +255,12 @@ impl TestScene {
         &mut self,
         id: EntityId,
         key: EntityUuid,
-        start: impl Into<BodyStart>,
+        start: BodyStart,
         entity_type: EntityType,
         health: f32,
-    ) -> Result<Entity, BodyStartError> {
+    ) -> Entity {
         let world = self.app.world_mut();
-        let living = motion_row(entity_type).is_some_and(|row| row.category.is_living());
+        let living = moves_as_living(entity_type);
         let mob = Mob {
             looks: MobLooks::default(),
             custom_name: None,
@@ -284,11 +277,7 @@ impl TestScene {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
         spawned.insert(MotionId(id));
-        if let Err(error) = spawn_server_body(spawned.reborrow(), key, entity_type, start) {
-            spawned.despawn();
-            world.flush();
-            return Err(error);
-        }
+        spawn_server_body(spawned.reborrow(), key, entity_type, start);
         spawned.insert(mob);
         let entity = spawned.id();
         world.flush();
@@ -296,7 +285,7 @@ impl TestScene {
             spawn_health(world.commands().entity(entity), InitialHealth::new(health));
             world.flush();
         }
-        Ok(entity)
+        entity
     }
 
     #[must_use]
@@ -391,24 +380,19 @@ enum SpreadInput {
 }
 
 impl TestScene {
-    pub fn spread(half: i32, mobs: u32, seed: u64) -> Result<Self, BodyStartError> {
+    pub fn spread(half: i32, mobs: u32, seed: u64) -> Self {
         Self::spread_with(half, mobs, seed, SpreadInput::HalfSteered)
     }
 
-    pub fn at_rest(half: i32, mobs: u32, seed: u64) -> Result<Self, BodyStartError> {
+    pub fn at_rest(half: i32, mobs: u32, seed: u64) -> Self {
         Self::spread_with(half, mobs, seed, SpreadInput::None)
     }
 
-    pub fn at_rest_with_input(half: i32, mobs: u32, seed: u64) -> Result<Self, BodyStartError> {
+    pub fn at_rest_with_input(half: i32, mobs: u32, seed: u64) -> Self {
         Self::spread_with(half, mobs, seed, SpreadInput::Decayed)
     }
 
-    fn spread_with(
-        half: i32,
-        mobs: u32,
-        seed: u64,
-        input: SpreadInput,
-    ) -> Result<Self, BodyStartError> {
+    fn spread_with(half: i32, mobs: u32, seed: u64, input: SpreadInput) -> Self {
         let mut scene = Self::flat(half);
         if input == SpreadInput::Decayed {
             scene.add_still_ai();
@@ -422,7 +406,7 @@ impl TestScene {
                 DVec3::new(x, f64::from(FLOOR), z)
             })
             .collect();
-        let pigs = scene.spawn_pigs(&positions)?;
+        let pigs = scene.spawn_pigs(&positions);
         match input {
             SpreadInput::HalfSteered => {
                 scene.steered = pigs.iter().step_by(2).copied().collect();
@@ -449,10 +433,10 @@ impl TestScene {
             ));
         }
         scene.modify(&pigs);
-        Ok(scene)
+        scene
     }
 
-    pub fn pens(mobs: u32, seed: u64) -> Result<Self, BodyStartError> {
+    pub fn pens(mobs: u32, seed: u64) -> Self {
         let pens = mobs / PEN_MOBS + u32::from(!mobs.is_multiple_of(PEN_MOBS));
         let side = (1..).find(|side| side * side >= pens).unwrap_or(1);
         let side = i32::try_from(side).unwrap_or(i32::MAX);
@@ -476,9 +460,9 @@ impl TestScene {
                 DVec3::new(x, f64::from(FLOOR), z)
             })
             .collect();
-        let pigs = scene.spawn_pigs(&positions)?;
+        let pigs = scene.spawn_pigs(&positions);
         scene.modify(&pigs);
-        Ok(scene)
+        scene
     }
 
     pub fn steer(&mut self) {
@@ -511,7 +495,7 @@ impl TestScene {
         }
     }
 
-    fn spawn_pigs(&mut self, positions: &[DVec3]) -> Result<Vec<Entity>, BodyStartError> {
+    fn spawn_pigs(&mut self, positions: &[DVec3]) -> Vec<Entity> {
         let kind = &EntityTypeData::PIG;
         let mut spawns: Vec<(u32, DVec3)> = (0..).zip(positions.iter().copied()).collect();
         spawns.sort_by_key(|&(index, position)| (TileKey::at(position), index));
@@ -527,11 +511,11 @@ impl TestScene {
                     kind.entity_type,
                     type_max_health(kind.entity_type),
                 );
-                pig.map(|pig| (index, pig))
+                (index, pig)
             })
-            .collect::<Result<_, _>>()?;
+            .collect();
         pigs.sort_by_key(|&(index, _)| index);
-        Ok(pigs.into_iter().map(|(_, entity)| entity).collect())
+        pigs.into_iter().map(|(_, entity)| entity).collect()
     }
 
     fn add_still_ai(&mut self) {

@@ -534,9 +534,8 @@ A plugin adds a kind in these steps:
 1. Spawn the entity with an entity type for which `motion_row` gives a `MotionRow`. On a server,
    spawn it with `spawn_server_body`, which also inserts the `EntityUuid` and the `EntityType`. On a
    client, spawn it with `spawn_body` and the type; the pass of the client reads the type from
-   `ClientEntity`. Give a `LivingStart` when the row of the type is living, and a `LifelessStart`
-   in the other case. A type without a row takes a `LifelessStart`. On a mismatch, both functions
-   insert nothing and return a `BodyStartError`. Only a living start adds `Orientation` and `Gait`.
+   `ClientEntity`. Give a `BodyStart`. The row of the type decides the components: only a type that
+   `moves_as_living` gets `Orientation` and `Gait`.
    An entity that gets them through commands before `MotionPass` moves in the same tick.
 2. Add an `Appearance` when viewers see the kind. The replication plugin holds each new
    body without a `MotionId` with `MotionHold`. In `MotionRelease`, it gives a `MotionId` to each held entity

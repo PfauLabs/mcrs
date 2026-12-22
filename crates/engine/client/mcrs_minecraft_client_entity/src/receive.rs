@@ -36,7 +36,7 @@ use crate::passengers::{on_set_passengers, remember_carried_player};
 use crate::receive_movement;
 use crate::remembered_vehicle::RememberedVehicle;
 use crate::tracked_velocity::TrackedVelocity;
-use mcrs_minecraft_engine_entity_motion::{Body, LifelessStart, OrbTarget, spawn_body};
+use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, OrbTarget, spawn_body};
 
 pub const WORLD_LIMIT: f64 = 3.0e7;
 pub const DEATH_EVENT: i8 = ClientboundEntityEvent::DIED;
@@ -101,10 +101,14 @@ fn on_add_entity(
         InSession(event.entity),
     ));
     let velocity = packet.movement.0;
-    let simulated = simulated_motion(&client, position, velocity)
-        .map(|start| spawn_body(spawned.reborrow(), client.kind, start));
-    match simulated {
-        Some(Ok(())) => match client.kind {
+    if client.is_simulated() {
+        let start = BodyStart::new(BodyState {
+            position,
+            velocity,
+            ..BodyState::default()
+        });
+        spawn_body(spawned.reborrow(), client.kind, start);
+        match client.kind {
             EntityType::ExperienceOrb => {
                 spawned.insert((OrbTarget::default(), OrbTurn::default()));
             }
@@ -118,13 +122,9 @@ fn on_add_entity(
                 spawned.insert(AddEntityData(packet.data.0));
             }
             _ => {}
-        },
-        unsimulated => {
-            if let Some(Err(error)) = unsimulated {
-                tracing::warn!(%error, "the entity follows the server motion");
-            }
-            spawned.insert(TrackedVelocity::new(velocity));
         }
+    } else {
+        spawned.insert(TrackedVelocity::new(velocity));
     }
     if client.kind == EntityType::Player {
         spawned.insert(PlayerPoseTicks::default());
@@ -393,18 +393,4 @@ fn on_entity_event(
     {
         data.health = 0.0;
     }
-}
-
-fn simulated_motion(
-    client: &ClientEntity,
-    position: DVec3,
-    velocity: DVec3,
-) -> Option<LifelessStart> {
-    client.is_simulated().then(|| {
-        LifelessStart::new(BodyState {
-            position,
-            velocity,
-            ..BodyState::default()
-        })
-    })
 }

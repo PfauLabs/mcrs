@@ -15,7 +15,7 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_engine_dimension::{
     CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
 };
-use mcrs_minecraft_engine_entity_motion::LifelessStart;
+use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
@@ -429,7 +429,7 @@ fn a_body_without_an_age_steps_whichever_order_its_id_and_body_come_in() {
         let world = app.world_mut();
         let entity = world.spawn_empty().id();
         let numbered = MotionId(EntityId(900));
-        let body = LifelessStart::new(BodyState {
+        let body = BodyStart::new(BodyState {
             position: start,
             ..BodyState::default()
         });
@@ -441,8 +441,7 @@ fn a_body_without_an_age_steps_whichever_order_its_id_and_body_come_in() {
             EntityUuid::from_u128(7),
             EntityType::FallingBlock,
             body,
-        )
-        .expect("a falling block takes a lifeless start");
+        );
         world.flush();
         if matches!(order, IdOrder::AfterBody) {
             world.entity_mut(entity).insert(numbered);

@@ -34,7 +34,6 @@ mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_player_motion_state.workspace = true
 mcrs_minecraft_pose.workspace = true
 mcrs_voxel.workspace = true
-thiserror.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_entity_attribute.workspace = true

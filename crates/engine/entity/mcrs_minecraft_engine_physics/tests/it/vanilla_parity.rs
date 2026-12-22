@@ -1,9 +1,8 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_collision_query::Tables;
-use mcrs_minecraft_engine_entity_motion::LifelessStart;
+use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
-use mcrs_minecraft_engine_physics_fixtures::body_start;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::MotionEffects;
@@ -72,17 +71,12 @@ fn replay(fixture: &Fixture, phase: u8) -> Vec<Failure> {
         let key = EntityUuid::from_u128((index as u128) << 2 | u128::from(phase));
         let start = start_state(entity, row, &first);
         let entity_type = entity_type_of(&entity.kind);
-        let body = body_start(
-            entity_type,
-            LifelessStart {
-                body: start.body,
-                travel: start.travel,
-                no_gravity: start.no_gravity,
-            },
-        );
-        let spawned = scene
-            .spawn(EntityId(index as u64 + 1), key, body, entity_type)
-            .expect("the start follows the motion row of the type");
+        let body = BodyStart {
+            travel: start.travel,
+            no_gravity: start.no_gravity,
+            ..BodyStart::new(start.body)
+        };
+        let spawned = scene.spawn(EntityId(index as u64 + 1), key, body, entity_type);
         if let Some(instances) = start.instances {
             let world = scene.app.world_mut();
             spawn_attributes(world.commands().entity(spawned), instances);
