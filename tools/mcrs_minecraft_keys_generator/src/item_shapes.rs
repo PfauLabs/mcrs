@@ -739,7 +739,7 @@ mod delta_tests {
 
 const PACKED_WIDTH: usize = 92;
 
-const HISTORY_REGISTRIES: [&str; 22] = [
+const HISTORY_REGISTRIES: [&str; 18] = [
     "minecraft:entity_type",
     "minecraft:item",
     "minecraft:data_component_type",
@@ -751,10 +751,6 @@ const HISTORY_REGISTRIES: [&str; 22] = [
     "minecraft:data_component_predicate_type",
     "minecraft:entity_sub_predicate_type",
     "minecraft:consume_effect_type",
-    "minecraft:worldgen/carver_type",
-    "minecraft:worldgen/feature_type",
-    "minecraft:worldgen/material_condition_type",
-    "minecraft:worldgen/material_rule_type",
     "minecraft:environment_attribute",
     "minecraft:test_environment_definition_type",
     "minecraft:enchantment_effect_component_type",
@@ -763,36 +759,6 @@ const HISTORY_REGISTRIES: [&str; 22] = [
     "minecraft:enchantment_level_based_value_type",
     "minecraft:enchantment_value_effect_type",
 ];
-
-const RENAMED_HISTORY: [(&str, &str, u32); 4] = [
-    (
-        "minecraft:worldgen/carver_type",
-        "minecraft:worldgen/carver",
-        776,
-    ),
-    (
-        "minecraft:worldgen/feature_type",
-        "minecraft:worldgen/feature",
-        776,
-    ),
-    (
-        "minecraft:worldgen/material_condition_type",
-        "minecraft:worldgen/material_condition",
-        776,
-    ),
-    (
-        "minecraft:worldgen/material_rule_type",
-        "minecraft:worldgen/material_rule",
-        776,
-    ),
-];
-
-fn older_name(registry: &str, protocol: u32) -> Option<&'static str> {
-    RENAMED_HISTORY
-        .iter()
-        .find(|&&(name, _, since)| name == registry && since == protocol)
-        .map(|&(_, older, _)| older)
-}
 
 pub struct ProtocolRegistries {
     pub protocol: u32,
@@ -889,10 +855,7 @@ fn history_text(
     let stem = constant_name::identity(registry)?.to_ascii_uppercase();
     let mut out = format!("\nuse {key_order};\n");
     for ProtocolRegistries { protocol, lists } in protocols {
-        let Some(keys) = lists
-            .get(registry)
-            .or_else(|| lists.get(older_name(registry, *protocol)?))
-        else {
+        let Some(keys) = lists.get(registry) else {
             continue;
         };
         let mut ids: Vec<Option<usize>> = vec![None; native.len()];
