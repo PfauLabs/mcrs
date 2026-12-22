@@ -1,0 +1,214 @@
+use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v769::play_clientbound as older;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
+use serde_json::{Value, json};
+
+use crate::run::{NEWER, OLDER, Run, encoded, id, state, tag, var};
+
+const BLOCKS: usize = 4096;
+
+fn words(words: &[u64]) -> Vec<u8> {
+    words.iter().flat_map(|word| word.to_be_bytes()).collect()
+}
+
+fn longs(bits: usize, value: u64) -> Vec<u8> {
+    let per_long = 64 / bits;
+    let word = (0..per_long).fold(0u64, |word, at| word | value << (at * bits));
+    words(&vec![word; BLOCKS.div_ceil(per_long)])
+}
+
+fn counted(protocol: i32, count: usize) -> Vec<u8> {
+    if protocol == OLDER {
+        var(i32::try_from(count).unwrap())
+    } else {
+        Vec::new()
+    }
+}
+
+fn section(protocol: i32, block: &str) -> Vec<u8> {
+    let stone = state(protocol, "stone");
+    let other = state(protocol, block);
+    let biome = [vec![0], var(1), counted(protocol, 0)].concat();
+    let direct = u64::try_from(other).unwrap();
+    [
+        [
+            vec![0x10, 0],
+            vec![15],
+            counted(protocol, 1024),
+            longs(15, direct),
+        ]
+        .concat(),
+        biome.clone(),
+        [
+            vec![0x10, 0],
+            vec![4],
+            var(2),
+            var(stone),
+            var(other),
+            counted(protocol, 256),
+            longs(4, 1),
+        ]
+        .concat(),
+        biome.clone(),
+        [vec![0x10, 0], vec![0], var(other), counted(protocol, 0)].concat(),
+        biome,
+    ]
+    .concat()
+}
+
+fn heightmaps(protocol: i32) -> Vec<u8> {
+    if protocol == NEWER {
+        let map = |kind, long: u64| [var(kind), var(1), words(&[long])].concat();
+        return [var(3), map(1, 11), map(4, 44), map(5, 55)].concat();
+    }
+    let mut maps = NbtCompound::new();
+    maps.put("WORLD_SURFACE", NbtTag::LongArray(vec![11]));
+    maps.put("MOTION_BLOCKING", NbtTag::LongArray(vec![44]));
+    encoded(NbtTag::Compound(maps))
+}
+
+fn block_entity(protocol: i32, kind: &str, nbt: NbtTag) -> Vec<u8> {
+    [
+        vec![0x12, 0, 5],
+        var(id(protocol, "block_entity_type", kind)),
+        encoded(nbt),
+    ]
+    .concat()
+}
+
+fn sign(protocol: i32) -> Value {
+    let lines = if protocol == NEWER {
+        json!(["a", "b", "", ""])
+    } else {
+        json!(["\"a\"", "\"b\"", "\"\"", "\"\""])
+    };
+    let name = if protocol == NEWER { "n" } else { "\"n\"" };
+    json!({ "CustomName": name, "front_text": { "messages": lines } })
+}
+
+fn spawner(protocol: i32) -> NbtTag {
+    let data = |entity| {
+        let mut spawn = NbtCompound::new();
+        spawn.put("entity", entity);
+        let mut block = NbtCompound::new();
+        block.put("SpawnData", NbtTag::Compound(spawn));
+        NbtTag::Compound(block)
+    };
+    if protocol == NEWER {
+        return data(tag(&json!({
+            "id": "minecraft:pig",
+            "CustomName": "p",
+            "equipment": {
+                "mainhand": { "id": "minecraft:blue_egg", "count": 1 },
+                "saddle": { "id": "minecraft:saddle", "count": 1 }
+            }
+        })));
+    }
+    let NbtTag::Compound(mut entity) = tag(&json!({
+        "id": "minecraft:pig",
+        "CustomName": "\"p\"",
+    })) else {
+        unreachable!()
+    };
+    entity.put(
+        "HandItems",
+        tag(&json!([{ "id": "minecraft:egg", "count": 1 }, {}])),
+    );
+    entity.put("Saddle", tag(&json!(true)));
+    data(NbtTag::Compound(entity))
+}
+
+fn level_chunk(protocol: i32, block: &str) -> Vec<u8> {
+    let data = section(protocol, block);
+    [
+        vec![0; 8],
+        heightmaps(protocol),
+        var(i32::try_from(data.len()).unwrap()),
+        data,
+        var(2),
+        block_entity(protocol, "sign", tag(&sign(protocol))),
+        block_entity(protocol, "mob_spawner", spawner(protocol)),
+        vec![1, 2, 3],
+    ]
+    .concat()
+}
+
+#[test]
+fn a_chunk_gets_the_older_containers_heightmaps_and_block_entities() {
+    let mut run = Run::new();
+    run.session.dimensions.level_height = Some(48);
+    assert_eq!(
+        run.play(
+            newer::LEVEL_CHUNK_WITH_LIGHT,
+            &level_chunk(NEWER, "cactus_flower")
+        ),
+        [(
+            older::LEVEL_CHUNK_WITH_LIGHT,
+            level_chunk(OLDER, "pink_tulip")
+        )]
+    );
+    assert_eq!(run.session.counters.degraded, 0);
+}
+
+#[test]
+fn a_block_entity_update_gets_the_json_texts() {
+    let packet = |protocol, kind: &str, nbt: NbtTag| {
+        [
+            vec![0; 8],
+            var(id(protocol, "block_entity_type", kind)),
+            encoded(nbt),
+        ]
+        .concat()
+    };
+    let signs = |protocol| tag(&sign(protocol));
+    for (kind, body) in [
+        ("sign", signs as fn(i32) -> NbtTag),
+        ("mob_spawner", spawner),
+    ] {
+        assert_eq!(
+            Run::new().play(newer::BLOCK_ENTITY_DATA, &packet(NEWER, kind, body(NEWER))),
+            [(older::BLOCK_ENTITY_DATA, packet(OLDER, kind, body(OLDER)))],
+            "{kind}"
+        );
+    }
+}
+
+#[test]
+fn a_block_update_of_a_source_only_block_gets_its_substitute() {
+    let packet = |protocol, block| [vec![0; 8], var(state(protocol, block))].concat();
+    for (block, substitute) in [("cactus_flower", "pink_tulip"), ("bush", "fern")] {
+        assert_eq!(
+            Run::new().play(newer::BLOCK_UPDATE, &packet(NEWER, block)),
+            [(older::BLOCK_UPDATE, packet(OLDER, substitute))],
+            "{block}"
+        );
+    }
+}
+
+#[test]
+fn the_biomes_of_a_chunk_get_the_long_counts() {
+    let packet = |protocol| {
+        let biomes = [
+            [vec![0], var(1), counted(protocol, 0)].concat(),
+            [
+                vec![1],
+                var(2),
+                var(1),
+                var(2),
+                counted(protocol, 1),
+                words(&[5]),
+            ]
+            .concat(),
+            [vec![0], var(3), counted(protocol, 0)].concat(),
+        ]
+        .concat();
+        let size = var(i32::try_from(biomes.len()).unwrap());
+        [var(1), vec![0; 8], size, biomes].concat()
+    };
+    let mut run = Run::new();
+    run.session.dimensions.level_height = Some(48);
+    assert_eq!(
+        run.play(newer::CHUNKS_BIOMES, &packet(NEWER)),
+        [(older::CHUNKS_BIOMES, packet(OLDER))]
+    );
+}

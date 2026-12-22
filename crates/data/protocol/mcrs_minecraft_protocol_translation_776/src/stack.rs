@@ -39,6 +39,7 @@ use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::AdvancementPosition;
 use mcrs_minecraft_protocol_translation_rules::Count;
 use mcrs_minecraft_protocol_translation_rules::MissingComponent;
+use mcrs_minecraft_protocol_translation_rules::RecipeRules;
 use mcrs_minecraft_protocol_translation_rules::RemovalCut;
 use mcrs_minecraft_protocol_translation_rules::StackForm;
 use mcrs_minecraft_protocol_translation_rules::StackRules;
@@ -192,6 +193,7 @@ pub(crate) static RULES: StackRules = StackRules {
     tags: TagForm::HolderSet,
     displayed: StackForm::Template,
     advancement: AdvancementPosition::AfterRequirements,
+    recipes: RecipeRules::NATIVE,
     text: |e, field| body::HOVERS.text(e, field),
 };
 

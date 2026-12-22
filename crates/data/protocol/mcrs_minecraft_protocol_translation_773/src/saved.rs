@@ -29,6 +29,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     atlases: &ATLASES,
     objects: ObjectContent::Keep,
     removed_clicks: &[],
+    events: None,
 };
 
 pub(crate) struct Walked {

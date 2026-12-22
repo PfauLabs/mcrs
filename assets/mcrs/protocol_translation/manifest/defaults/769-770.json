@@ -1,0 +1,10 @@
+{
+  "renamed": {},
+  "ignored": [],
+  "var_int": [],
+  "patches": false,
+  "hidden": [
+    "minecraft:attribute_modifiers",
+    "minecraft:jukebox_playable"
+  ]
+}

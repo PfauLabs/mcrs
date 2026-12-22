@@ -1,4 +1,5 @@
 use crate::chunk::child_mut;
+use crate::json_text::{json_to_text, text_to_json};
 use alloc::format;
 use alloc::string::{String, ToString};
 use mcrs_minecraft_item::dialog_field::{
@@ -69,6 +70,7 @@ pub struct Hovers {
     pub atlases: &'static [AtlasSubstitute],
     pub objects: ObjectContent,
     pub removed_clicks: &'static [&'static str],
+    pub events: Option<fn(&mut NbtCompound, &mut Mapped)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,9 +107,9 @@ struct MappedTag {
 }
 
 #[derive(Clone, Copy, Default)]
-struct Mapped {
-    changed: bool,
-    dropped: u64,
+pub struct Mapped {
+    pub changed: bool,
+    pub dropped: u64,
 }
 
 impl Hovers {
@@ -181,16 +183,24 @@ impl Hovers {
     pub(crate) fn json_text(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
         let field = e.read::<&[u8]>()?;
         let json = core::str::from_utf8(field.value()).map_err(|_| MALFORMED)?;
-        let text: Text<ItemHover> = json.parse().map_err(|_| MALFORMED)?;
-        let mut tag = to_nbt_tag(&text).map_err(|_| TranslateError::Internal)?;
+        let mut tag = if self.events.is_some() {
+            json_to_text(json).ok_or(MALFORMED)?
+        } else {
+            let text: Text<ItemHover> = json.parse().map_err(|_| MALFORMED)?;
+            to_nbt_tag(&text).map_err(|_| TranslateError::Internal)?
+        };
         let mut mapped = Mapped::default();
         self.walk(&mut tag, &mut mapped);
         if !mapped.changed {
             return Ok(0);
         }
-        let json = from_tag::<Text<ItemHover>>(tag)
-            .map_err(|_| TranslateError::Internal)?
-            .to_string();
+        let json = if self.events.is_some() {
+            text_to_json(&tag).map_err(|_| TranslateError::Internal)?
+        } else {
+            from_tag::<Text<ItemHover>>(tag)
+                .map_err(|_| TranslateError::Internal)?
+                .to_string()
+        };
         e.replace(&field, &json.as_bytes())?;
         Ok(mapped.dropped)
     }
@@ -291,6 +301,9 @@ impl Hovers {
                     mapped.changed = true;
                     mapped.dropped = mapped.dropped.saturating_add(1);
                 }
+                if let Some(events) = self.events {
+                    events(text, mapped);
+                }
             }
             _ => {}
         }
@@ -318,7 +331,7 @@ impl Hovers {
         match string {
             WireString::Key(key) if key == ATLAS.as_bytes() => !self.atlases.is_empty(),
             WireString::Key(key) if key == CLICK_EVENT.as_bytes() => {
-                !self.removed_clicks.is_empty()
+                !self.removed_clicks.is_empty() || self.events.is_some()
             }
             WireString::Key(key) if OBJECT_KEYS.iter().any(|object| key == object.as_bytes()) => {
                 self.objects == ObjectContent::Literal

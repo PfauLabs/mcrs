@@ -1,0 +1,96 @@
+{
+  "minecraft:block": {
+    "minecraft:bush": "minecraft:fern",
+    "minecraft:firefly_bush": "minecraft:spruce_sapling",
+    "minecraft:short_dry_grass": "minecraft:short_grass",
+    "minecraft:tall_dry_grass": "minecraft:short_grass",
+    "minecraft:wildflowers": "minecraft:pink_petals",
+    "minecraft:leaf_litter": "minecraft:dead_bush",
+    "minecraft:cactus_flower": "minecraft:pink_tulip",
+    "minecraft:test_block": "minecraft:bedrock",
+    "minecraft:test_instance_block": "minecraft:bedrock",
+    "minecraft:creaking_heart": {
+      "to": "minecraft:creaking_heart",
+      "from": {
+        "active": "creaking_heart_state"
+      },
+      "values": {
+        "active": {
+          "uprooted": "false",
+          "dormant": "false",
+          "awake": "true"
+        }
+      }
+    }
+  },
+  "minecraft:item": {
+    "minecraft:bush": "minecraft:fern",
+    "minecraft:firefly_bush": "minecraft:spruce_sapling",
+    "minecraft:short_dry_grass": "minecraft:short_grass",
+    "minecraft:tall_dry_grass": "minecraft:short_grass",
+    "minecraft:wildflowers": "minecraft:pink_petals",
+    "minecraft:leaf_litter": "minecraft:dead_bush",
+    "minecraft:cactus_flower": "minecraft:pink_tulip",
+    "minecraft:test_block": "minecraft:bedrock",
+    "minecraft:test_instance_block": "minecraft:bedrock",
+    "minecraft:blue_egg": "minecraft:egg",
+    "minecraft:brown_egg": "minecraft:egg"
+  },
+  "minecraft:entity_type": {
+    "minecraft:lingering_potion": "minecraft:potion"
+  },
+  "minecraft:particle_type": {
+    "minecraft:tinted_leaves": "minecraft:pale_oak_leaves",
+    "minecraft:firefly": "minecraft:end_rod"
+  },
+  "minecraft:sound_event": {
+    "minecraft:block.cactus_flower.break": "minecraft:block.grass.break",
+    "minecraft:block.cactus_flower.place": "minecraft:block.grass.place",
+    "minecraft:block.iron.break": "minecraft:block.metal.break",
+    "minecraft:block.iron.step": "minecraft:block.metal.step",
+    "minecraft:block.iron.place": "minecraft:block.metal.place",
+    "minecraft:block.iron.hit": "minecraft:block.metal.hit",
+    "minecraft:block.iron.fall": "minecraft:block.metal.fall",
+    "minecraft:block.leaf_litter.break": "minecraft:block.grass.break",
+    "minecraft:block.leaf_litter.step": "minecraft:block.grass.step",
+    "minecraft:block.leaf_litter.place": "minecraft:block.grass.place",
+    "minecraft:block.leaf_litter.hit": "minecraft:block.grass.hit",
+    "minecraft:block.leaf_litter.fall": "minecraft:block.grass.fall",
+    "minecraft:entity.wolf_puglin.ambient": "minecraft:entity.wolf.ambient",
+    "minecraft:entity.wolf_puglin.death": "minecraft:entity.wolf.death",
+    "minecraft:entity.wolf_puglin.growl": "minecraft:entity.wolf.growl",
+    "minecraft:entity.wolf_puglin.hurt": "minecraft:entity.wolf.hurt",
+    "minecraft:entity.wolf_puglin.pant": "minecraft:entity.wolf.pant",
+    "minecraft:entity.wolf_puglin.whine": "minecraft:entity.wolf.whine",
+    "minecraft:entity.wolf_sad.ambient": "minecraft:entity.wolf.ambient",
+    "minecraft:entity.wolf_sad.death": "minecraft:entity.wolf.death",
+    "minecraft:entity.wolf_sad.growl": "minecraft:entity.wolf.growl",
+    "minecraft:entity.wolf_sad.hurt": "minecraft:entity.wolf.hurt",
+    "minecraft:entity.wolf_sad.pant": "minecraft:entity.wolf.pant",
+    "minecraft:entity.wolf_sad.whine": "minecraft:entity.wolf.whine",
+    "minecraft:entity.wolf_angry.ambient": "minecraft:entity.wolf.ambient",
+    "minecraft:entity.wolf_angry.death": "minecraft:entity.wolf.death",
+    "minecraft:entity.wolf_angry.growl": "minecraft:entity.wolf.growl",
+    "minecraft:entity.wolf_angry.hurt": "minecraft:entity.wolf.hurt",
+    "minecraft:entity.wolf_angry.pant": "minecraft:entity.wolf.pant",
+    "minecraft:entity.wolf_angry.whine": "minecraft:entity.wolf.whine",
+    "minecraft:entity.wolf_grumpy.ambient": "minecraft:entity.wolf.ambient",
+    "minecraft:entity.wolf_grumpy.death": "minecraft:entity.wolf.death",
+    "minecraft:entity.wolf_grumpy.growl": "minecraft:entity.wolf.growl",
+    "minecraft:entity.wolf_grumpy.hurt": "minecraft:entity.wolf.hurt",
+    "minecraft:entity.wolf_grumpy.pant": "minecraft:entity.wolf.pant",
+    "minecraft:entity.wolf_grumpy.whine": "minecraft:entity.wolf.whine",
+    "minecraft:entity.wolf_big.ambient": "minecraft:entity.wolf.ambient",
+    "minecraft:entity.wolf_big.death": "minecraft:entity.wolf.death",
+    "minecraft:entity.wolf_big.growl": "minecraft:entity.wolf.growl",
+    "minecraft:entity.wolf_big.hurt": "minecraft:entity.wolf.hurt",
+    "minecraft:entity.wolf_big.pant": "minecraft:entity.wolf.pant",
+    "minecraft:entity.wolf_big.whine": "minecraft:entity.wolf.whine",
+    "minecraft:entity.wolf_cute.ambient": "minecraft:entity.wolf.ambient",
+    "minecraft:entity.wolf_cute.death": "minecraft:entity.wolf.death",
+    "minecraft:entity.wolf_cute.growl": "minecraft:entity.wolf.growl",
+    "minecraft:entity.wolf_cute.hurt": "minecraft:entity.wolf.hurt",
+    "minecraft:entity.wolf_cute.pant": "minecraft:entity.wolf.pant",
+    "minecraft:entity.wolf_cute.whine": "minecraft:entity.wolf.whine"
+  }
+}

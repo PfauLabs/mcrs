@@ -1,4 +1,5 @@
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol_layout::Layout;
 
 use mcrs_minecraft_chunk::POSITION_BYTES;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -19,7 +20,8 @@ use crate::chunk::{
 };
 use crate::command_tree::{NodeChecks, argument_parser, command_nodes, suggestion_name};
 use crate::item_packets::{
-    HiddenWindows, WindowEnd, clears_creative_slot, creative_slot, item_packet, item_route,
+    ClientStack, CreativeSlot, HiddenWindows, WindowEnd, advancements, clears_creative_slot,
+    creative_slot, item_packet, item_route,
 };
 use crate::stack::{StackRules, Stacks};
 use crate::text::Hovers;
@@ -228,6 +230,23 @@ pub fn creative_slot_packet<S>(
     frame: Frame<'_>,
     rules: &StackRules,
 ) -> Result<Handled, TranslateError> {
+    creative_stack(c, frame, rules, ClientStack::WithLengths)
+}
+
+pub fn bare_creative_slot_packet<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    rules: &StackRules,
+) -> Result<Handled, TranslateError> {
+    creative_stack(c, frame, rules, ClientStack::Bare)
+}
+
+fn creative_stack<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    rules: &StackRules,
+    form: ClientStack,
+) -> Result<Handled, TranslateError> {
     if clears_creative_slot(frame.body)? {
         return Ok(Handled::Unchanged);
     }
@@ -240,11 +259,34 @@ pub fn creative_slot_packet<S>(
         &mut stacks,
         &mut session.edits,
         &mut session.scratch,
-        target,
-        frame.body,
+        &CreativeSlot {
+            packet: target,
+            form,
+            body: frame.body,
+        },
         &mut c.out,
     )
     .map(|()| Handled::Done)
+}
+
+pub fn advancements_packet<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    rules: &StackRules,
+    tail: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let DownWalk {
+        mut stacks,
+        edits,
+        out,
+        ..
+    } = c.down_walk();
+    out.edit_changed(edits, target, frame.body, |e| {
+        advancements(rules, &mut stacks, e)?;
+        tail(&mut stacks, e)
+    })
+    .map(Handled::edited)
 }
 
 pub fn block_entity_data(
@@ -493,6 +535,35 @@ fn items<S>(
         frame.body,
         out,
     )?;
+    Ok(Handled::Done)
+}
+
+pub fn walk_after_leading_var_int<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    hovers: &Hovers,
+    rules: &StackRules,
+) -> Result<Handled, TranslateError> {
+    let layouts = c.hop.down.from;
+    let target = c.target()?;
+    let packet = layouts
+        .packet(ConnectionState::Game, PacketSide::Clientbound, frame.id)
+        .ok_or(TranslateError::Internal)?;
+    let Layout::Record([Layout::VarInt, tail @ ..]) = &packet.layout else {
+        return Err(TranslateError::Internal);
+    };
+    let tail = Layout::Record(tail);
+    let DownWalk {
+        stacks, edits, out, ..
+    } = c.down_walk();
+    let mut degraded = 0;
+    out.edit(edits, target, frame.body, |e| {
+        let leading = e.read::<VarInt>()?;
+        e.remove(&leading)?;
+        degraded = walk(layouts, &tail, hovers, rules, stacks, e)?;
+        Ok(())
+    })?;
+    c.session.count_degraded(degraded);
     Ok(Handled::Done)
 }
 

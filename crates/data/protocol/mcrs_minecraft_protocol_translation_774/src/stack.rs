@@ -25,8 +25,8 @@ use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::trim_pattern_holder;
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Component, Count, MissingComponent, RemovalCut, StackForm, StackRules,
-    StackSplice, Stacks, TagForm, mapped_component,
+    AdvancementPosition, Component, Count, MissingComponent, RecipeRules, RemovalCut, StackForm,
+    StackRules, StackSplice, Stacks, TagForm, mapped_component,
 };
 use mcrs_minecraft_protocol_translation_rules::{source_slot_display, target_slot_display};
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
@@ -55,6 +55,7 @@ pub(crate) static RULES: StackRules = StackRules {
     tags: TagForm::Name,
     displayed: StackForm::Template,
     advancement: AdvancementPosition::InDisplay,
+    recipes: RecipeRules::NATIVE,
     text: |e, field| body::HOVERS.text(e, field),
 };
 

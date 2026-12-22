@@ -5,7 +5,7 @@ use crate::shapes_772::{COMPONENTS, NAMED, NODES, PREDICATES};
 const ATTRIBUTE_MODIFIER: usize = 132;
 const EQUIPPABLE: usize = 163;
 
-static NODES_770: [Shape; NODES.len()] = {
+pub(crate) static NODES_770: [Shape; NODES.len()] = {
     let mut nodes = NODES;
     nodes[ATTRIBUTE_MODIFIER] = Shape::Record {
         fields: &[

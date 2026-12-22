@@ -14,9 +14,13 @@ use mcrs_minecraft_protocol_translation_core::Records;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 
+use crate::id_set::id_list;
+use crate::id_set::id_set;
+use crate::slot_display::display;
 use crate::stack::AdvancementPosition;
 use crate::stack::StackRules;
 use crate::stack::Stacks;
+use crate::stack::TrimPattern;
 
 const ADVANCEMENT_BACKGROUND: i32 = 1;
 const ADVANCEMENT_POSITION: usize = 8;
@@ -84,22 +88,36 @@ pub(crate) fn clears_creative_slot(body: &[u8]) -> Result<bool, TranslateError> 
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ClientStack {
+    WithLengths,
+    Bare,
+}
+
+pub(crate) struct CreativeSlot<'a> {
+    pub(crate) packet: i32,
+    pub(crate) form: ClientStack,
+    pub(crate) body: &'a [u8],
+}
+
 pub(crate) fn creative_slot(
     rules: &StackRules,
     stacks: &mut Stacks<'_>,
     edits: &mut Edits,
     scratch: &mut Vec<u8>,
-    packet: i32,
-    body: &[u8],
+    sent: &CreativeSlot<'_>,
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    let (slot, stack) = body.split_at_checked(SLOT_LEN).ok_or(MALFORMED)?;
+    let (slot, stack) = sent.body.split_at_checked(SLOT_LEN).ok_or(MALFORMED)?;
     scratch.clear();
     scratch.extend_from_slice(slot);
     let remaps = stacks.remaps();
-    strip_lengths(&remaps.from.stacks, stack, scratch)?;
+    match sent.form {
+        ClientStack::WithLengths => strip_lengths(&remaps.from.stacks, stack, scratch)?,
+        ClientStack::Bare => scratch.extend_from_slice(stack),
+    }
     let start = out.buf.len();
-    out.edit(edits, packet, scratch, |e| {
+    out.edit(edits, sent.packet, scratch, |e| {
         e.bytes(SLOT_LEN)?;
         rules.up(stacks, e)?;
         if e.rest().is_empty() {
@@ -271,9 +289,11 @@ fn cost(
     e: &mut Editor<'_, '_>,
     scratch: &mut Vec<u8>,
 ) -> Result<(), TranslateError> {
-    e.map_var_int(&stacks.remaps().item)?;
+    let field = e.read::<VarInt>()?;
+    let item = u32::try_from(field.value().0).map_err(|_| MALFORMED)?;
+    e.replace_var_int(&field, stacks.remaps().item.wire(item)?)?;
     e.read::<VarInt>()?;
-    rules.required(stacks, e, scratch)
+    rules.required(stacks, e, scratch, item)
 }
 
 pub fn recipes(
@@ -284,30 +304,11 @@ pub fn recipes(
     let sets = e.read::<VarInt>()?.value().0;
     for _ in 0..sets {
         e.read::<&[u8]>()?;
-        let items = e.read::<VarInt>()?;
-        let mut listed = Vec::new();
-        let mut repeated = false;
-        for _ in 0..items.value().0 {
-            let mut mapped = 0;
-            let item = e.span(|e| {
-                mapped = e.map_var_int(&stacks.remaps().item)?;
-                Ok(())
-            })?;
-            if listed.contains(&mapped) {
-                e.remove(&item)?;
-                repeated = true;
-            } else {
-                listed.push(mapped);
-            }
-        }
-        if repeated {
-            let kept = u32::try_from(listed.len()).map_err(|_| TranslateError::Internal)?;
-            e.recount(&items, kept)?;
-        }
+        id_list(e, &stacks.remaps().item, rules.recipes.repeated)?;
     }
     let recipes = e.read::<VarInt>()?.value().0;
     for _ in 0..recipes {
-        e.holder_set(&stacks.remaps().item)?;
+        id_set(e, &stacks.remaps().item, rules.recipes.repeated)?;
         (rules.slot_display)(rules, stacks, e, MAX_NESTING)?;
     }
     Ok(())
@@ -327,7 +328,7 @@ pub fn recipe_book_add(
         if *e.read::<u8>()?.value() != 0 {
             let ingredients = e.read::<VarInt>()?.value().0;
             for _ in 0..ingredients {
-                e.holder_set(&stacks.remaps().item)?;
+                id_set(e, &stacks.remaps().item, rules.recipes.repeated)?;
             }
         }
         e.bytes(1)?;
@@ -353,6 +354,9 @@ pub fn recipe_display(
         }
         RecipeDisplayType::Furnace => 4,
         RecipeDisplayType::Stonecutter => 3,
+        RecipeDisplayType::Smithing if rules.recipes.trim_pattern == TrimPattern::Template => {
+            return smithing_display(rules, stacks, e);
+        }
         RecipeDisplayType::Smithing => 5,
     };
     for _ in 0..slots {
@@ -363,6 +367,19 @@ pub fn recipe_display(
         e.bytes(4)?;
     }
     Ok(())
+}
+
+fn smithing_display(
+    rules: &StackRules,
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    let template = e.span(|e| (rules.slot_display)(rules, stacks, e, MAX_NESTING))?;
+    for _ in 0..2 {
+        (rules.slot_display)(rules, stacks, e, MAX_NESTING)?;
+    }
+    display(rules, stacks, e, MAX_NESTING, Some(template.bytes()))?;
+    (rules.slot_display)(rules, stacks, e, MAX_NESTING)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

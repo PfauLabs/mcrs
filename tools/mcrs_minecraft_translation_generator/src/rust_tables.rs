@@ -10,6 +10,7 @@ use std::process::{Command, Stdio};
 
 use crate::default_wire;
 use crate::error::TranslationError;
+use crate::hidden_default;
 use crate::remap::{
     BLOCK, Generated, ITEM, PACKET_TABLES, Result, Schema, VersionFile, attach_substitutes,
     bed_states, block_rules, check_hop_complete, empty_sounds, falling_blocks, flowing_fluids,
@@ -90,7 +91,9 @@ const fn id_registry(registry: &'static str, emit: Emit, protocols: &'static [i3
     }
 }
 
-const ID_REGISTRIES: [IdRegistry; 11] = [
+const ID_REGISTRIES: [IdRegistry; 13] = [
+    id_registry("minecraft:cat_variant", Emit::Keys, &[769]),
+    id_registry("minecraft:frog_variant", Emit::Keys, &[769]),
     id_registry(
         "minecraft:command_argument_type",
         Emit::Constants,
@@ -393,6 +396,14 @@ struct DefaultRules {
     added: BTreeMap<String, BTreeMap<String, Box<RawValue>>>,
     #[serde(default)]
     sound_ids: Vec<String>,
+    #[serde(default = "patched")]
+    patches: bool,
+    #[serde(default)]
+    hidden: BTreeSet<String>,
+}
+
+const fn patched() -> bool {
+    true
 }
 
 const DEFAULT_MASK_BITS: usize = 128;
@@ -641,6 +652,9 @@ fn default_patches(
         return Ok(String::new());
     }
     let rules: DefaultRules = read_json(&rules_path)?;
+    if !rules.patches {
+        return Ok(String::new());
+    }
     let read = |schema: &Schema| -> Result<ItemDefaults> {
         read_json(&translation.join(format!("{}/item_defaults.json", schema.protocol)))
     };
@@ -815,6 +829,7 @@ fn hop_tables(
     source.push_str(&block_rules(older, newer)?);
     source.push_str(&bed_states(older, newer)?);
     source.push_str(&sound_ids(translation, older, newer)?);
+    source.push_str(&hidden_defaults(translation, older, newer)?);
     Ok(source)
 }
 
@@ -849,6 +864,44 @@ fn sound_ids(translation: &Path, older: &Schema, newer: &Schema) -> Result<Strin
         "pub(crate) struct SoundIds {{ pub(crate) key: &'static str, pub(crate) newer: Option<u32> }}\n\
          pub(crate) static SOUND_IDS: [SoundIds; {}] = [\n{rows}];\n",
         rules.sound_ids.len()
+    ))
+}
+
+fn hidden_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
+    let path = translation.join(format!(
+        "manifest/defaults/{}-{}.json",
+        older.protocol, newer.protocol
+    ));
+    if !path.exists() {
+        return Ok(String::new());
+    }
+    let rules: DefaultRules = read_json(&path)?;
+    if rules.hidden.is_empty() {
+        return Ok(String::new());
+    }
+    let defaults: ItemDefaults =
+        read_json(&translation.join(format!("{}/item_defaults.json", older.protocol)))?;
+    let mut rows = Vec::new();
+    for (id, item) in registry_keys(older, ITEM)?.iter().enumerate() {
+        let listed = defaults
+            .get(item)
+            .ok_or_else(|| invalid(format!("{item}: no default components")))?;
+        for component in &rules.hidden {
+            let Some(value) = listed.get(component) else {
+                continue;
+            };
+            if let Some(value) = hidden_default::source(component, value)? {
+                rows.push(format!(
+                    "HiddenDefault {{ item: {id}, component: {component:?}, value: {value} }},"
+                ));
+            }
+        }
+    }
+    Ok(format!(
+        "use crate::hidden_default::{{HiddenDefault, HiddenValue, Modifier}};\n\
+         pub(crate) static HIDDEN_DEFAULTS: [HiddenDefault; {}] = [\n{}\n];\n",
+        rows.len(),
+        rows.join("\n")
     ))
 }
 
