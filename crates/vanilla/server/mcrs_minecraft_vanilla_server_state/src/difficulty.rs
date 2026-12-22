@@ -143,10 +143,7 @@ fn queue_request(
     if permitted {
         let edit = ServerEdit::Difficulty(edit);
         commands.queue(move |world: &mut World| edit_server(world, edit));
-    } else if let DifficultyEdit::Request(difficulty) = edit {
-        tracing::warn!(
-            "player {} tried to change the difficulty to {difficulty} without permission",
-            profile.username
-        );
+    } else {
+        tracing::debug!(player = %profile.username, ?edit, "a difficulty request without permission is ignored");
     }
 }
