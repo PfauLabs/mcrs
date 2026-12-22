@@ -1,6 +1,7 @@
 use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound::{
     CONTAINER_CLICK, CONTAINER_CLOSE,
 };
+use mcrs_minecraft_protocol_translation_core::{Malformed, Phase, TranslateError};
 
 use crate::run::{NEWER, OLDER, Run, encoded, item, stack, var};
 
@@ -68,4 +69,17 @@ fn a_click_claims_only_what_the_client_knows() {
         click(&[], &[0])
     );
     assert_eq!(run.session.counters.resynced, 6);
+}
+
+#[test]
+fn a_click_that_does_not_decode_is_malformed() {
+    let whole = click(&[], &stack(OLDER, "stick", &vec![], &[]));
+    let short = &whole[..whole.len() - 1];
+    let long = [whole.as_slice(), &[0]].concat();
+    for (body, malformed) in [(short, Malformed::Stack), (&long, Malformed::Body)] {
+        assert_eq!(
+            Run::new().translated(Phase::Game, true, CONTAINER_CLICK, body),
+            Err(TranslateError::Malformed(malformed))
+        );
+    }
 }

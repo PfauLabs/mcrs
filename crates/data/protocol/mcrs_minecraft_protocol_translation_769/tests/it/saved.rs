@@ -203,9 +203,10 @@ fn a_hover_item_gets_the_older_saved_form() {
 #[test]
 fn a_hover_item_of_a_creative_stack_gets_the_newer_saved_form() {
     let mut rows = shared();
-    rows.push(same(
+    rows.push(lossy(
         r#"{"minecraft:custom_name": "not json {"}"#,
         r#"{"minecraft:custom_name": "not json {"}"#,
+        1,
     ));
     rows.push(lossy("{}", r#"{"minecraft:damage": "x", "a:b": 1}"#, 2));
     for row in rows {

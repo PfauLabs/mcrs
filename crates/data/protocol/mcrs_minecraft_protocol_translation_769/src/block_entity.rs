@@ -7,7 +7,7 @@ use mcrs_minecraft_text::field_name::{COMPONENTS, ID};
 
 use crate::data::KEY_SUBSTITUTES;
 use crate::saved::{self, HOVERS};
-use crate::text::take;
+use crate::text::{Conversion, take};
 
 const SIDES: [&str; 2] = ["front_text", "back_text"];
 const MESSAGES: [&str; 2] = ["messages", "filtered_messages"];
@@ -38,9 +38,10 @@ pub(crate) fn down(tag: &mut NbtTag) -> u64 {
     };
     let mut lost = spawns(block);
     lost = lost.saturating_add(texts(block));
-    let lock = take(block, LOCK).map(|mut lock| {
-        lost = lost.saturating_add(saved::lock_down(&HOVERS, &mut lock).lost());
-        lock
+    let lock = take(block, LOCK).and_then(|mut lock| {
+        let converted = saved::lock_down(&HOVERS, &mut lock);
+        lost = lost.saturating_add(converted.lost());
+        (converted != Conversion::Failed).then_some(lock)
     });
     let components = take(block, COMPONENTS).map(|components| {
         let mut item = NbtCompound::new();

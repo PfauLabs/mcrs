@@ -269,7 +269,7 @@ pub(crate) fn from_json(text: &mut NbtTag) -> u64 {
         )
     });
     let Some(parsed) = parsed else {
-        return 0;
+        return 1;
     };
     *text = parsed;
     remove_hovers(text, OLDER_HOVER_EVENT);

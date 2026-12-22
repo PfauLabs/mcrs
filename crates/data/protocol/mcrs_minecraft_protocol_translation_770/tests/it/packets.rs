@@ -90,7 +90,7 @@ fn string(value: &str) -> NbtTag {
 }
 
 #[test]
-fn a_dialog_that_waits_closes_the_session_and_one_that_does_not_is_dropped() {
+fn a_dialog_that_waits_becomes_a_disconnect_and_one_that_does_not_is_dropped() {
     let button = |kind: &str, id: &str| {
         compound([(
             "action",

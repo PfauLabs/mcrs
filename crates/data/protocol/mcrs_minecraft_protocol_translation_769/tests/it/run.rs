@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound::SET
 use mcrs_minecraft_protocol_translation_769::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Frame, HopContext, Phase, Records, Registry, Remap, Schema, SessionState, Settings,
-    next_record,
+    TranslateError, next_record,
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx, json_to_text};
 use mcrs_minecraft_resource::ResourceLocation;
@@ -156,6 +156,16 @@ impl Run {
         packet: i32,
         body: &[u8],
     ) -> Vec<(i32, Vec<u8>)> {
+        self.translated(phase, up, packet, body).unwrap()
+    }
+
+    pub fn translated(
+        &mut self,
+        phase: Phase,
+        up: bool,
+        packet: i32,
+        body: &[u8],
+    ) -> Result<Vec<(i32, Vec<u8>)>, TranslateError> {
         let mut buf = Vec::new();
         let mut ctx = Ctx::new(
             &self.hop,
@@ -168,17 +178,16 @@ impl Run {
             rules::up(&HOP, &mut ctx, phase, frame)
         } else {
             rules::down(&HOP, &mut ctx, phase, frame)
-        }
-        .unwrap();
+        }?;
         if translated == Translated::Unchanged {
-            return vec![(packet, body.to_vec())];
+            return Ok(vec![(packet, body.to_vec())]);
         }
         let mut rest = buf.as_slice();
         let mut sent = Vec::new();
         while let Some(record) = next_record(&mut rest).unwrap() {
             sent.push((record.id, record.body.to_vec()));
         }
-        sent
+        Ok(sent)
     }
 }
 

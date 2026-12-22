@@ -223,3 +223,27 @@ fn the_biomes_of_a_chunk_get_the_long_counts() {
         [(older::CHUNKS_BIOMES, packet(OLDER))]
     );
 }
+
+#[test]
+fn a_lock_with_no_older_form_is_dropped_from_the_block_entity() {
+    let packet = |protocol, nbt: &str| {
+        [
+            vec![0; 8],
+            var(id(protocol, "block_entity_type", "chest")),
+            encoded(tag(nbt)),
+        ]
+        .concat()
+    };
+    let mut run = Run::new();
+    assert_eq!(
+        run.play(
+            newer::BLOCK_ENTITY_DATA,
+            &packet(NEWER, r#"{"lock": "key", "LootTableSeed": 1}"#)
+        ),
+        [(
+            older::BLOCK_ENTITY_DATA,
+            packet(OLDER, r#"{"LootTableSeed": 1}"#)
+        )]
+    );
+    assert_eq!(run.session.counters.degraded, 1);
+}

@@ -215,11 +215,11 @@ fn row_value<'a>(
         }
         (EntityType::Cat, 19, Some(EntityDataKind::CatVariant)) => {
             let keys = &cat_variant::KEYS;
-            variant(e, row.holders, CAT_VARIANT, keys, DEFAULT_CAT)?;
+            variant(stacks, e, row.holders, CAT_VARIANT, keys, DEFAULT_CAT)?;
         }
         (EntityType::Frog, 17, Some(EntityDataKind::FrogVariant)) => {
             let keys = &frog_variant::KEYS;
-            variant(e, row.holders, FROG_VARIANT, keys, DEFAULT_FROG)?;
+            variant(stacks, e, row.holders, FROG_VARIANT, keys, DEFAULT_FROG)?;
         }
         (EntityType::Wolf, 22, Some(EntityDataKind::WolfVariant)) => {
             let id = e.read::<VarInt>()?;
@@ -317,6 +317,7 @@ fn cart_block<'a>(
 }
 
 fn variant(
+    stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
     holders: &[HolderId],
     registry: &str,
@@ -332,10 +333,12 @@ fn variant(
         .find(|holder| holder.registry == registry && holder.id == id)
         .map(|holder| holder.key.as_str());
     let place = |key: &str| older.iter().position(|known| *known == key);
-    let mapped = key
-        .and_then(place)
-        .or_else(|| place(default))
-        .ok_or(TranslateError::Internal)?;
+    let mapped = if let Some(known) = key.and_then(place) {
+        known
+    } else {
+        stacks.count(1);
+        place(default).ok_or(TranslateError::Internal)?
+    };
     let mapped = i32::try_from(mapped).map_err(|_| TranslateError::Internal)?;
     e.replace(&field, &VarInt(mapped))
 }

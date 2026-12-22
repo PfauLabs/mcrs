@@ -74,6 +74,36 @@ fn an_orb_without_a_value_is_released_by_the_next_packet() {
 }
 
 #[test]
+fn an_orb_that_waits_is_forgotten_with_the_entities_of_the_level() {
+    let mut run = Run::new();
+    orb(&mut run);
+    run.state.forget_entities();
+    assert_eq!(
+        run.play(newer::BUNDLE_DELIMITER, &[]),
+        [(older::BUNDLE_DELIMITER, Vec::new())]
+    );
+}
+
+#[test]
+fn a_saddle_on_a_mob_with_no_saddle_form_is_removed() {
+    let saddle = stack(NEWER, "saddle", &vec![], &[]);
+    let helmet = |protocol| stack(protocol, "iron_helmet", &vec![], &[]);
+    let alone = [var(ENTITY), vec![7], saddle.clone()].concat();
+    let both = [var(ENTITY), vec![0x85], helmet(NEWER), vec![7], saddle].concat();
+    let rest = [var(ENTITY), vec![5], helmet(OLDER)].concat();
+    for (sent, expected, dropped, degraded) in [
+        (alone, vec![], 1, 0),
+        (both, vec![(older::SET_EQUIPMENT, rest)], 0, 1),
+    ] {
+        let mut run = Run::new();
+        spawn(&mut run, "cow");
+        assert_eq!(run.play(newer::SET_EQUIPMENT, &sent), expected);
+        let counters = &run.session.counters;
+        assert_eq!((counters.dropped, counters.degraded), (dropped, degraded));
+    }
+}
+
+#[test]
 fn a_saddle_in_the_equipment_becomes_entity_data() {
     let equipment = |protocol| {
         [
@@ -131,14 +161,19 @@ fn a_variant_of_a_cat_a_frog_and_a_wolf_gets_the_older_id() {
             0,
             22,
             i32::try_from(cat(&older_cats).unwrap()).unwrap(),
+            0,
         ),
-        ("frog", 17, 26, 0, 24, 2),
-        ("wolf", 22, 24, 4, 23, 5),
+        ("cat", 19, 22, 1, 22, 1, 1),
+        ("frog", 17, 26, 0, 24, 2, 0),
+        ("frog", 17, 26, 1, 24, 0, 1),
+        ("wolf", 22, 24, 4, 23, 5, 0),
     ];
-    for (kind, index, serializer, sent, target, expected) in cases {
+    for (kind, index, serializer, sent, target, expected, degraded) in cases {
         let mut run = Run::new();
-        run.register("cat_variant", &[("all_black", NbtCompound::new())]);
-        run.register("frog_variant", &[("cold", NbtCompound::new())]);
+        for (registry, known) in [("cat_variant", "all_black"), ("frog_variant", "cold")] {
+            let entries = [(known, NbtCompound::new()), ("unknown", NbtCompound::new())];
+            run.register(registry, &entries);
+        }
         spawn(&mut run, kind);
         assert_eq!(
             run.play(
@@ -149,8 +184,9 @@ fn a_variant_of_a_cat_a_frog_and_a_wolf_gets_the_older_id() {
                 older::SET_ENTITY_DATA,
                 data(&[value(index, target, var(expected))])
             )],
-            "{kind}"
+            "{kind} {sent}"
         );
+        assert_eq!(run.session.counters.degraded, degraded, "{kind} {sent}");
     }
 }
 
