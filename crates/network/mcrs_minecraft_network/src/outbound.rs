@@ -936,13 +936,15 @@ mod tests {
     #[test]
     fn small_record_batches_reuse_the_buffer() {
         let mut queue = WriterQueue::<Identity>::default();
-        let [_, second, third] = [(); 3].map(|()| {
+        let mut pointers = Vec::new();
+        for _ in 0..3 {
             queue.append(&keep_alive(1)).unwrap();
             queue.close();
             let batch = queue.pop().unwrap();
-            contents(&batch)[0].as_ptr()
-        });
-        assert_eq!(second, third);
+            assert!(queue.records.capacity() > 0);
+            pointers.push(contents(&batch)[0].as_ptr());
+        }
+        assert_eq!(pointers[1], pointers[2]);
     }
 
     #[test]
