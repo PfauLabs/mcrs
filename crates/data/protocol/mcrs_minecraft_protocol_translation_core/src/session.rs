@@ -356,6 +356,16 @@ impl SessionState {
         })
     }
 
+    pub fn release_large_scratch(&mut self, max_capacity: usize) {
+        if self.scratch.capacity() > max_capacity {
+            self.scratch = Vec::new();
+        }
+        self.edits.release_large(max_capacity);
+        if self.inbound_bodies.is_empty() && self.inbound_bodies.capacity() > max_capacity {
+            self.inbound_bodies = BytesMut::new();
+        }
+    }
+
     pub fn track_entities(
         &mut self,
         phase: Phase,

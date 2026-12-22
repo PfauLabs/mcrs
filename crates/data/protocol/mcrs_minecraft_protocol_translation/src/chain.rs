@@ -1,4 +1,5 @@
 use alloc::vec::Vec;
+use core::mem;
 
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
@@ -11,6 +12,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use crate::session::{HopStates, Session};
 
 const BODY_ARENA: usize = 4096;
+const KEPT_CAPACITY: usize = 64 * 1024;
 
 pub type Stage = fn(
     &HopContext,
@@ -109,6 +111,7 @@ pub fn down(
         Ok(Translated::Unchanged) => {}
         Err(_) => records.truncate(start),
     }
+    session.release_large_buffers(KEPT_CAPACITY);
     written
 }
 
@@ -191,6 +194,7 @@ pub fn session_down(
     if written.is_err() {
         records.truncate(start);
     }
+    session.release_large_buffers(KEPT_CAPACITY);
     written.map(|()| Translated::Written)
 }
 
@@ -238,6 +242,7 @@ fn end_level(
         written |= !ended.is_empty();
         records.extend_from_slice(ended);
     }
+    session.release_large_buffers(KEPT_CAPACITY);
     Ok(written)
 }
 
@@ -256,30 +261,43 @@ pub fn up(
         id: frame.id,
         body: &frame.body,
     };
-    match chain(route, session, Pass::Up, phase, body)? {
-        Ran::Frame(Frame { id: target, .. }) if target == frame.id => Ok(Translated::Unchanged),
-        Ran::Frame(Frame { id: target, .. }) => {
+    let result = match chain(route, session, Pass::Up, phase, body) {
+        Ok(Ran::Frame(Frame { id: target, .. })) if target == frame.id => Ok(Translated::Unchanged),
+        Ok(Ran::Frame(Frame { id: target, .. })) => {
             out.push(PacketFrame {
                 id: target,
                 body: frame.body.clone(),
             });
             Ok(Translated::Written)
         }
-        Ran::Records(side) => {
+        Ok(Ran::Records(side)) => {
             let state = &mut session.shared;
             let mut rest = buffer(&session.chain, side);
-            while let Some(record) = next_record(&mut rest)? {
-                let bodies = &mut state.inbound_bodies;
-                bodies.reserve(record.body.len().max(BODY_ARENA));
-                bodies.extend_from_slice(record.body);
-                out.push(PacketFrame {
-                    id: record.id,
-                    body: bodies.split().freeze(),
-                });
+            loop {
+                match next_record(&mut rest) {
+                    Ok(Some(record)) => {
+                        let bodies = &mut state.inbound_bodies;
+                        bodies.reserve(record.body.len().max(BODY_ARENA));
+                        bodies.extend_from_slice(record.body);
+                        let body = if bodies.capacity() > KEPT_CAPACITY {
+                            mem::take(bodies).freeze()
+                        } else {
+                            bodies.split().freeze()
+                        };
+                        out.push(PacketFrame {
+                            id: record.id,
+                            body,
+                        });
+                    }
+                    Ok(None) => break Ok(Translated::Written),
+                    Err(error) => break Err(error),
+                }
             }
-            Ok(Translated::Written)
         }
-    }
+        Err(error) => Err(error),
+    };
+    session.release_large_buffers(KEPT_CAPACITY);
+    result
 }
 
 pub(crate) fn disconnect<'a>(

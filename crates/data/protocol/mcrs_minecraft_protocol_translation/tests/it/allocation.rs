@@ -432,3 +432,51 @@ fn a_warm_inbound_packet_translates_without_allocating() {
         assert_eq!(ids, [target], "{name}");
     }
 }
+
+#[test]
+fn a_large_translated_packet_does_not_stay_in_session_buffers() {
+    use mcrs_minecraft_protocol::bytes::BytesMut;
+    use mcrs_minecraft_protocol_translation::down;
+
+    const KEPT_CAPACITY: usize = 64 * 1024;
+    let route = Hop::V771.route();
+    let mut session = Hop::V771.session(Settings::default()).unwrap();
+    session.shared.phase = Phase::Game;
+
+    let emerald = registry_id(778, "minecraft:item", "minecraft:emerald");
+    let stone = registry_id(778, "minecraft:item", "minecraft:stone");
+    let map_id = registry_id(778, "minecraft:data_component_type", "minecraft:map_id");
+    let offer = [
+        var_int(stone),
+        var_int(3),
+        var_int(1),
+        var_int(map_id),
+        var_int(7),
+        var_int(5),
+        var_int(emerald),
+        vec![0, 0],
+        vec![0, 0],
+        [1i32, 4, 2, 0].map(i32::to_be_bytes).concat(),
+        0.05f32.to_be_bytes().to_vec(),
+        0i32.to_be_bytes().to_vec(),
+    ]
+    .concat();
+    let count = 2_000;
+    let mut body = [var_int(3), var_int(count)].concat();
+    for _ in 0..count {
+        body.extend_from_slice(&offer);
+    }
+    body.extend_from_slice(&[var_int(2), var_int(10), vec![1, 0]].concat());
+    let large = packet(clientbound_v778::play_clientbound::MERCHANT_OFFERS, &body);
+    assert!(large.len() > KEPT_CAPACITY);
+
+    session.shared.scratch.reserve(KEPT_CAPACITY * 2);
+    let mut records = BytesMut::new();
+    down(route, &mut session, &large, &mut records).unwrap();
+    assert!(records.len() > KEPT_CAPACITY);
+
+    assert!(session.chain[0].capacity() <= KEPT_CAPACITY);
+    assert!(session.chain[1].capacity() <= KEPT_CAPACITY);
+    assert!(session.shared.scratch.capacity() <= KEPT_CAPACITY);
+    assert!(session.shared.inbound_bodies.capacity() <= KEPT_CAPACITY);
+}

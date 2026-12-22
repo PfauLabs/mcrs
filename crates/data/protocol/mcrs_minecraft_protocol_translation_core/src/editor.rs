@@ -40,6 +40,12 @@ impl Edits {
         editor.finish(out)?;
         Ok(value)
     }
+
+    pub fn release_large(&mut self, max_capacity: usize) {
+        if self.bytes.capacity() > max_capacity {
+            self.bytes = Vec::new();
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]

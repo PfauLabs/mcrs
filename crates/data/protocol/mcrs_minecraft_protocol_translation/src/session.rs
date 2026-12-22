@@ -56,4 +56,13 @@ impl Session {
         }
         self.shared.pass(passage);
     }
+
+    pub(crate) fn release_large_buffers(&mut self, max_capacity: usize) {
+        for buf in &mut self.chain {
+            if buf.capacity() > max_capacity {
+                *buf = Vec::new();
+            }
+        }
+        self.shared.release_large_scratch(max_capacity);
+    }
 }
