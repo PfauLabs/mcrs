@@ -6,17 +6,21 @@ use mcrs_minecraft_environment::{WorldClock, WorldClocks};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_save::{
-    LevelDat, SaveError, WeatherData, WorldClockStates, read_game_rules, read_level_dat,
-    read_weather, read_world_clocks, write_birth_clock, write_game_rules, write_level_dat,
-    write_weather, write_world_clocks,
+    LevelDat, SaveError, WeatherData, WorldClockStates, read_birth_clock, read_game_rules,
+    read_level_dat, read_weather, read_world_clocks, write_birth_clock, write_game_rules,
+    write_level_dat, write_weather, write_world_clocks,
 };
 use std::path::PathBuf;
 use tracing::error;
 
 use mcrs_minecraft_core::{Difficulty, DifficultyEdit, WorldDifficulty};
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_cells::{AutosavePlugin, advance_autosave_cadence, autosave_due};
+use mcrs_minecraft_engine_cells::{
+    AUTOSAVE_INTERVAL, AutosavePlugin, advance_autosave_cadence, autosave_due,
+};
+use mcrs_minecraft_engine_tick::BirthClock;
 
+use crate::birth_clock::advance_birth_clock;
 use crate::world_open_error::{WorldOpenError, fail_start, world_opened};
 use mcrs_minecraft_engine_shared::{BackgroundWriter, SavedSpawn, ServerEdit, Weather, WriteJob};
 
@@ -34,13 +38,20 @@ impl Plugin for WorldStatePlugin {
             app.add_plugins(AutosavePlugin);
         }
         app.init_resource::<WorldStateWriter>();
-        app.add_systems(Startup, load_world_state.run_if(world_opened));
+        app.init_resource::<BirthClock>();
+        app.add_systems(
+            Startup,
+            (load_world_state, load_birth_clock, reserve_birth_ticks)
+                .chain()
+                .run_if(world_opened),
+        );
         app.add_systems(
             FixedFirst,
             (
                 reap_world_state.run_if(writer_busy),
                 autosave_world_state
                     .after(advance_autosave_cadence)
+                    .after(advance_birth_clock)
                     .run_if(autosave_due),
             )
                 .chain(),
@@ -111,6 +122,38 @@ pub(crate) fn load_world_state(
     }
 }
 
+fn load_birth_clock(
+    save: Option<Res<WorldSave>>,
+    time: Res<GameTime>,
+    mut clock: ResMut<BirthClock>,
+) {
+    let Some(save) = save else {
+        return;
+    };
+    let tick = Loaded::read(read_birth_clock(&save.0), "birth clock")
+        .present()
+        .unwrap_or_else(|| u64::try_from(time.0).unwrap_or_default());
+    clock.set_if_neq(BirthClock(tick));
+}
+
+fn reserve_birth_ticks(
+    save: Option<Res<WorldSave>>,
+    clock: Res<BirthClock>,
+    mut writer: ResMut<WorldStateWriter>,
+) {
+    if let Some(save) = save {
+        writer.submit(WorldStateWrite {
+            dir: save.0.clone(),
+            birth_clock: Some(reserved(*clock)),
+            ..WorldStateWrite::default()
+        });
+    }
+}
+
+fn reserved(BirthClock(tick): BirthClock) -> u64 {
+    tick.saturating_add(u64::from(AUTOSAVE_INTERVAL))
+}
+
 fn at_start(settings: WorldDifficulty, start: Option<&StartDifficulty>) -> WorldDifficulty {
     start
         .and_then(|StartDifficulty(setting)| settings.apply(DifficultyEdit::Set(*setting)))
@@ -167,14 +210,6 @@ pub struct WorldStateWrite {
 }
 
 impl WorldStateWrite {
-    pub(crate) fn birth_clock(dir: PathBuf, value: u64) -> Self {
-        Self {
-            dir,
-            birth_clock: Some(value),
-            ..Self::default()
-        }
-    }
-
     fn absorb(&mut self, newer: Self) {
         self.dir = newer.dir;
         self.time = newer.time.or(self.time);
@@ -219,7 +254,8 @@ impl WorldStateWrite {
                 });
         }
         if let Some(value) = self.birth_clock {
-            ok &= saved("birth clock", write_birth_clock(dir, value));
+            ok &= !Loaded::read(read_birth_clock(dir), "birth clock").is_unreadable()
+                && saved("birth clock", write_birth_clock(dir, value));
         }
         ok
     }
@@ -284,6 +320,7 @@ pub struct WorldStateSources<'w> {
     rules: Option<Res<'w, GameRules>>,
     clocks: Option<Res<'w, WorldClocks>>,
     registries: Option<Res<'w, CurrentRegistries>>,
+    birth_clock: Option<Res<'w, BirthClock>>,
 }
 
 impl WorldStateSources<'_> {
@@ -325,7 +362,7 @@ impl WorldStateSources<'_> {
             weather,
             rules,
             clocks,
-            birth_clock: None,
+            birth_clock: self.birth_clock.as_deref().copied().map(reserved),
         })
     }
 }

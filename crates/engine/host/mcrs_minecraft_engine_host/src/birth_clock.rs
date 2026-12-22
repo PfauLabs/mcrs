@@ -1,78 +1,14 @@
-use bevy_app::{App, FixedFirst, Plugin, Startup};
+use bevy_app::{App, FixedFirst, Plugin};
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_tick::BirthClock;
-use mcrs_minecraft_save::{SaveError, read_birth_clock};
-use tracing::error;
-
-use crate::world_open_error::world_opened;
-use crate::world_state::{
-    WorldStateWrite, WorldStateWriter, autosave_world_state, load_world_state,
-};
-use mcrs_minecraft_engine_cells::{
-    AUTOSAVE_INTERVAL, AutosavePlugin, advance_autosave_cadence, autosave_due,
-};
 
 pub struct BirthClockPlugin;
-
-#[derive(Resource, Debug, PartialEq, Eq)]
-struct BirthClockWritable(bool);
-
-impl Default for BirthClockWritable {
-    fn default() -> Self {
-        Self(true)
-    }
-}
 
 impl Plugin for BirthClockPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<BirthClock>();
-        app.init_resource::<BirthClockWritable>();
-        app.init_resource::<WorldStateWriter>();
-        if !app.is_plugin_added::<AutosavePlugin>() {
-            app.add_plugins(AutosavePlugin);
-        }
-        app.add_systems(
-            Startup,
-            (load_birth_clock, save_birth_clock)
-                .chain()
-                .after(load_world_state)
-                .run_if(world_opened),
-        );
-        app.add_systems(
-            FixedFirst,
-            (
-                advance_birth_clock
-                    .after(advance_autosave_cadence)
-                    .after(autosave_world_state),
-                save_birth_clock.run_if(autosave_due),
-            )
-                .chain(),
-        );
+        app.add_systems(FixedFirst, advance_birth_clock);
     }
-}
-
-fn load_birth_clock(
-    save: Option<Res<WorldSave>>,
-    time: Option<Res<GameTime>>,
-    mut clock: ResMut<BirthClock>,
-    mut writable: ResMut<BirthClockWritable>,
-) {
-    let Some(save) = save else {
-        return;
-    };
-    let game_time = time.map_or(0, |time| u64::try_from(time.0).unwrap_or_default());
-    let tick = match read_birth_clock(&save.0) {
-        Ok(tick) => tick,
-        Err(SaveError::Missing { .. }) => game_time,
-        Err(err) => {
-            error!("birth clock unreadable, starting from the game time: {err}");
-            writable.set_if_neq(BirthClockWritable(false));
-            game_time
-        }
-    };
-    clock.set_if_neq(BirthClock(tick));
 }
 
 #[cfg_attr(
@@ -93,37 +29,35 @@ pub(crate) fn advance_birth_clock(mut clock: ResMut<BirthClock>) {
     clock.0 = clock.0.saturating_add(1);
 }
 
-fn save_birth_clock(
-    save: Option<Res<WorldSave>>,
-    clock: Res<BirthClock>,
-    writable: Res<BirthClockWritable>,
-    mut writer: ResMut<WorldStateWriter>,
-) {
-    let Some(save) = save else {
-        return;
-    };
-    if !writable.0 {
-        return;
-    }
-    let reserved = clock.0.saturating_add(u64::from(AUTOSAVE_INTERVAL));
-    writer.submit(WorldStateWrite::birth_clock(save.0.clone(), reserved));
-}
-
 #[cfg(test)]
 mod tests {
     use std::path::Path;
 
     use super::*;
+    use crate::server_state_host_plugin::ServerStateHostPlugin;
+    use crate::world_state::{OpenedLevel, WorldStatePlugin};
+    use bevy_app::Startup;
+    use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket};
+    use mcrs_minecraft_engine_cells::AUTOSAVE_INTERVAL;
+    use mcrs_minecraft_engine_dimension::WorldSave;
+    use mcrs_minecraft_environment::WorldClocks;
+    use mcrs_minecraft_save::LevelDat;
 
     fn run(save: &Path, ticks: u32) -> [u64; 2] {
-        run_from(save, GameTime(0), ticks)
+        run_from(save, 0, ticks)
     }
 
-    fn run_from(save: &Path, time: GameTime, ticks: u32) -> [u64; 2] {
+    fn run_from(save: &Path, time: i64, ticks: u32) -> [u64; 2] {
         let mut app = App::new();
-        app.add_plugins(BirthClockPlugin);
+        app.add_message::<OutboundPlayerPacket>();
+        app.init_resource::<GameTime>();
+        app.init_resource::<WorldClocks>();
+        app.add_plugins((ServerStateHostPlugin, WorldStatePlugin, BirthClockPlugin));
         app.insert_resource(WorldSave(save.to_path_buf()));
-        app.insert_resource(time);
+        app.insert_resource(OpenedLevel(LevelDat {
+            time,
+            ..LevelDat::default()
+        }));
         app.world_mut().run_schedule(Startup);
         let start = app.world().resource::<BirthClock>().0;
         for _ in 0..ticks {
@@ -144,7 +78,7 @@ mod tests {
         let broken = b"not a saved clock";
         std::fs::write(&path, broken).expect("a broken clock");
 
-        let [start, end] = run_from(&save, GameTime(1000), AUTOSAVE_INTERVAL + 5);
+        let [start, end] = run_from(&save, 1000, AUTOSAVE_INTERVAL + 5);
         let kept = std::fs::read(&path).expect("the broken clock");
         std::fs::remove_dir_all(&save).ok();
 
