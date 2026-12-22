@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v770::play_serverbound as older;
-use mcrs_minecraft_protocol_translation_770::HOP;
+use mcrs_minecraft_protocol_translation_770::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
@@ -25,7 +25,7 @@ fn registries(protocol: i32) -> Registries {
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 }
 
-fn id(protocol: i32, registry: &str, key: &str) -> i32 {
+pub(crate) fn id(protocol: i32, registry: &str, key: &str) -> i32 {
     static NEWER_KEYS: LazyLock<Registries> = LazyLock::new(|| registries(NEWER));
     static OLDER_KEYS: LazyLock<Registries> = LazyLock::new(|| registries(OLDER));
     let keys = if protocol == NEWER {
@@ -40,13 +40,13 @@ fn id(protocol: i32, registry: &str, key: &str) -> i32 {
     i32::try_from(at.unwrap()).unwrap()
 }
 
-fn encoded(value: impl Encode) -> Vec<u8> {
+pub(crate) fn encoded(value: impl Encode) -> Vec<u8> {
     let mut out = Vec::new();
     value.encode(&mut out).unwrap();
     out
 }
 
-fn var(value: i32) -> Vec<u8> {
+pub(crate) fn var(value: i32) -> Vec<u8> {
     encoded(VarInt(value))
 }
 
@@ -58,7 +58,7 @@ fn component(protocol: i32, key: &str) -> Vec<u8> {
     var(id(protocol, "data_component_type", key))
 }
 
-fn holder(protocol: i32, sound: &str) -> Vec<u8> {
+pub(crate) fn holder(protocol: i32, sound: &str) -> Vec<u8> {
     var(id(protocol, "sound_event", sound) + 1)
 }
 
@@ -78,7 +78,7 @@ impl Run {
 
     fn send(&mut self, up: bool, packet: i32, body: &[u8]) -> Vec<u8> {
         let mut buf = Vec::new();
-        let mut transform = ();
+        let mut transform = State::default();
         let mut ctx = Ctx::new(
             &self.hop,
             &mut self.session,

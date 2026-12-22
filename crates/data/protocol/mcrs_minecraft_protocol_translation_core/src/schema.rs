@@ -6,6 +6,7 @@ use mcrs_minecraft_protocol::PacketSide;
 use crate::data::DOMAIN_LENS;
 use crate::data::FLOWING_FLUIDS;
 use crate::data::NATIVE;
+use crate::data::OLDER_ONLY_SOUNDS;
 use crate::data::REGISTRY_NAMES;
 use crate::data::SCHEMA_COUNT;
 use crate::data::SCHEMA_ROWS;
@@ -92,6 +93,14 @@ impl Schema {
             .binary_search_by_key(&(self.index(), id), |sound| (sound.from, sound.id))
             .ok()?;
         SOURCE_ONLY_SOUNDS.get(at).map(|sound| sound.key)
+    }
+
+    #[must_use]
+    pub(crate) fn older_only_sound(self, id: u32) -> Option<&'static str> {
+        let at = OLDER_ONLY_SOUNDS
+            .binary_search_by_key(&(self.index(), id), |sound| (sound.from, sound.id))
+            .ok()?;
+        OLDER_ONLY_SOUNDS.get(at).map(|sound| sound.key)
     }
 
     pub(crate) fn index(self) -> usize {

@@ -414,23 +414,6 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         self.core.remove(start, count_end)?;
         self.core.nested(StackForm::Stack, input, level)
     }
-
-    fn predicate(&mut self, id: i32, token: Token<'a>) -> Result<i32, ShapeError> {
-        let source = self.core.source();
-        let from = source
-            .len()
-            .checked_sub(token.at.len())
-            .and_then(|offset| offset.checked_sub(1))
-            .and_then(|offset| source.get(offset..));
-        let Some(from) = from else {
-            return Err(self.core.fail(TranslateError::Internal));
-        };
-        let mut after = token.rest;
-        mcrs_minecraft_nbt::split_wire(&mut after)
-            .map_err(|_| self.core.fail(TranslateError::Malformed(Malformed::Stack)))?;
-        self.core.discard(from, after)?;
-        Ok(id)
-    }
 }
 
 impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
@@ -447,7 +430,8 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             && table == NameTable::DataComponentPredicateType
             && self.core.predicate_key(id) == Some(DataComponentPredicateType::VillagerVariant)
         {
-            return self.predicate(id, token);
+            self.core.discard_predicate(token)?;
+            return Ok(id);
         }
         self.core.entry(table, id, form, token)
     }

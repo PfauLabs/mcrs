@@ -18107,6 +18107,23 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 145] = [
         key: "minecraft:event.mob_effect.freezing",
     },
 ];
+pub(crate) static OLDER_ONLY_SOUNDS: [SourceOnlySound; 3] = [
+    SourceOnlySound {
+        from: 0,
+        id: 1595,
+        key: "minecraft:entity.wolf.howl",
+    },
+    SourceOnlySound {
+        from: 1,
+        id: 1179,
+        key: "minecraft:entity.puffer_fish.ambient",
+    },
+    SourceOnlySound {
+        from: 8,
+        id: 1119,
+        key: "minecraft:intentionally_empty",
+    },
+];
 pub(crate) struct FlowingFluid {
     pub(crate) schema: usize,
     pub(crate) still: u32,

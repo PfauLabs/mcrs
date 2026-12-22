@@ -127,6 +127,25 @@ pub fn map_entity_data_with(
     session: &mut SessionState,
     out: &mut Records<'_>,
     packet: DataPacket<'_>,
+    entry: impl for<'a> FnMut(
+        &mut Stacks<'_>,
+        &mut Editor<'a, '_>,
+        &Part<'a, u8>,
+    ) -> Result<DataEntry, TranslateError>,
+    kept_entry: impl FnMut(u8, &[u8]),
+) -> Result<DataEnd, TranslateError> {
+    let end = filter_entity_data(hop, session, out, packet, entry, kept_entry)?;
+    if end == DataEnd::Dropped {
+        session.count_drop();
+    }
+    Ok(end)
+}
+
+pub fn filter_entity_data(
+    hop: &HopContext,
+    session: &mut SessionState,
+    out: &mut Records<'_>,
+    packet: DataPacket<'_>,
     mut entry: impl for<'a> FnMut(
         &mut Stacks<'_>,
         &mut Editor<'a, '_>,
@@ -175,7 +194,6 @@ pub fn map_entity_data_with(
     })?;
     if untyped_high || (seen > 0 && kept == 0) {
         out.buf.truncate(start);
-        session.count_drop();
         Ok(DataEnd::Dropped)
     } else {
         session.count_degraded(degraded);

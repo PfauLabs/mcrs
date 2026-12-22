@@ -10573,15 +10573,21 @@ dependencies = [
 name = "mcrs_minecraft_protocol_translation_770"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_attribute_key",
+ "mcrs_minecraft_chunk",
+ "mcrs_minecraft_command_tree",
+ "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_shape_codec",
+ "mcrs_minecraft_nbt",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_layout",
  "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_protocol_translation_core",
  "mcrs_minecraft_protocol_translation_rules",
+ "mcrs_minecraft_resource",
  "serde_json",
 ]
 

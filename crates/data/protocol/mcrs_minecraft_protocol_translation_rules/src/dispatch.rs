@@ -8,6 +8,7 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState,
     TranslateError, drop_unmapped, renumber,
@@ -16,7 +17,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use crate::chunk::{
     LevelEvents, block_entity_counted, block_entity_nbt, block_entity_types, map_section_updates,
 };
-use crate::command_tree::{NodeChecks, command_nodes, parser, suggestion_name};
+use crate::command_tree::{NodeChecks, argument_parser, command_nodes, suggestion_name};
 use crate::item_packets::{
     HiddenWindows, WindowEnd, clears_creative_slot, creative_slot, item_packet, item_route,
 };
@@ -103,7 +104,13 @@ pub fn hidden_window(
 }
 
 pub fn commands<S>(c: &mut Ctx<'_, S>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    command_tree(c, frame, NodeChecks::Lenient, parser, suggestion_name)
+    command_tree(
+        c,
+        frame,
+        NodeChecks::Lenient,
+        argument_parser,
+        suggestion_name,
+    )
 }
 
 pub fn command_tree<S>(
@@ -113,13 +120,27 @@ pub fn command_tree<S>(
     parser: fn(&HopContext, &SessionState, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
     suggestions: fn(&mut Editor<'_, '_>) -> Result<(), TranslateError>,
 ) -> Result<Handled, TranslateError> {
+    command_tree_with(c, frame, checks, parser, suggestions, |_, _, _| Ok(()))
+}
+
+pub type NodeFinish =
+    for<'a> fn(&mut Editor<'a, '_>, &Part<'a, u8>, Option<&'a [u8]>) -> Result<(), TranslateError>;
+
+pub fn command_tree_with<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    checks: NodeChecks,
+    parser: fn(&HopContext, &SessionState, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
+    suggestions: fn(&mut Editor<'_, '_>) -> Result<(), TranslateError>,
+    finish: NodeFinish,
+) -> Result<Handled, TranslateError> {
     let target = c.target()?;
     let hop = c.hop;
     let session = &mut *c.session;
     let mut edits = core::mem::take(&mut session.edits);
     let state = &*session;
     let written = c.out.edit_changed(&mut edits, target, frame.body, |e| {
-        command_nodes(e, checks, |e| parser(hop, state, e), suggestions)
+        command_nodes(e, checks, |e| parser(hop, state, e), suggestions, finish)
     });
     session.edits = edits;
     written.map(Handled::edited)

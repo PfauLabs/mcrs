@@ -9,14 +9,15 @@ use mcrs_minecraft_item_shape::{
     WireSink,
 };
 use mcrs_minecraft_item_shape_codec::SavedPlace;
+use mcrs_minecraft_nbt::split_wire;
 use mcrs_minecraft_protocol::nbt::split_wire_below;
 use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    Direction, Malformed, SoundHolder, TranslateError, sound_holder,
+    Direction, Editor, Malformed, TranslateError, sound_holder,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, RemovalCut, StackRules, StackSplice, TagForm,
-    mapped_component, no_prelude, same_key, slot_display, substitute_key,
+    AdvancementPosition, Count, MissingComponent, RemovalCut, StackRules, StackSplice, Stacks,
+    TagForm, mapped_component, no_prelude, same_key, slot_display, substitute_key,
 };
 
 use crate::body::{self, HOVERS};
@@ -39,6 +40,13 @@ pub(crate) static RULES: StackRules = StackRules {
     advancement: AdvancementPosition::InDisplay,
     text: |e, field| HOVERS.text(e, field),
 };
+
+pub(crate) fn down(
+    stacks: &mut Stacks<'_>,
+    editor: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    RULES.down(stacks, editor)
+}
 
 fn patch<'a>(
     core: &mut StackSplice<'_, 'a, '_>,
@@ -156,14 +164,8 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             }
             return self.write(out, &(VarInt(0), key, range));
         };
-        let direct = SOUND_IDS
-            .iter()
-            .find(|sound| self.core.direction() == Direction::Up && sound.older == Some(id));
-        let mapped = match direct {
-            Some(sound) => SoundHolder::Direct(sound.key),
-            None => sound_holder(&self.core.remaps().sound_event, id)
-                .map_err(|error| self.core.fail(error))?,
-        };
+        let mapped = sound_holder(&self.core.remaps().sound_event, id)
+            .map_err(|error| self.core.fail(error))?;
         self.write(out, &mapped)
     }
 
@@ -272,6 +274,17 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             .map(drop)
     }
 
+    fn source_only_attribute_named(&mut self, mut nbt: &'a [u8]) -> Result<bool, ShapeError> {
+        let start = nbt;
+        split_wire(&mut nbt)
+            .map_err(|_| self.core.fail(TranslateError::Malformed(Malformed::Stack)))?;
+        let tag = self.core.saved_tag(Token {
+            at: start,
+            rest: nbt,
+        })?;
+        Ok(body::names_source_only_attribute(&tag))
+    }
+
     fn custom_data_predicate(&self, node: NodeId) -> bool {
         let from = self.core.remaps().from;
         from.data_component_predicate_types
@@ -327,6 +340,14 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         form: IdForm,
         token: Token<'a>,
     ) -> Result<i32, ShapeError> {
+        if self.core.direction() == Direction::Down
+            && table == NameTable::DataComponentPredicateType
+            && self.core.predicate_key(id) == Some(DataComponentPredicateType::AttributeModifiers)
+            && self.source_only_attribute_named(token.rest)?
+        {
+            self.core.discard_predicate(token)?;
+            return Ok(id);
+        }
         self.core.entry(table, id, form, token)
     }
 

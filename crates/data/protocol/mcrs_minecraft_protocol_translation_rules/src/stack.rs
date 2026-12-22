@@ -20,6 +20,7 @@ use mcrs_minecraft_item_table::DefaultHistory;
 use mcrs_minecraft_item_table::DefaultPatch;
 use mcrs_minecraft_item_table::DefaultPatches;
 use mcrs_minecraft_item_table::DefaultValue;
+use mcrs_minecraft_nbt::split_wire;
 use mcrs_minecraft_nbt::split_wire_below;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
@@ -624,6 +625,22 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         self.cuts = self.cuts.saturating_add(1);
         self.count(1);
         Ok(())
+    }
+
+    pub fn discard_predicate(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
+        let source = self.source();
+        let from = source
+            .len()
+            .checked_sub(token.at.len())
+            .and_then(|offset| offset.checked_sub(1))
+            .and_then(|offset| source.get(offset..));
+        let Some(from) = from else {
+            return Err(self.fail(TranslateError::Internal));
+        };
+        let mut after = token.rest;
+        split_wire(&mut after)
+            .map_err(|_| self.fail(TranslateError::Malformed(Malformed::Stack)))?;
+        self.discard(from, after)
     }
 
     pub fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Component, ShapeError> {

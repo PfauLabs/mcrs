@@ -359,6 +359,7 @@ pub(crate) static BLOCK_RULES: [BlockRule; 1] = [BlockRule {
     fixed: &[],
     mapped: &[MappedProperty {
         property: "instrument",
+        source: "instrument",
         default: "harp",
         values: &[
             MappedValue {

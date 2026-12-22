@@ -244,27 +244,34 @@ pub(crate) static KEY_RENAMES: [KeySubstitute; 3] = [
         substitute: "minecraft:item.lead.tied",
     },
 ];
-use mcrs_minecraft_protocol_translation_rules::BlockRule;
+use mcrs_minecraft_protocol_translation_rules::{BlockRule, MappedProperty, MappedValue};
 pub(crate) static BLOCK_RULES: [BlockRule; 1] = [BlockRule {
     block: "minecraft:dried_ghast",
     dropped: &["facing", "hydration", "waterlogged"],
     fixed: &[],
-    mapped: &[],
+    mapped: &[MappedProperty {
+        property: "hatch",
+        source: "hydration",
+        default: "0",
+        values: &[
+            MappedValue { from: "0", to: "0" },
+            MappedValue { from: "1", to: "1" },
+            MappedValue { from: "2", to: "2" },
+            MappedValue { from: "3", to: "2" },
+        ],
+    }],
 }];
 pub(crate) struct SoundIds {
     pub(crate) key: &'static str,
     pub(crate) newer: Option<u32>,
-    pub(crate) older: Option<u32>,
 }
 pub(crate) static SOUND_IDS: [SoundIds; 2] = [
     SoundIds {
         key: "minecraft:item.shears.snip",
         newer: Some(1296),
-        older: None,
     },
     SoundIds {
         key: "minecraft:entity.puffer_fish.ambient",
         newer: None,
-        older: Some(1179),
     },
 ];

@@ -1,10 +1,10 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_5;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
-use mcrs_minecraft_protocol_translation_core::Schema;
+use mcrs_minecraft_protocol_translation_core::{Schema, source_only_sound};
 use mcrs_minecraft_protocol_translation_rules::{
     HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule, any_uuid,
-    apply_block_rules, child_mut, same_key, source_only_in, substitute_key,
+    apply_block_rules, child_mut, direct_sound, same_key, source_only_in, substitute_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -24,6 +24,11 @@ const KEPT: [&str; 5] = [
 ];
 const STRINGS_OF_TEXTS: [&str; 3] = ["text", "translate", "fallback"];
 const PAGES: &str = "pages";
+const JUKEBOX_SONG: &str = "minecraft:jukebox_song";
+const SOUND_EVENT: &str = "sound_event";
+const SOUND_REGISTRY: &str = "minecraft:sound_event";
+const PREDICATES: &str = "predicates";
+const ATTRIBUTE: &str = "attribute";
 const TYPE: &str = "type";
 
 static WALK: KeyWalk<()> = KeyWalk::flat(
@@ -45,6 +50,25 @@ pub(crate) static HOVERS: Hovers = Hovers {
     objects: ObjectContent::Keep,
     removed_clicks: &["show_dialog", "custom"],
 };
+
+pub(crate) fn registry(registry: &str, body: &mut NbtTag) -> u64 {
+    if registry == JUKEBOX_SONG
+        && let NbtTag::Compound(song) = body
+        && let Some(sound) = child_mut(song, SOUND_EVENT)
+        && matches!(sound, NbtTag::String(key) if direct(key))
+        && let NbtTag::String(key) = core::mem::replace(sound, NbtTag::Byte(0))
+    {
+        *sound = direct_sound(key);
+    }
+    saved(body)
+}
+
+fn direct(key: &str) -> bool {
+    let substituted = KEY_SUBSTITUTES
+        .iter()
+        .any(|row| row.registry == SOUND_REGISTRY && same_key(row.key, key));
+    !substituted && Schema::of(PROTOCOL_1_21_5).is_some_and(|older| source_only_sound(older, key))
+}
 
 pub(crate) fn components(hovers: &Hovers, compound: &mut NbtCompound) -> u64 {
     apply_block_rules(compound, &BLOCK_RULES);
@@ -69,6 +93,18 @@ fn component(hovers: &Hovers, name: &str, child: &mut NbtTag) -> u64 {
         && let NbtTag::Compound(book) = child
     {
         return child_mut(book, PAGES).map_or(0, |pages| texts(hovers, pages));
+    }
+    if name == PREDICATES
+        && let NbtTag::Compound(predicates) = child
+    {
+        let before = predicates.child_tags.len();
+        predicates.child_tags.retain(|(key, value)| {
+            !(same_key(ATTRIBUTE_MODIFIERS, key) && names_source_only_attribute(value))
+        });
+        let removed =
+            u64::try_from(before.saturating_sub(predicates.child_tags.len())).unwrap_or(u64::MAX);
+        return removed
+            .saturating_add(WALK.child(name, child, &mut |inner| components(hovers, inner)));
     }
     if same_key(DEBUG_STICK_STATE, name) {
         return debug_stick(child);
@@ -104,6 +140,24 @@ fn attribute_modifiers(hovers: &Hovers, modifiers: &mut NbtTag) -> u64 {
         )
     });
     u64::try_from(before.saturating_sub(modifiers.len())).unwrap_or(u64::MAX)
+}
+
+pub(crate) fn names_source_only_attribute(tag: &NbtTag) -> bool {
+    match tag {
+        NbtTag::Compound(compound) => compound.child_tags.iter().any(|(name, child)| {
+            (name == ATTRIBUTE && names_source_only(child)) || names_source_only_attribute(child)
+        }),
+        NbtTag::List(items) => items.iter().any(names_source_only_attribute),
+        _ => false,
+    }
+}
+
+fn names_source_only(value: &NbtTag) -> bool {
+    match value {
+        NbtTag::String(key) => source_only_in(HOVERS.layouts, KeyTable::Attribute, key),
+        NbtTag::List(keys) => keys.iter().any(names_source_only),
+        _ => false,
+    }
 }
 
 pub(crate) fn debug_stick(state: &mut NbtTag) -> u64 {

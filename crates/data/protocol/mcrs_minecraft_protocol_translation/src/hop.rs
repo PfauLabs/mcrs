@@ -239,24 +239,27 @@ const RULES_771: HopRules = HopRules {
 #[cfg(feature = "oldest-770")]
 const RULES_770: HopRules = HopRules {
     profile: || EndpointProfile::of(hop770::HOP.protocol),
-    down: |hop, shared, _, phase, frame, out| {
+    down: |hop, shared, states, phase, frame, out| {
         rules::down(
             &hop770::HOP,
-            &mut Ctx::new(hop, shared, &mut (), out),
+            &mut Ctx::new(hop, shared, &mut states.v770, out),
             phase,
             frame,
         )
     },
-    up: |hop, shared, _, phase, frame, out| {
+    up: |hop, shared, states, phase, frame, out| {
         rules::up(
             &hop770::HOP,
-            &mut Ctx::new(hop, shared, &mut (), out),
+            &mut Ctx::new(hop, shared, &mut states.v770, out),
             phase,
             frame,
         )
     },
     session_scope: |phase, id| hop770::HOP.is_session(phase, id),
-    level_end: None,
+    level_end: Some(|_, _, states, _| {
+        states.v770.level_end();
+        Ok(())
+    }),
 };
 
 #[cfg(feature = "oldest-769")]

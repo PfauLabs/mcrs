@@ -284,9 +284,25 @@ pub fn recipes(
     let sets = e.read::<VarInt>()?.value().0;
     for _ in 0..sets {
         e.read::<&[u8]>()?;
-        let items = e.read::<VarInt>()?.value().0;
-        for _ in 0..items {
-            e.map_var_int(&stacks.remaps().item)?;
+        let items = e.read::<VarInt>()?;
+        let mut listed = Vec::new();
+        let mut repeated = false;
+        for _ in 0..items.value().0 {
+            let mut mapped = 0;
+            let item = e.span(|e| {
+                mapped = e.map_var_int(&stacks.remaps().item)?;
+                Ok(())
+            })?;
+            if listed.contains(&mapped) {
+                e.remove(&item)?;
+                repeated = true;
+            } else {
+                listed.push(mapped);
+            }
+        }
+        if repeated {
+            let kept = u32::try_from(listed.len()).map_err(|_| TranslateError::Internal)?;
+            e.recount(&items, kept)?;
         }
     }
     let recipes = e.read::<VarInt>()?.value().0;

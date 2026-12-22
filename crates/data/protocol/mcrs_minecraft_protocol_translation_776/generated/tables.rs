@@ -797,6 +797,7 @@ pub(crate) static BLOCK_RULES: [BlockRule; 2] = [
         fixed: &[],
         mapped: &[MappedProperty {
             property: "facing",
+            source: "facing",
             default: "north",
             values: &[
                 MappedValue {

@@ -60,6 +60,8 @@ pub fn sound_holder(remap: &Remap, id: u32) -> Result<SoundHolder, TranslateErro
 }
 
 fn older_only_sound(remap: &Remap, id: u32) -> Option<&'static str> {
-    let empty = remap.from().empty_sound();
-    (empty == Some(id)).then_some(INTENTIONALLY_EMPTY)
+    if remap.from().empty_sound() == Some(id) {
+        return Some(INTENTIONALLY_EMPTY);
+    }
+    remap.from().older_only_sound(id)
 }

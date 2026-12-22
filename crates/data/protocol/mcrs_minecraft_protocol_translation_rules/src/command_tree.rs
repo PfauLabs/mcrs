@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_text::RawText;
 
-pub(crate) fn parser(
+pub fn argument_parser(
     hop: &HopContext,
     session: &SessionState,
     e: &mut Editor<'_, '_>,
@@ -84,6 +84,11 @@ pub(crate) fn command_nodes<'a>(
     checks: NodeChecks,
     mut parser: impl FnMut(&mut Editor<'a, '_>) -> Result<(), TranslateError>,
     mut suggestions: impl FnMut(&mut Editor<'a, '_>) -> Result<(), TranslateError>,
+    mut finish: impl FnMut(
+        &mut Editor<'a, '_>,
+        &Part<'a, u8>,
+        Option<&'a [u8]>,
+    ) -> Result<(), TranslateError>,
 ) -> Result<(), TranslateError> {
     let nodes = count(e, checks)?;
     for _ in 0..nodes {
@@ -120,12 +125,14 @@ pub(crate) fn command_nodes<'a>(
                 NodeChecks::Strict => drop(e.read::<&str>()?),
             }
         }
-        if kind == KIND_ARGUMENT {
+        let argument = (kind == KIND_ARGUMENT).then(|| e.rest());
+        if argument.is_some() {
             parser(e)?;
         }
         if suggested {
             suggestions(e)?;
         }
+        finish(e, &flags, argument)?;
     }
     if checks == NodeChecks::Strict {
         e.read::<VarInt>()?;

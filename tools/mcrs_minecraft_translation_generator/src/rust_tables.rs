@@ -13,8 +13,8 @@ use crate::error::TranslationError;
 use crate::remap::{
     BLOCK, Generated, ITEM, PACKET_TABLES, Result, Schema, VersionFile, attach_substitutes,
     bed_states, block_rules, check_hop_complete, empty_sounds, falling_blocks, flowing_fluids,
-    invalid, key_index, key_renames, key_substitutes, packet_ids, read_json, read_schema,
-    source_only_entity_blocks, source_only_sounds,
+    invalid, key_index, key_renames, key_substitutes, older_only_sounds, packet_ids, read_json,
+    read_schema, source_only_entity_blocks, source_only_sounds,
 };
 use mcrs_minecraft_command_tree::ArgumentForm;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -94,7 +94,7 @@ const ID_REGISTRIES: [IdRegistry; 11] = [
     id_registry(
         "minecraft:command_argument_type",
         Emit::Constants,
-        &[776, 777, 778],
+        &[770, 771, 776, 777, 778],
     ),
     id_registry("minecraft:debug_subscription", Emit::Constants, &[773]),
     id_registry(
@@ -840,14 +840,13 @@ fn sound_ids(translation: &Path, older: &Schema, newer: &Schema) -> Result<Strin
     for key in &rules.sound_ids {
         writeln!(
             rows,
-            "SoundIds {{ key: {key:?}, newer: {}, older: {} }},",
-            id(newer, key)?,
-            id(older, key)?
+            "SoundIds {{ key: {key:?}, newer: {} }},",
+            id(newer, key)?
         )
         .map_err(invalid)?;
     }
     Ok(format!(
-        "pub(crate) struct SoundIds {{ pub(crate) key: &'static str, pub(crate) newer: Option<u32>, pub(crate) older: Option<u32> }}\n\
+        "pub(crate) struct SoundIds {{ pub(crate) key: &'static str, pub(crate) newer: Option<u32> }}\n\
          pub(crate) static SOUND_IDS: [SoundIds; {}] = [\n{rows}];\n",
         rules.sound_ids.len()
     ))
@@ -1102,6 +1101,7 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
 
     let mut source = tables_source(&schemas, native, &registries, order.len(), &rows, &out);
     source.push_str(&source_only_sounds(&schemas)?);
+    source.push_str(&older_only_sounds(&schemas)?);
     source.push_str(&flowing_fluids(&schemas)?);
     let mut outputs = vec![
         Output {

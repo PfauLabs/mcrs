@@ -38,6 +38,7 @@ pub struct MappedValue {
 
 pub struct MappedProperty {
     pub property: &'static str,
+    pub source: &'static str,
     pub default: &'static str,
     pub values: &'static [MappedValue],
 }
@@ -192,22 +193,23 @@ fn apply_rule(compound: &mut NbtCompound, rule: &BlockRule) {
         Some(NbtTag::Compound(values)) => core::mem::replace(values, NbtCompound::new()),
         _ => NbtCompound::new(),
     };
+    let mapped: Vec<_> = rule
+        .mapped
+        .iter()
+        .filter_map(|property| {
+            let current = match values.get(property.source) {
+                Some(NbtTag::String(value)) => value.as_str(),
+                _ => property.default,
+            };
+            let row = property.values.iter().find(|row| row.from == current)?;
+            Some((property.property, row.to))
+        })
+        .collect();
     values
         .child_tags
         .retain(|(key, _)| !rule.dropped.contains(&key.as_str()));
-    for property in rule.mapped {
-        let current = match values.get(property.property) {
-            Some(NbtTag::String(value)) => value.as_str(),
-            _ => property.default,
-        };
-        let mapped = property
-            .values
-            .iter()
-            .find(|row| row.from == current)
-            .map(|row| row.to);
-        if let Some(value) = mapped {
-            values.put_string(property.property, value.to_string());
-        }
+    for (property, value) in mapped {
+        values.put_string(property, value.to_string());
     }
     for fixed in rule.fixed {
         values.put_string(fixed.property, fixed.value.to_string());
@@ -442,6 +444,7 @@ mod tests {
         }],
         mapped: &[MappedProperty {
             property: "facing",
+            source: "facing",
             default: "north",
             values: &[
                 MappedValue {

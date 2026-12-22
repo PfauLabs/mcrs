@@ -1,6 +1,10 @@
 {
   "minecraft:block": {
-    "minecraft:dried_ghast": "minecraft:sniffer_egg"
+    "minecraft:dried_ghast": {
+      "to": "minecraft:sniffer_egg",
+      "from": { "hatch": "hydration" },
+      "values": { "hatch": { "0": "0", "1": "1", "2": "2", "3": "2" } }
+    }
   },
   "minecraft:item": {
     "minecraft:dried_ghast": "minecraft:sniffer_egg",

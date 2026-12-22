@@ -92,6 +92,8 @@ enum SubstituteRow {
 struct MappedRow {
     to: String,
     values: BTreeMap<String, BTreeMap<String, String>>,
+    #[serde(default)]
+    from: BTreeMap<String, String>,
 }
 
 #[derive(Default)]
@@ -99,6 +101,13 @@ pub(crate) struct Substitute {
     pub(crate) to: String,
     fixed: BTreeMap<String, String>,
     mapped: BTreeMap<String, BTreeMap<String, String>>,
+    renamed: BTreeMap<String, String>,
+}
+
+impl Substitute {
+    fn source_property<'a>(&'a self, property: &'a str) -> &'a str {
+        self.renamed.get(property).map_or(property, String::as_str)
+    }
 }
 
 type Substitutes = BTreeMap<String, BTreeMap<String, Substitute>>;
@@ -268,7 +277,10 @@ fn check_block_rule(
     }
     for (property, values) in &substitute.mapped {
         let (Some(from), Some(to)) = (
-            source.properties.iter().find(|row| row.name == *property),
+            source
+                .properties
+                .iter()
+                .find(|row| row.name == substitute.source_property(property)),
             target.properties.iter().find(|row| row.name == *property),
         ) else {
             return Err(bad(format!("{property} is not a property of both blocks")));
@@ -286,6 +298,13 @@ fn check_block_rule(
                 target.name
             )));
         }
+    }
+    if let Some(property) = substitute
+        .renamed
+        .keys()
+        .find(|property| !substitute.mapped.contains_key(*property))
+    {
+        return Err(bad(format!("{property} is renamed and has no value map")));
     }
     Ok(())
 }
@@ -324,9 +343,9 @@ fn check_substitutes(
         let is_block = registry == BLOCK;
         let mut parsed = BTreeMap::new();
         for (key, row) in rows {
-            let (text, mapped, object) = match row {
-                SubstituteRow::Plain(text) => (text, BTreeMap::new(), false),
-                SubstituteRow::Mapped(row) => (row.to, row.values, true),
+            let (text, mapped, renamed, object) = match row {
+                SubstituteRow::Plain(text) => (text, BTreeMap::new(), BTreeMap::new(), false),
+                SubstituteRow::Mapped(row) => (row.to, row.values, row.from, true),
             };
             let (to, fixed) = parse_target(path, &key, &text)?;
             if !is_block && (object || !fixed.is_empty()) {
@@ -349,7 +368,12 @@ fn check_substitutes(
                     older.protocol
                 )));
             }
-            let substitute = Substitute { to, fixed, mapped };
+            let substitute = Substitute {
+                to,
+                fixed,
+                mapped,
+                renamed,
+            };
             if is_block {
                 check_block_rule(path, &key, &substitute, older, newer)?;
             }
@@ -412,8 +436,14 @@ fn substitute_state(
             .and_then(|rule| rule.fixed.get(&property.name))
             .map(String::as_str)
             .or_else(|| {
-                let map = rule?.mapped.get(&property.name)?;
-                map.get(same_name?).map(String::as_str)
+                let rule = rule?;
+                let map = rule.mapped.get(&property.name)?;
+                let source = rule.source_property(&property.name);
+                let index = block
+                    .properties
+                    .iter()
+                    .position(|other| other.name == source)?;
+                map.get(*values.get(index)?).map(String::as_str)
             })
             .or(same_name)
             .unwrap_or(default);
@@ -954,6 +984,36 @@ pub(crate) fn source_only_sounds(schemas: &[Schema]) -> Result<String> {
     ))
 }
 
+pub(crate) fn older_only_sounds(schemas: &[Schema]) -> Result<String> {
+    let mut rows = String::new();
+    let mut len = 0usize;
+    for from in 0..schemas.len().saturating_sub(1) {
+        let keys = schemas
+            .get(from)
+            .and_then(|schema| schema.domains.get(SOUND_EVENT));
+        let Some(keys) = keys else {
+            continue;
+        };
+        let Some(table) = chain(schemas, SOUND_EVENT, from, from.saturating_add(1))? else {
+            continue;
+        };
+        for (id, _) in table.iter().enumerate().filter(|(_, entry)| **entry == 0) {
+            let key = keys
+                .get(id)
+                .ok_or_else(|| invalid(format!("{SOUND_EVENT}: {id} has no key")))?;
+            writeln!(
+                rows,
+                "SourceOnlySound {{ from: {from}, id: {id}, key: {key:?} }},"
+            )
+            .map_err(invalid)?;
+            len = len.saturating_add(1);
+        }
+    }
+    Ok(format!(
+        "pub(crate) static OLDER_ONLY_SOUNDS: [SourceOnlySound; {len}] = [\n{rows}];\n"
+    ))
+}
+
 pub(crate) fn key_substitutes(older: &Schema) -> Result<String> {
     let mut targets: BTreeMap<(&str, &str), &str> = BTreeMap::new();
     let tables = older
@@ -1038,7 +1098,12 @@ pub(crate) fn block_rules(older: &Schema, newer: &Schema) -> Result<String> {
             })
             .collect();
         let mut mapped = Vec::new();
-        for (property, values) in rule.into_iter().flat_map(|rule| &rule.mapped) {
+        for (rule, property, values) in rule.into_iter().flat_map(|rule| {
+            rule.mapped
+                .iter()
+                .map(move |(property, values)| (rule, property, values))
+        }) {
+            let from = rule.source_property(property);
             let source = state_values(
                 block,
                 usize::try_from(block.default_offset).map_err(invalid)?,
@@ -1046,7 +1111,7 @@ pub(crate) fn block_rules(older: &Schema, newer: &Schema) -> Result<String> {
             let default = block
                 .properties
                 .iter()
-                .position(|row| row.name == *property)
+                .position(|row| row.name == from)
                 .and_then(|index| source.get(index))
                 .ok_or_else(|| invalid(format!("{}: {property} has no default", block.name)))?;
             let pairs: Vec<String> = values
@@ -1054,7 +1119,7 @@ pub(crate) fn block_rules(older: &Schema, newer: &Schema) -> Result<String> {
                 .map(|(from, to)| format!("MappedValue {{ from: {from:?}, to: {to:?} }}"))
                 .collect();
             mapped.push(format!(
-                "MappedProperty {{ property: {property:?}, default: {default:?}, values: &[{}] }}",
+                "MappedProperty {{ property: {property:?}, source: {from:?}, default: {default:?}, values: &[{}] }}",
                 pairs.join(", ")
             ));
         }
