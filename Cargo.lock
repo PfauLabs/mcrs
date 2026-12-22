@@ -10365,6 +10365,7 @@ dependencies = [
  "mcrs_minecraft_item_stack_saved",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_item_table",
+ "mcrs_minecraft_map_decoration",
  "mcrs_minecraft_menu_key",
  "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_nbt",
@@ -10386,6 +10387,7 @@ dependencies = [
  "mcrs_minecraft_snbt",
  "mcrs_minecraft_sound",
  "mcrs_minecraft_sound_key",
+ "mcrs_minecraft_team",
  "mcrs_minecraft_text",
  "mcrs_minecraft_trim",
  "mcrs_minecraft_wire",
@@ -10393,6 +10395,7 @@ dependencies = [
  "mcrs_voxel",
  "serde",
  "serde_json",
+ "thiserror 2.0.18",
  "uuid",
 ]
 
@@ -11645,6 +11648,10 @@ dependencies = [
 [[package]]
 name = "mcrs_minecraft_team"
 version = "0.5.8"
+dependencies = [
+ "bitfield-struct",
+ "mcrs_minecraft_wire",
+]
 
 [[package]]
 name = "mcrs_minecraft_text"

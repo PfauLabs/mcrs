@@ -44,6 +44,10 @@ serde = { workspace = true, features = ["derive"] }
 uuid = { workspace = true, features = ["serde"] }
 bitfield-struct.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
+mcrs_minecraft_map_decoration.workspace = true
+mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
+mcrs_minecraft_team = { workspace = true, features = ["wire"] }
+thiserror.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_item_stack_hash.workspace = true
@@ -63,7 +67,6 @@ mcrs_minecraft_particle_key.workspace = true
 anyhow.workspace = true
 bytes.workspace = true
 mcrs_minecraft_snbt.workspace = true
-mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
 mcrs_minecraft_sound_key.workspace = true
 mcrs_minecraft_item_registries.workspace = true
 mcrs_minecraft_item_table.workspace = true

@@ -195,7 +195,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### sound
 
-- `mcrs_minecraft_sound`: Sound events
+- `mcrs_minecraft_sound`: Sound events and sound categories
 - `mcrs_minecraft_sound_key`: The keys of the sound event registry and the block sound set registry
 
 ### value
@@ -251,7 +251,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_scheduled_tick`: Scheduled block and fluid ticks: tick kinds, urgency, pending ticks and the scheduling view over a volume
 - `mcrs_minecraft_static_registry`: The StaticEntry trait and the helpers that number the entries of a static registry by protocol id
 - `mcrs_minecraft_structure_piece`: The saved form of a structure piece: the piece tags of the chunk record, their registry of piece types and its keys
-- `mcrs_minecraft_team`: The collision rule of a team
+- `mcrs_minecraft_team`: The collision rule, the name tag visibility and the options of a team, with their wire codecs
 - `mcrs_minecraft_trim`: The values of the trim material and trim pattern registries
 - `mcrs_minecraft_variant_file`: The loaded files of the mob variant registries with spawn conditions and their spawn selectors
 - `mcrs_minecraft_world_preset`: The world presets and the dimension list: dimension entries, chunk generators and the world preset keys

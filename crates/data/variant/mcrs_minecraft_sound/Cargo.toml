@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_sound"
-description = "Sound events"
+description = "Sound events and sound categories"
 version.workspace = true
 edition.workspace = true
 
