@@ -120,7 +120,7 @@ fn every_server_body_decodes_and_encodes_to_the_same_bytes() {
 enum Expected {
     Refused,
     Accepted,
-    Value(ClientboundGamePacket<'static>),
+    Value(Box<ClientboundGamePacket<'static>>),
 }
 
 fn text(value: &str) -> RawText<'static> {
@@ -198,23 +198,27 @@ fn the_codec_reacts_to_each_injected_body_as_the_specification_states() {
         ("bar-operation-6", 0, Refused),
         ("bar-colour-7", 0, Refused),
         ("bar-style-5", 0, Refused),
-        ("team-unknown-action", 0, Value(team_unknown(9))),
-        ("team-negative-action", 0, Value(team_unknown(-1))),
+        ("team-unknown-action", 0, Value(Box::new(team_unknown(9)))),
+        ("team-negative-action", 0, Value(Box::new(team_unknown(-1)))),
         ("team-trailing-settings", 0, Accepted),
         ("team-trailing-settings", 1, Refused),
         (
             "team-unknown-ids",
             0,
-            Value(team_update("UNKNOWN ", NamedColor::Black)),
+            Value(Box::new(team_update("UNKNOWN ", NamedColor::Black))),
         ),
         (
             "team-negative-ids",
             0,
-            Value(team_update("MINUS ", NamedColor::Black)),
+            Value(Box::new(team_update("MINUS ", NamedColor::Black))),
         ),
         ("map-rotation-bits", 0, Accepted),
-        ("map-long-data", 0, Value(map_data(Some(long_data)))),
-        ("map-height-0", 0, Value(map_data(None))),
+        (
+            "map-long-data",
+            0,
+            Value(Box::new(map_data(Some(long_data)))),
+        ),
+        ("map-height-0", 0, Value(Box::new(map_data(None)))),
         ("map-short-data", 0, Refused),
         ("map-empty-data", 0, Refused),
         ("map-index-high", 0, Refused),
@@ -223,12 +227,14 @@ fn the_codec_reacts_to_each_injected_body_as_the_specification_states() {
         (
             "bar-flags",
             0,
-            Value(bar_flags(BossBarFlags::new().with_darken_sky(true))),
+            Value(Box::new(bar_flags(
+                BossBarFlags::new().with_darken_sky(true),
+            ))),
         ),
         (
             "bar-flags-high-bits",
             0,
-            Value(bar_flags(BossBarFlags::new())),
+            Value(Box::new(bar_flags(BossBarFlags::new()))),
         ),
         ("sound-category-10", 0, Accepted),
         ("sound-category-11", 0, Refused),

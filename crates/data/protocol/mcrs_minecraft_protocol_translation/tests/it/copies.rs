@@ -609,15 +609,17 @@ fn map_item_data(kind: MapDecorationType) -> Vec<u8> {
     })
 }
 
-#[test]
-fn each_display_and_sound_packet_reaches_a_1_21_6_client() {
-    let pig = "minecraft:entity.pig.ambient";
-    let horn = "minecraft:item.goat_horn.sound.0";
-    for key in [pig, horn] {
-        assert_ne!(sound(778, key), sound(771, key), "{key}");
+fn assert_reaches_a_1_21_6_client(rows: impl IntoIterator<Item = (&'static str, Packet, Packet)>) {
+    let mut copies = Copies::joined(PROTOCOL_1_21_6, <[u8]>::to_vec);
+    for (name, (id, body), old) in rows {
+        assert_eq!(copies.send(&packet(id, &body)), [old], "{name}");
     }
-    let position = SoundPosition::from(DVec3::new(0.5, -60.0, 0.5));
-    let after_holder = |rest: &[&[u8]]| rest.concat();
+}
+
+#[test]
+fn each_title_packet_reaches_a_1_21_6_client() {
+    use clientbound_v771::play_clientbound as old;
+    use clientbound_v778::play_clientbound as new;
 
     let title = |entity| {
         encoded(&ClientboundSetTitleText {
@@ -631,6 +633,35 @@ fn each_display_and_sound_packet_reaches_a_1_21_6_client() {
         fade_out: 20,
     });
     let clear = encoded(&ClientboundClearTitles { reset_times: true });
+    assert_reaches_a_1_21_6_client([
+        (
+            "set_title_text",
+            (new::SET_TITLE_TEXT, title("minecraft:cushion")),
+            (old::SET_TITLE_TEXT, title("minecraft:interaction")),
+        ),
+        (
+            "set_subtitle_text",
+            (new::SET_SUBTITLE_TEXT, subtitle.clone()),
+            (old::SET_SUBTITLE_TEXT, subtitle),
+        ),
+        (
+            "set_titles_animation",
+            (new::SET_TITLES_ANIMATION, animation.clone()),
+            (old::SET_TITLES_ANIMATION, animation),
+        ),
+        (
+            "clear_titles",
+            (new::CLEAR_TITLES, clear.clone()),
+            (old::CLEAR_TITLES, clear),
+        ),
+    ]);
+}
+
+#[test]
+fn the_team_map_and_boss_bar_packets_reach_a_1_21_6_client() {
+    use clientbound_v771::play_clientbound as old;
+    use clientbound_v778::play_clientbound as new;
+
     let team = encoded(&ClientboundSetPlayerTeam {
         name: Cow::Borrowed("t"),
         action: TeamAction::Create {
@@ -672,6 +703,42 @@ fn each_display_and_sound_packet_reaches_a_1_21_6_client() {
             flags: BossBarFlags::new().with_dense_fog(true),
         },
     });
+    assert_reaches_a_1_21_6_client([
+        (
+            "set_player_team",
+            (new::SET_PLAYER_TEAM, team),
+            (old::SET_PLAYER_TEAM, team_771),
+        ),
+        (
+            "map_item_data",
+            (
+                new::MAP_ITEM_DATA,
+                map_item_data(MapDecorationType::AncientCity),
+            ),
+            (
+                old::MAP_ITEM_DATA,
+                map_item_data(MapDecorationType::RedMarker),
+            ),
+        ),
+        (
+            "boss_event",
+            (new::BOSS_EVENT, boss.clone()),
+            (old::BOSS_EVENT, boss),
+        ),
+    ]);
+}
+
+#[test]
+fn each_sound_packet_reaches_a_1_21_6_client() {
+    use clientbound_v771::play_clientbound as old;
+    use clientbound_v778::play_clientbound as new;
+
+    let pig = "minecraft:entity.pig.ambient";
+    let horn = "minecraft:item.goat_horn.sound.0";
+    for key in [pig, horn] {
+        assert_ne!(sound(778, key), sound(771, key), "{key}");
+    }
+    let position = SoundPosition::from(DVec3::new(0.5, -60.0, 0.5));
     let positional = encoded(&ClientboundSound {
         sound: holder(pig),
         category: SoundCategory::Ui,
@@ -680,14 +747,15 @@ fn each_display_and_sound_packet_reaches_a_1_21_6_client() {
         pitch: 0.5,
         seed: 42,
     });
-    let positional_771 = after_holder(&[
-        &var(sound(771, pig) + 1),
-        &var(10),
-        &encoded(&position),
-        &1.0f32.to_be_bytes(),
-        &0.5f32.to_be_bytes(),
-        &42i64.to_be_bytes(),
-    ]);
+    let positional_771 = [
+        var(sound(771, pig) + 1),
+        var(10),
+        encoded(&position),
+        1.0f32.to_be_bytes().to_vec(),
+        0.5f32.to_be_bytes().to_vec(),
+        42i64.to_be_bytes().to_vec(),
+    ]
+    .concat();
     let on_entity = encoded(&ClientboundSoundEntity {
         sound: holder(horn),
         category: SoundCategory::Record,
@@ -696,93 +764,35 @@ fn each_display_and_sound_packet_reaches_a_1_21_6_client() {
         pitch: 1.0,
         seed: -7,
     });
-    let on_entity_771 = after_holder(&[
-        &var(sound(771, horn) + 1),
-        &var(2),
-        &var(9),
-        &4.0f32.to_be_bytes(),
-        &1.0f32.to_be_bytes(),
-        &(-7i64).to_be_bytes(),
-    ]);
+    let on_entity_771 = [
+        var(sound(771, horn) + 1),
+        var(2),
+        var(9),
+        4.0f32.to_be_bytes().to_vec(),
+        1.0f32.to_be_bytes().to_vec(),
+        (-7i64).to_be_bytes().to_vec(),
+    ]
+    .concat();
     let stop = encoded(&ClientboundStopSound {
         category: Some(SoundCategory::Ui),
         sound: Some(rl!("minecraft:entity.pig.ambient").into()),
     });
 
-    use clientbound_v771::play_clientbound as old;
-    use clientbound_v778::play_clientbound as new;
-    let rows = [
+    assert_reaches_a_1_21_6_client([
         (
-            "set_title_text",
-            new::SET_TITLE_TEXT,
-            title("minecraft:cushion"),
-            old::SET_TITLE_TEXT,
-            title("minecraft:interaction"),
+            "sound",
+            (new::SOUND, positional),
+            (old::SOUND, positional_771),
         ),
-        (
-            "set_subtitle_text",
-            new::SET_SUBTITLE_TEXT,
-            subtitle.clone(),
-            old::SET_SUBTITLE_TEXT,
-            subtitle,
-        ),
-        (
-            "set_titles_animation",
-            new::SET_TITLES_ANIMATION,
-            animation.clone(),
-            old::SET_TITLES_ANIMATION,
-            animation,
-        ),
-        (
-            "clear_titles",
-            new::CLEAR_TITLES,
-            clear.clone(),
-            old::CLEAR_TITLES,
-            clear,
-        ),
-        (
-            "set_player_team",
-            new::SET_PLAYER_TEAM,
-            team,
-            old::SET_PLAYER_TEAM,
-            team_771,
-        ),
-        (
-            "map_item_data",
-            new::MAP_ITEM_DATA,
-            map_item_data(MapDecorationType::AncientCity),
-            old::MAP_ITEM_DATA,
-            map_item_data(MapDecorationType::RedMarker),
-        ),
-        (
-            "boss_event",
-            new::BOSS_EVENT,
-            boss.clone(),
-            old::BOSS_EVENT,
-            boss,
-        ),
-        ("sound", new::SOUND, positional, old::SOUND, positional_771),
         (
             "sound_entity",
-            new::SOUND_ENTITY,
-            on_entity,
-            old::SOUND_ENTITY,
-            on_entity_771,
+            (new::SOUND_ENTITY, on_entity),
+            (old::SOUND_ENTITY, on_entity_771),
         ),
         (
             "stop_sound",
-            new::STOP_SOUND,
-            stop.clone(),
-            old::STOP_SOUND,
-            stop,
+            (new::STOP_SOUND, stop.clone()),
+            (old::STOP_SOUND, stop),
         ),
-    ];
-    let mut copies = Copies::joined(PROTOCOL_1_21_6, <[u8]>::to_vec);
-    for (name, id, body, old_id, old_body) in rows {
-        assert_eq!(
-            copies.send(&packet(id, &body)),
-            [(old_id, old_body)],
-            "{name}"
-        );
-    }
+    ]);
 }
