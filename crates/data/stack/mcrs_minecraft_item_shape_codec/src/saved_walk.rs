@@ -46,6 +46,8 @@ pub enum Rejected {
 }
 
 pub trait SavedSink {
+    const REWRITES: bool = true;
+
     fn entry(&mut self, _table: NameTable, _name: &mut NbtTag) -> Result<(), ShapeError> {
         Ok(())
     }
@@ -69,7 +71,9 @@ pub trait SavedSink {
 
 struct Probe;
 
-impl SavedSink for Probe {}
+impl SavedSink for Probe {
+    const REWRITES: bool = false;
+}
 
 pub fn walk_saved<L: NameLookup, S: SavedSink>(
     table: ShapeTable<'_>,
@@ -201,6 +205,23 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
             Shape::Stack | Shape::WireStack(_) => self.stack(tag, sink),
             Shape::Slots { max } => self.slots(*max, tag, sink),
             Shape::Optional(_) => Err(ShapeError::Malformed),
+        }
+    }
+
+    fn accepts(self, node: NodeId, tag: &mut NbtTag) -> bool {
+        self.value(node, tag, &mut Probe).is_ok()
+    }
+
+    fn rewrite<S: SavedSink>(
+        self,
+        node: NodeId,
+        accepted: &mut NbtTag,
+        sink: &mut S,
+    ) -> Result<(), ShapeError> {
+        if S::REWRITES {
+            self.value(node, accepted, sink)
+        } else {
+            Ok(())
         }
     }
 
@@ -399,8 +420,8 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
                     let case = *index
                         .and_then(|index| cases.get(index))
                         .ok_or(ShapeError::Malformed)?;
-                    if self.value(case, tag, &mut Probe).is_ok() {
-                        return self.value(case, tag, sink);
+                    if self.accepts(case, tag) {
+                        return self.rewrite(case, tag, sink);
                     }
                 }
                 return Err(ShapeError::Malformed);
@@ -450,7 +471,11 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         match (tag, bare) {
             (NbtTag::Compound(map), Some(bare)) if self.bare_text(fields, bare) => {
                 if self.fields(fields, map, &mut Probe).is_ok() {
-                    return self.fields(fields, map, sink);
+                    return if S::REWRITES {
+                        self.fields(fields, map, sink)
+                    } else {
+                        Ok(())
+                    };
                 }
                 let mut tag = NbtTag::Compound(core::mem::take(map));
                 let walked = self.bare(fields, bare, &mut tag, sink);
@@ -506,8 +531,8 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
                         self.value(field.shape, child, sink)?;
                         true
                     }
-                    Read::Lenient if self.value(field.shape, child, &mut Probe).is_ok() => {
-                        self.value(field.shape, child, sink)?;
+                    Read::Lenient if self.accepts(field.shape, child) => {
+                        self.rewrite(field.shape, child, sink)?;
                         true
                     }
                     Read::Lenient => false,
