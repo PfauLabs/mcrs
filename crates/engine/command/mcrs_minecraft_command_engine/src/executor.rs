@@ -1,5 +1,4 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::{In, With};
 use bevy_ecs::system::{Query, ResMut, SystemId};
 use bevy_ecs::world::World;
@@ -8,8 +7,10 @@ use mcrs_minecraft_command_context::{
     CommandFailure, CommandResult, CommandTargets, Handler, HandlerWorld, Invocation, Modified,
     ModifyResult,
 };
-use mcrs_minecraft_command_effects::{CommandHandlers, CommandOutbox, ModifierHandlers, Worlds};
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
+use mcrs_minecraft_command_effects::{
+    CommandHandlers, CommandOutbox, ModifierHandlers, Worlds, deliver_outbox,
+};
+use mcrs_minecraft_engine_bus::system_message;
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::Player;
@@ -109,17 +110,7 @@ pub(crate) fn settle(world: &mut World) {
             tracing::error!("the player entries of the commands did not refresh: {error}");
         }
     }
-    let Some(mut outbox) = world.get_resource_mut::<CommandOutbox>() else {
-        return;
-    };
-    let packets = mem::take(&mut outbox.packets);
-    let broadcasts = mem::take(&mut outbox.broadcasts);
-    if let Some(mut messages) = world.get_resource_mut::<Messages<OutboundPlayerPacket>>() {
-        messages.write_batch(packets);
-    }
-    for broadcast in broadcasts {
-        world.trigger(broadcast);
-    }
+    deliver_outbox(world);
 }
 
 pub(crate) fn has_health(health: Option<&Health>) -> bool {

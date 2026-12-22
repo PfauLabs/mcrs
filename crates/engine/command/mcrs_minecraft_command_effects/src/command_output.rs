@@ -1,14 +1,13 @@
-use crate::command_outbox::CommandOutbox;
+use crate::command_outbox::{CommandOutbox, deliver_outbox};
 use crate::effect_queue::{EffectQueue, apply_next};
 use crate::operator_broadcast::OperatorBroadcast;
-use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::{Commands, Res, ResMut};
 use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_command_context::{CommandFailure, CommandTargets, Invocation};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_text::{Color, IntoText, Text};
+use mcrs_minecraft_text::Text;
 
 pub const SERVER_NAME: &str = "Server";
 
@@ -29,32 +28,27 @@ impl CommandOutput<'_> {
         self.outbox.packets.push(packet);
     }
 
-    pub fn tell(&mut self, player: PlayerSession, message: Text) {
-        self.outbox.packets.extend(system_message(player, &message));
+    pub fn tell(&mut self, player: PlayerSession, message: &Text) {
+        let packet = system_message(player, message);
+        if player == PlayerSession::SERVER {
+            self.outbox.packets.extend(packet);
+        } else {
+            self.outbox.feedback.extend(packet);
+        }
     }
 
     pub fn success(&mut self, invocation: &Invocation, message: Text, feedback: Feedback) {
-        self.outbox
-            .packets
-            .extend(system_message(invocation.output, &message));
+        self.tell(invocation.output, &message);
         if feedback == Feedback::Source {
             return;
         }
-        let Some(name) = self.source_name(&invocation.source) else {
+        let Some(source_name) = self.source_name(&invocation.source).map(str::to_owned) else {
             return;
         };
-        if invocation.output != PlayerSession::SERVER {
-            tracing::info!("[{name}: {message}]");
-        }
-        let admin = Text::translate(
-            "chat.type.admin",
-            vec![name.to_owned().into_text(), message],
-        )
-        .color(Color::GRAY)
-        .italic();
         self.outbox.broadcasts.push(OperatorBroadcast {
-            source: invocation.output,
-            message: admin,
+            receiver: invocation.output,
+            source_name,
+            message,
         });
     }
 
@@ -80,27 +74,20 @@ impl CommandOutput<'_> {
 #[derive(SystemParam)]
 pub struct CommandAnswer<'w, 's> {
     output: CommandOutput<'w>,
-    packets: MessageWriter<'w, OutboundPlayerPacket>,
     commands: Commands<'w, 's>,
 }
 
 impl CommandAnswer<'_, '_> {
     pub fn success(&mut self, invocation: &Invocation, message: Text, feedback: Feedback) {
         self.output.success(invocation, message, feedback);
-        self.flush();
+        self.commands.queue(deliver_outbox);
     }
 
     pub fn fail(&mut self, invocation: &Invocation, failure: CommandFailure) {
-        if let Some(packet) = system_message(invocation.output, &failure.text()) {
-            self.packets.write(packet);
-        }
-    }
-
-    fn flush(&mut self) {
-        self.packets
-            .write_batch(self.output.outbox.packets.drain(..));
-        for broadcast in self.output.outbox.broadcasts.drain(..) {
-            self.commands.trigger(broadcast);
-        }
+        self.output
+            .outbox
+            .packets
+            .extend(system_message(invocation.output, &failure.text()));
+        self.commands.queue(deliver_outbox);
     }
 }

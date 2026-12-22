@@ -29,13 +29,13 @@ fn broadcast_to_operators(
     let operators: SmallVec<[PlayerSession; 8]> = targets
         .players
         .iter()
-        .filter(|player| player.session != broadcast.source && ops.get(&player.uuid).is_some())
+        .filter(|player| player.session != broadcast.receiver && ops.get(&player.uuid).is_some())
         .map(|player| player.session)
         .collect();
     if operators.is_empty() {
         return;
     }
-    let Ok(message) = RawText::from_text(&broadcast.message) else {
+    let Ok(message) = RawText::from_text(&broadcast.admin_text()) else {
         return;
     };
     writer.write(to_target(

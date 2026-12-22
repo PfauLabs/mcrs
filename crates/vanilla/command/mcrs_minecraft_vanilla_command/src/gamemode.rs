@@ -90,7 +90,7 @@ pub(crate) fn run(
             } else {
                 output.tell(
                     target.session,
-                    Text::translate("gameMode.changed", vec![mode_text(mode)]),
+                    &Text::translate("gameMode.changed", vec![mode_text(mode)]),
                 );
                 output.success(
                     &call.invocation,
