@@ -1,14 +1,12 @@
-use bevy_ecs::prelude::{Commands, Entity, On, Query, ResMut};
+use bevy_ecs::prelude::{MessageWriter, On, Query, ResMut};
 use bevy_ecs::resource::Resource;
-use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, illegal_characters, unexpected_last_seen};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_field::player::MessageSignature;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundChatCommandSigned, ServerboundCommandSuggestion,
 };
-use mcrs_minecraft_text::Text;
 
 #[derive(Resource, Default)]
 pub(crate) struct CommandQueue {
@@ -45,36 +43,6 @@ pub(crate) enum LinePacket {
     Signed(Vec<String>),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SignedRefusal {
-    LastSeen,
-    Characters,
-}
-
-impl SignedRefusal {
-    fn reason(self) -> Text {
-        let key = match self {
-            Self::LastSeen => "multiplayer.disconnect.chat_validation_failed",
-            Self::Characters => "multiplayer.disconnect.illegal_characters",
-        };
-        Text::translate(key, vec![])
-    }
-}
-
-fn no_signed_message_seen(last_seen: &MessageSignature) -> bool {
-    last_seen.offset.0 == 0 && last_seen.acknowledged == [0; 3] && last_seen.checksum <= 1
-}
-
-fn check_signed(packet: &ServerboundChatCommandSigned<'_>) -> Result<(), SignedRefusal> {
-    if !no_signed_message_seen(&packet.last_seen_messages) {
-        return Err(SignedRefusal::LastSeen);
-    }
-    if !allowed(packet.command.0) {
-        return Err(SignedRefusal::Characters);
-    }
-    Ok(())
-}
-
 pub(crate) struct QueuedSuggestion {
     pub(crate) player: PlayerSession,
     pub(crate) id: VarInt,
@@ -86,61 +54,11 @@ fn allowed(line: &str) -> bool {
         .all(mcrs_minecraft_text::is_allowed_chat_character)
 }
 
-pub(crate) fn reject_illegal_command_line(
-    event: On<Received<ServerboundChatCommand<'static>>>,
-    mut connections: Query<&mut ServerSideConnection>,
-    mut commands: Commands,
-) {
-    let Some(packet) = event.packet() else {
-        return;
-    };
-    if allowed(packet.command.0) {
-        return;
-    }
-    kick(
-        connections.reborrow(),
-        commands.reborrow(),
-        event.entity,
-        SignedRefusal::Characters,
-    );
-}
-
-fn kick(
-    mut connections: Query<&mut ServerSideConnection>,
-    mut commands: Commands,
-    entity: Entity,
-    refusal: SignedRefusal,
-) {
-    let Ok(mut connection) = connections.get_mut(entity) else {
-        return;
-    };
-    connection.kick(refusal.reason());
-    commands.entity(entity).remove::<ServerSideConnection>();
-}
-
-pub(crate) fn reject_invalid_signed_command(
-    event: On<Received<ServerboundChatCommandSigned<'static>>>,
-    mut connections: Query<&mut ServerSideConnection>,
-    mut commands: Commands,
-) {
-    let Some(packet) = event.packet() else {
-        return;
-    };
-    let Err(refusal) = check_signed(&packet) else {
-        return;
-    };
-    kick(
-        connections.reborrow(),
-        commands.reborrow(),
-        event.entity,
-        refusal,
-    );
-}
-
 pub(crate) fn queue_command_line(
     event: On<Received<ServerboundChatCommand<'static>>>,
     players: Query<&Owner>,
     mut queue: ResMut<CommandQueue>,
+    mut packets: MessageWriter<OutboundPlayerPacket>,
 ) {
     let Some(packet) = event.packet() else {
         return;
@@ -150,6 +68,7 @@ pub(crate) fn queue_command_line(
         return;
     };
     if !allowed(line) {
+        packets.write(illegal_characters(player));
         return;
     }
     queue.push_line(player, line, LinePacket::Command);
@@ -159,6 +78,7 @@ pub(crate) fn queue_signed_command_line(
     event: On<Received<ServerboundChatCommandSigned<'static>>>,
     players: Query<&Owner>,
     mut queue: ResMut<CommandQueue>,
+    mut packets: MessageWriter<OutboundPlayerPacket>,
 ) {
     let Some(packet) = event.packet() else {
         return;
@@ -166,7 +86,12 @@ pub(crate) fn queue_signed_command_line(
     let Ok(&Owner(player)) = players.get(event.entity) else {
         return;
     };
-    if check_signed(&packet).is_err() {
+    if !packet.last_seen_messages.has_no_signed_message() {
+        packets.write(unexpected_last_seen(player));
+        return;
+    }
+    if !allowed(packet.command.0) {
+        packets.write(illegal_characters(player));
         return;
     }
     let signed_arguments = packet

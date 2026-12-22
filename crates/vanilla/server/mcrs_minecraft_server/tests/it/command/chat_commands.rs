@@ -7,11 +7,10 @@ use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_shared::WallClockStart;
 use mcrs_minecraft_network::OutboundReceiver;
-use mcrs_minecraft_protocol::game::ClientboundDisconnect;
-use mcrs_minecraft_protocol::{Bounded, Decode, Packet, VarInt};
+use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_field::player::{CommandArgumentSignature, MessageSignature};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommandSigned;
-use mcrs_minecraft_text::{Color, IntoText, TextContent};
+use mcrs_minecraft_text::{Color, IntoText};
 
 #[derive(Debug, PartialEq)]
 enum Outcome {
@@ -271,19 +270,7 @@ impl SignedClient {
                 last_seen_messages,
             },
         );
-        let disconnect = mock_connection::received_frames(&mut self.outgoing)
-            .iter()
-            .filter(|frame| frame.id == ClientboundDisconnect::ID)
-            .map(|frame| {
-                let reason = ClientboundDisconnect::decode(&mut &frame.body[..])
-                    .unwrap()
-                    .reason;
-                match &reason.content {
-                    TextContent::Translate { translate, .. } => translate.to_string(),
-                    other => panic!("{line}: {other:?}"),
-                }
-            })
-            .last();
+        let disconnect = mock_connection::disconnect_key(&mut self.outgoing);
         SignedRun { disconnect, sent }
     }
 }

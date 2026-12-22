@@ -13,6 +13,7 @@ use mcrs_minecraft_text::{IntoText, TextContent};
 use serde_json::Value;
 
 use crate::host_app::{self, PlayServer};
+use crate::mock_connection;
 use crate::support::client_information;
 use bevy_ecs::prelude::{Commands, Entity, On, Resource};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
@@ -69,14 +70,14 @@ fn a_chat_line_reaches_everyone_unless_it_is_rejected_or_the_sender_hides_chat()
             ChatMode::Enabled,
             "a\u{a7}b",
             false,
-            None,
+            Some("multiplayer.disconnect.illegal_characters"),
         ),
         (
             "a control character",
             ChatMode::Enabled,
             "a\u{7}b",
             false,
-            None,
+            Some("multiplayer.disconnect.illegal_characters"),
         ),
         (
             "hidden chat",
@@ -89,6 +90,8 @@ fn a_chat_line_reaches_everyone_unless_it_is_rejected_or_the_sender_hides_chat()
     for (case, mode, message, broadcast, reply) in cases {
         let mut server = PlayServer::start(chat_app(), &[], 0);
         let (sender, _) = server.join(Uuid::from_u128(1), "Sender");
+        let (_, mut outgoing) = server.connect(sender);
+        let session = server.session_of(sender);
         server.queue(sender, &client_information(2, mode));
         server.queue(sender, &line(message));
         let sent = server.ticks_all(2);
@@ -105,11 +108,12 @@ fn a_chat_line_reaches_everyone_unless_it_is_rejected_or_the_sender_hides_chat()
 
         let told: Vec<String> = sent
             .iter()
-            .filter(|packet| matches!(packet.target, PacketTarget::SinglePlayer(target) if Some(target) == server.session_of(sender)))
+            .filter(|packet| matches!(packet.target, PacketTarget::SinglePlayer(target) if Some(target) == session))
             .filter_map(|packet| match &packet.data {
                 PacketPayload::SystemChat(chat) => key(&chat.content.to_text().unwrap().map(&ItemHoverMap).unwrap()).map(str::to_owned),
                 _ => None,
             })
+            .chain(mock_connection::disconnect_key(&mut outgoing))
             .collect();
         assert_eq!(told, reply.into_iter().collect::<Vec<_>>(), "{case}");
     }

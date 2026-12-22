@@ -16,11 +16,15 @@ use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::RawConnection;
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::PacketFrame;
+use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::login::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, CompressionThreshold, PacketDecoder, VarInt};
+use mcrs_minecraft_protocol::{
+    Bounded, CompressionThreshold, Decode, Packet, PacketDecoder, VarInt,
+};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEvent;
 use mcrs_minecraft_protocol_translation::Transform;
+use mcrs_minecraft_text::TextContent;
 use mcrs_voxel::BlockPos;
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc;
@@ -209,4 +213,20 @@ pub fn make_mock_raw_connection_full() -> (
     mpsc::Sender<mcrs_minecraft_network::ReceivedPacket>,
 ) {
     TEST_RT.block_on(async { RawConnection::new_for_test_full(16) })
+}
+
+pub fn disconnect_key(outgoing: &mut OutboundReceiver) -> Option<String> {
+    received_frames(outgoing)
+        .iter()
+        .filter(|frame| frame.id == ClientboundDisconnect::ID)
+        .map(|frame| {
+            let reason = ClientboundDisconnect::decode(&mut &frame.body[..])
+                .unwrap()
+                .reason;
+            match &reason.content {
+                TextContent::Translate { translate, .. } => translate.to_string(),
+                other => panic!("{other:?}"),
+            }
+        })
+        .last()
 }

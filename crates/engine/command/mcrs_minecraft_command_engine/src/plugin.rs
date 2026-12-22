@@ -1,7 +1,6 @@
 use crate::command_limits::CommandLimits;
 use crate::command_queue::{
     CommandQueue, queue_command_line, queue_signed_command_line, queue_suggestion_request,
-    reject_illegal_command_line, reject_invalid_signed_command,
 };
 use crate::command_tree_packets::encode_trees;
 use crate::pass::{PassBuffers, commands_pending, run_commands};
@@ -39,8 +38,6 @@ impl<S: CommandSet> Plugin for CommandPlugin<S> {
     fn build(&self, app: &mut App) {
         app.insert_resource(CommandTreeBuilder::<S>::default());
         app.init_resource::<CommandLimits>();
-        app.add_observer(reject_illegal_command_line)
-            .add_observer(reject_invalid_signed_command);
     }
 
     fn finish(&self, app: &mut App) {

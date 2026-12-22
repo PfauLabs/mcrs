@@ -6040,7 +6040,6 @@ dependencies = [
  "mcrs_minecraft_dimension_environment",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_channel",
- "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_entity",

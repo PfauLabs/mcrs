@@ -70,3 +70,10 @@ pub struct MessageSignature {
     pub acknowledged: [u8; 3],
     pub checksum: u8,
 }
+
+impl MessageSignature {
+    #[must_use]
+    pub fn has_no_signed_message(&self) -> bool {
+        self.offset.0 == 0 && self.acknowledged == [0; 3] && self.checksum <= 1
+    }
+}

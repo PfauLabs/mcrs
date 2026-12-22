@@ -19,7 +19,7 @@ pub use column_request::ColumnRequest;
 pub use column_version::ColumnVersion;
 pub use outbound::{
     OutboundPlayerPacket, PacketPayload, PacketTarget, PlayerInfoEntry, disconnect,
-    send_own_entity_state, to, to_target,
+    illegal_characters, send_own_entity_state, to, to_target, unexpected_last_seen,
 };
 pub use player_chat::UnsignedPlayerChat;
 pub use player_view::{PlayerView, ViewerPosition};

@@ -51,6 +51,20 @@ pub fn disconnect(session: PlayerSession, reason: Text) -> OutboundPlayerPacket 
     to(session, PacketPayload::Disconnect(reason))
 }
 
+pub fn illegal_characters(session: PlayerSession) -> OutboundPlayerPacket {
+    disconnect(
+        session,
+        Text::translate("multiplayer.disconnect.illegal_characters", Vec::new()),
+    )
+}
+
+pub fn unexpected_last_seen(session: PlayerSession) -> OutboundPlayerPacket {
+    disconnect(
+        session,
+        Text::translate("multiplayer.disconnect.chat_validation_failed", Vec::new()),
+    )
+}
+
 pub fn send_own_entity_state(
     writer: &mut MessageWriter<OutboundPlayerPacket>,
     session: PlayerSession,

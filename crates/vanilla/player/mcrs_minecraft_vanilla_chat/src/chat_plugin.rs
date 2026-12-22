@@ -1,7 +1,10 @@
 use bevy_app::{App, Plugin};
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget, WallClock, system_message};
+use mcrs_minecraft_engine_bus::{
+    OutboundPlayerPacket, PacketTarget, WallClock, illegal_characters, system_message,
+    unexpected_last_seen,
+};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::{ClientInfo, ClientInfoPlugin};
 use mcrs_minecraft_engine_session::Owner;
@@ -9,7 +12,7 @@ use mcrs_minecraft_engine_shared::{GameProfile, player_display_name};
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChat;
 use mcrs_minecraft_text::{Color, IntoText, Text, is_allowed_chat_character};
-use tracing::{info, warn};
+use tracing::warn;
 
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::rl;
@@ -44,11 +47,12 @@ fn handle_chat(
         return;
     };
     let msg = pkt.message.0;
+    if !pkt.last_seen_messages.has_no_signed_message() {
+        packet_writer.write(unexpected_last_seen(owner.0));
+        return;
+    }
     if !msg.chars().all(is_allowed_chat_character) {
-        info!(
-            player = %profile.username,
-            "dropping chat message with illegal characters"
-        );
+        packet_writer.write(illegal_characters(owner.0));
         return;
     }
 

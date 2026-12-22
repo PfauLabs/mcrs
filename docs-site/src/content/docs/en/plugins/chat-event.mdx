@@ -49,7 +49,8 @@ The server checks a line first and raises the event only when the line passes, s
 
 | Line | What the server does |
 |---|---|
-| Has an illegal character | Raises no event and logs that it dropped the line |
+| Has an illegal character | Raises no event and disconnects the player with `multiplayer.disconnect.illegal_characters` |
+| Claims to have seen a signed message, which this server never sends | Raises no event and disconnects the player with `multiplayer.disconnect.chat_validation_failed` |
 | Comes from a player who hides chat | Raises no event and sends the player the "chat disabled" message |
 | Any other line | Raises the event in the dimension world of the sender. After the observers ran, it reads `cancelled` and `content` and broadcasts |
 
