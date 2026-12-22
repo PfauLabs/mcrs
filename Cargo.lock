@@ -10833,6 +10833,8 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_text",
  "mcrs_voxel",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -15,6 +15,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],
+    events: None,
 };
 
 fn hover_item(_: &Hovers, item: &mut NbtCompound) -> HoverItem {
