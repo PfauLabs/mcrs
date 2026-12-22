@@ -240,7 +240,18 @@ fn registry_id(schema: &Schema, registry: &str, key: &str) -> Result<usize> {
         .ok_or_else(|| invalid(format!("{key}: not in {registry} of {}", schema.protocol)))
 }
 
-fn particle_tables(schemas: &[Schema], forms: &[ParticleRow]) -> Result<String> {
+fn older_registry_id(
+    schema: &Schema,
+    native: &Schema,
+    registry: &str,
+    key: &str,
+) -> Result<Option<usize>> {
+    registry_id(schema, registry, key)
+        .map(Some)
+        .or_else(|_| registry_id(native, registry, key).map(|_| None))
+}
+
+fn particle_tables(schemas: &[Schema], native: &Schema, forms: &[ParticleRow]) -> Result<String> {
     let mut out = String::new();
     let mut previous: Option<(i32, String)> = None;
     for schema in schemas
@@ -252,10 +263,9 @@ fn particle_tables(schemas: &[Schema], forms: &[ParticleRow]) -> Result<String> 
             .iter()
             .filter(|row| row.since.is_none_or(|since| since <= schema.protocol))
         {
-            rows.push((
-                registry_id(schema, PARTICLE_TYPE, &row.name)?,
-                row.form.as_str(),
-            ));
+            if let Some(id) = older_registry_id(schema, native, PARTICLE_TYPE, &row.name)? {
+                rows.push((id, row.form.as_str()));
+            }
         }
         rows.sort_unstable();
         let mut body = String::new();
@@ -287,9 +297,9 @@ fn particle_tables(schemas: &[Schema], forms: &[ParticleRow]) -> Result<String> 
     Ok(out)
 }
 
-fn argument_rows(schema: &Schema, native: bool) -> Result<Vec<(usize, String)>> {
+fn argument_rows(schema: &Schema, native: &Schema) -> Result<Vec<(usize, String)>> {
     let mut rows = Vec::new();
-    if native {
+    if schema.protocol == native.protocol {
         for (id, key) in registry_keys(schema, COMMAND_ARGUMENT_TYPE)?
             .iter()
             .enumerate()
@@ -303,10 +313,9 @@ fn argument_rows(schema: &Schema, native: bool) -> Result<Vec<(usize, String)>> 
         return Ok(rows);
     }
     for row in &OLDER_ARGUMENT_FORMS {
-        rows.push((
-            registry_id(schema, COMMAND_ARGUMENT_TYPE, row.name)?,
-            row.form.to_owned(),
-        ));
+        if let Some(id) = older_registry_id(schema, native, COMMAND_ARGUMENT_TYPE, row.name)? {
+            rows.push((id, row.form.to_owned()));
+        }
     }
     rows.sort_unstable();
     Ok(rows)
@@ -319,7 +328,7 @@ fn form_source(form: ArgumentForm) -> String {
     }
 }
 
-fn command_arguments(schemas: &[Schema], native: i32) -> Result<String> {
+fn command_arguments(schemas: &[Schema], native: &Schema) -> Result<String> {
     let mut out = String::new();
     let mut previous: Option<(i32, String)> = None;
     for schema in schemas {
@@ -330,7 +339,7 @@ fn command_arguments(schemas: &[Schema], native: i32) -> Result<String> {
         let mut body = format!(
             "ArgumentTable {{ count: {count}, resource_location: {resource_location}, rows: &["
         );
-        for (id, form) in argument_rows(schema, protocol == native)? {
+        for (id, form) in argument_rows(schema, native)? {
             writeln!(
                 body,
                 "ArgumentRow {{ id: {id}, form: ArgumentForm::{form} }},"
@@ -737,8 +746,30 @@ fn hover_defaults(
     ))
 }
 
-fn hop_tables(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
-    check_hop_complete(translation, older, newer)?;
+fn oldest_default_hop(root: &Path) -> Result<Option<i32>> {
+    let path = root.join("Cargo.toml");
+    let manifest =
+        fs::read_to_string(&path).map_err(|source| TranslationError::io(&path, source))?;
+    Ok(manifest
+        .lines()
+        .skip_while(|line| line.trim() != "[features]")
+        .skip(1)
+        .take_while(|line| !line.starts_with('['))
+        .find_map(|line| line.strip_prefix("default = "))
+        .and_then(|features| features.split_once("\"oldest-"))
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .and_then(|(protocol, _)| protocol.parse().ok()))
+}
+
+fn hop_tables(
+    translation: &Path,
+    older: &Schema,
+    newer: &Schema,
+    in_default: bool,
+) -> Result<String> {
+    if in_default {
+        check_hop_complete(translation, older, newer)?;
+    }
     let mut source = key_substitutes(older)?;
     source.push_str(&key_renames(older)?);
     source.push_str(&block_rules(older, newer)?);
@@ -825,6 +856,7 @@ fn hop_crate(root: &Path, older: &Schema) -> Option<String> {
 }
 
 fn hop_outputs(root: &Path, translation: &Path, schemas: &[Schema]) -> Result<Vec<Output>> {
+    let oldest_default = oldest_default_hop(root)?;
     let mut outputs = Vec::new();
     for pair in schemas.windows(2) {
         let [older, newer] = pair else {
@@ -835,7 +867,12 @@ fn hop_outputs(root: &Path, translation: &Path, schemas: &[Schema]) -> Result<Ve
         };
         outputs.push(Output {
             path: format!("{krate}/generated/tables.rs"),
-            bytes: rustfmt(&hop_tables(translation, older, newer)?)?,
+            bytes: rustfmt(&hop_tables(
+                translation,
+                older,
+                newer,
+                oldest_default.is_some_and(|oldest| older.protocol >= oldest),
+            )?)?,
         });
     }
     Ok(outputs)
@@ -1009,11 +1046,11 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
         },
         Output {
             path: format!("{PARTICLE_CRATE}/generated/option_forms.rs"),
-            bytes: rustfmt(&particle_tables(&schemas, &particle_forms)?)?,
+            bytes: rustfmt(&particle_tables(&schemas, native_schema, &particle_forms)?)?,
         },
         Output {
             path: format!("{COMMAND_TREE_CRATE}/generated/command_arguments.rs"),
-            bytes: rustfmt(&command_arguments(&schemas, version.protocol_version)?)?,
+            bytes: rustfmt(&command_arguments(&schemas, native_schema)?)?,
         },
         Output {
             path: ENDPOINT_RELEASES.to_owned(),

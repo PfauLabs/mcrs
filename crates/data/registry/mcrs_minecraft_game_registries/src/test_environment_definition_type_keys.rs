@@ -20,6 +20,24 @@ impl Registered for TestEnvironmentDefinitionType {
 use mcrs_minecraft_registries::static_key::KeyOrder;
 
 #[rustfmt::skip]
+pub static TEST_ENVIRONMENT_DEFINITION_TYPE_770: KeyOrder<TestEnvironmentDefinitionType> = KeyOrder::new(
+    &[
+        "minecraft:all_of", "minecraft:game_rules", "minecraft:time_of_day", "minecraft:weather",
+        "minecraft:function",
+    ],
+    &[
+        Some(TestEnvironmentDefinitionType::AllOf), Some(TestEnvironmentDefinitionType::GameRules),
+        None, Some(TestEnvironmentDefinitionType::Weather),
+        Some(TestEnvironmentDefinitionType::Function),
+    ],
+    &[
+        Some(0), None, None, Some(4), Some(1), None, Some(3),
+    ],
+);
+
+pub const TIME_OF_DAY_770: u32 = 2;
+
+#[rustfmt::skip]
 pub static TEST_ENVIRONMENT_DEFINITION_TYPE_771: KeyOrder<TestEnvironmentDefinitionType> = KeyOrder::new(
     &[
         "minecraft:all_of", "minecraft:game_rules", "minecraft:time_of_day", "minecraft:weather",

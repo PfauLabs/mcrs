@@ -13,6 +13,7 @@ use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
+use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_item_table::DefaultHistory;
@@ -896,6 +897,49 @@ pub enum RemovalCut {
 
 pub fn mapped_component(remaps: &Remaps, source: u32) -> Option<u32> {
     remaps.data_component_type.get(source)
+}
+
+pub fn plain_patch<'a>(
+    core: &mut StackSplice<'_, 'a, '_>,
+    input: &mut &'a [u8],
+    level: u32,
+) -> Result<(), ShapeError> {
+    let shapes = &core.remaps().from.stacks;
+    shapes.patch(input, level, core)
+}
+
+impl<'a> WireSink<'a> for StackSplice<'_, 'a, '_> {
+    type Mark = Count<'a>;
+
+    fn entry(
+        &mut self,
+        table: NameTable,
+        id: i32,
+        form: IdForm,
+        token: Token<'a>,
+    ) -> Result<i32, ShapeError> {
+        self.entry(table, id, form, token)
+    }
+
+    fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
+        self.retarget_component(raw, token)
+    }
+
+    fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
+        self.hold(count)
+    }
+
+    fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
+        self.recount(count, kept)
+    }
+
+    fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
+        self.cut(from, to, kind)
+    }
+
+    fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
+        self.text(token)
+    }
 }
 
 pub fn no_prelude(

@@ -57,6 +57,86 @@ impl Registered for Attribute {
 use mcrs_minecraft_static_registry::KeyOrder;
 
 #[rustfmt::skip]
+pub static ATTRIBUTE_769: KeyOrder<Attribute> = KeyOrder::new(
+    &[
+        "minecraft:armor", "minecraft:armor_toughness", "minecraft:attack_damage",
+        "minecraft:attack_knockback", "minecraft:attack_speed", "minecraft:block_break_speed",
+        "minecraft:block_interaction_range", "minecraft:burning_time",
+        "minecraft:explosion_knockback_resistance", "minecraft:entity_interaction_range",
+        "minecraft:fall_damage_multiplier", "minecraft:flying_speed", "minecraft:follow_range",
+        "minecraft:gravity", "minecraft:jump_strength", "minecraft:knockback_resistance",
+        "minecraft:luck", "minecraft:max_absorption", "minecraft:max_health",
+        "minecraft:mining_efficiency", "minecraft:movement_efficiency", "minecraft:movement_speed",
+        "minecraft:oxygen_bonus", "minecraft:safe_fall_distance", "minecraft:scale",
+        "minecraft:sneaking_speed", "minecraft:spawn_reinforcements", "minecraft:step_height",
+        "minecraft:submerged_mining_speed", "minecraft:sweeping_damage_ratio",
+        "minecraft:tempt_range", "minecraft:water_movement_efficiency",
+    ],
+    &[
+        Some(Attribute::Armor), Some(Attribute::ArmorToughness), Some(Attribute::AttackDamage),
+        Some(Attribute::AttackKnockback), Some(Attribute::AttackSpeed),
+        Some(Attribute::BlockBreakSpeed), Some(Attribute::BlockInteractionRange),
+        Some(Attribute::BurningTime), Some(Attribute::ExplosionKnockbackResistance),
+        Some(Attribute::EntityInteractionRange), Some(Attribute::FallDamageMultiplier),
+        Some(Attribute::FlyingSpeed), Some(Attribute::FollowRange), Some(Attribute::Gravity),
+        Some(Attribute::JumpStrength), Some(Attribute::KnockbackResistance), Some(Attribute::Luck),
+        Some(Attribute::MaxAbsorption), Some(Attribute::MaxHealth),
+        Some(Attribute::MiningEfficiency), Some(Attribute::MovementEfficiency),
+        Some(Attribute::MovementSpeed), Some(Attribute::OxygenBonus),
+        Some(Attribute::SafeFallDistance), Some(Attribute::Scale), Some(Attribute::SneakingSpeed),
+        Some(Attribute::SpawnReinforcements), Some(Attribute::StepHeight),
+        Some(Attribute::SubmergedMiningSpeed), Some(Attribute::SweepingDamageRatio),
+        Some(Attribute::TemptRange), Some(Attribute::WaterMovementEfficiency),
+    ],
+    &[
+        None, Some(0), Some(1), Some(2), Some(3), Some(4), None, Some(5), Some(6), None, Some(7),
+        None, Some(8), Some(9), Some(10), Some(11), Some(12), None, Some(13), Some(14), Some(15),
+        Some(16), Some(17), Some(18), Some(19), Some(20), Some(21), None, Some(22), Some(23),
+        Some(24), Some(25), Some(26), Some(27), Some(28), Some(29), Some(30), Some(31), None, None,
+    ],
+);
+
+#[rustfmt::skip]
+pub static ATTRIBUTE_770: KeyOrder<Attribute> = KeyOrder::new(
+    &[
+        "minecraft:armor", "minecraft:armor_toughness", "minecraft:attack_damage",
+        "minecraft:attack_knockback", "minecraft:attack_speed", "minecraft:block_break_speed",
+        "minecraft:block_interaction_range", "minecraft:burning_time",
+        "minecraft:explosion_knockback_resistance", "minecraft:entity_interaction_range",
+        "minecraft:fall_damage_multiplier", "minecraft:flying_speed", "minecraft:follow_range",
+        "minecraft:gravity", "minecraft:jump_strength", "minecraft:knockback_resistance",
+        "minecraft:luck", "minecraft:max_absorption", "minecraft:max_health",
+        "minecraft:mining_efficiency", "minecraft:movement_efficiency", "minecraft:movement_speed",
+        "minecraft:oxygen_bonus", "minecraft:safe_fall_distance", "minecraft:scale",
+        "minecraft:sneaking_speed", "minecraft:spawn_reinforcements", "minecraft:step_height",
+        "minecraft:submerged_mining_speed", "minecraft:sweeping_damage_ratio",
+        "minecraft:tempt_range", "minecraft:water_movement_efficiency",
+    ],
+    &[
+        Some(Attribute::Armor), Some(Attribute::ArmorToughness), Some(Attribute::AttackDamage),
+        Some(Attribute::AttackKnockback), Some(Attribute::AttackSpeed),
+        Some(Attribute::BlockBreakSpeed), Some(Attribute::BlockInteractionRange),
+        Some(Attribute::BurningTime), Some(Attribute::ExplosionKnockbackResistance),
+        Some(Attribute::EntityInteractionRange), Some(Attribute::FallDamageMultiplier),
+        Some(Attribute::FlyingSpeed), Some(Attribute::FollowRange), Some(Attribute::Gravity),
+        Some(Attribute::JumpStrength), Some(Attribute::KnockbackResistance), Some(Attribute::Luck),
+        Some(Attribute::MaxAbsorption), Some(Attribute::MaxHealth),
+        Some(Attribute::MiningEfficiency), Some(Attribute::MovementEfficiency),
+        Some(Attribute::MovementSpeed), Some(Attribute::OxygenBonus),
+        Some(Attribute::SafeFallDistance), Some(Attribute::Scale), Some(Attribute::SneakingSpeed),
+        Some(Attribute::SpawnReinforcements), Some(Attribute::StepHeight),
+        Some(Attribute::SubmergedMiningSpeed), Some(Attribute::SweepingDamageRatio),
+        Some(Attribute::TemptRange), Some(Attribute::WaterMovementEfficiency),
+    ],
+    &[
+        None, Some(0), Some(1), Some(2), Some(3), Some(4), None, Some(5), Some(6), None, Some(7),
+        None, Some(8), Some(9), Some(10), Some(11), Some(12), None, Some(13), Some(14), Some(15),
+        Some(16), Some(17), Some(18), Some(19), Some(20), Some(21), None, Some(22), Some(23),
+        Some(24), Some(25), Some(26), Some(27), Some(28), Some(29), Some(30), Some(31), None, None,
+    ],
+);
+
+#[rustfmt::skip]
 pub static ATTRIBUTE_771: KeyOrder<Attribute> = KeyOrder::new(
     &[
         "minecraft:armor", "minecraft:armor_toughness", "minecraft:attack_damage",

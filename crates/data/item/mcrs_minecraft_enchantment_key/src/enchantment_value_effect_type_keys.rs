@@ -19,6 +19,38 @@ impl Registered for EnchantmentValueEffectType {
 use mcrs_minecraft_static_registry::KeyOrder;
 
 #[rustfmt::skip]
+pub static ENCHANTMENT_VALUE_EFFECT_TYPE_769: KeyOrder<EnchantmentValueEffectType> = KeyOrder::new(
+    &[
+        "minecraft:add", "minecraft:all_of", "minecraft:multiply", "minecraft:remove_binomial",
+        "minecraft:set",
+    ],
+    &[
+        Some(EnchantmentValueEffectType::Add), Some(EnchantmentValueEffectType::AllOf),
+        Some(EnchantmentValueEffectType::Multiply),
+        Some(EnchantmentValueEffectType::RemoveBinomial), Some(EnchantmentValueEffectType::Set),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), None, Some(4),
+    ],
+);
+
+#[rustfmt::skip]
+pub static ENCHANTMENT_VALUE_EFFECT_TYPE_770: KeyOrder<EnchantmentValueEffectType> = KeyOrder::new(
+    &[
+        "minecraft:add", "minecraft:all_of", "minecraft:multiply", "minecraft:remove_binomial",
+        "minecraft:set",
+    ],
+    &[
+        Some(EnchantmentValueEffectType::Add), Some(EnchantmentValueEffectType::AllOf),
+        Some(EnchantmentValueEffectType::Multiply),
+        Some(EnchantmentValueEffectType::RemoveBinomial), Some(EnchantmentValueEffectType::Set),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), None, Some(4),
+    ],
+);
+
+#[rustfmt::skip]
 pub static ENCHANTMENT_VALUE_EFFECT_TYPE_771: KeyOrder<EnchantmentValueEffectType> = KeyOrder::new(
     &[
         "minecraft:add", "minecraft:all_of", "minecraft:multiply", "minecraft:remove_binomial",

@@ -3,10 +3,200 @@ use crate::{
     ComponentDefaults, DefaultHistory, DefaultItems, DefaultPatch, DefaultPatches, DefaultValue,
 };
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
-    DATA_COMPONENT_TYPE_771, DATA_COMPONENT_TYPE_774, DATA_COMPONENT_TYPE_775,
-    DATA_COMPONENT_TYPE_776, DATA_COMPONENT_TYPE_777, DataComponentType,
+    DATA_COMPONENT_TYPE_770, DATA_COMPONENT_TYPE_771, DATA_COMPONENT_TYPE_774,
+    DATA_COMPONENT_TYPE_775, DATA_COMPONENT_TYPE_776, DATA_COMPONENT_TYPE_777, DataComponentType,
 };
-use mcrs_minecraft_item_key::item_keys::{ITEM_772, ITEM_774, ITEM_775, ITEM_776, ITEM_777, Item};
+use mcrs_minecraft_item_key::item_keys::{
+    ITEM_770, ITEM_772, ITEM_774, ITEM_775, ITEM_776, ITEM_777, Item,
+};
+static DEFAULT_ROWS_769: [ComponentDefaults; 31] = [
+    ComponentDefaults {
+        component: DataComponentType::TooltipDisplay,
+        items: DefaultItems::Every,
+    },
+    ComponentDefaults {
+        component: DataComponentType::Weapon,
+        items: DefaultItems::Listed(&[
+            Item::WoodenSword,
+            Item::WoodenShovel,
+            Item::WoodenPickaxe,
+            Item::WoodenAxe,
+            Item::WoodenHoe,
+            Item::StoneSword,
+            Item::StoneShovel,
+            Item::StonePickaxe,
+            Item::StoneAxe,
+            Item::StoneHoe,
+            Item::GoldenSword,
+            Item::GoldenShovel,
+            Item::GoldenPickaxe,
+            Item::GoldenAxe,
+            Item::GoldenHoe,
+            Item::IronSword,
+            Item::IronShovel,
+            Item::IronPickaxe,
+            Item::IronAxe,
+            Item::IronHoe,
+            Item::DiamondSword,
+            Item::DiamondShovel,
+            Item::DiamondPickaxe,
+            Item::DiamondAxe,
+            Item::DiamondHoe,
+            Item::NetheriteSword,
+            Item::NetheriteShovel,
+            Item::NetheritePickaxe,
+            Item::NetheriteAxe,
+            Item::NetheriteHoe,
+            Item::Mace,
+            Item::Trident,
+        ]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::BlocksAttacks,
+        items: DefaultItems::Listed(&[Item::Shield]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::PotionDurationScale,
+        items: DefaultItems::Listed(&[Item::TippedArrow, Item::LingeringPotion]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::ProvidesTrimMaterial,
+        items: DefaultItems::Listed(&[
+            Item::Redstone,
+            Item::Diamond,
+            Item::Emerald,
+            Item::LapisLazuli,
+            Item::Quartz,
+            Item::AmethystShard,
+            Item::IronIngot,
+            Item::CopperIngot,
+            Item::GoldIngot,
+            Item::NetheriteIngot,
+            Item::ResinBrick,
+        ]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::ProvidesBannerPatterns,
+        items: DefaultItems::Listed(&[
+            Item::FlowerBannerPattern,
+            Item::CreeperBannerPattern,
+            Item::SkullBannerPattern,
+            Item::MojangBannerPattern,
+            Item::GlobeBannerPattern,
+            Item::PiglinBannerPattern,
+            Item::FlowBannerPattern,
+            Item::GusterBannerPattern,
+            Item::FieldMasonedBannerPattern,
+            Item::BordureIndentedBannerPattern,
+        ]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::BreakSound,
+        items: DefaultItems::Every,
+    },
+    ComponentDefaults {
+        component: DataComponentType::VillagerVariant,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::WolfVariant,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::WolfSoundVariant,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::WolfCollar,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::FoxVariant,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::SalmonSize,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::ParrotVariant,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::TropicalFishPattern,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::TropicalFishBaseColor,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::TropicalFishPatternColor,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::MooshroomVariant,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::RabbitVariant,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::PigVariant,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::CowVariant,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::ChickenVariant,
+        items: DefaultItems::Listed(&[Item::Egg, Item::BlueEgg, Item::BrownEgg]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::FrogVariant,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::HorseVariant,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::PaintingVariant,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::LlamaVariant,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::AxolotlVariant,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::CatVariant,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::CatCollar,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::SheepColor,
+        items: DefaultItems::Listed(&[]),
+    },
+    ComponentDefaults {
+        component: DataComponentType::ShulkerColor,
+        items: DefaultItems::Listed(&[]),
+    },
+];
+pub static COMPONENT_DEFAULTS_769: DefaultHistory = DefaultHistory {
+    rows: &DEFAULT_ROWS_769,
+    items: Some(&ITEM_770),
+    components: Some(&DATA_COMPONENT_TYPE_770),
+    renamed: &[],
+};
 static PATCH_ROWS_771: [DefaultPatch; 2] = [
     DefaultPatch {
         item: Item::MusicDiscLavaChicken,

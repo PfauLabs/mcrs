@@ -28,6 +28,58 @@ impl Registered for EnchantmentEntityEffectType {
 use mcrs_minecraft_static_registry::KeyOrder;
 
 #[rustfmt::skip]
+pub static ENCHANTMENT_ENTITY_EFFECT_TYPE_769: KeyOrder<EnchantmentEntityEffectType> = KeyOrder::new(
+    &[
+        "minecraft:all_of", "minecraft:apply_mob_effect", "minecraft:change_item_damage",
+        "minecraft:damage_entity", "minecraft:explode", "minecraft:ignite", "minecraft:play_sound",
+        "minecraft:replace_block", "minecraft:replace_disk", "minecraft:run_function",
+        "minecraft:set_block_properties", "minecraft:spawn_particles", "minecraft:summon_entity",
+    ],
+    &[
+        Some(EnchantmentEntityEffectType::AllOf), Some(EnchantmentEntityEffectType::ApplyMobEffect),
+        Some(EnchantmentEntityEffectType::ChangeItemDamage),
+        Some(EnchantmentEntityEffectType::DamageEntity), Some(EnchantmentEntityEffectType::Explode),
+        Some(EnchantmentEntityEffectType::Ignite), Some(EnchantmentEntityEffectType::PlaySound),
+        Some(EnchantmentEntityEffectType::ReplaceBlock),
+        Some(EnchantmentEntityEffectType::ReplaceDisk),
+        Some(EnchantmentEntityEffectType::RunFunction),
+        Some(EnchantmentEntityEffectType::SetBlockProperties),
+        Some(EnchantmentEntityEffectType::SpawnParticles),
+        Some(EnchantmentEntityEffectType::SummonEntity),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), None, None, Some(6), Some(7), Some(8),
+        Some(9), Some(10), Some(11), Some(12),
+    ],
+);
+
+#[rustfmt::skip]
+pub static ENCHANTMENT_ENTITY_EFFECT_TYPE_770: KeyOrder<EnchantmentEntityEffectType> = KeyOrder::new(
+    &[
+        "minecraft:all_of", "minecraft:apply_mob_effect", "minecraft:change_item_damage",
+        "minecraft:damage_entity", "minecraft:explode", "minecraft:ignite", "minecraft:play_sound",
+        "minecraft:replace_block", "minecraft:replace_disk", "minecraft:run_function",
+        "minecraft:set_block_properties", "minecraft:spawn_particles", "minecraft:summon_entity",
+    ],
+    &[
+        Some(EnchantmentEntityEffectType::AllOf), Some(EnchantmentEntityEffectType::ApplyMobEffect),
+        Some(EnchantmentEntityEffectType::ChangeItemDamage),
+        Some(EnchantmentEntityEffectType::DamageEntity), Some(EnchantmentEntityEffectType::Explode),
+        Some(EnchantmentEntityEffectType::Ignite), Some(EnchantmentEntityEffectType::PlaySound),
+        Some(EnchantmentEntityEffectType::ReplaceBlock),
+        Some(EnchantmentEntityEffectType::ReplaceDisk),
+        Some(EnchantmentEntityEffectType::RunFunction),
+        Some(EnchantmentEntityEffectType::SetBlockProperties),
+        Some(EnchantmentEntityEffectType::SpawnParticles),
+        Some(EnchantmentEntityEffectType::SummonEntity),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), None, None, Some(6), Some(7), Some(8),
+        Some(9), Some(10), Some(11), Some(12),
+    ],
+);
+
+#[rustfmt::skip]
 pub static ENCHANTMENT_ENTITY_EFFECT_TYPE_771: KeyOrder<EnchantmentEntityEffectType> = KeyOrder::new(
     &[
         "minecraft:all_of", "minecraft:apply_mob_effect", "minecraft:change_item_damage",

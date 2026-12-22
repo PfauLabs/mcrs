@@ -1,6 +1,8 @@
 #![no_std]
 
 mod layout;
+mod layout_769;
+mod layout_770;
 mod layout_771;
 mod layout_772;
 mod layout_773;

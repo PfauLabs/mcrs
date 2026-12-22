@@ -4,6 +4,8 @@ use crate::Packet;
 use crate::configuration::ClientboundFinishConfiguration;
 use crate::game::ClientboundStartConfiguration;
 
+pub const PROTOCOL_1_21_4: i32 = 769;
+pub const PROTOCOL_1_21_5: i32 = 770;
 pub const PROTOCOL_1_21_6: i32 = 771;
 pub const PROTOCOL_1_21_7: i32 = 772;
 pub const PROTOCOL_1_21_9: i32 = 773;
@@ -39,7 +41,25 @@ pub struct EndpointProfile {
     start_configuration: i32,
 }
 
-static ROWS: [EndpointProfile; 8] = [
+static ROWS: [EndpointProfile; 10] = [
+    EndpointProfile {
+        protocol: PROTOCOL_1_21_4,
+        first_release: releases::V769_FIRST,
+        last_release: releases::V769_LAST,
+        switch_mode: SwitchMode::Immediate,
+        key_form: KeyForm::Rsa,
+        finish_configuration: 3,
+        start_configuration: 112,
+    },
+    EndpointProfile {
+        protocol: PROTOCOL_1_21_5,
+        first_release: releases::V770_FIRST,
+        last_release: releases::V770_LAST,
+        switch_mode: SwitchMode::Immediate,
+        key_form: KeyForm::Rsa,
+        finish_configuration: 3,
+        start_configuration: 111,
+    },
     EndpointProfile {
         protocol: PROTOCOL_1_21_6,
         first_release: releases::V771_FIRST,
@@ -115,7 +135,7 @@ static ROWS: [EndpointProfile; 8] = [
 ];
 
 impl EndpointProfile {
-    pub const NATIVE: &'static Self = &ROWS[7];
+    pub const NATIVE: &'static Self = &ROWS[9];
 
     #[must_use]
     pub fn of(protocol: i32) -> Option<&'static Self> {
@@ -170,6 +190,8 @@ mod tests {
     #[test]
     fn a_protocol_number_finds_its_row_and_another_number_finds_none() {
         for protocol in [
+            PROTOCOL_1_21_4,
+            PROTOCOL_1_21_5,
             PROTOCOL_1_21_6,
             PROTOCOL_1_21_7,
             PROTOCOL_1_21_9,
@@ -192,6 +214,6 @@ mod tests {
         );
         assert_eq!(EndpointProfile::NATIVE.key_form(), KeyForm::X25519);
         assert_eq!(EndpointProfile::of(VERSION.protocol_version + 1), None);
-        assert_eq!(EndpointProfile::of(PROTOCOL_1_21_6 - 1), None);
+        assert_eq!(EndpointProfile::of(PROTOCOL_1_21_4 - 1), None);
     }
 }

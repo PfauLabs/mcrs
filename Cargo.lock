@@ -10538,6 +10538,8 @@ dependencies = [
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_protocol_translation",
+ "mcrs_minecraft_protocol_translation_769",
+ "mcrs_minecraft_protocol_translation_770",
  "mcrs_minecraft_protocol_translation_771",
  "mcrs_minecraft_protocol_translation_772",
  "mcrs_minecraft_protocol_translation_773",
@@ -10556,6 +10558,24 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "mcrs_minecraft_protocol_translation_769"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_layout",
+ "mcrs_minecraft_protocol_translation_rules",
+]
+
+[[package]]
+name = "mcrs_minecraft_protocol_translation_770"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_layout",
+ "mcrs_minecraft_protocol_translation_rules",
 ]
 
 [[package]]

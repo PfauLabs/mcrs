@@ -3,6 +3,10 @@ use mcrs_minecraft_protocol_translation_core::{HopContext, Schema, SessionState,
 
 use crate::chain::HopRules;
 use crate::session::Session;
+#[cfg(feature = "oldest-769")]
+use mcrs_minecraft_protocol_translation_769 as hop769;
+#[cfg(feature = "oldest-770")]
+use mcrs_minecraft_protocol_translation_770 as hop770;
 #[cfg(feature = "oldest-771")]
 use mcrs_minecraft_protocol_translation_771 as hop771;
 #[cfg(feature = "oldest-772")]
@@ -39,6 +43,10 @@ pub enum Hop {
     V772,
     #[cfg(feature = "oldest-771")]
     V771,
+    #[cfg(feature = "oldest-770")]
+    V770,
+    #[cfg(feature = "oldest-769")]
+    V769,
 }
 
 const COMPILED: &[Hop] = &[
@@ -56,6 +64,10 @@ const COMPILED: &[Hop] = &[
     Hop::V772,
     #[cfg(feature = "oldest-771")]
     Hop::V771,
+    #[cfg(feature = "oldest-770")]
+    Hop::V770,
+    #[cfg(feature = "oldest-769")]
+    Hop::V769,
 ];
 
 #[cfg(feature = "oldest-777")]
@@ -224,6 +236,52 @@ const RULES_771: HopRules = HopRules {
     level_end: None,
 };
 
+#[cfg(feature = "oldest-770")]
+const RULES_770: HopRules = HopRules {
+    profile: || EndpointProfile::of(hop770::HOP.protocol),
+    down: |hop, shared, _, phase, frame, out| {
+        rules::down(
+            &hop770::HOP,
+            &mut Ctx::new(hop, shared, &mut (), out),
+            phase,
+            frame,
+        )
+    },
+    up: |hop, shared, _, phase, frame, out| {
+        rules::up(
+            &hop770::HOP,
+            &mut Ctx::new(hop, shared, &mut (), out),
+            phase,
+            frame,
+        )
+    },
+    session_scope: |phase, id| hop770::HOP.is_session(phase, id),
+    level_end: None,
+};
+
+#[cfg(feature = "oldest-769")]
+const RULES_769: HopRules = HopRules {
+    profile: || EndpointProfile::of(hop769::HOP.protocol),
+    down: |hop, shared, _, phase, frame, out| {
+        rules::down(
+            &hop769::HOP,
+            &mut Ctx::new(hop, shared, &mut (), out),
+            phase,
+            frame,
+        )
+    },
+    up: |hop, shared, _, phase, frame, out| {
+        rules::up(
+            &hop769::HOP,
+            &mut Ctx::new(hop, shared, &mut (), out),
+            phase,
+            frame,
+        )
+    },
+    session_scope: |phase, id| hop769::HOP.is_session(phase, id),
+    level_end: None,
+};
+
 const ROUTE: &[HopRules] = &[
     #[cfg(feature = "oldest-777")]
     RULES_777,
@@ -239,6 +297,10 @@ const ROUTE: &[HopRules] = &[
     RULES_772,
     #[cfg(feature = "oldest-771")]
     RULES_771,
+    #[cfg(feature = "oldest-770")]
+    RULES_770,
+    #[cfg(feature = "oldest-769")]
+    RULES_769,
 ];
 
 impl Hop {

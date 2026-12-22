@@ -1,4 +1,6 @@
 use crate::layout::Layouts;
+use crate::layout_769::LAYOUTS_769;
+use crate::layout_770::LAYOUTS_770;
 use crate::layout_771::LAYOUTS_771;
 use crate::layout_772::LAYOUTS_772;
 use crate::layout_773::LAYOUTS_773;
@@ -8,7 +10,9 @@ use crate::layout_776::LAYOUTS_776;
 use crate::layout_777::LAYOUTS_777;
 use crate::layout_778::LAYOUTS_778;
 
-const ALL: [&Layouts; 8] = [
+const ALL: [&Layouts; 10] = [
+    &LAYOUTS_769,
+    &LAYOUTS_770,
     &LAYOUTS_771,
     &LAYOUTS_772,
     &LAYOUTS_773,

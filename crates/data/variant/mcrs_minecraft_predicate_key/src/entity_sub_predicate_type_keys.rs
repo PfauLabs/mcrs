@@ -38,6 +38,92 @@ impl Registered for EntitySubPredicateType {
 use mcrs_minecraft_static_registry::KeyOrder;
 
 #[rustfmt::skip]
+pub static ENTITY_SUB_PREDICATE_TYPE_769: KeyOrder<EntitySubPredicateType> = KeyOrder::new(
+    &[
+        "minecraft:lightning", "minecraft:fishing_hook", "minecraft:player", "minecraft:slime",
+        "minecraft:raider", "minecraft:sheep", "minecraft:axolotl", "minecraft:fox",
+        "minecraft:mooshroom", "minecraft:rabbit", "minecraft:horse", "minecraft:llama",
+        "minecraft:villager", "minecraft:parrot", "minecraft:salmon", "minecraft:tropical_fish",
+        "minecraft:painting", "minecraft:cat", "minecraft:frog", "minecraft:wolf",
+    ],
+    &[
+        None, None, None, None, None, None, None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None,
+    ],
+    &[
+        None, None, None, None, None, None, None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None, None,
+    ],
+);
+
+pub const LIGHTNING_769: u32 = 0;
+
+pub const FISHING_HOOK_769: u32 = 1;
+
+pub const PLAYER_769: u32 = 2;
+
+pub const SLIME_769: u32 = 3;
+
+pub const RAIDER_769: u32 = 4;
+
+pub const SHEEP_769: u32 = 5;
+
+pub const AXOLOTL_769: u32 = 6;
+
+pub const FOX_769: u32 = 7;
+
+pub const MOOSHROOM_769: u32 = 8;
+
+pub const RABBIT_769: u32 = 9;
+
+pub const HORSE_769: u32 = 10;
+
+pub const LLAMA_769: u32 = 11;
+
+pub const VILLAGER_769: u32 = 12;
+
+pub const PARROT_769: u32 = 13;
+
+pub const SALMON_769: u32 = 14;
+
+pub const TROPICAL_FISH_769: u32 = 15;
+
+pub const PAINTING_769: u32 = 16;
+
+pub const CAT_769: u32 = 17;
+
+pub const FROG_769: u32 = 18;
+
+pub const WOLF_769: u32 = 19;
+
+#[rustfmt::skip]
+pub static ENTITY_SUB_PREDICATE_TYPE_770: KeyOrder<EntitySubPredicateType> = KeyOrder::new(
+    &[
+        "minecraft:lightning", "minecraft:fishing_hook", "minecraft:player", "minecraft:slime",
+        "minecraft:raider", "minecraft:sheep",
+    ],
+    &[
+        None, None, None, None, None, None,
+    ],
+    &[
+        None, None, None, None, None, None, None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None, None,
+    ],
+);
+
+pub const LIGHTNING_770: u32 = 0;
+
+pub const FISHING_HOOK_770: u32 = 1;
+
+pub const PLAYER_770: u32 = 2;
+
+pub const SLIME_770: u32 = 3;
+
+pub const RAIDER_770: u32 = 4;
+
+pub const SHEEP_770: u32 = 5;
+
+#[rustfmt::skip]
 pub static ENTITY_SUB_PREDICATE_TYPE_771: KeyOrder<EntitySubPredicateType> = KeyOrder::new(
     &[
         "minecraft:lightning", "minecraft:fishing_hook", "minecraft:player", "minecraft:slime",

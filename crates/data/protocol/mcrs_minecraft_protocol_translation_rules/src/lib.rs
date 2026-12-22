@@ -129,6 +129,7 @@ pub use stack::Stacks;
 pub use stack::TagForm;
 pub use stack::mapped_component;
 pub use stack::no_prelude;
+pub use stack::plain_patch;
 pub use text::AtlasSubstitute;
 pub use text::HoverItem;
 pub use text::Hovers;

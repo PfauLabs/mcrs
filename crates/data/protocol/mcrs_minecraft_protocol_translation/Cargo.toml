@@ -22,9 +22,13 @@ oldest-774 = ["oldest-775", "dep:mcrs_minecraft_protocol_translation_774"]
 oldest-773 = ["oldest-774", "dep:mcrs_minecraft_protocol_translation_773"]
 oldest-772 = ["oldest-773", "dep:mcrs_minecraft_protocol_translation_772"]
 oldest-771 = ["oldest-772", "dep:mcrs_minecraft_protocol_translation_771"]
+oldest-770 = ["oldest-771", "dep:mcrs_minecraft_protocol_translation_770"]
+oldest-769 = ["oldest-770", "dep:mcrs_minecraft_protocol_translation_769"]
 
 [dependencies]
 mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_translation_769 = { workspace = true, optional = true }
+mcrs_minecraft_protocol_translation_770 = { workspace = true, optional = true }
 mcrs_minecraft_protocol_translation_771 = { workspace = true, optional = true }
 mcrs_minecraft_protocol_translation_772 = { workspace = true, optional = true }
 mcrs_minecraft_protocol_translation_773 = { workspace = true, optional = true }

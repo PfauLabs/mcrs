@@ -1,0 +1,16 @@
+[package]
+name = "mcrs_minecraft_protocol_translation_770"
+description = "The translation hop between protocol 771 and protocol 770 of Minecraft: Java Edition, release 1.21.5: the hop table and the data of the hop, with no packet rule yet"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_layout.workspace = true
+mcrs_minecraft_protocol_translation_rules.workspace = true
