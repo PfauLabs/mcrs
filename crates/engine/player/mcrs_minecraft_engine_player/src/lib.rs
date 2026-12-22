@@ -16,4 +16,4 @@ pub use player_respawned::PlayerRespawned;
 pub use player_signal::PlayerSignal;
 pub use player_tracker::PlayerTrackerPlugin;
 pub use pose_systems::PoseSystems;
-pub use publish_player_tiles::HiddenPlayer;
+pub use publish_player_tiles::{HiddenPlayer, UnlistedPlayer};

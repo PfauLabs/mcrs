@@ -5,7 +5,7 @@ use crate::list_packets::{Profile, game_mode_packet};
 use crate::mob_trackers::MobTrackers;
 use crate::motion::Motion;
 use crate::player_input::PlayerInput;
-use crate::player_list::{Dispatch, Member, PlayerList, ProfileNeed};
+use crate::player_list::{Dispatch, Listing, Member, PlayerList, ProfileNeed};
 use crate::subject_attributes::SubjectAttributes;
 use bytes::{Bytes, BytesMut};
 use glam::DVec3;
@@ -87,6 +87,7 @@ struct Subject {
     attributes: SubjectAttributes,
     entries: PlayerEntries,
     sent_entries: PlayerEntries,
+    listing: Listing,
 }
 
 impl Subject {
@@ -130,6 +131,7 @@ impl EntityCodec {
                 ),
                 entries: spawn.entries,
                 sent_entries: spawn.entries,
+                listing: Listing::Listed,
             },
         );
     }
@@ -240,8 +242,19 @@ impl EntityCodec {
                 self.signal(subject, swing, *recipients);
             }
             PlayerData::Signal(signal) => self.signal(subject, *signal, signal.recipients()),
+            PlayerData::Unlist => self.set_listing(subject, Listing::Unlisted),
+            PlayerData::List => self.set_listing(subject, Listing::Listed),
         }
         Ok(())
+    }
+
+    fn set_listing(&mut self, subject: EntityId, listing: Listing) {
+        if let Some(state) = self.subjects.get_mut(&subject)
+            && state.listing != listing
+        {
+            state.listing = listing;
+            self.generation = self.generation.wrapping_add(1);
+        }
     }
 
     fn apply_mob(&mut self, subject: EntityId, report: &MobReport) {
@@ -488,6 +501,7 @@ impl EntityCodec {
                     profile: state.profile(),
                     game_mode: state.game_mode,
                     latency: self.latency.get(&state.viewer).copied().unwrap_or(0),
+                    listing: state.listing,
                 }
             }));
         }

@@ -23,6 +23,8 @@ pub enum PlayerData {
         recipients: Recipients,
     },
     Signal(MobSignal),
+    Unlist,
+    List,
 }
 
 #[derive(Clone, Debug, PartialEq)]

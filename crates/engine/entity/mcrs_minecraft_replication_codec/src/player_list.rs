@@ -33,6 +33,7 @@ pub struct Member<'a> {
     pub profile: Profile<'a>,
     pub game_mode: GameMode,
     pub latency: i32,
+    pub listing: Listing,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,7 +44,7 @@ pub struct Dispatch {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Listing {
+pub(crate) enum Listing {
     Listed,
     Unlisted,
 }
@@ -480,7 +481,10 @@ fn nearest<'s>(
         chosen,
     } = selection;
     farthest_kept.clear();
-    for member in roster.iter().filter(|member| member.player != viewer) {
+    let candidates = roster
+        .iter()
+        .filter(|member| member.player != viewer && member.listing == Listing::Listed);
+    for member in candidates {
         let candidate = Ranked {
             distance: member.position.distance_squared(position),
             player: member.player,
@@ -517,6 +521,7 @@ mod tests {
             },
             game_mode: GameMode::default(),
             latency: 0,
+            listing: Listing::Listed,
         }
     }
 
@@ -578,5 +583,84 @@ mod tests {
         );
 
         assert_eq!(listed, [EntityId(3), EntityId(4)]);
+    }
+
+    #[test]
+    fn nearest_skips_unlisted_players_and_keeps_the_cap_for_listed_ones() {
+        let mut unlisted = member_at(EntityId(2), 1.0);
+        unlisted.listing = Listing::Unlisted;
+        let roster = [
+            member_at(EntityId(1), 0.0),
+            unlisted,
+            member_at(EntityId(3), 10.0),
+            member_at(EntityId(4), 20.0),
+        ];
+
+        let mut selection = Selection::default();
+        let listed = nearest(
+            EntityId(1),
+            DVec3::new(0.0, 64.0, 0.0),
+            &roster,
+            2,
+            &mut selection,
+        );
+
+        assert_eq!(listed, [EntityId(3), EntityId(4)]);
+    }
+
+    #[test]
+    fn unlisting_and_relisting_keeps_own_entry_and_updates_other_viewers() -> Result<()> {
+        let mut list = list_of_two();
+        let mut first = member_at(FIRST, 0.0);
+        let mut second = member_at(SECOND, 1.0);
+        let mut out = Vec::new();
+        list.update(0, 1, &[first, second], |_, _| true, &mut out)?;
+        out.clear();
+
+        first.listing = Listing::Unlisted;
+        second.listing = Listing::Unlisted;
+        list.update(
+            LIST_INTERVAL_TICKS,
+            2,
+            &[first, second],
+            |_, _| false,
+            &mut out,
+        )?;
+        assert_eq!(
+            out,
+            [
+                Dispatch {
+                    viewer: FIRST,
+                    packet: unlisted_packet(&[Uuid::from_u128(2)])?,
+                },
+                Dispatch {
+                    viewer: SECOND,
+                    packet: unlisted_packet(&[Uuid::from_u128(1)])?,
+                },
+            ]
+        );
+        out.clear();
+
+        second.listing = Listing::Listed;
+        list.update(
+            2 * LIST_INTERVAL_TICKS,
+            3,
+            &[first, second],
+            |_, _| false,
+            &mut out,
+        )?;
+        assert_eq!(
+            out,
+            [Dispatch {
+                viewer: FIRST,
+                packet: listed_packet(vec![PlayerListEntry {
+                    player_uuid: Uuid::from_u128(2),
+                    listed: true,
+                    ping: 0,
+                    ..Default::default()
+                }])?,
+            }]
+        );
+        Ok(())
     }
 }

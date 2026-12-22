@@ -8,10 +8,17 @@ pub struct Replicated {
     pub tile: TileKey,
     pub game_mode: GameMode,
     pub visibility: Visibility,
+    pub listing: Listing,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Visibility {
     Shown,
     Hidden,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Listing {
+    Listed,
+    Unlisted,
 }

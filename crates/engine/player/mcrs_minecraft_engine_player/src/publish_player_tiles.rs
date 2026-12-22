@@ -19,11 +19,15 @@ use crate::publish_pose::pose_entries;
 use mcrs_minecraft_engine_player_state::{
     ListedGameMode, PlayerSprinting, ShiftKey, player_network_id,
 };
-use mcrs_minecraft_engine_shared::{GameProfile, Replicated, TileEvents, Visibility};
+use mcrs_minecraft_engine_shared::{GameProfile, Listing, Replicated, TileEvents, Visibility};
 
 #[derive(Component, Clone, Copy, Debug, Default)]
 #[component(storage = "SparseSet")]
 pub struct HiddenPlayer;
+
+#[derive(Component, Clone, Copy, Debug, Default)]
+#[component(storage = "SparseSet")]
+pub struct UnlistedPlayer;
 
 #[must_use]
 pub fn player_entity_id(session: PlayerSession) -> EntityId {
@@ -71,6 +75,7 @@ pub fn publish_player_tiles(
                 Option<&Dying>,
             ),
             Has<HiddenPlayer>,
+            Has<UnlistedPlayer>,
         ),
         With<Player>,
     >,
@@ -87,6 +92,7 @@ pub fn publish_player_tiles(
         attributes,
         (&body_pose, &shift, &sprinting, health, air, dying),
         hidden,
+        unlisted,
     ) in &mut players
     {
         if !dimensions.contains(dimension.0) {
@@ -95,6 +101,7 @@ pub fn publish_player_tiles(
         let tile = TileKey::at(transform.translation);
         let game_mode = game_mode.map(|mode| mode.0).unwrap_or_default();
         let visibility = visibility(hidden);
+        let listing = listing(unlisted);
         let Some(mut replicated) = replicated else {
             let id = player_entity_id(session);
             events.push(
@@ -121,11 +128,15 @@ pub fn publish_player_tiles(
             if visibility == Visibility::Hidden {
                 publish_visibility(&mut events, tile, id, visibility);
             }
+            if listing == Listing::Unlisted {
+                publish_listing(&mut events, tile, id, listing);
+            }
             commands.entity(player).insert(Replicated {
                 id,
                 tile,
                 game_mode,
                 visibility,
+                listing,
             });
             continue;
         };
@@ -155,6 +166,10 @@ pub fn publish_player_tiles(
             publish_visibility(&mut events, tile, id, visibility);
             replicated.visibility = visibility;
         }
+        if replicated.listing != listing {
+            publish_listing(&mut events, tile, id, listing);
+            replicated.listing = listing;
+        }
     }
 }
 
@@ -163,6 +178,14 @@ fn visibility(hidden: bool) -> Visibility {
         Visibility::Hidden
     } else {
         Visibility::Shown
+    }
+}
+
+fn listing(unlisted: bool) -> Listing {
+    if unlisted {
+        Listing::Unlisted
+    } else {
+        Listing::Listed
     }
 }
 
@@ -177,6 +200,14 @@ fn publish_visibility(
         Visibility::Hidden => EntityEvent::Hide,
     };
     events.push(tile, id, event);
+}
+
+fn publish_listing(events: &mut TileEvents, tile: TileKey, id: EntityId, listing: Listing) {
+    let data = match listing {
+        Listing::Listed => PlayerData::List,
+        Listing::Unlisted => PlayerData::Unlist,
+    };
+    events.push(tile, id, EntityEvent::Data(data.into()));
 }
 
 fn stored_attributes(attributes: &Attributes) -> Vec<AttributeState> {

@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_player_state::PlayerFileState;
 use mcrs_minecraft_engine_player_swing::{PlayerSwingPlugin, SwingPlayer, SwingSource};
 use mcrs_minecraft_engine_session::{DimPlayerIndex, PlayerSession};
 use mcrs_minecraft_engine_shared::{
-    InboundPlayerDespawn, InboundPlayerSpawn, Replicated, TileEvents, Visibility,
+    InboundPlayerDespawn, InboundPlayerSpawn, Listing, Replicated, TileEvents, Visibility,
 };
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
@@ -47,6 +47,7 @@ fn test_app() -> (App, Entity) {
                 tile: TileKey::new(0, 0, 0),
                 game_mode: GameMode::Survival,
                 visibility: Visibility::Shown,
+                listing: Listing::Listed,
             },
         ))
         .id();
