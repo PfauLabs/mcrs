@@ -2,15 +2,9 @@ use bevy_ecs::component::Component;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 
-use crate::entry_value::{EntryValue, SpawnData, entry_value, var_int};
+use crate::entry_value::{EntryValue, entry_value, var_int};
 
 entry_value!(Front(Direction) = Direction::South => MetaDataValue::Direction);
-
-impl SpawnData for Front {
-    fn spawn_data(&self) -> i32 {
-        self.0 as i32
-    }
-}
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[component(immutable)]

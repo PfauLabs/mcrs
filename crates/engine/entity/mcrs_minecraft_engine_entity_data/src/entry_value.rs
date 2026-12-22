@@ -9,10 +9,6 @@ pub trait EntryValue: Component<Mutability = Immutable> + Default {
     fn entry(&self) -> MetaDataValue<'static>;
 }
 
-pub trait SpawnData: Component<Mutability = Immutable> + Default {
-    fn spawn_data(&self) -> i32;
-}
-
 pub trait BitsValue: Component<Mutability = Immutable> + Default {
     fn bits(&self) -> u8;
 }

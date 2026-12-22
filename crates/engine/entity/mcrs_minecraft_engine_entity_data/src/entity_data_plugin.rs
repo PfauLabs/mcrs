@@ -69,8 +69,8 @@ impl Plugin for EntityDataPlugin {
             .entry::<InteractionHeight>(index::INTERACTION_HEIGHT)
             .entry::<InteractionResponse>(index::INTERACTION_RESPONSE);
         app.entity_data(&[EntityType::ItemFrame, EntityType::GlowItemFrame])
-            .spawn_data::<Front>()
             .entry::<Front>(index::ITEM_FRAME_FRONT)
+            .spawn_data_from(index::ITEM_FRAME_FRONT)
             .entry::<ShownItem>(index::ITEM_FRAME_ITEM)
             .entry::<ItemRotation>(index::ITEM_FRAME_ROTATION);
         app.entity_data(&[EntityType::ArmorStand])

@@ -2,8 +2,8 @@ use bevy_app::App;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use crate::entry_changes::EntryChanges;
-use crate::entry_table::{Arrival, EntryRow, EntryTable, SpawnDataRow};
-use crate::entry_value::{BitsValues, EntryValue, SpawnData};
+use crate::entry_table::{Arrival, EntryRow, EntryTable};
+use crate::entry_value::{BitsValues, EntryValue};
 
 pub trait EntityDataAppExt {
     fn entity_data<'a>(&'a mut self, kinds: &'a [EntityType]) -> EntityDataRows<'a>;
@@ -37,11 +37,10 @@ impl EntityDataRows<'_> {
         self.bind(row)
     }
 
-    pub fn spawn_data<C: SpawnData>(self) -> Self {
-        let row = SpawnDataRow::of::<C>(self.app.world_mut());
+    pub fn spawn_data_from(self, index: u8) -> Self {
         let mut table = self.app.world_mut().get_resource_or_init::<EntryTable>();
         for &kind in self.kinds {
-            table.bind_spawn_data(kind, row);
+            table.bind_spawn_data(kind, index);
         }
         self
     }

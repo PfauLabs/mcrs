@@ -235,9 +235,11 @@ see the table. The codec changes in three points:
 `SpawnLook::Custom` loses its field `entries`, and `MobSpawn` gets a field with the entries.
 A system before `publish_motion` reads the components of each entity that got its network id in
 this tick, and `publish_motion` moves them into the spawn. An item stack needs the registries for its conversion, so
-`ShownItem` holds the `WireStack`. The row `spawn_data::<Front>()` of the item frames gives the
-field "data" of their spawn packet. Without the component, the field has the value of the default
-front. A kind without such a row keeps the "data" of its `Appearance`.
+`ShownItem` holds the `WireStack`. `spawn_data_from(index)` names the
+row whose value is the field "data" of the spawn packet, and the item frames name the row of
+`Front`. Only a direction, a VarInt and a block state convert. Another value gives 0 and a warning
+at registration, so the row must exist first. Without the component, the field has the value of the
+default. A kind without such a binding keeps the "data" of its `Appearance`.
 
 **What was tried.** A prototype outside the repository used `bevy_ecs` 0.20.1. The inheritance and
 the override of a required component, `entry`, `bits`, `remove` and the wrong kind worked as
