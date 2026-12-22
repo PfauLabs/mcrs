@@ -1,0 +1,11 @@
+[package]
+name = "mcrs_minecraft_team"
+description = "The collision rule of a team"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

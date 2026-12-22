@@ -1,6 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
+use mcrs_minecraft_team::CollisionRule;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GridRow {
@@ -47,13 +48,4 @@ pub enum PushTargets {
 pub struct TeamSlot {
     pub team: Option<u16>,
     pub rule: CollisionRule,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum CollisionRule {
-    #[default]
-    Always,
-    Never,
-    PushOtherTeams,
-    PushOwnTeam,
 }

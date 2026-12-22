@@ -2,11 +2,11 @@ use glam::DVec3;
 use mcrs_minecraft_entity_key::KeyedStream;
 
 use mcrs_minecraft_collision_query::BodyView;
-use mcrs_minecraft_collision_query::CollisionRule;
 use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_query::PushTargets;
 use mcrs_minecraft_collision_query::Scratch;
+use mcrs_minecraft_team::CollisionRule;
 
 pub const MIN_PUSH_DISTANCE: f32 = 0.01;
 

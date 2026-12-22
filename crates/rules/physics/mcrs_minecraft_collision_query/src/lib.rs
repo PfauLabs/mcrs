@@ -11,7 +11,7 @@ pub use body_view::BodyView;
 pub use body_view::EntityCollider;
 pub use body_view::NoBodies;
 pub use collide::collide;
-pub use grid_row::{CollisionRule, GridFlags, GridRow, PushTargets, TeamSlot};
+pub use grid_row::{GridFlags, GridRow, PushTargets, TeamSlot};
 pub use query::ColliderSource;
 pub use query::SourcedCollider;
 pub use query::entity_colliders;
