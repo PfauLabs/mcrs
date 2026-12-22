@@ -162,8 +162,10 @@ materialization one owner. See the skill `bevy-ecs`.
   adds only what the server has no use for: prediction state, last-sent values,
   interface state. A system that copies a client type into a shared component is
   a defect. `mcrs_minecraft_inventory_client` follows this rule with `Slots`.
-- A component that wraps a type of a lower crate shows that the lower crate
-  lacks its `bevy` feature. Add the derive behind that feature instead.
+- A component or a resource that wraps a type of a lower crate shows that the
+  lower crate lacks its `bevy` feature. Add the derive behind that feature instead.
+- A plugin registers only the messages that it reads. A writer does not register
+  the message of another plugin: a missing consumer must be an error.
 - Do not order a system against a set that the enclosing sets already order.
 - The local player keeps one entity across respawns. State that lasts one life
   resets in an observer of `LocalPlayerSpawned`, never of a packet.
@@ -300,6 +302,8 @@ RFD under `docs/rfd/`.
 
 ## Shipping
 
+- A pull request that adds a server setting adds its row to
+  `reference/env-vars.mdx` of `docs-site/` in both languages.
 - A pull request that changes a crate `*client*`, `*render*`, `mesh` or `model` needs a run of
   the skill `run-client` before you report it as done.
 - A release, a tag and a version commit belong to the owner.
