@@ -3,10 +3,13 @@ use bevy_ecs::message::{Message, Messages};
 use bevy_ecs::prelude::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
+use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
+use mcrs_minecraft_engine_damage::{HitTarget, PendingHits};
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::{DimPlayerIndex, Owner, PlayerSession};
+use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
@@ -21,6 +24,7 @@ pub enum PlayerOrder {
     Teleport(TeleportOrder),
     SetGameMode(GameMode),
     Swing(SwingOrder),
+    Hit(Hit),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,6 +102,7 @@ pub fn obey(
         PlayerOrder::Teleport(order) => teleport(world, player, order),
         PlayerOrder::SetGameMode(mode) => set_game_mode(world, player, mode),
         PlayerOrder::Swing(order) => swing(world, player, order),
+        PlayerOrder::Hit(order) => hit(world, player, order),
     }
 }
 
@@ -167,6 +172,26 @@ pub fn swing(
         order.animation,
         order.duration,
     ));
+    Ok(())
+}
+
+fn hit(world: &mut World, player: Entity, hit: Hit) -> Result<(), DimensionChangeError> {
+    let entity = world
+        .get_entity(player)
+        .map_err(|_| DimensionChangeError::NoPlayer)?;
+    let (Some(&key), Some(transform)) = (entity.get::<EntityUuid>(), entity.get::<Transform>())
+    else {
+        return Err(DimensionChangeError::NoPlayer);
+    };
+    let target = HitTarget {
+        entity: player,
+        key,
+        position: transform.translation,
+    };
+    world
+        .get_resource_mut::<PendingHits>()
+        .ok_or(DimensionChangeError::NoHitQueue)?
+        .push(target, WriterKey::Command { sequence: 0 }, hit, None);
     Ok(())
 }
 

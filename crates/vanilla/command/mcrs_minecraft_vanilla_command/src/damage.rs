@@ -118,6 +118,9 @@ pub(crate) fn run(
         let view = targets
             .first()
             .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))?;
+        if view.entity().is_none() {
+            return Err(CommandFailure::failed());
+        }
         let Some((target, health, timers)) =
             view.hit_target()
                 .filter(|_| view.alive())

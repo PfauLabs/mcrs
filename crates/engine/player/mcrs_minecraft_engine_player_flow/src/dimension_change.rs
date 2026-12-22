@@ -8,4 +8,6 @@ pub enum DimensionChangeError {
     NoArrivalState,
     #[error("the world does not carry swing messages")]
     NoSwingMessages,
+    #[error("the world does not take hits")]
+    NoHitQueue,
 }

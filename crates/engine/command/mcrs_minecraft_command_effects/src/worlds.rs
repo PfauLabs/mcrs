@@ -1,5 +1,6 @@
 use bevy_ecs::world::World;
 use mcrs_minecraft_command_context::CommandTargets;
+use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_bus::EditClock;
 use mcrs_minecraft_engine_channel::DimMail;
 use mcrs_minecraft_engine_player_flow::DimensionChangeError;
@@ -86,6 +87,10 @@ impl<'w> Worlds<'w> {
             send(self.world, player, PlayerOrder::SetGameMode(mode));
             Ok(())
         }
+    }
+
+    pub fn hit_elsewhere(&mut self, player: PlayerSession, hit: Hit) {
+        send(self.world, player, PlayerOrder::Hit(hit));
     }
 
     pub fn edit_clock(&mut self, edit: EditClock) {

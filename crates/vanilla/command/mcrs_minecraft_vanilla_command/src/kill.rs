@@ -10,6 +10,7 @@ use mcrs_minecraft_command_effects::{
     Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
 };
 use mcrs_minecraft_damage::{DamageSource, Hit};
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
@@ -19,6 +20,16 @@ use crate::damage::damage_type_id;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct RemoveEntity {
     target: Entity,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct KillElsewhere {
+    player: PlayerSession,
+    hit: Hit,
+}
+
+pub(crate) fn apply_elsewhere(worlds: &mut Worlds, KillElsewhere { player, hit }: KillElsewhere) {
+    worlds.hit_elsewhere(player, hit);
 }
 
 pub(crate) fn apply(worlds: &mut Worlds, RemoveEntity { target }: RemoveEntity) {
@@ -52,10 +63,12 @@ pub(crate) fn run(
     context: VanillaContext,
     mut output: CommandOutput,
     mut hits: ResMut<EffectQueue<HitMob>>,
+    mut kills_elsewhere: ResMut<EffectQueue<KillElsewhere>>,
     mut removals: ResMut<EffectQueue<RemoveEntity>>,
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {
     let damage_type = damage_type_id(&context, rl!("minecraft:generic_kill"))?;
+    let hit = Hit::new(f32::MAX, DamageSource::of(damage_type));
     found.with(|targets| {
         targets_or_self(
             &context,
@@ -68,6 +81,15 @@ pub(crate) fn run(
         )?;
         for victim in targets.iter() {
             let Some(target) = victim.hit_target() else {
+                if let EntityView::Player(player) = victim {
+                    output.effect(
+                        &mut kills_elsewhere,
+                        KillElsewhere {
+                            player: player.session,
+                            hit,
+                        },
+                    );
+                }
                 continue;
             };
             if let EntityView::Body { view, .. } = victim
@@ -81,13 +103,7 @@ pub(crate) fn run(
                 );
                 continue;
             }
-            output.effect(
-                &mut hits,
-                HitMob {
-                    target,
-                    hit: Hit::new(f32::MAX, DamageSource::of(damage_type)),
-                },
-            );
+            output.effect(&mut hits, HitMob { target, hit });
         }
         let count = i32::try_from(targets.len()).unwrap_or(i32::MAX);
         let message = match (targets.first(), count) {
