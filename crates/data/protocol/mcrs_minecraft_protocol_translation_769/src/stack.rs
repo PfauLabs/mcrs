@@ -8,20 +8,22 @@ use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    Direction, Editor, MALFORMED, Malformed, Part, Remap, TranslateError,
+    Direction, Editor, MALFORMED, Malformed, Part, Remap, Remaps, RepeatedIds, TranslateError,
+    id_set, mapped_id_set,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, RepeatedIds, StackForm,
-    StackRules, StackSplice, Stacks, TagForm, TrimPattern, id_set, mapped_component, mapped_id_set,
-    no_prelude, slot_display,
+    AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
+    StackSplice, Stacks, TagForm, TrimPattern, mapped_component, no_prelude, slot_display,
+    substitute_of,
 };
 
-use crate::body::{HOVERS, text_up};
-use crate::creaking_heart::{debug_stick, property};
-use crate::potion::entity_type_id_up;
-use crate::saved::{lock_down, lock_up};
-use crate::tooltip::{Display, FLAGGED, HIDE_ADDITIONAL_TOOLTIP, HIDE_TOOLTIP, HiddenEntry, Types};
-use crate::trim_item::{ingredient, template};
+use crate::component_form::{debug_stick, ingredient, property, template};
+use crate::data::{HIDDEN_DEFAULTS, KEY_RENAMES};
+use crate::saved::{HOVERS, lock_down, lock_up, text_up};
+use crate::text::Conversion;
+use crate::tooltip::{
+    Display, FLAGGED, HIDE_ADDITIONAL_TOOLTIP, HIDE_TOOLTIP, HiddenDefault, HiddenEntry, Types,
+};
 
 const INSTRUMENT: &str = "minecraft:instrument";
 const ALLOWED_ENTITIES: &str = "allowed_entities";
@@ -236,7 +238,8 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             .core
             .item()
             .and_then(|item| remaps.item.get(item))
-            .and_then(|item| HiddenEntry::of(remaps.to, item, component));
+            .and_then(|item| HiddenDefault::value_of(&HIDDEN_DEFAULTS, item, component))
+            .and_then(|default| HiddenEntry::of(remaps.to, component, default));
         match entry {
             Some(entry) => self.core.add_entry(&entry),
             None => Ok(()),
@@ -352,7 +355,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             Direction::Down => lock_down(&HOVERS, &mut lock),
             Direction::Up => lock_up(&mut lock),
         };
-        let Ok(lost) = lost else {
+        let Conversion::Done(lost) = lost else {
             return self.core.remove_later(at);
         };
         self.core.count(lost);
@@ -374,9 +377,10 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     fn trim(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
         let older = self.core.remaps().to;
         let down = self.down();
-        let trim_item = |e: &mut Editor<'a, '_>, item: Option<u32>, asset: &Part<'a, &'a str>| {
+        let trim_item = |e: &mut Editor<'a, '_>, item: Option<&str>, asset: &Part<'a, &'a str>| {
             if down {
                 let item = item
+                    .and_then(|item| older.items?.id_of(item))
                     .and_then(|item| i32::try_from(item).ok())
                     .ok_or(TranslateError::Internal)?;
                 return e.insert(asset, &VarInt(item));
@@ -389,7 +393,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
                 return Ok(false);
             }
             let asset = e.read::<&str>()?;
-            trim_item(e, ingredient(older, asset.value()), &asset)?;
+            trim_item(e, Some(ingredient(asset.value())), &asset)?;
             for _ in 0..e.read::<VarInt>()?.value().0 {
                 e.read::<(&str, &str)>()?;
             }
@@ -600,6 +604,19 @@ fn optional_id_set(e: &mut Editor<'_, '_>, remap: &Remap) -> Result<(), Translat
         id_set(e, remap, RepeatedIds::Drop)?;
     }
     Ok(())
+}
+
+fn entity_type_id_up(remaps: &Remaps, id: u32) -> Result<i32, TranslateError> {
+    let newer = remaps
+        .from
+        .entity_types
+        .and_then(|order| order.name(id))
+        .and_then(|key| substitute_of(&KEY_RENAMES, key))
+        .and_then(|key| remaps.to.entity_types?.id_of(key));
+    match newer {
+        Some(id) => i32::try_from(id).map_err(|_| TranslateError::Internal),
+        None => remaps.entity_type.wire(id),
+    }
 }
 
 fn state_matcher(direction: Direction, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {

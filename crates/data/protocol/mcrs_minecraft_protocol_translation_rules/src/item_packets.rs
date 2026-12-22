@@ -12,10 +12,10 @@ use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Plans;
 use mcrs_minecraft_protocol_translation_core::Records;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
+use mcrs_minecraft_protocol_translation_core::id_list;
+use mcrs_minecraft_protocol_translation_core::id_set;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 
-use crate::id_set::id_list;
-use crate::id_set::id_set;
 use crate::slot_display::display;
 use crate::stack::AdvancementPosition;
 use crate::stack::StackRules;
@@ -170,7 +170,7 @@ fn ghost_recipe(
     recipe_display(rules, stacks, e)
 }
 
-pub fn advancements(
+pub(crate) fn advancements(
     rules: &StackRules,
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,

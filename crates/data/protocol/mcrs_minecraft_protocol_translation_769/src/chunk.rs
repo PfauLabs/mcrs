@@ -48,7 +48,7 @@ pub(crate) fn level_chunk(
                 }
                 Ok(())
             })?;
-            block_entities(e, &types, block_entity::saved, |_, _| Ok(0), degraded)
+            block_entities(e, &types, block_entity::down, |_, _| Ok(0), degraded)
         },
     );
     c.session.scratch = scratch;

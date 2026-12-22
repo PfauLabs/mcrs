@@ -1,8 +1,8 @@
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_translation_core::Editor;
-use mcrs_minecraft_protocol_translation_core::MALFORMED;
-use mcrs_minecraft_protocol_translation_core::Remap;
-use mcrs_minecraft_protocol_translation_core::TranslateError;
+
+use crate::editor::Editor;
+use crate::remap::Remap;
+use crate::translate_error::{MALFORMED, TranslateError};
 
 const WORDS: usize = 32;
 
@@ -58,7 +58,7 @@ pub fn mapped_id_set(
     )
 }
 
-pub(crate) fn id_list(
+pub fn id_list(
     e: &mut Editor<'_, '_>,
     remap: &Remap,
     repeated: RepeatedIds,

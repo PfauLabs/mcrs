@@ -1,11 +1,15 @@
-use crate::stack::Stacks;
+use crate::stack::{StackWalk, Stacks};
+use crate::text::{KeySubstitute, substitute_key};
+use alloc::string::String;
 use mcrs_minecraft_particle::{OptionsForm, skip_options};
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_layout::Layouts;
-use mcrs_minecraft_protocol_translation_core::{EXPLOSION_HEAD_BYTES, KNOCKBACK_BYTES};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, MALFORMED, Part, SoundHolder, TranslateError, sound_holder,
+    EXPLOSION_CENTER_BYTES, EXPLOSION_HEAD_BYTES, KNOCKBACK_BYTES,
+};
+use mcrs_minecraft_protocol_translation_core::{
+    Editor, HopContext, MALFORMED, Part, SoundHolder, TranslateError, sound_holder,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,6 +152,59 @@ pub fn map_explosion(
         e.bytes(BLOCK_PARTICLE_FACTOR_BYTES)?;
         e.read::<VarInt>()?;
     }
+    if !e.rest().is_empty() {
+        return Err(MALFORMED);
+    }
+    Ok(())
+}
+
+pub fn sound_holder_field(
+    hop: &HopContext,
+    table: &[KeySubstitute],
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    let field = e.read::<VarInt>()?;
+    let Some(id) = field.value().0.checked_sub(1).filter(|id| *id >= 0) else {
+        sound_key_field(table, e)?;
+        if e.read::<u8>()?.value() != &0 {
+            e.bytes(size_of::<f32>())?;
+        }
+        return Ok(());
+    };
+    let id = u32::try_from(id).map_err(|_| MALFORMED)?;
+    let mapped = sound_holder(&hop.down.sound_event, id)?;
+    if mapped != SoundHolder::Id(field.value().0) {
+        e.replace(&field, &mapped)?;
+    }
+    Ok(())
+}
+
+pub fn sound_key_field(
+    table: &[KeySubstitute],
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    let field = e.read::<&str>()?;
+    let mut mapped = String::from(*field.value());
+    substitute_key(table, &mut mapped);
+    if mapped != *field.value() {
+        e.replace(&field, &mapped.as_str())?;
+    }
+    Ok(())
+}
+
+pub fn explosion_tail(
+    hop: &HopContext,
+    table: &[KeySubstitute],
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+    walk: StackWalk,
+) -> Result<(), TranslateError> {
+    e.bytes(EXPLOSION_CENTER_BYTES)?;
+    if *e.read::<u8>()?.value() != 0 {
+        e.bytes(KNOCKBACK_BYTES)?;
+    }
+    map_particle(stacks, e, walk, OptionsLoss::Counted)?;
+    sound_holder_field(hop, table, e)?;
     if !e.rest().is_empty() {
         return Err(MALFORMED);
     }

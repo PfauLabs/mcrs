@@ -6,6 +6,7 @@ use mcrs_minecraft_item::dialog_field::{
     ACTIONS, BODY, CONTENTS, DESCRIPTION, DIALOG, DIALOGS, DISPLAY, EXIT_ACTION, EXTERNAL_TITLE,
     INPUTS, LABEL, NO, OPTIONS, TITLE, TOOLTIP, YES,
 };
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -14,6 +15,7 @@ use mcrs_minecraft_protocol::wire::VarInt;
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
 use mcrs_minecraft_protocol_translation_core::{Editor, Part, Schema, source_only_sound};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
+use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::field_name::{
     ACTION, ATLAS, CLICK_EVENT, COMPONENTS, EXTRA, HAT, HOVER_EVENT, ID, KEYBIND, NAME, NBT,
     OBJECT, PLAYER, SCORE, SELECTOR, SEPARATOR, SHOW_DIALOG, SHOW_ENTITY, SHOW_ITEM, SHOW_TEXT,
@@ -699,4 +701,50 @@ pub fn substitute_key(table: &[KeySubstitute], key: &mut String) {
     if let Some(row) = KeySubstitute::rows(table, key).first() {
         *key = row.substitute.to_string();
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntryChange {
+    Kept,
+    Substituted,
+    Direct,
+}
+
+#[must_use]
+pub fn substitute_entry(
+    table: NameTable,
+    name: &mut NbtTag,
+    keys: &[KeySubstitute],
+    older: Option<Schema>,
+) -> EntryChange {
+    let NbtTag::String(key) = name else {
+        return EntryChange::Kept;
+    };
+    let full = full_key(key);
+    if table == NameTable::SoundEvent && older.is_some_and(|older| source_only_sound(older, &full))
+    {
+        *name = direct_sound(full);
+        return EntryChange::Direct;
+    }
+    let registry = table.registry();
+    let row = KeySubstitute::rows(keys, &full)
+        .iter()
+        .find(|row| registry == row.registry);
+    let Some(row) = row else {
+        return EntryChange::Kept;
+    };
+    *key = row.substitute.to_string();
+    EntryChange::Substituted
+}
+
+#[must_use]
+pub fn full_key(key: &str) -> String {
+    ResourceLocationBuf::read(key).map_or_else(|_| key.to_string(), |name| name.to_string())
+}
+
+#[must_use]
+pub fn substitute_of(table: &[KeySubstitute], key: &str) -> Option<&'static str> {
+    KeySubstitute::rows(table, &full_key(key))
+        .first()
+        .map(|row| row.substitute)
 }

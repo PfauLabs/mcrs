@@ -24,8 +24,10 @@ use crate::item_packets::{
     creative_slot, item_packet, item_route,
 };
 use crate::stack::{StackRules, Stacks};
-use crate::text::Hovers;
+use crate::text::{Hovers, KeySubstitute, same_key};
 use crate::walk::walk;
+
+const ITEM: &str = "minecraft:item";
 
 pub struct Ctx<'c, S> {
     pub hop: &'c HopContext,
@@ -287,6 +289,28 @@ pub fn advancements_packet<S>(
         tail(&mut stacks, e)
     })
     .map(Handled::edited)
+}
+
+pub fn item_cooldown<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    table: &[KeySubstitute],
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let mut input = frame.body;
+    let group = <&str>::decode(&mut input).map_err(|_| MALFORMED)?;
+    let Some(row) = table
+        .iter()
+        .find(|row| row.registry == ITEM && same_key(row.key, group))
+    else {
+        return Ok(Handled::Pass);
+    };
+    c.out.edit(&mut c.session.edits, target, frame.body, |e| {
+        let field = e.read::<&str>()?;
+        e.replace(&field, &row.substitute)?;
+        e.read::<VarInt>().map(drop)
+    })?;
+    Ok(Handled::Done)
 }
 
 pub fn block_entity_data(

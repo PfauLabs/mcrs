@@ -898,7 +898,7 @@ fn hidden_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Result
         }
     }
     Ok(format!(
-        "use crate::hidden_default::{{HiddenDefault, HiddenValue, Modifier}};\n\
+        "use crate::tooltip::{{HiddenDefault, HiddenValue, Modifier}};\n\
          pub(crate) static HIDDEN_DEFAULTS: [HiddenDefault; {}] = [\n{}\n];\n",
         rows.len(),
         rows.join("\n")

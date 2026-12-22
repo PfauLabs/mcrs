@@ -13,11 +13,11 @@ use mcrs_minecraft_nbt::split_wire;
 use mcrs_minecraft_protocol::nbt::split_wire_below;
 use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    Direction, Editor, Malformed, TranslateError, sound_holder,
+    Direction, Editor, Malformed, RepeatedIds, TranslateError, sound_holder,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, RepeatedIds, StackForm,
-    StackRules, StackSplice, Stacks, TagForm, mapped_component, no_prelude, same_key, slot_display,
+    AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
+    StackSplice, Stacks, TagForm, mapped_component, no_prelude, same_key, slot_display,
     substitute_key,
 };
 

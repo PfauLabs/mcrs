@@ -6,9 +6,9 @@ use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
+use mcrs_minecraft_protocol_translation_core::id_set;
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 
-use crate::id_set::id_set;
 use crate::stack::StackRules;
 use crate::stack::Stacks;
 use crate::stack::TagForm;

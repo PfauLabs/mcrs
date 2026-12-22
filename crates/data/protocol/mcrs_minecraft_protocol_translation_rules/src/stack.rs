@@ -43,8 +43,8 @@ use mcrs_minecraft_protocol_translation_core::SessionState;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::entry;
 
-use crate::id_set::RepeatedIds;
 use crate::text::same_key;
+use mcrs_minecraft_protocol_translation_core::RepeatedIds;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Defaults<'a> {
@@ -1014,15 +1014,6 @@ pub enum RemovalCut {
 
 pub fn mapped_component(remaps: &Remaps, source: u32) -> Option<u32> {
     remaps.data_component_type.get(source)
-}
-
-pub fn plain_patch<'a>(
-    core: &mut StackSplice<'_, 'a, '_>,
-    input: &mut &'a [u8],
-    level: u32,
-) -> Result<(), ShapeError> {
-    let shapes = &core.remaps().from.stacks;
-    shapes.patch(input, level, core)
 }
 
 impl<'a> WireSink<'a> for StackSplice<'_, 'a, '_> {

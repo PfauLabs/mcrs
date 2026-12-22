@@ -11,14 +11,11 @@ use mcrs_minecraft_protocol_translation_rules::{
     no_known_packs, section_blocks_update, suggestion_name, update_tags,
 };
 
-use crate::body::HOVERS;
-use crate::click::{container_click, container_close};
 use crate::data::KEY_SUBSTITUTES;
+use crate::saved::HOVERS;
 use crate::stack::{RULES, advancements_tail};
 use crate::state::State;
-use crate::{
-    block_entity, chat, chunk, clientbound, commands, configuration, entity, equipment, orbs, teams,
-};
+use crate::{block_entity, chunk, clientbound, commands, configuration, entity, serverbound};
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_4,
@@ -74,7 +71,7 @@ const DOWN: &[HookRow<State>] = &[
             c.hop,
             c.session,
             target,
-            block_entity::saved,
+            block_entity::down,
             f.body,
             &mut c.out,
         )
@@ -105,14 +102,14 @@ const DOWN: &[HookRow<State>] = &[
         command_tree(c, f, NodeChecks::Lenient, commands::parser, suggestion_name)
     }),
     HookRow::play(newer::TEST_INSTANCE_BLOCK_STATUS, dropped),
-    HookRow::play(newer::PLAYER_CHAT, chat::player_chat),
-    HookRow::play(newer::SET_PLAYER_TEAM, teams::player_team),
-    HookRow::play(newer::ADD_ENTITY, orbs::add_entity),
-    HookRow::play(newer::BUNDLE_DELIMITER, orbs::release_held),
-    HookRow::play(newer::REMOVE_ENTITIES, orbs::remove_entities),
-    HookRow::play(newer::SET_ENTITY_MOTION, orbs::release_held),
+    HookRow::play(newer::PLAYER_CHAT, clientbound::player_chat),
+    HookRow::play(newer::SET_PLAYER_TEAM, clientbound::player_team),
+    HookRow::play(newer::ADD_ENTITY, entity::add_entity),
+    HookRow::play(newer::BUNDLE_DELIMITER, entity::release_held_orb),
+    HookRow::play(newer::REMOVE_ENTITIES, entity::remove_entities),
+    HookRow::play(newer::SET_ENTITY_MOTION, entity::release_held_orb),
     HookRow::play(newer::SET_ENTITY_DATA, entity::entity_data),
-    HookRow::play(newer::SET_EQUIPMENT, equipment::set_equipment),
+    HookRow::play(newer::SET_EQUIPMENT, entity::set_equipment),
     HookRow::play(newer::UPDATE_ADVANCEMENTS, |c, f| {
         advancements_packet(c, f, &RULES, advancements_tail)
     }),
@@ -124,10 +121,10 @@ const UP: &[HookRow<State>] = &[
         older_configuration::SELECT_KNOWN_PACKS,
         no_known_packs,
     ),
-    HookRow::play(older::CHAT, chat::signed_chat),
-    HookRow::play(older::CHAT_COMMAND_SIGNED, chat::signed_chat),
-    HookRow::play(older::CONTAINER_CLICK, container_click),
-    HookRow::play(older::CONTAINER_CLOSE, container_close),
+    HookRow::play(older::CHAT, serverbound::signed_chat),
+    HookRow::play(older::CHAT_COMMAND_SIGNED, serverbound::signed_chat),
+    HookRow::play(older::CONTAINER_CLICK, serverbound::container_click),
+    HookRow::play(older::CONTAINER_CLOSE, serverbound::container_close),
     HookRow::play(older::SET_CREATIVE_MODE_SLOT, |c, f| {
         bare_creative_slot_packet(c, f, &RULES)
     }),

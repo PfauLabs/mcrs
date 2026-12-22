@@ -10,13 +10,12 @@ use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{child_mut, same_key};
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID, TYPE};
 
-use crate::creaking_heart::{debug_stick, property};
-use crate::event::take;
-use crate::hidden_default::{HiddenValue, Modifier};
+use crate::data::{HIDDEN_DEFAULTS, KEY_SUBSTITUTES};
+use crate::text::take;
 use crate::tooltip::{
-    Display, FLAGGED, HIDE_ADDITIONAL_TOOLTIP, HIDE_TOOLTIP, Types, hidden_default,
+    Display, FLAGGED, HIDE_ADDITIONAL_TOOLTIP, HIDE_TOOLTIP, HiddenDefault, HiddenValue, Modifier,
+    Types,
 };
-use crate::trim_item::{ingredient, template};
 
 const REMOVAL: char = '!';
 const SHOW_IN_TOOLTIP: &str = "show_in_tooltip";
@@ -38,8 +37,30 @@ const MATERIAL: &str = "material";
 const PATTERN: &str = "pattern";
 const ASSET_NAME: &str = "asset_name";
 const ASSET_ID: &str = "asset_id";
-const INGREDIENT: &str = "ingredient";
-const TEMPLATE_ITEM: &str = "template_item";
+pub(crate) const INGREDIENT: &str = "ingredient";
+pub(crate) const TEMPLATE_ITEM: &str = "template_item";
+const DEFAULT_INGREDIENT: &str = "minecraft:iron_ingot";
+const DEFAULT_TEMPLATE: &str = "coast";
+const TEMPLATE: &str = "_armor_trim_smithing_template";
+const INGREDIENTS: [(&str, &str); 11] = [
+    ("amethyst", "minecraft:amethyst_shard"),
+    ("copper", "minecraft:copper_ingot"),
+    ("diamond", "minecraft:diamond"),
+    ("emerald", "minecraft:emerald"),
+    ("gold", "minecraft:gold_ingot"),
+    ("iron", "minecraft:iron_ingot"),
+    ("lapis", "minecraft:lapis_lazuli"),
+    ("netherite", "minecraft:netherite_ingot"),
+    ("quartz", "minecraft:quartz"),
+    ("redstone", "minecraft:redstone"),
+    ("resin", "minecraft:resin_brick"),
+];
+const BLOCK: &str = "minecraft:block";
+const CREAKING_HEART: &str = "minecraft:creaking_heart";
+const HEART_STATE: &str = "creaking_heart_state";
+const ACTIVE: &str = "active";
+const AWAKE: &str = "awake";
+const UPROOTED: &str = "uprooted";
 
 pub(crate) fn stack(pair: LayoutPair, direction: Direction, stack: &mut NbtCompound) -> u64 {
     let mut forms = Forms::new(pair, direction);
@@ -197,7 +218,7 @@ impl Forms {
                 .and_then(|component| number_of(newer, component))
                 .is_some_and(|id| display.hidden.contains(id));
             if let (true, NbtTag::Compound(form)) = (hidden, value) {
-                form.put_bool(SHOW_IN_TOOLTIP, false);
+                form.put_false(SHOW_IN_TOOLTIP);
             }
         }
         self.hide(components, display, mentioned, item);
@@ -247,7 +268,8 @@ impl Forms {
             flagged.insert(id);
             if display.hidden.contains(id)
                 && !mentioned.contains(id)
-                && let Some(default) = item.and_then(|item| hidden_default(item, component))
+                && let Some(default) =
+                    item.and_then(|item| HiddenDefault::value_of(&HIDDEN_DEFAULTS, item, component))
             {
                 components.put(component.as_static_str(), hidden_value(default));
             }
@@ -318,26 +340,17 @@ impl Forms {
         let NbtTag::Compound(trim) = trim else {
             return;
         };
-        let older = self.pair.older;
-        for (part, asset, field, item) in [
-            (
-                MATERIAL,
-                ASSET_NAME,
-                INGREDIENT,
-                ingredient as fn(&Layouts, &str) -> Option<u32>,
-            ),
-            (PATTERN, ASSET_ID, TEMPLATE_ITEM, template),
-        ] {
-            let Some(NbtTag::Compound(direct)) = child_mut(trim, part) else {
-                continue;
-            };
-            let item = direct
-                .get_string(asset)
-                .and_then(|asset| item(older, asset))
-                .and_then(|item| older.items?.name(item));
-            if let Some(item) = item {
-                direct.put(field, item);
-            }
+        if let Some(NbtTag::Compound(material)) = child_mut(trim, MATERIAL)
+            && let Some(item) = material.get_string(ASSET_NAME).map(ingredient)
+        {
+            material.put(INGREDIENT, item);
+        }
+        if let Some(NbtTag::Compound(pattern)) = child_mut(trim, PATTERN)
+            && let Some(item) = pattern
+                .get_string(ASSET_ID)
+                .and_then(|asset| template(self.pair.older, asset))
+        {
+            pattern.put(TEMPLATE_ITEM, item);
         }
     }
 
@@ -473,7 +486,7 @@ fn hidden_value(default: &HiddenValue) -> NbtCompound {
         }
         HiddenValue::Song(song) => form.put(SONG, *song),
     }
-    form.put_bool(SHOW_IN_TOOLTIP, false);
+    form.put_false(SHOW_IN_TOOLTIP);
     form
 }
 
@@ -491,4 +504,78 @@ fn modifier(modifier: &Modifier) -> NbtTag {
         .into_iter()
         .collect(),
     )
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Property {
+    pub(crate) name: &'static str,
+    pub(crate) value: &'static str,
+}
+
+fn renamed(direction: Direction, name: &str) -> Option<&'static str> {
+    match direction {
+        Direction::Down if name == HEART_STATE => Some(ACTIVE),
+        Direction::Up if name == ACTIVE => Some(HEART_STATE),
+        _ => None,
+    }
+}
+
+pub(crate) fn property(direction: Direction, name: &str, value: &str) -> Option<Property> {
+    let name = renamed(direction, name)?;
+    let value = match direction {
+        Direction::Down if value == AWAKE => "true",
+        Direction::Down => "false",
+        Direction::Up if value == "true" => AWAKE,
+        Direction::Up => UPROOTED,
+    };
+    Some(Property { name, value })
+}
+
+pub(crate) fn debug_stick(direction: Direction, state: &mut NbtTag) -> u64 {
+    let NbtTag::Compound(state) = state else {
+        return 0;
+    };
+    let before = state.child_tags.len();
+    if direction == Direction::Down {
+        state
+            .child_tags
+            .retain(|(block, _)| !source_only_block(block));
+    }
+    for (block, property) in &mut state.child_tags {
+        if same_key(block, CREAKING_HEART)
+            && let NbtTag::String(property) = property
+            && let Some(name) = renamed(direction, property)
+        {
+            *property = name.to_string();
+        }
+    }
+    u64::try_from(before.saturating_sub(state.child_tags.len())).unwrap_or(u64::MAX)
+}
+
+fn source_only_block(block: &str) -> bool {
+    KEY_SUBSTITUTES
+        .iter()
+        .any(|row| row.registry == BLOCK && row.key != row.substitute && same_key(row.key, block))
+}
+
+fn path(key: &str) -> &str {
+    key.split_once(':').map_or(key, |(_, path)| path)
+}
+
+pub(crate) fn ingredient(material: &str) -> &'static str {
+    INGREDIENTS
+        .iter()
+        .find(|(known, _)| *known == path(material))
+        .map_or(DEFAULT_INGREDIENT, |(_, item)| *item)
+}
+
+pub(crate) fn template(older: &Layouts, pattern: &str) -> Option<&'static str> {
+    let named = |pattern: &str| {
+        older.items?.names().iter().copied().find(|item| {
+            path(item)
+                .strip_suffix(TEMPLATE)
+                .is_some_and(|known| known == pattern)
+        })
+    };
+    named(path(pattern)).or_else(|| named(DEFAULT_TEMPLATE))
 }

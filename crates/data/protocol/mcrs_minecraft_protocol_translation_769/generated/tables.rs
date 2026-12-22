@@ -411,7 +411,7 @@ pub(crate) static BLOCK_RULES: [BlockRule; 3] = [
         mapped: &[],
     },
 ];
-use crate::hidden_default::{HiddenDefault, HiddenValue, Modifier};
+use crate::tooltip::{HiddenDefault, HiddenValue, Modifier};
 pub(crate) static HIDDEN_DEFAULTS: [HiddenDefault; 81] = [
     HiddenDefault {
         item: 825,

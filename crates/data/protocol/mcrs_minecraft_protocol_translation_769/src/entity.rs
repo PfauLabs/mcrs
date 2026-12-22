@@ -2,32 +2,32 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v769::play_clientbound as target_ids;
 use mcrs_minecraft_protocol_field::EntityDataKind;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_layout::registry_ids::v769::{cat_variant, frog_variant};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Frame, HolderId, HopContext, MALFORMED, Part, TranslateError,
+    Editor, Frame, HolderId, HopContext, MALFORMED, Part, TranslateError, UUID_BYTES,
 };
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, DataEnd, DataEntry, DataPacket, Handled, OptionsLoss, Stacks, Walks, entity_ref,
-    filter_entity_data, insert_packet, map_entity_value, map_particle,
+    filter_entity_data, insert_packet, map_added_entity, map_entity_value, map_particle,
 };
 
-use crate::body::HOVERS;
 use crate::configuration::{CAT_VARIANT, FROG_VARIANT};
-use crate::orbs;
+use crate::saved::HOVERS;
 use crate::stack::RULES;
-use crate::state::{Mount, State};
+use crate::state::{HeldOrb, Mount, State};
 
-pub(crate) const BYTE_SERIALIZER: i32 = 0;
+const BYTE_SERIALIZER: i32 = 0;
 const VAR_INT_SERIALIZER: i32 = 1;
 const STRING_SERIALIZER: i32 = 4;
-pub(crate) const BOOLEAN_SERIALIZER: i32 = 8;
-pub(crate) const PIG_SADDLE_INDEX: u8 = 17;
-pub(crate) const STRIDER_SADDLE_INDEX: u8 = 19;
-pub(crate) const HORSE_FLAGS_INDEX: u8 = 17;
-pub(crate) const SADDLED_BIT: u8 = 0x04;
+const BOOLEAN_SERIALIZER: i32 = 8;
+const PIG_SADDLE_INDEX: u8 = 17;
+const STRIDER_SADDLE_INDEX: u8 = 19;
+const HORSE_FLAGS_INDEX: u8 = 17;
+const SADDLED_BIT: u8 = 0x04;
 const ORB_VALUE_INDEX: u8 = 8;
 const CART_BLOCK_INDEX: u8 = 11;
 const CART_OFFSET_INDEX: u8 = 12;
@@ -37,9 +37,12 @@ const HOPPER_OFFSET: i32 = 1;
 const CART_OFFSET: i32 = 6;
 const DEFAULT_CAT: &str = "minecraft:black";
 const DEFAULT_FROG: &str = "minecraft:temperate";
+const SADDLE_SLOT: u8 = 7;
+const MORE_EQUIPMENT: u8 = 0x80;
+const DEFAULT_ORB_VALUE: i16 = 1;
 const MOOSHROOMS: [&str; 2] = ["red", "brown"];
 
-pub(crate) fn is_horse(kind: EntityType) -> bool {
+fn is_horse(kind: EntityType) -> bool {
     matches!(
         kind,
         EntityType::Horse
@@ -99,7 +102,7 @@ pub(crate) fn entity_data(
     let found = entity_ref(c.session, frame.body)?;
     let orb_held = c.state.orb.is_some_and(|orb| orb.entity == found.entity);
     if !orb_held {
-        orbs::release(c, None)?;
+        release_orb(c, None)?;
     }
     let kind = if orb_held {
         Some(EntityType::ExperienceOrb)
@@ -189,7 +192,7 @@ fn release_orb_before(
     value: Option<i32>,
 ) -> Result<(), TranslateError> {
     let data_end = c.out.buf.len();
-    orbs::release(c, value)?;
+    release_orb(c, value)?;
     if let Some(written) = c.out.buf.get_mut(start..) {
         let orb_len = written.len().saturating_sub(data_end - start);
         written.rotate_right(orb_len);
@@ -373,4 +376,169 @@ fn map_value(
     )?;
     stacks.count(lost);
     Ok(())
+}
+
+#[derive(Default)]
+struct Seen {
+    saddle: Option<bool>,
+    kept: usize,
+}
+
+pub(crate) fn set_equipment(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    release_orb(c, None)?;
+    let found = entity_ref(c.session, frame.body)?;
+    let mount = found
+        .kind
+        .filter(|kind| matches!(kind, EntityType::Pig | EntityType::Strider) || is_horse(*kind));
+    let target = c.target()?;
+    let hop = c.hop;
+    let start = c.out.buf.len();
+    let mut seen = Seen::default();
+    let mut degraded = 0;
+    let session = &mut *c.session;
+    let mut stacks = Stacks::new(
+        &hop.down,
+        &session.writer_facts.get().holder_ids,
+        &mut degraded,
+    );
+    c.out.edit(&mut session.edits, target, frame.body, |e| {
+        e.read::<VarInt>()?;
+        let mut last_kept = None;
+        loop {
+            let mut more = false;
+            let entry = e.span(|e| {
+                let slot_field = e.read::<u8>()?;
+                let slot = *slot_field.value();
+                more = slot & MORE_EQUIPMENT != 0;
+                let filled = e.rest().first().is_some_and(|count| *count != 0);
+                RULES.down(&mut stacks, e)?;
+                Ok((slot_field, slot & !MORE_EQUIPMENT, filled))
+            })?;
+            let (slot_field, slot, filled) = entry.value();
+            if *slot == SADDLE_SLOT {
+                seen.saddle = Some(*filled);
+                e.remove(&entry)?;
+                if !more && let Some((field, slot)) = last_kept {
+                    e.replace(&field, &slot)?;
+                }
+            } else {
+                seen.kept = seen.kept.saturating_add(1);
+                last_kept = Some((*slot_field, *slot));
+            }
+            if !more {
+                return Ok(());
+            }
+        }
+    })?;
+    if seen.saddle.is_some() && seen.kept == 0 {
+        c.out.buf.truncate(start);
+    }
+    c.session.count_degraded(degraded);
+    let Some(saddled) = seen.saddle else {
+        return Ok(Handled::Done);
+    };
+    let Some(kind) = mount else {
+        if seen.kept == 0 {
+            c.session.count_drop();
+        } else {
+            c.session.count_degraded(1);
+        }
+        return Ok(Handled::Done);
+    };
+    let held = c.state.mounts.entry(found.entity).or_default();
+    held.saddled = saddled;
+    let (index, serializer, value) = match kind {
+        EntityType::Pig => (PIG_SADDLE_INDEX, BOOLEAN_SERIALIZER, u8::from(saddled)),
+        EntityType::Strider => (STRIDER_SADDLE_INDEX, BOOLEAN_SERIALIZER, u8::from(saddled)),
+        _ => (
+            HORSE_FLAGS_INDEX,
+            BYTE_SERIALIZER,
+            if saddled {
+                held.flags | SADDLED_BIT
+            } else {
+                held.flags & !SADDLED_BIT
+            },
+        ),
+    };
+    let emulated = &mut c.session.counters.emulated;
+    *emulated = emulated.saturating_add(1);
+    insert_packet(
+        c,
+        target_ids::SET_ENTITY_DATA,
+        &(
+            (VarInt(found.entity), index),
+            VarInt(serializer),
+            value,
+            METADATA_END,
+        ),
+    )?;
+    Ok(Handled::Done)
+}
+
+fn release_orb(c: &mut Ctx<'_, State>, value: Option<i32>) -> Result<(), TranslateError> {
+    let Some(orb) = c.state.orb.take() else {
+        return Ok(());
+    };
+    let value = value.map_or(DEFAULT_ORB_VALUE, |value| {
+        i16::try_from(value.clamp(i32::from(DEFAULT_ORB_VALUE), i32::from(i16::MAX)))
+            .unwrap_or(DEFAULT_ORB_VALUE)
+    });
+    let emulated = &mut c.session.counters.emulated;
+    *emulated = emulated.saturating_add(1);
+    insert_packet(
+        c,
+        target_ids::ADD_EXPERIENCE_ORB,
+        &(VarInt(orb.entity), RawBytes(&orb.position), value),
+    )
+}
+
+pub(crate) fn add_entity(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    release_orb(c, None)?;
+    let mut input = frame.body;
+    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    input = input.get(UUID_BYTES..).ok_or(MALFORMED)?;
+    let kind = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    let kind = u32::try_from(kind).map_err(|_| MALFORMED)?;
+    let types = c
+        .hop
+        .down
+        .from
+        .entity_types
+        .ok_or(TranslateError::Internal)?;
+    c.state.forget(entity);
+    if types.key(kind) == Some(EntityType::ExperienceOrb) {
+        let position = *input.first_chunk().ok_or(MALFORMED)?;
+        c.state.orb = Some(HeldOrb { entity, position });
+        return Ok(Handled::Done);
+    }
+    let (hop, target) = (c.hop, c.target()?);
+    map_added_entity(hop, c.session, &mut c.out, target, frame.body)
+}
+
+pub(crate) fn remove_entities(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    release_orb(c, None)?;
+    let mut input = frame.body;
+    let count = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    for _ in 0..count {
+        let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+        c.state.forget(entity);
+    }
+    Ok(Handled::Pass)
+}
+
+pub(crate) fn release_held_orb(
+    c: &mut Ctx<'_, State>,
+    _: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    release_orb(c, None)?;
+    Ok(Handled::Pass)
 }

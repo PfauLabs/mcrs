@@ -7,8 +7,37 @@ use mcrs_minecraft_protocol::wire::{Error, Result};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_layout::Layouts;
 
-use crate::data::HIDDEN_DEFAULTS;
-use crate::hidden_default::{HiddenValue, Modifier};
+pub(crate) struct Modifier {
+    pub(crate) attribute: &'static str,
+    pub(crate) id: &'static str,
+    pub(crate) amount: f64,
+    pub(crate) operation: &'static str,
+    pub(crate) slot: &'static str,
+}
+
+pub(crate) enum HiddenValue {
+    Modifiers(&'static [Modifier]),
+    Song(&'static str),
+}
+
+pub(crate) struct HiddenDefault {
+    pub(crate) item: u32,
+    pub(crate) component: &'static str,
+    pub(crate) value: HiddenValue,
+}
+
+impl HiddenDefault {
+    pub(crate) fn value_of(
+        table: &'static [Self],
+        item: u32,
+        component: DataComponentType,
+    ) -> Option<&'static HiddenValue> {
+        table
+            .iter()
+            .find(|row| row.item == item && row.component == component.as_static_str())
+            .map(|row| &row.value)
+    }
+}
 
 pub(crate) const HIDE_TOOLTIP: &str = "minecraft:hide_tooltip";
 pub(crate) const HIDE_ADDITIONAL_TOOLTIP: &str = "minecraft:hide_additional_tooltip";
@@ -124,16 +153,6 @@ fn var_int(id: u32) -> Result<VarInt> {
         .map_err(|_| Error::invalid(NO_ID))
 }
 
-pub(crate) fn hidden_default(
-    item: u32,
-    component: DataComponentType,
-) -> Option<&'static HiddenValue> {
-    HIDDEN_DEFAULTS
-        .iter()
-        .find(|row| row.item == item && row.component == component.as_static_str())
-        .map(|row| &row.value)
-}
-
 pub(crate) struct HiddenEntry {
     older: &'static Layouts,
     component: u32,
@@ -143,13 +162,13 @@ pub(crate) struct HiddenEntry {
 impl HiddenEntry {
     pub(crate) fn of(
         older: &'static Layouts,
-        item: u32,
         component: DataComponentType,
+        default: &'static HiddenValue,
     ) -> Option<Self> {
         Some(Self {
             older,
             component: older.data_component_types?.id(component)?,
-            default: hidden_default(item, component)?,
+            default,
         })
     }
 

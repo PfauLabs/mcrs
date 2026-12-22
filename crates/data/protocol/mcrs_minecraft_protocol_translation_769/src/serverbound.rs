@@ -10,6 +10,7 @@ use crate::state::{Cursor, State};
 const STONE: &str = "minecraft:stone";
 const CLICK_SLOT_LEN: usize = 3;
 const SLOT_LEN: usize = 2;
+const NO_CHECKSUM: u8 = 0;
 const NO_ENTRIES: (VarInt, VarInt) = (VarInt(0), VarInt(0));
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -17,6 +18,20 @@ enum Claim {
     Empty,
     Plain { item: i32, count: i32 },
     NeverMatching { item: i32 },
+}
+
+pub(crate) fn signed_chat(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    c.out.edit(&mut c.session.edits, target, frame.body, |e| {
+        let rest = e.rest();
+        e.bytes(rest.len())?;
+        let end = e.here();
+        e.insert(&end, &NO_CHECKSUM)
+    })?;
+    Ok(Handled::Done)
 }
 
 pub(crate) fn container_click(

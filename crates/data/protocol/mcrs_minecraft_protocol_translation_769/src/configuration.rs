@@ -1,7 +1,6 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_item_key::item_keys::ITEM_769;
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::{Frame, HolderId, TranslateError};
@@ -10,8 +9,8 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 use mcrs_minecraft_resource::rl;
 
-use crate::body::HOVERS;
-use crate::reference::{self, TEXT_FIELDS};
+use crate::component_form::{INGREDIENT, TEMPLATE_ITEM, ingredient, template};
+use crate::saved::{self, HOVERS, TEXT_FIELDS};
 use crate::state::State;
 
 pub(crate) const INSTRUMENT: &str = "minecraft:instrument";
@@ -25,21 +24,6 @@ pub(crate) const ADDED_TAGS: [AddedTag; 1] = [AddedTag {
     sources: &["minecraft:dry_vegetation_may_place_on"],
 }];
 
-const INGREDIENTS: [(&str, &str); 11] = [
-    ("amethyst", "minecraft:amethyst_shard"),
-    ("copper", "minecraft:copper_ingot"),
-    ("diamond", "minecraft:diamond"),
-    ("emerald", "minecraft:emerald"),
-    ("gold", "minecraft:gold_ingot"),
-    ("iron", "minecraft:iron_ingot"),
-    ("lapis", "minecraft:lapis_lazuli"),
-    ("netherite", "minecraft:netherite_ingot"),
-    ("quartz", "minecraft:quartz"),
-    ("redstone", "minecraft:redstone"),
-    ("resin", "minecraft:resin_brick"),
-];
-const DEFAULT_INGREDIENT: &str = "minecraft:iron_ingot";
-const DEFAULT_TEMPLATE: &str = "minecraft:coast_armor_trim_smithing_template";
 const WOLF_TEXTURES: [(&str, &str); 3] = [
     ("wild", "wild_texture"),
     ("tame", "tame_texture"),
@@ -84,21 +68,10 @@ fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), Transla
     match entry.registry {
         "minecraft:worldgen/biome" => biome(body),
         "minecraft:wolf_variant" => wolf_variant(body),
-        "minecraft:trim_material" => {
-            let ingredient = INGREDIENTS
-                .iter()
-                .find(|(material, _)| *material == path)
-                .map_or(DEFAULT_INGREDIENT, |(_, item)| item);
-            body.put_string("ingredient", ingredient.to_string());
-        }
+        "minecraft:trim_material" => body.put(INGREDIENT, ingredient(path)),
         "minecraft:trim_pattern" => {
-            let template = alloc::format!("minecraft:{path}_armor_trim_smithing_template");
-            let template = if ITEM_769.id_of(&template).is_some() {
-                template
-            } else {
-                DEFAULT_TEMPLATE.to_string()
-            };
-            body.put_string("template_item", template);
+            let item = template(c.hop.down.to, path).ok_or(TranslateError::Internal)?;
+            body.put(TEMPLATE_ITEM, item);
         }
         _ => {}
     }
@@ -109,7 +82,7 @@ fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), Transla
         }
     }
     c.session
-        .count_degraded(lost.saturating_add(reference::compound(body)));
+        .count_degraded(lost.saturating_add(saved::compound(body)));
     Ok(())
 }
 
