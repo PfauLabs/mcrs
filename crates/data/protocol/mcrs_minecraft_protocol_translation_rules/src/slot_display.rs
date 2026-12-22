@@ -8,9 +8,11 @@ use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 
+use crate::id_set::id_set;
 use crate::stack::StackRules;
 use crate::stack::Stacks;
 use crate::stack::TagForm;
+use crate::stack::TrimPattern;
 
 #[must_use]
 pub fn source_slot_display(remaps: &Remaps, id: i32) -> Option<SlotDisplayType> {
@@ -42,13 +44,23 @@ pub fn slot_display(
     e: &mut Editor<'_, '_>,
     depth: u32,
 ) -> Result<(), TranslateError> {
+    display(rules, stacks, e, depth, None)
+}
+
+pub(crate) fn display<'a>(
+    rules: &StackRules,
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'a, '_>,
+    depth: u32,
+    template: Option<&'a [u8]>,
+) -> Result<(), TranslateError> {
     let depth = depth
         .checked_sub(1)
         .ok_or(TranslateError::Budget(BudgetKind::Nesting))?;
     let kind_field = e.read::<VarInt>()?;
     let kind = source_slot_display(stacks.remaps(), kind_field.value().0).ok_or(MALFORMED)?;
     if kind == SlotDisplayType::OnlyWithComponent {
-        slot_display(rules, stacks, e, depth)?;
+        display(rules, stacks, e, depth, template)?;
         let component = e.read::<VarInt>()?;
         let source = u32::try_from(component.value().0).map_err(|_| MALFORMED)?;
         let Some(mapped) = (rules.component)(stacks.remaps(), source) else {
@@ -65,7 +77,7 @@ pub fn slot_display(
         return match rules.tags {
             TagForm::Name => e.read::<&[u8]>().map(drop),
             TagForm::HolderSet => tag_display(stacks.remaps(), e, &kind_field),
-            TagForm::KeptHolderSet => e.holder_set(&stacks.remaps().item),
+            TagForm::KeptHolderSet => id_set(e, &stacks.remaps().item, rules.recipes.repeated),
         };
     }
     let nested = match kind {
@@ -77,12 +89,35 @@ pub fn slot_display(
         SlotDisplayType::Composite => e.read::<VarInt>()?.value().0,
     };
     for _ in 0..nested {
-        slot_display(rules, stacks, e, depth)?;
+        display(rules, stacks, e, depth, template)?;
     }
     match kind {
-        SlotDisplayType::SmithingTrim => trim_pattern_holder(e),
+        SlotDisplayType::SmithingTrim => match rules.recipes.trim_pattern {
+            TrimPattern::Holder => trim_pattern_holder(e),
+            TrimPattern::Template => trim_pattern_display(rules, stacks, e, depth, template),
+        },
         _ => Ok(()),
     }
+}
+
+fn trim_pattern_display<'a>(
+    rules: &StackRules,
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'a, '_>,
+    depth: u32,
+    template: Option<&'a [u8]>,
+) -> Result<(), TranslateError> {
+    let holder = e.span(trim_pattern_holder)?;
+    let Some(template) = template else {
+        stacks.count(1);
+        let empty = target_slot_display(stacks.remaps(), SlotDisplayType::Empty)?;
+        return e.replace(&holder, &empty);
+    };
+    let mut counted_with_the_template = 0;
+    let mut copied = stacks.counting(&mut counted_with_the_template);
+    e.replace_source(&holder, template, |source| {
+        display(rules, &mut copied, source, depth, None)
+    })
 }
 
 pub fn trim_pattern_holder(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {

@@ -19,7 +19,8 @@ use crate::chunk::{
 };
 use crate::command_tree::{NodeChecks, argument_parser, command_nodes, suggestion_name};
 use crate::item_packets::{
-    HiddenWindows, WindowEnd, clears_creative_slot, creative_slot, item_packet, item_route,
+    HiddenWindows, WindowEnd, advancements, clears_creative_slot, creative_slot, item_packet,
+    item_route,
 };
 use crate::stack::{StackRules, Stacks};
 use crate::text::Hovers;
@@ -245,6 +246,26 @@ pub fn creative_slot_packet<S>(
         &mut c.out,
     )
     .map(|()| Handled::Done)
+}
+
+pub fn advancements_packet<S>(
+    c: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+    rules: &StackRules,
+    tail: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
+) -> Result<Handled, TranslateError> {
+    let target = c.target()?;
+    let DownWalk {
+        mut stacks,
+        edits,
+        out,
+        ..
+    } = c.down_walk();
+    out.edit_changed(edits, target, frame.body, |e| {
+        advancements(rules, &mut stacks, e)?;
+        tail(&mut stacks, e)
+    })
+    .map(Handled::edited)
 }
 
 pub fn block_entity_data(

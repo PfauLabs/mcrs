@@ -16,8 +16,9 @@ use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, Malformed, TranslateError, sound_holder,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, RemovalCut, StackRules, StackSplice, Stacks,
-    TagForm, mapped_component, no_prelude, same_key, slot_display, substitute_key,
+    AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, RepeatedIds, StackRules,
+    StackSplice, Stacks, TagForm, mapped_component, no_prelude, same_key, slot_display,
+    substitute_key,
 };
 
 use crate::body::{self, HOVERS};
@@ -38,6 +39,10 @@ pub(crate) static RULES: StackRules = StackRules {
     removal_cut: RemovalCut::Counted,
     tags: TagForm::Name,
     advancement: AdvancementPosition::InDisplay,
+    recipes: RecipeRules {
+        repeated: RepeatedIds::Drop,
+        ..RecipeRules::NATIVE
+    },
     text: |e, field| HOVERS.text(e, field),
 };
 

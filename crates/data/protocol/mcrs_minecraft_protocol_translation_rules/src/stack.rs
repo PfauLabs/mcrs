@@ -43,6 +43,9 @@ use mcrs_minecraft_protocol_translation_core::SessionState;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::entry;
 
+use crate::id_set::RepeatedIds;
+use crate::text::same_key;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Defaults<'a> {
     rows: &'static [DefaultPatch],
@@ -121,6 +124,20 @@ impl<'a> Defaults<'a> {
         } else {
             false
         }
+    }
+
+    fn add(
+        &mut self,
+        editor: &mut Editor<'a, '_>,
+        entry: &impl Encode,
+    ) -> Result<(), TranslateError> {
+        let Header::Held(counts) = &mut self.header else {
+            return Err(TranslateError::Internal);
+        };
+        editor.insert(&counts.removals, entry)?;
+        let kept = counts.kept.and_then(|kept| kept.checked_add(1));
+        counts.kept = Some(kept.ok_or(TranslateError::Internal)?);
+        Ok(())
     }
 
     fn rows<'h>(
@@ -239,6 +256,19 @@ impl<'s> Stacks<'s> {
     pub fn count(&mut self, count: u64) {
         *self.counter = self.counter.saturating_add(count);
     }
+
+    pub(crate) fn counting<'t>(&self, counter: &'t mut u64) -> Stacks<'t>
+    where
+        's: 't,
+    {
+        Stacks {
+            remaps: self.remaps,
+            defaults: self.defaults,
+            holders: self.holders,
+            keys: self.keys,
+            counter,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -303,6 +333,7 @@ fn splice_required(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
     scratch: &mut Vec<u8>,
+    item: u32,
 ) -> Result<(), TranslateError> {
     let shapes = &stacks.remaps().from.stacks;
     let listed = editor.span(|e| {
@@ -337,6 +368,7 @@ fn splice_required(
     editor.replace_source(&listed, input, |source| {
         let mut rest = input;
         let mut core = StackSplice::new(rules, stacks, source, input);
+        core.item = Some(item);
         let walked = (rules.patch)(&mut core, &mut rest, STACK_COMPONENTS_LEVEL)
             .and_then(|()| core.settled());
         core.finish(walked, rest)?;
@@ -478,6 +510,37 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
     #[must_use]
     pub fn registry_keys(&self) -> &'c [RegistryKeys] {
         self.keys
+    }
+
+    #[must_use]
+    pub fn item(&self) -> Option<u32> {
+        self.item
+    }
+
+    #[must_use]
+    pub fn holder_id(&self, registry: &str, key: &str) -> Option<u32> {
+        self.holders
+            .iter()
+            .find(|holder| holder.registry == registry && same_key(&holder.key, key))
+            .map(|holder| holder.id)
+    }
+
+    pub fn add_entry(&mut self, entry: &impl Encode) -> Result<(), ShapeError> {
+        let added = self.defaults.add(self.editor, entry);
+        added.map_err(|error| self.fail(error))
+    }
+
+    pub fn edit<R>(
+        &mut self,
+        input: &mut &'a [u8],
+        rule: impl FnOnce(&mut Editor<'a, '_>) -> Result<R, TranslateError>,
+    ) -> Result<R, ShapeError> {
+        let edited = self
+            .editor
+            .read_to(input)
+            .and_then(|_| rule(&mut *self.editor));
+        *input = self.editor.rest();
+        edited.map_err(|error| self.fail(error))
     }
 
     #[must_use]
@@ -797,10 +860,15 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         walk.value(root, &mut checked, level, &mut CheckOnly)?;
         match walk.node(root) {
             Some(Shape::Stack) => self.nested(StackForm::Template, input, level),
-            Some(Shape::List { single, .. }) => {
+            Some(Shape::WireStack(_)) => self.nested(StackForm::Stack, input, level),
+            Some(Shape::List { item, single, .. }) => {
+                let form = match walk.node(*item) {
+                    Some(Shape::WireStack(_)) => StackForm::Stack,
+                    _ => StackForm::Template,
+                };
                 let count = holder_count(input)?;
                 let stack = single.nested_level(count, level);
-                (0..count).try_for_each(|_| self.nested(StackForm::Template, input, stack))
+                (0..count).try_for_each(|_| self.nested(form, input, stack))
             }
             Some(Shape::Slots { .. }) => {
                 let count = holder_count(input)?;
@@ -899,6 +967,25 @@ pub enum AdvancementPosition {
     KeptAfterRequirements,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TrimPattern {
+    Holder,
+    Template,
+}
+
+#[derive(Clone, Copy)]
+pub struct RecipeRules {
+    pub repeated: RepeatedIds,
+    pub trim_pattern: TrimPattern,
+}
+
+impl RecipeRules {
+    pub const NATIVE: Self = Self {
+        repeated: RepeatedIds::Keep,
+        trim_pattern: TrimPattern::Holder,
+    };
+}
+
 pub type StackWalk = fn(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>;
 
 pub type SplicePatch =
@@ -990,6 +1077,7 @@ pub struct StackRules {
     pub removal_cut: RemovalCut,
     pub tags: TagForm,
     pub advancement: AdvancementPosition,
+    pub recipes: RecipeRules,
     pub text: TextWalk,
 }
 
@@ -1028,8 +1116,9 @@ impl StackRules {
         stacks: &mut Stacks<'_>,
         editor: &mut Editor<'_, '_>,
         scratch: &mut Vec<u8>,
+        item: u32,
     ) -> Result<(), TranslateError> {
-        splice_required(self, stacks, editor, scratch)
+        splice_required(self, stacks, editor, scratch, item)
     }
 
     fn walk(

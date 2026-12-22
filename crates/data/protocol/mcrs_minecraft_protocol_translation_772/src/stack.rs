@@ -16,8 +16,8 @@ use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, RemovalCut, StackRules, StackSplice, Stacks,
-    TagForm, item_packet, item_route, mapped_component, no_prelude,
+    AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, StackRules, StackSplice,
+    Stacks, TagForm, item_packet, item_route, mapped_component, no_prelude,
 };
 
 use crate::profile;
@@ -41,6 +41,7 @@ pub(crate) static RULES: StackRules = StackRules {
     removal_cut: RemovalCut::Counted,
     tags: TagForm::Name,
     advancement: AdvancementPosition::InDisplay,
+    recipes: RecipeRules::NATIVE,
     text: |e, field| HOVERS.text(e, field),
 };
 
