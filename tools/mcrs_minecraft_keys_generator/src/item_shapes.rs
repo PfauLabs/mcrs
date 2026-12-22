@@ -407,11 +407,14 @@ pub(crate) fn read_delta(root: &Path, older: u32) -> Result<ShapeDelta, KeysErro
 
 pub(crate) fn read_report(root: &Path, protocol: u32) -> Result<Report, KeysError> {
     let path = registries_path(protocol);
-    let lists: BTreeMap<String, Vec<String>> = serde_json::from_str(&read_text(root, &path)?)
-        .map_err(|source| KeysError::DeltaParse { path, source })?;
+    let mut lists: BTreeMap<String, Vec<String>> =
+        serde_json::from_str(&read_text(root, &path)?)
+            .map_err(|source| KeysError::DeltaParse { path, source })?;
+    let predicates = lists.remove(PREDICATE_TYPE).unwrap_or_default();
     Ok(lists
+        .remove_entry(COMPONENT_TYPE)
         .into_iter()
-        .filter(|(registry, _)| registry == COMPONENT_TYPE || registry == PREDICATE_TYPE)
+        .chain([(PREDICATE_TYPE.to_owned(), predicates)])
         .map(|(registry, names)| (registry, ordered_registry(names)))
         .collect())
 }

@@ -1,0 +1,106 @@
+{
+  "older": 770,
+  "newer": 771,
+  "changed": {
+    "minecraft:attribute_modifiers": {
+      "list": {
+        "item": {
+          "record": [
+            {
+              "name": "type",
+              "shape": {
+                "entry": "attribute"
+              }
+            },
+            {
+              "name": "id",
+              "shape": "name"
+            },
+            {
+              "name": "amount",
+              "shape": "double"
+            },
+            {
+              "name": "operation",
+              "shape": {
+                "use": "operation"
+              }
+            },
+            {
+              "name": "slot",
+              "shape": {
+                "use": "slot_group"
+              },
+              "default": "any"
+            }
+          ]
+        }
+      }
+    },
+    "minecraft:equippable": {
+      "record": [
+        {
+          "name": "slot",
+          "shape": {
+            "word": [
+              "mainhand",
+              "feet",
+              "legs",
+              "chest",
+              "head",
+              "offhand",
+              "body",
+              "saddle"
+            ]
+          }
+        },
+        {
+          "name": "equip_sound",
+          "shape": {
+            "use": "sound_event"
+          }
+        },
+        {
+          "name": "asset_id",
+          "shape": {
+            "optional": "name"
+          }
+        },
+        {
+          "name": "camera_overlay",
+          "shape": {
+            "optional": "name"
+          }
+        },
+        {
+          "name": "allowed_entities",
+          "shape": {
+            "optional": {
+              "entry_set": "entity_type"
+            }
+          }
+        },
+        {
+          "name": "dispensable",
+          "shape": "bool",
+          "default": true
+        },
+        {
+          "name": "swappable",
+          "shape": "bool",
+          "default": true
+        },
+        {
+          "name": "damage_on_hurt",
+          "shape": "bool",
+          "default": true
+        },
+        {
+          "name": "equip_on_interact",
+          "shape": "bool",
+          "default": false
+        }
+      ]
+    }
+  }
+}
