@@ -9,11 +9,14 @@ stability: changing
 tracking: [70, 72, 77, 183, 186, 187, 189, 283, 785, 787, 917, 925]
 sources:
   - crates/engine/world/mcrs_minecraft_engine_block/src/use_item_on_request.rs
+  - crates/engine/world/mcrs_minecraft_engine_block/src/check_uses.rs
+  - crates/engine/world/mcrs_minecraft_engine_block/src/block_break_plugin.rs
   - crates/engine/world/mcrs_minecraft_engine_block/src/block_break.rs
   - crates/engine/player/mcrs_minecraft_engine_player_state/src/player_dimensions.rs
   - crates/engine/world/mcrs_minecraft_engine_block/src/block_simulation.rs
   - crates/engine/world/mcrs_minecraft_engine_block_update/src/block_drops.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_block_place/src/block_place_plugin.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_block_place/src/debug_stick.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs
   - crates/rules/world/mcrs_minecraft_block_support/src/block_support.rs
@@ -69,7 +72,7 @@ When a client right-clicks a block face, the engine triggers the public event `U
 
 The event is a request and changes nothing by itself. `VanillaBlockPlacePlugin` handles it in two steps of one tick.
 
-An observer handles the event when the packet arrives, before the next packet of the player. It runs the checks that read no block: the reach, the click point, the height limits, an open teleport, the held item, the game mode and operator blocks. In adventure mode it also tests `minecraft:can_place_on` against the clicked block. A request that passes takes one item from the held stack, outside creative mode, and sends the public message `BlockPlaceRequest` with an id of `WriteIds` to the block simulation of the dimension. A later packet of the same tick sees the stack without that item, and a later change of the selected slot does not change the item of the request.
+The engine first checks the sequence, the reach, the click point, the clicked height and an open teleport, and it stores the result in the request. An observer of the plugin then handles the event when the packet arrives, before the next packet of the player. It checks the held item, the game mode and operator blocks. In adventure mode it also tests `minecraft:can_place_on` against the clicked block. A request that passes takes one item from the held stack, outside creative mode, and sends the public message `BlockPlaceRequest` with an id of `WriteIds` to the block simulation of the dimension. A later packet of the same tick sees the stack without that item, and a later change of the selected slot does not change the item of the request.
 
 At its turn, the simulation reads the world after the earlier requests and their cascades. It calculates the target and the placed state with the connections, and it checks that the target is replaceable, the support and the entities in the way. It reports the result as the public message `BlockWriteOutcome` with the id of the request. The plugin answers after the simulation. For `Written { changed: true }` it keeps the item taken and emits the swing. For a refusal, or `Written { changed: false }`, it returns the item: to the held stack, or to an empty hand slot, else to the inventory, else as an item entity at the player. For a request within reach and the height limits, it then sends the player the states of the clicked and the adjacent cell, placed or not, so the client does not keep a block that the server does not have.
 
@@ -79,7 +82,23 @@ The vanilla plugin only adds the placement plugin to every dimension world:
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs" from="impl Plugin for VanillaBlockPlacePlugin" title="VanillaBlockPlacePlugin" />
 
-To place by your own rules, leave it out of the group with `disable::<VanillaBlockPlacePlugin>()`, as [Remove and replace vanilla parts](/docs/en/plugins/customize-server/) shows, and add your own observer with the parameter `On<UseItemOnRequest>`. The engine acknowledges the sequence of every request, placed or not, so your observer does not send the acknowledgement. A request with a negative sequence disconnects the player.
+To place by your own rules, leave it out of the group with `disable::<VanillaBlockPlacePlugin>()`, as [Remove and replace vanilla parts](/docs/en/plugins/customize-server/) shows, and add your own observer with the parameter `On<UseItemOnRequest>`. Place only for a request whose `state()` is `UseItemOnState::Open`. For `UseItemOnState::Refused(reason)`, the reason tells you which answer the player needs. The engine acknowledges the sequence of every request, placed or not, so your observer does not send the acknowledgement. A request with a negative sequence disconnects the player.
+
+### Claim a click before the placement
+
+A plugin can handle a right-click itself and stop the placement of that click. Before `UseItemOnRequest`, the engine triggers the public event `UseItemOnCheck`. Your observer reads the click through `request()` and calls `claim()`. The call returns `true` to the first observer that claims the click. Act on the click only when you get `true`, so that two plugins never handle one click:
+
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/block/block_place.rs" from="fn claim_first(" to="app.add_observer(claim_first);" title="Claim the first click" />
+
+A claimed click takes no item and shows no height limit message. The player still gets the acknowledgement and the states of the clicked and the adjacent cell.[^pr1407]
+
+The engine triggers `UseItemOnCheck` only for a click that passed its checks, so your observer does not repeat them. The game mode is not a part of these checks: a spectator can click too. Observers of one event have no order, so do not rely on which of two plugins claims first.
+
+A claim of the main hand also covers the off hand of the same click. The client does not know that your plugin handled the click, so it can send a second request for the off hand, and without this rule a block in the off hand would be placed. No observer sees a check for that second request.
+
+The vanilla debug stick does not claim. It is a use of an item, so it observes `UseItemOnRequest`, and your claim also stops the stick. In creative mode, with permission level 2, its right-click changes a property of the clicked block. `VanillaDebugStickPlugin` adds it to each dimension world, and you can disable that plugin in the group:
+
+<Example file="crates/vanilla/world/mcrs_minecraft_vanilla_block_place/src/debug_stick.rs" from="impl Plugin for DebugStickPlugin" title="DebugStickPlugin" />
 
 ### Reach follows the pose of the player
 
@@ -141,12 +160,13 @@ A falling block is a moving entity. It has the owned components of the motion pl
 
 The connections of fences, panes, bars, walls and gates have a [specification](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/block-connections.md), but the vanilla connection rules are not implemented yet. Configuring the neighbour-update chain limit does not add those rules.[^pr1081]
 
-A plugin cannot refuse a break, and it can refuse a placement only by replacing the whole vanilla placement plugin. Public block break and block place events that a plugin can cancel are planned. After a cancel, the engine would send the client what it needs to undo its prediction, for example the block back. The plan sets a direction without a promise.[^283]
+A plugin cannot refuse a break. A public block break event that a plugin can cancel is planned. After a cancel, the engine would send the client what it needs to undo its prediction, for example the block back. The plan sets a direction without a promise.[^283]
 
 A plugin cannot give one kind of block its own behaviour either. A dimension world runs one set of block rules, the one that `DimensionBlockRules` installs, so a second set replaces the vanilla rules instead of joining them. A rule can set blocks and schedule ticks, but it cannot start anything outside the blocks, such as a new entity. For that reason no code in the server sends `FallRequest`, and sand that a player places over air does not fall by itself. The plan is a way to combine the rules of several plugins and an effect that a rule can emit, which the falling block plugin would turn into its request.[^785]
 
 Next: [Add a command](/docs/en/plugins/commands/).
 
+[^pr1407]: <Status pr={1407} state="works" /> Adds `UseItemOnCheck` and the claim of a click.
 [^pr770]: <Status pr={770} state="works" /> Adds block placing, the public event `UseItemOnRequest` and the public reach functions.
 [^pr970]: <Status pr={970} state="works" /> Tracks the pose of each player on the server, and the box and the eye height follow it.
 [^pr768]: <Status pr={768} state="works" /> Drops the items of the block loot tables when a block breaks.

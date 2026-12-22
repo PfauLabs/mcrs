@@ -1,0 +1,139 @@
+auto 200
+0 none 0 45
+chat 1 /gamemode creative
+chat 2 /fill -5 -64 -5 5 -61 5 minecraft:stone
+chat 3 /tp @s 0.5 -60 0.5 0 45
+chat 24 /say case 1
+chat 25 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 26 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 27 /gamemode creative
+chat 28 /item replace entity @s weapon.mainhand with minecraft:stick
+chat 29 /item replace entity @s weapon.offhand with minecraft:stone
+45 use
+46 none
+chat 61 /say case 1s
+chat 62 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 63 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 64 /gamemode survival
+chat 65 /item replace entity @s weapon.mainhand with minecraft:stick
+chat 66 /item replace entity @s weapon.offhand with minecraft:stone
+82 use
+83 none
+chat 98 /say case 2
+chat 99 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 100 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 101 /gamemode creative
+chat 102 /item replace entity @s weapon.mainhand with minecraft:air
+chat 103 /item replace entity @s weapon.offhand with minecraft:stone
+119 use
+120 none
+chat 135 /say case 3
+chat 136 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 137 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 138 /gamemode creative
+chat 139 /item replace entity @s weapon.mainhand with minecraft:stone
+chat 140 /item replace entity @s weapon.offhand with minecraft:stone
+156 use
+157 none
+chat 172 /say case 4
+chat 173 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 174 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 175 /gamemode creative
+chat 176 /item replace entity @s weapon.mainhand with minecraft:stick
+chat 177 /item replace entity @s weapon.offhand with minecraft:air
+193 use
+194 none
+chat 209 /say case 4b
+chat 210 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 211 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 212 /gamemode creative
+chat 213 /item replace entity @s weapon.mainhand with minecraft:air
+chat 214 /item replace entity @s weapon.offhand with minecraft:air
+230 use
+231 none
+chat 246 /say case 5
+chat 247 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 248 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 249 /gamemode creative
+chat 250 /item replace entity @s weapon.mainhand with minecraft:stick
+chat 251 /item replace entity @s weapon.offhand with minecraft:stone
+267 use
+287 none
+chat 302 /say case 5a
+chat 303 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 304 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 305 /gamemode creative
+chat 306 /item replace entity @s weapon.mainhand with minecraft:stick
+chat 307 /item replace entity @s weapon.offhand with minecraft:stone
+323 use,attack
+343 none
+chat 358 /say case 6
+chat 359 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 360 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 361 /gamemode creative
+chat 362 /item replace entity @s weapon.mainhand with minecraft:snowball
+chat 363 /item replace entity @s weapon.offhand with minecraft:stone
+379 use
+380 none
+chat 395 /say case 7
+chat 396 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 397 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 398 /gamemode survival
+chat 399 /item replace entity @s weapon.mainhand with minecraft:bow
+chat 400 /item replace entity @s weapon.offhand with minecraft:stone
+416 use
+417 none
+chat 432 /say case 8
+chat 433 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 434 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 435 /gamemode creative
+chat 436 /item replace entity @s weapon.mainhand with minecraft:stone
+chat 437 /item replace entity @s weapon.offhand with minecraft:stone
+438 none 0 90
+453 use
+454 none
+462 close
+chat 469 /say case 9
+chat 470 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 471 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 472 /gamemode creative
+chat 473 /item replace entity @s weapon.mainhand with minecraft:air
+chat 474 /item replace entity @s weapon.offhand with minecraft:stone
+chat 475 /setblock 0 -61 2 minecraft:chest
+476 none 0 45
+491 use
+492 none
+500 close
+chat 507 /say case 9b
+chat 508 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 509 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 510 /gamemode creative
+chat 511 /item replace entity @s weapon.mainhand with minecraft:stick
+chat 512 /item replace entity @s weapon.offhand with minecraft:stone
+chat 513 /setblock 0 -61 2 minecraft:chest
+514 none 0 45
+529 use
+530 none
+538 close
+chat 545 /say case 10
+chat 546 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 547 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 548 /gamemode adventure
+chat 549 /item replace entity @s weapon.mainhand with minecraft:dirt
+chat 550 /item replace entity @s weapon.offhand with minecraft:stone
+551 none 0 45
+566 use
+567 none
+575 close
+chat 582 /say case 11
+chat 583 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 584 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 585 /gamemode spectator
+chat 586 /item replace entity @s weapon.mainhand with minecraft:stick
+chat 587 /item replace entity @s weapon.offhand with minecraft:stone
+chat 588 /tp @s 0.5 -60 0.5 0 45
+589 none 0 45
+604 use
+605 none
+613 close
+620 leave

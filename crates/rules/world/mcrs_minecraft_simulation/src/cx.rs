@@ -449,7 +449,7 @@ where
             flags,
             limit,
         };
-        if self.task.is_some() && !matches!(kind, WriteKind::Set) {
+        if self.task.is_some() && matches!(kind, WriteKind::Adapt { .. }) {
             let stamp = self.shard.clock.stamp(self.now);
             self.defer(stamp, body);
             return;
@@ -490,6 +490,11 @@ where
                     read => read,
                 })
                 .map_err(|_| WriteRefusal::Unloaded),
+            WriteKind::Replace { expected } => match self.state(pos) {
+                Ok(current) if current == expected => Ok(state),
+                Ok(_) => Err(WriteRefusal::StateChanged),
+                Err(why) => Err(why.into()),
+            },
         };
         match resolved {
             Ok(state) => {

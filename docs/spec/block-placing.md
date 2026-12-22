@@ -32,6 +32,10 @@ not a block item.
 - **Block item**: an item that has a block to place.
 - **Sneak**: the placer has sent `player_input` with the bit 32 set.
 - **Sequence**: the last field of the `use_item_on` packet.
+- **Click**: one use of a block by the player of a vanilla client, with the use key. A key that stays down
+  gives more than one click (PLC-HND-005).
+- **Main-hand request**: a `use_item_on` packet with the hand value 0.
+- **Off-hand request**: a `use_item_on` packet with the hand value 1.
 - **Acknowledgement**: one clientbound `block_changed_ack` packet.
 - **Refresh**: one `block_update` for the clicked position and then one `block_update` for the adjacent
   position. Each packet carries the current state of its position.
@@ -62,7 +66,8 @@ not a block item.
   behaviour. The rule states the reason.
 - `unresolved`: not decided. Section 11 collects these items, with an experiment for each item.
 
-All the results come from one vanilla server and scripted clients on one machine. A rule that rests on
+All the results come from one vanilla server on one machine. Experiment E63 uses the vanilla client, and the
+other experiments use scripted clients. A rule that rests on
 one observation states this.
 
 ### 0.3 ID prefix
@@ -95,6 +100,67 @@ request, also after `player_loaded` or 60 ticks (`player-death.md`, PLD-DTH-005)
 **PLC-REQ-006** (`source_suggested`, semantic). The server ignores a request when the held item is not
 enabled by the enabled features of the world. The placer gets one acknowledgement and nothing else.
 Experiment E49.
+
+### 1.1 The requests of one click
+
+This section states what the vanilla client sends. Experiment E63 gives the results.
+
+**PLC-HND-001** (`source_suggested_black_box_confirmed`, wire). A click on a block starts with one
+main-hand request. The client sends it also when the main hand is empty. A click can then have these
+packets, in this order:
+
+1. one `use_item` packet with the hand value 0;
+2. one off-hand request;
+3. one `use_item` packet with the hand value 1.
+
+PLC-HND-002 and PLC-HND-003 state when the client sends each of them.
+
+**PLC-HND-002** (`source_suggested_black_box_confirmed`, wire). The click ends after the main-hand request,
+with no other packet of the list, when the client predicts one of these results:
+
+- the clicked block acts. The tested block is a chest, with an empty main hand and with a stick;
+- the item in the main hand places a block;
+- the item in the main hand acts on the clicked block. The tested item is `minecraft:debug_stick`, in
+  creative mode and in survival mode. The click ends also when the server refuses the use
+  (`debug-stick.md`, DBG-HND-005 and experiment E7 of that document);
+- the placement of the item in the main hand is refused. The tested case is a target position in the box of
+  the placer. An item that adventure mode refuses (PLC-INV-010) does not end the click;
+- the placer is in spectator mode.
+
+**PLC-HND-003** (`source_suggested_black_box_confirmed`, wire). When PLC-HND-002 does not end the click, the
+item in the main hand decides the next packets:
+
+| Main hand | Packets after the main-hand request | Sequence of the off-hand request |
+|-----------|-------------------------------------|----------------------------------|
+| empty | the off-hand request | the sequence of the main-hand request plus 1 |
+| an item whose `use_item` has no effect: `minecraft:stick`, a bow with no arrow, dirt that adventure mode refuses | `use_item` with the hand value 0, and then the off-hand request | the sequence of the main-hand request plus 2 |
+| an item whose `use_item` has an effect: a snowball | `use_item` with the hand value 0 | no off-hand request |
+
+The table does not apply to `minecraft:debug_stick` in creative mode or in survival mode, because
+PLC-HND-002 ends that click. The client then sends no `use_item` and no off-hand request.
+
+The client sends the off-hand request also when the off hand is empty. After an off-hand request that has
+no effect, the client sends `use_item` with the hand value 1 when the off hand holds an item. The tested case
+is stone in adventure mode. With an empty off hand, the click ends after the off-hand request.
+
+**PLC-HND-004** (`source_suggested_black_box_confirmed`, wire). All packets of one click come in one client
+tick, before the `client_tick_end` of that tick. Each packet of PLC-HND-001 has the sequence of the packet
+before it plus 1. No other packet with a sequence comes between them. A `player_action` that breaks a block
+in the same client tick comes before the first packet of the click or after the last one. This
+document does not state the position of packets without a sequence.
+
+The two requests of one click have the same position, face, cursor, inside and world border hit.
+
+**PLC-HND-005** (`source_suggested_black_box_confirmed`, wire). While the use key stays down, the client
+starts a new click each 4 client ticks. Each click starts with a main-hand request, and its sequences
+continue from the last sequence that the client used. The clicked position and the face can change from
+one click to the next, because an earlier click placed a block.
+
+**PLC-HND-006** (`source_suggested_black_box_confirmed`, client agreement). The vanilla client does not send
+an off-hand request without a main-hand request of the same click before it. Thus an off-hand request belongs
+to the click of the last main-hand request from the same player. The server must not require that the
+sequence of the off-hand request is the sequence of the main-hand request plus 1. It is that sequence
+plus 2 when the main hand holds an item.
 
 ## 2. A placement
 
@@ -979,8 +1045,9 @@ starts. Each entry has the parts of a deviation entry, with these changes:
 - **Reference**: the test of PLC-INV-003 reads the clicked block at the turn, after each earlier request
   of the tick and its cascades.
 - **Defect**: the test runs at the handling. It reads the clicked block before the turns of the tick. It
-  reads the block writes of the earlier break requests of the tick (DEV-12). It does not read the cascades of these writes, and it does not read the
-  placements of the tick.
+  reads the block writes of the earlier break requests of the tick (DEV-12). It also reads the writes of
+  the earlier debug stick requests of the tick (`debug-stick.md`, DBG-SET-001). It does not read the
+  cascades of these writes, and it does not read the placements of the tick.
 - **Cases**: each case is in adventure mode, with a held item that has the `minecraft:can_place_on`
   component.
   - An earlier placement of the tick changes the clicked block. For example, another player places
@@ -1068,4 +1135,5 @@ A mob that `kill` removes stays a blocker for about one second. Use a new positi
 | E60 | Freeze the game. Put the placer so that its box overlaps the target position. Send `use_item_on` with dirt, and then a movement that moves the box out of the target position, with no tick between them. Read the block. Do it again with the movement first. | PLC-TCK-004 |
 | E61 | Freeze the game. Two players click the top face of one `oak_slab[type=bottom]` with `oak_slab`, with no tick between the requests. Read the block at the slab and above it. Then set stone at P. One player places dirt on the top face of the stone, and then dirt on the top face of P + up, with no tick between the requests. Read the blocks at P + up and P + 2up. | PLC-TCK-001 |
 | E62 | Freeze the game. In survival mode, hold a stack of one dirt. Put a pig on the top face of stone at P. Send a request on the top face of P, and then a request on the top face of stone at Q, with no tick between them. Read the blocks at P + up and Q + up, and the held slot. Then give two dirt with the component `minecraft:use_cooldown` and `seconds: 1`. Send two requests on stone at two positions, with no tick between them. Read the blocks. | PLC-TCK-007 |
+| E63 | Connect the vanilla client through a proxy that records each packet. Set the pitch to 45. Press the use key for one client tick on the top face of stone. Use these pairs of main hand and off hand: stick and stone, nothing and stone, stone and stone, stick and nothing, nothing and nothing, snowball and stone. Do the first pair again in survival mode. In survival mode, use a bow and stone, with no arrow. Hold the use key for 20 client ticks with a stick and stone. Do it again with the attack key down too. With stone in both hands, set the pitch to 90 and click the block below the placer. Click a chest with an empty main hand and with a stick, and stone in the off hand. In adventure mode, use dirt and stone. In spectator mode, use a stick and stone. Read the hand, the position, the face, the cursor and the sequence of each packet between two `client_tick_end` packets. The input is `tools/vanilla-client/scenarios/use-both-hands.txt`. | PLC-HND-001 to PLC-HND-006 |
 | E59 | Freeze the game. Send a chat command `setblock` that removes stone at P + E. Without a tick between them, place `oak_fence` at P. Read the fence. Do it again with the placement first. | U15 |

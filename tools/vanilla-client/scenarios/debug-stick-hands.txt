@@ -1,0 +1,83 @@
+auto 200
+0 none 0 45
+chat 1 /say case D1
+chat 2 /gamemode creative
+chat 3 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 4 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 5 /tp @s 0.5 -60 0.5 0 45
+chat 6 /setblock 0 -61 2 minecraft:oak_log[axis=x]
+chat 7 /item replace entity @s weapon.mainhand with minecraft:debug_stick
+chat 8 /item replace entity @s weapon.offhand with minecraft:stone
+24 use
+25 none
+chat 40 /execute if block 0 -61 2 minecraft:oak_log[axis=x] run say result axis x
+chat 41 /execute if block 0 -61 2 minecraft:oak_log[axis=y] run say result axis y
+chat 42 /execute if block 0 -61 2 minecraft:oak_log[axis=z] run say result axis z
+chat 43 /execute if block 0 -61 2 minecraft:stone run say result clicked stone
+chat 44 /execute if block 0 -60 2 minecraft:air run say result above air
+chat 45 /execute if block 0 -60 2 minecraft:stone run say result above stone
+chat 51 /say case D2
+chat 52 /gamemode creative
+chat 53 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 54 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 55 /tp @s 0.5 -60 0.5 0 45
+chat 56 /setblock 0 -61 2 minecraft:stone
+chat 57 /item replace entity @s weapon.mainhand with minecraft:debug_stick
+chat 58 /item replace entity @s weapon.offhand with minecraft:stone
+74 use
+75 none
+chat 90 /execute if block 0 -61 2 minecraft:oak_log[axis=x] run say result axis x
+chat 91 /execute if block 0 -61 2 minecraft:oak_log[axis=y] run say result axis y
+chat 92 /execute if block 0 -61 2 minecraft:oak_log[axis=z] run say result axis z
+chat 93 /execute if block 0 -61 2 minecraft:stone run say result clicked stone
+chat 94 /execute if block 0 -60 2 minecraft:air run say result above air
+chat 95 /execute if block 0 -60 2 minecraft:stone run say result above stone
+chat 101 /say case D3
+chat 102 /gamemode creative
+chat 103 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 104 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 105 /tp @s 0.5 -60 0.5 0 45
+chat 106 /setblock 0 -61 2 minecraft:oak_log[axis=x]
+chat 107 /item replace entity @s weapon.mainhand with minecraft:debug_stick
+chat 108 /item replace entity @s weapon.offhand with minecraft:debug_stick
+124 use
+125 none
+chat 140 /execute if block 0 -61 2 minecraft:oak_log[axis=x] run say result axis x
+chat 141 /execute if block 0 -61 2 minecraft:oak_log[axis=y] run say result axis y
+chat 142 /execute if block 0 -61 2 minecraft:oak_log[axis=z] run say result axis z
+chat 143 /execute if block 0 -61 2 minecraft:stone run say result clicked stone
+chat 144 /execute if block 0 -60 2 minecraft:air run say result above air
+chat 145 /execute if block 0 -60 2 minecraft:stone run say result above stone
+chat 151 /say case D4
+chat 152 /gamemode survival
+chat 153 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 154 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 155 /tp @s 0.5 -60 0.5 0 45
+chat 156 /setblock 0 -61 2 minecraft:oak_log[axis=x]
+chat 157 /item replace entity @s weapon.mainhand with minecraft:debug_stick
+chat 158 /item replace entity @s weapon.offhand with minecraft:stone
+174 use
+175 none
+chat 190 /execute if block 0 -61 2 minecraft:oak_log[axis=x] run say result axis x
+chat 191 /execute if block 0 -61 2 minecraft:oak_log[axis=y] run say result axis y
+chat 192 /execute if block 0 -61 2 minecraft:oak_log[axis=z] run say result axis z
+chat 193 /execute if block 0 -61 2 minecraft:stone run say result clicked stone
+chat 194 /execute if block 0 -60 2 minecraft:air run say result above air
+chat 195 /execute if block 0 -60 2 minecraft:stone run say result above stone
+chat 201 /say case D5
+chat 202 /gamemode creative
+chat 203 /fill -5 -61 -5 5 -61 5 minecraft:stone
+chat 204 /fill -5 -60 -5 5 -57 5 minecraft:air
+chat 205 /tp @s 0.5 -60 0.5 0 45
+chat 206 /setblock 0 -61 2 minecraft:oak_log[axis=x]
+chat 207 /item replace entity @s weapon.mainhand with minecraft:air
+chat 208 /item replace entity @s weapon.offhand with minecraft:debug_stick
+224 use
+225 none
+chat 240 /execute if block 0 -61 2 minecraft:oak_log[axis=x] run say result axis x
+chat 241 /execute if block 0 -61 2 minecraft:oak_log[axis=y] run say result axis y
+chat 242 /execute if block 0 -61 2 minecraft:oak_log[axis=z] run say result axis z
+chat 243 /execute if block 0 -61 2 minecraft:stone run say result clicked stone
+chat 244 /execute if block 0 -60 2 minecraft:air run say result above air
+chat 245 /execute if block 0 -60 2 minecraft:stone run say result above stone
+251 leave

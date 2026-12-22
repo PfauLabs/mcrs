@@ -19,6 +19,7 @@ use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, PersistedRegistry, Pers
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_inventory_menu::MenuLayout;
+use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
@@ -47,7 +48,6 @@ use crate::host_app::{self, Arrival, PlayServer};
 type Held = (Item, u8);
 
 const HEAD: u16 = 39;
-const OFF_HAND: u16 = 40;
 const SPECTATOR: i32 = 3;
 const MENU_SLOT_OF_MAIN_3: i16 = 39;
 const STONE: Held = (Item::Stone, 5);

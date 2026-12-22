@@ -190,7 +190,7 @@ spear, a pickaxe, a stick and an empty hand do not refuse a break. Only the sele
 The other hotbar slots and the off hand have no effect.
 
 For an operator of level 2 or higher, the debug stick also selects a block property and sends a
-message. This document does not state that behaviour.
+message (`debug-stick.md`, DBG-SEL-002).
 
 **BRK-REF-003** (`black_box_confirmed`, semantic). A command block, a structure block and a jigsaw
 block refuse a break when the player is not an operator. An operator breaks them. In a

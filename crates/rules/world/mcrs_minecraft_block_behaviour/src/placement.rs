@@ -24,6 +24,7 @@ pub struct Placement {
 pub enum WriteKind {
     Set,
     Adapt { listed: PropertySet },
+    Replace { expected: BlockStateId },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -74,6 +75,7 @@ pub enum WriteRefusal {
     Unsupported,
     Obstructed,
     NotWritable,
+    StateChanged,
 }
 
 impl From<Unavailable> for WriteRefusal {

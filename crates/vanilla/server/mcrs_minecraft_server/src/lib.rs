@@ -13,8 +13,9 @@ pub use generator_order::GeneratorOrderPlugin;
 pub use item_entities::VanillaItemEntityPlugin;
 pub use minecraft_server_plugins::{
     MinecraftServerPlugins, VanillaBlockPlacePlugin, VanillaChatPlugin, VanillaCreativeRangePlugin,
-    VanillaDeathDropsPlugin, VanillaDeathMessagesPlugin, VanillaEntityAttributesPlugin,
-    VanillaEntityPhysicsPlugin, VanillaLandedFlightPlugin, VanillaPlayerAttackPlugin,
-    VanillaPlayerPosePlugin, VanillaSprintAttributePlugin, VanillaSwingPlugin,
+    VanillaDeathDropsPlugin, VanillaDeathMessagesPlugin, VanillaDebugStickPlugin,
+    VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin, VanillaLandedFlightPlugin,
+    VanillaPlayerAttackPlugin, VanillaPlayerPosePlugin, VanillaSprintAttributePlugin,
+    VanillaSwingPlugin,
 };
 pub use vanilla_blocks::{VANILLA_BAKE, VanillaBlocksPlugin};

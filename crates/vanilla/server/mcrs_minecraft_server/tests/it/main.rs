@@ -21,6 +21,7 @@ mod block {
     mod block_loot_addressing;
     mod block_place;
     mod block_support;
+    mod debug_stick;
     mod falling_block;
     mod pick_block;
 }

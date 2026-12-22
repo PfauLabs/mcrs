@@ -11375,6 +11375,7 @@ dependencies = [
  "mcrs_minecraft_game_rule_key",
  "mcrs_minecraft_heightmap",
  "mcrs_minecraft_inventory_menu",
+ "mcrs_minecraft_inventory_player",
  "mcrs_minecraft_inventory_server",
  "mcrs_minecraft_inventory_server_decode",
  "mcrs_minecraft_inventory_server_sync",

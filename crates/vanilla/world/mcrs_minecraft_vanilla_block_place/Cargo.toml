@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_vanilla_block_place"
-description = "Vanilla block placing in the dimension worlds: a block item used on a block face places its block"
+description = "Vanilla uses of an item on a block in the dimension worlds: a block item places its block, a debug stick changes a property, and a pick gives the item of a block"
 version.workspace = true
 edition.workspace = true
 

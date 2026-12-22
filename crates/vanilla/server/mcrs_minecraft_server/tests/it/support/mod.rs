@@ -36,7 +36,10 @@ use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::{BlockActionAck, ColumnChange, OutboundPlayerPacket};
 use mcrs_minecraft_engine_session::Session;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_fixtures::report_names;
+use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::Bounded;
@@ -48,9 +51,10 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 };
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_server::{
-    VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaChatPlugin, VanillaEntityPhysicsPlugin,
-    VanillaItemEntityPlugin,
+    VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaChatPlugin, VanillaDebugStickPlugin,
+    VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
 };
+use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_text::{Color, IntoText};
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
@@ -258,6 +262,7 @@ pub fn add_placing_plugins(app: &mut App) {
         VanillaEntityPhysicsPlugin,
         VanillaItemEntityPlugin,
         VanillaBlockPlacePlugin,
+        VanillaDebugStickPlugin,
     ));
 }
 
@@ -393,4 +398,10 @@ pub fn session_count(app: &mut App) -> usize {
 
 pub fn block_definitions() -> &'static BlockDefinitions {
     &standalone_corpus().0.0
+}
+
+pub fn saved_stack(table: &ItemTable, saved: &str) -> ItemStack {
+    let saved = parse_compound(saved).unwrap();
+    let names = RegistryNames::new(test_registries(), table);
+    ItemStack::normalize(read_saved(&saved, &names).unwrap(), table)
 }

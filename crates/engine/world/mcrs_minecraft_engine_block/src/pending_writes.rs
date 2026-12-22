@@ -58,10 +58,6 @@ impl BlockWrites<'_> {
     ) -> Result<BlockStateId, Unavailable> {
         self.pending.block(view, pos)
     }
-
-    pub fn is_pending(&self, pos: BlockPos) -> bool {
-        self.pending.0.contains_key(&pos)
-    }
 }
 
 #[derive(SystemParam)]
@@ -76,10 +72,6 @@ impl PendingBlocks<'_> {
         pos: BlockPos,
     ) -> Result<BlockStateId, Unavailable> {
         self.pending.block(view, pos)
-    }
-
-    pub fn is_pending(&self, pos: BlockPos) -> bool {
-        self.pending.0.contains_key(&pos)
     }
 }
 

@@ -13,7 +13,7 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_block::{
-    BlockSimulationSet, PendingBlocks, UseItemOnRequest, block_state, eye_position, in_reach, reach,
+    BlockSimulationSet, PendingBlocks, UseItemOnRequest, UseItemOnState, UseRefusal, block_state,
 };
 use mcrs_minecraft_engine_block_update::{
     BlockPlaceRequest, BlockSetRequest, BlockWriteOutcome, WriteAnswerSet, WriteIds,
@@ -25,10 +25,8 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::{
     HolderCommandsExt, StackCommandsExt, Stacks, capacity, spawn_stack,
 };
-use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_player_state::{PlayerBody, ShiftKey};
-use mcrs_minecraft_engine_player_swing::{SwingPlayer, SwingSource};
+use mcrs_minecraft_engine_player_swing::SwingPlayer;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::PlayerOpLevel;
@@ -36,17 +34,14 @@ use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::{Count, ItemStack};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
-use mcrs_minecraft_protocol_field::Hand;
-use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_swing::{SwingAnimation, SwingKind};
+use mcrs_minecraft_swing::SwingAnimation;
 use mcrs_minecraft_text::{Color, IntoText, RawText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_swing::InteractAnimation;
 use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};
@@ -54,6 +49,7 @@ use mcrs_voxel::{BlockPos, BlockStateId};
 use rustc_hash::FxHashMap;
 
 use crate::adventure_rules::{AdventureRules, Clicked};
+use crate::held_use::{OPERATOR_LEVEL, interact_swing, used_slot};
 use crate::pick_block::pick_block;
 use mcrs_minecraft_player_holders::PlayerInventoryAction;
 
@@ -91,9 +87,6 @@ const OPERATOR_BLOCKS: [Block; 7] = [
     Block::TestBlock,
     Block::TestInstanceBlock,
 ];
-const OPERATOR_LEVEL: u8 = 2;
-const LOWEST_CURSOR: f32 = -0.5;
-const HIGHEST_CURSOR: f32 = 1.5;
 
 type PlacerItem<'a> = (
     &'a Owner,
@@ -104,7 +97,6 @@ type PlacerItem<'a> = (
     &'a Transform,
     Option<&'a ShiftKey>,
     Option<&'a PlayerOpLevel>,
-    Option<&'a TeleportSync>,
     Option<&'a Slots>,
     Option<&'a Selected>,
 );
@@ -164,41 +156,24 @@ fn request_placement(
         return;
     };
     let request = requested.event();
-    if request.sequence.0 < 0 {
+    let state = request.state();
+    if state == UseItemOnState::Refused(UseRefusal::Invalid) {
         return;
     }
-    let Ok((
-        owner,
-        uuid,
-        mode,
-        body,
-        dimension,
-        transform,
-        shift,
-        op_level,
-        teleport,
-        slots,
-        selected,
-    )) = placers.get(request.entity)
+    let Ok((owner, uuid, mode, body, dimension, transform, shift, op_level, slots, selected)) =
+        placers.get(request.entity)
     else {
         return;
     };
     let session = owner.0;
     let clicked = request.block_pos;
     let dimensions = body.dimensions();
-    let eye = eye_position(transform.translation, dimensions);
-    let limit = reach(body.attributes.map(Attributes::instances));
-    if !limit.is_some_and(|limit| in_reach(eye, clicked, limit))
-        || !cursor_in_range(request.cursor.to_array())
-    {
-        return;
-    }
     let Some(view) = world.get(dimension.0) else {
         return;
     };
     let bounds = view.bounds();
     let heights = (bounds.min.y, bounds.max.y);
-    if !(heights.0..=heights.1).contains(&clicked.y) {
+    if state == UseItemOnState::Refused(UseRefusal::Height) {
         let side = if clicked.y > heights.1 {
             Direction::Up
         } else {
@@ -209,10 +184,7 @@ fn request_placement(
     }
     let void_air = definitions.default_state_of(Block::VoidAir.id());
     let adjacent = clicked + request.face.normal();
-    let slot = match request.hand {
-        Hand::Main => selected.map(|selected| u16::from(selected.0)),
-        Hand::Off => Some(OFF_HAND),
-    };
+    let slot = used_slot(request.hand, selected);
     let held_stack = slot.and_then(|slot| slots?.get(usize::from(slot)));
     let ignites = held_stack
         .and_then(|stack| stacks.kind(stack))
@@ -224,7 +196,6 @@ fn request_placement(
         Some((stack, item))
     });
     let holds_block = held.is_some();
-    let teleporting = teleport.is_some_and(|teleport| teleport.pending().is_some());
     let placer = Placer {
         mode: mode.0,
         op_level: op_level.map_or(0, |level| level.clamped()),
@@ -232,6 +203,7 @@ fn request_placement(
     let passes = |stack: Entity, block: Id<Block>| {
         let can_place_on = mode.0 != GameMode::Adventure
             || writes.block(&view, clicked).is_ok_and(|state| {
+                let stored = view.block(clicked).ok();
                 adventure.allows(
                     &stacks,
                     stack,
@@ -240,14 +212,16 @@ fn request_placement(
                         dimension: dimension.0,
                         pos: clicked,
                         state,
-                        entity_current: !writes.is_pending(clicked),
+                        entity_current: stored.is_some_and(|stored| {
+                            definitions.block_index(stored) == definitions.block_index(state)
+                        }),
                     },
                 )
             });
         can_place_on && placer.allows(block)
     };
     let accepted = held
-        .filter(|&(stack, ref item)| !teleporting && passes(stack, item.block))
+        .filter(|&(stack, ref item)| state == UseItemOnState::Open && passes(stack, item.block))
         .zip(slot);
     let taken = accepted.map(|((stack, item), slot)| {
         let consumes = mode.0 != GameMode::Creative;
@@ -280,7 +254,7 @@ fn request_placement(
             item: returned,
             room: capacity(&stacks, stack),
             at: transform.translation,
-            swing: placement_swing(request.entity, request.hand, item.interact),
+            swing: interact_swing(request.entity, request.hand, item.interact),
         }
     });
     answers.0.push(Answer {
@@ -291,7 +265,9 @@ fn request_placement(
         adjacent,
         heights,
         void_air,
-        limit_message: (holds_block || ignites) && at_limit(request.face, clicked.y, heights),
+        limit_message: state != UseItemOnState::Claimed
+            && (holds_block || ignites)
+            && at_limit(request.face, clicked.y, heights),
         taken,
         result: None,
     });
@@ -487,32 +463,10 @@ fn at_limit(face: Direction, y: i32, (lowest, highest): (i32, i32)) -> bool {
     }
 }
 
-fn cursor_in_range(cursor: [f32; 3]) -> bool {
-    cursor
-        .iter()
-        .all(|value| (LOWEST_CURSOR..=HIGHEST_CURSOR).contains(value))
-}
-
 struct BlockItem {
     block: Id<Block>,
     state: BlockStateId,
     interact: Option<SwingAnimation>,
-}
-
-fn placement_swing(player: Entity, hand: Hand, animation: Option<SwingAnimation>) -> SwingPlayer {
-    let animation = animation.unwrap_or_default();
-    let kind = match animation.kind {
-        SwingKind::None => SwingAnimationKind::None,
-        SwingKind::Whack => SwingAnimationKind::Whack,
-        SwingKind::Stab => SwingAnimationKind::Stab,
-    };
-    SwingPlayer::new(
-        player,
-        SwingSource::Interaction,
-        hand,
-        kind,
-        animation.duration.max(0),
-    )
 }
 
 fn block_item(

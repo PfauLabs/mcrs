@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_player_death::PlayerDeathPlugin;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
-use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
+use mcrs_minecraft_vanilla_block_place::{BlockPlacePlugin, DebugStickPlugin};
 use mcrs_minecraft_vanilla_chat::ChatPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
@@ -120,6 +120,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaMobAiPlugin)
             .add(InventoryPersistencePlugin)
             .add(VanillaBlockPlacePlugin)
+            .add(VanillaDebugStickPlugin)
             .add(VanillaSwingPlugin)
             .add(VanillaPlayerAttackPlugin)
             .add(GenerationPlugin)
@@ -187,6 +188,14 @@ pub struct VanillaBlockPlacePlugin;
 impl Plugin for VanillaBlockPlacePlugin {
     fn build(&self, app: &mut App) {
         app.add_dimension_plugin(BlockPlacePlugin);
+    }
+}
+
+pub struct VanillaDebugStickPlugin;
+
+impl Plugin for VanillaDebugStickPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_dimension_plugin(DebugStickPlugin);
     }
 }
 

@@ -127,6 +127,12 @@ pub struct BlockEntry {
     pub container_slots: Option<u8>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CycleStep {
+    Next,
+    Previous,
+}
+
 impl BlockEntry {
     pub fn owns(&self, id: BlockStateId) -> bool {
         id.number() >= self.base_state_id.number()
@@ -168,6 +174,23 @@ impl BlockEntry {
         let current =
             (id.number() - self.base_state_id.number()) / stride % property.values.len() as u16;
         property.values.get(current as usize)
+    }
+
+    pub fn cycled(
+        &self,
+        id: BlockStateId,
+        property: &str,
+        step: CycleStep,
+    ) -> Option<BlockStateId> {
+        let current = self.value_of(id, property)?;
+        let (schema, _) = self.digit(property)?;
+        let count = schema.values.len();
+        let index = schema.values.iter().position(|value| value == current)?;
+        let target = match step {
+            CycleStep::Next => (index + 1) % count,
+            CycleStep::Previous => (index + count - 1) % count,
+        };
+        self.with(id, property, schema.values.get(target)?)
     }
 
     pub fn side_height(&self, id: BlockStateId, property: &str) -> Option<SideHeight> {

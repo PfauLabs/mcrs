@@ -90,6 +90,10 @@ Run it on every field, component, resource, cache or event, in order.
   writes one component. Other crates react to that component through
   `On<Insert<_>>`, `Discard` or `Changed`. They do not read the packet again
   to decide the same fact.
+- **D12. A side table that marks messages.** A fact about one message is a
+  field of that message, and the code that sends the message sets it. Do not
+  keep a resource with a key built from the message fields: two messages can
+  have equal fields, and the resource needs a manual clear.
 
 ## Dimension sub-apps
 

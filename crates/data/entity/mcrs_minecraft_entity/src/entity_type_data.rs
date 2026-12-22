@@ -80,14 +80,14 @@ impl EntityTypeData {
         ..sized(EntityType::Chicken)
     };
 
-    pub const CAT: Self = Self {
+    const CAT: Self = Self {
         tracking_range: 8,
         baby_scale: Some(0.5),
         life: TAME_ANIMAL,
         ..sized(EntityType::Cat)
     };
 
-    pub const WOLF: Self = Self {
+    const WOLF: Self = Self {
         baby_scale: Some(0.5),
         life: TAME_ANIMAL,
         ..sized(EntityType::Wolf)
@@ -105,7 +105,7 @@ impl EntityTypeData {
         ..sized(EntityType::Warden)
     };
 
-    pub const FROG: Self = Self {
+    const FROG: Self = Self {
         walk_target_factor: 25.0,
         life: Life::Mob(MobData {
             head_yaw_limit: 5.0,
@@ -114,7 +114,7 @@ impl EntityTypeData {
         ..sized(EntityType::Frog)
     };
 
-    pub const PLAYER: Self = Self {
+    const PLAYER: Self = Self {
         tracking_range: 32,
         update_interval: 2,
         tracks_velocity: false,

@@ -1438,11 +1438,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_block::pending_writes::BlockWrites",
-      "fingerprint": "48489344cafe4f08"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_bridge::bridge_queue::OutboundQueue::push_queued",
       "fingerprint": "4d7a446207eb228f"
     },
@@ -1770,26 +1765,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_tick::game_pause::GamePause::runs_game_tick",
       "fingerprint": "b37620eaf5cecaa3"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_entity::entity_type_data::EntityTypeData::CAT",
-      "fingerprint": "d15425bddefbf04e"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_entity::entity_type_data::EntityTypeData::FROG",
-      "fingerprint": "1d3e07baa8f01940"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_entity::entity_type_data::EntityTypeData::PLAYER",
-      "fingerprint": "a51a9afc8a4cd9f3"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_entity::entity_type_data::EntityTypeData::WOLF",
-      "fingerprint": "3f48b33de535d85e"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -6075,11 +6050,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_access::whitelist::Whitelist::enforced",
       "fingerprint": "6e488227ce4c9bf2"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_block::pending_writes::BlockWrites::is_pending",
-      "fingerprint": "8733a0b821550b32"
     },
     {
       "rule": "unwired-code",

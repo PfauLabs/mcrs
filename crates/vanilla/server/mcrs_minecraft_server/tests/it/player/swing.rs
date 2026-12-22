@@ -13,10 +13,6 @@ use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_registries::{WorldClockPlugin, install_item_table};
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack_saved::read_saved;
-use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_mob_effect::{ActiveEffects, Effect, EffectDuration, EffectFlags};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
@@ -34,13 +30,12 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundClientInformation, ServerboundPlayerAction, ServerboundPlayerLoaded,
     ServerboundPunch, ServerboundSetCarriedItem, ServerboundUseItemOn,
 };
-use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
+use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_server::VanillaChatPlugin;
 use mcrs_minecraft_server::{
     VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaEntityPhysicsPlugin,
     VanillaItemEntityPlugin, VanillaSwingPlugin,
 };
-use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
@@ -48,6 +43,7 @@ use mcrs_voxel::{BlockPos, ColumnPos};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer, label_of, replicated, sent_to};
+use crate::support::saved_stack;
 
 const ALICE: Uuid = Uuid::from_u128(101);
 const BOB: Uuid = Uuid::from_u128(202);
@@ -277,12 +273,6 @@ fn swg_loaded_client_punch_fallback_and_main_arm_invariance() {
         1,
         "SWG-SRC-001: 60-tick fallback enables punch without ServerboundPlayerLoaded"
     );
-}
-
-fn saved_stack(table: &ItemTable, saved: &str) -> ItemStack {
-    let saved = parse_compound(saved).unwrap();
-    let names = RegistryNames::new(test_registries(), table);
-    ItemStack::normalize(read_saved(&saved, &names).unwrap(), table)
 }
 
 fn equip_test_items(server: &mut PlayServer, player: Entity) {
