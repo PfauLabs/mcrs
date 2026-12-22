@@ -962,6 +962,7 @@ pub fn bridge_inbound(
                         )
                     {
                         commands.entity(entity).remove::<ServerSideConnection>();
+                        break;
                     }
                     if ends_state {
                         break;
