@@ -146,6 +146,18 @@ needs the model gives the step `{"command": "gamemode creative Capture"}` first.
 
 A scene step `{"hud": true}` shows the interface of the game, and `{"hud": false}` hides it. The interface is hidden at the start of a scene. A scene step `{"press_key": "<binding>"}` presses the key binding with that name, for example `key.togglePerspective` or `key.chat`, and waits two ticks. A scene step `{"close_screen": true}` closes the open screen.
 
+These scene steps give the client a packet that no server sent, and write what the client then holds:
+
+- `{"add_entity": {"entity": 900000, "type": "minecraft:pig", "position": [0.5, -60.0, 0.5], "yaw": 90.0, "pitch": 0.0, "head_yaw": 0.0, "data": 0}}` applies an `add_entity` packet. `yaw`, `pitch`, `head_yaw` and `data` are optional.
+- `{"set_entity_data": {"entity": 900000, "values": [[index, value], ...]}}` applies a `set_entity_data` packet. The type of each value is the type of the entry.
+- `{"observe": "<name>", "partial_tick": 0.0}` adds the state of each entity, and if the arm of the player swings, to `<scene>.observations.json`.
+- `{"entity_types": "<name>"}` writes `<scene>.<name>.types.json`: the type data of each entity, and the index, the wire type and the default of each entry of its entity data.
+
+The scenes of `tools/scenes-still-entities/` use these steps. They are the experiments of
+`docs/spec/still-entity-data.md`. The files in `docs/spec/fixtures/still-entity-data/` are a compact
+form of the output, with one entry, packet or entity in each line. The frames are cut and have 64 colours. The fixture
+`client_frames` does not run these scenes.
+
 The game window is created hidden and stays hidden: a mixin cancels the call that shows it, and the frames render to an offscreen target. The fixture `client_frames` copies the output to
 `crates/app/mcrs_minecraft_client/tests/fixtures/vanilla/frames/`.
 

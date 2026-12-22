@@ -5,7 +5,7 @@ use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_game_registries::chat_type::{ChatParameter, ChatType};
+use mcrs_minecraft_game_registries::chat_type::decorate;
 use mcrs_minecraft_item::{Text, server_text};
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::chat::{CompletionAction, FilterMask};
@@ -14,8 +14,8 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDisguisedChat, ClientboundPlayerChat, ClientboundPlayerInfoRemove,
     ClientboundPlayerInfoUpdate, ClientboundSetActionBarText, ClientboundSystemChatPacket,
 };
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::{Color, IntoText};
 
@@ -117,34 +117,6 @@ pub(crate) fn on_action_bar(
     }
 }
 
-fn decorate(
-    registries: Option<&Registries>,
-    chat_type: u32,
-    sender: &Text<Named>,
-    target: Option<&Text<Named>>,
-    content: Text<Named>,
-) -> Text<Named> {
-    let Some(decoration) = registries
-        .and_then(|registries| registries.registry::<ChatType>())
-        .and_then(|registry| registry.values().get(chat_type as usize))
-        .map(|chat_type| &chat_type.chat)
-    else {
-        return content;
-    };
-    let arguments = decoration
-        .parameters
-        .iter()
-        .map(|parameter| match parameter {
-            ChatParameter::Sender => sender.clone(),
-            ChatParameter::Target => target.cloned().unwrap_or_default(),
-            ChatParameter::Content => content.clone(),
-        })
-        .collect::<Vec<_>>();
-    let mut text = Text::translate(decoration.translation_key.clone(), arguments);
-    text.style = decoration.style.formatting();
-    text
-}
-
 pub(crate) fn on_player_chat(
     event: On<Received<ClientboundPlayerChat<'static>>>,
     mut chat: ResMut<Chat>,
@@ -165,21 +137,25 @@ pub(crate) fn on_player_chat(
         return;
     }
     chat.player_chats = chat.player_chats.wrapping_add(1);
-    let Some(sender_name) = server_text(&packet.sender_name) else {
+    let Some(sender_name) = server_text(&packet.body.sender_name) else {
         return;
     };
-    let target_name = packet.target_name.as_ref().and_then(server_text);
+    let target_name = packet.body.target_name.as_ref().and_then(server_text);
     let registries = registries.as_deref().map(|registries| &**registries);
     let decorate = |content| {
         decorate(
             registries,
-            packet.chat_type.0,
+            packet.body.chat_type.0,
             &sender_name,
             target_name.as_ref(),
             content,
         )
     };
-    if !players.0.iter().any(|player| player.uuid == packet.sender) {
+    if !players
+        .0
+        .iter()
+        .any(|player| player.uuid == packet.body.sender)
+    {
         messages.write(ChatMessage {
             text: decorate(
                 Text::translate("chat.validation_error", vec![])
@@ -191,20 +167,22 @@ pub(crate) fn on_player_chat(
         });
         return;
     }
-    let content = match (&packet.filter, &packet.unsigned_content) {
+    let content = match (&packet.body.filter, &packet.body.unsigned_content) {
         (FilterMask::FullyFiltered, _) => return,
-        (FilterMask::PartiallyFiltered(_), _) => filtered(&packet.content, &packet.filter),
+        (FilterMask::PartiallyFiltered(_), _) => {
+            filtered(&packet.body.content, &packet.body.filter)
+        }
         (_, Some(unsigned)) => {
             let Some(unsigned) = server_text(unsigned) else {
                 return;
             };
             unsigned
         }
-        (_, None) => packet.content.0.to_owned().into_text(),
+        (_, None) => packet.body.content.0.to_owned().into_text(),
     };
     messages.write(ChatMessage {
         text: decorate(content),
-        tag: packet.signature.is_none().then_some(Tag::NotSecure),
+        tag: packet.body.signature.is_none().then_some(Tag::NotSecure),
         origin: MessageOrigin::Player,
     });
 }

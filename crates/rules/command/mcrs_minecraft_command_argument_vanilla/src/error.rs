@@ -1,6 +1,7 @@
 use crate::block::BlockError;
 use crate::entity::EntityError;
 use crate::loot_argument::LootError;
+use crate::message_argument::MessageError;
 use core::fmt;
 use mcrs_command_syntax::SyntaxError;
 use mcrs_minecraft_command::{ErrorText, ResourceError, identifier_text, snbt_text};
@@ -23,6 +24,7 @@ pub enum ArgumentError {
     Nbt(SnbtError),
     NbtPath(NbtPathError),
     Loot(LootError),
+    Message(MessageError),
 }
 
 impl fmt::Display for ArgumentError {
@@ -37,6 +39,7 @@ impl fmt::Display for ArgumentError {
             ArgumentError::Nbt(error) => fmt::Display::fmt(error, f),
             ArgumentError::NbtPath(error) => fmt::Display::fmt(error, f),
             ArgumentError::Loot(error) => fmt::Display::fmt(error, f),
+            ArgumentError::Message(error) => fmt::Display::fmt(error, f),
         }
     }
 }
@@ -108,6 +111,15 @@ impl From<LootError> for ArgumentError {
     }
 }
 
+impl From<MessageError> for ArgumentError {
+    fn from(error: MessageError) -> Self {
+        match error {
+            MessageError::Entity(error) => ArgumentError::from(error),
+            error @ MessageError::TooLong { .. } => ArgumentError::Message(error),
+        }
+    }
+}
+
 impl From<TimeError> for ArgumentError {
     fn from(error: TimeError) -> Self {
         ArgumentError::Time(error)
@@ -126,6 +138,7 @@ impl ErrorText for ArgumentError {
             ArgumentError::Nbt(error) => snbt_text(input, *error),
             ArgumentError::NbtPath(error) => error.to_string().into_text(),
             ArgumentError::Loot(error) => loot_text(input, *error),
+            ArgumentError::Message(error) => error.text(input),
         }
     }
 }

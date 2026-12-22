@@ -2,7 +2,6 @@ use crate::attribute_state::AttributeState;
 use crate::mob_signal::MobSignal;
 use crate::player_entries::PlayerEntries;
 use crate::pose::Pose;
-use bytes::Bytes;
 use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_profile::Property;
@@ -15,8 +14,6 @@ pub enum PlayerData {
     Spawn(PlayerSpawn),
     Pose(Pose),
     GameMode(GameMode),
-    Joined(Bytes),
-    Left(Bytes),
     Attribute(AttributeState),
     Entries(PlayerEntries),
     Swing {

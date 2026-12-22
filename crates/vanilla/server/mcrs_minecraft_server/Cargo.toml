@@ -139,8 +139,6 @@ mcrs_minecraft_attribute_key.workspace = true
 tracing-subscriber.workspace = true
 mcrs_minecraft_container_click.workspace = true
 mcrs_minecraft_entity_attribute.workspace = true
-mcrs_minecraft_probe.workspace = true
-mcrs_minecraft_probe_trace.workspace = true
 mcrs_minecraft_lang.workspace = true
 mcrs_minecraft_move_validate.workspace = true
 mcrs_minecraft_text_flatten.workspace = true
@@ -176,6 +174,7 @@ mcrs_minecraft_engine_column_streams.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_assets.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registry_load = { workspace = true, features = ["bevy"] }

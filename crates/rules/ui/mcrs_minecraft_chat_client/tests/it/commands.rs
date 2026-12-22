@@ -81,7 +81,7 @@ fn an_unknown_command_gives_one_error_line_and_a_known_one_none() {
         panic!("{:?}", input.hints());
     };
     assert_eq!(error.kind, ErrorKind::Library(LibraryError::UnknownCommand));
-    assert_eq!(error.position, 1);
+    assert_eq!(error.position, Some(1));
     input.refresh("/a", 2, &cx, &mut ids);
     assert_eq!(input.hints(), []);
 }

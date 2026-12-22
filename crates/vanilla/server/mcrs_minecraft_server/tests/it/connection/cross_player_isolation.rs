@@ -66,6 +66,7 @@ fn cross_player_isolation() {
 fn stale_despawn_does_not_kill_fresh_player() {
     let mut world = World::new();
     MessageRegistry::register_message::<InboundPlayerDespawn>(&mut world);
+    MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
     world.init_resource::<DimPlayerIndex>();
 
     let entity_b = world.spawn((Player, Owner(PlayerSession(2)))).id();

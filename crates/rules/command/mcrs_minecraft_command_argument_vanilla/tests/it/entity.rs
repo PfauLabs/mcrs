@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use crate::{GUEST, OP, read};
 use glam::DVec3;
 use mcrs_command_syntax::{
@@ -197,8 +199,8 @@ impl Candidate for Mob {
     fn uuid(&self) -> Uuid {
         self.uuid
     }
-    fn name(&self) -> &str {
-        self.name
+    fn name(&self) -> Cow<'_, str> {
+        Cow::Borrowed(self.name)
     }
     fn entity_type(&self) -> EntityType {
         self.entity_type

@@ -11,9 +11,9 @@ use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_mob_attributes::AttributeChanged;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
-use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 
 pub fn scene() -> TestScene {
@@ -28,12 +28,12 @@ pub fn scene() -> TestScene {
 }
 
 pub fn spawn_pig(scene: &mut TestScene, uuid: u128) -> Entity {
-    spawn(scene, &EntityTypeData::PIG, uuid)
+    spawn(scene, EntityType::Pig, uuid)
 }
 
-pub fn spawn(scene: &mut TestScene, kind: &'static EntityTypeData, uuid: u128) -> Entity {
+pub fn spawn(scene: &mut TestScene, entity_type: EntityType, uuid: u128) -> Entity {
     scene.app.world_mut().write_message(MobSpawnRequest {
-        kind,
+        entity_type,
         position: DVec3::new(0.5, 64.0, 0.5),
         uuid,
         setup: SpawnSetup::None,

@@ -8,13 +8,14 @@ use rustc_hash::FxHashSet;
 use crate::block::LightRegistry;
 use crate::field::{BlockSnapshot, CellIndex, FieldLayout, LightField, SectionSource, block_in};
 use crate::field_area::FieldArea;
-use crate::level::{BlockColumn, LightLevel};
+use crate::level::BlockColumn;
 use crate::region::{ErasePlan, Influence, Insertion, Regions, SectionErase};
 use crate::relax::relax;
 use crate::spread_table::SpreadTable;
 use crate::world::{Edit, LightWorld, Section, SkyFloor, holds_emitter};
 use mcrs_minecraft_chunk::LightStorage;
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::LightLevel;
 
 #[derive(Clone, Debug)]
 pub struct SectionLight {

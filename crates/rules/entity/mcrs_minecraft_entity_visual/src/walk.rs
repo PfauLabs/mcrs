@@ -1,4 +1,4 @@
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity_kind::WalkTargetFactor;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_numeric::Ticked;
 use mcrs_minecraft_pose::Pose;
@@ -58,11 +58,11 @@ impl Walk {
 }
 
 #[must_use]
-pub(crate) fn target_factor(data: &EntityTypeData, pose: Pose) -> f32 {
-    if data.entity_type == EntityType::Frog && pose == Pose::LongJumping {
+pub(crate) fn target_factor(kind: EntityType, pose: Pose) -> f32 {
+    if kind == EntityType::Frog && pose == Pose::LongJumping {
         0.0
     } else {
-        data.walk_target_factor
+        WalkTargetFactor::of(kind).0
     }
 }
 

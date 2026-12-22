@@ -17,13 +17,14 @@ use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, HasWeather};
-use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
+use mcrs_minecraft_engine_entity_data::CustomName;
+use mcrs_minecraft_engine_entity_motion::{Body, Orientation, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::{Mob, MobIndex};
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_shared::Weather;
-use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::{EntityUuid, TileKey};
+use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_loot_table::BakedLoot;
@@ -38,32 +39,39 @@ impl CommandSet for VanillaCommands {
     type Lookup = VanillaWorld<'static, 'static>;
 
     const ROOT_ORDER: &'static [&'static str] = &[
-        "execute",
-        "gamemode",
-        "teleport",
-        "tp",
-        "locate",
-        "summon",
-        "kill",
-        "damage",
         "attribute",
+        "execute",
+        "damage",
         "data",
-        "time",
-        "ban",
-        "pardon",
-        "banlist",
-        "op",
-        "deop",
-        "list",
-        "whitelist",
+        "difficulty",
+        "effect",
+        "me",
         "fill",
         "forceload",
+        "gamemode",
         "gamerule",
-        "weather",
+        "kick",
+        "kill",
+        "list",
+        "locate",
+        "msg",
+        "tell",
+        "w",
+        "say",
+        "summon",
+        "teleport",
+        "tp",
         "tick",
+        "time",
+        "weather",
+        "banlist",
+        "ban",
+        "deop",
+        "op",
+        "pardon",
+        "stop",
+        "whitelist",
         "environmentattribute",
-        "effect",
-        "difficulty",
     ];
 }
 
@@ -95,23 +103,30 @@ type BodyItem = (
     ),
     Option<&'static Health>,
     Has<Dying>,
-    Option<&'static Mob>,
-    &'static EntityType,
+    (Option<&'static CustomName>, Option<&'static Mob>),
+    (&'static EntityType, &'static EntitySize, Has<Still>),
 );
 
 fn body_view<'a>(
-    (entity, id, (key, body, orientation), health, dying, mob, &entity_type): (
+    (
+        entity,
+        id,
+        (key, body, orientation),
+        health,
+        dying,
+        (custom_name, mob),
+        (&entity_type, &size, still),
+    ): (
         Entity,
         &MotionId,
         (&'a EntityUuid, &'a Body, Option<&'a Orientation>),
         Option<&'a Health>,
         bool,
-        Option<&'a Mob>,
-        &'a EntityType,
+        (Option<&'a CustomName>, Option<&'a Mob>),
+        (&'a EntityType, &'a EntitySize, bool),
     ),
-) -> Option<BodyView<'a>> {
-    let kind = EntityTypeData::of(entity_type)?;
-    Some(BodyView {
+) -> BodyView<'a> {
+    BodyView {
         entity,
         id: id.0,
         key: *key,
@@ -119,9 +134,12 @@ fn body_view<'a>(
         orientation: orientation.map(Orientation::state),
         health: health.map(Health::state),
         dying,
-        kind,
+        entity_type,
+        size,
+        still,
+        custom_name,
         mob,
-    })
+    }
 }
 
 impl VanillaWorld<'_, '_> {
@@ -134,7 +152,7 @@ impl VanillaWorld<'_, '_> {
     }
 
     pub fn bodies(&self) -> impl Iterator<Item = BodyView<'_>> {
-        let mut views: Vec<BodyView<'_>> = self.bodies.iter().filter_map(body_view).collect();
+        let mut views: Vec<BodyView<'_>> = self.bodies.iter().map(body_view).collect();
         views.sort_unstable_by_key(|view| (TileKey::at(view.position()), view.id));
         views.into_iter()
     }
@@ -145,7 +163,7 @@ impl VanillaWorld<'_, '_> {
     }
 
     pub(crate) fn body_of(&self, entity: Entity) -> Option<BodyView<'_>> {
-        self.bodies.get(entity).ok().and_then(body_view)
+        self.bodies.get(entity).ok().map(body_view)
     }
 
     pub(crate) fn player_of(&self, entity: Entity) -> Option<PlayerView> {
@@ -168,7 +186,7 @@ impl VanillaWorld<'_, '_> {
         self.bodies
             .iter()
             .find(|(_, _, (body_key, ..), ..)| **body_key == key)
-            .and_then(body_view)
+            .map(body_view)
     }
 
     pub(crate) fn weather(&self) -> Option<WeatherLevel> {

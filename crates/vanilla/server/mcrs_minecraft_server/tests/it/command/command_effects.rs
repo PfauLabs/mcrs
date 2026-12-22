@@ -47,7 +47,8 @@ fn in_one_tick(server: &mut PlayServer, anchor: Entity, lines: &[&str]) -> Vec<(
     chats(&server.ticks(anchor, 2))
         .into_iter()
         .map(|reply| {
-            let TextContent::Translate { translate, .. } = &reply.content else {
+            let shown = crate::support::unwrapped(&reply);
+            let TextContent::Translate { translate, .. } = &shown.content else {
                 panic!("a translated answer: {reply:?}");
             };
             (translate.to_string(), reply.style.color == Some(Color::RED))

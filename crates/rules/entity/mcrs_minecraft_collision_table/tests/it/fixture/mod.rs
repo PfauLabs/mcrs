@@ -14,6 +14,7 @@ use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::TravelState;
+use mcrs_minecraft_physics_fixtures::armor_stand_row;
 use mcrs_minecraft_physics_fixtures::experience_orb_row;
 use mcrs_minecraft_physics_fixtures::falling_block_row;
 use mcrs_minecraft_physics_fixtures::item_row;
@@ -144,7 +145,7 @@ pub fn state_of(text: &str) -> BlockStateId {
 
 fn row_of(kind: &str) -> Option<MotionRow> {
     Some(match kind {
-        "armor_stand" => MotionRow::armor_stand(),
+        "armor_stand" => armor_stand_row(),
         "item" => item_row(),
         "falling_block" => falling_block_row(),
         "tnt" => primed_tnt_row(),

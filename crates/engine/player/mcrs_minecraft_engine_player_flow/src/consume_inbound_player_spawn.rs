@@ -6,7 +6,6 @@ use crate::persistence;
 use crate::persistence::PersistedSnapshotExt;
 use crate::player_bundle::PlayerBundle;
 use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{Commands, Query, Res, SystemSet, With};
@@ -36,9 +35,6 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::{debug, info};
-
-#[derive(Component, Clone, Copy, Debug, Default)]
-pub struct AnnounceJoin;
 
 const VIEW_DISTANCE_FALLBACK: u8 = 2;
 
@@ -251,7 +247,6 @@ fn spawn_player_entity(
                 game_mode,
                 op_level,
             ),
-            AnnounceJoin,
             profile,
         ))
         .insert(view_distance)

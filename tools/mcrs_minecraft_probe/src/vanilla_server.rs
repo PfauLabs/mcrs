@@ -21,6 +21,7 @@ use std::time::Instant;
 const START_LIMIT: Duration = Duration::from_secs(300);
 const CONSOLE_LIMIT: Duration = Duration::from_secs(120);
 const REPLY_PREFIX: &str = "System chat: ";
+const NOT_SECURE_PREFIX: &str = "[Not Secure] ";
 
 pub(crate) struct VanillaServer {
     child: Child,
@@ -124,7 +125,7 @@ impl VanillaServer {
             if matches_say_marker(&line, &end_marker) {
                 return Ok(replies);
             }
-            if let Some((_, reply)) = line.split_once(REPLY_PREFIX) {
+            if let Some(reply) = console_message(&line) {
                 replies.push(reply.to_owned());
             }
         }
@@ -173,11 +174,19 @@ impl VanillaServer {
     }
 }
 
+fn console_message(line: &str) -> Option<&str> {
+    if let Some((_, reply)) = line.split_once(REPLY_PREFIX) {
+        return Some(reply);
+    }
+    let (_, body) = line.split_once("]: ")?;
+    body.starts_with(NOT_SECURE_PREFIX).then_some(body)
+}
+
 fn matches_say_marker(line: &str, marker: &str) -> bool {
     let Some((_, body)) = line.split_once("]: ") else {
         return false;
     };
-    body.strip_prefix("[Not Secure] ")
+    body.strip_prefix(NOT_SECURE_PREFIX)
         .unwrap_or(body)
         .strip_prefix("[Server] ")
         == Some(marker)
@@ -191,7 +200,28 @@ impl Drop for VanillaServer {
 
 #[cfg(test)]
 mod tests {
+    use super::console_message;
     use super::matches_say_marker;
+
+    #[test]
+    fn console_message_keeps_system_and_chat_lines() {
+        for (line, message) in [
+            (
+                "[14:00:00] [Server thread/INFO]: System chat: Kicked a: b",
+                Some("Kicked a: b"),
+            ),
+            (
+                "[14:00:00] [Server thread/INFO]: [Not Secure] * Server from console",
+                Some("[Not Secure] * Server from console"),
+            ),
+            (
+                "[14:00:00] [Server thread/INFO]: a lost connection: Disconnected",
+                None,
+            ),
+        ] {
+            assert_eq!(console_message(line), message, "{line}");
+        }
+    }
 
     #[test]
     fn matches_say_marker_requires_exact_server_payload() {

@@ -26,7 +26,6 @@ mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_engine_slot_gate.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
-mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_inventory_player.workspace = true
@@ -49,6 +48,7 @@ mcrs_minecraft_engine_block_update.workspace = true
 mcrs_minecraft_vanilla_item_launch.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_entity_kind.workspace = true
 mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_engine_physics.workspace = true
 mcrs_minecraft_collision_query.workspace = true

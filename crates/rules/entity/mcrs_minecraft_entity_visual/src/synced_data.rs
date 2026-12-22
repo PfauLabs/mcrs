@@ -1,6 +1,6 @@
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_data_key::registry_keys::{FrogVariant, PigVariant};
+use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_registries::Named;
@@ -60,6 +60,7 @@ pub enum BodyData {
         height: f32,
         size_received: bool,
     },
+    TeleportDuration(i32),
 }
 
 impl BodyData {
@@ -88,6 +89,9 @@ impl BodyData {
                 height: 1.0,
                 size_received: false,
             },
+            EntityType::TextDisplay | EntityType::BlockDisplay | EntityType::ItemDisplay => {
+                Self::TeleportDuration(0)
+            }
             _ => Self::None,
         }
     }
@@ -156,8 +160,8 @@ impl SyncedData {
     }
 
     #[must_use]
-    pub fn is_on_fire(&self, data: Option<&EntityTypeData>) -> bool {
-        self.shared_flags & ON_FIRE != 0 && !data.is_some_and(|data| data.fire_immune)
+    pub fn is_on_fire(&self, fire_immune: FireImmune) -> bool {
+        self.shared_flags & ON_FIRE != 0 && !fire_immune.0
     }
 
     #[must_use]

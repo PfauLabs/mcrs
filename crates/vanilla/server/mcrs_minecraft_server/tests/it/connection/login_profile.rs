@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_access::{
     BanEntry, BanList, EditBans, EditWhitelist, Whitelist, WhitelistEntry,
 };
 use mcrs_minecraft_engine_bridge::{DimInputs, DisconnectProtocolPlugin, HostAnchorRef};
-use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, ToDim};
+use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, ShutdownRequest, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::run_event_loop;
 use mcrs_minecraft_engine_edge::forget_departures;
@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 use mcrs_minecraft_engine_login::login::{LoginPlugin, ProxyForwarding};
 use mcrs_minecraft_engine_login::{ConfigurationStep, LoginState};
-use mcrs_minecraft_engine_login::{ServerProfile, ShutdownPlugin, ShutdownRequest};
+use mcrs_minecraft_engine_login::{ServerProfile, ShutdownPlugin};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
 use mcrs_minecraft_engine_session::{Place, Session, SessionPlacement};

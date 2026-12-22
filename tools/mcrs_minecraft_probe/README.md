@@ -7,7 +7,8 @@ under test starts with `MCRS_ONLINE_MODE=off`.
 
 The library has the scenario type, the trace type, the trait `Host` and the driver `run`. The
 driver takes the scenario, the socket address of the server, the quiet window and the host. The
-host reads the player ban file, reads a saved player file and restarts the server. The driver does
+host reads the player ban file, reads a saved player file and restarts the server. A host can
+also report when the server completes the command line of a player. The driver does
 not start a server, and it does not apply the `target` part of the scenario. The host of the
 server does that before it calls the driver.
 
@@ -149,7 +150,9 @@ names with `<decode error>` and removes the class name in parentheses after the 
 
 A step is complete when no client gets a chat message, a menu packet, a disconnect or a close
 for the quiet window. The caller of the driver gives the quiet window; the binary uses 1 second.
-A command and a leave wait at most 10 seconds for the first of these. A step that sends a game
+A command and a leave wait at most 10 seconds for the first of these. A host that reports the
+completion of a command line ends that wait: the command step then waits only for the quiet
+window. The vanilla host does not report it. A step that sends a game
 packet, and a join with `observe.inventory`, wait at most 2 seconds. When the connection of the
 sender of a game packet closes without a disconnect packet, the run stops with an error.
 
@@ -159,13 +162,53 @@ screen.
 
 ## Known differences
 
-The file `traces/<scenario>.mcrs.json` lists the steps where the mcrs server gives a result that is
-not in the trace. Each entry has the fields of a trace step with the result of mcrs, and a `reason`.
-A test of the mcrs server compares a step in the list with its entry, and each other step with the
-trace. Remove or change an entry when the result of mcrs changes.
+The file `traces/<scenario>.mcrs.json` lists the steps where the mcrs server does not give the
+result of the trace. It has two lists:
+
+- `differences`: each entry has the fields of a trace step with the result of mcrs, and a
+  `reason`. A test of the mcrs server compares the step with its entry. An entry can also have an
+  `action`, in the form of a scenario step. The mcrs run then sends this action instead of the
+  action of the scenario. Use an `action` only when the step uses a subsystem that mcrs does not
+  have to set up or to observe a result, and mcrs can show the result without it. The `reason`
+  names that subsystem.
+- `skipped`: each entry has the `id` of a step, the subsystem that the step needs in `missing`,
+  and a `reason`. The mcrs run does not send the step, and the test does not compare it. Skip a
+  step only when its result needs a subsystem that mcrs does not have.
+
+The test compares each other step with the trace. Remove or change an entry when the result of
+mcrs changes.
+
+The test does not compare `node_count` and the `index` of a node in `command_trees`. The count
+depends on the full set of commands, not on the observed subtree. The numbers of the nodes are
+unspecified (`commands-packet.md`, CMDP-TREE-003). The test compares a `redirect` to an observed
+node as the path of names from the root to that node. It compares any other `redirect` as a
+number.
 
 A step with `deviation` in the trace differs on purpose (see "Scenario"). Its entry in this file
 holds the result of mcrs when an mcrs server runs the scenario.
+
+## Compare two traces
+
+The subcommand `compare` compares two traces with the rules of the test:
+
+```sh
+cargo run -p mcrs_minecraft_probe -- compare <vanilla.json> <mcrs.json> [known.mcrs.json]
+```
+
+The second trace takes the place of the mcrs result. When you give a file of known differences, the
+subcommand uses its entries as the test does. The subcommand prints each difference and exits with
+status 1. It exits with status 0 when the traces agree. To check that a recording is stable, record
+the scenario twice and compare the two traces.
+
+To check an entry with an `action` against the game, record the scenario with the file of known
+differences as a fourth argument. The run then skips and replaces the steps as the mcrs run does:
+
+```sh
+cargo run -p mcrs_minecraft_probe -- <server.jar> <scenario.json> <trace.json> <known.mcrs.json>
+```
+
+Then compare the vanilla trace and this trace with the file of known differences. A replaced step
+that differs shows where the game and mcrs give a different result for the same action.
 
 ## Record a trace
 

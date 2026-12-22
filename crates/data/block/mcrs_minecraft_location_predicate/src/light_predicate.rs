@@ -1,10 +1,9 @@
+use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 use mcrs_voxel::BlockPos;
 use serde::Deserialize;
 
 use crate::location_view::LocationView;
-
-const MAX_LIGHT: i32 = 15;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 pub struct LightPredicate {
@@ -21,8 +20,10 @@ impl LightPredicate {
 }
 
 fn raw_brightness<W: LocationView>(world: &W, pos: BlockPos) -> Option<i32> {
-    let block = i32::from(world.block_light(pos)?);
-    let sky = i32::from(world.sky_light(pos)?);
-    let darkening = (MAX_LIGHT as f32 - world.sky_light_level()?) as i32;
-    Some(block.max(sky.saturating_sub(darkening)).clamp(0, MAX_LIGHT))
+    let block = LightLevel::new(world.block_light(pos)?);
+    let sky = LightLevel::new(world.sky_light(pos)?);
+    let sky_darken = (f32::from(LightLevel::MAX.get()) - world.sky_light_level()?) as u8;
+    Some(i32::from(
+        LightLevel::brightness(block, sky, sky_darken).get(),
+    ))
 }

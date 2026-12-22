@@ -44,7 +44,6 @@ pub struct EntityCodec {
     tick: u64,
     generation: u64,
     delimiter: Option<Bytes>,
-    joined: Vec<Message>,
     delivery: Delivery,
     dispatches: Vec<Dispatch>,
     mobs: MobTrackers,
@@ -92,12 +91,6 @@ impl Subject {
             properties: &self.properties,
         }
     }
-}
-
-#[derive(Debug)]
-struct Message {
-    subject: EntityId,
-    packet: Bytes,
 }
 
 impl EntityCodec {
@@ -219,12 +212,6 @@ impl EntityCodec {
                 EntityEvent::Data(ReplicationData::Player(PlayerData::GameMode(game_mode))) => {
                     self.change_game_mode(subject, *game_mode)?;
                 }
-                EntityEvent::Data(ReplicationData::Player(PlayerData::Joined(packet))) => {
-                    self.joined.push(Message {
-                        subject,
-                        packet: packet.clone(),
-                    });
-                }
                 EntityEvent::Data(ReplicationData::Player(PlayerData::Attribute(attribute))) => {
                     if let Some(state) = self.subjects.get_mut(&subject) {
                         state.attributes.record(attribute);
@@ -235,11 +222,6 @@ impl EntityCodec {
                     if let Some(state) = self.subjects.get_mut(&subject) {
                         state.entries = *entries;
                         self.posed.push(subject);
-                    }
-                }
-                EntityEvent::Data(ReplicationData::Player(PlayerData::Left(packet))) => {
-                    for &viewer in self.holds.holders(subject) {
-                        self.delivery.owe(viewer, packet.clone());
                     }
                 }
                 EntityEvent::Data(ReplicationData::Player(PlayerData::Swing {
@@ -746,12 +728,6 @@ impl ReplicationCodec for EntityCodec {
 
     fn finish_tick(&mut self, tick: u64, out: &mut Vec<ViewerBytes>) {
         self.tick = tick;
-        for Message { subject, packet } in mem::take(&mut self.joined) {
-            let own = self.subjects.get(&subject).map(|state| state.viewer);
-            for &viewer in self.holds.holders(subject).iter().chain(own.as_ref()) {
-                self.delivery.owe(viewer, packet.clone());
-            }
-        }
         self.send_signals();
         self.send_attributes();
         self.send_entries();
@@ -791,18 +767,17 @@ fn add_player(id: VarInt, uuid: Uuid, base: &DeltaBase) -> Result<Bytes> {
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_core::Look;
-    use mcrs_minecraft_entity::EntityTypeData;
     use mcrs_minecraft_entity_key::TileKey;
     use mcrs_minecraft_item_stack_wire::WireStack;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundSetEntityData, ClientboundTakeItemEntity,
     };
     use mcrs_minecraft_protocol_field::ByteAngle;
-    use mcrs_minecraft_protocol_field::entity::MobLooks;
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
     use mcrs_minecraft_wire::Decode;
 
     use super::*;
+    use crate::mob_spawn_fixture::mob_spawn;
     use mcrs_minecraft_replication::{MobSignal, MobSpawn, MobState, SpawnLook};
 
     const ITEM: EntityId = EntityId(7);
@@ -840,10 +815,8 @@ mod tests {
             0,
             vec![EntityEvent::Spawn(
                 MobReport::Spawn(MobSpawn {
-                    kind: &EntityTypeData::ITEM,
-                    uuid: Uuid::nil(),
-                    state,
                     look: SpawnLook::Item(stack(3)),
+                    ..mob_spawn(EntityType::Item, state)
                 })
                 .into(),
             )],
@@ -1137,10 +1110,8 @@ mod tests {
                     subject: pig,
                     event: EntityEvent::Spawn(
                         MobReport::Spawn(MobSpawn {
-                            kind: &EntityTypeData::PIG,
                             uuid: Uuid::from_u128(44),
-                            state,
-                            look: SpawnLook::Mob(MobLooks::default()),
+                            ..mob_spawn(EntityType::Pig, state)
                         })
                         .into(),
                     ),

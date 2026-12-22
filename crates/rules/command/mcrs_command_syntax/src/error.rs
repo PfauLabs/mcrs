@@ -99,21 +99,28 @@ pub enum ErrorKind<E> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SyntaxError<E> {
     pub kind: ErrorKind<E>,
-    pub position: usize,
+    pub position: Option<usize>,
 }
 
 impl<E> SyntaxError<E> {
     pub const fn library(kind: LibraryError, position: usize) -> Self {
         Self {
             kind: ErrorKind::Library(kind),
-            position,
+            position: Some(position),
         }
     }
 
     pub const fn argument(kind: E, position: usize) -> Self {
         Self {
             kind: ErrorKind::Argument(kind),
-            position,
+            position: Some(position),
+        }
+    }
+
+    pub const fn unplaced(kind: E) -> Self {
+        Self {
+            kind: ErrorKind::Argument(kind),
+            position: None,
         }
     }
 
@@ -131,8 +138,12 @@ impl<E> SyntaxError<E> {
 impl<E: fmt::Display> fmt::Display for SyntaxError<E> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.kind {
-            ErrorKind::Library(kind) => write!(f, "{kind} at byte {}", self.position),
-            ErrorKind::Argument(kind) => write!(f, "{kind} at byte {}", self.position),
+            ErrorKind::Library(kind) => fmt::Display::fmt(kind, f)?,
+            ErrorKind::Argument(kind) => fmt::Display::fmt(kind, f)?,
+        }
+        match self.position {
+            Some(position) => write!(f, " at byte {position}"),
+            None => Ok(()),
         }
     }
 }

@@ -10,7 +10,7 @@ use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_damage::{DamageSource, Hit, Knockback};
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, disconnect};
 use mcrs_minecraft_engine_damage::{Dying, PendingHits, damage_type_id};
 use mcrs_minecraft_engine_dimension::{GameRules, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
@@ -182,12 +182,9 @@ fn charge(attributes: &AttributeInstances, counter: AttackCounter, now: u64) -> 
 }
 
 fn invalid_target(attacker: &Owner) -> OutboundPlayerPacket {
-    to(
+    disconnect(
         attacker.0,
-        PacketPayload::Disconnect(Text::translate(
-            "multiplayer.disconnect.invalid_entity_attacked",
-            Vec::new(),
-        )),
+        Text::translate("multiplayer.disconnect.invalid_entity_attacked", Vec::new()),
     )
 }
 

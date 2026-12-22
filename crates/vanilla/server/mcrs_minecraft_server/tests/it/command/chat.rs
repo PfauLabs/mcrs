@@ -1,4 +1,6 @@
-use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget, UnsignedPlayerChat};
+use mcrs_minecraft_engine_shared::WallClockStart;
+use mcrs_minecraft_game_registries::chat_type::ChatType;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::VarInt;
@@ -6,14 +8,16 @@ use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_field::player::MessageSignature;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChat;
-use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_registries::{CurrentRegistries, Named};
 use mcrs_minecraft_text::{IntoText, TextContent};
+use serde_json::Value;
 
 use crate::host_app::{self, PlayServer};
+use crate::mock_connection;
 use crate::support::client_information;
 use bevy_ecs::prelude::{Commands, Entity, On, Resource};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
-use mcrs_minecraft_vanilla_chat::{ChatPlugin, PlayerChatEvent};
+use mcrs_minecraft_vanilla_chat::{ChatEvent, ChatPlugin};
 
 pub fn line(message: &str) -> ServerboundChat<'_> {
     ServerboundChat {
@@ -27,6 +31,27 @@ pub fn line(message: &str) -> ServerboundChat<'_> {
             checksum: 0,
         },
     }
+}
+
+const START: u64 = 1_000_000_000_000;
+
+fn chat_app() -> bevy_app::App {
+    let mut app = host_app::make_host_app();
+    app.add_dimension_plugin(ChatPlugin);
+    app.insert_resource(WallClockStart::new(START));
+    app
+}
+
+fn broadcasts(
+    sent: &[mcrs_minecraft_engine_bus::OutboundPlayerPacket],
+) -> Vec<&UnsignedPlayerChat> {
+    sent.iter()
+        .filter(|packet| matches!(packet.target, PacketTarget::AllPlayers))
+        .filter_map(|packet| match &packet.data {
+            PacketPayload::PlayerChat(chat) => Some(chat),
+            _ => None,
+        })
+        .collect()
 }
 
 fn key(text: &Text<Named>) -> Option<&str> {
@@ -45,14 +70,14 @@ fn a_chat_line_reaches_everyone_unless_it_is_rejected_or_the_sender_hides_chat()
             ChatMode::Enabled,
             "a\u{a7}b",
             false,
-            None,
+            Some("multiplayer.disconnect.illegal_characters"),
         ),
         (
             "a control character",
             ChatMode::Enabled,
             "a\u{7}b",
             false,
-            None,
+            Some("multiplayer.disconnect.illegal_characters"),
         ),
         (
             "hidden chat",
@@ -63,44 +88,32 @@ fn a_chat_line_reaches_everyone_unless_it_is_rejected_or_the_sender_hides_chat()
         ),
     ];
     for (case, mode, message, broadcast, reply) in cases {
-        let mut app = host_app::make_host_app();
-        app.add_dimension_plugin(ChatPlugin);
-        let mut server = PlayServer::start(app, &[], 0);
+        let mut server = PlayServer::start(chat_app(), &[], 0);
         let (sender, _) = server.join(Uuid::from_u128(1), "Sender");
+        let (_, mut outgoing) = server.connect(sender);
+        let session = server.session_of(sender);
         server.queue(sender, &client_information(2, mode));
         server.queue(sender, &line(message));
         let sent = server.ticks_all(2);
 
-        let heard: Vec<Text<Named>> = sent
-            .iter()
-            .filter(|packet| matches!(packet.target, PacketTarget::AllPlayers))
-            .filter_map(|packet| match &packet.data {
-                PacketPayload::SystemChat(chat) => {
-                    Some(chat.content.to_text().unwrap().map(&ItemHoverMap).unwrap())
-                }
-                _ => None,
-            })
+        let heard: Vec<(&str, bool)> = broadcasts(&sent)
+            .into_iter()
+            .map(|chat| (chat.content.as_str(), chat.unsigned_content.is_some()))
             .collect();
         if broadcast {
-            let expected = Text::translate(
-                "chat.type.text",
-                vec![
-                    "Sender".to_owned().into_text(),
-                    message.to_owned().into_text(),
-                ],
-            );
-            assert_eq!(heard, [expected], "{case}");
+            assert_eq!(heard, [(message, false)], "{case}");
         } else {
             assert!(heard.is_empty(), "{case}: {heard:?}");
         }
 
         let told: Vec<String> = sent
             .iter()
-            .filter(|packet| matches!(packet.target, PacketTarget::SinglePlayer(target) if Some(target) == server.session_of(sender)))
+            .filter(|packet| matches!(packet.target, PacketTarget::SinglePlayer(target) if Some(target) == session))
             .filter_map(|packet| match &packet.data {
                 PacketPayload::SystemChat(chat) => key(&chat.content.to_text().unwrap().map(&ItemHoverMap).unwrap()).map(str::to_owned),
                 _ => None,
             })
+            .chain(mock_connection::disconnect_key(&mut outgoing))
             .collect();
         assert_eq!(told, reply.into_iter().collect::<Vec<_>>(), "{case}");
     }
@@ -108,12 +121,10 @@ fn a_chat_line_reaches_everyone_unless_it_is_rejected_or_the_sender_hides_chat()
 
 #[test]
 fn an_observer_that_cancels_a_chat_line_stops_its_broadcast() {
-    fn cancel(mut event: On<PlayerChatEvent>) {
+    fn cancel(mut event: On<ChatEvent>) {
         event.cancelled = true;
     }
-    let mut app = host_app::make_host_app();
-    app.add_dimension_plugin(ChatPlugin);
-    let mut server = PlayServer::start(app, &[], 0);
+    let mut server = PlayServer::start(chat_app(), &[], 0);
     let (sender, _) = server.join(Uuid::from_u128(1), "Sender");
     let dim = server.dim;
     server.world_in(dim).add_observer(cancel);
@@ -121,47 +132,88 @@ fn an_observer_that_cancels_a_chat_line_stops_its_broadcast() {
 
     let sent = server.ticks_all(2);
 
-    assert!(!sent.iter().any(|packet| {
-        matches!(packet.target, PacketTarget::AllPlayers)
-            && matches!(packet.data, PacketPayload::SystemChat(_))
-    }));
+    assert!(broadcasts(&sent).is_empty());
 }
 
 #[test]
 fn an_observer_that_replaces_a_chat_line_changes_its_broadcast() {
     #[derive(Resource)]
-    struct Speaker(Entity);
-    fn censor(mut event: On<PlayerChatEvent>, mut commands: Commands) {
+    struct Speaker(Option<Entity>);
+    fn censor(mut event: On<ChatEvent>, mut commands: Commands) {
         commands.insert_resource(Speaker(event.player));
-        event.text = "***".to_owned().into_text();
+        event.content = "***".to_owned().into_text();
     }
-    let mut app = host_app::make_host_app();
-    app.add_dimension_plugin(ChatPlugin);
-    let mut server = PlayServer::start(app, &[], 0);
+    let mut server = PlayServer::start(chat_app(), &[], 0);
     let (sender, _) = server.join(Uuid::from_u128(1), "Sender");
     server.world().add_observer(censor);
     server.queue(sender, &line("hello"));
 
-    let heard: Vec<Text<Named>> = server
-        .ticks_all(2)
-        .iter()
-        .filter(|packet| matches!(packet.target, PacketTarget::AllPlayers))
-        .filter_map(|packet| match &packet.data {
-            PacketPayload::SystemChat(chat) => {
-                Some(chat.content.to_text().unwrap().map(&ItemHoverMap).unwrap())
-            }
-            _ => None,
+    let sent = server.ticks_all(2);
+
+    let heard: Vec<(&str, Option<Text<Named>>)> = broadcasts(&sent)
+        .into_iter()
+        .map(|chat| {
+            let shown = chat
+                .unsigned_content
+                .as_ref()
+                .map(|content| content.to_text().unwrap().map(&ItemHoverMap).unwrap());
+            (chat.content.as_str(), shown)
         })
         .collect();
-
-    let expected = Text::translate(
-        "chat.type.text",
-        vec![
-            "Sender".to_owned().into_text(),
-            "***".to_owned().into_text(),
-        ],
-    );
-    assert_eq!(heard, [expected]);
+    assert_eq!(heard, [("hello", Some("***".to_owned().into_text()))]);
     let player = server.player(sender);
-    assert_eq!(server.world().resource::<Speaker>().0, player);
+    assert_eq!(server.world().resource::<Speaker>().0, Some(player));
+}
+
+#[test]
+fn a_chat_line_without_a_chat_session_is_an_unsigned_player_chat_as_in_the_vanilla_record() {
+    let record: Value = serde_json::from_str(
+        include_str!(
+            "../../../../../../../tools/vanilla-server/experiments/chat-command-checks/record/vanilla.jsonl"
+        )
+        .lines()
+        .nth(42)
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(record["packet"], "player_chat");
+    let uuid = Uuid::parse_str(record["sender"].as_str().unwrap()).unwrap();
+    let name = record["sender_name"]["text"].as_str().unwrap();
+    let content = record["content"].as_str().unwrap();
+    let mut server = PlayServer::start(chat_app(), &[], 0);
+    let (sender, _) = server.join(uuid, name);
+    server.queue(sender, &line(content));
+
+    let sent = server.ticks_all(2);
+
+    let [chat] = broadcasts(&sent)[..] else {
+        panic!("{sent:?}");
+    };
+    assert_eq!(chat.sender, uuid);
+    assert_eq!(chat.content, content);
+    assert_eq!(record["unsigned_content"], Value::Null);
+    assert!(chat.unsigned_content.is_none());
+    assert_eq!(record["target_name"], Value::Null);
+    assert!(chat.target_name.is_none());
+    assert!((START..START + 60_000).contains(&chat.timestamp));
+    let chat_type = server
+        .app
+        .world()
+        .resource::<CurrentRegistries>()
+        .registry::<ChatType>()
+        .unwrap()
+        .by_name(mcrs_minecraft_resource::rl!("minecraft:chat"))
+        .unwrap();
+    assert_eq!(record["chat_type"]["name"], "minecraft:chat");
+    assert_eq!(chat.chat_type.0, u32::from(chat_type.number()));
+    let sender_name = serde_json::to_value(chat.sender_name.to_text().unwrap()).unwrap();
+    for field in ["text", "insertion", "click_event"] {
+        assert_eq!(sender_name[field], record["sender_name"][field], "{field}");
+    }
+    for field in ["action", "id"] {
+        assert_eq!(
+            sender_name["hover_event"][field], record["sender_name"]["hover_event"][field],
+            "{field}"
+        );
+    }
 }

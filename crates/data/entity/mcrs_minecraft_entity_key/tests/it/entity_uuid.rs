@@ -50,6 +50,8 @@ fn cmp_013_each_birth_input_changes_the_new_uuid() {
         from_block(0, 1, 0),
         from_block(0, 0, 1),
         from_block(-1, 0, 0),
+        BirthSource::Plugin(0).uuid(7, OVERWORLD, 3, 0),
+        BirthSource::Plugin(1).uuid(7, OVERWORLD, 3, 0),
     ];
     for (index, uuid) in others.iter().enumerate() {
         assert_ne!(*uuid, child, "input {index} changes the UUID");

@@ -16,6 +16,7 @@ bytemuck = { version = "1", features = ["derive"] }
 glam = { workspace = true, features = ["std"] }
 half = "2"
 mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_kind.workspace = true
 mcrs_minecraft_entity_animation.workspace = true
 mcrs_minecraft_entity_geometry.workspace = true
 mcrs_minecraft_entity_model.workspace = true

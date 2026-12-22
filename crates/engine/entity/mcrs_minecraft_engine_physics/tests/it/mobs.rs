@@ -31,7 +31,6 @@ use mcrs_minecraft_engine_physics_fixtures::StillAi;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_tick::PaceEdit;
 use mcrs_minecraft_engine_tick::TickPace;
-use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
@@ -312,7 +311,7 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
         .resource_mut::<CellEntityIds>()
         .add(ids);
     let request = |uuid: u128, x: f64| MobSpawnRequest {
-        kind: &EntityTypeData::PIG,
+        entity_type: EntityType::Pig,
         position: DVec3::new(x, f64::from(FLOOR), 5.5),
         uuid,
         setup: SpawnSetup::None,
@@ -388,7 +387,7 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
 fn a_request_that_waits_for_an_id_keeps_its_uuid_from_a_later_request() {
     let mut scene = TestScene::new(1, 0, 0, 1);
     let request = |uuid: u128, x: f64| MobSpawnRequest {
-        kind: &EntityTypeData::PIG,
+        entity_type: EntityType::Pig,
         position: DVec3::new(x, f64::from(FLOOR), 5.5),
         uuid,
         setup: SpawnSetup::None,
@@ -422,11 +421,6 @@ fn a_request_that_waits_for_an_id_keeps_its_uuid_from_a_later_request() {
 
 #[test]
 fn a_spawn_request_whose_type_has_no_type_data_makes_no_mob_and_takes_no_id() {
-    static NO_ROW: EntityTypeData = {
-        let mut row = EntityTypeData::PIG;
-        row.entity_type = EntityType::Zombie;
-        row
-    };
     let mut scene = TestScene::new(1, 0, 0, 1);
     let ids = EntityIdRange::starting_at(100).expect("the range fits");
     scene
@@ -434,9 +428,9 @@ fn a_spawn_request_whose_type_has_no_type_data_makes_no_mob_and_takes_no_id() {
         .world_mut()
         .resource_mut::<CellEntityIds>()
         .add(ids);
-    for (kind, uuid) in [(&NO_ROW, 4), (&EntityTypeData::PIG, 5)] {
+    for (entity_type, uuid) in [(EntityType::Zombie, 4), (EntityType::Pig, 5)] {
         scene.app.world_mut().write_message(MobSpawnRequest {
-            kind,
+            entity_type,
             position: DVec3::new(5.5, f64::from(FLOOR), 5.5),
             uuid,
             setup: SpawnSetup::None,
@@ -490,7 +484,7 @@ fn ord_016_017_a_mob_with_no_ai_keeps_its_position_and_its_birth_flag() {
         .collect();
     for ((uuid, row), start) in (1..).zip(&rows).zip(&starts) {
         scene.app.world_mut().write_message(MobSpawnRequest {
-            kind: &EntityTypeData::PIG,
+            entity_type: EntityType::Pig,
             position: *start + DVec3::Y * row.height,
             uuid,
             setup: SpawnSetup::None,

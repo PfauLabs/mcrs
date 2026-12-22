@@ -6,6 +6,7 @@ mod player_data;
 mod player_entries;
 mod pose;
 mod replication_data;
+mod reported_entry;
 mod spawn_look;
 mod wire_id;
 
@@ -17,5 +18,6 @@ pub use player_data::{PlayerData, PlayerSpawn, SwingRecipients};
 pub use player_entries::PlayerEntries;
 pub use pose::Pose;
 pub use replication_data::ReplicationData;
+pub use reported_entry::ReportedEntry;
 pub use spawn_look::SpawnLook;
 pub use wire_id::wire_id;

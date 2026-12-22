@@ -64,7 +64,7 @@ use mcrs_minecraft_protocol::common::{
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{Bounded, Encode, ErrorKind, Packet, RawBytes, WritePacket};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundCustomPayload, ClientboundPing, ClientboundPlayerInfoUpdate,
+    ClientboundCustomPayload, ClientboundPing, ClientboundPlayerChat, ClientboundPlayerInfoUpdate,
 };
 use mcrs_minecraft_protocol_clientbound::player_list::{PlayerListActions, PlayerListEntry};
 use mcrs_minecraft_protocol_translation::Transform;
@@ -77,6 +77,7 @@ use crate::bridge_queue::{
     EncodedPacket, OutboundQueue, QueuedPacket, payload_changes_prediction, payload_kind,
 };
 use crate::dim_inputs::DimInputs;
+use crate::player_chat_index::{IndexedPlayerChat, encode_body};
 use crate::probes::Probes;
 use crate::session::{HostAnchorRef, PendingInbound, SessionConnection};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
@@ -149,15 +150,15 @@ pub fn bridge_outbound(
         let Some((&last, rest)) = recipients.split_last() else {
             continue;
         };
-        let packet = if rest.is_empty() {
-            QueuedPacket::from(msg.data)
-        } else {
-            match encode_once(buffer, msg.data, &mut telemetry) {
-                Ok(packet) => packet,
-                Err(error) => {
-                    warn!("an outbound packet did not encode: {error:#}");
-                    continue;
-                }
+        let packet = match msg.data {
+            payload if rest.is_empty() => Ok(QueuedPacket::from(payload)),
+            payload => encode_once(buffer, payload, &mut telemetry),
+        };
+        let packet = match packet {
+            Ok(packet) => packet,
+            Err(error) => {
+                warn!("an outbound packet did not encode: {error:#}");
+                continue;
             }
         };
         for &connection in rest {
@@ -250,6 +251,11 @@ fn encode_once(
     let QueuedPacket::Payload(payload) = queued else {
         return Ok(queued);
     };
+    if let PacketPayload::PlayerChat(chat) = &payload {
+        let body = encode_body(chat, &mut buffer.0)?;
+        telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
+        return Ok(QueuedPacket::PlayerChat(body));
+    }
     let kind = payload_kind(&payload);
     let changes_prediction = payload_changes_prediction(&payload);
     if let Err(error) = write_payload(buffer, payload) {
@@ -534,7 +540,11 @@ fn write_queue(
     {
         write_ping(raw, probes.ping_before_writes(*at));
     }
-    for queued in queue.drain() {
+    let OutboundQueue {
+        packets,
+        chat_index,
+    } = queue;
+    for queued in packets.drain(..) {
         trace!(
             conn = ?entity,
             kind = ?queued.kind(),
@@ -545,6 +555,26 @@ fn write_queue(
         }
         {
             match queued {
+                QueuedPacket::PlayerChat(body) => {
+                    telemetry.packets.count(PacketKind::Other);
+                    let packet = IndexedPlayerChat {
+                        index: chat_index.next(),
+                        body: &body,
+                    };
+                    if append_packet(entity, raw, &packet, telemetry) {
+                        chat_index.advance();
+                    }
+                }
+                QueuedPacket::Payload(PacketPayload::PlayerChat(chat)) => {
+                    telemetry.packets.count(PacketKind::Other);
+                    let packet = ClientboundPlayerChat {
+                        global_index: chat_index.next(),
+                        body: chat.body(),
+                    };
+                    if append_packet(entity, raw, &packet, telemetry) {
+                        chat_index.advance();
+                    }
+                }
                 QueuedPacket::Payload(PacketPayload::OwnEntityState(packet)) => {
                     telemetry.packets.count(PacketKind::Other);
                     append_encoded(entity, raw, packet, telemetry, frames);
@@ -557,6 +587,9 @@ fn write_queue(
                             | PacketPayload::Disconnect(_)
                     ) {
                         raw.fence();
+                    }
+                    if matches!(payload, PacketPayload::PlayerLogin(_)) {
+                        chat_index.start_play();
                     }
                     telemetry.packets.count(payload_kind(&payload));
                     if let Err(error) = write_payload(raw, payload) {
@@ -590,6 +623,21 @@ fn write_queue(
         && flush == Flush::EndOfTick
     {
         write_ping(raw, probes.end_tick(at));
+    }
+}
+
+fn append_packet<P: Encode + Packet>(
+    entity: Entity,
+    raw: &mut RawConnection<Transform>,
+    packet: &P,
+    telemetry: &mut BridgeTelemetry,
+) -> bool {
+    if let Err(error) = raw.append(packet) {
+        warn!(conn = ?entity, "an outbound packet did not encode: {error:#}");
+        false
+    } else {
+        telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
+        true
     }
 }
 
@@ -691,6 +739,11 @@ where
         PacketPayload::TabList(p) => sink.write_packet_fallible(&p),
         PacketPayload::PlayerPosition(p) => sink.write_packet_fallible(&p),
         PacketPayload::SystemChat(p) => sink.write_packet_fallible(&p),
+        PacketPayload::PlayerChat(_) => Err(mcrs_minecraft_protocol::Error::invalid(
+            "a player chat reached the encoder without its index",
+        )
+        .into()),
+        PacketPayload::DisguisedChat(p) => sink.write_packet_fallible(&p),
         PacketPayload::CommandSuggestions(p) => sink.write_packet_fallible(&p),
         PacketPayload::SetTime(p) => sink.write_packet_fallible(&p),
         PacketPayload::ChangeDifficulty(p) => sink.write_packet_fallible(&p),

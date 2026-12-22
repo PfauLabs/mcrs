@@ -1,0 +1,23 @@
+[package]
+name = "mcrs_minecraft_entity_kind"
+description = "The kinds of the entity types and the values of an entity type"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[features]
+bevy = ["dep:bevy_ecs", "mcrs_minecraft_entity_type_key/bevy"]
+
+[dependencies]
+bevy_ecs = { workspace = true, optional = true }
+mcrs_minecraft_entity_type_key.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_fixtures.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true

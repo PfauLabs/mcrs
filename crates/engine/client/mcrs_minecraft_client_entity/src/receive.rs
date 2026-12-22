@@ -4,13 +4,16 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_player::apply_entity_data;
 use mcrs_minecraft_client_session::{InSession, JoinedGame, LocalPlayer};
 use mcrs_minecraft_engine_entity::Riding;
+use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
 use mcrs_minecraft_engine_mob_attributes::{
     AttributeChanged, AttributeEdit, Attributes, spawn_attributes,
 };
 use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::{Cause, EntityUuid};
+use mcrs_minecraft_entity_kind::{LivingKind, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     BodyData, ClientEntity, Equipment, Living, Motion, OrbTurn, Placement, PlayerPoseTicks,
@@ -100,6 +103,7 @@ fn on_add_entity(
         },
         InSession(event.entity),
     ));
+    insert_kind(spawned.reborrow(), client.kind);
     let velocity = packet.movement.0;
     if client.is_simulated() {
         let start = BodyStart::new(BodyState {
@@ -129,21 +133,20 @@ fn on_add_entity(
     if client.kind == EntityType::Player {
         spawned.insert(PlayerPoseTicks::default());
     }
-    match client.type_data() {
-        Some(data) if data.is_living() => {
-            spawned.insert((
-                Living::new(packet.head_yaw.to_degrees()),
-                Equipment::default(),
-            ));
-            if let Some(bases) = data.attribute_bases() {
-                spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
-            }
+    if LivingKind::of(client.kind).is_some() {
+        let head_yaw = match client.kind {
+            EntityType::ArmorStand => packet.yaw,
+            _ => packet.head_yaw,
+        };
+        spawned.insert((Living::new(head_yaw.to_degrees()), Equipment::default()));
+        if let Some(bases) = attribute_bases(client.kind) {
+            spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
-        Some(_) => {}
-        None => tracing::debug!(
+    } else if !has_kind(client.kind) {
+        tracing::debug!(
             kind = client.kind.as_static_str(),
             "the entity type has no type data; the entity does not tick as a living entity"
-        ),
+        );
     }
     let spawned = spawned.id();
     if let Some(replaced) = entities.insert(client.network_id, spawned) {

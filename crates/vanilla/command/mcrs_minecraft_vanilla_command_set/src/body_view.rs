@@ -3,13 +3,16 @@ use bevy_math::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_engine_channel::SourceMob;
+use mcrs_minecraft_engine_entity_data::CustomName;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item::ItemHoverMap;
 use mcrs_minecraft_motion_state::{BodyState, OrientationState};
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::{IntoText, Text};
 
@@ -22,7 +25,10 @@ pub struct BodyView<'a> {
     pub orientation: Option<&'a OrientationState>,
     pub health: Option<&'a HealthState>,
     pub dying: bool,
-    pub kind: &'static EntityTypeData,
+    pub entity_type: EntityType,
+    pub size: EntitySize,
+    pub still: bool,
+    pub custom_name: Option<&'a CustomName>,
     pub mob: Option<&'a Mob>,
 }
 
@@ -46,10 +52,6 @@ impl<'a> BodyView<'a> {
         }
     }
 
-    pub fn is_living(&self) -> bool {
-        self.orientation.is_some()
-    }
-
     pub fn alive(&self) -> bool {
         !self.dying
     }
@@ -58,12 +60,8 @@ impl<'a> BodyView<'a> {
         self.key.0
     }
 
-    pub fn entity_type(&self) -> EntityType {
-        self.kind.entity_type
-    }
-
-    pub fn custom_name(&self) -> Option<&'a str> {
-        self.mob.and_then(|mob| mob.custom_name.as_deref())
+    pub fn custom_name(&self) -> Option<&'a mcrs_minecraft_item::Text<Named>> {
+        self.custom_name.and_then(|name| name.0.as_ref())
     }
 
     pub fn tags(&self) -> &'a [String] {
@@ -71,22 +69,19 @@ impl<'a> BodyView<'a> {
     }
 
     pub fn display_name(&self) -> Text {
-        display_name(self.entity_type(), self.uuid(), self.custom_name())
+        let custom_name = self
+            .custom_name()
+            .and_then(|name| name.map(&ItemHoverMap).ok());
+        display_name(self.entity_type, self.uuid(), custom_name)
     }
 }
 
-pub fn display_name(entity_type: EntityType, uuid: Uuid, custom_name: Option<&str>) -> Text {
+pub fn display_name(entity_type: EntityType, uuid: Uuid, custom_name: Option<Text>) -> Text {
     let location = entity_type.location();
     let key = format!("entity.{}.{}", location.namespace(), location.path());
     let type_name = Text::translate(key, vec![]);
-    let name = match custom_name {
-        Some(name) => name.to_owned().into_text(),
-        None => type_name.clone(),
-    };
-    name.insertion(uuid.hyphenated().to_string())
-        .on_hover_show_entity(
-            ResourceLocationBuf::from(location),
-            uuid,
-            Some(custom_name.map_or(type_name, |name| name.to_owned().into_text())),
-        )
+    let name = custom_name.unwrap_or(type_name);
+    name.clone()
+        .insertion(uuid.hyphenated().to_string())
+        .on_hover_show_entity(ResourceLocationBuf::from(location), uuid, Some(name))
 }

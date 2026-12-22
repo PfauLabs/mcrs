@@ -1,5 +1,6 @@
 use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
+use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::Blocks;
@@ -57,6 +58,7 @@ impl Arena {
             VanillaRespawnPlugin::default(),
         ));
         app.add_dimension_plugin(MobEffectPlugin);
+        app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
         let mut server = PlayServer::start(app, &[], 2);
         load_stone_column(&mut server);
         let (conn, _) = server.join(Uuid::new_v4(), "diver");

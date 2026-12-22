@@ -7,7 +7,6 @@ use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{IntoSystem, RunSystemOnce, System};
 use bevy_ecs::world::World;
-use bytes::BytesMut;
 use mcrs_minecraft_engine_bridge::{
     DimInputs, HostAnchorRef, OutboundQueue, SessionBundle, bridge_inbound,
 };
@@ -26,11 +25,10 @@ use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::Packet;
-use mcrs_minecraft_protocol::decode::PacketDecoder;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::login::ServerboundHello;
 use mcrs_minecraft_protocol::table::{Row, configuration_serverbound, login_serverbound, row_of};
-use mcrs_minecraft_protocol::{CompressionThreshold, Encode, VarInt};
+use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol::{configuration, game};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundEditBook, ServerboundSetCreativeModeSlot,
@@ -456,16 +454,7 @@ fn a_malformed_frame_disconnects_its_client_in_the_protocol_of_its_state() {
             !world.entity(socket).contains::<ServerSideConnection>(),
             "{state:?} is still connected"
         );
-        let mut frames = PacketDecoder::new();
-        while let Ok(blob) = outgoing.try_recv() {
-            frames.queue_bytes(BytesMut::from(&blob[..]));
-        }
-        let received: Vec<_> = std::iter::from_fn(|| {
-            frames
-                .try_next_packet(CompressionThreshold::default())
-                .unwrap()
-        })
-        .collect();
+        let received = crate::mock_connection::received_frames(&mut outgoing);
         let [received] = received.as_slice() else {
             panic!("{state:?}: {received:?}");
         };
@@ -620,16 +609,7 @@ fn a_packet_past_the_nbt_budget_of_the_plugin_disconnects_and_is_not_delivered()
             "{name} {budget}"
         );
         assert!(!connected, "{name} {budget} is still connected");
-        let mut frames = PacketDecoder::new();
-        while let Ok(blob) = outgoing.try_recv() {
-            frames.queue_bytes(BytesMut::from(&blob[..]));
-        }
-        let received: Vec<_> = std::iter::from_fn(|| {
-            frames
-                .try_next_packet(CompressionThreshold::default())
-                .unwrap()
-        })
-        .collect();
+        let received = crate::mock_connection::received_frames(&mut outgoing);
         let [received] = received.as_slice() else {
             panic!("{name} {budget}: {received:?}");
         };

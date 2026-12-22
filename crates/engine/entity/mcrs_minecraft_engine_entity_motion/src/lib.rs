@@ -11,6 +11,7 @@ mod motion_row;
 mod motion_step;
 mod orb_target;
 mod pass_queue;
+mod still;
 mod stirred_tiles;
 
 pub use body::Body;
@@ -40,4 +41,6 @@ pub use motion_step::BlockSource;
 pub use motion_step::Crowding;
 pub use motion_step::takes_step;
 pub use orb_target::OrbTarget;
+pub use still::Still;
+pub use still::still_body;
 pub use stirred_tiles::StirredTiles;

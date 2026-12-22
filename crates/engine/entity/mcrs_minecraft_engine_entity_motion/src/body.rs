@@ -1,5 +1,6 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::system::EntityCommands;
+use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::MovePath;
@@ -20,6 +21,10 @@ pub struct Body {
 }
 
 impl Body {
+    pub(crate) const fn new(state: BodyState) -> Self {
+        Self { state }
+    }
+
     #[must_use]
     pub const fn state(&self) -> &BodyState {
         &self.state
@@ -36,6 +41,10 @@ pub struct Orientation {
 }
 
 impl Orientation {
+    pub(crate) const fn new(state: OrientationState) -> Self {
+        Self { state }
+    }
+
     #[must_use]
     pub const fn state(&self) -> &OrientationState {
         &self.state
@@ -136,11 +145,12 @@ pub fn spawn_server_body(
 ) {
     spawn_body(entity.reborrow(), entity_type, start);
     entity.insert((key, entity_type));
+    insert_kind(entity, entity_type);
 }
 
 pub fn spawn_body(mut entity: EntityCommands, entity_type: EntityType, start: BodyStart) {
     entity.insert_if_new((
-        Body { state: start.body },
+        Body::new(start.body),
         NoGravity {
             state: start.no_gravity,
         },
@@ -157,9 +167,7 @@ pub fn spawn_body(mut entity: EntityCommands, entity_type: EntityType, start: Bo
     ));
     if moves_as_living(entity_type) {
         entity.insert_if_new((
-            Orientation {
-                state: start.orientation,
-            },
+            Orientation::new(start.orientation),
             Gait { state: start.gait },
         ));
     }

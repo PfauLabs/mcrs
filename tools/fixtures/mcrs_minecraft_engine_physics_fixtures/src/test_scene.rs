@@ -39,7 +39,7 @@ use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking, WorldViewMut};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet, tick_runs_normally};
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_attribute::InstanceModifier;
@@ -263,17 +263,16 @@ impl TestScene {
         let living = moves_as_living(entity_type);
         let mob = Mob {
             looks: MobLooks::default(),
-            custom_name: None,
             tags: Vec::new(),
         };
         let mut commands = world.commands();
         let mut spawned = commands.spawn_empty();
         let kind = if living {
-            &EntityTypeData::PIG
+            EntityType::Pig
         } else {
-            &EntityTypeData::ITEM
+            EntityType::Item
         };
-        if let Some(bases) = kind.attribute_bases() {
+        if let Some(bases) = attribute_bases(kind) {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
         spawned.insert(MotionId(id));
@@ -496,7 +495,6 @@ impl TestScene {
     }
 
     fn spawn_pigs(&mut self, positions: &[DVec3]) -> Vec<Entity> {
-        let kind = &EntityTypeData::PIG;
         let mut spawns: Vec<(u32, DVec3)> = (0..).zip(positions.iter().copied()).collect();
         spawns.sort_by_key(|&(index, position)| (TileKey::at(position), index));
         let mut pigs: Vec<(u32, Entity)> = spawns
@@ -508,8 +506,8 @@ impl TestScene {
                     id,
                     key,
                     mob_body(position),
-                    kind.entity_type,
-                    type_max_health(kind.entity_type),
+                    EntityType::Pig,
+                    type_max_health(EntityType::Pig),
                 );
                 (index, pig)
             })

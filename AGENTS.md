@@ -71,6 +71,10 @@ Fixtures and developer tools live in `tools/`, outside the layers.
 - Validate external input once, at the point where it enters: a packet field, a
   file or a command argument. Code after that point trusts the value and does
   not check it again.
+- The world that handles a packet checks it. A dimension that refuses a packet
+  disconnects the player with `mcrs_minecraft_engine_bus::disconnect`. The main app
+  does not check that packet again.
+- A rule that the client and the server both apply has one home in a rules crate.
 - A `pub` item in layers 1–5 is a commitment to users. Keep the rest
   `pub(crate)`, and give errors that cross a public boundary a type a caller can
   match on. `anyhow` is only for tests, `tools/` and `examples/`; `xtask lint`
@@ -166,6 +170,9 @@ materialization one owner. See the skill `bevy-ecs`.
   lower crate lacks its `bevy` feature. Add the derive behind that feature instead.
 - A plugin registers only the messages that it reads. A writer does not register
   the message of another plugin: a missing consumer must be an error.
+- A message or a field that production code writes has a reader in production.
+  A test harness observes the messages that exist.
+- One action of a player has one cancellable event, whatever path the action takes.
 - Do not order a system against a set that the enclosing sets already order.
 - The local player keeps one entity across respawns. State that lasts one life
   resets in an observer of `LocalPlayerSpawned`, never of a packet.

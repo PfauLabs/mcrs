@@ -1,7 +1,7 @@
 use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::chat::{ChatTypeId, FilterMask};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundDisguisedChat, ClientboundPlayerChat,
+    ClientboundDisguisedChat, ClientboundPlayerChat, PlayerChatBody,
 };
 use mcrs_minecraft_text::{RawText, Text};
 use mcrs_test_alloc::{CountingAllocator, allocations};
@@ -53,18 +53,20 @@ fn a_chat_packet_forwards_its_text_without_allocating() {
 
     let player = encoded(&ClientboundPlayerChat {
         global_index: VarInt(0),
-        sender: Uuid::from_u128(1),
-        index: VarInt(0),
-        signature: None,
-        content: Bounded("look: [Wand]"),
-        timestamp: 0,
-        salt: 0,
-        last_seen: Bounded(Vec::new()),
-        unsigned_content: Some(message),
-        filter: FilterMask::PassThrough,
-        chat_type: ChatTypeId(0),
-        sender_name: sender,
-        target_name: Some(target),
+        body: PlayerChatBody {
+            sender: Uuid::from_u128(1),
+            index: VarInt(0),
+            signature: None,
+            content: Bounded("look: [Wand]"),
+            timestamp: 0,
+            salt: 0,
+            last_seen: Bounded(Vec::new()),
+            unsigned_content: Some(message),
+            filter: FilterMask::PassThrough,
+            chat_type: ChatTypeId(0),
+            sender_name: sender,
+            target_name: Some(target),
+        },
     });
     forwards_without_allocating::<ClientboundPlayerChat<'_>>("player_chat", &player);
 }

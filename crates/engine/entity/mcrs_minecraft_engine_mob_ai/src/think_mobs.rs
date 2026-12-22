@@ -21,9 +21,8 @@ use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_engine_section::WorldView;
-use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_kind::{EntitySize, HeadLimits};
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::is_full_evaluation;
@@ -46,7 +45,8 @@ use crate::sight_blocks::SightBlocks;
 #[query_data(mutable)]
 pub(crate) struct Thinker<A: Send + Sync + 'static> {
     id: &'static MotionId,
-    entity_type: &'static EntityType,
+    size: &'static EntitySize,
+    head_limits: &'static HeadLimits,
     key: &'static EntityUuid,
     body: &'static Body,
     orientation: Option<&'static Orientation>,
@@ -138,7 +138,8 @@ where
     fn think(&self, thinker: ThinkerItem<'_, '_, A>) {
         let ThinkerItem {
             id,
-            entity_type,
+            size,
+            head_limits,
             key,
             body,
             orientation,
@@ -151,13 +152,11 @@ where
             mut steering,
             mob_ai,
         } = thinker;
-        let Some(kind) = EntityTypeData::of(*entity_type) else {
-            return;
-        };
         let sensed = Sensed {
             id: id.0,
             key: *key,
-            kind,
+            size: *size,
+            head_limits: *head_limits,
             body: body.state(),
             orientation: orientation.map(Orientation::state),
             attributes: attributes.instances(),

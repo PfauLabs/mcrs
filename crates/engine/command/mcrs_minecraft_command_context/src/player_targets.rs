@@ -4,6 +4,7 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_text::Text;
 use rustc_hash::FxHashMap;
 
 #[derive(Clone, Debug)]
@@ -17,6 +18,13 @@ pub struct PlayerEntry {
     pub mode: GameMode,
     pub dimensions: Dimensions,
     pub has_health: bool,
+}
+
+impl PlayerEntry {
+    #[must_use]
+    pub fn display_name(&self) -> Text {
+        mcrs_minecraft_engine_shared::player_display_name(&self.name, self.uuid)
+    }
 }
 
 #[derive(Debug, Default)]

@@ -6,10 +6,11 @@ use mcrs_minecraft_chunk::{ColumnHeights, PalettedContainer, VoxelId, VoxelPalet
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, ColumnPos, LocalPos, SectionPos};
 
 use crate::block::LightRegistry;
-use crate::level::{BlockColumn, LightBounds, LightLevel, SECTION_WIDTH};
+use crate::level::{BlockColumn, LightBounds, SECTION_WIDTH};
 use crate::region::Influence;
 use mcrs_minecraft_chunk::LightLayer;
 use mcrs_minecraft_chunk::LightStorage;
+use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_volume::{Access, BlockVolume, ColumnLayout, SectionBox, Unavailable, Volume};
 use mcrs_minecraft_volume_paletted::{PalettedSection, Snapshot};
 

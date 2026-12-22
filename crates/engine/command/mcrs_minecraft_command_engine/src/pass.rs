@@ -3,7 +3,7 @@ use crate::command_event::CommandEvent;
 use crate::command_limits::CommandLimits;
 use crate::command_queue::{CommandQueue, QueuedLine};
 use crate::executor::{Deferred, DimExecutor, has_health, settle};
-use crate::parse_line::{LineToParse, ParseSource, parse_line};
+use crate::parse_line::{LineToParse, ParseSource, ParsedLine, parse_line};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::With;
@@ -16,7 +16,9 @@ use mcrs_minecraft_command_context::{
     CommandSet, CommandTargets, DimensionEntry, Handler, PlayerEntry, RunningCommand,
 };
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
-use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail, ForeignPlayers, SourceState};
+use mcrs_minecraft_engine_channel::{
+    CommandHandoff, DimMail, ForeignPlayers, PlayerRun, SourceState,
+};
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
@@ -125,13 +127,19 @@ struct Run<'a> {
     deferred: &'a mut Vec<Deferred>,
 }
 
+#[derive(Clone, Copy)]
+struct LineRun {
+    output: PlayerSession,
+    player_run: Option<PlayerRun>,
+}
+
 impl Run<'_> {
     fn parse<S: CommandSet>(
         &mut self,
         player: PlayerSession,
         line: String,
         source: ParseSource,
-    ) -> (String, Option<SourceState>) {
+    ) -> (String, Option<ParsedLine>) {
         let chain = self
             .world
             .get_resource_mut::<RunningCommand>()
@@ -152,7 +160,7 @@ impl Run<'_> {
         }
         settle(self.world);
         match parsed {
-            Ok(source) => (line, source),
+            Ok(parsed) => (line, parsed),
             Err(error) => {
                 tracing::error!("a command line did not parse: {error}");
                 (line, None)
@@ -161,7 +169,11 @@ impl Run<'_> {
     }
 
     fn line<S: CommandSet>(&mut self, queued: QueuedLine) -> String {
-        let QueuedLine { player, line } = queued;
+        let QueuedLine {
+            player,
+            line,
+            packet,
+        } = queued;
         let entity = self
             .world
             .get_resource::<CommandTargets>()
@@ -170,8 +182,8 @@ impl Run<'_> {
         let Some(entity) = entity else {
             return line;
         };
-        let (line, source) = self.parse::<S>(player, line, ParseSource::Player);
-        let Some(source) = source else {
+        let (line, parsed) = self.parse::<S>(player, line, ParseSource::Player(packet));
+        let Some(ParsedLine { source, player_run }) = parsed else {
             return line;
         };
         let mut event = CommandEvent {
@@ -191,7 +203,11 @@ impl Run<'_> {
             sources: vec![source.clone()],
             cost: 0,
         };
-        self.chain(player, line, source, start)
+        let run = LineRun {
+            output: player,
+            player_run,
+        };
+        self.chain(run, line, source, start)
     }
 
     fn handoff<S: CommandSet>(&mut self, handoff: CommandHandoff) {
@@ -202,10 +218,11 @@ impl Run<'_> {
             stage,
             sources,
             cost,
+            player_run,
             ..
         } = handoff;
         let (line, parsed) = self.parse::<S>(output, line, ParseSource::Given(origin));
-        let Some(origin) = parsed else {
+        let Some(ParsedLine { source: origin, .. }) = parsed else {
             return;
         };
         let start = Resume {
@@ -213,12 +230,13 @@ impl Run<'_> {
             sources,
             cost,
         };
-        self.chain(output, line, origin, start);
+        let run = LineRun { output, player_run };
+        self.chain(run, line, origin, start);
     }
 
     fn chain(
         &mut self,
-        output: PlayerSession,
+        run: LineRun,
         line: String,
         origin: SourceState,
         start: Resume<SourceState>,
@@ -237,7 +255,8 @@ impl Run<'_> {
         let mut executor = DimExecutor {
             world: self.world,
             here: self.here,
-            output,
+            output: run.output,
+            player_run: run.player_run,
             deferred: self.deferred,
         };
         let end = mcrs_command::resume(self.stages, start, self.limits, &mut executor, self.lists);
@@ -252,13 +271,13 @@ impl Run<'_> {
             .get_resource_mut::<RunningCommand>()
             .map(|mut running| std::mem::take(&mut running.line))
             .unwrap_or_default();
-        self.hand_off(output, &line, &origin, first, spent);
+        self.hand_off(run, &line, &origin, first, spent);
         line
     }
 
     fn hand_off(
         &mut self,
-        output: PlayerSession,
+        run: LineRun,
         line: &str,
         origin: &SourceState,
         first: usize,
@@ -282,12 +301,13 @@ impl Run<'_> {
                 .get_resource_or_init::<DimMail>()
                 .hand_off(CommandHandoff {
                     to,
-                    output,
+                    output: run.output,
                     line: line.to_owned(),
                     origin: origin.clone(),
                     stage,
                     sources,
                     cost,
+                    player_run: run.player_run,
                 });
         }
     }

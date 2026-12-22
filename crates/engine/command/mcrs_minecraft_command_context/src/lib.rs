@@ -12,12 +12,12 @@ mod running_command;
 
 pub use command_failure::{CommandFailure, CommandResult};
 pub use command_set::{CommandSet, SetLookup};
-pub use command_targets::CommandTargets;
+pub use command_targets::{CommandTargets, SERVER_NAME};
 pub use command_tree::{CommandTree, SetGraph};
 pub use context::CommandContext;
 pub use dimension_targets::{DimensionEntry, DimensionTargets};
 pub use handler::{Handler, HandlerWorld};
-pub use invocation::Invocation;
+pub use invocation::{Invocation, PlayerMessage};
 pub use modified::{Modified, ModifyResult};
 pub use player_targets::{PlayerEntry, PlayerTargets};
 pub use running_command::RunningCommand;

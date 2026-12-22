@@ -6,6 +6,7 @@ mod test_fixture;
 mod test_world;
 
 pub use listed_bodies::ListedBodies;
+pub use motion_rows::armor_stand_row;
 pub use motion_rows::experience_orb_row;
 pub use motion_rows::falling_block_row;
 pub use motion_rows::item_row;

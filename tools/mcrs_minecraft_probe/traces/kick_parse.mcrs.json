@@ -1,0 +1,258 @@
+{
+  "differences": [
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "No entity was found",
+            "Summoned new Pig"
+          ],
+          "chat": [
+            {
+              "client": "kpadminprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1,
+                            2,
+                            3,
+                            4
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "00000001-0000-0002-0000-000300000004"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "command_trees": [],
+      "action": {
+        "console": {
+          "lines": [
+            "kill @e[type=!player]",
+            "summon minecraft:pig ~ ~ ~ {UUID:[I;1,2,3,4]}"
+          ]
+        }
+      },
+      "reason": "mcrs has no scoreboard command, so the run drops the line that adds the objective kp_r. The summon line gives the pig a fixed UUID, because the pig of the trace has a random UUID."
+    },
+    {
+      "id": "kick-entities",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.player.entities"
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "kick ",
+                    {
+                      "text": "@e[type=minecraft:pig]",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/kick @e[type=minecraft:pig]"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "command_trees": [],
+      "reason": "mcrs reports the check of the player argument at the start of the argument, not at position 0 of the line (argument-entity.md, ARG-ENT-DEV-002)."
+    },
+    {
+      "id": "kick-console-two",
+      "observed": {
+        "console": {
+          "output": [
+            "Kicked kpaprobe: two",
+            "Kicked kpbprobe: two"
+          ],
+          "chat": [
+            {
+              "client": "kpadminprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kick.success",
+                    "with": [
+                      {
+                        "text": "kpaprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell kpaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            116262110,
+                            236404146,
+                            -1680353642,
+                            -52639419
+                          ],
+                          "name": "kpaprobe"
+                        },
+                        "insertion": "kpaprobe"
+                      },
+                      "two"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "kpadminprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kick.success",
+                    "with": [
+                      {
+                        "text": "kpbprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell kpbprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            246112097,
+                            -203736237,
+                            -1302270215,
+                            -2072763219
+                          ],
+                          "name": "kpbprobe"
+                        },
+                        "insertion": "kpbprobe"
+                      },
+                      "two"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "kpadminprobe",
+              "text": {
+                "translate": "multiplayer.player.left",
+                "with": [
+                  {
+                    "text": "kpaprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell kpaprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        116262110,
+                        236404146,
+                        -1680353642,
+                        -52639419
+                      ],
+                      "name": "kpaprobe"
+                    },
+                    "insertion": "kpaprobe"
+                  }
+                ],
+                "color": "yellow"
+              }
+            },
+            {
+              "client": "kpadminprobe",
+              "text": {
+                "translate": "multiplayer.player.left",
+                "with": [
+                  {
+                    "text": "kpbprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell kpbprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        246112097,
+                        -203736237,
+                        -1302270215,
+                        -2072763219
+                      ],
+                      "name": "kpbprobe"
+                    },
+                    "insertion": "kpbprobe"
+                  }
+                ],
+                "color": "yellow"
+              }
+            }
+          ]
+        }
+      },
+      "command_trees": [],
+      "action": {
+        "console": {
+          "lines": [
+            "kick @a[name=!kpadminprobe] two"
+          ]
+        }
+      },
+      "reason": "mcrs has no scoreboard command and no execute store, so the run sends the kick without the store of its result and without the line that reads the score."
+    }
+  ]
+}

@@ -27,10 +27,12 @@ fn answer(server: &mut PlayServer, operator: Entity, line: &str) -> (String, boo
     let reply = replies(server, operator, line)
         .pop()
         .unwrap_or_else(|| panic!("{line} gets an answer"));
-    let TextContent::Translate { translate, .. } = &reply.content else {
+    let red = reply.style.color == Some(Color::RED);
+    let TextContent::Translate { translate, .. } = &crate::support::unwrapped(&reply).content
+    else {
         panic!("{line}: a translated answer: {reply:?}");
     };
-    (translate.to_string(), reply.style.color == Some(Color::RED))
+    (translate.to_string(), red)
 }
 
 #[test]

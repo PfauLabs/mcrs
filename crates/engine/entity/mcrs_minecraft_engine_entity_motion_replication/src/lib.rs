@@ -5,6 +5,7 @@ mod entity_motion_replication_plugin;
 mod hold_unseen;
 mod mob_news;
 mod network_ids;
+mod publish_entity_data;
 mod publish_mob_attributes;
 mod publish_motion;
 mod published_tile;

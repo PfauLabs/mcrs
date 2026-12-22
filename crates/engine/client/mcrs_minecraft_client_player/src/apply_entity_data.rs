@@ -1,31 +1,29 @@
-use mcrs_minecraft_entity::{EntityTypeData, is_ageable};
+use mcrs_minecraft_entity::is_ageable;
+use mcrs_minecraft_entity_kind::{HeadLimits, LivingKind, Tame};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{BodyData, SyncedData, UPSIDE_DOWN_NAMES, VariantId};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry, SnifferState};
 use mcrs_minecraft_protocol_field::entity_data_index::{
-    AGE_LOCKED, BABY, CUSTOM_NAME, HEALTH, LIVING_FLAGS, MOB_FLAGS, NAME_VISIBLE, POSE,
-    SHARED_FLAGS, SLEEPING_POSITION, TAME_FLAGS, TICKS_FROZEN,
+    AGE_LOCKED, ARMOR_STAND_FLAG_MARKER, ARMOR_STAND_FLAG_SMALL, ARMOR_STAND_FLAGS, BABY,
+    CUSTOM_NAME, DISPLAY_TELEPORT_DURATION, HEALTH, INTERACTION_HEIGHT, INTERACTION_WIDTH,
+    LIVING_FLAGS, MOB_FLAGS, NAME_VISIBLE, POSE, SHARED_FLAGS, SLEEPING_POSITION, TAME_FLAGS,
+    TICKS_FROZEN,
 };
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::TextContent;
 
-const INTERACTION_WIDTH: u8 = 8;
-const INTERACTION_HEIGHT: u8 = 9;
 const PIGLIN_BABY: u8 = 17;
-const ARMOR_STAND_SMALL: u8 = 0x01;
-const ARMOR_STAND_MARKER: u8 = 0x10;
 
 pub fn apply_entity_data<'a>(
     synced: &mut SyncedData,
     kind: EntityType,
     entries: impl IntoIterator<Item = &'a MetadataEntry<'a>>,
 ) {
-    let data = EntityTypeData::of(kind);
     for entry in entries {
         mark_interaction_size(synced, kind, entry.index);
         if !apply_body_entry(synced, kind, entry) {
-            apply_entry(synced, kind, data, entry);
+            apply_entry(synced, kind, entry);
         }
     }
 }
@@ -41,16 +39,11 @@ fn mark_interaction_size(synced: &mut SyncedData, kind: EntityType, index: u8) {
     }
 }
 
-fn apply_entry(
-    synced: &mut SyncedData,
-    kind: EntityType,
-    data: Option<&EntityTypeData>,
-    entry: &MetadataEntry<'_>,
-) {
-    let living = data.is_some_and(EntityTypeData::is_living);
+fn apply_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataEntry<'_>) {
+    let living = LivingKind::of(kind).is_some();
     let ageable = is_ageable(kind);
-    let tame = data.is_some_and(EntityTypeData::is_tame);
-    let mob = data.is_some_and(|data| data.mob().is_some());
+    let tame = Tame::of(kind).is_some();
+    let mob = HeadLimits::of(kind).is_some();
     match (entry.index, &entry.value) {
         (SHARED_FLAGS, MetaDataValue::Byte(flags)) => synced.shared_flags = *flags as u8,
         (CUSTOM_NAME, MetaDataValue::OptionalText(name)) => {
@@ -132,11 +125,16 @@ fn apply_body_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataE
         (T::Sniffer, 18, MetaDataValue::SnifferState(state)) => {
             BodyData::Digging(*state == SnifferState::Digging)
         }
-        (T::ArmorStand, 15, MetaDataValue::Byte(flags)) => {
-            synced.baby = *flags as u8 & ARMOR_STAND_SMALL != 0;
-            BodyData::Marker(*flags as u8 & ARMOR_STAND_MARKER != 0)
+        (
+            T::TextDisplay | T::BlockDisplay | T::ItemDisplay,
+            DISPLAY_TELEPORT_DURATION,
+            MetaDataValue::VarInt(ticks),
+        ) => BodyData::TeleportDuration(ticks.0),
+        (T::ArmorStand, ARMOR_STAND_FLAGS, MetaDataValue::Byte(flags)) => {
+            synced.baby = *flags as u8 & ARMOR_STAND_FLAG_SMALL != 0;
+            BodyData::Marker(*flags as u8 & ARMOR_STAND_FLAG_MARKER != 0)
         }
-        (T::Interaction, 8, MetaDataValue::Float(width)) => match body {
+        (T::Interaction, INTERACTION_WIDTH, MetaDataValue::Float(width)) => match body {
             BodyData::Interaction {
                 height,
                 size_received,
@@ -148,7 +146,7 @@ fn apply_body_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataE
             },
             _ => return false,
         },
-        (T::Interaction, 9, MetaDataValue::Float(height)) => match body {
+        (T::Interaction, INTERACTION_HEIGHT, MetaDataValue::Float(height)) => match body {
             BodyData::Interaction {
                 width,
                 size_received,
@@ -185,6 +183,7 @@ fn push_plain(text: &Text<Named>, plain: &mut String) {
 mod tests {
     use super::*;
     use mcrs_minecraft_core::Direction;
+    use mcrs_minecraft_entity_kind::FireImmune;
     use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_resource_id::Id;
 
@@ -207,7 +206,7 @@ mod tests {
                 entry(7, MetaDataValue::VarInt(VarInt(140))),
             ],
         );
-        assert!(data.is_on_fire(EntityTypeData::of(EntityType::Pig)));
+        assert!(data.is_on_fire(FireImmune::of(EntityType::Pig)));
         assert!(data.is_invisible());
         assert!(data.is_dying());
         assert!(data.baby);

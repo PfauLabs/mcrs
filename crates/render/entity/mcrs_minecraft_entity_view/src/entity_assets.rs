@@ -5,7 +5,7 @@ use std::ops::Range;
 use bevy::log::warn;
 use bevy::prelude::Resource;
 use glam::Vec3;
-use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity_kind::{EntitySize, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::VariantId;
 use mcrs_minecraft_registries::Registries;
@@ -166,11 +166,11 @@ impl EntityAssets {
                 if let Some(kind) = kind {
                     self.kinds.insert(kind, index);
                 }
-                let (width, height) = kind
-                    .and_then(EntityTypeData::of)
-                    .map_or((0.0, 0.0), |type_data| (type_data.width, type_data.height));
-                let half = width / 2.0 + 0.5;
-                let box_radius = Vec3::new(half, (height + 0.5).max(0.5), half).length();
+                let size = kind
+                    .filter(|kind| has_kind(*kind))
+                    .map_or(EntitySize::default(), EntitySize::of);
+                let half = size.width / 2.0 + 0.5;
+                let box_radius = Vec3::new(half, (size.height + 0.5).max(0.5), half).length();
                 let bounds = entity
                     .geometries
                     .iter()

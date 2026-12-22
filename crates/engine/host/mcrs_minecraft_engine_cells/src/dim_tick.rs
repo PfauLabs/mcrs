@@ -17,10 +17,10 @@ use mcrs_voxel::{ColumnPos, SectionPos};
 
 use crate::own_players::OwnPlayers;
 use mcrs_minecraft_engine_access::{BanList, EditBans, EditWhitelist, Whitelist};
-use mcrs_minecraft_engine_bus::{ColumnRequest, EditClock, GameTime};
+use mcrs_minecraft_engine_bus::{ColumnRequest, EditClock, GameTime, WallClock};
 use mcrs_minecraft_engine_channel::{
     ClientOutput, CommandHandoff, DimMail, ForeignPlayers, JoinPrepared, PrepareJoin, RosterRow,
-    ToDim,
+    ShutdownRequest, ToDim,
 };
 use mcrs_minecraft_engine_column_streams::ColumnRequests;
 use mcrs_minecraft_engine_columns::{
@@ -51,6 +51,7 @@ pub type DimWorld = SubAppWorld<DimInput, DimOutput>;
 pub struct DimInput {
     pub(crate) save: Option<mcrs_minecraft_engine_columns::SaveRequest>,
     pub(crate) game_time: GameTime,
+    pub(crate) wall_clock: WallClock,
     pub(crate) pause: GamePause,
     pub(crate) birth_clock: BirthClock,
     pub(crate) clocks: Option<WorldClocks>,
@@ -87,6 +88,7 @@ pub struct DimOutput {
     pub(crate) ban_edits: Vec<EditBans>,
     pub(crate) ops_edits: Vec<EditOps>,
     pub(crate) server_edits: Vec<ServerEdit>,
+    pub(crate) shutdown_requests: Vec<ShutdownRequest>,
     pub(crate) store_inputs: Vec<ColumnStoreInput>,
     pub(crate) generation_asks: Vec<GenerationWant>,
     pub(crate) load_centres: Option<Vec<ColumnPos>>,
@@ -103,6 +105,7 @@ impl DimOutput {
         self.ban_edits.extend(other.ban_edits);
         self.ops_edits.extend(other.ops_edits);
         self.server_edits.extend(other.server_edits);
+        self.shutdown_requests.extend(other.shutdown_requests);
         self.player_save_failed |= other.player_save_failed;
     }
 }
@@ -168,6 +171,7 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     if let Some(mut time) = world.get_resource_mut::<GameTime>() {
         time.set_if_neq(input.game_time);
     }
+    world.insert_resource(input.wall_clock);
     match world.get_resource_mut::<GamePause>() {
         Some(mut pause) => {
             pause.set_if_neq(input.pause);
@@ -287,6 +291,7 @@ fn take_output(world: &mut World) -> DimOutput {
         output.server_edits = std::mem::take(&mut mail.server_edits);
         output.client.handoffs = std::mem::take(&mut mail.handoffs);
     }
+    drain_into(world, &mut output.shutdown_requests);
     drain_into(world, &mut output.client.views);
     drain_into(world, &mut output.client.column_versions);
     drain_into(world, &mut output.client.column_changes);
@@ -370,6 +375,7 @@ mod tests {
         DimInput {
             save,
             game_time: GameTime(0),
+            wall_clock: WallClock { unix_millis: 0 },
             pause: GamePause::Running,
             birth_clock: BirthClock(0),
             clocks: None,

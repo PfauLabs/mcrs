@@ -8,7 +8,7 @@ use serde::Deserialize;
 
 use crate::error::UpdateError;
 
-pub const TABLE: &str = "crates/data/entity/mcrs_minecraft_entity/src/entity_size_table.rs";
+pub const TABLE: &str = "crates/data/entity/mcrs_minecraft_entity_kind/src/entity_size_table.rs";
 const FIXTURE: &str = "entity_types";
 
 #[derive(Deserialize)]

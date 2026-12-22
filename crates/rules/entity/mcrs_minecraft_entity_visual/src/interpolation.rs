@@ -65,14 +65,9 @@ impl Interpolation {
         rotation: Option<Rotation>,
         length: u32,
     ) -> Start {
-        let reference = self.reference(current);
-        let path = path.unwrap_or(PacketPath::Linear(reference.position));
-        let rotation = rotation.unwrap_or(reference.rotation());
-        let end = Placement::new(
-            path.end().unwrap_or(reference.position),
-            rotation.yaw,
-            rotation.pitch,
-        );
+        let end = self.end(current, path.as_ref(), rotation);
+        let rotation = end.rotation();
+        let path = path.unwrap_or(PacketPath::Linear(end.position));
         if length == 0 {
             self.clear();
             self.settled = end;
@@ -102,6 +97,40 @@ impl Interpolation {
         self.target = end;
         self.remaining_time = length;
         Start::Extended
+    }
+
+    pub(crate) fn replace_target(
+        &mut self,
+        current: Placement,
+        path: Option<PacketPath>,
+        rotation: Option<Rotation>,
+        length: u32,
+    ) -> Start {
+        let end = self.end(current, path.as_ref(), rotation);
+        if self.target != end {
+            self.clear();
+        }
+        self.start(
+            current,
+            Some(PacketPath::Linear(end.position)),
+            Some(end.rotation()),
+            length,
+        )
+    }
+
+    fn end(
+        &self,
+        current: Placement,
+        path: Option<&PacketPath>,
+        rotation: Option<Rotation>,
+    ) -> Placement {
+        let reference = self.reference(current);
+        let rotation = rotation.unwrap_or(reference.rotation());
+        Placement::new(
+            path.and_then(PacketPath::end).unwrap_or(reference.position),
+            rotation.yaw,
+            rotation.pitch,
+        )
     }
 
     fn push(&mut self, end: Placement, weight: f32) {

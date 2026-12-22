@@ -1,5 +1,6 @@
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
+use mcrs_minecraft_entity_kind::LivingKind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, Equipment, Living, Motion, Placement, SyncedData,
@@ -28,7 +29,7 @@ pub fn host_living_entity(
         uuid,
         kind,
     };
-    client.type_data().filter(|data| data.is_living())?;
+    LivingKind::of(kind)?;
     Some((
         HostEntity,
         client,

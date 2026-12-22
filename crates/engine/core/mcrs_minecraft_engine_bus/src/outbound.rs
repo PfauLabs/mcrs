@@ -1,3 +1,4 @@
+use crate::player_chat::UnsignedPlayerChat;
 use alloc::string::String;
 use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
@@ -12,14 +13,14 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundChangeDifficulty, ClientboundChunkBatchFinished,
     ClientboundChunkBatchStart, ClientboundChunkCacheRadius, ClientboundCommandSuggestions,
     ClientboundContainerClose, ClientboundContainerSetContent, ClientboundContainerSetSlot,
-    ClientboundEntityEvent, ClientboundEntityPositionSync, ClientboundForgetLevelChunk,
-    ClientboundGameEvent, ClientboundHurtAnimation, ClientboundLevelEvent, ClientboundLightUpdate,
-    ClientboundLogin, ClientboundOpenScreen, ClientboundPlayerAbilities,
-    ClientboundPlayerCombatKill, ClientboundPlayerLookAt, ClientboundPlayerPosition,
-    ClientboundRespawn, ClientboundSectionBlocksUpdate, ClientboundSetChunkCacheCenter,
-    ClientboundSetCursorItem, ClientboundSetHealth, ClientboundSetHeldSlot, ClientboundSetTime,
-    ClientboundSystemChatPacket, ClientboundTabList, ClientboundTickingState,
-    ClientboundTickingStep,
+    ClientboundDisguisedChat, ClientboundEntityEvent, ClientboundEntityPositionSync,
+    ClientboundForgetLevelChunk, ClientboundGameEvent, ClientboundHurtAnimation,
+    ClientboundLevelEvent, ClientboundLightUpdate, ClientboundLogin, ClientboundOpenScreen,
+    ClientboundPlayerAbilities, ClientboundPlayerCombatKill, ClientboundPlayerLookAt,
+    ClientboundPlayerPosition, ClientboundRespawn, ClientboundSectionBlocksUpdate,
+    ClientboundSetChunkCacheCenter, ClientboundSetCursorItem, ClientboundSetHealth,
+    ClientboundSetHeldSlot, ClientboundSetTime, ClientboundSystemChatPacket, ClientboundTabList,
+    ClientboundTickingState, ClientboundTickingStep,
 };
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::Text;
@@ -44,6 +45,24 @@ pub enum PacketTarget {
 
 pub fn to(session: PlayerSession, data: PacketPayload) -> OutboundPlayerPacket {
     to_target(PacketTarget::SinglePlayer(session), data)
+}
+
+pub fn disconnect(session: PlayerSession, reason: Text) -> OutboundPlayerPacket {
+    to(session, PacketPayload::Disconnect(reason))
+}
+
+pub fn illegal_characters(session: PlayerSession) -> OutboundPlayerPacket {
+    disconnect(
+        session,
+        Text::translate("multiplayer.disconnect.illegal_characters", Vec::new()),
+    )
+}
+
+pub fn unexpected_last_seen(session: PlayerSession) -> OutboundPlayerPacket {
+    disconnect(
+        session,
+        Text::translate("multiplayer.disconnect.chat_validation_failed", Vec::new()),
+    )
 }
 
 pub fn send_own_entity_state(
@@ -109,6 +128,8 @@ pub enum PacketPayload {
     PlayerAbilities(ClientboundPlayerAbilities),
     OwnEntityState(Bytes),
     SystemChat(ClientboundSystemChatPacket<'static>),
+    PlayerChat(UnsignedPlayerChat),
+    DisguisedChat(ClientboundDisguisedChat<'static>),
     GameEvent(ClientboundGameEvent),
     Commands(Bytes),
     CommandSuggestions(ClientboundCommandSuggestions<'static>),

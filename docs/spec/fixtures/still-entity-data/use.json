@@ -1,0 +1,14 @@
+{
+ "scene": "still_use",
+ "version": "26.4",
+ "observations": [
+  {"at": "interaction 1, before", "arm_swings": false, "entities": [["minecraft:interaction", [2.5, -59.0, 0.5]], ["minecraft:interaction", [12.5, -59.0, 0.5]]]},
+  {"at": "interaction 1, use", "arm_swings": false, "entities": [["minecraft:interaction", [2.5, -59.0, 0.5]], ["minecraft:interaction", [12.5, -59.0, 0.5]]]},
+  {"at": "interaction 1, attack", "arm_swings": true, "entities": [["minecraft:interaction", [2.5, -59.0, 0.5]], ["minecraft:interaction", [12.5, -59.0, 0.5]]]},
+  {"at": "interaction 1, marks of the server", "arm_swings": false, "entities": [["minecraft:interaction", [2.5, -59.0, 0.5]], ["minecraft:interaction", [12.5, -59.0, 0.5]], ["minecraft:item_display", [2.5, -50.0, 0.5]], ["minecraft:text_display", [2.5, -50.0, 0.5]]]},
+  {"at": "interaction 2, before", "arm_swings": false, "entities": [["minecraft:interaction", [2.5, -59.0, 0.5]], ["minecraft:interaction", [12.5, -59.0, 0.5]], ["minecraft:item_display", [2.5, -50.0, 0.5]], ["minecraft:text_display", [2.5, -50.0, 0.5]]]},
+  {"at": "interaction 2, use", "arm_swings": true, "entities": [["minecraft:interaction", [2.5, -59.0, 0.5]], ["minecraft:interaction", [12.5, -59.0, 0.5]], ["minecraft:item_display", [2.5, -50.0, 0.5]], ["minecraft:text_display", [2.5, -50.0, 0.5]]]},
+  {"at": "interaction 2, attack", "arm_swings": true, "entities": [["minecraft:interaction", [2.5, -59.0, 0.5]], ["minecraft:interaction", [12.5, -59.0, 0.5]], ["minecraft:item_display", [2.5, -50.0, 0.5]], ["minecraft:text_display", [2.5, -50.0, 0.5]]]},
+  {"at": "interaction 2, marks of the server", "arm_swings": false, "entities": [["minecraft:interaction", [2.5, -59.0, 0.5]], ["minecraft:interaction", [12.5, -59.0, 0.5]], ["minecraft:item_display", [2.5, -50.0, 0.5]], ["minecraft:text_display", [2.5, -50.0, 0.5]], ["minecraft:item_display", [12.5, -50.0, 0.5]], ["minecraft:text_display", [12.5, -50.0, 0.5]]]}
+ ]
+}
