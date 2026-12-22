@@ -621,10 +621,10 @@ Provenance: `design`. Kind: deviation (CMD-EX-DEV-003). Confidence: medium.
 - **Behavior:** a command whose reply or result needs the state of a target in another dimension
   than the source dimension fails with `command.failed` (`commands-packet.md`, CMDP-EXEC-005).
   The command changes no target.
-- **Edge cases:** `data get entity` and `clear` (`command-clear.md`) on a player in another
-  dimension than the source dimension fail, and `damage` too. `give`, `tp` and `kill` on such a
-    player do not fail. Their
-  result counts the target when the command schedules its change (CMD-EX-072).
+- **Edge cases:** `data get entity`, `attribute` (`command-attribute.md`), `effect`
+  (`command-effect.md`), `clear` (`command-clear.md`) and `damage` on a player in another
+  dimension than the source dimension fail. `give`, `tp` and `kill` on such a player do
+  not fail. Their result counts the target when the command schedules its change (CMD-EX-072).
 
 Provenance: `design`. Kind: deviation (CMD-EX-DEV-004). Confidence: low. Section 10 has the
 open question.

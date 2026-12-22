@@ -16,7 +16,7 @@ mod select;
 mod summon;
 mod teleport;
 
-pub use damage::HitMob;
+pub use damage::HitEntity;
 pub use gamemode::SetGameMode;
 pub use plugin::VanillaCommandsPlugin;
 pub use teleport::{Facing, Teleport, TeleportPlayer};

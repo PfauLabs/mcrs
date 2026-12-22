@@ -120,7 +120,8 @@ pub(crate) fn run(
             .first()
             .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))?;
         let name = view.display_name();
-        let Some(holder) = holder(view, &attributes) else {
+        let entity = view.entity_here()?;
+        let Some(holder) = holder(view, entity, &attributes) else {
             return Err(CommandFailure::translate(
                 "commands.attribute.failed.entity",
                 vec![TranslateArg::Text(name)],
@@ -179,10 +180,13 @@ pub(crate) fn run(
     })
 }
 
-fn holder<'a>(view: EntityView<'_>, attributes: &'a Query<&Attributes>) -> Option<Holder<'a>> {
+fn holder<'a>(
+    view: EntityView<'_>,
+    entity: Entity,
+    attributes: &'a Query<&Attributes>,
+) -> Option<Holder<'a>> {
     match view {
-        EntityView::Player(player) => {
-            let entity = player.entity?;
+        EntityView::Player(_) => {
             let instances = attributes.get(entity).ok()?.instances();
             Some(Holder {
                 entity,
@@ -191,10 +195,10 @@ fn holder<'a>(view: EntityView<'_>, attributes: &'a Query<&Attributes>) -> Optio
             })
         }
         EntityView::Body { view, .. } => Some(Holder {
-            entity: view.entity,
+            entity,
             bases: mcrs_minecraft_entity::attribute_bases(view.entity_type())?,
             set: attributes
-                .get(view.entity)
+                .get(entity)
                 .map_or(&NO_INSTANCES, |attributes| attributes.instances().set()),
         }),
     }

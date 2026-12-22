@@ -104,6 +104,8 @@ from the reference.
     fails with `commands.attribute.failed.entity`.
   - `attack_damage` is not in the attribute set of a `pig`. Each form fails with
     `commands.attribute.failed.no_attribute`, also `base set`.
+  - A target that is a player in another dimension than the source dimension fails with
+    `command.failed` before these checks (`command-execute.md`, CMD-EX-073).
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic; the keys and the argument
 order are wire. Confidence: high. Experiment: CMD-ATTR-E3.

@@ -5,7 +5,7 @@ use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::{BoolArgument, IntegerArgument};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::{ResourceOrTag, ResourceOrTagArgument};
-use mcrs_minecraft_command_argument_vanilla::EntityArgument;
+use mcrs_minecraft_command_argument_vanilla::{Candidate, EntityArgument};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{
     Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
@@ -180,21 +180,10 @@ fn kinds(registries: Option<&CurrentRegistries>, argument: ResourceOrTag<'_>) ->
     }
 }
 
-struct Living {
-    entity: Entity,
-    entity_type: EntityType,
-}
-
-fn living(view: EntityView<'_>) -> Option<Living> {
+fn is_living(view: EntityView<'_>) -> bool {
     match view {
-        EntityView::Player(player) => player.entity.map(|entity| Living {
-            entity,
-            entity_type: EntityType::Player,
-        }),
-        EntityView::Body { view, .. } => (view.kind.life != Life::Lifeless).then(|| Living {
-            entity: view.entity,
-            entity_type: view.entity_type(),
-        }),
+        EntityView::Player(_) => true,
+        EntityView::Body { view, .. } => view.kind.life != Life::Lifeless,
     }
 }
 
@@ -344,32 +333,33 @@ pub(crate) fn run(
             DeadPlayers::Select,
             targets,
         )?;
-        if targets.iter().any(|view| view.entity().is_none()) {
-            return Err(CommandFailure::failed());
+        for view in targets.iter() {
+            view.entity_here()?;
         }
         let mut tally = Tally::default();
         for view in targets.iter() {
             tally.visit(view);
-            let Some(living) = living(view) else {
+            if !is_living(view) {
                 continue;
-            };
-            let active = held.get(living.entity).ok();
+            }
+            let entity = view.entity_here()?;
+            let active = held.get(entity).ok();
             let count = match &op {
-                Op::ClearAll => remove(&mut output, &mut edits, living.entity, active, None),
+                Op::ClearAll => remove(&mut output, &mut edits, entity, active, None),
                 Op::ClearSome(kinds) => {
-                    remove(&mut output, &mut edits, living.entity, active, Some(kinds))
+                    remove(&mut output, &mut edits, entity, active, Some(kinds))
                 }
                 Op::Give(effects) => {
                     for effect in effects {
                         output.effect(
                             &mut edits,
                             EffectEdit {
-                                target: living.entity,
+                                target: entity,
                                 action: EffectAction::Add(effect.clone()),
                             },
                         );
                     }
-                    add_count(active, effects, registries, living.entity_type)
+                    add_count(active, effects, registries, view.entity_type())
                 }
             };
             if count > 0 {

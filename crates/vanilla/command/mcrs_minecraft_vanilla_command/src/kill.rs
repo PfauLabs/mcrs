@@ -1,4 +1,4 @@
-use crate::damage::HitMob;
+use crate::damage::HitEntity;
 use crate::entity_view::EntityView;
 use crate::select::{DeadPlayers, SelectionBuffers, SelfSource, targets_or_self};
 use bevy_ecs::prelude::*;
@@ -10,7 +10,6 @@ use mcrs_minecraft_command_effects::{
     Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
 };
 use mcrs_minecraft_damage::{DamageSource, Hit};
-use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
@@ -20,16 +19,6 @@ use crate::damage::damage_type_id;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct RemoveEntity {
     target: Entity,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct KillElsewhere {
-    player: PlayerSession,
-    hit: Hit,
-}
-
-pub(crate) fn apply_elsewhere(worlds: &mut Worlds, KillElsewhere { player, hit }: KillElsewhere) {
-    worlds.hit_elsewhere(player, hit);
 }
 
 pub(crate) fn apply(worlds: &mut Worlds, RemoveEntity { target }: RemoveEntity) {
@@ -62,8 +51,7 @@ pub(crate) fn run(
     In(call): In<Call<(), KillCommand>>,
     context: VanillaContext,
     mut output: CommandOutput,
-    mut hits: ResMut<EffectQueue<HitMob>>,
-    mut kills_elsewhere: ResMut<EffectQueue<KillElsewhere>>,
+    mut hits: ResMut<EffectQueue<HitEntity>>,
     mut removals: ResMut<EffectQueue<RemoveEntity>>,
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {
@@ -80,30 +68,24 @@ pub(crate) fn run(
             targets,
         )?;
         for victim in targets.iter() {
-            let Some(target) = victim.hit_target() else {
-                if let EntityView::Player(player) = victim {
-                    output.effect(
-                        &mut kills_elsewhere,
-                        KillElsewhere {
-                            player: player.session,
-                            hit,
-                        },
-                    );
-                }
-                continue;
-            };
             if let EntityView::Body { view, .. } = victim
                 && !view.is_living()
             {
                 output.effect(
                     &mut removals,
                     RemoveEntity {
-                        target: target.entity,
+                        target: view.entity,
                     },
                 );
                 continue;
             }
-            output.effect(&mut hits, HitMob { target, hit });
+            output.effect(
+                &mut hits,
+                HitEntity {
+                    victim: victim.hit_victim(),
+                    hit,
+                },
+            );
         }
         let count = i32::try_from(targets.len()).unwrap_or(i32::MAX);
         let message = match (targets.first(), count) {

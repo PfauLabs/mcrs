@@ -1,6 +1,5 @@
 use crate::select::{DeadPlayers, SelectionBuffers, select};
 use bevy_ecs::prelude::*;
-use bevy_ecs::world::World;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::FloatArgument;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
@@ -8,11 +7,10 @@ use mcrs_minecraft_command_argument::ResourceArgument;
 use mcrs_minecraft_command_argument_vanilla::{Candidate, EntityArgument};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
+    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, HitVictim, Worlds,
 };
 use mcrs_minecraft_damage::{DamageSource, DamageTypeRules, Hit, HitOutcome, preview};
-use mcrs_minecraft_engine_damage::{CommandHits, Defences, Health, HitTarget, HurtTimers};
-use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_engine_damage::{Defences, Health, HurtTimers};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
@@ -20,18 +18,15 @@ use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 const DAMAGE_TYPE: ResourceLocation<'static> = rl!("minecraft:damage_type");
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct HitMob {
-    pub target: HitTarget,
+pub struct HitEntity {
+    pub victim: HitVictim,
     pub hit: Hit,
 }
 
-pub(crate) fn apply(worlds: &mut Worlds, HitMob { target, hit }: HitMob) {
-    let world: &mut World = worlds.world_mut();
-    let Some(mut hits) = world.get_resource_mut::<CommandHits>() else {
-        tracing::debug!(?target, "a command hit finds no hit queue; it does nothing");
-        return;
-    };
-    hits.push(target, WriterKey::Command { sequence: 0 }, hit);
+pub(crate) fn apply(worlds: &mut Worlds, HitEntity { victim, hit }: HitEntity) {
+    if let Err(error) = worlds.hit(victim, hit) {
+        tracing::error!(?victim, "a command hit did not apply: {error}");
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -95,7 +90,7 @@ pub(crate) fn run(
     In(call): In<Call<(), DamageCommand>>,
     context: VanillaContext,
     mut output: CommandOutput,
-    mut hits: ResMut<EffectQueue<HitMob>>,
+    mut hits: ResMut<EffectQueue<HitEntity>>,
     living: Query<(&Health, &HurtTimers)>,
     defences: Defences,
     types: Option<Res<DamageTypeRules>>,
@@ -118,30 +113,27 @@ pub(crate) fn run(
         let view = targets
             .first()
             .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))?;
-        if view.entity().is_none() {
-            return Err(CommandFailure::failed());
-        }
-        let Some((target, health, timers)) =
-            view.hit_target()
-                .filter(|_| view.alive())
-                .and_then(|target| {
-                    let (health, timers) = living.get(target.entity).ok()?;
-                    Some((target, health.state(), timers.state()))
-                })
-        else {
+        let entity = view.entity_here()?;
+        let Some((health, timers)) = living.get(entity).ok().filter(|_| view.alive()) else {
             return Err(CommandFailure::translate(
                 "commands.damage.invulnerable",
                 vec![],
             ));
         };
         let hit = Hit::new(amount, DamageSource::of(damage_type));
-        output.effect(&mut hits, HitMob { target, hit });
+        output.effect(
+            &mut hits,
+            HitEntity {
+                victim: view.hit_victim(),
+                hit,
+            },
+        );
         let no_rules = DamageTypeRules::default();
         let types = types.as_deref().unwrap_or(&no_rules);
-        let target_defences = defences.of(target.entity);
+        let target_defences = defences.of(entity);
         let report = preview(
-            health,
-            timers,
+            health.state(),
+            timers.state(),
             target_defences.gate,
             || target_defences.defence(),
             types,

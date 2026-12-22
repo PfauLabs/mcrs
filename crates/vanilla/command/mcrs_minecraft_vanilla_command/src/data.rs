@@ -152,9 +152,7 @@ fn find_entity(
         let path = context.opt(&call.invocation, arguments.path)?;
         let scale = context.opt(&call.invocation, arguments.scale)?;
         let data = match target {
-            EntityView::Player(player) => {
-                player_data(world, player.entity.ok_or_else(CommandFailure::failed)?)?
-            }
+            EntityView::Player(_) => player_data(world, target.entity_here()?)?,
             EntityView::Body { view, .. } => body_data(view),
         };
         Ok(Found {

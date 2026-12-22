@@ -176,11 +176,10 @@ pub fn swing(
 }
 
 fn hit(world: &mut World, player: Entity, hit: Hit) -> Result<(), DimensionChangeError> {
-    let entity = world
-        .get_entity(player)
-        .map_err(|_| DimensionChangeError::NoPlayer)?;
-    let (Some(&key), Some(transform)) = (entity.get::<EntityUuid>(), entity.get::<Transform>())
-    else {
+    let (Some(&key), Some(transform)) = (
+        world.get::<EntityUuid>(player),
+        world.get::<Transform>(player),
+    ) else {
         return Err(DimensionChangeError::NoPlayer);
     };
     let target = HitTarget {

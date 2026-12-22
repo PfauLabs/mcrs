@@ -1,7 +1,8 @@
 use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_argument_vanilla::{Candidate, EntityBounds};
-use mcrs_minecraft_command_context::{CommandTargets, PlayerEntry};
+use mcrs_minecraft_command_context::{CommandFailure, CommandTargets, PlayerEntry};
+use mcrs_minecraft_command_effects::HitVictim;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_damage::HitTarget;
@@ -22,10 +23,10 @@ pub(crate) enum EntityView<'c> {
 }
 
 impl EntityView<'_> {
-    pub(crate) fn entity(&self) -> Option<Entity> {
+    pub(crate) fn entity_here(&self) -> Result<Entity, CommandFailure> {
         match self {
-            Self::Player(player) => player.entity,
-            Self::Body { view, .. } => Some(view.entity),
+            Self::Player(player) => player.entity.ok_or_else(CommandFailure::failed),
+            Self::Body { view, .. } => Ok(view.entity),
         }
     }
 
@@ -36,12 +37,15 @@ impl EntityView<'_> {
         }
     }
 
-    pub(crate) fn hit_target(&self) -> Option<HitTarget> {
-        Some(HitTarget {
-            entity: self.entity()?,
-            key: EntityUuid(self.uuid()),
-            position: self.position(),
-        })
+    pub(crate) fn hit_victim(&self) -> HitVictim {
+        match self {
+            Self::Player(player) => HitVictim::Player(player.session),
+            Self::Body { view, .. } => HitVictim::Body(HitTarget {
+                entity: view.entity,
+                key: EntityUuid(view.uuid()),
+                position: view.position(),
+            }),
+        }
     }
 
     pub(crate) fn eye_height(&self) -> f64 {

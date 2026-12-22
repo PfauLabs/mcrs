@@ -227,15 +227,15 @@ Rules:
 - A hit of a command applies in the run of `CommandSettle` after that command, before the next
   command (DMG-ORD-004). A command writes its hit with `CommandHits::push` to its own hit list, and that run
   applies only this list. The run starts when the outbox of a command had an effect, and it names no damage type.
-- A `kill` of a player in another dimension goes to that dimension as `PlayerOrder::Hit`. That
+- A command gives its hit to `Worlds::hit`. The method finds the dimension of a player, so a command
+  does not test it. A hit of a player in another dimension goes there as `PlayerOrder::Hit`. That
   dimension pushes the hit to `PendingHits`, and it applies in the next `PacketApply`
   (`docs/spec/command-execute.md`, CMD-EX-072).
 - The handlers of the client packets run in the order of PHY-ORD-018. A handler of one packet kind
   must not run for all packets of that kind before the packets of another kind.
 - Every hit source writes a request to a hit list. A command writes to `CommandHits` for a target in its
-  own dimension. Each other
-  source, also a hit of the base entity tick, writes to `PendingHits`. No source calls `hurt`
-  directly.
+  own dimension. Each other source, also a hit of the base entity tick, writes to `PendingHits`.
+  No source calls `hurt` directly.
 - The hits of the base entity tick are the exception to the two apply points. They apply at their
   step (DMG-ORD-002): that step takes its own requests from the queue and applies them in the order
   of `Apply`. Later issues of `docs/spec/environment-damage.md` decide the systems of that step and

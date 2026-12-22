@@ -172,7 +172,7 @@ pub(crate) fn push_command(app: &mut App, request: Request) {
     let world = app.world_mut();
     let mut state = SystemState::<(ResMut<CommandHits>, Places)>::new(world);
     let (mut hits, places) = state.get_mut(world).expect("the command hit list exists");
-    hits.push(hit_target(&places, &request), request.writer, request.hit);
+    hits.push(hit_target(&places, &request), request.hit);
 }
 
 #[derive(Resource, Default)]

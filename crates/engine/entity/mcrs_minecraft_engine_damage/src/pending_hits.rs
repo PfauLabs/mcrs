@@ -30,8 +30,9 @@ impl Default for CommandHits {
 }
 
 impl CommandHits {
-    pub fn push(&mut self, target: HitTarget, writer: WriterKey, hit: Hit) -> HitKey {
-        self.0.push(target, writer, hit, None)
+    pub fn push(&mut self, target: HitTarget, hit: Hit) -> HitKey {
+        self.0
+            .push(target, WriterKey::Command { sequence: 0 }, hit, None)
     }
 }
 

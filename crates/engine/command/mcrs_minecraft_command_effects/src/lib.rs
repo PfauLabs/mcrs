@@ -20,4 +20,4 @@ pub use operator_broadcast::OperatorBroadcast;
 pub use registrar::{
     ArgumentNode, CommandRegistrar, LiteralNode, NodeRef, Placement, RegistrationError,
 };
-pub use worlds::{PlayerChangeError, Worlds};
+pub use worlds::{HitVictim, PlayerChangeError, Worlds};

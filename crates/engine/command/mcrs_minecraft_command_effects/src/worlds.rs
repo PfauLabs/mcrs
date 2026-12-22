@@ -3,11 +3,13 @@ use mcrs_minecraft_command_context::CommandTargets;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_bus::EditClock;
 use mcrs_minecraft_engine_channel::DimMail;
+use mcrs_minecraft_engine_damage::{CommandHits, HitTarget};
 use mcrs_minecraft_engine_player_flow::DimensionChangeError;
 use mcrs_minecraft_engine_player_flow::{OrderedPlayer, PlayerOrder, TeleportOrder};
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::ServerEdit;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::GameMode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -18,6 +20,12 @@ pub enum PlayerChangeError {
     NoDimension,
     #[error("the player did not change: {0}")]
     Change(DimensionChangeError),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum HitVictim {
+    Player(PlayerSession),
+    Body(HitTarget),
 }
 
 pub struct Worlds<'w> {
@@ -89,8 +97,31 @@ impl<'w> Worlds<'w> {
         }
     }
 
-    pub fn hit_elsewhere(&mut self, player: PlayerSession, hit: Hit) {
-        send(self.world, player, PlayerOrder::Hit(hit));
+    pub fn hit(&mut self, victim: HitVictim, hit: Hit) -> Result<(), PlayerChangeError> {
+        let target = match victim {
+            HitVictim::Body(target) => target,
+            HitVictim::Player(player) => {
+                let entry = self
+                    .targets
+                    .players
+                    .get(player)
+                    .ok_or(PlayerChangeError::NotOnline)?;
+                let Some(entity) = entry.entity else {
+                    send(self.world, player, PlayerOrder::Hit(hit));
+                    return Ok(());
+                };
+                HitTarget {
+                    entity,
+                    key: EntityUuid(entry.uuid),
+                    position: entry.transform.translation,
+                }
+            }
+        };
+        self.world
+            .get_resource_mut::<CommandHits>()
+            .ok_or(PlayerChangeError::Change(DimensionChangeError::NoHitQueue))?
+            .push(target, hit);
+        Ok(())
     }
 
     pub fn edit_clock(&mut self, edit: EditClock) {
