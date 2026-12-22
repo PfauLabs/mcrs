@@ -1,24 +1,44 @@
+use std::borrow::Cow;
+
+use glam::DVec3;
+use mcrs_minecraft_boss_bar::{BossBarColor, BossBarFlags, BossBarLook, BossBarStyle};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_shape::SHAPES_774;
 use mcrs_minecraft_item_stack_wire::add_lengths;
+use mcrs_minecraft_map_decoration::map_decoration_type_keys::MapDecorationType;
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::{
     FrameTransform, PacketFrame, TransformFault, TransformSelector, Translated,
 };
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
+use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::wire::WireId;
 use mcrs_minecraft_protocol::{
-    Decode, Encode, EndpointProfile, PROTOCOL_1_21_7, PROTOCOL_1_21_9, PROTOCOL_1_21_11,
-    PROTOCOL_26_1, VarInt, VarLong,
+    Decode, Encode, EndpointProfile, PROTOCOL_1_21_6, PROTOCOL_1_21_7, PROTOCOL_1_21_9,
+    PROTOCOL_1_21_11, PROTOCOL_26_1, VarInt, VarLong,
 };
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    BossBarOperation, ClientboundBossEvent, ClientboundClearTitles, ClientboundMapItemData,
+    ClientboundSetPlayerTeam, ClientboundSetSubtitleText, ClientboundSetTitleText,
+    ClientboundSetTitlesAnimation, ClientboundSound, ClientboundSoundEntity, ClientboundStopSound,
+};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v771 as clientbound_v771;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772 as clientbound_v772;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_v773;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
+use mcrs_minecraft_protocol_clientbound::{MapArea, MapDecoration, MapRegion};
 use mcrs_minecraft_protocol_serverbound::packet_ids::v774 as serverbound_v774;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
+use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_sound::{Sound, SoundCategory, SoundPosition};
+use mcrs_minecraft_team::{
+    CollisionRule, NameTagVisibility, TeamAction, TeamOptions, TeamSettings,
+};
+use mcrs_minecraft_text::{HoverEvent, ItemHover, NamedColor, RawText, Text};
 
 use crate::capture::{CAPTURE, records_of, split};
 use crate::pipeline::{registry_id, spawn};
@@ -530,4 +550,239 @@ fn only_a_respawn_to_another_level_forgets_the_entities_of_the_last_level() {
             vec![clientbound_v772::play_clientbound::RESPAWN],
         ]
     );
+}
+
+fn encoded(value: &impl Encode) -> Vec<u8> {
+    let mut out = Vec::new();
+    value.encode(&mut out).unwrap();
+    out
+}
+
+fn plain(value: &str) -> RawText<'static> {
+    RawText::from_text(&Text::<ItemHover>::text(value.to_owned())).unwrap()
+}
+
+fn hovered(entity: &str) -> RawText<'static> {
+    let mut text = Text::<ItemHover>::text("x");
+    text.style.hover_event = Some(HoverEvent::ShowEntity {
+        id: entity.parse().unwrap(),
+        uuid: Uuid::from_u128(0x00000001_00000002_00000003_00000004),
+        name: None,
+    });
+    RawText::from_text(&text).unwrap()
+}
+
+fn sound(protocol: i32, key: &str) -> i32 {
+    registry_id(protocol, "minecraft:sound_event", key)
+}
+
+fn holder(key: &str) -> Sound<mcrs_minecraft_registries::Wire> {
+    Sound::<mcrs_minecraft_registries::Wire>::Id(WireId::new(
+        u16::try_from(sound(778, key)).unwrap(),
+    ))
+}
+
+fn map_item_data(kind: MapDecorationType) -> Vec<u8> {
+    encoded(&ClientboundMapItemData {
+        map_id: VarInt(5),
+        scale: 2,
+        locked: true,
+        decorations: Some(vec![MapDecoration {
+            kind,
+            x: -3,
+            y: 4,
+            rotation: 5,
+            name: Some(plain("Base")),
+        }]),
+        region: Some(
+            MapRegion::new(
+                MapArea {
+                    column: 1,
+                    row: 2,
+                    width: 2,
+                    height: 1,
+                },
+                vec![6, 7],
+            )
+            .unwrap(),
+        ),
+    })
+}
+
+#[test]
+fn each_display_and_sound_packet_reaches_a_1_21_6_client() {
+    let pig = "minecraft:entity.pig.ambient";
+    let horn = "minecraft:item.goat_horn.sound.0";
+    for key in [pig, horn] {
+        assert_ne!(sound(778, key), sound(771, key), "{key}");
+    }
+    let position = SoundPosition::from(DVec3::new(0.5, -60.0, 0.5));
+    let after_holder = |rest: &[&[u8]]| rest.concat();
+
+    let title = |entity| {
+        encoded(&ClientboundSetTitleText {
+            text: hovered(entity),
+        })
+    };
+    let subtitle = encoded(&ClientboundSetSubtitleText { text: plain("Sub") });
+    let animation = encoded(&ClientboundSetTitlesAnimation {
+        fade_in: 10,
+        stay: 70,
+        fade_out: 20,
+    });
+    let clear = encoded(&ClientboundClearTitles { reset_times: true });
+    let team = encoded(&ClientboundSetPlayerTeam {
+        name: Cow::Borrowed("t"),
+        action: TeamAction::Create {
+            settings: TeamSettings {
+                display_name: plain("Team"),
+                prefix: hovered("minecraft:cushion"),
+                suffix: plain("S"),
+                name_tag_visibility: NameTagVisibility::HideForOtherTeams,
+                collision_rule: CollisionRule::PushOwnTeam,
+                color: Some(NamedColor::DarkPurple),
+                options: TeamOptions::new().with_friendly_fire(false),
+            },
+            members: vec![Cow::Borrowed("alpha")],
+        },
+    });
+    let team_771 = [
+        string("t"),
+        vec![0],
+        encoded(&plain("Team")),
+        vec![0x02],
+        var(2),
+        var(3),
+        var(5),
+        encoded(&hovered("minecraft:interaction")),
+        encoded(&plain("S")),
+        var(1),
+        string("alpha"),
+    ]
+    .concat();
+    let boss = encoded(&ClientboundBossEvent {
+        id: Uuid::from_u128(0x11111111_1111_4111_8111_111111111111),
+        operation: BossBarOperation::Add {
+            name: plain("Bar"),
+            progress: 0.5,
+            look: BossBarLook {
+                color: BossBarColor::Yellow,
+                style: BossBarStyle::Notched20,
+            },
+            flags: BossBarFlags::new().with_dense_fog(true),
+        },
+    });
+    let positional = encoded(&ClientboundSound {
+        sound: holder(pig),
+        category: SoundCategory::Ui,
+        position,
+        volume: 1.0,
+        pitch: 0.5,
+        seed: 42,
+    });
+    let positional_771 = after_holder(&[
+        &var(sound(771, pig) + 1),
+        &var(10),
+        &encoded(&position),
+        &1.0f32.to_be_bytes(),
+        &0.5f32.to_be_bytes(),
+        &42i64.to_be_bytes(),
+    ]);
+    let on_entity = encoded(&ClientboundSoundEntity {
+        sound: holder(horn),
+        category: SoundCategory::Record,
+        entity_id: VarInt(9),
+        volume: 4.0,
+        pitch: 1.0,
+        seed: -7,
+    });
+    let on_entity_771 = after_holder(&[
+        &var(sound(771, horn) + 1),
+        &var(2),
+        &var(9),
+        &4.0f32.to_be_bytes(),
+        &1.0f32.to_be_bytes(),
+        &(-7i64).to_be_bytes(),
+    ]);
+    let stop = encoded(&ClientboundStopSound {
+        category: Some(SoundCategory::Ui),
+        sound: Some(rl!("minecraft:entity.pig.ambient").into()),
+    });
+
+    use clientbound_v771::play_clientbound as old;
+    use clientbound_v778::play_clientbound as new;
+    let rows = [
+        (
+            "set_title_text",
+            new::SET_TITLE_TEXT,
+            title("minecraft:cushion"),
+            old::SET_TITLE_TEXT,
+            title("minecraft:interaction"),
+        ),
+        (
+            "set_subtitle_text",
+            new::SET_SUBTITLE_TEXT,
+            subtitle.clone(),
+            old::SET_SUBTITLE_TEXT,
+            subtitle,
+        ),
+        (
+            "set_titles_animation",
+            new::SET_TITLES_ANIMATION,
+            animation.clone(),
+            old::SET_TITLES_ANIMATION,
+            animation,
+        ),
+        (
+            "clear_titles",
+            new::CLEAR_TITLES,
+            clear.clone(),
+            old::CLEAR_TITLES,
+            clear,
+        ),
+        (
+            "set_player_team",
+            new::SET_PLAYER_TEAM,
+            team,
+            old::SET_PLAYER_TEAM,
+            team_771,
+        ),
+        (
+            "map_item_data",
+            new::MAP_ITEM_DATA,
+            map_item_data(MapDecorationType::AncientCity),
+            old::MAP_ITEM_DATA,
+            map_item_data(MapDecorationType::RedMarker),
+        ),
+        (
+            "boss_event",
+            new::BOSS_EVENT,
+            boss.clone(),
+            old::BOSS_EVENT,
+            boss,
+        ),
+        ("sound", new::SOUND, positional, old::SOUND, positional_771),
+        (
+            "sound_entity",
+            new::SOUND_ENTITY,
+            on_entity,
+            old::SOUND_ENTITY,
+            on_entity_771,
+        ),
+        (
+            "stop_sound",
+            new::STOP_SOUND,
+            stop.clone(),
+            old::STOP_SOUND,
+            stop,
+        ),
+    ];
+    let mut copies = Copies::joined(PROTOCOL_1_21_6, <[u8]>::to_vec);
+    for (name, id, body, old_id, old_body) in rows {
+        assert_eq!(
+            copies.send(&packet(id, &body)),
+            [(old_id, old_body)],
+            "{name}"
+        );
+    }
 }
