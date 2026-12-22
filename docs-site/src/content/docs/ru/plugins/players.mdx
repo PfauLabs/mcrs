@@ -33,7 +33,7 @@ import Example from '~/components/Example.astro';
 
 Состояние полета и уровень оператора лежат в движке:
 
-<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs" from={"use mcrs_minecraft_engine_session::PlayerSession;\n\n#[derive("} to="pub struct PlayerFlying" title="PlayerFlying" />
+<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs" from={"use derive_more::{Deref, DerefMut};\n\n#[derive("} to="pub struct PlayerFlying" title="PlayerFlying" />
 
 `PlayerOpLevel` в том же файле хранит уровень оператора, от 0 для игрока без прав оператора до 4. Тестовое окружение читает режим игры так:
 

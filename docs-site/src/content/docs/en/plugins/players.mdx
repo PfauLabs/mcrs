@@ -106,7 +106,7 @@ The game mode is in the crate `mcrs_minecraft_game_mode`, so a server and a clie
 
 The flight state and the operator level are in the engine:
 
-<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs" from={"use mcrs_minecraft_engine_session::PlayerSession;\n\n#[derive("} to="pub struct PlayerFlying" title="PlayerFlying" />
+<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs" from={"use derive_more::{Deref, DerefMut};\n\n#[derive("} to="pub struct PlayerFlying" title="PlayerFlying" />
 
 `PlayerOpLevel` in the same file holds the operator level, which goes from 0 for a player who is not an operator up to 4. The test harness reads a game mode like this:
 
