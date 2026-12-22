@@ -1,54 +1,32 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_5;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_protocol_layout::LayoutPair;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v770::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Hooks, Hop, HoverItem, Hovers, MissingComponent, ObjectContent,
-    RemovalCut, StackRules, TagForm, any_uuid, apply_block_rules, mapped_component, no_prelude,
-    plain_patch, slot_display,
+    HookRow, Hooks, Hop, container_click, creative_slot_packet,
 };
 
-use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
+use crate::body::HOVERS;
+use crate::stack;
 
 pub static HOP: Hop<()> = Hop {
     protocol: PROTOCOL_1_21_5,
     session: &[],
     hovers: &HOVERS,
-    stacks: &RULES,
+    stacks: &stack::RULES,
     down: Hooks {
         phases: &[],
         packets: &[],
     },
     up: Hooks {
         phases: &[],
-        packets: &[],
+        packets: UP,
     },
 };
 
-static RULES: StackRules = StackRules {
-    patch: plain_patch,
-    prelude: no_prelude,
-    slot_display,
-    component: mapped_component,
-    missing: MissingComponent::Fail,
-    droppable: &[],
-    removal_cut: RemovalCut::Counted,
-    tags: TagForm::Name,
-    advancement: AdvancementPosition::InDisplay,
-    text: |e, field| HOVERS.text(e, field),
-};
+const _: () = assert!(HOP.unique(), "a key of the hop 770 table has two rules");
 
-static HOVERS: Hovers = Hovers {
-    layouts: LayoutPair::above(PROTOCOL_1_21_5),
-    keys: &KEY_SUBSTITUTES,
-    item: hover_item,
-    uuid: any_uuid,
-    atlases: &[],
-    objects: ObjectContent::Keep,
-};
-
-fn hover_item(_: &Hovers, item: &mut NbtCompound) -> HoverItem {
-    HoverItem::components(item, |_, components| {
-        apply_block_rules(components, &BLOCK_RULES);
-        0
-    })
-}
+const UP: &[HookRow<()>] = &[
+    HookRow::play(older::CONTAINER_CLICK, container_click),
+    HookRow::play(older::SET_CREATIVE_MODE_SLOT, |c, f| {
+        creative_slot_packet(c, f, &stack::RULES)
+    }),
+];

@@ -6,7 +6,7 @@ use crate::shape::{
 };
 use crate::shape_table::ShapeTable;
 
-static NODES: [Shape; 281] = [
+pub(crate) static NODES: [Shape; 281] = [
     Shape::Record {
         fields: &[
             Field::new("attribute", NodeId(34), FieldDefault::Absent),
@@ -1355,7 +1355,7 @@ const fn walk(node: u16) -> Root {
     }
 }
 
-static COMPONENTS: [Root; 96] = [
+pub(crate) static COMPONENTS: [Root; 96] = [
     walk(122),
     walk(123),
     walk(124),
@@ -1454,7 +1454,7 @@ static COMPONENTS: [Root; 96] = [
     walk(11),
 ];
 
-static PREDICATES: [NodeId; 14] = [
+pub(crate) static PREDICATES: [NodeId; 14] = [
     NodeId(247),
     NodeId(248),
     NodeId(248),
@@ -1471,7 +1471,7 @@ static PREDICATES: [NodeId; 14] = [
     NodeId(270),
 ];
 
-static NAMED: [NodeId; 8] = [
+pub(crate) static NAMED: [NodeId; 8] = [
     NodeId(10),
     NodeId(17),
     NodeId(50),

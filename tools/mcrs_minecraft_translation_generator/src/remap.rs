@@ -105,6 +105,15 @@ type Substitutes = BTreeMap<String, BTreeMap<String, Substitute>>;
 
 type Renames = BTreeMap<String, BTreeMap<String, String>>;
 
+impl Schema {
+    pub(crate) fn substitute<'a>(&'a self, registry: &str, key: &'a str) -> &'a str {
+        self.substitutes
+            .as_ref()
+            .and_then(|substitutes| substitutes.get(registry)?.get(key))
+            .map_or(key, |row| row.to.as_str())
+    }
+}
+
 pub(crate) struct Span {
     pub(crate) start: usize,
     pub(crate) len: usize,

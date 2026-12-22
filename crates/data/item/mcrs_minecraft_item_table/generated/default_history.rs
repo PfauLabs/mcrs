@@ -7,7 +7,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DATA_COMPONENT_TYPE_775, DATA_COMPONENT_TYPE_776, DATA_COMPONENT_TYPE_777, DataComponentType,
 };
 use mcrs_minecraft_item_key::item_keys::{
-    ITEM_770, ITEM_772, ITEM_774, ITEM_775, ITEM_776, ITEM_777, Item,
+    ITEM_770, ITEM_771, ITEM_772, ITEM_774, ITEM_775, ITEM_776, ITEM_777, Item,
 };
 static DEFAULT_ROWS_769: [ComponentDefaults; 31] = [
     ComponentDefaults {
@@ -196,6 +196,345 @@ pub static COMPONENT_DEFAULTS_769: DefaultHistory = DefaultHistory {
     items: Some(&ITEM_770),
     components: Some(&DATA_COMPONENT_TYPE_770),
     renamed: &[],
+};
+static PATCH_ROWS_770: [DefaultPatch; 50] = [
+    DefaultPatch {
+        item: Item::DriedGhast,
+        component: DataComponentType::Rarity,
+        value: DefaultValue::VarInt(0),
+    },
+    DefaultPatch {
+        item: Item::WhiteHarness,
+        component: DataComponentType::AttributeModifiers,
+        value: DefaultValue::Wire(&[0]),
+    },
+    DefaultPatch {
+        item: Item::WhiteHarness,
+        component: DataComponentType::Equippable,
+        value: DefaultValue::Wire(&[
+            6, 241, 5, 1, 23, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 119, 104, 105, 116,
+            101, 95, 104, 97, 114, 110, 101, 115, 115, 0, 1, 0, 27, 109, 105, 110, 101, 99, 114,
+            97, 102, 116, 58, 99, 97, 110, 95, 101, 113, 117, 105, 112, 95, 104, 97, 114, 110, 101,
+            115, 115, 1, 1, 1, 1,
+        ]),
+    },
+    DefaultPatch {
+        item: Item::WhiteHarness,
+        component: DataComponentType::DyedColor,
+        value: DefaultValue::Wire(&[0, 249, 255, 254]),
+    },
+    DefaultPatch {
+        item: Item::OrangeHarness,
+        component: DataComponentType::AttributeModifiers,
+        value: DefaultValue::Wire(&[0]),
+    },
+    DefaultPatch {
+        item: Item::OrangeHarness,
+        component: DataComponentType::Equippable,
+        value: DefaultValue::Wire(&[
+            6, 241, 5, 1, 24, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 111, 114, 97, 110,
+            103, 101, 95, 104, 97, 114, 110, 101, 115, 115, 0, 1, 0, 27, 109, 105, 110, 101, 99,
+            114, 97, 102, 116, 58, 99, 97, 110, 95, 101, 113, 117, 105, 112, 95, 104, 97, 114, 110,
+            101, 115, 115, 1, 1, 1, 1,
+        ]),
+    },
+    DefaultPatch {
+        item: Item::OrangeHarness,
+        component: DataComponentType::DyedColor,
+        value: DefaultValue::Wire(&[0, 249, 128, 29]),
+    },
+    DefaultPatch {
+        item: Item::MagentaHarness,
+        component: DataComponentType::AttributeModifiers,
+        value: DefaultValue::Wire(&[0]),
+    },
+    DefaultPatch {
+        item: Item::MagentaHarness,
+        component: DataComponentType::Equippable,
+        value: DefaultValue::Wire(&[
+            6, 241, 5, 1, 25, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 109, 97, 103, 101,
+            110, 116, 97, 95, 104, 97, 114, 110, 101, 115, 115, 0, 1, 0, 27, 109, 105, 110, 101,
+            99, 114, 97, 102, 116, 58, 99, 97, 110, 95, 101, 113, 117, 105, 112, 95, 104, 97, 114,
+            110, 101, 115, 115, 1, 1, 1, 1,
+        ]),
+    },
+    DefaultPatch {
+        item: Item::MagentaHarness,
+        component: DataComponentType::DyedColor,
+        value: DefaultValue::Wire(&[0, 199, 78, 189]),
+    },
+    DefaultPatch {
+        item: Item::LightBlueHarness,
+        component: DataComponentType::AttributeModifiers,
+        value: DefaultValue::Wire(&[0]),
+    },
+    DefaultPatch {
+        item: Item::LightBlueHarness,
+        component: DataComponentType::Equippable,
+        value: DefaultValue::Wire(&[
+            6, 241, 5, 1, 28, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 108, 105, 103, 104,
+            116, 95, 98, 108, 117, 101, 95, 104, 97, 114, 110, 101, 115, 115, 0, 1, 0, 27, 109,
+            105, 110, 101, 99, 114, 97, 102, 116, 58, 99, 97, 110, 95, 101, 113, 117, 105, 112, 95,
+            104, 97, 114, 110, 101, 115, 115, 1, 1, 1, 1,
+        ]),
+    },
+    DefaultPatch {
+        item: Item::LightBlueHarness,
+        component: DataComponentType::DyedColor,
+        value: DefaultValue::Wire(&[0, 58, 179, 218]),
+    },
+    DefaultPatch {
+        item: Item::YellowHarness,
+        component: DataComponentType::AttributeModifiers,
+        value: DefaultValue::Wire(&[0]),
+    },
+    DefaultPatch {
+        item: Item::YellowHarness,
+        component: DataComponentType::Equippable,
+        value: DefaultValue::Wire(&[
+            6, 241, 5, 1, 24, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 121, 101, 108, 108,
+            111, 119, 95, 104, 97, 114, 110, 101, 115, 115, 0, 1, 0, 27, 109, 105, 110, 101, 99,
+            114, 97, 102, 116, 58, 99, 97, 110, 95, 101, 113, 117, 105, 112, 95, 104, 97, 114, 110,
+            101, 115, 115, 1, 1, 1, 1,
+        ]),
+    },
+    DefaultPatch {
+        item: Item::YellowHarness,
+        component: DataComponentType::DyedColor,
+        value: DefaultValue::Wire(&[0, 254, 216, 61]),
+    },
+    DefaultPatch {
+        item: Item::LimeHarness,
+        component: DataComponentType::AttributeModifiers,
+        value: DefaultValue::Wire(&[0]),
+    },
+    DefaultPatch {
+        item: Item::LimeHarness,
+        component: DataComponentType::Equippable,
+        value: DefaultValue::Wire(&[
+            6, 241, 5, 1, 22, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 108, 105, 109, 101,
+            95, 104, 97, 114, 110, 101, 115, 115, 0, 1, 0, 27, 109, 105, 110, 101, 99, 114, 97,
+            102, 116, 58, 99, 97, 110, 95, 101, 113, 117, 105, 112, 95, 104, 97, 114, 110, 101,
+            115, 115, 1, 1, 1, 1,
+        ]),
+    },
+    DefaultPatch {
+        item: Item::LimeHarness,
+        component: DataComponentType::DyedColor,
+        value: DefaultValue::Wire(&[0, 128, 199, 31]),
+    },
+    DefaultPatch {
+        item: Item::PinkHarness,
+        component: DataComponentType::AttributeModifiers,
+        value: DefaultValue::Wire(&[0]),
+    },
+    DefaultPatch {
+        item: Item::PinkHarness,
+        component: DataComponentType::Equippable,
+        value: DefaultValue::Wire(&[
+            6, 241, 5, 1, 22, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 112, 105, 110, 107,
+            95, 104, 97, 114, 110, 101, 115, 115, 0, 1, 0, 27, 109, 105, 110, 101, 99, 114, 97,
+            102, 116, 58, 99, 97, 110, 95, 101, 113, 117, 105, 112, 95, 104, 97, 114, 110, 101,
+            115, 115, 1, 1, 1, 1,
+        ]),
+    },
+    DefaultPatch {
+        item: Item::PinkHarness,
+        component: DataComponentType::DyedColor,
+        value: DefaultValue::Wire(&[0, 243, 139, 170]),
+    },
+    DefaultPatch {
+        item: Item::GrayHarness,
+        component: DataComponentType::AttributeModifiers,
+        value: DefaultValue::Wire(&[0]),
+    },
+    DefaultPatch {
+        item: Item::GrayHarness,
+        component: DataComponentType::Equippable,
+        value: DefaultValue::Wire(&[
+            6, 241, 5, 1, 22, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 103, 114, 97, 121, 95,
+            104, 97, 114, 110, 101, 115, 115, 0, 1, 0, 27, 109, 105, 110, 101, 99, 114, 97, 102,
+            116, 58, 99, 97, 110, 95, 101, 113, 117, 105, 112, 95, 104, 97, 114, 110, 101, 115,
+            115, 1, 1, 1, 1,
+        ]),
+    },
+    DefaultPatch {
+        item: Item::GrayHarness,
+        component: DataComponentType::DyedColor,
+        value: DefaultValue::Wire(&[0, 71, 79, 82]),
+    },
+    DefaultPatch {
+        item: Item::LightGrayHarness,
+        component: DataComponentType::AttributeModifiers,
+        value: DefaultValue::Wire(&[0]),
+    },
+    DefaultPatch {
+        item: Item::LightGrayHarness,
+        component: DataComponentType::Equippable,
+        value: DefaultValue::Wire(&[
+            6, 241, 5, 1, 28, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 108, 105, 103, 104,
+            116, 95, 103, 114, 97, 121, 95, 104, 97, 114, 110, 101, 115, 115, 0, 1, 0, 27, 109,
+            105, 110, 101, 99, 114, 97, 102, 116, 58, 99, 97, 110, 95, 101, 113, 117, 105, 112, 95,
+            104, 97, 114, 110, 101, 115, 115, 1, 1, 1, 1,
+        ]),
+    },
+    DefaultPatch {
+        item: Item::LightGrayHarness,
+        component: DataComponentType::DyedColor,
+        value: DefaultValue::Wire(&[0, 157, 157, 151]),
+    },
+    DefaultPatch {
+        item: Item::CyanHarness,
+        component: DataComponentType::AttributeModifiers,
+        value: DefaultValue::Wire(&[0]),
+    },
+    DefaultPatch {
+        item: Item::CyanHarness,
+        component: DataComponentType::Equippable,
+        value: DefaultValue::Wire(&[
+            6, 241, 5, 1, 22, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 99, 121, 97, 110, 95,
+            104, 97, 114, 110, 101, 115, 115, 0, 1, 0, 27, 109, 105, 110, 101, 99, 114, 97, 102,
+            116, 58, 99, 97, 110, 95, 101, 113, 117, 105, 112, 95, 104, 97, 114, 110, 101, 115,
+            115, 1, 1, 1, 1,
+        ]),
+    },
+    DefaultPatch {
+        item: Item::CyanHarness,
+        component: DataComponentType::DyedColor,
+        value: DefaultValue::Wire(&[0, 22, 156, 156]),
+    },
+    DefaultPatch {
+        item: Item::PurpleHarness,
+        component: DataComponentType::AttributeModifiers,
+        value: DefaultValue::Wire(&[0]),
+    },
+    DefaultPatch {
+        item: Item::PurpleHarness,
+        component: DataComponentType::Equippable,
+        value: DefaultValue::Wire(&[
+            6, 241, 5, 1, 24, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 112, 117, 114, 112,
+            108, 101, 95, 104, 97, 114, 110, 101, 115, 115, 0, 1, 0, 27, 109, 105, 110, 101, 99,
+            114, 97, 102, 116, 58, 99, 97, 110, 95, 101, 113, 117, 105, 112, 95, 104, 97, 114, 110,
+            101, 115, 115, 1, 1, 1, 1,
+        ]),
+    },
+    DefaultPatch {
+        item: Item::PurpleHarness,
+        component: DataComponentType::DyedColor,
+        value: DefaultValue::Wire(&[0, 137, 50, 184]),
+    },
+    DefaultPatch {
+        item: Item::BlueHarness,
+        component: DataComponentType::AttributeModifiers,
+        value: DefaultValue::Wire(&[0]),
+    },
+    DefaultPatch {
+        item: Item::BlueHarness,
+        component: DataComponentType::Equippable,
+        value: DefaultValue::Wire(&[
+            6, 241, 5, 1, 22, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 98, 108, 117, 101, 95,
+            104, 97, 114, 110, 101, 115, 115, 0, 1, 0, 27, 109, 105, 110, 101, 99, 114, 97, 102,
+            116, 58, 99, 97, 110, 95, 101, 113, 117, 105, 112, 95, 104, 97, 114, 110, 101, 115,
+            115, 1, 1, 1, 1,
+        ]),
+    },
+    DefaultPatch {
+        item: Item::BlueHarness,
+        component: DataComponentType::DyedColor,
+        value: DefaultValue::Wire(&[0, 60, 68, 170]),
+    },
+    DefaultPatch {
+        item: Item::BrownHarness,
+        component: DataComponentType::AttributeModifiers,
+        value: DefaultValue::Wire(&[0]),
+    },
+    DefaultPatch {
+        item: Item::BrownHarness,
+        component: DataComponentType::Equippable,
+        value: DefaultValue::Wire(&[
+            6, 241, 5, 1, 23, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 98, 114, 111, 119,
+            110, 95, 104, 97, 114, 110, 101, 115, 115, 0, 1, 0, 27, 109, 105, 110, 101, 99, 114,
+            97, 102, 116, 58, 99, 97, 110, 95, 101, 113, 117, 105, 112, 95, 104, 97, 114, 110, 101,
+            115, 115, 1, 1, 1, 1,
+        ]),
+    },
+    DefaultPatch {
+        item: Item::BrownHarness,
+        component: DataComponentType::DyedColor,
+        value: DefaultValue::Wire(&[0, 131, 84, 50]),
+    },
+    DefaultPatch {
+        item: Item::GreenHarness,
+        component: DataComponentType::AttributeModifiers,
+        value: DefaultValue::Wire(&[0]),
+    },
+    DefaultPatch {
+        item: Item::GreenHarness,
+        component: DataComponentType::Equippable,
+        value: DefaultValue::Wire(&[
+            6, 241, 5, 1, 23, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 103, 114, 101, 101,
+            110, 95, 104, 97, 114, 110, 101, 115, 115, 0, 1, 0, 27, 109, 105, 110, 101, 99, 114,
+            97, 102, 116, 58, 99, 97, 110, 95, 101, 113, 117, 105, 112, 95, 104, 97, 114, 110, 101,
+            115, 115, 1, 1, 1, 1,
+        ]),
+    },
+    DefaultPatch {
+        item: Item::GreenHarness,
+        component: DataComponentType::DyedColor,
+        value: DefaultValue::Wire(&[0, 94, 124, 22]),
+    },
+    DefaultPatch {
+        item: Item::RedHarness,
+        component: DataComponentType::AttributeModifiers,
+        value: DefaultValue::Wire(&[0]),
+    },
+    DefaultPatch {
+        item: Item::RedHarness,
+        component: DataComponentType::Equippable,
+        value: DefaultValue::Wire(&[
+            6, 241, 5, 1, 21, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 114, 101, 100, 95,
+            104, 97, 114, 110, 101, 115, 115, 0, 1, 0, 27, 109, 105, 110, 101, 99, 114, 97, 102,
+            116, 58, 99, 97, 110, 95, 101, 113, 117, 105, 112, 95, 104, 97, 114, 110, 101, 115,
+            115, 1, 1, 1, 1,
+        ]),
+    },
+    DefaultPatch {
+        item: Item::RedHarness,
+        component: DataComponentType::DyedColor,
+        value: DefaultValue::Wire(&[0, 176, 46, 38]),
+    },
+    DefaultPatch {
+        item: Item::BlackHarness,
+        component: DataComponentType::AttributeModifiers,
+        value: DefaultValue::Wire(&[0]),
+    },
+    DefaultPatch {
+        item: Item::BlackHarness,
+        component: DataComponentType::Equippable,
+        value: DefaultValue::Wire(&[
+            6, 241, 5, 1, 23, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 98, 108, 97, 99, 107,
+            95, 104, 97, 114, 110, 101, 115, 115, 0, 1, 0, 27, 109, 105, 110, 101, 99, 114, 97,
+            102, 116, 58, 99, 97, 110, 95, 101, 113, 117, 105, 112, 95, 104, 97, 114, 110, 101,
+            115, 115, 1, 1, 1, 1,
+        ]),
+    },
+    DefaultPatch {
+        item: Item::BlackHarness,
+        component: DataComponentType::DyedColor,
+        value: DefaultValue::Wire(&[0, 29, 29, 33]),
+    },
+    DefaultPatch {
+        item: Item::MusicDiscTears,
+        component: DataComponentType::JukeboxPlayable,
+        value: DefaultValue::Wire(&[
+            0, 15, 109, 105, 110, 101, 99, 114, 97, 102, 116, 58, 116, 101, 97, 114, 115,
+        ]),
+    },
+];
+pub static DEFAULT_PATCHES_770: DefaultPatches = DefaultPatches {
+    rows: &PATCH_ROWS_770,
+    items: &ITEM_771,
+    components: &DATA_COMPONENT_TYPE_770,
 };
 static PATCH_ROWS_771: [DefaultPatch; 2] = [
     DefaultPatch {

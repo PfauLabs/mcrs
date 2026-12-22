@@ -44,6 +44,7 @@ static HOVERS: Hovers = Hovers {
     uuid: any_uuid,
     atlases: &[],
     objects: ObjectContent::Keep,
+    removed_clicks: &[],
 };
 
 fn hover_item(_: &Hovers, item: &mut NbtCompound) -> HoverItem {

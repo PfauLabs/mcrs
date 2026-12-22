@@ -23,6 +23,7 @@ use mcrs_minecraft_item_table::DefaultValue;
 use mcrs_minecraft_nbt::split_wire_below;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
+use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::Entry;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
@@ -124,7 +125,7 @@ impl<'a> Defaults<'a> {
     fn rows<'h>(
         &self,
         holders: &'h [HolderId],
-    ) -> impl Iterator<Item = (u16, Option<u32>)> + use<'h> {
+    ) -> impl Iterator<Item = (u16, Option<RowValue>)> + use<'h> {
         let (rows, mentioned, patches) = (self.rows, self.mentioned, self.patches);
         rows.iter().filter_map(move |row| {
             let component = patches?.component_id(row.component)?;
@@ -136,12 +137,13 @@ impl<'a> Defaults<'a> {
             }
             let value = match row.value {
                 DefaultValue::Remove => Some(None),
-                DefaultValue::VarInt(value) => Some(Some(value)),
+                DefaultValue::VarInt(value) => Some(Some(RowValue::VarInt(value))),
+                DefaultValue::Wire(bytes) => Some(Some(RowValue::Wire(bytes))),
                 DefaultValue::Holder { registry, key } => holders
                     .iter()
                     .find(|holder| holder.registry == registry && holder.key == key)
                     .and_then(|holder| holder.id.checked_add(1))
-                    .map(Some),
+                    .map(|id| Some(RowValue::VarInt(id))),
             };
             value.map(|value| (component, value))
         })
@@ -161,9 +163,14 @@ impl<'a> Defaults<'a> {
         let mut removals = 0u32;
         for (component, value) in self.rows(holders) {
             let Some(value) = value else { continue };
-            let value = i32::try_from(value).map_err(|_| TranslateError::Internal)?;
             editor.insert(&counts.removals, &VarInt(i32::from(component)))?;
-            editor.insert(&counts.removals, &VarInt(value))?;
+            match value {
+                RowValue::VarInt(value) => {
+                    let value = i32::try_from(value).map_err(|_| TranslateError::Internal)?;
+                    editor.insert(&counts.removals, &VarInt(value))?;
+                }
+                RowValue::Wire(bytes) => editor.insert(&counts.removals, &RawBytes(bytes))?,
+            }
             sets = sets.checked_add(1).ok_or(TranslateError::Internal)?;
         }
         for (component, _) in self.rows(holders).filter(|(_, value)| value.is_none()) {
@@ -179,6 +186,12 @@ impl<'a> Defaults<'a> {
         let kept = counts.kept.unwrap_or(0).saturating_add(sets);
         editor.recount(&counts.values, kept)
     }
+}
+
+#[derive(Clone, Copy)]
+enum RowValue {
+    VarInt(u32),
+    Wire(&'static [u8]),
 }
 
 const NBT_COMPOUND: u8 = 10;

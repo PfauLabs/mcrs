@@ -1,0 +1,328 @@
+use std::collections::BTreeMap;
+use std::sync::LazyLock;
+
+use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as source;
+use mcrs_minecraft_protocol_serverbound::packet_ids::v770::play_serverbound as older;
+use mcrs_minecraft_protocol_translation_770::HOP;
+use mcrs_minecraft_protocol_translation_core::{
+    Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
+};
+use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
+
+const NEWER: i32 = 771;
+const OLDER: i32 = 770;
+
+type Registries = BTreeMap<String, Vec<String>>;
+
+fn registries(protocol: i32) -> Registries {
+    let path = format!(
+        "{}/assets/mcrs/protocol_translation/{protocol}/registries.json",
+        std::fs::canonicalize("../../../..").unwrap().display()
+    );
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+fn id(protocol: i32, registry: &str, key: &str) -> i32 {
+    static NEWER_KEYS: LazyLock<Registries> = LazyLock::new(|| registries(NEWER));
+    static OLDER_KEYS: LazyLock<Registries> = LazyLock::new(|| registries(OLDER));
+    let keys = if protocol == NEWER {
+        &NEWER_KEYS
+    } else {
+        &OLDER_KEYS
+    };
+    let key = format!("minecraft:{key}");
+    let at = keys[&format!("minecraft:{registry}")]
+        .iter()
+        .position(|other| *other == key);
+    i32::try_from(at.unwrap()).unwrap()
+}
+
+fn encoded(value: impl Encode) -> Vec<u8> {
+    let mut out = Vec::new();
+    value.encode(&mut out).unwrap();
+    out
+}
+
+fn var(value: i32) -> Vec<u8> {
+    encoded(VarInt(value))
+}
+
+fn item(protocol: i32, key: &str) -> Vec<u8> {
+    var(id(protocol, "item", key))
+}
+
+fn component(protocol: i32, key: &str) -> Vec<u8> {
+    var(id(protocol, "data_component_type", key))
+}
+
+fn holder(protocol: i32, sound: &str) -> Vec<u8> {
+    var(id(protocol, "sound_event", sound) + 1)
+}
+
+struct Run {
+    hop: HopContext,
+    session: SessionState,
+}
+
+impl Run {
+    fn new() -> Self {
+        let (newer, older) = (Schema::of(NEWER).unwrap(), Schema::of(OLDER).unwrap());
+        Self {
+            hop: HopContext::new(newer, older).unwrap(),
+            session: SessionState::new(Settings::default(), newer, older).unwrap(),
+        }
+    }
+
+    fn send(&mut self, up: bool, packet: i32, body: &[u8]) -> Vec<u8> {
+        let mut buf = Vec::new();
+        let mut transform = ();
+        let mut ctx = Ctx::new(
+            &self.hop,
+            &mut self.session,
+            &mut transform,
+            Records { buf: &mut buf },
+        );
+        let frame = Frame { id: packet, body };
+        let translated = if up {
+            rules::up(&HOP, &mut ctx, Phase::Game, frame)
+        } else {
+            rules::down(&HOP, &mut ctx, Phase::Game, frame)
+        }
+        .unwrap();
+        if translated == Translated::Unchanged {
+            return body.to_vec();
+        }
+        let mut record = &buf[4..];
+        VarInt::decode(&mut record).unwrap();
+        record.to_vec()
+    }
+}
+
+fn modifier(protocol: i32, attribute: &str, display: Option<i32>) -> Vec<u8> {
+    [
+        var(id(protocol, "attribute", attribute)),
+        encoded("minecraft:m"),
+        encoded(2.0f64),
+        var(0),
+        var(6),
+        display.map(var).unwrap_or_default(),
+    ]
+    .concat()
+}
+
+fn equippable(protocol: i32, sound: &str, allowed: &[&str]) -> Vec<u8> {
+    let allowed_ids: Vec<u8> = allowed
+        .iter()
+        .flat_map(|entity| var(id(protocol, "entity_type", entity)))
+        .collect();
+    [
+        var(6),
+        holder(protocol, sound),
+        encoded(Some("minecraft:white_harness")),
+        encoded(None::<&str>),
+        encoded(true),
+        var(i32::try_from(allowed.len()).unwrap() + 1),
+        allowed_ids,
+        vec![1, 1, 1, 0],
+    ]
+    .concat()
+}
+
+#[test]
+fn modifiers_and_equippable_lose_the_new_fields_on_the_way_down() {
+    let mut run = Run::new();
+    let head = |protocol| [var(1), item(protocol, "stick"), var(2), var(0)].concat();
+    let body = [
+        head(NEWER),
+        component(NEWER, "attribute_modifiers"),
+        var(2),
+        modifier(NEWER, "camera_distance", Some(0)),
+        modifier(NEWER, "armor", Some(1)),
+        component(NEWER, "equippable"),
+        equippable(NEWER, "entity.happy_ghast.equip", &["happy_ghast", "cow"]),
+        vec![1],
+        holder(NEWER, "item.shears.snip"),
+    ]
+    .concat();
+    let expected = [
+        head(OLDER),
+        component(OLDER, "attribute_modifiers"),
+        var(1),
+        modifier(OLDER, "armor", None),
+        component(OLDER, "equippable"),
+        equippable(OLDER, "entity.horse.saddle", &["cow"]),
+    ]
+    .concat();
+
+    assert_eq!(run.send(false, source::SET_CURSOR_ITEM, &body), expected);
+    assert_eq!(run.session.counters.degraded, 2);
+}
+
+fn creative(protocol: i32, values: [(&str, Vec<u8>); 2]) -> Vec<u8> {
+    let mut body = [vec![0, 36], var(1), item(protocol, "stick"), var(2), var(0)].concat();
+    for (key, value) in values {
+        body.extend(component(protocol, key));
+        body.extend(var(i32::try_from(value.len()).unwrap()));
+        body.extend(value);
+    }
+    body
+}
+
+#[test]
+fn modifiers_and_equippable_get_the_new_fields_on_the_way_up() {
+    let mut run = Run::new();
+    let body = creative(
+        OLDER,
+        [
+            (
+                "attribute_modifiers",
+                [var(1), modifier(OLDER, "armor", None)].concat(),
+            ),
+            (
+                "equippable",
+                equippable(OLDER, "entity.horse.saddle", &["cow"]),
+            ),
+        ],
+    );
+    let expected = creative(
+        NEWER,
+        [
+            (
+                "attribute_modifiers",
+                [var(1), modifier(NEWER, "armor", Some(0))].concat(),
+            ),
+            (
+                "equippable",
+                [
+                    equippable(NEWER, "entity.horse.saddle", &["cow"]),
+                    vec![0],
+                    holder(NEWER, "item.shears.snip"),
+                ]
+                .concat(),
+            ),
+        ],
+    );
+
+    assert_eq!(
+        run.send(true, older::SET_CREATIVE_MODE_SLOT, &body),
+        expected
+    );
+}
+
+#[test]
+fn a_new_item_takes_its_substitute_with_what_the_substitute_lacks() {
+    let rows: [(&str, &str, Vec<u8>); 3] = [
+        (
+            "dried_ghast",
+            "sniffer_egg",
+            [var(1), var(0), component(OLDER, "rarity"), var(0)].concat(),
+        ),
+        (
+            "happy_ghast_spawn_egg",
+            "ghast_spawn_egg",
+            [var(0), var(0)].concat(),
+        ),
+        (
+            "music_disc_tears",
+            "music_disc_13",
+            [
+                var(1),
+                var(0),
+                component(OLDER, "jukebox_playable"),
+                vec![0],
+                encoded("minecraft:tears"),
+            ]
+            .concat(),
+        ),
+    ];
+    for (key, substitute, components) in rows {
+        let body = [var(1), item(NEWER, key), var(0), var(0)].concat();
+        let expected = [var(1), item(OLDER, substitute), components].concat();
+
+        assert_eq!(
+            Run::new().send(false, source::SET_CURSOR_ITEM, &body),
+            expected,
+            "{key}"
+        );
+    }
+}
+
+#[test]
+fn a_harness_takes_horse_armor_that_equips_as_a_harness() {
+    let body = [var(1), item(NEWER, "white_harness"), var(0), var(0)].concat();
+    let sent = Run::new().send(false, source::SET_CURSOR_ITEM, &body);
+    let head = [
+        var(1),
+        item(OLDER, "leather_horse_armor"),
+        var(3),
+        var(0),
+        component(OLDER, "attribute_modifiers"),
+        var(0),
+        component(OLDER, "equippable"),
+        var(6),
+        holder(OLDER, "entity.horse.saddle"),
+    ]
+    .concat();
+    let tail = [component(OLDER, "dyed_color"), encoded(0x00f9_fffe_i32)].concat();
+
+    assert!(sent.starts_with(&head), "{sent:?}");
+    assert!(sent.ends_with(&tail), "{sent:?}");
+}
+
+fn chat(action: &str) -> NbtTag {
+    let mut click = NbtCompound::new();
+    click.put_string("action", action.to_string());
+    let mut text = NbtCompound::new();
+    text.put_string("text", "minecraft:dried_ghast".to_string());
+    text.put("click_event", NbtTag::Compound(click));
+    NbtTag::Compound(text)
+}
+
+#[test]
+fn a_click_that_the_older_client_lacks_is_removed() {
+    for (action, removed) in [("show_dialog", true), ("custom", true), ("open_url", false)] {
+        let mut run = Run::new();
+        let body = [encoded(chat(action)), vec![0]].concat();
+        let mut expected = chat(action);
+        if removed && let NbtTag::Compound(text) = &mut expected {
+            text.child_tags.retain(|(name, _)| name != "click_event");
+        }
+        let sent = run.send(false, source::SYSTEM_CHAT, &body);
+
+        assert_eq!(sent, [encoded(expected), vec![0]].concat(), "{action}");
+        assert_eq!(
+            run.session.counters.degraded,
+            u64::from(removed),
+            "{action}"
+        );
+    }
+}
+
+#[test]
+fn a_claim_names_the_ids_of_the_newer_release() {
+    let claim = |protocol| {
+        [
+            var(0),
+            var(1),
+            vec![0, 36, 0],
+            var(0),
+            var(0),
+            vec![1],
+            item(protocol, "stick"),
+            var(1),
+            var(1),
+            component(protocol, "dyed_color"),
+            encoded(7i32),
+            var(0),
+        ]
+        .concat()
+    };
+
+    assert_eq!(
+        Run::new().send(true, older::CONTAINER_CLICK, &claim(OLDER)),
+        claim(NEWER)
+    );
+}

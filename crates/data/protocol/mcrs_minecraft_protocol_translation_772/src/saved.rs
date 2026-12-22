@@ -27,6 +27,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     uuid: int_or_hyphenated_uuid,
     atlases: &[],
     objects: ObjectContent::Literal,
+    removed_clicks: &[],
 };
 
 fn int_or_hyphenated_uuid(value: Option<&NbtTag>) -> bool {

@@ -8,6 +8,7 @@ use std::io::Write as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use crate::default_wire;
 use crate::error::TranslationError;
 use crate::remap::{
     BLOCK, Generated, ITEM, PACKET_TABLES, Result, Schema, VersionFile, attach_substitutes,
@@ -384,6 +385,14 @@ struct DefaultRules {
     holder: BTreeMap<String, String>,
     #[serde(default)]
     words: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
+    wire: BTreeSet<String>,
+    #[serde(default)]
+    by_key: BTreeSet<String>,
+    #[serde(default)]
+    added: BTreeMap<String, BTreeMap<String, Box<RawValue>>>,
+    #[serde(default)]
+    sound_ids: Vec<String>,
 }
 
 const DEFAULT_MASK_BITS: usize = 128;
@@ -565,8 +574,13 @@ fn compared_components<'a>(
     Ok(compared)
 }
 
+fn wire_value(bytes: &[u8]) -> String {
+    format!("DefaultValue::Wire(&{bytes:?})")
+}
+
 fn default_value(
     rules: &DefaultRules,
+    older: &Schema,
     key: &str,
     old_type: &str,
     mapped: Option<String>,
@@ -578,6 +592,14 @@ fn default_value(
     let words = rules.words.get(old_type);
     Ok(match (mapped, words, holder) {
         (None, _, _) => "DefaultValue::Remove".to_owned(),
+        (Some(text), _, _) if rules.wire.contains(old_type) => {
+            let value = RawValue::from_string(text).map_err(invalid)?;
+            wire_value(&default_wire::wire(older, old_type, &value)?)
+        }
+        (Some(text), _, _) if rules.by_key.contains(old_type) => {
+            let value = RawValue::from_string(text).map_err(invalid)?;
+            wire_value(&default_wire::by_key(&value)?)
+        }
         (Some(text), _, _) if rules.var_int.contains(old_type) => {
             let value: u32 = serde_json::from_str(&text)
                 .map_err(|_| invalid(format!("{key}: {old_type} is not a VarInt")))?;
@@ -649,7 +671,7 @@ fn default_patches(
             if mapped.as_deref() == current {
                 continue;
             }
-            let value = default_value(&rules, key, old_type, mapped)?;
+            let value = default_value(&rules, older, key, old_type, mapped)?;
             if old_type != new_type {
                 return Err(invalid(format!(
                     "{key}: {old_type} is {new_type} in the native tables"
@@ -660,6 +682,24 @@ fn default_patches(
             rows.push((
                 item_at,
                 component,
+                format!(
+                    "DefaultPatch {{ item: {item_name}, component: {component_name}, value: {value} }},"
+                ),
+            ));
+        }
+    }
+    for (key, components) in &rules.added {
+        for (component, value) in components {
+            let (item_at, item_name) = native.items.pick(key)?;
+            let (_, component_name) = native.components.pick(component)?;
+            let at = old_types
+                .iter()
+                .position(|old| old == component)
+                .ok_or_else(|| invalid(format!("{key}: {component} is not a type")))?;
+            let value = wire_value(&default_wire::wire(older, component, value)?);
+            rows.push((
+                item_at,
+                at,
                 format!(
                     "DefaultPatch {{ item: {item_name}, component: {component_name}, value: {value} }},"
                 ),
@@ -774,7 +814,43 @@ fn hop_tables(
     source.push_str(&key_renames(older)?);
     source.push_str(&block_rules(older, newer)?);
     source.push_str(&bed_states(older, newer)?);
+    source.push_str(&sound_ids(translation, older, newer)?);
     Ok(source)
+}
+
+fn sound_ids(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
+    let path = translation.join(format!(
+        "manifest/defaults/{}-{}.json",
+        older.protocol, newer.protocol
+    ));
+    if !path.exists() {
+        return Ok(String::new());
+    }
+    let rules: DefaultRules = read_json(&path)?;
+    if rules.sound_ids.is_empty() {
+        return Ok(String::new());
+    }
+    let id = |schema: &Schema, key: &str| -> Result<String> {
+        Ok(registry_keys(schema, "minecraft:sound_event")?
+            .iter()
+            .position(|known| known == key)
+            .map_or_else(|| "None".to_owned(), |id| format!("Some({id})")))
+    };
+    let mut rows = String::new();
+    for key in &rules.sound_ids {
+        writeln!(
+            rows,
+            "SoundIds {{ key: {key:?}, newer: {}, older: {} }},",
+            id(newer, key)?,
+            id(older, key)?
+        )
+        .map_err(invalid)?;
+    }
+    Ok(format!(
+        "pub(crate) struct SoundIds {{ pub(crate) key: &'static str, pub(crate) newer: Option<u32>, pub(crate) older: Option<u32> }}\n\
+         pub(crate) static SOUND_IDS: [SoundIds; {}] = [\n{rows}];\n",
+        rules.sound_ids.len()
+    ))
 }
 
 const DEFAULT_HISTORY_IMPORTS: &str = "use crate::{\n\

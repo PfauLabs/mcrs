@@ -13,6 +13,7 @@ pub enum DefaultValue {
         registry: &'static str,
         key: &'static str,
     },
+    Wire(&'static [u8]),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

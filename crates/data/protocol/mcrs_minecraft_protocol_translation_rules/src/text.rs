@@ -68,6 +68,7 @@ pub struct Hovers {
     pub uuid: fn(Option<&NbtTag>) -> bool,
     pub atlases: &'static [AtlasSubstitute],
     pub objects: ObjectContent,
+    pub removed_clicks: &'static [&'static str],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -262,16 +263,28 @@ impl Hovers {
                     mapped.dropped = mapped.dropped.saturating_add(1);
                 }
                 let mut removed = false;
+                let mut silenced = false;
                 for (name, child) in &mut text.child_tags {
                     match (name.as_str(), child) {
                         (EXTRA | WITH | SEPARATOR, child) => self.walk(child, mapped),
                         (HOVER_EVENT, NbtTag::Compound(hover)) => {
                             removed |= self.hover(hover, mapped) == HoverItem::Removed;
                         }
-                        (CLICK_EVENT, NbtTag::Compound(click)) => self.click(click, ACTION, mapped),
+                        (CLICK_EVENT, NbtTag::Compound(click)) => {
+                            if self.removes_click(click) {
+                                silenced = true;
+                            } else {
+                                self.click(click, ACTION, mapped);
+                            }
+                        }
                         (ATLAS, NbtTag::String(atlas)) => self.atlas(atlas, mapped),
                         _ => {}
                     }
+                }
+                if silenced {
+                    text.child_tags.retain(|(name, _)| name != CLICK_EVENT);
+                    mapped.changed = true;
+                    mapped.dropped = mapped.dropped.saturating_add(1);
                 }
                 if removed {
                     text.child_tags.retain(|(name, _)| name != HOVER_EVENT);
@@ -281,6 +294,12 @@ impl Hovers {
             }
             _ => {}
         }
+    }
+
+    fn removes_click(&self, event: &NbtCompound) -> bool {
+        event
+            .get_string(ACTION)
+            .is_some_and(|action| self.removed_clicks.contains(&bare(action)))
     }
 
     fn atlas(&self, atlas: &mut String, mapped: &mut Mapped) {
@@ -298,6 +317,9 @@ impl Hovers {
     fn marks_rewrite(&self, string: WireString<'_>) -> bool {
         match string {
             WireString::Key(key) if key == ATLAS.as_bytes() => !self.atlases.is_empty(),
+            WireString::Key(key) if key == CLICK_EVENT.as_bytes() => {
+                !self.removed_clicks.is_empty()
+            }
             WireString::Key(key) if OBJECT_KEYS.iter().any(|object| key == object.as_bytes()) => {
                 self.objects == ObjectContent::Literal
             }

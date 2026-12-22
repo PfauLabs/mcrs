@@ -1,0 +1,78 @@
+{
+  "renamed": {},
+  "ignored": [
+    "minecraft:item_model",
+    "minecraft:item_name"
+  ],
+  "var_int": [],
+  "substitutes_only": true,
+  "words": {
+    "minecraft:rarity": [
+      "common",
+      "uncommon",
+      "rare",
+      "epic"
+    ]
+  },
+  "wire": [
+    "minecraft:attribute_modifiers",
+    "minecraft:equippable"
+  ],
+  "by_key": [
+    "minecraft:jukebox_playable"
+  ],
+  "added": {
+    "minecraft:white_harness": {
+      "minecraft:dyed_color": 16383998
+    },
+    "minecraft:orange_harness": {
+      "minecraft:dyed_color": 16351261
+    },
+    "minecraft:magenta_harness": {
+      "minecraft:dyed_color": 13061821
+    },
+    "minecraft:light_blue_harness": {
+      "minecraft:dyed_color": 3847130
+    },
+    "minecraft:yellow_harness": {
+      "minecraft:dyed_color": 16701501
+    },
+    "minecraft:lime_harness": {
+      "minecraft:dyed_color": 8439583
+    },
+    "minecraft:pink_harness": {
+      "minecraft:dyed_color": 15961002
+    },
+    "minecraft:gray_harness": {
+      "minecraft:dyed_color": 4673362
+    },
+    "minecraft:light_gray_harness": {
+      "minecraft:dyed_color": 10329495
+    },
+    "minecraft:cyan_harness": {
+      "minecraft:dyed_color": 1481884
+    },
+    "minecraft:purple_harness": {
+      "minecraft:dyed_color": 8991416
+    },
+    "minecraft:blue_harness": {
+      "minecraft:dyed_color": 3949738
+    },
+    "minecraft:brown_harness": {
+      "minecraft:dyed_color": 8606770
+    },
+    "minecraft:green_harness": {
+      "minecraft:dyed_color": 6192150
+    },
+    "minecraft:red_harness": {
+      "minecraft:dyed_color": 11546150
+    },
+    "minecraft:black_harness": {
+      "minecraft:dyed_color": 1908001
+    }
+  },
+  "sound_ids": [
+    "minecraft:item.shears.snip",
+    "minecraft:entity.puffer_fish.ambient"
+  ]
+}

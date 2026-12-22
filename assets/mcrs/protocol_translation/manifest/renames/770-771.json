@@ -1,0 +1,7 @@
+{
+  "minecraft:sound_event": {
+    "minecraft:block.dry_grass.ambient": "minecraft:block.sand.wind",
+    "minecraft:item.lead.tied": "minecraft:entity.leash_knot.place",
+    "minecraft:item.lead.untied": "minecraft:entity.leash_knot.break"
+  }
+}

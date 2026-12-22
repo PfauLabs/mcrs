@@ -1,0 +1,52 @@
+{
+  "minecraft:block": {
+    "minecraft:dried_ghast": "minecraft:sniffer_egg"
+  },
+  "minecraft:item": {
+    "minecraft:dried_ghast": "minecraft:sniffer_egg",
+    "minecraft:white_harness": "minecraft:leather_horse_armor",
+    "minecraft:orange_harness": "minecraft:leather_horse_armor",
+    "minecraft:magenta_harness": "minecraft:leather_horse_armor",
+    "minecraft:light_blue_harness": "minecraft:leather_horse_armor",
+    "minecraft:yellow_harness": "minecraft:leather_horse_armor",
+    "minecraft:lime_harness": "minecraft:leather_horse_armor",
+    "minecraft:pink_harness": "minecraft:leather_horse_armor",
+    "minecraft:gray_harness": "minecraft:leather_horse_armor",
+    "minecraft:light_gray_harness": "minecraft:leather_horse_armor",
+    "minecraft:cyan_harness": "minecraft:leather_horse_armor",
+    "minecraft:purple_harness": "minecraft:leather_horse_armor",
+    "minecraft:blue_harness": "minecraft:leather_horse_armor",
+    "minecraft:brown_harness": "minecraft:leather_horse_armor",
+    "minecraft:green_harness": "minecraft:leather_horse_armor",
+    "minecraft:red_harness": "minecraft:leather_horse_armor",
+    "minecraft:black_harness": "minecraft:leather_horse_armor",
+    "minecraft:happy_ghast_spawn_egg": "minecraft:ghast_spawn_egg",
+    "minecraft:music_disc_tears": "minecraft:music_disc_13"
+  },
+  "minecraft:entity_type": {
+    "minecraft:happy_ghast": "minecraft:ghast"
+  },
+  "minecraft:sound_event": {
+    "minecraft:block.dried_ghast.break": "minecraft:block.bone_block.break",
+    "minecraft:block.dried_ghast.fall": "minecraft:block.bone_block.fall",
+    "minecraft:block.dried_ghast.place": "minecraft:block.bone_block.place",
+    "minecraft:block.dried_ghast.step": "minecraft:block.bone_block.step",
+    "minecraft:block.dried_ghast.place_in_water": "minecraft:block.bone_block.place",
+    "minecraft:entity.ghastling.ambient": "minecraft:entity.ghast.ambient",
+    "minecraft:entity.ghastling.death": "minecraft:entity.ghast.death",
+    "minecraft:entity.ghastling.hurt": "minecraft:entity.ghast.hurt",
+    "minecraft:entity.happy_ghast.ambient": "minecraft:entity.ghast.ambient",
+    "minecraft:entity.happy_ghast.death": "minecraft:entity.ghast.death",
+    "minecraft:entity.happy_ghast.hurt": "minecraft:entity.ghast.hurt",
+    "minecraft:entity.ghastling.spawn": "minecraft:entity.ghast.ambient",
+    "minecraft:entity.happy_ghast.equip": "minecraft:entity.horse.saddle",
+    "minecraft:entity.happy_ghast.unequip": "minecraft:item.armor.unequip_wolf",
+    "minecraft:item.horse_armor.unequip": "minecraft:item.armor.unequip_wolf",
+    "minecraft:item.llama_carpet.unequip": "minecraft:item.armor.unequip_wolf",
+    "minecraft:item.saddle.unequip": "minecraft:item.armor.unequip_wolf",
+    "minecraft:entity.happy_ghast.harness_goggles_down": "minecraft:item.armor.equip_generic",
+    "minecraft:entity.happy_ghast.harness_goggles_up": "minecraft:item.armor.equip_generic",
+    "minecraft:item.lead.break": "minecraft:entity.leash_knot.break",
+    "minecraft:item.shears.snip": "minecraft:entity.sheep.shear"
+  }
+}

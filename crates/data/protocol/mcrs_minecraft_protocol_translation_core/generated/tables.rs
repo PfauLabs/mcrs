@@ -17380,7 +17380,7 @@ pub(crate) struct SourceOnlySound {
     pub(crate) id: u32,
     pub(crate) key: &'static str,
 }
-pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 169] = [
+pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 145] = [
     SourceOnlySound {
         from: 1,
         id: 227,
@@ -17643,21 +17643,6 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 169] = [
     },
     SourceOnlySound {
         from: 2,
-        id: 452,
-        key: "minecraft:block.dried_ghast.break",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 453,
-        key: "minecraft:block.dried_ghast.step",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 454,
-        key: "minecraft:block.dried_ghast.fall",
-    },
-    SourceOnlySound {
-        from: 2,
         id: 455,
         key: "minecraft:block.dried_ghast.ambient",
     },
@@ -17668,58 +17653,8 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 169] = [
     },
     SourceOnlySound {
         from: 2,
-        id: 457,
-        key: "minecraft:block.dried_ghast.place",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 458,
-        key: "minecraft:block.dried_ghast.place_in_water",
-    },
-    SourceOnlySound {
-        from: 2,
         id: 459,
         key: "minecraft:block.dried_ghast.transition",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 465,
-        key: "minecraft:block.dry_grass.ambient",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 627,
-        key: "minecraft:entity.ghastling.ambient",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 628,
-        key: "minecraft:entity.ghastling.death",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 629,
-        key: "minecraft:entity.ghastling.hurt",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 630,
-        key: "minecraft:entity.ghastling.spawn",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 699,
-        key: "minecraft:entity.happy_ghast.ambient",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 700,
-        key: "minecraft:entity.happy_ghast.death",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 701,
-        key: "minecraft:entity.happy_ghast.hurt",
     },
     SourceOnlySound {
         from: 2,
@@ -17728,63 +17663,8 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 169] = [
     },
     SourceOnlySound {
         from: 2,
-        id: 734,
-        key: "minecraft:entity.happy_ghast.equip",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 735,
-        key: "minecraft:entity.happy_ghast.unequip",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 736,
-        key: "minecraft:entity.happy_ghast.harness_goggles_up",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 737,
-        key: "minecraft:entity.happy_ghast.harness_goggles_down",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 766,
-        key: "minecraft:item.horse_armor.unequip",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 838,
-        key: "minecraft:item.lead.untied",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 839,
-        key: "minecraft:item.lead.tied",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 840,
-        key: "minecraft:item.lead.break",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 854,
-        key: "minecraft:item.llama_carpet.unequip",
-    },
-    SourceOnlySound {
-        from: 2,
         id: 951,
         key: "minecraft:music_disc.tears",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 1296,
-        key: "minecraft:item.shears.snip",
-    },
-    SourceOnlySound {
-        from: 2,
-        id: 1726,
-        key: "minecraft:item.saddle.unequip",
     },
     SourceOnlySound {
         from: 3,

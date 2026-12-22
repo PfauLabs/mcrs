@@ -37,6 +37,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     uuid: any_uuid,
     atlases: &[],
     objects: ObjectContent::Keep,
+    removed_clicks: &[],
 };
 
 const DIMENSION_TYPE: &str = "minecraft:dimension_type";
