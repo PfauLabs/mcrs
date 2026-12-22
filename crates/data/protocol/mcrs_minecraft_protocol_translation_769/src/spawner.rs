@@ -2,7 +2,7 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol_translation_rules::KeySubstitute;
+use mcrs_minecraft_protocol_translation_rules::{KeySubstitute, child_mut};
 
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES};
 
@@ -37,7 +37,7 @@ fn spawns(block: &mut NbtCompound) {
             NbtTag::List(entries) if POTENTIALS.contains(&name.as_str()) => {
                 for entry in entries {
                     if let NbtTag::Compound(entry) = entry
-                        && let Some(NbtTag::Compound(data)) = child(entry, "data")
+                        && let Some(NbtTag::Compound(data)) = child_mut(entry, "data")
                     {
                         spawn(data);
                     }
@@ -48,12 +48,8 @@ fn spawns(block: &mut NbtCompound) {
     }
 }
 
-fn child<'a>(compound: &'a mut NbtCompound, name: &str) -> Option<&'a mut NbtTag> {
-    mcrs_minecraft_protocol_translation_rules::child_mut(compound, name)
-}
-
 fn spawn(data: &mut NbtCompound) {
-    if let Some(NbtTag::Compound(entity)) = child(data, "entity") {
+    if let Some(NbtTag::Compound(entity)) = child_mut(data, "entity") {
         spawned(entity);
     }
 }
@@ -68,7 +64,7 @@ fn spawned(entity: &mut NbtCompound) {
     {
         entity.put_string("id", row.substitute.to_string());
     }
-    if let Some(passengers) = child(entity, "Passengers")
+    if let Some(passengers) = child_mut(entity, "Passengers")
         && let NbtTag::List(passengers) = passengers
     {
         for passenger in passengers {

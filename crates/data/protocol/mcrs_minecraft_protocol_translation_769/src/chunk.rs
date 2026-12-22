@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes, SectionKind};
+use mcrs_minecraft_chunk::section::Blocks;
 use mcrs_minecraft_chunk::{DirectWidth, WireContainer};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, VarInt};
@@ -8,7 +8,9 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v769::play_clientbound as t
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Frame, MALFORMED, Remap, SessionState, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, block_entities, block_entity_types};
+use mcrs_minecraft_protocol_translation_rules::{
+    Ctx, Handled, block_entities, block_entity_types, copy_biomes,
+};
 
 use crate::spawner;
 use crate::state::State;
@@ -143,16 +145,8 @@ fn block_states(
 
 fn biomes(input: &mut &[u8], out: &mut Vec<u8>) -> Result<(), TranslateError> {
     let start = out.len();
-    container::<NoiseBiomes>(input, out)?;
+    copy_biomes(input, out)?;
     count_longs(out, start, BIOME_INDIRECT_BITS)
-}
-
-fn container<K: SectionKind>(input: &mut &[u8], out: &mut Vec<u8>) -> Result<(), TranslateError> {
-    let start = *input;
-    WireContainer::read::<K>(input, DirectWidth::Declared).map_err(|_| MALFORMED)?;
-    let read = start.len().saturating_sub(input.len());
-    out.extend_from_slice(start.get(..read).ok_or(TranslateError::Internal)?);
-    Ok(())
 }
 
 fn count_longs(out: &mut Vec<u8>, start: usize, indirect_bits: u8) -> Result<(), TranslateError> {
