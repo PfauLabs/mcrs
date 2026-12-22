@@ -64,16 +64,6 @@ impl<'a> MapRegion<'a> {
         Ok(Self { area, pixels })
     }
 
-    #[must_use]
-    pub fn area(&self) -> MapArea {
-        self.area
-    }
-
-    #[must_use]
-    pub fn pixels(&self) -> &[u8] {
-        &self.pixels
-    }
-
     pub(crate) fn encode_optional(region: Option<&Self>, mut w: impl Write) -> Result<()> {
         let Some(Self { area, pixels }) = region else {
             return 0u8.encode(w);
