@@ -594,8 +594,8 @@ Confidence: high.
   When proxy forwarding is on, the forwarded profile replaces both
   (`proxy-forwarding.md`, FWD-USE-001).
 - **Behavior:** a login from another address with the owner's name is not an owner login. It
-  uses the mode of the login of each other name: online mode when the conditions above are
-  true, offline mode otherwise. It gets its own profile.
+  uses online mode when the conditions above are true. After a successful check it gets the
+  profile that the session server returns.
 - **Behavior:** the server refuses a login when all these conditions are true:
   - the server is an integrated server;
   - proxy forwarding is off. A forwarded login gets the forwarded profile and no offline
@@ -604,18 +604,15 @@ Confidence: high.
     session server is not available (LOGIN-ERR-005);
   - the connection is not an in-process connection, and the client address is not a
     loopback address;
-  - the offline id of the name from `hello` (LOGIN-SEQ-001) is equal to the id of the
-    owner's profile.
+  - the name in `hello` is equal to the owner's name. The comparison ignores case.
 - **Behavior:** the reason of this refusal is `multiplayer.disconnect.unverified_username`.
   The server sends it in `login_disconnect` before LOGIN-SEQ-002, step 1.
   - In offline mode, the frame is plain.
   - After a failure of the session server, the frame is the frame of the row "the session
     server does not confirm the join" of LOGIN-ERR-005: encrypted in 26.3, plain in 26.4. In
     26.4 the server sends no `apply_options` for this login.
-- **Edge cases:** the id of the owner's profile can be equal to the offline id of the owner's
-  name. Then a login under the owner's exact name from another address gets that id in offline
-  mode, and the refusal applies. A name in other case gives another offline id, so the server
-  accepts it.
+- **Postconditions:** a player who has an offline profile and the owner's name is the owner. The
+  comparison ignores case. Thus a command that names the owner cannot act on an unverified guest.
 
 Provenance: `source_suggested`, `documentation` for the property, `design` for the loopback
 condition and the refusal. Kind: semantic, and deviation for the loopback condition and the
@@ -1065,8 +1062,7 @@ Provenance: `source_suggested`. Confidence: medium.
 - **Behavior:** in 26.4, the integrated server then sends `apply_options` as for a
   successful check.
 - **Behavior:** the integrated server does not continue when LOGIN-CFG-002 refuses the login.
-  The offline id of the name is then equal to the id of the owner's profile, and the client
-  address is not a loopback address.
+  The name is then equal to the owner's name, and the client address is not a loopback address.
 - **Behavior:** a dedicated server rejects the last two failures with the reasons of the
   table.
 
@@ -1824,12 +1820,13 @@ return, so section 14 has no experiment for it.
 - **Reason:** a world open to LAN accepts logins from other machines. A player on another
   machine who sends the owner's name must not get the identity of the owner, the operator
   entry of the owner or the owner rights of `difficulty.md`, DIFF-REQ-001 and DIFF-REQ-002.
+  A second player with the owner's name is also not safe. A command such as `op` or `kick`
+  finds a player by name, so it can act on the wrong one of the two players.
   A process on the same machine connects from a loopback address. The server trusts it as it
   trusts the owner's client.
-- **Visible to the client:** yes. A client on another machine with the owner's name gets its
-  own profile. In online mode, it also gets the key exchange. When its offline profile has the id of the
-  owner's profile, its disconnect screen shows the text of
-  `multiplayer.disconnect.unverified_username`.
+- **Visible to the client:** yes. A client on another machine with the owner's name gets the key
+  exchange in online mode, and its own profile after a successful check. In each other case, its
+  disconnect screen shows the text of `multiplayer.disconnect.unverified_username`.
 - **Bug reference:** none.
 - **Test:** a differential test does not compare a login under the owner's name from an
   address that is not a loopback address.

@@ -15,7 +15,7 @@ pub(crate) fn hello_profile(
 ) -> Result<GameProfile, Text> {
     let (id, username) = match host {
         Some(host) if claims_host(host, username, peer) => (host.id, host.name.clone()),
-        Some(host) if host.id == offline_player_uuid(username) => {
+        Some(host) if host.name.eq_ignore_ascii_case(username) => {
             tracing::info!(name = %username, "login refused: a remote peer claims the host");
             return Err(unverified_reason());
         }

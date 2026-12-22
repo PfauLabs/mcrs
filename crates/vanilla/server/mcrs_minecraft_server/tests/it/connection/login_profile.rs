@@ -25,7 +25,6 @@ use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_network_server::ForwardingSecret;
-use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{
@@ -338,28 +337,19 @@ fn only_a_loopback_peer_plays_under_the_host_id() {
     let guest = hello(&mut app, "Guest", host.id);
     assert_eq!(guest.id, GUEST);
 
-    let remote = connect_from(&mut app, "192.168.1.20:40000");
-    send_hello(&mut app, &remote, "Host", host.id);
-    let impostor = app.world().get::<GameProfile>(remote.connection).unwrap();
-    assert_eq!(
-        (impostor.id, impostor.username.as_str()),
-        (offline_player_uuid("Host"), "Host")
-    );
-
-    let mut app = server(Some(WorldHost {
-        name: "Host".to_owned(),
-        id: offline_player_uuid("Host"),
-    }));
-    let mut remote = connect_from(&mut app, "192.168.1.20:40000");
-    send_hello(&mut app, &remote, "Host", Uuid::new_v4());
-    assert!(
-        !connected(&app, &remote),
-        "a remote peer never gets the host id"
-    );
-    assert_eq!(
-        login_disconnect_reason(&remote.received(&mut app)),
-        serde_json::json!({"translate": "multiplayer.disconnect.unverified_username"})
-    );
+    for name in ["Host", "hOST"] {
+        let mut remote = connect_from(&mut app, "192.168.1.20:40000");
+        send_hello(&mut app, &remote, name, host.id);
+        assert!(
+            !connected(&app, &remote),
+            "{name}: a remote peer never plays under the host name"
+        );
+        assert_eq!(
+            login_disconnect_reason(&remote.received(&mut app)),
+            serde_json::json!({"translate": "multiplayer.disconnect.unverified_username"}),
+            "{name}"
+        );
+    }
 }
 
 #[test]
