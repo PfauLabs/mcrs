@@ -2,6 +2,7 @@ use bevy_ecs::component::ComponentId;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::{FilteredEntityRef, World};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_numeric::{Inserted, OnEqual, SortKey, SortedVec};
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
 use mcrs_minecraft_replication::ReportedEntry;
 
@@ -21,6 +22,17 @@ pub(crate) struct EntryRow {
     components: Vec<ComponentId>,
     read: fn(&FilteredEntityRef<'_, '_>) -> Option<MetaDataValue<'static>>,
     default: fn() -> MetaDataValue<'static>,
+}
+
+#[derive(Debug)]
+struct ByIndex;
+
+impl SortKey<'_, EntryRow> for ByIndex {
+    type Key = u8;
+
+    fn key(row: &EntryRow) -> u8 {
+        row.index
+    }
 }
 
 impl EntryRow {
@@ -80,7 +92,7 @@ fn integer(value: &MetaDataValue<'_>) -> Option<i32> {
 
 #[derive(Debug, Default)]
 struct KindRows {
-    entries: Vec<EntryRow>,
+    entries: SortedVec<EntryRow, ByIndex>,
     spawn_data: Option<u8>,
 }
 
@@ -100,18 +112,13 @@ impl EntryTable {
         let Some(KindRows { entries: rows, .. }) = self.kind_mut(entity_type) else {
             return;
         };
-        match rows.binary_search_by_key(&row.index, |row| row.index) {
-            Ok(taken) => {
-                tracing::warn!(
-                    ?entity_type,
-                    index = row.index,
-                    "a second row for one entry of a kind replaces the first row"
-                );
-                if let Some(old) = rows.get_mut(taken) {
-                    *old = row;
-                }
-            }
-            Err(free) => rows.insert(free, row),
+        let index = row.index;
+        if let Inserted::Replaced(_) = rows.insert(row, OnEqual::Replace) {
+            tracing::warn!(
+                ?entity_type,
+                index,
+                "a second row for one entry of a kind replaces the first row"
+            );
         }
     }
 
@@ -200,6 +207,6 @@ impl EntryTable {
     fn rows_of(&self, entity_type: EntityType) -> &[EntryRow] {
         self.kinds
             .get(entity_type.id().index())
-            .map_or(&[], |kind| kind.entries.as_slice())
+            .map_or(&[], |kind| &kind.entries)
     }
 }
