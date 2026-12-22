@@ -30,8 +30,8 @@ pub use persisted_registry::{
 pub use player_entered_world::PlayerEnteredWorld;
 pub use replicated::{Replicated, Visibility};
 pub use server_edit::{
-    ServerEdit, Weather, WorldDifficulty, apply_edit, change_difficulty, ticking_state,
-    ticking_step, weather_packets,
+    ServerEdit, Weather, apply_edit, change_difficulty, ticking_state, ticking_step,
+    weather_packets,
 };
 pub use spawn_position::{SavedSpawn, SpawnOverride};
 pub use tile_events::TileEvents;

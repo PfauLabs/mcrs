@@ -83,8 +83,9 @@ pub enum DifficultyEdit {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 #[serde(from = "SavedDifficulty")]
-pub struct DifficultySettings {
+pub struct WorldDifficulty {
     difficulty: Difficulty,
     hardcore: bool,
     locked: bool,
@@ -98,7 +99,7 @@ struct SavedDifficulty {
     locked: bool,
 }
 
-impl From<SavedDifficulty> for DifficultySettings {
+impl From<SavedDifficulty> for WorldDifficulty {
     fn from(saved: SavedDifficulty) -> Self {
         Self {
             difficulty: resolve(saved.hardcore, saved.difficulty),
@@ -108,13 +109,13 @@ impl From<SavedDifficulty> for DifficultySettings {
     }
 }
 
-impl Default for DifficultySettings {
+impl Default for WorldDifficulty {
     fn default() -> Self {
         Self::new(Difficulty::Normal)
     }
 }
 
-impl DifficultySettings {
+impl WorldDifficulty {
     pub const HARDCORE: Self = Self {
         difficulty: Difficulty::Hard,
         hardcore: true,
@@ -172,20 +173,20 @@ const fn resolve(hardcore: bool, requested: Difficulty) -> Difficulty {
 mod tests {
     use super::*;
 
-    fn locked(settings: DifficultySettings) -> DifficultySettings {
+    fn locked(settings: WorldDifficulty) -> WorldDifficulty {
         settings.apply(DifficultyEdit::Lock).unwrap()
     }
 
     #[test]
     fn an_edit_follows_the_lock_and_the_hardcore_flag() {
-        let open = DifficultySettings::default();
+        let open = WorldDifficulty::default();
         let normal_locked = locked(open);
-        let hardcore = DifficultySettings::HARDCORE;
+        let hardcore = WorldDifficulty::HARDCORE;
         for (base, edit, expected) in [
             (
                 open,
                 DifficultyEdit::Request(Difficulty::Easy),
-                Some(DifficultySettings::new(Difficulty::Easy)),
+                Some(WorldDifficulty::new(Difficulty::Easy)),
             ),
             (
                 normal_locked,
@@ -195,7 +196,7 @@ mod tests {
             (
                 normal_locked,
                 DifficultyEdit::Set(Difficulty::Peaceful),
-                Some(locked(DifficultySettings::new(Difficulty::Peaceful))),
+                Some(locked(WorldDifficulty::new(Difficulty::Peaceful))),
             ),
             (normal_locked, DifficultyEdit::Unlock, Some(open)),
             (open, DifficultyEdit::Set(Difficulty::Normal), Some(open)),
@@ -227,8 +228,8 @@ mod tests {
             locked: true,
         };
         assert_eq!(
-            DifficultySettings::from(saved),
-            locked(DifficultySettings::HARDCORE)
+            WorldDifficulty::from(saved),
+            locked(WorldDifficulty::HARDCORE)
         );
     }
 

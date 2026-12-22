@@ -1,9 +1,9 @@
 use bevy_app::{App, AppExit};
-use mcrs_minecraft_core::{Difficulty, DifficultySettings, VERSION};
+use mcrs_minecraft_core::{Difficulty, VERSION, WorldDifficulty};
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_host::{FailedStart, WorldLock, WorldOpenError};
 use mcrs_minecraft_engine_server::{DataPack, DimensionWorldsPlugin, ServerCorePlugin};
-use mcrs_minecraft_engine_shared::{DefaultGameMode, WorldDifficulty, WorldHost};
+use mcrs_minecraft_engine_shared::{DefaultGameMode, WorldHost};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::nbt_compress::write_gzip_compound_tag_to_bytes;
@@ -67,7 +67,7 @@ fn written_by_a_creator(dir: &Path) {
         level_name: "Named by the player".to_owned(),
         game_type: 1,
         allow_commands: true,
-        difficulty_settings: DifficultySettings::new(Difficulty::Hard),
+        difficulty_settings: WorldDifficulty::new(Difficulty::Hard),
         initialized: false,
         ..LevelDat::default()
     };
@@ -160,7 +160,7 @@ fn a_world_created_in_an_empty_folder_opens_again_with_its_seed() {
         });
         assert_eq!(first.should_exit(), None, "{name}");
         assert_eq!(
-            first.world().resource::<WorldDifficulty>().0.difficulty(),
+            first.world().resource::<WorldDifficulty>().difficulty(),
             expected.difficulty,
             "{name}"
         );
@@ -176,7 +176,7 @@ fn a_world_created_in_an_empty_folder_opens_again_with_its_seed() {
         assert_eq!(second.should_exit(), None, "{name}");
         assert_eq!(second.world().resource::<WorldSeed>().0, 42, "{name}");
         assert_eq!(
-            second.world().resource::<WorldDifficulty>().0.difficulty(),
+            second.world().resource::<WorldDifficulty>().difficulty(),
             expected.difficulty,
             "{name}"
         );

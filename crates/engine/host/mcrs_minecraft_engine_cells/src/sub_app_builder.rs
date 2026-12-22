@@ -446,7 +446,7 @@ fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
             .copied()
             .unwrap_or_default(),
     );
-    if let Some(difficulty) = host.get_resource::<mcrs_minecraft_engine_shared::WorldDifficulty>() {
+    if let Some(difficulty) = host.get_resource::<mcrs_minecraft_core::WorldDifficulty>() {
         sub_app.insert_resource(*difficulty);
     }
     if let Some(owner) = host.get_resource::<mcrs_minecraft_engine_shared::WorldHost>() {

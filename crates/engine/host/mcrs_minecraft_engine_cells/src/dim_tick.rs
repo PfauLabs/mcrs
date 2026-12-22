@@ -7,7 +7,7 @@ use bevy_ecs::schedule::{ScheduleLabel, SystemSet};
 use bevy_ecs::system::{Res, ResMut};
 use bevy_ecs::world::World;
 use mcrs_engine_cell::{SubAppWorld, Tick};
-use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_core::{Versioned, WorldDifficulty};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnTraceLog, HotTicket, LoadCentres, TraceEvent};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
@@ -33,7 +33,7 @@ use mcrs_minecraft_engine_player_flow::PlayerSaveQueue;
 use mcrs_minecraft_engine_player_flow::{Departure, PlayerTransfer};
 use mcrs_minecraft_engine_shared::{
     EditOps, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OpList,
-    OutboundPlayerReleased, ServerEdit, TileEvents, Weather, WorldDifficulty,
+    OutboundPlayerReleased, ServerEdit, TileEvents, Weather,
 };
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickState, TickTiming};
 

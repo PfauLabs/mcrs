@@ -17,7 +17,7 @@ mod slice;
 pub use block_state_number::BlockStateNumber;
 pub use cardinal_light::CardinalLight;
 pub use cave_surface::CaveSurface;
-pub use difficulty::{Difficulty, DifficultyEdit, DifficultySettings};
+pub use difficulty::{Difficulty, DifficultyEdit, WorldDifficulty};
 pub use direction::{Axis, Direction, DirectionSet};
 pub use heightmap::HeightmapName;
 pub use look::Look;

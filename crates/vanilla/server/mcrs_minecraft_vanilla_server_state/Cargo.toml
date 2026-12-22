@@ -22,7 +22,7 @@ mcrs_minecraft_command_argument_vanilla.workspace = true
 mcrs_minecraft_command_context.workspace = true
 mcrs_minecraft_command_effects.workspace = true
 mcrs_minecraft_command_registry.workspace = true
-mcrs_minecraft_core.workspace = true
+mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true

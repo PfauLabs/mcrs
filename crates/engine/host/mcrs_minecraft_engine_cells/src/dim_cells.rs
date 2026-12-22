@@ -20,7 +20,7 @@ use mcrs_engine_store::{
 };
 use mcrs_engine_store::{SharedStore, StoreInput};
 use mcrs_minecraft_anvil::StoredColumn;
-use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_core::{Versioned, WorldDifficulty};
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_minecraft_region_disk::{RegionDisk, RegionDiskError};
@@ -44,7 +44,7 @@ use mcrs_minecraft_engine_columns::{
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_dimension::{EntityIdRange, GameRules};
 use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
-use mcrs_minecraft_engine_shared::{OpList, Weather, WorldDifficulty};
+use mcrs_minecraft_engine_shared::{OpList, Weather};
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace, TickState, TickTiming};
 
 pub struct DimCellsPlugin;

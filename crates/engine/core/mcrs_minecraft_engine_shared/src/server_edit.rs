@@ -1,6 +1,6 @@
 use bevy_ecs::prelude::*;
 use bevy_ecs::world::DeferredWorld;
-use mcrs_minecraft_core::{DifficultyEdit, DifficultySettings};
+use mcrs_minecraft_core::{DifficultyEdit, WorldDifficulty};
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_engine_tick::{PaceEdit, TickPace, TickState};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
@@ -22,9 +22,6 @@ pub enum ServerEdit {
     Pace(PaceEdit),
     Difficulty(DifficultyEdit),
 }
-
-#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct WorldDifficulty(pub DifficultySettings);
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq)]
 pub struct Weather {
@@ -84,15 +81,15 @@ pub fn apply_edit(mut world: DeferredWorld, edit: ServerEdit) {
         }
         ServerEdit::Difficulty(edit) => {
             if let Some(mut current) = world.get_resource_mut::<WorldDifficulty>()
-                && let Some(next) = current.0.apply(edit)
+                && let Some(next) = current.apply(edit)
             {
-                current.set_if_neq(WorldDifficulty(next));
+                current.set_if_neq(next);
             }
         }
     }
 }
 
-pub fn change_difficulty(settings: DifficultySettings) -> PacketPayload {
+pub fn change_difficulty(settings: WorldDifficulty) -> PacketPayload {
     PacketPayload::ChangeDifficulty(ClientboundChangeDifficulty {
         difficulty: settings.difficulty(),
         locked: settings.locked(),

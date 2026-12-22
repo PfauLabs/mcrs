@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use mcrs_minecraft_core::{Difficulty, DifficultySettings, VERSION};
+use mcrs_minecraft_core::{Difficulty, VERSION, WorldDifficulty};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
@@ -55,10 +55,10 @@ pub fn create_world(
 }
 
 fn level(world: &NewWorld, last_played: i64) -> LevelDat {
-    let normal = DifficultySettings::new(Difficulty::Normal);
+    let normal = WorldDifficulty::new(Difficulty::Normal);
     let (game_type, difficulty_settings, allow_commands) = match world.game_mode {
         NewWorldMode::Survival => (0, normal, true),
-        NewWorldMode::Hardcore => (0, DifficultySettings::HARDCORE, false),
+        NewWorldMode::Hardcore => (0, WorldDifficulty::HARDCORE, false),
         NewWorldMode::Creative => (1, normal, true),
     };
     LevelDat {

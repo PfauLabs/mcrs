@@ -5,6 +5,7 @@ use bevy_ecs::message::{Message, MessageWriter, Messages};
 use bevy_ecs::prelude::With;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::system::{Query, Res, ResMut, SystemParam};
+use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId};
@@ -14,7 +15,7 @@ use mcrs_minecraft_engine_player_state::{
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{
     CommandTreePackets, DefaultOpLevel, OpList, PlayerEnteredWorld, PlayerFlying, PlayerOpLevel,
-    WorldDifficulty, change_difficulty,
+    change_difficulty,
 };
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{AbilitySpeeds, PlayerGameMode};
@@ -109,7 +110,7 @@ impl LevelResources<'_> {
         mut push: impl FnMut(OutboundPlayerPacket),
     ) {
         let difficulty = self.difficulty.as_deref().copied().unwrap_or_default();
-        push(to(session, change_difficulty(difficulty.0)));
+        push(to(session, change_difficulty(difficulty)));
         op_level_packets(session, op_level, self.commands.as_deref(), push);
     }
 }

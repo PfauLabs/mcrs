@@ -13,14 +13,12 @@ use mcrs_minecraft_save::{
 use std::path::PathBuf;
 use tracing::error;
 
-use mcrs_minecraft_core::{Difficulty, DifficultyEdit, DifficultySettings};
+use mcrs_minecraft_core::{Difficulty, DifficultyEdit, WorldDifficulty};
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_cells::{AutosavePlugin, advance_autosave_cadence, autosave_due};
 
 use crate::world_open_error::{WorldOpenError, fail_start, world_opened};
-use mcrs_minecraft_engine_shared::{
-    BackgroundWriter, SavedSpawn, ServerEdit, Weather, WorldDifficulty, WriteJob,
-};
+use mcrs_minecraft_engine_shared::{BackgroundWriter, SavedSpawn, ServerEdit, Weather, WriteJob};
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StartDifficulty(pub Difficulty);
@@ -74,8 +72,8 @@ pub(crate) fn load_world_state(
         (Some(_), Some(OpenedLevel(level))) => Some(level),
         (None, _) => None,
     };
-    let settings = level.map_or(difficulty.0, |level| level.difficulty_settings);
-    difficulty.set_if_neq(WorldDifficulty(at_start(settings, start.as_deref())));
+    let settings = level.map_or(*difficulty, |level| level.difficulty_settings);
+    difficulty.set_if_neq(at_start(settings, start.as_deref()));
     let (Some(save), Some(level)) = (save, level) else {
         return;
     };
@@ -113,7 +111,7 @@ pub(crate) fn load_world_state(
     }
 }
 
-fn at_start(settings: DifficultySettings, start: Option<&StartDifficulty>) -> DifficultySettings {
+fn at_start(settings: WorldDifficulty, start: Option<&StartDifficulty>) -> WorldDifficulty {
     start
         .and_then(|StartDifficulty(setting)| settings.apply(DifficultyEdit::Set(*setting)))
         .unwrap_or(settings)
@@ -198,7 +196,7 @@ impl WorldStateWrite {
                 })
                 .is_some_and(|mut level| {
                     level.time = time;
-                    if let Some(WorldDifficulty(settings)) = self.difficulty {
+                    if let Some(settings) = self.difficulty {
                         level.difficulty_settings = settings;
                     }
                     saved("level.dat", write_level_dat(dir, &level))
@@ -357,7 +355,6 @@ mod tests {
     use crate::world_open_error::{FailedStart, WorldLock};
     use bevy_app::AppExit;
     use bevy_ecs::system::RunSystemOnce;
-    use mcrs_minecraft_core::DifficultySettings;
     use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
     use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_save::{SaveLock, write_game_rules, write_level_dat, write_weather};
@@ -436,21 +433,21 @@ mod tests {
 
     #[test]
     fn the_difficulty_setting_replaces_the_saved_difficulty_and_keeps_the_lock() {
-        let locked = |settings: DifficultySettings| settings.apply(DifficultyEdit::Lock).unwrap();
-        let peaceful = locked(DifficultySettings::new(Difficulty::Peaceful));
+        let locked = |settings: WorldDifficulty| settings.apply(DifficultyEdit::Lock).unwrap();
+        let peaceful = locked(WorldDifficulty::new(Difficulty::Peaceful));
         let cases = [
             ("integrated", peaceful, None, peaceful),
             (
                 "dedicated",
                 peaceful,
                 Some(Difficulty::Easy),
-                locked(DifficultySettings::new(Difficulty::Easy)),
+                locked(WorldDifficulty::new(Difficulty::Easy)),
             ),
             (
                 "hardcore",
-                locked(DifficultySettings::HARDCORE),
+                locked(WorldDifficulty::HARDCORE),
                 Some(Difficulty::Easy),
-                locked(DifficultySettings::HARDCORE),
+                locked(WorldDifficulty::HARDCORE),
             ),
         ];
         for (name, saved, setting, expected) in cases {
@@ -475,7 +472,7 @@ mod tests {
             app.add_plugins((ServerStateHostPlugin, WorldStatePlugin));
             app.update();
             assert_eq!(
-                app.world().resource::<WorldDifficulty>().0,
+                *app.world().resource::<WorldDifficulty>(),
                 expected,
                 "{name}"
             );
@@ -496,7 +493,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let level = LevelDat {
             time: 42,
-            difficulty_settings: DifficultySettings::HARDCORE
+            difficulty_settings: WorldDifficulty::HARDCORE
                 .apply(DifficultyEdit::Lock)
                 .unwrap(),
             ..LevelDat::default()
@@ -517,8 +514,8 @@ mod tests {
         assert_eq!(app.should_exit(), Some(AppExit::error()));
         assert!(SaveLock::take(&dir).is_ok(), "the world lock is released");
         assert_eq!(
-            app.world().resource::<WorldDifficulty>().0,
-            DifficultySettings::default(),
+            *app.world().resource::<WorldDifficulty>(),
+            WorldDifficulty::default(),
             "a failed start applies no difficulty setting"
         );
         assert!(

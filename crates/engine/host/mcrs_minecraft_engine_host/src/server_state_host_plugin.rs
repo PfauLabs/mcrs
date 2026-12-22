@@ -2,12 +2,13 @@ use bevy_app::{App, First, Plugin, Update};
 use bevy_ecs::message::MessageUpdateSystems;
 use bevy_ecs::prelude::*;
 use bevy_ecs::world::DeferredWorld;
+use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_engine_dimension::{GameRules, RunningDimensions};
 use mcrs_minecraft_engine_tick::{TickPace, TickState};
 
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget, to_target};
-use mcrs_minecraft_engine_shared::{ServerEdit, Weather, WorldDifficulty, weather_packets};
+use mcrs_minecraft_engine_shared::{ServerEdit, Weather, weather_packets};
 
 use crate::host_notice_systems::HostNoticeSystems;
 
@@ -110,7 +111,7 @@ fn announce_difficulty(
 ) {
     packets.write(to_target(
         PacketTarget::AllPlayers,
-        mcrs_minecraft_engine_shared::change_difficulty(difficulty.0),
+        mcrs_minecraft_engine_shared::change_difficulty(*difficulty),
     ));
 }
 

@@ -6,13 +6,11 @@ use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{
     Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback,
 };
-use mcrs_minecraft_core::{Difficulty, DifficultyEdit};
+use mcrs_minecraft_core::{Difficulty, DifficultyEdit, WorldDifficulty};
 use mcrs_minecraft_engine_channel::edit_server;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_engine_shared::{
-    GameProfile, PlayerOpLevel, ServerEdit, WorldDifficulty, WorldHost,
-};
+use mcrs_minecraft_engine_shared::{GameProfile, PlayerOpLevel, ServerEdit, WorldHost};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChangeDifficulty, ServerboundLockDifficulty,
 };
@@ -44,7 +42,7 @@ pub(crate) fn run(
     mut output: CommandOutput,
     mut changes: ResMut<EffectQueue<ServerEdit>>,
 ) -> CommandResult {
-    let Some(&WorldDifficulty(current)) = current.as_deref() else {
+    let Some(&current) = current.as_deref() else {
         return Err(CommandFailure::failed());
     };
     let Some(requested) = call.branch else {
