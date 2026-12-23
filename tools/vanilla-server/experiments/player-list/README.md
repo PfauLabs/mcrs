@@ -59,3 +59,30 @@ each for 6 seconds.
 
 `Obs` joins and moves to the Nether. `Bot` joins for 30 seconds. 3 seconds later, a second bot
 with the name `Bot` joins, and its capture is `OUT/Bot-2.cap`.
+
+## PLIST-E6
+
+    BOT_PORT=25895 INJECT_PORT=25896 NO_TEE=1 CLIENT_FPS=30 CLIENT_SECONDS=400 \
+        CLIENT_INPUT=$PWD/client-departure-input.txt INJECT=$PWD/inject-departure.txt \
+        ../translation-776/run.sh 26.4 commands-departure.txt OUT
+
+The vanilla client joins through the injector, as in PLIST-E3. `CLIENT_FPS` keeps its window open.
+The client sends one chat marker each 3 seconds. Each entry of `inject-departure.txt` has the
+skin of the public profile `MHF_Creeper`, so a default skin is easy to see. The markers are:
+
+- `mount-spawn`, `mount-entry`, `mount-entity`: `Rider` rides a pig and `Carrier` carries a pig.
+  The entries go, then the entities. After the entries go, the injector turns the head of
+  `Rider`;
+- `camera-spawn`, `camera-on`, `camera-entry`, `camera-entity`, `camera-off`: the same with the
+  player `Seen` as the camera of the client;
+- `seat-spawn`, `seat-entry`, `seat-entity`: the same with the client as the passenger of `Seat`;
+- `late`, `late-remove`: the spawn bundle of a player with no entry, then `remove_entities`;
+- `relog-spawn`, `relog-entry`, `relog-entity`: the old entry goes and the new entry comes. Then
+  the old entity goes and the new entity comes;
+- `queued`: the old `add_entity` comes after the new entry, then the old entity goes and the new
+  entity comes;
+- `brief`, `brief-remove`: an entry, its entity and the removal of the entry come together. Then
+  the entity goes;
+- `swap-spawn`, `swap-add`, `swap-remove`: the new entity comes before the old entity goes.
+
+The log of the client is `OUT/client.out`. The window shows the skins and the name plates.

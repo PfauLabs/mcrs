@@ -61,7 +61,7 @@ while IFS= read -r c || [ -n "$c" ]; do
                 fi
                 if [ -n "${NO_TEE:-}" ]; then
                     VANILLA_RELEASE=$release "$root/tools/vanilla-client/run.sh" "localhost:$upstream" \
-                        "$CLIENT_INPUT" >"$out/client.out" 2>&1 & bot=$!
+                        "$CLIENT_INPUT" ${CLIENT_FPS:-} >"$out/client.out" 2>&1 & bot=$!
                     joined=1; continue
                 fi
                 "${RECORDER:-$root/target/release/mcrs_minecraft_client_recorder}" tee \
