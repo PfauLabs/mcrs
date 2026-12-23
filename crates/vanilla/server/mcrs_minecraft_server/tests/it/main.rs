@@ -54,6 +54,7 @@ mod connection {
     mod epoch_round_trip;
     mod login_handshake_e2e;
     mod login_profile;
+    mod own_list_entry;
     mod play_state_delivery;
     pub(crate) mod proxy_forwarding;
     mod session_lifecycle;

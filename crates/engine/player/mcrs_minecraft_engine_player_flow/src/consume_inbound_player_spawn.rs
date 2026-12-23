@@ -135,7 +135,8 @@ pub(crate) fn consume_inbound_player_spawn(
             PacketPayload::PlayerInfoUpdate {
                 entry: PlayerInfoEntry {
                     player_uuid: profile.id,
-                    username: profile.username.clone(),
+                    username: profile.username,
+                    properties: profile.properties,
                     game_mode: default_game_mode.0,
                     listed: true,
                 },

@@ -6,6 +6,7 @@ use bevy_ecs::message::{Message, MessageWriter};
 use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Encode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -156,6 +157,7 @@ pub enum PacketPayload {
 pub struct PlayerInfoEntry {
     pub player_uuid: Uuid,
     pub username: String,
+    pub properties: Vec<Property>,
     pub game_mode: GameMode,
     pub listed: bool,
 }

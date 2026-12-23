@@ -721,6 +721,7 @@ where
                 entries: Cow::Borrowed(std::slice::from_ref(&PlayerListEntry {
                     player_uuid: entry.player_uuid,
                     username: entry.username.as_str(),
+                    properties: Cow::Borrowed(entry.properties.as_slice()),
                     game_mode: entry.game_mode,
                     listed: entry.listed,
                     ..Default::default()
