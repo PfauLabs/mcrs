@@ -9,12 +9,11 @@ use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::{KeepAliveSource, RawConnection, certificate_hash_to_hex};
 use mcrs_minecraft_network_server::{
-    DisconnectTexts, ListenError, ListenSettings, default_favicon, listen,
+    DisconnectTexts, ListenError, ListenSettings, Upstream, default_favicon, listen,
 };
 use mcrs_minecraft_protocol::ConnectionState;
-use mcrs_minecraft_protocol::frame::CompressedHeader;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
-use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
+use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::mpsc::Receiver;
 
@@ -36,9 +35,8 @@ pub struct NetworkPlugin {
     pub rate_limit: InboundRateLimit,
     pub nbt_budget: NbtBudget,
     pub per_ip_accept_limit: bool,
-    pub proxy_upstreams: Vec<IpAddr>,
+    pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
-    pub compressed_header: Option<CompressedHeader>,
     pub selector: Selector,
 }
 
@@ -56,9 +54,8 @@ impl Default for NetworkPlugin {
             rate_limit: InboundRateLimit::default(),
             nbt_budget: NbtBudget::default(),
             per_ip_accept_limit: true,
-            proxy_upstreams: Vec::new(),
+            upstreams: Vec::new(),
             disconnect: DisconnectTexts::default(),
-            compressed_header: None,
             selector: Selector::default(),
         }
     }
@@ -111,10 +108,9 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             hide_online_players: plugin.hide_online_players,
             enable_status: plugin.enable_status,
             per_ip_accept_limit: plugin.per_ip_accept_limit,
-            proxy_upstreams: plugin.proxy_upstreams.clone(),
+            upstreams: plugin.upstreams.clone(),
             disconnect: plugin.disconnect.clone(),
             keep_alive: KeepAliveSource::Connection,
-            compressed_header: plugin.compressed_header,
             selector: plugin.selector,
         },
         runtime.handle(),

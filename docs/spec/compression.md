@@ -35,9 +35,6 @@ and encryption on. The moment of that switch differs between the versions, and
 - **Data length**: the VarInt at the start of a frame body when compression is on.
 - **zlib stream**: a compressed byte sequence in the format of RFC 1950, with
   DEFLATE data (RFC 1951) inside it.
-- **Header**: the bytes that a server writes between the data length and the zlib
-  stream (FRAME-012).
-- **Listener**: the part of a server that accepts the connections of one address.
 - **Cipher layer**: a state of one direction. When the cipher layer is on, all
   bytes of the direction go through AES-128 in CFB8 mode (FRAME-010).
 - **Strict check**, **lenient check**: the two sets of receiver checks for a
@@ -232,37 +229,31 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: send a vanilla
 server a LOGIN `hello` with a 17-character name. Capture a `login_disconnect`
 before the connection closes.
 
-### FRAME-012: Header of a compressed frame
+### FRAME-012: Frame hook of an upstream
 
-- **Inputs:** a function that the server supplies. The default is no function.
-- **Behavior:** when the data length is not 0, the server calls the function with the packet. It
-  writes the bytes of the function between the data length and the zlib stream:
-
-| Field | Type | Notes |
-|-------|------|-------|
-| length | VarInt (1 to 3 bytes) | the size of the three fields after it, together |
-| data length | VarInt | the packet size before compression |
-| header | bytes | the bytes of the function |
-| zlib stream | bytes | the whole packet, as in FRAME-005 |
-
+- **Inputs:** a function that the user of the library gives for one upstream (PXP-CFG-001 of
+  `proxy-protocol.md`). The default is no function.
+- **Behavior:** the hook applies to the clientbound frames of each TCP connection from the upstream.
+  It applies only when the data length of the frame is not 0.
+- **Behavior:** the hook gets the packet id, the data length and the zlib stream. It writes the
+  frame body: its own bytes, and the zlib stream at the places that it selects. The server writes
+  the length prefix.
+- **Behavior:** the packet id is the id that the client of the connection reads.
 - **Invariants:**
-  - Without a function, or with a function that writes no bytes, the frame is that of FRAME-005.
-  - The header counts toward the limit of FRAME-003. A frame body above the limit is an error of
-    the sender.
-  - The function is the same for all TCP connections of one listener. It does not change after
-    the listener starts.
-  - A header does not change the moment of the switch (FRAME-011).
+  - Without a hook, the frame is that of FRAME-005.
+  - A hook does not change the zlib stream.
+  - A frame body of 0 bytes, or above the limit of FRAME-003, ends the connection.
+  - A hook does not change the moment of the switch (`login.md`).
 - **Edge cases:**
-  - A frame with a data length of 0 has no header.
-  - A WebTransport session has no header, because a browser client connects without a proxy.
-  - The rule applies only to the clientbound direction. The server reads each serverbound frame
-    as FRAME-007 states.
-  - A vanilla client cannot read a frame with a header. A proxy in front of the server must
-    remove the header.
+  - A frame with a data length of 0, and each frame before compression is on, does not change.
+  - A connection from another address and a WebTransport session have no hook.
+  - The server reads each serverbound frame as FRAME-007 states.
+- **Example:** a hook writes the data length, the packet id as a VarInt, and the zlib stream. The
+  proxy reads the id and does not inflate the packet. It removes the id before it sends the frame to
+  a vanilla client.
 
-Provenance: `design`. Kind: wire. Confidence: high. Reason: some proxies read a value,
-such as the packet id, in front of the zlib stream. They then pass the packet on and do
-not inflate it. The proxy defines the layout of the header, so mcrs gives only the place.
+Provenance: `design`. Kind: wire. Confidence: high. Reason: some proxies use their own layout of a
+compressed frame toward a server. The proxy defines the layout, so mcrs gives only the place.
 
 ## 3. Cipher layer
 

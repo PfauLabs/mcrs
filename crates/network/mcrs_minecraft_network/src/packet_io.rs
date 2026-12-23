@@ -1,3 +1,4 @@
+use crate::frame_output::{FrameHook, FrameOutput, Hooked, Untouched};
 use crate::inbound;
 use crate::inbound::InboundReceiver;
 use crate::inbound::InboundSender;
@@ -20,8 +21,8 @@ use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::{
-    Budget, CloseClass, CompressedHeader, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT,
-    PacketLife, TransformFault, Translated,
+    Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, PacketLife,
+    TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::login::GameProfile;
@@ -91,6 +92,7 @@ pub struct PacketIo<S> {
     announced: CompressionThreshold,
     inbound_cipher: Option<StreamDecryptor>,
     outbound_cipher: Option<StreamEncryptor>,
+    frame_hook: Option<FrameHook>,
 }
 
 const READ_BUF_SIZE: usize = 4096;
@@ -132,13 +134,9 @@ impl PacketIo<tokio::net::TcpStream> {
 
 impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
     pub fn new(stream: S) -> Self {
-        Self::with_compressed_header(stream, None)
-    }
-
-    pub fn with_compressed_header(stream: S, header: Option<CompressedHeader>) -> Self {
         Self {
             stream,
-            enc: PacketEncoder::with_compressed_header(header),
+            enc: PacketEncoder::new(),
             dec: PacketDecoder::new(),
             buf: Bytes::new(),
             inbound: CompressionThreshold::default(),
@@ -146,7 +144,14 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             announced: CompressionThreshold(0),
             inbound_cipher: None,
             outbound_cipher: None,
+            frame_hook: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_frame_hook(mut self, hook: Option<FrameHook>) -> Self {
+        self.frame_hook = hook;
+        self
     }
 
     pub fn switch_cipher_inbound(&mut self, key: &StreamKey) {
@@ -302,7 +307,6 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         let from_client = inbound == Inbound::FromClient;
 
         let queue = WriterQueue::new(self.outbound, transform.clone());
-        let compressed_header = self.enc.compressed_header();
         let (writer_end_sender, writer_end) = watch::channel(None);
         let (end_sender, reader_end) = oneshot::channel();
         let (reader, writer) = self.stream.split_stream();
@@ -351,7 +355,6 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
                 incoming_sender,
                 end_sender,
             ));
-            tokio::spawn(write_until_closed(writer, writer_end_sender));
         }
         #[cfg(target_family = "wasm")]
         {
@@ -361,9 +364,10 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
                 incoming_sender,
                 end_sender,
             ));
-            wasm_bindgen_futures::spawn_local(async move {
-                writer_loop(writer, &writer_end_sender).await;
-            });
+        }
+        match self.frame_hook {
+            None => spawn_writer(writer, writer_end_sender),
+            Some(hook) => spawn_writer(writer.with_output(Hooked::new(hook)), writer_end_sender),
         }
 
         RawConnection {
@@ -373,7 +377,6 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             remote_addr,
             profile,
             announced_compression: None,
-            compressed_header,
             client_phase: WirePhase::Login,
             signal,
             writer_end,
@@ -695,17 +698,50 @@ impl Batches {
     }
 }
 
-struct WriterTask<W, T: FrameTransform> {
+struct WriterTask<W, T: FrameTransform, O = Untouched> {
     batches: Batches,
     writer: PacedWriter<W>,
-    frames: FrameWriter<T>,
+    frames: FrameWriter<T, O>,
     signal: Arc<Notify>,
     heartbeat: Option<Heartbeat>,
 }
 
+impl<W, T: FrameTransform, O: FrameOutput> WriterTask<W, T, O> {
+    fn with_output<P: FrameOutput>(self, output: P) -> WriterTask<W, T, P> {
+        let Self {
+            batches,
+            writer,
+            frames,
+            signal,
+            heartbeat,
+        } = self;
+        WriterTask {
+            batches,
+            writer,
+            frames: frames.with_output(output),
+            signal,
+            heartbeat,
+        }
+    }
+}
+
+fn spawn_writer<W, T, O>(task: WriterTask<W, T, O>, end: watch::Sender<Option<EndReason>>)
+where
+    W: AsyncWrite + Unpin + MaybeSend + 'static,
+    T: FrameTransform + MaybeSend,
+    O: FrameOutput + MaybeSend + 'static,
+{
+    #[cfg(not(target_family = "wasm"))]
+    tokio::spawn(write_until_closed(task, end));
+    #[cfg(target_family = "wasm")]
+    wasm_bindgen_futures::spawn_local(async move {
+        writer_loop(task, &end).await;
+    });
+}
+
 #[cfg(not(target_family = "wasm"))]
-async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
-    task: WriterTask<W, T>,
+async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform, O: FrameOutput>(
+    task: WriterTask<W, T, O>,
     end: watch::Sender<Option<EndReason>>,
 ) {
     let mut writing = pin!(writer_loop(task, &end));
@@ -720,8 +756,8 @@ async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
     }
 }
 
-async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
-    task: WriterTask<W, T>,
+async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform, O: FrameOutput>(
+    task: WriterTask<W, T, O>,
     end: &watch::Sender<Option<EndReason>>,
 ) {
     let WriterTask {
@@ -745,10 +781,10 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
     }
 }
 
-async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
+async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform, O: FrameOutput>(
     mut batches: Batches,
     writer: &mut PacedWriter<W>,
-    mut frames: FrameWriter<T>,
+    mut frames: FrameWriter<T, O>,
     signal: &Notify,
     mut heartbeat: Option<Heartbeat>,
     end: &watch::Sender<Option<EndReason>>,
@@ -813,9 +849,9 @@ struct PacedWriter<W> {
 }
 
 impl<W: AsyncWrite + Unpin> PacedWriter<W> {
-    async fn deliver<T: FrameTransform>(
+    async fn deliver<T: FrameTransform, O: FrameOutput>(
         &mut self,
-        frames: &mut FrameWriter<T>,
+        frames: &mut FrameWriter<T, O>,
         stop: Option<Stop>,
         end: &watch::Sender<Option<EndReason>>,
     ) -> Result<(), EndReason> {
@@ -827,9 +863,9 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
         Err(reason)
     }
 
-    async fn write<T: FrameTransform>(
+    async fn write<T: FrameTransform, O: FrameOutput>(
         &mut self,
-        frames: &mut FrameWriter<T>,
+        frames: &mut FrameWriter<T, O>,
     ) -> Result<(), EndReason> {
         in_time(self.stall, frames.write_to(&mut self.sink)).await
     }
@@ -863,7 +899,6 @@ pub struct RawConnection<T = Identity> {
     pub remote_addr: SocketAddr,
     profile: &'static EndpointProfile,
     announced_compression: Option<CompressionThreshold>,
-    compressed_header: Option<CompressedHeader>,
     client_phase: WirePhase,
     queue: WriterQueue<T>,
     signal: Arc<Notify>,
@@ -959,7 +994,6 @@ impl<T: FrameTransform + Default> RawConnection<T> {
             remote_addr: addr,
             profile: EndpointProfile::NATIVE,
             announced_compression: None,
-            compressed_header: None,
             client_phase: WirePhase::Login,
             signal: Arc::new(Notify::new()),
             writer_end,
@@ -1252,7 +1286,6 @@ impl<T: FrameTransform> RawConnection<T> {
         Some(FrameTarget {
             form: self.queue.shared_form(packet)?,
             compression: self.queue.compression(),
-            header: self.compressed_header,
         })
     }
 
@@ -1987,69 +2020,6 @@ mod tests {
             let status_length = 1 + body_of(&status).len();
             assert_eq!(packet_id_of(&frames[2]) as usize, status_length);
             assert!(frames[2].len() < status_length);
-        });
-    }
-
-    #[test]
-    fn frame_012_a_shared_packet_is_compressed_once_for_each_header() {
-        let header: CompressedHeader =
-            |packet, header| header.extend_from_slice(&(packet.len() as u32).to_be_bytes());
-        let threshold = CompressionThreshold(256);
-        let packet = Bytes::from(vec![5; 1000]);
-        let frame_with = |header| {
-            let mut encoder = PacketEncoder::with_compressed_header(header);
-            encoder.append_encoded(&packet, threshold).unwrap();
-            let mut framed = BytesMut::from(encoder.framed());
-            mcrs_minecraft_protocol::frame::split_frame(&mut framed).unwrap()
-        };
-
-        paused_runtime().block_on(async {
-            let mut frames = SharedFrames::default();
-            let mut appends = Vec::new();
-            let mut connections = Vec::new();
-            for header in [Some(header), None, Some(header), None] {
-                let (near, peer) = tokio::io::duplex(4096);
-                let mut connection = PacketIo::with_compressed_header(near, header)
-                    .into_raw_connection(
-                        SocketAddr::from(([127, 0, 0, 1], 0)),
-                        v26_3(),
-                        Inbound::FromClient,
-                        Identity,
-                        None,
-                    );
-                connection.announce_compression(threshold);
-                connection.add_shared_recipient(&packet, PacketLife::Dispatch, &mut frames);
-                connections.push((connection, peer, frame_with(header)));
-            }
-            for (connection, ..) in &mut connections {
-                let buffers = &mut FrameBuffers::default();
-                appends.push(
-                    connection
-                        .append_shared(packet.clone(), &mut frames, buffers)
-                        .unwrap(),
-                );
-                let own = Bytes::copy_from_slice(&packet);
-                assert_eq!(
-                    connection.append_shared(own, &mut frames, buffers).unwrap(),
-                    SharedAppend::Unframed
-                );
-                connection.flush().unwrap();
-            }
-            assert_eq!(
-                appends,
-                [
-                    SharedAppend::FrameMade,
-                    SharedAppend::FrameMade,
-                    SharedAppend::FrameReused,
-                    SharedAppend::FrameReused,
-                ]
-            );
-            for (_connection, peer, expected) in &mut connections {
-                let mut wire = BytesMut::new();
-                next_frame(peer, &mut wire).await;
-                assert_eq!(next_frame(peer, &mut wire).await, *expected);
-                assert_eq!(next_frame(peer, &mut wire).await, *expected);
-            }
         });
     }
 

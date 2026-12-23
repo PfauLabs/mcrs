@@ -74,13 +74,17 @@ An app that embeds the server sets the `forwarding` field of `ServerNetworkPlugi
 
 ## Read the player address from a PROXY header
 
-A TCP proxy or a load balancer can send a PROXY protocol header before the first Minecraft byte. The header carries the address of the player and nothing else. List the exact IP addresses of your proxies, separated by commas, in `MCRS_PROXY_UPSTREAMS` or in the `proxy_upstreams` field of `ServerNetworkPlugin`. An entry has no port and no range. A value that does not parse stops the binary, and without the variable the server reads no header.
+A TCP proxy or a load balancer can send a PROXY protocol header before the first Minecraft byte. The header carries the address of the player and nothing else. List the exact IP addresses of your proxies, separated by commas, in `MCRS_PROXY_UPSTREAMS` or in the `upstreams` field of `ServerNetworkPlugin`, as `Upstream::new(address).with_proxy_header()`. An entry has no port and no range. A value that does not parse stops the binary, and without the variable the server reads no header.
 
 A connection from a listed address must start with a header of version 1, which is text, or version 2, which is binary. Without a header, or with a broken one, the server closes the connection and sends no Minecraft packet. From any other address, a header breaks the handshake. The source address and port of the header become the client address for the whole connection: the server list ping, the login, the limits below, the operator check and the log. An IPv4 address in IPv6 form, such as `::ffff:203.0.113.7`, counts as the plain IPv4 address.[^pr927]
 
 The limit on new connections from the next section charges the address from the header and not the proxy. A version 2 header with the LOCAL command and a version 1 header with `UNKNOWN` keep the address of the proxy and get no charge, so the server never refuses a health check of the proxy for coming too often. When forwarding is on as well, the forwarded address replaces the address from the header after the check.
 
 Nobody has run this feature against a real HAProxy or nginx yet. The tests write the headers by hand, so this page shows no proxy configuration. The [proxy-protocol spec](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/proxy-protocol.md) states the format rules.
+
+## Change the frames for your own proxy
+
+Some proxies expect their own layout of a compressed frame, such as the packet id in front of the compressed data. An app that embeds the server gives `Upstream` a function with `with_frame_hook`. It applies only to connections from the address of that proxy, and all other players get the frames of the game. The server binary has no variable for it. The [README of the listener](https://github.com/PfauLabs/mcrs/blob/main/crates/network/mcrs_minecraft_network_server/README.md) shows an example.
 
 ## Limit players and logins
 

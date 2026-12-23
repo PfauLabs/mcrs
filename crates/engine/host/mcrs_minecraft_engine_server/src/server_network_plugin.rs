@@ -1,12 +1,11 @@
-use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
+use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 
 use bevy_app::{App, AppExit, Plugin};
 use mcrs_minecraft_engine_connection::InboundRateLimit;
 use mcrs_minecraft_engine_connection::NetworkPlugin;
 use mcrs_minecraft_engine_player_state::ClientInfoPlugin;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network_server::{DisconnectTexts, ForwardingSecret, default_favicon};
-use mcrs_minecraft_protocol::frame::CompressedHeader;
+use mcrs_minecraft_network_server::{DisconnectTexts, ForwardingSecret, Upstream, default_favicon};
 use mcrs_minecraft_protocol_translation::Selector;
 
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
@@ -23,7 +22,6 @@ pub struct ServerNetworkPlugin {
     pub announce_on_lan: bool,
     pub offer_known_packs: bool,
     pub compression_threshold: NetworkCompressionThreshold,
-    pub compressed_header: Option<CompressedHeader>,
     pub join_limits: JoinLimits,
     pub motd: String,
     pub favicon: Option<String>,
@@ -35,7 +33,7 @@ pub struct ServerNetworkPlugin {
     pub profile: ServerProfile,
     pub login: LoginSettings,
     pub forwarding: Option<ForwardingSecret>,
-    pub proxy_upstreams: Vec<IpAddr>,
+    pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
     pub selector: Selector,
 }
@@ -61,7 +59,6 @@ impl Default for ServerNetworkPlugin {
             announce_on_lan: true,
             offer_known_packs: true,
             compression_threshold: NetworkCompressionThreshold::default(),
-            compressed_header: None,
             join_limits: JoinLimits::default(),
             motd: "mcrs Server".to_owned(),
             favicon: Some(default_favicon()),
@@ -73,7 +70,7 @@ impl Default for ServerNetworkPlugin {
             profile: ServerProfile::default(),
             login: LoginSettings::default(),
             forwarding: None,
-            proxy_upstreams: Vec::new(),
+            upstreams: Vec::new(),
             disconnect: DisconnectTexts::default(),
             selector: Selector::default(),
         }
@@ -101,9 +98,8 @@ impl Plugin for ServerNetworkPlugin {
             rate_limit: self.rate_limit,
             nbt_budget: self.nbt_budget,
             per_ip_accept_limit: self.forwarding.is_none(),
-            proxy_upstreams: self.proxy_upstreams.clone(),
+            upstreams: self.upstreams.clone(),
             disconnect: self.disconnect.clone(),
-            compressed_header: self.compressed_header,
             selector: self.selector,
         });
         app.insert_resource(self.compression_threshold);

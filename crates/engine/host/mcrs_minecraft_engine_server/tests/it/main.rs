@@ -1,7 +1,7 @@
 #![cfg(test)]
 
-mod compressed_header;
 mod connection_limits;
+mod frame_hook;
 mod movement_layers;
 mod new_world;
 mod online_login;

@@ -22,7 +22,7 @@ use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThresh
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::Language;
-use mcrs_minecraft_network_server::{EmptyForwardingSecret, ForwardingSecret};
+use mcrs_minecraft_network_server::{EmptyForwardingSecret, ForwardingSecret, Upstream};
 use mcrs_minecraft_protocol_translation::Selector;
 use mcrs_minecraft_random::zoom::obfuscate_seed;
 use mcrs_minecraft_server::MinecraftServerPlugins;
@@ -226,7 +226,11 @@ fn network(
         enable_status: settings.enable_status,
         login: login_settings(settings),
         forwarding,
-        proxy_upstreams: settings.proxy_upstreams.clone(),
+        upstreams: settings
+            .proxy_upstreams
+            .iter()
+            .map(|address| Upstream::new(*address).with_proxy_header())
+            .collect(),
         selector: selector(settings, world),
         ..defaults
     })

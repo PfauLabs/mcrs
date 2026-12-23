@@ -2,6 +2,7 @@ use bevy_app::App;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_connection::NetworkPlugin;
 use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_network_server::Upstream;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
 use mcrs_minecraft_protocol::status::StatusRequest;
@@ -18,7 +19,7 @@ const PAST_THE_FRAME_THAT_A_HEADER_ANNOUNCES: &str =
 
 fn server_trusting(upstream: IpAddr) -> (App, SocketAddr) {
     crate::support::server(NetworkPlugin {
-        proxy_upstreams: vec![upstream],
+        upstreams: vec![Upstream::new(upstream).with_proxy_header()],
         ..Default::default()
     })
 }

@@ -2,12 +2,13 @@ use crate::accept::{self, AcceptSettings};
 use crate::intent::{DisconnectTexts, IntentSettings};
 use crate::listen_error::ListenError;
 use crate::status::{StatusFrames, StatusPlayers, StatusSettings};
+use crate::upstream::Upstream;
 use crate::{lan, webtransport};
 use bytes::Bytes;
 use mcrs_minecraft_network::{ConnectionPackets, KeepAliveSource, RawConnection};
-use mcrs_minecraft_protocol::frame::{CompressedHeader, TransformSelector};
+use mcrs_minecraft_protocol::frame::TransformSelector;
 use socket2::{Domain, Protocol, Socket, Type};
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 use tokio::net::TcpListener;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{Receiver, Sender, channel};
@@ -26,10 +27,9 @@ pub struct ListenSettings<S: TransformSelector> {
     pub hide_online_players: bool,
     pub enable_status: bool,
     pub per_ip_accept_limit: bool,
-    pub proxy_upstreams: Vec<IpAddr>,
+    pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
     pub keep_alive: KeepAliveSource,
-    pub compressed_header: Option<CompressedHeader>,
     pub selector: S,
 }
 
@@ -136,16 +136,11 @@ pub fn listen<S: TransformSelector>(
             disconnect: settings.disconnect.bodies()?,
             keep_alive: settings.keep_alive,
         },
-        compressed_header: settings.compressed_header,
         selector: settings.selector,
     };
     let accept = AcceptSettings {
         per_ip_limit: settings.per_ip_accept_limit,
-        proxy_upstreams: settings
-            .proxy_upstreams
-            .iter()
-            .map(IpAddr::to_canonical)
-            .collect(),
+        upstreams: settings.upstreams,
     };
     status.publish(&StatusPlayers::default())?;
 

@@ -1,0 +1,523 @@
+use std::collections::VecDeque;
+use std::io::{self, IoSlice};
+use std::ops::Range;
+
+use bytes::{Buf, Bytes};
+use mcrs_minecraft_cipher::{StreamEncryptor, StreamKey};
+use mcrs_minecraft_protocol::frame::{FrameError, MAX_FRAME_BODY};
+use mcrs_minecraft_protocol::{CompressionThreshold, Decode, Encode, PacketEncoder, VarInt};
+use tokio::io::{AsyncWrite, AsyncWriteExt};
+
+use crate::outbound::packet_id;
+
+pub type FrameHook = fn(frame: &CompressedFrame<'_>, body: &mut FrameBody);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CompressedFrame<'a> {
+    pub id: VarInt,
+    pub data_length: VarInt,
+    pub stream: &'a [u8],
+}
+
+impl<'a> CompressedFrame<'a> {
+    fn read(id: i32, frame: &'a [u8]) -> Option<Self> {
+        let mut stream = frame;
+        VarInt::decode(&mut stream).ok()?;
+        let data_length = VarInt::decode(&mut stream).ok()?;
+        (data_length.0 > 0).then_some(Self {
+            id: VarInt(id),
+            data_length,
+            stream,
+        })
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct FrameBody {
+    own: Vec<u8>,
+    streams: Vec<usize>,
+}
+
+impl FrameBody {
+    pub fn bytes(&mut self, bytes: &[u8]) {
+        self.own.extend_from_slice(bytes);
+    }
+
+    pub fn var_int(&mut self, value: VarInt) {
+        let mut bytes = [0; VarInt::MAX_SIZE];
+        if value.encode(&mut bytes[..]).is_ok() {
+            self.bytes(bytes.get(..value.written_size()).unwrap_or_default());
+        }
+    }
+
+    pub fn stream(&mut self) {
+        self.streams.push(self.own.len());
+    }
+
+    fn fill(&mut self, hook: FrameHook, frame: &CompressedFrame<'_>) -> Result<VarInt, FrameError> {
+        self.own.clear();
+        self.streams.clear();
+        hook(frame, self);
+        let streams = self.streams.len().saturating_mul(frame.stream.len());
+        let len = self.own.len().saturating_add(streams);
+        if len == 0 {
+            return Err(FrameError::ZeroLength);
+        }
+        i32::try_from(len)
+            .ok()
+            .filter(|_| len <= MAX_FRAME_BODY)
+            .map(VarInt)
+            .ok_or(FrameError::FrameTooLarge { len })
+    }
+
+    fn append_to(
+        &mut self,
+        chunks: &mut FrameChunks,
+        length: VarInt,
+        append_stream: impl Fn(&mut FrameChunks),
+    ) {
+        let end = self.own.len();
+        self.var_int(length);
+        let (own, length) = self.own.split_at_checked(end).unwrap_or_default();
+        chunks.append(length);
+        let mut start = 0;
+        for &stream in &self.streams {
+            chunks.append(own.get(start..stream).unwrap_or_default());
+            append_stream(chunks);
+            start = stream;
+        }
+        chunks.append(own.get(start..).unwrap_or_default());
+    }
+}
+
+pub(crate) trait FrameOutput {
+    fn append_packet(
+        &mut self,
+        chunks: &mut FrameChunks,
+        packet: &[u8],
+        compression: CompressionThreshold,
+    ) -> Result<(), FrameError>;
+
+    fn append_shared(
+        &mut self,
+        chunks: &mut FrameChunks,
+        frame: Bytes,
+        id: i32,
+        compression: CompressionThreshold,
+    ) -> Result<(), FrameError>;
+
+    fn capacity(&self) -> usize {
+        0
+    }
+
+    fn release_compressor(&mut self) {}
+
+    fn release_buffers(&mut self) {}
+}
+
+pub(crate) struct Untouched;
+
+impl FrameOutput for Untouched {
+    fn append_packet(
+        &mut self,
+        chunks: &mut FrameChunks,
+        packet: &[u8],
+        compression: CompressionThreshold,
+    ) -> Result<(), FrameError> {
+        chunks.encoder.append_encoded(packet, compression)
+    }
+
+    fn append_shared(
+        &mut self,
+        chunks: &mut FrameChunks,
+        frame: Bytes,
+        _id: i32,
+        _compression: CompressionThreshold,
+    ) -> Result<(), FrameError> {
+        chunks.push_shared(frame);
+        Ok(())
+    }
+}
+
+pub(crate) struct Hooked {
+    hook: FrameHook,
+    body: FrameBody,
+    encoder: PacketEncoder,
+}
+
+impl Hooked {
+    pub(crate) fn new(hook: FrameHook) -> Self {
+        Self {
+            hook,
+            body: FrameBody::default(),
+            encoder: PacketEncoder::new(),
+        }
+    }
+}
+
+impl FrameOutput for Hooked {
+    fn append_packet(
+        &mut self,
+        chunks: &mut FrameChunks,
+        packet: &[u8],
+        compression: CompressionThreshold,
+    ) -> Result<(), FrameError> {
+        if compression.0 < 0 {
+            return chunks.encoder.append_encoded(packet, compression);
+        }
+        self.encoder.clear();
+        self.encoder.append_encoded(packet, compression)?;
+        let id = packet_id(packet).ok_or(FrameError::MalformedId)?;
+        let encoded = self.encoder.framed();
+        let Some(frame) = CompressedFrame::read(id, encoded) else {
+            chunks.append(encoded);
+            return Ok(());
+        };
+        let length = self.body.fill(self.hook, &frame)?;
+        self.body
+            .append_to(chunks, length, |chunks| chunks.append(frame.stream));
+        Ok(())
+    }
+
+    fn append_shared(
+        &mut self,
+        chunks: &mut FrameChunks,
+        shared: Bytes,
+        id: i32,
+        compression: CompressionThreshold,
+    ) -> Result<(), FrameError> {
+        let compressed = (compression.0 >= 0)
+            .then(|| CompressedFrame::read(id, &shared))
+            .flatten();
+        let Some(frame) = compressed else {
+            chunks.push_shared(shared);
+            return Ok(());
+        };
+        let length = self.body.fill(self.hook, &frame)?;
+        self.body.append_to(chunks, length, |chunks| {
+            chunks.push_shared(shared.slice_ref(frame.stream));
+        });
+        Ok(())
+    }
+
+    fn capacity(&self) -> usize {
+        self.encoder
+            .capacity()
+            .saturating_add(self.body.own.capacity())
+    }
+
+    fn release_compressor(&mut self) {
+        self.encoder.release_compressor();
+    }
+
+    fn release_buffers(&mut self) {
+        *self = Self::new(self.hook);
+    }
+}
+
+enum WireChunk {
+    Framed(Range<usize>),
+    Shared(Bytes),
+}
+
+impl WireChunk {
+    fn bytes<'a>(&'a self, framed: &'a [u8]) -> &'a [u8] {
+        match self {
+            Self::Framed(range) => framed.get(range.clone()).unwrap_or_default(),
+            Self::Shared(frame) => frame,
+        }
+    }
+}
+
+struct Unsent<'a> {
+    framed: &'a [u8],
+    chunks: &'a mut VecDeque<WireChunk>,
+}
+
+impl Buf for Unsent<'_> {
+    fn remaining(&self) -> usize {
+        self.chunks
+            .iter()
+            .map(|chunk| chunk.bytes(self.framed).len())
+            .sum()
+    }
+
+    fn has_remaining(&self) -> bool {
+        !self.chunks.is_empty()
+    }
+
+    fn chunk(&self) -> &[u8] {
+        self.chunks
+            .front()
+            .map_or(&[], |chunk| chunk.bytes(self.framed))
+    }
+
+    fn chunks_vectored<'a>(&'a self, slices: &mut [IoSlice<'a>]) -> usize {
+        slices
+            .iter_mut()
+            .zip(self.chunks.iter())
+            .map(|(slice, chunk)| *slice = IoSlice::new(chunk.bytes(self.framed)))
+            .count()
+    }
+
+    fn advance(&mut self, mut written: usize) {
+        while let Some(chunk) = self.chunks.front_mut() {
+            let len = chunk.bytes(self.framed).len();
+            if written < len {
+                match chunk {
+                    WireChunk::Framed(range) => range.start = range.start.saturating_add(written),
+                    WireChunk::Shared(frame) => frame.advance(written),
+                }
+                return;
+            }
+            written = written.saturating_sub(len);
+            self.chunks.pop_front();
+        }
+    }
+}
+
+pub(crate) struct FrameChunks {
+    encoder: PacketEncoder,
+    cipher: Option<StreamEncryptor>,
+    chunks: VecDeque<WireChunk>,
+}
+
+impl FrameChunks {
+    pub(crate) fn new(encoder: PacketEncoder) -> Self {
+        Self {
+            encoder,
+            cipher: None,
+            chunks: VecDeque::new(),
+        }
+    }
+
+    pub(crate) fn with_cipher(mut self, cipher: Option<StreamEncryptor>) -> Self {
+        self.cipher = cipher;
+        self
+    }
+
+    pub(crate) fn switch_cipher(&mut self, key: &StreamKey) {
+        self.close_framed();
+        self.cipher.get_or_insert_with(|| StreamEncryptor::new(key));
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &[u8]> {
+        let framed = self.encoder.framed();
+        self.chunks.iter().map(move |chunk| chunk.bytes(framed))
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.chunks.clear();
+        self.encoder.clear();
+    }
+
+    pub(crate) async fn write_to<W: AsyncWrite + Unpin>(
+        &mut self,
+        writer: &mut W,
+    ) -> io::Result<()> {
+        let mut unsent = Unsent {
+            framed: self.encoder.framed(),
+            chunks: &mut self.chunks,
+        };
+        writer.write_all_buf(&mut unsent).await?;
+        self.encoder.clear();
+        Ok(())
+    }
+
+    pub(crate) fn capacity(&self) -> usize {
+        self.encoder.capacity()
+    }
+
+    pub(crate) fn release_buffers(&mut self) {
+        drop(self.encoder.take());
+    }
+
+    pub(crate) fn shrink_to(&mut self, chunks: usize) {
+        self.chunks.shrink_to(chunks);
+    }
+
+    pub(crate) fn end_batch(&mut self) {
+        self.close_framed();
+        self.encoder.release_compressor();
+    }
+
+    fn append(&mut self, bytes: &[u8]) {
+        self.encoder.append_framed(bytes);
+    }
+
+    fn push_shared(&mut self, frame: Bytes) {
+        if self.cipher.is_some() {
+            self.append(&frame);
+        } else {
+            self.close_framed();
+            self.chunks.push_back(WireChunk::Shared(frame));
+        }
+    }
+
+    fn close_framed(&mut self) {
+        let cipher = &mut self.cipher;
+        let range = self.encoder.seal(|bytes| {
+            if let Some(cipher) = cipher {
+                cipher.encrypt(bytes);
+            }
+        });
+        if !range.is_empty() {
+            self.chunks.push_back(WireChunk::Framed(range));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use mcrs_minecraft_cipher::StreamDecryptor;
+
+    use super::*;
+
+    const COMPRESSION: CompressionThreshold = CompressionThreshold(256);
+
+    fn id_first(frame: &CompressedFrame<'_>, body: &mut FrameBody) {
+        body.var_int(frame.data_length);
+        body.var_int(frame.id);
+        body.stream();
+        body.bytes(b"end");
+    }
+
+    fn packet(id: i32, len: usize) -> Vec<u8> {
+        let mut packet = Vec::new();
+        VarInt(id).encode(&mut packet).unwrap();
+        packet.resize(len, 7);
+        packet
+    }
+
+    fn encoded(packet: &[u8]) -> Bytes {
+        let mut encoder = PacketEncoder::new();
+        encoder.append_encoded(packet, COMPRESSION).unwrap();
+        encoder.take().into()
+    }
+
+    fn with_id_first(id: i32, packet: &[u8]) -> Vec<u8> {
+        let frame = encoded(packet);
+        let stream = CompressedFrame::read(id, &frame).unwrap().stream;
+        let mut body = Vec::new();
+        VarInt(i32::try_from(packet.len()).unwrap())
+            .encode(&mut body)
+            .unwrap();
+        VarInt(id).encode(&mut body).unwrap();
+        body.extend_from_slice(stream);
+        body.extend_from_slice(b"end");
+        let mut wire = Vec::new();
+        VarInt(i32::try_from(body.len()).unwrap())
+            .encode(&mut wire)
+            .unwrap();
+        wire.extend_from_slice(&body);
+        wire
+    }
+
+    #[test]
+    fn frame_012_a_hook_lays_out_own_and_shared_compressed_frames() {
+        let id = 200;
+        let large = packet(id, 5000);
+        let small = packet(id, 40);
+        let expected = [
+            with_id_first(id, &large),
+            encoded(&small).to_vec(),
+            with_id_first(id, &large),
+            encoded(&small).to_vec(),
+        ]
+        .concat();
+        let key = StreamKey::new([7; 16], [9; 16]);
+        for cipher in [None, Some(StreamEncryptor::new(&key))] {
+            let encrypted = cipher.is_some();
+            let mut chunks = FrameChunks::new(PacketEncoder::new()).with_cipher(cipher);
+            let mut output = Hooked::new(id_first);
+            for packet in [&large, &small] {
+                output
+                    .append_packet(&mut chunks, packet, COMPRESSION)
+                    .unwrap();
+            }
+            for packet in [&large, &small] {
+                output
+                    .append_shared(&mut chunks, encoded(packet), id, COMPRESSION)
+                    .unwrap();
+            }
+            chunks.end_batch();
+            let mut wire = chunks.iter().collect::<Vec<_>>().concat();
+            if encrypted {
+                StreamDecryptor::new(&key).decrypt(&mut wire);
+            }
+            assert_eq!(wire, expected, "encrypted: {encrypted}");
+        }
+    }
+
+    #[test]
+    fn frame_012_the_stream_of_a_shared_frame_is_not_copied() {
+        let shared = encoded(&packet(1, 5000));
+        let stream = CompressedFrame::read(1, &shared).unwrap().stream;
+        let mut chunks = FrameChunks::new(PacketEncoder::new());
+        Hooked::new(id_first)
+            .append_shared(&mut chunks, shared.clone(), 1, COMPRESSION)
+            .unwrap();
+        assert!(chunks.iter().any(|chunk| std::ptr::eq(chunk, stream)));
+    }
+
+    #[test]
+    fn frame_012_a_body_of_a_wrong_size_is_refused_and_writes_nothing() {
+        let hooks: [(FrameHook, FrameError); 2] = [
+            (|_, _| {}, FrameError::ZeroLength),
+            (
+                |_, body| body.bytes(&vec![0; MAX_FRAME_BODY + 1]),
+                FrameError::FrameTooLarge {
+                    len: MAX_FRAME_BODY + 1,
+                },
+            ),
+        ];
+        for (hook, error) in hooks {
+            let mut chunks = FrameChunks::new(PacketEncoder::new());
+            let mut output = Hooked::new(hook);
+            let packet = packet(1, 5000);
+            assert_eq!(
+                output.append_packet(&mut chunks, &packet, COMPRESSION),
+                Err(error)
+            );
+            assert_eq!(
+                output.append_shared(&mut chunks, encoded(&packet), 1, COMPRESSION),
+                Err(error)
+            );
+            chunks.end_batch();
+            assert_eq!(chunks.iter().count(), 0);
+        }
+    }
+
+    #[test]
+    fn a_write_that_stops_anywhere_continues_at_the_next_byte() {
+        let framed: Vec<u8> = (0..10).collect();
+        let shared = Bytes::from_static(&[100, 101, 102]);
+        let expected = [&framed[..4], &shared, &framed[4..], &shared].concat();
+        for step in 1..=expected.len() {
+            let mut chunks = VecDeque::from([
+                WireChunk::Framed(0..4),
+                WireChunk::Shared(shared.clone()),
+                WireChunk::Framed(4..10),
+                WireChunk::Shared(shared.clone()),
+            ]);
+            let mut unsent = Unsent {
+                framed: &framed,
+                chunks: &mut chunks,
+            };
+            let mut sent = Vec::new();
+            while unsent.has_remaining() {
+                let mut slices = [IoSlice::new(&[]); 3];
+                let filled = unsent.chunks_vectored(&mut slices);
+                let ready: Vec<u8> = slices[..filled]
+                    .iter()
+                    .flat_map(|slice| slice.iter())
+                    .copied()
+                    .collect();
+                let written = step.min(ready.len());
+                sent.extend_from_slice(&ready[..written]);
+                unsent.advance(written);
+            }
+            assert_eq!(sent, expected, "step {step}");
+        }
+    }
+}

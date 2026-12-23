@@ -1,22 +1,21 @@
 use std::collections::VecDeque;
-use std::io::IoSlice;
-use std::ops::Range;
 use std::{io, iter, mem};
 
-use bytes::{Buf, Bytes, BytesMut};
+use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_cipher::{StreamEncryptor, StreamKey};
 use mcrs_minecraft_protocol::common::KeepAlive;
 use mcrs_minecraft_protocol::frame::{
-    Budget, CloseClass, FrameTransform, Identity, TransformFault, Translated,
+    Budget, CloseClass, FrameError, FrameTransform, Identity, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::{
     CompressionThreshold, ConnectionState, Decode, Encode, EndpointProfile, Packet, PacketEncoder,
     RECORD_LENGTH_BYTES, SwitchMode, VarInt, configuration, game, login, login_26_3,
     record_packets, translate_records, write_record,
 };
-use tokio::io::{AsyncWrite, AsyncWriteExt};
+use tokio::io::AsyncWrite;
 use tracing::warn;
 
+use crate::frame_output::{FrameChunks, FrameOutput, Untouched};
 use crate::session_end::{DisconnectBodies, EndReason};
 
 pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
@@ -463,74 +462,12 @@ pub(crate) enum Stop {
     Ended(EndReason),
 }
 
-enum WireChunk {
-    Framed(Range<usize>),
-    Shared(Bytes),
-}
-
-struct Unsent<'a> {
-    framed: &'a [u8],
-    chunks: &'a mut VecDeque<WireChunk>,
-}
-
-impl WireChunk {
-    fn bytes<'a>(&'a self, framed: &'a [u8]) -> &'a [u8] {
-        match self {
-            Self::Framed(range) => framed.get(range.clone()).unwrap_or_default(),
-            Self::Shared(frame) => frame,
-        }
-    }
-}
-
-impl Buf for Unsent<'_> {
-    fn remaining(&self) -> usize {
-        self.chunks
-            .iter()
-            .map(|chunk| chunk.bytes(self.framed).len())
-            .sum()
-    }
-
-    fn has_remaining(&self) -> bool {
-        !self.chunks.is_empty()
-    }
-
-    fn chunk(&self) -> &[u8] {
-        self.chunks
-            .front()
-            .map_or(&[], |chunk| chunk.bytes(self.framed))
-    }
-
-    fn chunks_vectored<'a>(&'a self, slices: &mut [IoSlice<'a>]) -> usize {
-        slices
-            .iter_mut()
-            .zip(self.chunks.iter())
-            .map(|(slice, chunk)| *slice = IoSlice::new(chunk.bytes(self.framed)))
-            .count()
-    }
-
-    fn advance(&mut self, mut written: usize) {
-        while let Some(chunk) = self.chunks.front_mut() {
-            let len = chunk.bytes(self.framed).len();
-            if written < len {
-                match chunk {
-                    WireChunk::Framed(range) => range.start = range.start.saturating_add(written),
-                    WireChunk::Shared(frame) => frame.advance(written),
-                }
-                return;
-            }
-            written = written.saturating_sub(len);
-            self.chunks.pop_front();
-        }
-    }
-}
-
-pub(crate) struct FrameWriter<T: FrameTransform = Identity> {
-    encoder: PacketEncoder,
+pub(crate) struct FrameWriter<T: FrameTransform = Identity, O = Untouched> {
+    chunks: FrameChunks,
+    output: O,
     compression: CompressionThreshold,
-    cipher: Option<StreamEncryptor>,
     transform: T,
     buffers: FrameBuffers<T>,
-    chunks: VecDeque<WireChunk>,
     closer: Option<Closer>,
 }
 
@@ -541,18 +478,38 @@ impl<T: FrameTransform> FrameWriter<T> {
         transform: T,
     ) -> Self {
         Self {
-            encoder,
+            chunks: FrameChunks::new(encoder),
+            output: Untouched,
             compression,
-            cipher: None,
             transform,
             buffers: FrameBuffers::default(),
-            chunks: VecDeque::new(),
             closer: None,
+        }
+    }
+}
+
+impl<T: FrameTransform, O: FrameOutput> FrameWriter<T, O> {
+    pub(crate) fn with_output<P: FrameOutput>(self, output: P) -> FrameWriter<T, P> {
+        let Self {
+            chunks,
+            output: _,
+            compression,
+            transform,
+            buffers,
+            closer,
+        } = self;
+        FrameWriter {
+            chunks,
+            output,
+            compression,
+            transform,
+            buffers,
+            closer,
         }
     }
 
     pub(crate) fn with_cipher(mut self, cipher: Option<StreamEncryptor>) -> Self {
-        self.cipher = cipher;
+        self.chunks = self.chunks.with_cipher(cipher);
         self
     }
 
@@ -574,37 +531,31 @@ impl<T: FrameTransform> FrameWriter<T> {
     }
 
     pub(crate) fn chunks(&self) -> impl Iterator<Item = &[u8]> {
-        let framed = self.encoder.framed();
-        self.chunks.iter().map(move |chunk| chunk.bytes(framed))
+        self.chunks.iter()
     }
 
     pub(crate) fn clear(&mut self) {
         self.chunks.clear();
-        self.encoder.clear();
     }
 
     pub(crate) async fn write_to<W: AsyncWrite + Unpin>(
         &mut self,
         writer: &mut W,
     ) -> io::Result<()> {
-        let mut unsent = Unsent {
-            framed: self.encoder.framed(),
-            chunks: &mut self.chunks,
-        };
-        writer.write_all_buf(&mut unsent).await?;
-        self.encoder.clear();
-        Ok(())
+        self.chunks.write_to(writer).await
     }
 
     fn capacity(&self) -> usize {
-        self.encoder
+        self.chunks
             .capacity()
+            .saturating_add(self.output.capacity())
             .saturating_add(self.buffers.capacity())
     }
 
     pub(crate) fn release_large_buffers(&mut self) {
         if self.capacity() > KEPT_WHILE_IDLE {
-            drop(self.encoder.take());
+            self.chunks.release_buffers();
+            self.output.release_buffers();
             self.buffers = FrameBuffers::default();
         }
         self.chunks.shrink_to(PARTS_KEPT_WHILE_IDLE);
@@ -617,8 +568,8 @@ impl<T: FrameTransform> FrameWriter<T> {
     }
 
     fn end_batch(&mut self) {
-        self.close_framed();
-        self.encoder.release_compressor();
+        self.chunks.end_batch();
+        self.output.release_compressor();
     }
 
     fn frame_parts(&mut self, batch: OutboundBatch) -> Option<Stop> {
@@ -632,19 +583,17 @@ impl<T: FrameTransform> FrameWriter<T> {
                 }
                 OutboundPart::Shared(packet) => self.append(&packet),
                 OutboundPart::Framed { frame, id } => {
-                    self.push_shared(frame);
-                    self.observe(id);
-                    None
+                    let appended =
+                        self.output
+                            .append_shared(&mut self.chunks, frame, id, self.compression);
+                    self.framed(appended, Some(id), CloseClass::Internal)
                 }
                 OutboundPart::Compression(threshold) => {
                     self.compression = threshold;
                     None
                 }
                 OutboundPart::Cipher(key) => {
-                    self.close_framed();
-                    if self.cipher.is_none() {
-                        self.cipher = Some(StreamEncryptor::new(&key));
-                    }
+                    self.chunks.switch_cipher(&key);
                     None
                 }
                 OutboundPart::LoginAcknowledged => {
@@ -688,7 +637,10 @@ impl<T: FrameTransform> FrameWriter<T> {
         }
         let native = record.get(RECORD_LENGTH_BYTES..).unwrap_or_default();
         let packet = self.transform.connection_packet(state, native, translation);
-        let stop = match self.encoder.append_encoded(packet, self.compression) {
+        let stop = match self
+            .output
+            .append_packet(&mut self.chunks, packet, self.compression)
+        {
             Ok(()) => None,
             Err(error) => Some(self.end(
                 EndReason::Budget(Budget::Output(error)),
@@ -725,9 +677,21 @@ impl<T: FrameTransform> FrameWriter<T> {
     }
 
     fn encode(&mut self, packet: &[u8], class: CloseClass) -> Option<Stop> {
-        match self.encoder.append_encoded(packet, self.compression) {
+        let appended = self
+            .output
+            .append_packet(&mut self.chunks, packet, self.compression);
+        self.framed(appended, packet_id(packet), class)
+    }
+
+    fn framed(
+        &mut self,
+        appended: Result<(), FrameError>,
+        id: Option<i32>,
+        class: CloseClass,
+    ) -> Option<Stop> {
+        match appended {
             Ok(()) => {
-                if let Some(id) = packet_id(packet) {
+                if let Some(id) = id {
                     self.observe(id);
                 }
                 None
@@ -767,31 +731,11 @@ impl<T: FrameTransform> FrameWriter<T> {
         let body = self
             .transform
             .connection_packet(state, native, &mut self.buffers.translation);
-        if let Err(error) = self.encoder.append_encoded(body, self.compression) {
+        if let Err(error) = self
+            .output
+            .append_packet(&mut self.chunks, body, self.compression)
+        {
             warn!("the disconnect could not be framed: {error:#}");
-        }
-    }
-}
-
-impl<T: FrameTransform> FrameWriter<T> {
-    fn close_framed(&mut self) {
-        let cipher = &mut self.cipher;
-        let range = self.encoder.seal(|bytes| {
-            if let Some(cipher) = cipher {
-                cipher.encrypt(bytes);
-            }
-        });
-        if !range.is_empty() {
-            self.chunks.push_back(WireChunk::Framed(range));
-        }
-    }
-
-    fn push_shared(&mut self, frame: Bytes) {
-        if self.cipher.is_some() {
-            self.encoder.append_framed(&frame);
-        } else {
-            self.close_framed();
-            self.chunks.push_back(WireChunk::Shared(frame));
         }
     }
 }
@@ -1134,7 +1078,7 @@ mod tests {
         for _ in 0..4 {
             assert_eq!(writer.append(packet), None);
         }
-        writer.close_framed();
+        writer.chunks.end_batch();
         writer.clear();
         let mut buffers = FrameBuffers::default();
 
@@ -1146,39 +1090,6 @@ mod tests {
         assert_eq!(translated.as_ptr(), records.as_ptr());
         assert_eq!(shared, Translated::Unchanged);
         assert_eq!(framed, None);
-    }
-
-    #[test]
-    fn a_write_that_stops_anywhere_continues_at_the_next_byte() {
-        let framed: Vec<u8> = (0..10).collect();
-        let shared = Bytes::from_static(&[100, 101, 102]);
-        let expected = [&framed[..4], &shared, &framed[4..], &shared].concat();
-        for step in 1..=expected.len() {
-            let mut chunks = VecDeque::from([
-                WireChunk::Framed(0..4),
-                WireChunk::Shared(shared.clone()),
-                WireChunk::Framed(4..10),
-                WireChunk::Shared(shared.clone()),
-            ]);
-            let mut unsent = Unsent {
-                framed: &framed,
-                chunks: &mut chunks,
-            };
-            let mut sent = Vec::new();
-            while unsent.has_remaining() {
-                let mut slices = [IoSlice::new(&[]); 3];
-                let filled = unsent.chunks_vectored(&mut slices);
-                let ready: Vec<u8> = slices[..filled]
-                    .iter()
-                    .flat_map(|slice| slice.iter())
-                    .copied()
-                    .collect();
-                let written = step.min(ready.len());
-                sent.extend_from_slice(&ready[..written]);
-                unsent.advance(written);
-            }
-            assert_eq!(sent, expected, "step {step}");
-        }
     }
 
     fn capacity_after_an_idle_writer<T: FrameTransform>(

@@ -1,5 +1,7 @@
 use crate::intent::{IntentSettings, handle_intent};
 use crate::proxy_header::read_proxy_header;
+use crate::upstream::{Upstream, UpstreamRules};
+use mcrs_minecraft_network::FrameHook;
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::frame::TransformSelector;
 use socket2::SockRef;
@@ -55,7 +57,7 @@ impl TokenBucket {
 
 pub(crate) struct AcceptSettings {
     pub(crate) per_ip_limit: bool,
-    pub(crate) proxy_upstreams: Box<[IpAddr]>,
+    pub(crate) upstreams: Vec<Upstream>,
 }
 
 pub(crate) struct AcceptGate {
@@ -128,10 +130,8 @@ pub(crate) async fn start_accept_loop<X: TransformSelector>(
         };
         match listener.accept().await {
             Ok((mut socket, socket_addr)) => {
-                let behind_proxy = accept
-                    .proxy_upstreams
-                    .contains(&socket_addr.ip().to_canonical());
-                if !behind_proxy && per_ip_limit && !gate.admit(socket_addr.ip()) {
+                let upstream = UpstreamRules::of(socket_addr.ip(), &accept.upstreams);
+                if !upstream.proxy_header && per_ip_limit && !gate.admit(socket_addr.ip()) {
                     continue;
                 }
                 let intent = intent.clone();
@@ -139,13 +139,14 @@ pub(crate) async fn start_accept_loop<X: TransformSelector>(
                 tokio::spawn(async move {
                     let _slot = slot;
                     let connection = async {
-                        let remote_addr = if behind_proxy {
+                        let remote_addr = if upstream.proxy_header {
                             client_behind_proxy(&mut socket, socket_addr, &gate, per_ip_limit).await
                         } else {
                             Some(socket_addr)
                         };
                         if let Some(remote_addr) = remote_addr {
-                            handle_connection(intent, socket, remote_addr).await;
+                            handle_connection(intent, socket, remote_addr, upstream.frame_hook)
+                                .await;
                         }
                     };
                     if let Err(e) = timeout(HANDLE_CONNECTION_TIMEOUT, connection).await {
@@ -181,6 +182,7 @@ async fn handle_connection<X: TransformSelector>(
     intent: IntentSettings<X>,
     stream: tokio::net::TcpStream,
     remote_addr: std::net::SocketAddr,
+    frame_hook: Option<FrameHook>,
 ) {
     if let Err(e) = stream.set_nodelay(true) {
         warn!("Failed to set nodelay on {}: {}", remote_addr, e);
@@ -188,7 +190,7 @@ async fn handle_connection<X: TransformSelector>(
     if let Err(e) = SockRef::from(&stream).set_send_buffer_size(SEND_BUFFER_BYTES) {
         warn!("Failed to set the send buffer on {}: {}", remote_addr, e);
     }
-    let io = PacketIo::with_compressed_header(stream, intent.compressed_header);
+    let io = PacketIo::new(stream).with_frame_hook(frame_hook);
     if let Err(e) = handle_intent(intent, io, remote_addr).await {
         warn!("Error during handshake with {}: {}", remote_addr, e);
     }

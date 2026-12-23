@@ -1,6 +1,7 @@
 #[cfg(target_family = "wasm")]
 pub mod browser;
 mod certificate_hash_error;
+mod frame_output;
 pub mod identity;
 mod inbound;
 pub mod join;
@@ -20,6 +21,7 @@ pub use std::time::Instant;
 pub use web_time::Instant;
 
 pub use crate::certificate_hash_error::CertificateHashError;
+pub use crate::frame_output::{CompressedFrame, FrameBody, FrameHook};
 pub use crate::join_error::JoinError;
 pub use crate::outbound::FrameBuffers;
 pub use crate::outbound::MAX_QUEUED_BYTES_PER_SOCKET;

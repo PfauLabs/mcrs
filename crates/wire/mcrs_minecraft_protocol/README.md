@@ -42,5 +42,4 @@ A frame is compressed when its packet is at or above the compression threshold, 
 
 - A compressed frame is checked on both sides. One whose declared size is below the threshold or above 8,388,608 bytes is refused whether MCRS is the server or the client. The game checks this on the server only, so MCRS as a client is stricter than a vanilla client.
 - A compressed frame whose data inflates to more than its declared size, or which carries bytes after the end of its stream, is refused. The game inflates the declared count and ignores the rest.
-- A server can write its own bytes between the data length and the zlib stream of a compressed frame, for a proxy that reads them. `PacketEncoder::with_compressed_header` takes the function that writes them. Without a function the frame is that of the game.
 - An empty packet is refused on write. With compression on, the game would write a frame that holds only a data length of zero; MCRS writes no such frame, because every packet starts with its id.

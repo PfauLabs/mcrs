@@ -14,7 +14,7 @@ section 2.1 of that document. No game source applies.
 ### 0.1 Terms
 
 - **Upstream**: a load balancer or a proxy that connects to the server for a player.
-- **Trusted upstream**: an IP address in the configured set of PXP-CFG-001.
+- **Trusted upstream**: an upstream of PXP-CFG-001 that sends a header.
 - **Socket address**: the IP address and the port of the remote end of the TCP connection.
 - **Client address**: the IP address and the port that the server uses as the address of the
   connection. Without a header, the client address is the socket address.
@@ -60,15 +60,21 @@ Out of scope:
 
 ## 1. Server inputs
 
-### PXP-CFG-001: Trusted upstreams
+### PXP-CFG-001: Upstreams
 
-- **Inputs:** a set of IP addresses, IPv4 and IPv6. The default is the empty set. The user
-  configures the set through the server network plugin.
+- **Inputs:** a list of upstreams. The default is the empty list. The user configures the list
+  through the server network plugin. Each entry has these fields:
+  - an IP address, IPv4 or IPv6;
+  - whether the upstream sends a header, which makes it a trusted upstream;
+  - an optional frame hook (FRAME-012 of `compression.md`).
 - **Behavior:** each entry is one exact address. An entry has no port, no prefix length and no
   zone.
-- **Behavior:** when the set is empty, the listener reads no header on any connection.
-- **Behavior:** the server compares the IP address of the socket address with the set. The port
+- **Behavior:** when the list has no trusted upstream, the listener reads no header on any
+  connection.
+- **Behavior:** the server compares the IP address of the socket address with the list. The port
   of the socket address has no effect.
+- **Behavior:** when more than one entry has the address, the connection gets the header rule of
+  each entry, and the first frame hook.
 
 Provenance: `documentation` for the access filter (PP 2, PP 5: accept the header only from known
 sources). `design` for exact addresses: a deployment has few upstreams, and a list of exact

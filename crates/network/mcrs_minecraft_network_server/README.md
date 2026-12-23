@@ -16,9 +16,23 @@ It differs from the game on purpose:
 - The game stops announcing for good after one failed send. This server keeps trying on every interval, and logs once when sending starts to fail and once when it recovers.
 - A MOTD that the client's parser cannot read, one that contains `[/MOTD]`, is not sent. The reason is logged once. The datagram length is not checked: the MOTD is a constant far below the 1024 bytes the client reads.
 
-## Header of a compressed frame
+## Upstreams
 
-Some proxies read a value, such as the packet id, in front of the zlib stream of a compressed frame. `ListenSettings::compressed_header` takes a function that writes these bytes, as FRAME-012 in [docs/spec/compression.md](../../../docs/spec/compression.md) states. It is `None` by default. The function applies to every TCP connection of the listener, so a vanilla client can then join only through such a proxy. A WebTransport session gets the frames of the game, because a browser client connects without a proxy. The server reads the frames of the game from the proxy.
+`ListenSettings::upstreams` lists the proxies in front of the server by their exact IP address. `Upstream::with_proxy_header` makes the listener read a PROXY protocol header, as [docs/spec/proxy-protocol.md](../../../docs/spec/proxy-protocol.md) states.
+
+`Upstream::with_frame_hook` takes a function that lays out each compressed frame for a proxy with its own format. This one puts the packet id in front of the zlib stream:
+
+```rust
+fn id_first(frame: &CompressedFrame<'_>, body: &mut FrameBody) {
+    body.var_int(frame.data_length);
+    body.var_int(frame.id);
+    body.stream();
+}
+
+Upstream::new(proxy).with_frame_hook(id_first)
+```
+
+`FrameBody::stream` places the compressed bytes and does not copy them, so a shared frame stays shared. The listener writes the length of the frame. A connection from another address and a WebTransport session get the frames of the game. The rule is FRAME-012 in [docs/spec/compression.md](../../../docs/spec/compression.md).
 
 ## Transfers
 

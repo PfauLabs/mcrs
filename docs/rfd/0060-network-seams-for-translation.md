@@ -105,6 +105,25 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
 - **Outbound, stage 2.** The writer task frames the packets in their wire order. Stage 2 runs there,
   off the tick.
 
+### Frame hook
+
+Some proxies use their own layout of a compressed frame toward a server. `Upstream` of
+`mcrs_minecraft_network_server` describes a proxy by its IP address. It can hold a `FrameHook`, a
+`fn` pointer that lays out each compressed frame for that proxy. FRAME-012 of
+`docs/spec/compression.md` states the result.
+
+- The hook runs in the writer task, after compression and before the cipher. The shared frames and
+  the tick do not know it.
+- The hook places the zlib stream and does not get a buffer to copy it to. A shared frame thus stays
+  one allocation for all recipients. With a cipher, each connection has its own copy, as before.
+- The connection selects the writer once, when it starts the task. The writer without a hook has no
+  check for it on a frame.
+- mcrs holds no layout of a named proxy.
+
+These options were not chosen: a header function in the encoder and in the key of the shared frames,
+because the tick then runs it; a generic parameter of the connection, because it reaches the engine;
+a chain of `dyn` handlers, because a handler could break the framing.
+
 ### Inbound queue
 
 - The queue between the reader task and the tick is the only queue of unread packets. It has a

@@ -94,7 +94,7 @@ import { Aside } from '@astrojs/starlight/components';
 |---|---|---|---|
 | `ProxyServer`, `@Subscribe` из Velocity | Библиотека прокси без Bevy: маршрутизация, online mode, modern forwarding, смена бэкенда | <Status issue={296} /> | В коде пока нет |
 | `proxies.velocity` в Paper, modern forwarding | Поле `forwarding` в `ServerNetworkPlugin` с `ForwardingSecret`. Бинарник читает `MCRS_FORWARDING` и `MCRS_FORWARDING_SECRET` | <Status pr={855} state="works" /> | Что получает игрок и когда бинарник не стартует, описано на странице [Подключения, прокси и операторы](/docs/ru/server/connections/#сервер-за-velocity) |
-| `proxies.proxy-protocol` в Paper | Поле `proxy_upstreams` в `ServerNetworkPlugin`. Бинарник читает `MCRS_PROXY_UPSTREAMS`, IP-адреса через запятую | <Status pr={927} state="works" /> | Какие соединения должны прислать заголовок и что сервер из него берет, описано на странице [Подключения, прокси и операторы](/docs/ru/server/connections/#адрес-игрока-из-заголовка-proxy) |
+| `proxies.proxy-protocol` в Paper | Поле `upstreams` в `ServerNetworkPlugin`. Бинарник читает `MCRS_PROXY_UPSTREAMS`, IP-адреса через запятую | <Status pr={927} state="works" /> | Какие соединения должны прислать заголовок и что сервер из него берет, описано на странице [Подключения, прокси и операторы](/docs/ru/server/connections/#адрес-игрока-из-заголовка-proxy) |
 | Online mode, аутентификация Mojang | Нет. Сервер работает только в offline-режиме | <Status issue={82} /> | Не открывайте порт наружу |
 | ViaVersion | Трансляция протокола на границе сети, вниз до 1.21.4 | <Status issue={539} /> | Встроена, включена по умолчанию |
 

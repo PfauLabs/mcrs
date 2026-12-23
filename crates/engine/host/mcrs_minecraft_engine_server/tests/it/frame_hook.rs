@@ -1,15 +1,20 @@
+use std::net::Ipv4Addr;
+
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_login::login::NetworkCompressionThreshold;
 use mcrs_minecraft_engine_server::ServerNetworkPlugin;
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_protocol::frame::TransformSelector;
+use mcrs_minecraft_network::{CompressedFrame, FrameBody};
+use mcrs_minecraft_network_server::Upstream;
+use mcrs_minecraft_protocol::bytes::Bytes;
+use mcrs_minecraft_protocol::frame::{TransformSelector, decompress};
 use mcrs_minecraft_protocol::handshake::{Intent, ServerboundHandshake};
 use mcrs_minecraft_protocol::login::{
     ClientboundLoginFinished, LoginCompression, ServerboundHello, ServerboundLoginAcknowledged,
 };
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, EndpointProfile, PROTOCOL_26_3, Packet, PacketEncoder,
+    Bounded, CompressionThreshold, Decode, EndpointProfile, PROTOCOL_26_3, Packet, PacketEncoder,
     SwitchMode, VarInt,
 };
 use mcrs_minecraft_protocol_translation::Selector;
@@ -18,24 +23,29 @@ use tokio::net::TcpStream;
 use crate::connection_limits::with_server;
 
 const THRESHOLD: i32 = 1;
-const ZLIB: u8 = 0x78;
 
-fn marked_size(packet: &[u8], header: &mut Vec<u8>) {
-    header.extend_from_slice(b"size");
-    header.extend_from_slice(&(packet.len() as u32).to_le_bytes());
+fn id_first(frame: &CompressedFrame<'_>, body: &mut FrameBody) {
+    body.var_int(frame.id);
+    body.var_int(frame.data_length);
+    body.stream();
 }
 
-async fn receive_marked(io: &mut PacketIo<TcpStream>) {
-    let (data_length, rest) = io.recv_frame().await.unwrap();
-    let expected = [&b"size"[..], &data_length.to_le_bytes(), &[ZLIB]].concat();
-    assert_eq!(rest[..expected.len()], expected);
+async fn receive_id_first(io: &mut PacketIo<TcpStream>) {
+    let (id, game_body) = io.recv_frame().await.unwrap();
+    let packet = decompress(
+        Bytes::copy_from_slice(&game_body),
+        CompressionThreshold(THRESHOLD),
+        &mut None,
+    )
+    .unwrap();
+    assert_eq!(VarInt::decode(&mut &packet[..]).unwrap(), VarInt(id));
 }
 
 #[test]
-fn frame_012_the_header_of_the_server_starts_with_compression_in_both_switch_modes() {
+fn frame_012_an_upstream_gets_the_layout_of_its_hook_in_both_switch_modes() {
     let network = || ServerNetworkPlugin {
         compression_threshold: NetworkCompressionThreshold(THRESHOLD),
-        compressed_header: Some(marked_size),
+        upstreams: vec![Upstream::new(Ipv4Addr::LOCALHOST.into()).with_frame_hook(id_first)],
         ..ServerNetworkPlugin::embedded()
     };
     let oldest = Selector::default().oldest().protocol();
@@ -60,7 +70,7 @@ fn frame_012_the_header_of_the_server_starts_with_compression_in_both_switch_mod
 
             match EndpointProfile::of(protocol_version).unwrap().switch_mode() {
                 SwitchMode::Immediate => {
-                    receive_marked(&mut io).await;
+                    receive_id_first(&mut io).await;
                     let mut game = PacketEncoder::new();
                     game.append_packet(
                         &ServerboundLoginAcknowledged,
@@ -75,7 +85,7 @@ fn frame_012_the_header_of_the_server_starts_with_compression_in_both_switch_mod
                     io.send_packet(&ServerboundLoginAcknowledged).await.unwrap();
                 }
             }
-            receive_marked(&mut io).await;
+            receive_id_first(&mut io).await;
         });
     }
 }

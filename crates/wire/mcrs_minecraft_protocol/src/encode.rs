@@ -1,4 +1,5 @@
 use bytes::{BufMut, Bytes, BytesMut};
+use flate2::Compress;
 use thiserror::Error;
 use tracing::warn;
 
@@ -6,35 +7,19 @@ use std::fmt::Display;
 use std::ops::Range;
 use std::{iter, mem};
 
-use crate::frame::{
-    CompressedHeader, Compressor, FaultKind, FrameError, TransformFault, Translated, append_frame,
-};
+use crate::frame::{FaultKind, FrameError, TransformFault, Translated, append_frame};
 use crate::{CompressionThreshold, Encode, ErrorKind, Packet, PacketError};
 
 #[derive(Default)]
 pub struct PacketEncoder {
-    compressed_header: Option<CompressedHeader>,
     framed: Vec<u8>,
     sealed: usize,
-    compressor: Option<Compressor>,
+    compress: Option<Compress>,
 }
 
 impl PacketEncoder {
     pub fn new() -> Self {
         Self::default()
-    }
-
-    #[must_use]
-    pub fn with_compressed_header(header: Option<CompressedHeader>) -> Self {
-        Self {
-            compressed_header: header,
-            ..Self::default()
-        }
-    }
-
-    #[must_use]
-    pub fn compressed_header(&self) -> Option<CompressedHeader> {
-        self.compressed_header
     }
 
     pub fn append_packet<P>(
@@ -56,22 +41,7 @@ impl PacketEncoder {
         packet: &[u8],
         threshold: CompressionThreshold,
     ) -> Result<(), FrameError> {
-        self.append_with_header(packet, threshold, self.compressed_header)
-    }
-
-    pub fn append_with_header(
-        &mut self,
-        packet: &[u8],
-        threshold: CompressionThreshold,
-        header: Option<CompressedHeader>,
-    ) -> Result<(), FrameError> {
-        append_frame(
-            &mut self.framed,
-            packet,
-            threshold,
-            header,
-            &mut self.compressor,
-        )
+        append_frame(&mut self.framed, packet, threshold, &mut self.compress)
     }
 
     pub fn framed(&self) -> &[u8] {
@@ -95,7 +65,7 @@ impl PacketEncoder {
     }
 
     pub fn release_compressor(&mut self) {
-        self.compressor = None;
+        self.compress = None;
     }
 
     pub fn capacity(&self) -> usize {
@@ -213,8 +183,8 @@ mod tests {
     use std::io::Write;
 
     use super::*;
-    use crate::frame::{FrameError, MAX_FRAME_BODY, MAX_UNCOMPRESSED_PACKET, split_frame};
-    use crate::{ConnectionState, PacketDecoder, PacketSide, VarInt};
+    use crate::frame::{FrameError, MAX_FRAME_BODY, MAX_UNCOMPRESSED_PACKET};
+    use crate::{ConnectionState, PacketDecoder, PacketSide};
 
     #[derive(Debug)]
     struct Raw(Vec<u8>);
@@ -314,64 +284,5 @@ mod tests {
                 "threshold {threshold}"
             );
         }
-    }
-
-    fn size_and_last_byte(packet: &[u8], header: &mut Vec<u8>) {
-        header.extend_from_slice(&(packet.len() as u32).to_be_bytes());
-        header.extend(packet.last());
-    }
-
-    fn frame_bodies(encoder: &mut PacketEncoder) -> Vec<Bytes> {
-        let mut framed = BytesMut::from(&encoder.take()[..]);
-        std::iter::from_fn(|| split_frame(&mut framed).ok()).collect()
-    }
-
-    #[test]
-    fn frame_012_a_header_stands_between_the_data_length_and_the_stream() {
-        let threshold = CompressionThreshold(256);
-        let sizes = [255, 256, 40, 5000];
-        let mut game = PacketEncoder::new();
-        let mut with_header = PacketEncoder::with_compressed_header(Some(size_and_last_byte));
-        let mut with_empty_header = PacketEncoder::with_compressed_header(Some(|_, _| {}));
-        for size in sizes {
-            for encoder in [&mut game, &mut with_header, &mut with_empty_header] {
-                encoder.append_packet(&packet_of(size), threshold).unwrap();
-            }
-        }
-        assert_eq!(with_empty_header.framed(), game.framed());
-
-        let expected: Vec<Bytes> = frame_bodies(&mut game)
-            .into_iter()
-            .zip(sizes)
-            .map(|(body, size)| {
-                if size < 256 {
-                    return body;
-                }
-                let (data_length, stream) = body.split_at(VarInt(size as i32).written_size());
-                let last = *packet_of(size).0.last().unwrap();
-                let header = [&(size as u32).to_be_bytes()[..], &[last]].concat();
-                [data_length, &header, stream].concat().into()
-            })
-            .collect();
-        assert_eq!(frame_bodies(&mut with_header), expected);
-    }
-
-    #[test]
-    fn frame_012_a_header_that_makes_the_frame_too_large_leaves_the_buffer_unchanged() {
-        let threshold = CompressionThreshold(256);
-        let mut encoder = PacketEncoder::with_compressed_header(Some(|packet, header| {
-            if packet.len() > 300 {
-                header.resize(MAX_FRAME_BODY, 0);
-            }
-        }));
-        encoder.append_packet(&packet_of(300), threshold).unwrap();
-        let before = encoder.framed.clone();
-
-        let refused = encoder.append_encoded(&packet_of(400).0, threshold);
-        assert!(
-            matches!(refused, Err(FrameError::FrameTooLarge { len }) if len > MAX_FRAME_BODY),
-            "{refused:?}"
-        );
-        assert_eq!(encoder.framed, before);
     }
 }

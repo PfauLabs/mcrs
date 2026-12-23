@@ -13,6 +13,7 @@ use mcrs_minecraft_network::join::{
     AccessToken, Join, Joined, OnlineLogin, ServerProfile, join, log_in,
 };
 use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_network_server::Upstream;
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
@@ -276,7 +277,7 @@ fn not_verified_or_unavailable(
 fn login_cfg_002_a_peer_behind_a_proxy_is_the_owner_only_from_a_loopback_client_address() {
     let owner_id = offline_player_uuid(NAME);
     let owner_server = |online_mode: bool, has_joined_call: HasJoinedCall| ServerNetworkPlugin {
-        proxy_upstreams: vec![Ipv4Addr::LOCALHOST.into()],
+        upstreams: vec![Upstream::new(Ipv4Addr::LOCALHOST.into()).with_proxy_header()],
         login: LoginSettings {
             online_mode,
             has_joined_call,

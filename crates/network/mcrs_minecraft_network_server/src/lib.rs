@@ -9,6 +9,7 @@ mod play_pings;
 mod proxy_header;
 mod session_error;
 mod status;
+mod upstream;
 mod webtransport;
 
 pub use crate::accept::{
@@ -24,3 +25,4 @@ pub use crate::listen_error::{EncodeError, ListenError};
 pub use crate::ping_limits::PingLimits;
 pub use crate::play_pings::PlayPings;
 pub use crate::status::{StatusFrames, StatusPlayers, default_favicon};
+pub use crate::upstream::Upstream;
