@@ -1,3 +1,4 @@
+use crate::bench_error::BenchError;
 use crate::options::Options;
 use crate::probe::{self, Faults, Sample};
 use crate::region::{self, Verification};
@@ -5,9 +6,9 @@ use crate::square;
 use crate::supply::{self, Supply};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 const SEED: &str = "-578941029922802438";
@@ -47,11 +48,9 @@ struct Output<'a> {
     reps: &'a [Report],
 }
 
-pub fn all(root: &Path, options: &Options) -> Result<bool, String> {
+pub fn all(root: &Path, options: &Options) -> Result<bool, BenchError> {
     let bin = match &options.bin {
-        Some(bin) => bin
-            .canonicalize()
-            .map_err(|e| format!("{}: {e}", bin.display()))?,
+        Some(bin) => bin.canonicalize().map_err(BenchError::file(bin))?,
         None => build(root)?,
     };
     let mut reports = Vec::new();
@@ -110,8 +109,8 @@ pub fn all(root: &Path, options: &Options) -> Result<bool, String> {
             cpus: options.cpus.as_deref(),
             reps: &reports,
         };
-        let text = serde_json::to_string_pretty(&output).map_err(|e| e.to_string())?;
-        fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+        let text = serde_json::to_string_pretty(&output).map_err(BenchError::Report)?;
+        fs::write(path, text).map_err(BenchError::file(path))?;
     }
     let valid = reports.iter().all(|report| report.valid);
     if !valid {
@@ -124,7 +123,7 @@ fn millis(value: Option<f64>) -> String {
     value.map_or_else(|| "n/a".to_owned(), |ms| format!("{ms:.2} ms"))
 }
 
-fn build(root: &Path) -> Result<PathBuf, String> {
+fn build(root: &Path) -> Result<PathBuf, BenchError> {
     let output = Command::new("cargo")
         .args([
             "build",
@@ -137,16 +136,19 @@ fn build(root: &Path) -> Result<PathBuf, String> {
         .current_dir(root)
         .stderr(Stdio::inherit())
         .output()
-        .map_err(|e| format!("cargo does not start: {e}"))?;
+        .map_err(|source| BenchError::Start {
+            program: "cargo".to_owned(),
+            source,
+        })?;
     if !output.status.success() {
-        return Err("the release build of mcrs failed".to_owned());
+        return Err(BenchError::Build);
     }
     String::from_utf8_lossy(&output.stdout)
         .lines()
         .filter_map(|line| serde_json::from_str::<Artifact>(line).ok())
         .filter(|artifact| artifact.target.name == "mcrs")
         .find_map(|artifact| artifact.executable)
-        .ok_or_else(|| "cargo reports no executable for mcrs".to_owned())
+        .ok_or(BenchError::NoExecutable)
 }
 
 #[derive(Deserialize)]
@@ -166,15 +168,11 @@ struct Server {
 }
 
 impl Server {
-    fn send(&mut self, line: &str) -> Result<(), String> {
-        let stdin = self
-            .child
-            .stdin
-            .as_mut()
-            .ok_or("the server has no console")?;
+    fn send(&mut self, line: &str) -> Result<(), BenchError> {
+        let stdin = self.child.stdin.as_mut().ok_or(BenchError::NoConsole)?;
         writeln!(stdin, "{line}")
             .and_then(|()| stdin.flush())
-            .map_err(|e| format!("the console does not take a command: {e}"))
+            .map_err(BenchError::Console)
     }
 
     fn sample(&self) -> Option<Sample> {
@@ -199,21 +197,29 @@ impl Server {
         false
     }
 
-    fn stop(&mut self) -> bool {
+    fn exit_status(&mut self) -> Result<Option<ExitStatus>, BenchError> {
+        self.child.try_wait().map_err(BenchError::Process)
+    }
+
+    fn stop(&mut self) -> Result<bool, BenchError> {
         let signalled = Command::new("kill")
             .args(["-TERM", &self.child.id().to_string()])
             .status()
-            .is_ok_and(|status| status.success());
+            .map_err(|source| BenchError::Start {
+                program: "kill".to_owned(),
+                source,
+            })?
+            .success();
         let end = Instant::now() + Duration::from_secs(240);
         while signalled && Instant::now() < end {
-            if let Ok(Some(status)) = self.child.try_wait() {
-                return status.success() || status.code().is_none();
+            if let Some(status) = self.exit_status()? {
+                return Ok(status.success() || status.code().is_none());
             }
             std::thread::sleep(Duration::from_millis(100));
         }
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        false
+        self.child.kill().map_err(BenchError::Process)?;
+        self.child.wait().map_err(BenchError::Process)?;
+        Ok(false)
     }
 }
 
@@ -223,10 +229,11 @@ fn spawn(
     options: &Options,
     dir: &Path,
     port: u16,
-) -> Result<Server, String> {
-    fs::create_dir_all(dir.join("world")).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let log = File::create(dir.join("server.log")).map_err(|e| e.to_string())?;
-    let errors = log.try_clone().map_err(|e| e.to_string())?;
+) -> Result<Server, BenchError> {
+    fs::create_dir_all(dir.join("world")).map_err(BenchError::file(dir))?;
+    let log_path = dir.join("server.log");
+    let log = File::create(&log_path).map_err(BenchError::file(&log_path))?;
+    let errors = log.try_clone().map_err(BenchError::file(&log_path))?;
     let mut command = match &options.cpus {
         Some(cpus) => {
             let mut command = Command::new("taskset");
@@ -243,29 +250,33 @@ fn spawn(
         .env("MCRS_PORT", port.to_string())
         .env("MCRS_ONLINE_MODE", "false")
         .env("MCRS_WORLD_SEED", SEED)
+        .env("RUST_LOG", "column_supply=debug")
         .stdin(Stdio::piped())
         .stdout(log)
         .stderr(errors)
         .spawn()
-        .map_err(|e| format!("{} does not start: {e}", bin.display()))?;
+        .map_err(|source| BenchError::Start {
+            program: bin.display().to_string(),
+            source,
+        })?;
     Ok(Server {
         child,
         ticks: probe::clock_ticks(),
     })
 }
 
-fn wait_ready(server: &mut Server, port: u16) -> Result<(), String> {
+fn wait_ready(server: &mut Server, port: u16) -> Result<(), BenchError> {
     let end = Instant::now() + Duration::from_secs(240);
     while Instant::now() < end {
-        if let Ok(Some(status)) = server.child.try_wait() {
-            return Err(format!("the server exited early: {status}"));
+        if let Some(status) = server.exit_status()? {
+            return Err(BenchError::ExitedEarly(status));
         }
         if probe::status_ping(port) {
             return Ok(());
         }
         std::thread::sleep(Duration::from_millis(20));
     }
-    Err("the server does not answer a status ping".to_owned())
+    Err(BenchError::NoStatus)
 }
 
 struct Generation {
@@ -275,7 +286,7 @@ struct Generation {
     peak_rss_kib: u64,
 }
 
-fn generate(server: &mut Server, radius: i32) -> Result<Generation, String> {
+fn generate(server: &mut Server, radius: i32) -> Result<Generation, BenchError> {
     let base = server.cpu();
     let start = Instant::now();
     for [x1, z1, x2, z2] in square::slices(radius) {
@@ -287,7 +298,7 @@ fn generate(server: &mut Server, radius: i32) -> Result<Generation, String> {
     loop {
         std::thread::sleep(POLL);
         let now = start.elapsed().as_secs_f64();
-        if now > GENERATION_TIMEOUT || server.child.try_wait().ok().flatten().is_some() {
+        if now > GENERATION_TIMEOUT || server.exit_status()?.is_some() {
             let (seconds, cpu_s) = series.last().copied().unwrap_or_default();
             return Ok(Generation {
                 seconds,
@@ -329,22 +340,34 @@ fn percentile(log: &str, label: &str) -> Option<f64> {
     number.parse().ok()
 }
 
-fn once(root: &Path, bin: &Path, options: &Options, rep: u32) -> Result<Report, String> {
+fn once(root: &Path, bin: &Path, options: &Options, rep: u32) -> Result<Report, BenchError> {
     let dir = std::env::temp_dir().join(format!("mcrs-genbench-{}-{rep}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    let port = probe::free_port().ok_or("no free port")?;
+    remove_dir(&dir)?;
+    let port = probe::free_port().map_err(BenchError::NoPort)?;
     let mut server = spawn(root, bin, options, &dir, port)?;
     let result = measure(&mut server, &dir, port, options.radius, rep);
-    if result.is_err() {
-        server.stop();
+    if result.is_err()
+        && let Err(problem) = server.stop()
+    {
+        eprintln!("{problem}");
     }
-    match &result {
-        Ok(report) if report.valid => {
-            let _ = fs::remove_dir_all(&dir);
-        }
-        _ => eprintln!("kept {}", dir.display()),
+    if result.as_ref().is_ok_and(|report| report.valid) {
+        remove_dir(&dir)?;
+    } else {
+        eprintln!("kept {}", dir.display());
     }
     result
+}
+
+fn remove_dir(dir: &Path) -> Result<(), BenchError> {
+    match fs::remove_dir_all(dir) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(BenchError::file(dir)(error)),
+        _ => Ok(()),
+    }
+}
+
+fn read_log(path: &Path) -> Result<String, BenchError> {
+    fs::read_to_string(path).map_err(BenchError::file(path))
 }
 
 fn measure(
@@ -353,7 +376,7 @@ fn measure(
     port: u16,
     radius: i32,
     rep: u32,
-) -> Result<Report, String> {
+) -> Result<Report, BenchError> {
     wait_ready(server, port)?;
     server.quiesce(Duration::from_secs(120));
     server.send("tick freeze")?;
@@ -363,19 +386,19 @@ fn measure(
     let pid = server.child.id();
     let faults_before = probe::faults(pid);
     let log_path = dir.join("server.log");
-    let generation_start = fs::metadata(&log_path).map_or(0, |meta| meta.len() as usize);
+    let generation_start = read_log(&log_path)?.len();
     let generation = generate(server, radius)?;
     let faults_after = probe::faults(pid);
-    let before = fs::read_to_string(&log_path).map_or(0, |log| log.len());
+    let before = read_log(&log_path)?.len();
     server.send("tick query")?;
     std::thread::sleep(Duration::from_secs(1));
-    let log = fs::read_to_string(&log_path).unwrap_or_default();
+    let log = read_log(&log_path)?;
     let query = log.get(before..).unwrap_or_default();
     let supply = supply::parse(log.get(generation_start..before).unwrap_or_default());
     let peak_kib = probe::peak_rss_kib(pid)
         .unwrap_or(0)
         .max(generation.peak_rss_kib);
-    let clean_stop = server.stop();
+    let clean_stop = server.stop()?;
     let verification = region::verify(&dir.join("world"), radius)?;
     let columns = verification.expected;
     let columns_f = f64::from(columns);

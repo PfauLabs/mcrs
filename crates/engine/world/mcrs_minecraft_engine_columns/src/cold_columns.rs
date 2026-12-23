@@ -1,10 +1,10 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::event::{EntityEvent, EventPattern};
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::prelude::{Commands, Component, Has, Local, On, Query, Res, ResMut, Single};
+use bevy_ecs::prelude::{Commands, Has, Local, Query, Res, ResMut, Single};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
-use mcrs_minecraft_engine_column_lifecycle::{ColumnCoverage, ColumnLightSettled, ColumnLoading};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnCoverage, ColumnLoading};
 use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSections, SectionLookup, SectionStage};
 use mcrs_voxel::ColumnPos;
 
@@ -21,24 +21,6 @@ use mcrs_minecraft_random_tick::GameTick;
 pub enum SaveRequest {
     Dirty,
     All,
-}
-
-#[derive(Component, Clone, Copy, Debug, Default)]
-#[component(storage = "SparseSet")]
-pub struct ColumnLightFinal;
-
-pub(crate) fn mark_final_light(
-    mut settled: MessageReader<ColumnLightSettled>,
-    indices: Query<&ColumnIndex>,
-    mut commands: Commands,
-) {
-    for &ColumnLightSettled(column) in settled.read() {
-        for index in &indices {
-            if let Some(slot) = index.get(&column) {
-                commands.entity(slot.entity).try_insert(ColumnLightFinal);
-            }
-        }
-    }
 }
 
 pub(crate) fn mark_changed_sections(
@@ -69,6 +51,10 @@ type SectionMarks = (
     Has<TakenFromStore>,
     &'static SectionEdits,
 );
+
+fn unsaved(edits: Option<&SectionEdits>) -> bool {
+    edits == Some(&SectionEdits::Unsaved)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Origin {
@@ -115,7 +101,7 @@ pub(crate) fn report_cold_columns(
 pub(crate) fn write_cold_columns(
     mut coverage: MessageReader<ColumnCoverage>,
     dims: Option<Single<(&ColumnLoading, &ColumnIndex)>>,
-    columns: Query<(&ColumnSections, Has<ColumnLightFinal>)>,
+    columns: Query<&ColumnSections>,
     marks: Query<SectionMarks>,
     snapshots: ColumnSnapshots,
     mut store: ResMut<ColumnStoreLink>,
@@ -134,7 +120,7 @@ pub(crate) fn write_cold_columns(
         let Some(slot) = index.get(&column) else {
             continue;
         };
-        let Ok((column_sections, _)) = columns.get(slot.entity) else {
+        let Ok(column_sections) = columns.get(slot.entity) else {
             continue;
         };
         let Some(rows) = section_rows(column_sections) else {

@@ -18,3 +18,4 @@ mcrs_minecraft_region_file.workspace = true
 mcrs_voxel.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true

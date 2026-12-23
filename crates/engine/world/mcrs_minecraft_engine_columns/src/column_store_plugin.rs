@@ -6,7 +6,7 @@ use bevy_ecs::prelude::{on_message, resource_exists};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_column_lifecycle::{
-    ColumnCoolSet, ColumnCoverage, ColumnLightSettled, ColumnTicketSet, SectionEntitySet,
+    ColumnCoolSet, ColumnCoverage, ColumnTicketSet, SectionEntitySet,
 };
 use mcrs_minecraft_engine_section::{
     BlockEntity, ChunkSpawnSet, ColumnLifecycleSet, InSection, SectionStage, SectionStageChanged,
@@ -15,8 +15,8 @@ use mcrs_minecraft_engine_tick::TickSet;
 
 use crate::advance_production::{HeldColumns, advance_production, production_has_work};
 use crate::cold_columns::{
-    SaveRequest, mark_block_entity, mark_changed_sections, mark_final_light, report_cold_columns,
-    save_loaded_columns, write_cold_columns,
+    SaveRequest, mark_changed_sections, report_cold_columns, save_all_loaded_columns,
+    save_dirty_loaded_columns, write_cold_columns,
 };
 use crate::column_production::ColumnProduction;
 use crate::column_store::ColumnStoreLink;
@@ -24,30 +24,20 @@ use crate::column_unproduced::ColumnUnproduced;
 use crate::heightmap::update_column_heightmaps;
 use crate::section_edits::SectionEdits;
 use crate::stored_columns_landing::{
-    LandingBudget, LandingPace, PendingColumnFacts, attach_column_facts, column_facts_pending,
+    LandingPace, PendingColumnFacts, attach_column_facts, column_facts_pending,
     fetch_loading_columns, land_stored_columns, landing_clock_runs, landing_waits, measure_landing,
     read_retry_due, retry_unreadable_columns, start_landing_clock,
 };
 
 pub struct ColumnStorePlugin<H> {
-    landing: LandingBudget,
     holder: PhantomData<fn() -> H>,
 }
 
 impl<H> Default for ColumnStorePlugin<H> {
     fn default() -> Self {
         Self {
-            landing: LandingBudget::default(),
             holder: PhantomData,
         }
-    }
-}
-
-impl<H> ColumnStorePlugin<H> {
-    #[must_use]
-    pub fn with_landing_budget(mut self, landing: LandingBudget) -> Self {
-        self.landing = landing;
-        self
     }
 }
 
@@ -74,7 +64,7 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
         app.add_message::<ColumnUnproduced>();
         app.add_message::<ColumnCoverage>();
         app.register_required_components::<SectionStage, SectionEdits>();
-        app.insert_resource(LandingPace::new(self.landing));
+        app.init_resource::<LandingPace>();
         app.configure_sets(FixedUpdate, ColumnSaveSet.in_set(ColumnCoolSet));
         app.configure_sets(Last, ColumnSaveSet.after(update_column_heightmaps));
         app.configure_sets(
@@ -130,11 +120,6 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
                     .after(ColumnLifecycleSet)
                     .before(ColumnCoolSet)
                     .before(ColumnStreamSet),
-                mark_final_light
-                    .run_if(on_message::<ColumnLightSettled>)
-                    .in_set(TickSet::Project)
-                    .after(ColumnLifecycleSet)
-                    .before(ColumnCoolSet),
                 advance_production::<H>
                     .run_if(production_has_work)
                     .in_set(ColumnStreamSet)

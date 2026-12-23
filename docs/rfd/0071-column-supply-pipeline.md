@@ -306,10 +306,13 @@ wait for the generator (`read_generated`), and the cell sends no second request.
 the generated column or `Failed`.
 
 The window `GET_WINDOW` and the queue behind it are gone. In their place, the cell counts the bytes
-of the arrived columns that wait for landing. The budget is 256 MiB. When the bytes exceed it, the
-cell holds each new Get in a queue in the order of the requests. It sends the held Gets in that
-order when landing frees bytes. A `Missing` answer has no bytes. Thus a fresh world has no limit at
-this point, and a world on disk has a limit in bytes. The cell does not order its Gets by distance.
+of the arrived columns that wait for landing. It adds an estimate for each Get that the store did
+not answer: the moving average of the bytes of a stored column. The average starts at 320 KiB. The
+budget is 256 MiB. When the sum exceeds it, the cell holds each new Get in a queue in the order of
+the requests. It sends the held Gets in that order when an answer or the landing frees bytes. A
+`Missing` answer has no bytes. The first estimate admits about 800 Gets in flight, so this limit
+does not slow a fresh world. A world on disk has a limit in bytes. The cell does not order its Gets
+by distance.
 The landing orders the arrived columns (section "6. The tick side").
 
 `MAX_SPAWNS_PER_TICK` stays in this RFD. This is a deviation from the goal "no count per tick".
@@ -322,10 +325,11 @@ the spawn of an entity.
 
 Determination 9 names this step. Its details are proposed unless a determination states them. The
 store keeps the existence knowledge that it has now. It checks the dirty versions, the provisional
-versions and the owner asks first, and the region header last. One change makes a missing column
-cheap. `RegionDisk` keeps the set of the regions that it found absent. It answers `Missing` for
-a column of such a region with no system call. A write that creates the region removes it from the
-set.
+versions and the owner asks first, and the region header last. `RegionDisk` asks the file system
+for the region file on each Get and before each write, as before this RFD. A file that appears
+later is thus never written over. The two calls cost about 2 µs for each missing column. A memory
+of the missing files is not taken: it saves only this cost, and it is a second copy of a fact that
+the file system owns.
 
 The decode of a present record stays on the store thread in this RFD. A world on disk will make
 that thread the next limit, because it parses each record. A later RFD moves the decode to the
@@ -502,7 +506,7 @@ the throughput.
   `docs/minecraft-bevy-sharding-architecture.md`, section 18, which generation uses now.
 - The budget is in units of cost: the sections of a column plus its block entities. It is the
   target time divided by the moving average of the nanoseconds for each unit, and it stays between
-  64 and 2^20 units. The target is 10 ms, and `ColumnStorePlugin::with_landing_budget` sets it.
+  64 and 2^20 units. The target is 10 ms.
   The average has the weight 1/4 for each tick that landed a unit, and it starts at 7 µs for each
   unit. The first column of a tick always lands, so that a column of a cost above the budget
   lands. The landing loop reads no clock, and the value of each tick can be recorded for a replay.
@@ -537,9 +541,9 @@ the light pool are gone.
 The one pool is the `AsyncComputeTaskPool` of Bevy. The store encoder already uses it
 (`dim_cells.rs`), and the generator already spawned on a `bevy_tasks` pool. A pool of
 `rayon` would need a new owner that an engine crate and two vanilla crates share, so it is not
-taken. `TaskPoolPlugin` creates the pool. `ServerCorePlugin::background_threads` sets its size,
-and `MinecraftServerPlugins::with_thread_budget` sets that field. The default is the CPU count
-minus one. The generator and the light stages borrow the pool. They do not build a pool.
+taken. `TaskPoolPlugin` creates the pool. `ServerCorePlugin::background_threads` sets its size.
+The default is the CPU count minus one. The generator and the light stages borrow the pool. They
+do not build a pool.
 
 The process has one set of threads for background work, and the tick keeps its own. The
 `ComputeTaskPool` stays: it runs the parallel systems of the tick, which are short and must not
@@ -692,10 +696,10 @@ The trace also records these values:
 
 ### The supply lines
 
-The server writes two kinds of line at the level `INFO` with the target `column_supply`. Each
-line contains `column_supply: <kind> key=value ...`, and the name of an open span can come
-before it. The keys stay in this order. A
-benchmark reads the lines from the standard error of the server. A line that changes a key
+The server writes two kinds of line at the level `DEBUG` with the target `column_supply`.
+`RUST_LOG=column_supply=debug` turns them on. Each line contains
+`column_supply: <kind> key=value ...`, and the name of an open span can come before it. The keys
+stay in this order. A benchmark reads the lines from the standard error of the server. A line that changes a key
 changes this table in the same commit.
 
 The thread `ColumnGen` of each dimension writes the line `generator`. It writes the line at the
@@ -740,10 +744,10 @@ The line does not name the dimension.
 |---|---|
 | `passes` | the passes of the landing system |
 | `reads` | at the line: the open column reads |
-| `held_gets` | at the line: the Gets that wait because the arrived bytes are over the budget |
+| `held_gets` | at the line: the Gets that wait because the arrived bytes and the estimate of the Gets in flight are over the budget |
 | `waiting_max` | the most held Gets at the end of a pass |
 | `arrived_bytes`, `arrived_bytes_max` | at the line: the bytes of the arrived columns that did not land, and the most such bytes |
-| `budget_bytes` | the budget of the arrived bytes |
+| `budget_bytes` | the budget of the arrived bytes and the estimate of the Gets in flight |
 | `store_answers` | the answers of the store |
 | `asks` | the generation wants that the cell sent with a Get, and the pin raises |
 | `generated` | the answers of the generator |
@@ -767,7 +771,6 @@ example only.
 |---|---|
 | `tools/genbench` | the benchmark tool, a binary crate; `xtask/src` is at the limit of the check `wide-directory` |
 | `.cargo/config.toml`, workspace `Cargo.toml` | the build defaults |
-| `mcrs_minecraft_region_disk` | keeps the set of the regions found absent; no system call for a column of such a region |
 | `mcrs_minecraft_engine_columns` | `GET_WINDOW`, `waiting_gets` and `gets_in_flight` are gone; the want goes out with the Get; the held Gets and the byte budget of arrived columns; the landing order and the landing budget; a generated column that lands in sections moves and is written once |
 | `mcrs_minecraft_engine_cells` | the host keeps conditional wants until the store answer and routes them on `Missing`; `DimOutput.coverage`; the host writes a generated column that no cell asks for any more |
 | `mcrs_minecraft_engine_generation` | the host gives the coverage of each cell to the generator; the want has a kind, `IfMissing` or `PinRaise`, and a raise reaches only an asker that holds the column |
@@ -780,10 +783,9 @@ example only.
 | `mcrs_minecraft_vanilla_worldgen_noise` | the ready queue; the end of the count limits; one task for each fill group; the pack as a task; the priority by ticket and by progress; the shared pool; the pin counts and the bound of released columns (`NoiseWorldgenPlugin::releasable_columns`); the supply lines |
 | `mcrs_minecraft_vanilla_light` | the shared pool; the light pool and its thread settings are gone |
 | `mcrs_minecraft_light_engine` | no nested parallel work in `epoch.rs`, `relax.rs` and `spread_table.rs`; no `rayon` dependency |
-| `mcrs_minecraft_engine_server`, `mcrs_minecraft_server` | `ServerCorePlugin::background_threads` and `MinecraftServerPlugins::with_thread_budget` size the shared pool |
+| `mcrs_minecraft_engine_server`, `mcrs_minecraft_server` | `ServerCorePlugin::background_threads` sizes the shared pool |
 
-Public names: `LandingBudget` is a field of `ColumnStorePlugin`, set with `with_landing_budget`.
-`NoiseWorldgenPlugin::releasable_columns` is the bound of released columns. `GenerationBudget`
+Public names: `NoiseWorldgenPlugin::releasable_columns` is the bound of released columns. `GenerationBudget`
 does not exist, because the byte budgets of the generator are not built. `max_in_flight` and
 `max_dispatch_per_pass` are gone. `mcrs_engine_store` does not change.
 
@@ -800,8 +802,7 @@ step where the step changes the throughput. The state of each step is the state 
    commit of the dispatch by readiness found that the generator thread limited the supply (H2):
    at radius 64 on 16 CPUs its busy share reached 0.78 to 0.87, and the pack of the delivered
    columns took 51 to 63 % of each interval.
-2. **The conditional want, with store existence. Built.** `RegionDisk` keeps the set of the
-   regions found absent. The want goes out with the Get, and the host routes it on `Missing`.
+2. **The conditional want. Built.** The want goes out with the Get, and the host routes it on `Missing`.
    `GET_WINDOW`, `waiting_gets` and `gets_in_flight` are gone. The byte budget of arrived columns
    holds the Gets. `read_generated` stays as the step that turns a `Missing` answer into a wait
    for the generator.

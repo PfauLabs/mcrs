@@ -92,7 +92,6 @@ mod runtime {
     mod run_server_loop_exit;
     mod schedule_ambiguity;
     mod subapp_lifecycle;
-    mod thread_budget;
     mod tick_determinism;
     mod tick_freeze;
 }

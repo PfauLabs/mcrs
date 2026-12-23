@@ -1,5 +1,3 @@
-use std::num::NonZeroUsize;
-
 use crate::{
     GeneratorOrderPlugin, VanillaBlocksPlugin, VanillaFallingBlockPlugin, VanillaItemEntityPlugin,
 };
@@ -65,12 +63,6 @@ impl MinecraftServerPlugins {
     #[must_use]
     pub fn with_local_packs(mut self, extra: impl IntoIterator<Item = String>) -> Self {
         self.core.local_packs.extend(extra);
-        self
-    }
-
-    #[must_use]
-    pub fn with_thread_budget(mut self, threads: NonZeroUsize) -> Self {
-        self.core.background_threads = Some(threads);
         self
     }
 

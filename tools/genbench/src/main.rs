@@ -1,3 +1,4 @@
+mod bench_error;
 mod options;
 mod probe;
 mod region;

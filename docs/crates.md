@@ -650,6 +650,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### Other
 
+- `genbench`: Runs the release server on a fresh world and measures the CPU and the time to generate a square of columns
 - `mcrs_minecraft_block_entity_oracle`: The oracle artefacts and the shape table of the static block entities, for the parity test and the asset generator
 - `mcrs_minecraft_engine_physics_fixtures`: The test scene that the entity pass tests and benches run on: a flat floor, walkers and items over the motion plugin
 - `mcrs_minecraft_gui_fixtures`: A GUI test app with the screen and menu plugins and the corpus assets, and the key, click and frame helpers that the GUI tests drive it with

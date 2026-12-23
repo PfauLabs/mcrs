@@ -117,6 +117,14 @@ cargo run --release
 cargo run --release -- "<path to a world folder>"
 ```
 
+On x86-64 Linux and Windows the build targets `x86-64-v3`, so the binary needs a CPU with AVX2
+and FMA and does not start on an older one. For an older CPU, replace the flags of
+`.cargo/config.toml` through the environment:
+
+```bash
+RUSTFLAGS="-C target-cpu=x86-64" cargo run --release
+```
+
 Run the client, which starts its own server for the world you give it:
 
 ```bash
@@ -162,12 +170,18 @@ A result is valid only when every chunk of the square has the status `minecraft:
 server stopped cleanly. The tool reports columns per second, CPU-milliseconds per column,
 average busy cores, peak RSS, the tick time p50 and p99 that `tick query` reports, and the page faults on Linux.
 It also reads the `column_supply` lines of the server log and writes their sums and maximums to
-the JSON: `full_us`, `parked_at_full`, `waiting_max`, `in_flight_max`, `slots`, `busy_us`, `dispatch_us`, `pack_us`, `staged_bytes_max`, `cell_landed_max` and `cell_waiting_gets_max`.
+the JSON:
+
+- for the generator: `generator_lines`, `interval_us`, `busy_us`, `receive_us`, `finish_us`,
+  `dispatch_us`, `pack_tasks`, `pack_work_us`, `in_flight_max`, `queued_max`, `ready_max`,
+  `parked_max`, `staged_bytes_max`, `staged_max`, `staged_bytes_per_entry`, `fill_columns`,
+  `refills` and `evicted`;
+- for the cells: `cell_lines`, `cell_landed`, `cell_landed_max`, `cell_held_gets_max` and
+  `cell_deferred_max`.
+
+The server writes these lines at the level `DEBUG`; the tool turns them on with `RUST_LOG`.
 
 `--cpus 0-3` pins the server with `taskset` on Linux.
-
-Release builds target `x86-64-v3` on x86-64 Linux and Windows through `.cargo/config.toml`.
-A `RUSTFLAGS` variable in the environment replaces these target flags.
 
 ## Community
 

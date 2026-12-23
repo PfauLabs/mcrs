@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::collections::VecDeque;
 use std::collections::hash_map::Entry;
 use std::vec;
@@ -29,6 +30,25 @@ impl Default for ArrivedBudget {
     }
 }
 
+const FIRST_DECODED_BYTES: usize = 320 << 10;
+const DECODED_AVERAGE_WEIGHT: usize = 8;
+
+#[derive(Clone, Copy, Debug)]
+struct DecodedBytes(usize);
+
+impl Default for DecodedBytes {
+    fn default() -> Self {
+        Self(FIRST_DECODED_BYTES)
+    }
+}
+
+impl DecodedBytes {
+    fn record(&mut self, bytes: usize) {
+        self.0 = (self.0 - self.0 / DECODED_AVERAGE_WEIGHT)
+            .saturating_add(bytes / DECODED_AVERAGE_WEIGHT);
+    }
+}
+
 const SUPPLY_REPORT_PASSES: u64 = 20;
 
 #[derive(Debug, Default)]
@@ -57,6 +77,8 @@ pub struct ColumnStoreLink {
     arrivals: u64,
     arrived_bytes: usize,
     arrived_budget: ArrivedBudget,
+    gets_in_flight: usize,
+    decoded_bytes: DecodedBytes,
     written: ChunkVersion,
     pub(crate) reads: FxHashMap<ColumnPos, ColumnRead>,
     pub(crate) viewed: Vec<ViewedColumn>,
@@ -96,12 +118,6 @@ enum GetTurn {
     Sent,
     Held,
     Answered,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ReadOpened {
-    New,
-    Open,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -268,6 +284,12 @@ impl ColumnStoreLink {
     }
 
     #[cfg(test)]
+    pub(crate) fn with_decoded_bytes(mut self, bytes: usize) -> Self {
+        self.decoded_bytes = DecodedBytes(bytes);
+        self
+    }
+
+    #[cfg(test)]
     pub(crate) fn arrived_bytes(&self) -> usize {
         self.arrived_bytes
     }
@@ -330,6 +352,7 @@ impl ColumnStoreLink {
             .supply
             .store_answers
             .saturating_add(count(answers.len()));
+        self.gets_in_flight = self.gets_in_flight.saturating_sub(answers.len());
         self.arrive(
             answers
                 .into_iter()
@@ -347,6 +370,11 @@ impl ColumnStoreLink {
             let arrived = Arrived::new(answer, self.arrivals);
             self.arrivals = self.arrivals.wrapping_add(1);
             self.arrived_bytes = self.arrived_bytes.saturating_add(arrived.bytes);
+            if let Answer::Stored(output) = &arrived.answer
+                && matches!(**output, StoreOutput::Found { .. })
+            {
+                self.decoded_bytes.record(arrived.bytes);
+            }
             self.answers.push(arrived);
         }
         self.supply.arrived_bytes_max = self.supply.arrived_bytes_max.max(self.arrived_bytes);
@@ -366,19 +394,17 @@ impl ColumnStoreLink {
             arrived.distance = distance(arrived.answer.column());
         }
         self.answers.sort_unstable_by_key(|arrived| {
-            (arrived.distance, arrived.answer.column(), arrived.sequence)
+            Reverse((arrived.distance, arrived.answer.column(), arrived.sequence))
         });
         let mut spent: u64 = 0;
-        let mut taken: usize = 0;
-        for arrived in &self.answers {
-            if spent != 0 && spent.saturating_add(arrived.units) > budget {
-                break;
-            }
+        while let Some(arrived) = self
+            .answers
+            .pop_if(|next| spent == 0 || spent.saturating_add(next.units) <= budget)
+        {
             spent = spent.saturating_add(arrived.units);
             self.arrived_bytes = self.arrived_bytes.saturating_sub(arrived.bytes);
-            taken = taken.saturating_add(1);
+            out.push(arrived);
         }
-        out.extend(self.answers.drain(..taken));
         self.supply.landed_units = self.supply.landed_units.saturating_add(spent);
         self.supply.budget_units = budget;
         spent
@@ -503,7 +529,7 @@ impl ColumnStoreLink {
             || supply.landed != 0
             || !self.reads.is_empty()
         {
-            tracing::info!(
+            tracing::debug!(
                 target: "column_supply",
                 passes = supply.passes,
                 reads = self.reads.len(),
@@ -536,8 +562,14 @@ impl ColumnStoreLink {
         }
     }
 
+    fn is_over_budget(&self) -> bool {
+        self.arrived_bytes
+            .saturating_add(self.gets_in_flight.saturating_mul(self.decoded_bytes.0))
+            > self.arrived_budget.0
+    }
+
     fn get_from_store(&mut self, column: ColumnPos) {
-        let over_budget = self.arrived_bytes > self.arrived_budget.0;
+        let over_budget = self.is_over_budget();
         let Some(read) = self.reads.get_mut(&column) else {
             return;
         };
@@ -555,6 +587,7 @@ impl ColumnStoreLink {
 
     fn send_get(&mut self, column: ColumnPos) {
         self.sent.push(StoreInput::Get { key: column });
+        self.gets_in_flight = self.gets_in_flight.saturating_add(1);
         let gets = self.gets_by_column.entry(column).or_default();
         *gets = gets.saturating_add(1);
         if !self.generates() || self.written_columns.contains_key(&column) {
@@ -580,7 +613,7 @@ impl ColumnStoreLink {
     }
 
     fn send_held_gets(&mut self) {
-        while self.arrived_bytes <= self.arrived_budget.0 {
+        while !self.is_over_budget() {
             let Some(column) = self.held_gets.pop_front() else {
                 return;
             };
@@ -681,32 +714,30 @@ impl ColumnStoreLink {
         held.is_empty() && self.refused.remove(&column).is_some()
     }
 
-    fn open_read(&mut self, column: ColumnPos) -> (&mut ColumnRead, ReadOpened) {
-        match self.reads.entry(column) {
-            Entry::Vacant(vacant) => (vacant.insert(ColumnRead::new()), ReadOpened::New),
-            Entry::Occupied(occupied) => (occupied.into_mut(), ReadOpened::Open),
-        }
-    }
-
     pub(crate) fn take(&mut self, column: ColumnPos, section: Entity) {
-        let (read, opened) = self.open_read(column);
-        read.sections.push(section);
-        let raises = opened == ReadOpened::Open && read.want == Some(GenerationPin::View);
-        if raises {
-            read.want = Some(GenerationPin::Ticket);
-            self.generation_asks.push(ColumnWant {
-                column,
-                pin: GenerationPin::Ticket,
-                kind: WantKind::PinRaise,
-            });
-        }
-        if opened == ReadOpened::New {
-            self.get_from_store(column);
+        match self.reads.entry(column) {
+            Entry::Vacant(vacant) => {
+                vacant.insert(ColumnRead::new()).sections.push(section);
+                self.get_from_store(column);
+            }
+            Entry::Occupied(occupied) => {
+                let read = occupied.into_mut();
+                read.sections.push(section);
+                if read.want == Some(GenerationPin::View) {
+                    read.want = Some(GenerationPin::Ticket);
+                    self.generation_asks.push(ColumnWant {
+                        column,
+                        pin: GenerationPin::Ticket,
+                        kind: WantKind::PinRaise,
+                    });
+                }
+            }
         }
     }
 
     pub(crate) fn fetch(&mut self, column: ColumnPos) {
-        if self.open_read(column).1 == ReadOpened::New {
+        if let Entry::Vacant(vacant) = self.reads.entry(column) {
+            vacant.insert(ColumnRead::new());
             self.get_from_store(column);
         }
     }
@@ -746,6 +777,8 @@ impl ColumnStoreLink {
 pub(crate) mod tests {
     use super::*;
     use bevy_ecs::entity::Entity;
+    use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
+    use mcrs_voxel::BlockStateId;
 
     use crate::stored_columns_landing::tests::empty_column;
 
@@ -835,6 +868,66 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_late_store_never_holds_more_reads_than_the_budget_lets_arrive_at_once() {
+        const COLUMNS: i32 = 40;
+        let stone = BlockStateId::checked(1, usize::MAX).unwrap();
+        let mut cells = vec![BlockStateId::AIR; mcrs_voxel::LocalPos::COUNT];
+        cells[0] = stone;
+        let mut stored = empty_column();
+        stored.sections = (0..24)
+            .map(|_| {
+                StoredSection::new(
+                    ChunkBlocks::new(VoxelPalette::from_cells(&cells).unwrap()),
+                    VoxelPalette::default(),
+                    None,
+                    None,
+                )
+            })
+            .collect();
+        let bytes = bytes_of(&stored);
+        let budget = 8 * bytes;
+        let mut link = ColumnStoreLink::default().with_arrived_budget(budget);
+        for x in 0..COLUMNS {
+            link.take(ColumnPos::new(x, 0), Entity::PLACEHOLDER);
+        }
+
+        let mut read = Vec::new();
+        while !link.reads.is_empty() {
+            let sent = gets(&mut link);
+            assert!(!sent.is_empty(), "the held Gets stop after {read:?}");
+            assert!(
+                sent.len() * bytes <= budget + bytes,
+                "{} reads of {bytes} bytes are in flight over a budget of {budget}",
+                sent.len()
+            );
+            link.receive(
+                sent.iter()
+                    .map(|&key| StoreOutput::Found {
+                        key,
+                        chunk: VersionedChunk {
+                            version: ChunkVersion::default(),
+                            chunk: stored.clone(),
+                        },
+                    })
+                    .collect(),
+            );
+            assert!(link.arrived_bytes() <= budget + bytes);
+            for &column in &sent {
+                link.note_answered(column);
+                link.take_read(column);
+            }
+            read.extend(sent);
+            drain_arrived(&mut link);
+        }
+        assert_eq!(
+            read,
+            (0..COLUMNS)
+                .map(|x| ColumnPos::new(x, 0))
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
     fn arrived_columns_over_the_budget_hold_new_gets_until_they_are_drained() {
         let [first, second, third, fourth] = [0, 1, 2, 3].map(|x| ColumnPos::new(x, 0));
         let mut link = ColumnStoreLink::default().with_arrived_budget(0);
@@ -844,6 +937,7 @@ pub(crate) mod tests {
         link.receive(vec![StoreOutput::Missing { key: first }]);
         link.take(second, Entity::PLACEHOLDER);
         assert_eq!(gets(&mut link), [second], "a missing answer has no bytes");
+        link.receive(vec![StoreOutput::Missing { key: second }]);
 
         link.receive_generated(vec![GenerationAnswer {
             column: second,
@@ -858,10 +952,14 @@ pub(crate) mod tests {
 
         drain_arrived(&mut link);
         assert_eq!(link.arrived_bytes(), 0);
-        assert_eq!(
-            gets(&mut link),
-            [third, fourth],
-            "the drained bytes free the held Gets in their order"
-        );
+        for held in [third, fourth] {
+            assert_eq!(
+                gets(&mut link),
+                [held],
+                "the drained bytes free the held Gets in their order, one read at a time"
+            );
+            link.receive(vec![StoreOutput::Missing { key: held }]);
+            drain_arrived(&mut link);
+        }
     }
 }

@@ -38,19 +38,6 @@ const MIN_LANDING_UNITS: u64 = 64;
 const MAX_LANDING_UNITS: u64 = 1 << 20;
 const AVERAGE_WEIGHT: u64 = 4;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LandingBudget {
-    pub target: Duration,
-}
-
-impl Default for LandingBudget {
-    fn default() -> Self {
-        Self {
-            target: LANDING_TARGET,
-        }
-    }
-}
-
 #[derive(Resource, Debug)]
 pub(crate) struct LandingPace {
     target_nanos: u64,
@@ -62,14 +49,14 @@ pub(crate) struct LandingPace {
 
 impl Default for LandingPace {
     fn default() -> Self {
-        Self::new(LandingBudget::default())
+        Self::new(LANDING_TARGET)
     }
 }
 
 impl LandingPace {
-    pub(crate) fn new(budget: LandingBudget) -> Self {
+    pub(crate) fn new(target: Duration) -> Self {
         let mut pace = Self {
-            target_nanos: nanos(budget.target),
+            target_nanos: nanos(target),
             nanos_per_unit: FIRST_NANOS_PER_UNIT,
             budget: 0,
             landed: 0,
@@ -237,11 +224,10 @@ pub(crate) fn land_stored_columns(
         store.check_written(column);
         let reads_store = production.reads_store(column);
         let answer = if let Some(chunk) = found {
-            let into_sections = !reads_store
-                || read
-                    .sections
-                    .iter()
-                    .any(|&section| stages.get(section) == Some(SectionStage::Fetching));
+            let into_sections = read
+                .sections
+                .iter()
+                .any(|&section| stages.get(section) == Some(SectionStage::Fetching));
             if into_sections {
                 let landing = Landing {
                     dim,
@@ -264,7 +250,7 @@ pub(crate) fn land_stored_columns(
                 );
                 store.note_landed();
                 Some(FetchedAnswer::Landed)
-            } else {
+            } else if reads_store {
                 Some(match from {
                     ReadFrom::Store => FetchedAnswer::Stored(chunk),
                     ReadFrom::Generation => {
@@ -272,6 +258,11 @@ pub(crate) fn land_stored_columns(
                         FetchedAnswer::Generated(chunk.chunk)
                     }
                 })
+            } else {
+                if from == ReadFrom::Generation {
+                    store.put_generated(column, chunk.chunk);
+                }
+                None
             }
         } else {
             drop_sections(&read, from, &mut stages);
@@ -777,6 +768,68 @@ pub(crate) mod tests {
         assert_eq!(puts, 1, "an arrived column that lands nowhere is written");
     }
 
+    #[test]
+    fn a_column_whose_sections_leave_during_its_generation_is_written_once_and_read_later() {
+        let column = ColumnPos::new(1, 2);
+        let pos = SectionPos::new(column.x, 0, column.z);
+        let mut world = World::new();
+        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
+        world.init_resource::<PendingColumnHeightmaps>();
+        world.init_resource::<PendingColumnFacts>();
+        world.init_resource::<LandingPace>();
+        world.init_resource::<ColumnProduction>();
+        let dim = world.spawn_empty().id();
+        let gone = world
+            .spawn((SectionStage::Fetching, pos, InDimension(dim)))
+            .id();
+        let mut index = SectionIndex::new();
+        index.insert(pos, gone);
+        world.entity_mut(dim).insert((Dimension, index));
+        let mut store = ColumnStoreLink::default();
+        store.generate_through_world();
+        store.take(column, gone);
+        store.receive(vec![StoreOutput::Missing { key: column }]);
+        world.insert_resource(store);
+        world.run_system_once(land_stored_columns).unwrap();
+        world
+            .resource_mut::<ColumnStoreLink>()
+            .take_sent(&mut Vec::new());
+
+        world.despawn(gone);
+        world
+            .resource_mut::<ColumnStoreLink>()
+            .receive_generated(vec![GenerationAnswer {
+                column,
+                outcome: GenerationOutcome::Generated(Box::new(column_of_rows(1))),
+            }]);
+        world.run_system_once(land_stored_columns).unwrap();
+        let mut sent = Vec::new();
+        world.resource_mut::<ColumnStoreLink>().take_sent(&mut sent);
+        let [StoreInput::Put { key, chunk }] = sent.as_slice() else {
+            panic!("a column that lands in no section is written once: {sent:?}");
+        };
+        assert_eq!(*key, column);
+
+        let back = world
+            .spawn((SectionStage::Fetching, pos, InDimension(dim)))
+            .id();
+        let mut index = world.get_mut::<SectionIndex>(dim).unwrap();
+        index.insert(pos, back);
+        let mut store = world.resource_mut::<ColumnStoreLink>();
+        store.take(column, back);
+        store.receive(vec![StoreOutput::Found {
+            key: column,
+            chunk: chunk.clone(),
+        }]);
+        world.run_system_once(land_stored_columns).unwrap();
+        assert_eq!(
+            world.get::<SectionStage>(back),
+            Some(&SectionStage::Loaded),
+            "the written column answers a later read with no new generation"
+        );
+        assert!(world.entity(back).contains::<TakenFromStore>());
+    }
+
     fn move_section(world: &mut World, section: Entity, to: SectionStage) {
         let from = world.get::<SectionStage>(section).copied();
         let pos = *world.get::<SectionPos>(section).unwrap();
@@ -969,7 +1022,11 @@ pub(crate) mod tests {
             index.insert(SectionPos::new(x, 0, 0), section);
         }
         world.entity_mut(dim).insert((Dimension, index));
-        world.insert_resource(ColumnStoreLink::default().with_arrived_budget(budget));
+        world.insert_resource(
+            ColumnStoreLink::default()
+                .with_arrived_budget(budget)
+                .with_decoded_bytes(budget),
+        );
         world.init_resource::<ColumnProduction>();
 
         let mut disk: VecDeque<ColumnPos> = VecDeque::new();
@@ -1053,9 +1110,7 @@ pub(crate) mod tests {
         MessageRegistry::register_message::<SectionStageChanged>(&mut world);
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
-        world.insert_resource(LandingPace::new(LandingBudget {
-            target: Duration::ZERO,
-        }));
+        world.insert_resource(LandingPace::new(Duration::ZERO));
         let dim = world.spawn_empty().id();
         let mut index = SectionIndex::new();
         let sections: Vec<Entity> = (0..COLUMNS)

@@ -1,3 +1,4 @@
+use crate::bench_error::BenchError;
 use mcrs_minecraft_region_file::RegionFile;
 use mcrs_voxel::ColumnPos;
 use std::fs;
@@ -26,8 +27,8 @@ fn region_dir(world: &Path) -> Option<PathBuf> {
         .find(|dir| dir.is_dir())
 }
 
-pub fn verify(world: &Path, radius: i32) -> Result<Verification, String> {
-    let dir = region_dir(world).ok_or("the world has no overworld region folder")?;
+pub fn verify(world: &Path, radius: i32) -> Result<Verification, BenchError> {
+    let dir = region_dir(world).ok_or(BenchError::NoRegionFolder)?;
     let side = 2 * radius as u32;
     let mut result = Verification {
         expected: side * side,
@@ -35,12 +36,13 @@ pub fn verify(world: &Path, radius: i32) -> Result<Verification, String> {
     };
     let inside =
         |pos: ColumnPos| (-radius..radius).contains(&pos.x) && (-radius..radius).contains(&pos.z);
-    let entries = fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    for entry in entries.flatten() {
+    let entries = fs::read_dir(&dir).map_err(BenchError::file(&dir))?;
+    for entry in entries {
+        let entry = entry.map_err(BenchError::file(&dir))?;
         if entry.path().extension().is_none_or(|ext| ext != "mca") {
             continue;
         }
-        let file = RegionFile::open(entry.path()).map_err(|e| e.to_string())?;
+        let file = RegionFile::open(entry.path())?;
         for pos in file.present().filter(|&pos| inside(pos)) {
             match file.read_nbt(pos) {
                 Ok(Some(nbt)) => match status_of(&nbt) {

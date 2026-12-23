@@ -1,6 +1,6 @@
 use std::fs;
-use std::io::{Read, Write};
-use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+use std::io::{self, Read, Write};
+use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::process::Command;
 use std::time::Duration;
 
@@ -26,23 +26,30 @@ pub fn clock_ticks() -> f64 {
         .unwrap_or(100.0)
 }
 
-fn proc_stat_fields(pid: u32) -> Option<Vec<u64>> {
+struct ProcStat {
+    faults: Faults,
+    cpu_ticks: u64,
+}
+
+fn proc_stat(pid: u32) -> Option<ProcStat> {
     let text = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    let after = &text[text.rfind(')')? + 2..];
-    Some(
-        after
-            .split_whitespace()
-            .map(|field| field.parse().unwrap_or(0))
-            .collect(),
-    )
+    let (_, after) = text.rsplit_once(')')?;
+    let fields: Vec<&str> = after.split_whitespace().collect();
+    let number = |index: usize| fields.get(index)?.parse::<u64>().ok();
+    Some(ProcStat {
+        faults: Faults {
+            minor: number(7)?,
+            major: number(9)?,
+        },
+        cpu_ticks: number(11)? + number(12)?,
+    })
 }
 
 pub fn sample(pid: u32, ticks: f64) -> Option<Sample> {
     if cfg!(target_os = "linux") {
-        let fields = proc_stat_fields(pid)?;
-        let cpu = fields.get(11)? + fields.get(12)?;
+        let stat = proc_stat(pid)?;
         return Some(Sample {
-            cpu_s: cpu as f64 / ticks,
+            cpu_s: stat.cpu_ticks as f64 / ticks,
             rss_kib: 0,
         });
     }
@@ -60,11 +67,7 @@ pub fn sample(pid: u32, ticks: f64) -> Option<Sample> {
 }
 
 pub fn faults(pid: u32) -> Option<Faults> {
-    let fields = proc_stat_fields(pid)?;
-    Some(Faults {
-        minor: *fields.get(7)?,
-        major: *fields.get(9)?,
-    })
+    proc_stat(pid).map(|stat| stat.faults)
 }
 
 pub fn peak_rss_kib(pid: u32) -> Option<u64> {
@@ -114,7 +117,7 @@ pub fn status_ping(port: u16) -> bool {
     stream.read(&mut reply).is_ok_and(|n| n > 4)
 }
 
-pub fn free_port() -> Option<u16> {
-    let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).ok()?;
-    Some(listener.local_addr().ok()?.port())
+pub fn free_port() -> io::Result<u16> {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+    Ok(listener.local_addr()?.port())
 }

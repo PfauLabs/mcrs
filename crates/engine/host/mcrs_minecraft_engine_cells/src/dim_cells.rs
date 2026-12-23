@@ -1254,8 +1254,6 @@ mod tests {
 
     #[test]
     fn a_generated_answer_reaches_each_asker_unwritten_and_is_written_when_nobody_asks() {
-        use mcrs_minecraft_engine_columns::ColumnStoreLink;
-
         let generated = || GenerationOutcome::Generated(Box::new(column(7)));
         let cases = [
             ("generated with no asker", generated(), 0, 1),
@@ -1289,7 +1287,7 @@ mod tests {
                 &askers,
             );
 
-            let mut puts = cells.dims[&label]
+            let puts = cells.dims[&label]
                 .pending
                 .iter()
                 .flat_map(|pending| &pending.held)
@@ -1299,15 +1297,6 @@ mod tests {
                 let answers =
                     mem::take(&mut cells.cells.get_mut(asker).expect("an asker").generated);
                 assert_eq!(answers.len(), 1, "{name}: an asker got no answer");
-                let mut link = ColumnStoreLink::default();
-                link.generate_through_world();
-                link.receive_generated(answers);
-                let mut sent = Vec::new();
-                link.take_sent(&mut sent);
-                puts += sent
-                    .iter()
-                    .filter(|input| matches!(input, StoreInput::Put { .. }))
-                    .count();
             }
             assert_eq!(puts, stored, "{name}");
         }
