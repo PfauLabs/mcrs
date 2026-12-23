@@ -10,7 +10,9 @@ mod respawn_plugin;
 mod spawn_blocks;
 #[cfg(test)]
 mod spawn_blocks_tests;
+mod spawn_residency;
 mod spawn_site;
 mod vanilla_respawn_plugin;
 
+pub use spawn_residency::SpawnResidency;
 pub use vanilla_respawn_plugin::VanillaRespawnPlugin;

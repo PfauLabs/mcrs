@@ -117,6 +117,8 @@ A player without a saved position is placed by the spawn rules. When the join ne
 
 The server finds the position and loads the columns around it while the client still shows "Joining world". The player enters when these columns are loaded and lit. `MCRS_JOIN_DISTANCE` sets how many columns on each side of the player the server waits for: the default `3` gives the 7 by 7 square of vanilla, and `0` waits for the column of the player only. An embedded server sets the same value through the `join_distance` field of `VanillaRespawnPlugin`.
 
+By default an empty server holds no spawn columns, so the first player to join waits for them to load. `MCRS_KEEP_SPAWN_LOADED=on` keeps the columns around the world spawn loaded and lit while no player is online: the search area of the position and the join square. The dimension that players enter then never goes idle, so it keeps ticking, and the kept columns cost their memory. The variable is off by default, and the server binary reads it. An embedded server sets the same value through the `residency` field of `VanillaRespawnPlugin`.
+
 `MCRS_SPAWN` sets a join position as `x,y,z` in blocks. It overrides both the saved player position and the level spawn, and the player joins the first dimension of the level, normally the overworld, even if the player file names another dimension. The rotation still comes from the player file, or from the level spawn when the file has none. The player starts flying when the saved game mode permits flight, falling back to the default mode when the file has no game mode. An embedded server sets the same override through the `spawn` field of `DimensionWorldsPlugin`.[^1089]
 
 ## The server saves the world

@@ -17,6 +17,14 @@ impl HotTicket {
         Self { center, radius }
     }
 
+    #[must_use]
+    pub fn reaching(self, radius: i32) -> Self {
+        Self {
+            radius: self.radius.max(radius),
+            ..self
+        }
+    }
+
     pub(crate) fn center(&self) -> ColumnPos {
         self.center
     }

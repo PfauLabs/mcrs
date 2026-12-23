@@ -128,6 +128,12 @@ impl SpawnSite<'_, '_> {
         )
     }
 
+    pub(crate) fn resident_hold(&self, radius: i32) -> Option<HotTicket> {
+        let target = self.respawn_dimension(self.saved.as_deref())?;
+        self.is_own(target)
+            .then(|| self.join_hold().reaching(radius))
+    }
+
     pub(crate) fn spawn_centre(&self) -> DVec3 {
         lower_face_centre(spawn_block(self.saved.as_deref()))
     }

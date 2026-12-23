@@ -34,6 +34,7 @@ pub struct ServerSettings {
     pub spawn: Option<[f64; 3]>,
     pub join_distance: Option<u8>,
     pub metrics_address: Option<SocketAddr>,
+    pub keep_spawn_loaded: bool,
 }
 
 impl Default for ServerSettings {
@@ -61,6 +62,7 @@ impl Default for ServerSettings {
             spawn: None,
             join_distance: None,
             metrics_address: None,
+            keep_spawn_loaded: false,
         }
     }
 }
@@ -154,6 +156,7 @@ impl ServerSettings {
             metrics_address: reader.read("METRICS_ADDRESS", "an IP address with a port", |raw| {
                 raw.parse().ok()
             }),
+            keep_spawn_loaded: reader.flag("KEEP_SPAWN_LOADED", defaults.keep_spawn_loaded),
         }
     }
 }
@@ -254,6 +257,7 @@ mod tests {
             ("SPAWN", " 1.5, 70 ,-3 "),
             ("JOIN_DISTANCE", " 0 "),
             ("METRICS_ADDRESS", " 127.0.0.1:9100 "),
+            ("KEEP_SPAWN_LOADED", " On "),
         ]);
         assert_eq!(
             settings,
@@ -280,6 +284,7 @@ mod tests {
                 spawn: Some([1.5, 70.0, -3.0]),
                 join_distance: Some(0),
                 metrics_address: Some(([127, 0, 0, 1], 9100).into()),
+                keep_spawn_loaded: true,
             }
         );
         assert_eq!(rejected, ["ENABLE_STATUS"]);

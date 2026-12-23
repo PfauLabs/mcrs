@@ -36,7 +36,7 @@ use mcrs_minecraft_server_settings::ServerSettings;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
-use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
+use mcrs_minecraft_vanilla_respawn::{SpawnResidency, VanillaRespawnPlugin};
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 
 const LOG_FILTER: &str = "mcrs_minecraft_server=debug,mcrs_minecraft_engine=debug,mcrs_minecraft_engine_edge::column_views=trace,mcrs_minecraft_engine_session::chunk_view=trace,mcrs_minecraft_network=debug";
@@ -51,6 +51,19 @@ fn main() -> AppExit {
     };
     let _entered = runtime.enter();
     serve()
+}
+
+fn respawn(settings: &ServerSettings) -> VanillaRespawnPlugin {
+    VanillaRespawnPlugin {
+        join_distance: settings
+            .join_distance
+            .unwrap_or(VanillaRespawnPlugin::default().join_distance),
+        residency: if settings.keep_spawn_loaded {
+            SpawnResidency::Resident
+        } else {
+            SpawnResidency::OnDemand
+        },
+    }
 }
 
 fn serve() -> AppExit {
@@ -126,11 +139,7 @@ fn serve() -> AppExit {
         },
         world_gen: WorldGenPlugin::default(),
         lighting: LightingPlugin::default(),
-        respawn: VanillaRespawnPlugin {
-            join_distance: settings
-                .join_distance
-                .unwrap_or(VanillaRespawnPlugin::default().join_distance),
-        },
+        respawn: respawn(&settings),
         network,
     }
     .with_local_packs(settings.local_packs.iter().cloned())
