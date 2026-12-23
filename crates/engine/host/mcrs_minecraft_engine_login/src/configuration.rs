@@ -20,7 +20,6 @@ use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionConnection};
 use mcrs_minecraft_engine_channel::JoinPrepared;
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
 use mcrs_minecraft_engine_dimension::DimensionList;
-use mcrs_minecraft_engine_host::HostNoticeSystems;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_registries::{EnabledFeatures, KnownPacks};
 use mcrs_minecraft_engine_session::{SessionAnchors, SessionPlacement};
@@ -61,9 +60,7 @@ impl Plugin for ConfigurationStatePlugin {
         app.add_message::<JoinPrepared>();
         app.add_systems(
             Update,
-            prepare_joins()
-                .before(HostNoticeSystems::OnlineCount)
-                .before(crate::shutdown::shutdown_system),
+            prepare_joins().before(crate::shutdown::shutdown_system),
         );
     }
 

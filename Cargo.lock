@@ -6409,7 +6409,6 @@ dependencies = [
  "mcrs_minecraft_engine_cells",
  "mcrs_minecraft_engine_channel",
  "mcrs_minecraft_engine_connection",
- "mcrs_minecraft_engine_host",
  "mcrs_minecraft_engine_packet_events",
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
@@ -6423,7 +6422,6 @@ dependencies = [
  "mcrs_minecraft_protocol_translation",
  "mcrs_minecraft_text",
  "rustc-hash 2.1.1",
- "smallvec",
  "tracing",
 ]
 
@@ -6733,7 +6731,6 @@ dependencies = [
  "mcrs_minecraft_engine_channel",
  "mcrs_minecraft_engine_column_lifecycle",
  "mcrs_minecraft_engine_connection",
- "mcrs_minecraft_engine_host",
  "mcrs_minecraft_engine_packet_events",
  "mcrs_minecraft_engine_player_flow",
  "mcrs_minecraft_engine_session",

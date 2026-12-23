@@ -314,7 +314,7 @@ and the client must show the same set.
   subject at the edge of the cap does not send its skin data again and again.
 - The Muxer sends latency only for listed entries, a maximum of one time in 60 seconds.
 - A player that joins or leaves changes only the viewers whose set changes.
-- The header or the footer of the list shows the number of players online.
+- The engine sends no header and no footer of the list. A plugin can send them.
 
 The implementation today has these values and limits:
 
@@ -334,8 +334,6 @@ The implementation today has these values and limits:
 - The host measures the latency from the keep-alive on the wire and sends it to the muxer. A
   viewer gets the latency of its listed entries a maximum of one time in 1,200 ticks, and only
   the values that changed. An entry that becomes listed also brings its latency.
-- The host sends the header when the number changes. A player that a dimension attaches also
-  gets it.
 - All intervals count the ticks of the tile deltas of the dimension. No interval reads the wall
   clock.
 
