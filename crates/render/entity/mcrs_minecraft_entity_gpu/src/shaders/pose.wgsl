@@ -95,10 +95,10 @@ fn write_model_bones(model: ModelRecord, first: u32) {
     }
 }
 
-fn read_rest(state: StateRecord, mask: u32) {
+fn read_rest(state: StateRecord) {
     for (var after = 4u; after > 0u; after = after - 1u) {
         let layer = after - 1u;
-        if ((mask & (1u << layer)) == 0u) {
+        if (!writes_bones(state, layer)) {
             continue;
         }
         let model = models[layer_word(state, layer) & 0xffffu];
@@ -165,17 +165,17 @@ fn pose(@builtin(global_invocation_id) id: vec3<u32>) {
         relative_to_entity[palette] = false;
         rest[palette] = vec3<f32>(0.0);
     }
-    let mask = layer_mask(state);
     if (READS_REST) {
-        read_rest(state, mask);
+        read_rest(state);
     }
     pose_offsets(ctx);
 
-    let bone_counts = layer_bone_counts(state);
+    var first = entry.y;
     for (var layer = 0u; layer < 4u; layer = layer + 1u) {
         if (writes_bones(state, layer)) {
-            let first = entry.y + layer_bone_offset(state, bone_counts, layer);
-            write_model_bones(models[layer_model(state, layer)], first);
+            let model = models[layer_model(state, layer)];
+            write_model_bones(model, first);
+            first = first + model_bone_count(model);
         }
     }
 

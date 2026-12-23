@@ -37,15 +37,6 @@ const LAYER_DEPTH_STEP: f32 = #{LAYER_DEPTH_STEP};
 
 const STRIP_CORNERS = array<u32, 4>(0u, 2u, 1u, 3u);
 
-fn layer_bone_counts(state: StateRecord) -> vec4<u32> {
-    return vec4<u32>(
-        model_bone_count(models[layer_model(state, 0u)]),
-        model_bone_count(models[layer_model(state, 1u)]),
-        model_bone_count(models[layer_model(state, 2u)]),
-        model_bone_count(models[layer_model(state, 3u)]),
-    );
-}
-
 fn face_corner_of(record_index: u32, corner: u32) -> FaceCorner {
     let record = faces[record_index];
     let index = record.x;
@@ -54,7 +45,7 @@ fn face_corner_of(record_index: u32, corner: u32) -> FaceCorner {
     let face = record.y >> 24u;
     let entry = visible[index];
     let state = states[entry.x];
-    let first_bone = entry.y + layer_bone_offset(state, layer_bone_counts(state), layer);
+    let first_bone = entry.y + layer_bone_offset(state, layer);
     let word = layer_word(state, layer);
     let model = models[word & 0xffffu];
     let variant = variants[word >> 16u];

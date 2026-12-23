@@ -22,6 +22,7 @@ const COMPUTE: &str = include_str!("shaders/compute.wgsl");
 const POSE: &str = include_str!("shaders/pose.wgsl");
 const EXPAND: &str = include_str!("shaders/expand.wgsl");
 const DRAW: &str = include_str!("shaders/draw.wgsl");
+const LAYER_BONES: &str = include_str!("shaders/layer_bones.wgsl");
 const SHADING: &str = include_str!("shaders/shading.wgsl");
 const FIGURE: &str = include_str!("shaders/figure.wgsl");
 const IMPOSTOR: &str = include_str!("shaders/impostor.wgsl");
@@ -188,6 +189,7 @@ fn compute_header(library: &EntityLibrary) -> String {
     let first_cover = library.impostor_frames.len() * IMPOSTOR_VIEWS;
     COMMON.to_owned()
         + VISIBILITY_WGSL
+        + LAYER_BONES
         + &COMPUTE
             .replace("#{DEFINITIONS}", &definitions_count.to_string())
             .replace("#{ARRAYS}", &arrays_count.to_string())
@@ -216,6 +218,7 @@ fn draw_source(models: usize, variants: usize, depth_compare: wgpu::CompareFunct
     COMMON.to_owned()
         + GBUFFER_ENCODE_WGSL
         + SHADING
+        + LAYER_BONES
         + &DRAW
             .replace("#{MODELS}", &models.max(1).to_string())
             .replace("#{VARIANTS}", &variants.max(1).to_string())

@@ -185,17 +185,6 @@ fn writes_bones(state: StateRecord, layer: u32) -> bool {
     return (layer_mask(state) & (1u << layer)) != 0u && bone_layer(state, layer) == layer;
 }
 
-fn layer_bone_offset(state: StateRecord, bone_counts: vec4<u32>, layer: u32) -> u32 {
-    let writer = bone_layer(state, layer);
-    var offset = 0u;
-    for (var before = 0u; before < writer; before = before + 1u) {
-        if (writes_bones(state, before)) {
-            offset = offset + bone_counts[before];
-        }
-    }
-    return offset;
-}
-
 fn state_definition(state: StateRecord) -> u32 {
     return state.definition_mask & 0xffffu;
 }

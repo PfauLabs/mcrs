@@ -32,7 +32,7 @@ fn find_cuboid(state: StateRecord, first_bone: u32, lane: u32) -> Found {
             result.cuboid = rest;
             result.model = model;
             result.variant = word >> 16u;
-            result.first_bone = first_bone + layer_bone_offset(state, layer_bone_counts(state), layer);
+            result.first_bone = first_bone + layer_bone_offset(state, layer);
             return result;
         }
         rest = rest - model.cuboid_count;

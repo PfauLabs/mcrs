@@ -96,15 +96,6 @@ fn layer_face_count(state: StateRecord, layer: u32) -> u32 {
     return model_face_count(models[layer_model(state, layer)]);
 }
 
-fn layer_bone_counts(state: StateRecord) -> vec4<u32> {
-    return vec4<u32>(
-        model_bone_count(models[layer_model(state, 0u)]),
-        model_bone_count(models[layer_model(state, 1u)]),
-        model_bone_count(models[layer_model(state, 2u)]),
-        model_bone_count(models[layer_model(state, 3u)]),
-    );
-}
-
 fn impostor_ready(state: StateRecord) -> bool {
     let mask = layer_mask(state);
     for (var layer = 0u; layer < 4u; layer = layer + 1u) {
@@ -180,6 +171,7 @@ fn cull(
         var definition = 0u;
         var bone_count = 0u;
         var face_count = 0u;
+        var layer_faces = vec4<u32>(0u);
         if (slot < frame.slot_count) {
             let record = culls[slot];
             let flags = record.radius_flags >> 16u;
@@ -195,7 +187,6 @@ fn cull(
                         if (writes_bones(state, layer)) {
                             bone_count = bone_count + model_bone_count(models[layer_model(state, layer)]);
                         }
-                        face_count = face_count + layer_face_count(state, layer);
                     }
                     keep = definition < DEFINITIONS && bone_count != 0u;
                     if (keep) {
@@ -215,6 +206,11 @@ fn cull(
         var bone_offset = 0u;
         var face_offset = 0u;
         if (full) {
+            let state = states[slot];
+            for (var layer = 0u; layer < 4u; layer = layer + 1u) {
+                layer_faces[layer] = layer_face_count(state, layer);
+                face_count = face_count + layer_faces[layer];
+            }
             bone_offset = atomicAdd(&group_bones, bone_count);
             face_offset = atomicAdd(&group_faces_reserved, face_count);
         }
@@ -235,7 +231,7 @@ fn cull(
             visible_offset = atomicAdd(&group_visible[definition], 1u);
             let state = states[slot];
             for (var layer = 0u; layer < 4u; layer = layer + 1u) {
-                let count = layer_face_count(state, layer);
+                let count = layer_faces[layer];
                 if (count != 0u) {
                     atomicAdd(&group_region_faces[texture_array_of(state, layer)], count);
                 }
