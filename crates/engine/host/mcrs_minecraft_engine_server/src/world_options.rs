@@ -29,6 +29,9 @@ use tracing::info;
 pub(crate) struct PluginDimensions(pub Dimensions);
 
 #[derive(Resource)]
+pub(crate) struct StartGameMode(pub GameMode);
+
+#[derive(Resource)]
 pub(crate) struct WorldPresetName(pub String);
 
 pub(crate) fn bake_dimensions(
@@ -39,8 +42,9 @@ pub(crate) fn bake_dimensions(
     preset: Res<WorldPresetName>,
     host: Option<Res<WorldHost>>,
     mut seed: ResMut<WorldSeed>,
-    stated_mode: Option<Res<DefaultGameMode>>,
+    stated_mode: Option<Res<StartGameMode>>,
 ) {
+    let stated_mode = stated_mode.map(|mode| mode.0);
     let baked = dimension_list(
         &registries,
         save.as_deref(),
@@ -48,7 +52,7 @@ pub(crate) fn bake_dimensions(
         &preset.0,
         host.map(|host| host.id),
         &mut seed,
-        stated_mode.as_deref().map(|mode| mode.0),
+        stated_mode,
     );
     match baked {
         Ok(BakedWorld {
@@ -57,13 +61,16 @@ pub(crate) fn bake_dimensions(
             level,
         }) => {
             info!(%source, dimensions = list.len(), "dimension list");
+            commands.insert_resource(
+                level
+                    .as_ref()
+                    .and_then(|level| GameMode::from_id(level.game_type))
+                    .or(stated_mode)
+                    .map(DefaultGameMode)
+                    .unwrap_or_default(),
+            );
             if let Some(level) = level {
-                if let Some(mode) = GameMode::from_id(level.game_type) {
-                    commands.insert_resource(DefaultGameMode(mode));
-                }
                 commands.insert_resource(OpenedLevel(level));
-            } else if stated_mode.is_none() {
-                commands.init_resource::<DefaultGameMode>();
             }
             commands.insert_resource(DimensionList::new(
                 list.iter()
@@ -98,9 +105,8 @@ fn dimension_list(
                 dimensions: given.map(|given| &given.0),
                 preset,
                 seed: seed.0.cast_signed(),
-                stated_mode,
             };
-            let opened = open_world(&save.0, registries, &new_world, host)?;
+            let opened = open_world(&save.0, registries, &new_world, host, stated_mode)?;
             seed.0 = opened.seed.cast_unsigned();
             (Some(opened.dimensions), Some(opened.level))
         }
@@ -144,7 +150,6 @@ struct NewWorld<'a> {
     dimensions: Option<&'a Dimensions>,
     preset: &'a str,
     seed: i64,
-    stated_mode: Option<GameMode>,
 }
 
 struct OpenedWorld {
@@ -158,6 +163,7 @@ fn open_world(
     registries: &Registries,
     new_world: &NewWorld,
     host: Option<Uuid>,
+    stated_mode: Option<GameMode>,
 ) -> Result<OpenedWorld, WorldOpenError> {
     let level = match read_level_data_version(dir) {
         Ok(Some(found)) if found == VERSION.world_version => {
@@ -187,20 +193,9 @@ fn open_world(
         }
         Err(error) => return Err(error.into()),
     };
-    let mut level = if let Some(level) = level {
-        level
-    } else {
-        let level = new_level(
-            dir,
-            new_world
-                .stated_mode
-                .unwrap_or(DefaultGameMode::default().0),
-        );
-        write_level_dat(dir, &level)?;
-        level
-    };
-    let read = level.clone();
-    if let Some(mode) = new_world.stated_mode {
+    let read = level;
+    let mut level = read.clone().unwrap_or_else(|| new_level(dir));
+    if let Some(mode) = stated_mode {
         level.game_type = mode.id();
     }
     if !level.initialized {
@@ -208,7 +203,7 @@ fn open_world(
         level.initialized = true;
     }
     level.singleplayer_uuid = host.or(level.singleplayer_uuid);
-    if level != read {
+    if read.as_ref() != Some(&level) {
         write_level_dat(dir, &level)?;
     }
     Ok(OpenedWorld {
@@ -226,7 +221,7 @@ fn version_error(dir: &Path, found: Option<i32>) -> WorldOpenError {
     }
 }
 
-fn new_level(dir: &Path, game_mode: GameMode) -> LevelDat {
+fn new_level(dir: &Path) -> LevelDat {
     let last_played = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .ok()
@@ -243,7 +238,7 @@ fn new_level(dir: &Path, game_mode: GameMode) -> LevelDat {
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default(),
-        game_type: game_mode.id(),
+        game_type: DefaultGameMode::default().0.id(),
         last_played,
         initialized: false,
         ..LevelDat::default()
@@ -263,9 +258,8 @@ mod tests {
             dimensions: None,
             preset: "normal",
             seed: 42,
-            stated_mode: None,
         };
-        open_world(dir, test_registries(), &new_world, None)
+        open_world(dir, test_registries(), &new_world, None, None)
     }
 
     fn created(dir: &Path) {

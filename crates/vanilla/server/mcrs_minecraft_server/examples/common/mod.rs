@@ -9,7 +9,6 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_column_lifecycle::SimulationDistance;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_server::ServerNetworkPlugin;
-use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_network::join::{Join, Joined, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network::{RawConnection, ReceivedPacket};
@@ -36,7 +35,6 @@ pub fn plugins() -> MinecraftServerPlugins {
         .map(|root| root.join("assets").display().to_string());
     plugins.network = ServerNetworkPlugin::embedded();
     plugins.network.announce_on_lan = false;
-    plugins.worlds.default_game_mode = Some(GameMode::Creative);
     plugins
 }
 

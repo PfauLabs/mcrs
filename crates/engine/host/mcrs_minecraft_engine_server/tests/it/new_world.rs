@@ -114,7 +114,7 @@ struct Expected {
 }
 
 #[test]
-fn a_world_created_in_an_empty_folder_opens_again_with_its_seed() {
+fn a_world_opens_again_with_its_seed_and_its_settings() {
     let creator = Expected {
         level_name: "Named by the player",
         game_type: 1,
@@ -122,12 +122,22 @@ fn a_world_created_in_an_empty_folder_opens_again_with_its_seed() {
         allow_commands: true,
         difficulty: Difficulty::Hard,
     };
-    let cases: [(&str, fn(&Path), Option<GameMode>, Expected); 2] = [
+    let cases: [(&str, fn(&Path), Option<GameMode>, Expected); 3] = [
         (
             "a folder with only level.dat_old",
             only_the_backup,
             None,
             creator,
+        ),
+        (
+            "a save with another mode than the stated one",
+            written_by_a_creator,
+            Some(GameMode::Adventure),
+            Expected {
+                game_type: 2,
+                game_mode: GameMode::Adventure,
+                ..creator
+            },
         ),
         (
             "an empty folder",
@@ -161,6 +171,11 @@ fn a_world_created_in_an_empty_folder_opens_again_with_its_seed() {
         assert_eq!(
             first.world().resource::<WorldDifficulty>().difficulty(),
             expected.difficulty,
+            "{name}"
+        );
+        assert_eq!(
+            first.world().resource::<DefaultGameMode>().0,
+            expected.game_mode,
             "{name}"
         );
         let dimensions = dimension_keys(&first);
@@ -199,36 +214,6 @@ fn a_world_created_in_an_empty_folder_opens_again_with_its_seed() {
         assert!(!dir.join("level.dat_old").exists(), "{name}");
         std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
     }
-}
-
-#[test]
-fn a_stated_default_game_mode_replaces_the_mode_of_the_save() {
-    let dir = scratch("stated");
-    std::fs::create_dir_all(&dir).unwrap();
-    written_by_a_creator(&dir);
-    let saved = read_level_dat(&dir).unwrap();
-
-    let app = started(DimensionWorldsPlugin {
-        world: Some(dir.clone()),
-        default_game_mode: Some(GameMode::Adventure),
-        ..Default::default()
-    });
-
-    assert_eq!(app.should_exit(), None);
-    assert_eq!(
-        app.world().resource::<DefaultGameMode>().0,
-        GameMode::Adventure
-    );
-    assert_eq!(
-        read_level_dat(&dir).unwrap(),
-        LevelDat {
-            game_type: GameMode::Adventure.id(),
-            initialized: true,
-            ..saved
-        }
-    );
-    drop(app);
-    std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
 }
 
 #[test]

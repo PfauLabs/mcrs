@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
 use mcrs_minecraft_engine_dimension::{LevelEntropy, WorldSave};
 use mcrs_minecraft_engine_host::StartDifficulty;
 use mcrs_minecraft_engine_shared::{
-    DefaultGameMode, DefaultOpLevel, OpList, PlayerOpLevel, SpawnOverride, WorldHost,
+    DefaultOpLevel, OpList, PlayerOpLevel, SpawnOverride, WorldHost,
 };
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_random::WorldSeed;
@@ -20,7 +20,7 @@ use mcrs_minecraft_world_preset::dimension::Dimensions;
 
 use crate::require::require;
 use crate::server_core_plugin::ServerCorePlugin;
-use crate::world_options::{PluginDimensions, WorldPresetName, bake_dimensions};
+use crate::world_options::{PluginDimensions, StartGameMode, WorldPresetName, bake_dimensions};
 use mcrs_minecraft_engine_host::{WorldLock, WorldOpenError, fail_start};
 
 pub struct DimensionWorldsPlugin {
@@ -105,7 +105,7 @@ impl Plugin for DimensionWorldsPlugin {
         app.insert_resource(self.ops.clone());
         app.insert_resource(DefaultOpLevel(PlayerOpLevel(self.default_op_level)));
         if let Some(mode) = self.default_game_mode {
-            app.insert_resource(DefaultGameMode(mode));
+            app.insert_resource(StartGameMode(mode));
         }
         if let Some(difficulty) = self.start_difficulty {
             app.insert_resource(StartDifficulty(difficulty));

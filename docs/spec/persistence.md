@@ -435,7 +435,7 @@ For a new world, the server writes these files before its first tick:
      configuration states none;
    - `difficulty_settings`: `difficulty` `normal`, `hardcore` 0, `locked` 0;
    - `allowCommands` 0;
-   - `initialized` 0. The first start of SAVE-NEW-002 then sets the spawn;
+   - `initialized` 1 and the `spawn` of SAVE-NEW-002, because this start is the first start;
    - `Time` 0, `LastPlayed`, and the version keys of SAVE-LEVEL-001.
 
 The order makes a stop between the two writes harmless: the next start finds a new world with its
