@@ -56,6 +56,11 @@ detection set to error.
   when the sender states that the packet owns its whole buffer. Another slice of the same buffer
   also counts as an owner.
 
+- **The log of a column gets each block write in the step of the write.** Do not wait for the next
+  broadcast: a player can take the column between the two, and then keeps the old block.
+- **A method of the message type decides who gets the message.** `ColumnAudience::reaches` is that
+  method for a column change. The edge and the tests call it. A test does not restate the rule.
+
 ## Packets and hits
 
 - **A client packet takes effect in its observer.** Do not queue its state change for a later

@@ -158,7 +158,11 @@ log as `Newcomers` in the same step. These are a write without the client flag, 
 events and a write in a pause. Without this rule, a player who takes the column before the next
 broadcast gets an old block.
 
-A new packet for block entity data must go through `ColumnChange`.
+The data of a block entity follows the change of its block. The block step sends
+`block_entity_data` after the block packet of the section, to the same audience. It sends the data
+only for a type that has an update packet. A step that replaces the block with another block sends
+no data, because the block entity of the old block still exists in that step. The log counts the
+size of the data.
 
 The edge gives each column stream a subscription id. A request for a version carries the id, and
 the version returns it. The edge drops a version with another id. Such a version comes from a
