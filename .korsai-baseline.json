@@ -4848,11 +4848,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_voxel::region_pos::RegionPos::MASK",
-      "fingerprint": "d34d5e1f771f438a"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_voxel::region_pos::RegionPos::SIZE",
       "fingerprint": "586254304aa5148b"
     },

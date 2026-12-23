@@ -3,7 +3,7 @@ use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{
     Commands, Component, Local, ParamSet, Query, Res, ResMut, Resource, Single, With,
 };
-use mcrs_engine_store::{ChunkVersion, StoreOutput, VersionedChunk};
+use mcrs_engine_store::{ChunkVersion, VersionedChunk};
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
 use mcrs_minecraft_engine_bus::WallClock;
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
@@ -156,16 +156,8 @@ fn next_read(
     production: &ColumnProduction,
     stages: &mut SectionStages,
 ) -> Option<(ColumnPos, Option<VersionedChunk<StoredColumn>>)> {
-    while let Some(answer) = store.next_stored() {
-        match answer {
-            StoreOutput::Found { key, chunk } => return Some((key, Some(chunk))),
-            StoreOutput::Missing { key } => {
-                if !store.read_generated(key) {
-                    return Some((key, None));
-                }
-            }
-            StoreOutput::Unreadable { key } => store.await_retry(key),
-        }
+    if let Some(read) = store.next_stored() {
+        return Some(read);
     }
     while let Some(GenerationAnswer { column, outcome }) = store.next_generated() {
         match outcome {
@@ -194,11 +186,11 @@ pub(crate) fn read_retry_due(clock: Res<WallClock>, mut last: Local<u64>) -> boo
 }
 
 pub(crate) fn retry_unreadable_columns(
+    clock: Res<WallClock>,
     mut store: ResMut<ColumnStoreLink>,
     mut production: ResMut<ColumnProduction>,
     stages: Query<&SectionStage>,
     mut unreadable: Local<Vec<ColumnPos>>,
-    mut attempt: Local<u64>,
 ) {
     unreadable.extend(store.unreadable_columns());
     unreadable.retain(|&column| {
@@ -213,23 +205,15 @@ pub(crate) fn retry_unreadable_columns(
         }
         needed
     });
-    *attempt = attempt.saturating_add(1);
     unreadable.sort_unstable_by_key(|&column| {
         (RegionPos::from(column), store.last_probe(column), column)
     });
     for region in unreadable.chunk_by(|&a, &b| RegionPos::from(a) == RegionPos::from(b)) {
         if let Some(&probe) = region.first() {
-            store.probe(probe, *attempt);
+            store.probe(probe, clock.unix_millis);
         }
     }
     unreadable.clear();
-}
-
-pub(crate) fn read_recovered_regions(
-    mut store: ResMut<ColumnStoreLink>,
-    mut columns: Local<Vec<ColumnPos>>,
-) {
-    store.read_recovered_regions(&mut columns);
 }
 
 fn refuse_column(
@@ -408,7 +392,7 @@ pub(crate) mod tests {
     use bevy_ecs::message::{MessageRegistry, Messages};
     use bevy_ecs::system::RunSystemOnce;
     use bevy_ecs::world::World;
-    use mcrs_engine_store::StoreInput;
+    use mcrs_engine_store::{StoreInput, StoreOutput};
 
     pub(crate) fn empty_column() -> StoredColumn {
         StoredColumn::new(
@@ -711,12 +695,13 @@ pub(crate) mod tests {
         ]);
         store.take_sent(&mut Vec::new());
         world.insert_resource(store);
+        world.insert_resource(WallClock { unix_millis: 5_000 });
 
         world.run_system_once(land_stored_columns).unwrap();
         world.run_system_once(retry_unreadable_columns).unwrap();
         let mut store = world.resource_mut::<ColumnStoreLink>();
         assert!(
-            store.is_withheld(column),
+            store.is_unreadable(column),
             "a column stays withheld while its next read is on the way"
         );
         let mut asks = Vec::new();
@@ -728,7 +713,7 @@ pub(crate) mod tests {
 
         store.receive(vec![StoreOutput::Unreadable { key: column }]);
         world.run_system_once(land_stored_columns).unwrap();
-        assert!(world.resource::<ColumnStoreLink>().is_withheld(column));
+        assert!(world.resource::<ColumnStoreLink>().is_unreadable(column));
         world.despawn(section);
         world.run_system_once(retry_unreadable_columns).unwrap();
         assert!(world.resource::<ColumnStoreLink>().reads.is_empty());

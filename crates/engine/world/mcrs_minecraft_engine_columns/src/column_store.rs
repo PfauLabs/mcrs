@@ -3,7 +3,7 @@ use std::collections::hash_map::Entry;
 use std::vec;
 
 use bevy_ecs::entity::Entity;
-use bevy_ecs::prelude::{Res, Resource};
+use bevy_ecs::prelude::Resource;
 use mcrs_engine_store::{ChunkVersion, StoreInput, StoreOutput, VersionedChunk};
 use mcrs_voxel::{ColumnPos, RegionPos};
 use rustc_hash::FxHashMap;
@@ -34,7 +34,6 @@ pub struct ColumnStoreLink {
     waiting_gets: VecDeque<ColumnPos>,
     gets_by_column: FxHashMap<ColumnPos, u32>,
     gets_in_flight: usize,
-    recovered: Vec<RegionPos>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -113,10 +112,6 @@ pub(crate) enum FetchedAnswer {
     Unheld,
 }
 
-pub(crate) fn regions_recovered(store: Res<ColumnStoreLink>) -> bool {
-    !store.recovered.is_empty()
-}
-
 impl ColumnStoreLink {
     pub fn generate_through_world(&mut self) {
         self.generation = Generation::World;
@@ -135,11 +130,7 @@ impl ColumnStoreLink {
         if !self.generates() {
             return false;
         }
-        let Some(read) = self
-            .reads
-            .get_mut(&column)
-            .filter(|read| read.from == ReadFrom::Store)
-        else {
+        let Some(read) = self.reads.get_mut(&column) else {
             return false;
         };
         read.from = ReadFrom::Generation;
@@ -188,16 +179,27 @@ impl ColumnStoreLink {
         self.generated.extend(answers);
     }
 
-    pub(crate) fn next_stored(&mut self) -> Option<ColumnStoreOutput> {
+    pub(crate) fn next_stored(
+        &mut self,
+    ) -> Option<(ColumnPos, Option<VersionedChunk<StoredColumn>>)> {
         while let Some(answer) = self.answers.pop_front() {
             let column = *answer.key();
             self.note_answered(column);
             self.send_waiting_gets();
-            if self.awaits_store(column) {
-                if !matches!(answer, StoreOutput::Unreadable { .. }) {
-                    self.note_readable(column);
+            if !self.awaits_store(column) {
+                continue;
+            }
+            let found = match answer {
+                StoreOutput::Unreadable { .. } => {
+                    self.await_retry(column);
+                    continue;
                 }
-                return Some(answer);
+                StoreOutput::Found { chunk, .. } => Some(chunk),
+                StoreOutput::Missing { .. } => None,
+            };
+            self.read_recovered_region(column);
+            if found.is_some() || !self.read_generated(column) {
+                return Some((column, found));
             }
         }
         None
@@ -224,33 +226,33 @@ impl ColumnStoreLink {
                 .is_some_and(|read| read.from == ReadFrom::Store && read.get == GetTurn::Sent)
     }
 
-    pub(crate) fn await_retry(&mut self, column: ColumnPos) {
+    fn await_retry(&mut self, column: ColumnPos) {
         if let Some(read) = self.reads.get_mut(&column) {
             read.get = GetTurn::Answered;
             read.saved = SavedColumn::Unreadable;
         }
     }
 
-    fn note_readable(&mut self, column: ColumnPos) {
-        let region = RegionPos::from(column);
+    fn read_recovered_region(&mut self, readable: ColumnPos) {
         let probed = self
             .reads
-            .get(&column)
+            .get(&readable)
             .is_some_and(|read| read.saved == SavedColumn::Probed);
-        if probed && !self.recovered.contains(&region) {
-            self.recovered.push(region);
+        if !probed {
+            return;
         }
-    }
-
-    pub(crate) fn read_recovered_regions(&mut self, columns: &mut Vec<ColumnPos>) {
-        columns.extend(
-            self.unreadable_columns()
-                .filter(|&column| self.recovered.contains(&RegionPos::from(column))),
-        );
-        self.recovered.clear();
-        columns.sort_unstable();
-        for column in columns.drain(..) {
-            self.get_from_store(column);
+        let region = RegionPos::from(readable);
+        for local_z in 0..=RegionPos::MASK as i32 {
+            for local_x in 0..=RegionPos::MASK as i32 {
+                let column = region.column_at(local_x, local_z);
+                if self
+                    .reads
+                    .get(&column)
+                    .is_some_and(|read| read.get == GetTurn::Answered)
+                {
+                    self.get_from_store(column);
+                }
+            }
         }
     }
 
@@ -258,10 +260,10 @@ impl ColumnStoreLink {
         self.reads.get(&column).map_or(0, |read| read.last_probe)
     }
 
-    pub(crate) fn probe(&mut self, column: ColumnPos, attempt: u64) {
+    pub(crate) fn probe(&mut self, column: ColumnPos, at: u64) {
         if let Some(read) = self.reads.get_mut(&column) {
             read.saved = SavedColumn::Probed;
-            read.last_probe = attempt;
+            read.last_probe = at;
             self.get_from_store(column);
         }
     }
@@ -393,7 +395,8 @@ impl ColumnStoreLink {
 
     #[must_use]
     pub fn can_land(&self, column: ColumnPos) -> bool {
-        !self.is_withheld(column)
+        !self.is_refused(column)
+            && !self.is_unreadable(column)
             && (self.generates() || self.origin(column) == ColumnOrigin::DataLayer)
     }
 
@@ -401,11 +404,7 @@ impl ColumnStoreLink {
         self.refused.contains_key(&column)
     }
 
-    pub(crate) fn is_withheld(&self, column: ColumnPos) -> bool {
-        self.is_refused(column) || self.is_unreadable(column)
-    }
-
-    fn is_unreadable(&self, column: ColumnPos) -> bool {
+    pub(crate) fn is_unreadable(&self, column: ColumnPos) -> bool {
         self.reads
             .get(&column)
             .is_some_and(|read| read.saved != SavedColumn::Unknown)
