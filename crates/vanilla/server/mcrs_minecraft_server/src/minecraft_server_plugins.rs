@@ -1,7 +1,8 @@
 use std::num::NonZeroUsize;
 
 use crate::{
-    GeneratorOrderPlugin, VanillaBlocksPlugin, VanillaFallingBlockPlugin, VanillaItemEntityPlugin,
+    GeneratorOrderPlugin, VanillaBlocksPlugin, VanillaExperiencePlugin, VanillaFallingBlockPlugin,
+    VanillaItemEntityPlugin,
 };
 
 use bevy_app::{App, Plugin, PluginGroup, PluginGroupBuilder};
@@ -121,6 +122,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaSprintAttributePlugin)
             .add(VanillaCreativeRangePlugin)
             .add(VanillaItemEntityPlugin)
+            .add(VanillaExperiencePlugin)
             .add(VanillaFallingBlockPlugin)
             .add(VanillaBlocksPlugin::default())
             .add(VanillaMobAiPlugin)

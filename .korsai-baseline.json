@@ -5793,11 +5793,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_block::definition::BlockDefinitions::experience_drop",
-      "fingerprint": "42210d863b35fa1e"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_block::definition::BlockDefinitions::sound_set",
       "fingerprint": "8c1e8100faa67442"
     },

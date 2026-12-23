@@ -18,6 +18,7 @@ pub struct PlayerEntry {
     pub mode: GameMode,
     pub dimensions: Dimensions,
     pub has_health: bool,
+    pub xp_level: i32,
 }
 
 impl PlayerEntry {
@@ -91,6 +92,7 @@ mod tests {
             mode: GameMode::Survival,
             dimensions: Dimensions::scalable(0.6, 1.8),
             has_health: true,
+            xp_level: 0,
         }
     }
 

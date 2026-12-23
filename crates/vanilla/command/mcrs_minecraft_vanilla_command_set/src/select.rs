@@ -284,6 +284,7 @@ mod tests {
             mode: GameMode::Survival,
             dimensions: Pose::Standing.player_dimensions(),
             has_health: true,
+            xp_level: 0,
         };
         let player = Some(&entry);
         let cases = [

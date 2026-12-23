@@ -18,6 +18,7 @@ pub struct RosterRow {
     pub mode: GameMode,
     pub dimensions: Dimensions,
     pub has_health: bool,
+    pub xp_level: i32,
 }
 
 #[derive(Resource, Default)]

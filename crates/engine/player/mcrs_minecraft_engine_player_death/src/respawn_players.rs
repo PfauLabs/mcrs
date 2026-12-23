@@ -6,8 +6,7 @@ use bevy_ecs::query::{Has, With};
 use bevy_ecs::system::{Commands, Query, Res};
 use mcrs_minecraft_damage::max_health;
 use mcrs_minecraft_engine_damage::{Health, HealthRequest, RespawnRequest};
-use mcrs_minecraft_engine_dimension::DimensionLabel;
-use mcrs_minecraft_engine_dimension::RunningDimensions;
+use mcrs_minecraft_engine_dimension::{DimensionLabel, GameRules, RunningDimensions};
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Player};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player::HiddenPlayer;
@@ -17,7 +16,8 @@ use mcrs_minecraft_engine_player_state::{
     UnloadedClient,
 };
 use mcrs_minecraft_engine_shared::PlayerFlying;
-use mcrs_minecraft_game_mode::{AbilitySpeeds, PlayerGameMode};
+use mcrs_minecraft_game_mode::{AbilitySpeeds, GameMode, PlayerGameMode};
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerAbilities;
 
@@ -54,6 +54,7 @@ pub(crate) fn respawn_players(
     own: Option<Res<DimensionLabel>>,
     running: Option<Res<RunningDimensions>>,
     mut entries: MessageWriter<EnterLevel>,
+    rules: Option<Res<GameRules>>,
     mut changes: MessageWriter<ChangeDimensionRequest>,
     mut health: MessageWriter<HealthRequest>,
     mut placements: MessageWriter<PlayerRequest>,
@@ -96,7 +97,11 @@ pub(crate) fn respawn_players(
             player,
             max_health(attributes.instances()),
         ));
-        reset_file_state(&mut file_state);
+        let keep_experience = rules
+            .as_deref()
+            .is_some_and(|rules| rules.is_on(GameRule::KeepInventory))
+            || game_mode.0 == GameMode::Spectator;
+        reset_file_state(&mut file_state, keep_experience);
         speeds.set_if_neq(AbilitySpeeds::default());
         flying.set_if_neq(PlayerFlying(game_mode.always_flies()));
         let abilities = ClientboundPlayerAbilities::new(game_mode.0, *speeds, flying.0);
@@ -141,7 +146,7 @@ pub(crate) fn respawn_players(
     }
 }
 
-fn reset_file_state(state: &mut PlayerFileState) {
+fn reset_file_state(state: &mut PlayerFileState, keep_experience: bool) {
     let fresh = PlayerFileState::default();
     state.food_level = fresh.food_level;
     state.food_saturation_level = fresh.food_saturation_level;
@@ -150,6 +155,12 @@ fn reset_file_state(state: &mut PlayerFileState) {
     state.ticks_frozen = fresh.ticks_frozen;
     state.fall_distance = fresh.fall_distance;
     state.portal_cooldown = fresh.portal_cooldown;
+    if !keep_experience {
+        state.xp_level = fresh.xp_level;
+        state.xp_total = fresh.xp_total;
+        state.xp_progress = fresh.xp_progress;
+        state.score = fresh.score;
+    }
 }
 
 pub(crate) fn show_respawned_players(

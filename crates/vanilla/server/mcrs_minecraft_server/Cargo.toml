@@ -84,6 +84,7 @@ mcrs_minecraft_vanilla_light.workspace = true
 mcrs_minecraft_vanilla_player_attack.workspace = true
 mcrs_minecraft_vanilla_death.workspace = true
 mcrs_minecraft_vanilla_environment_damage.workspace = true
+mcrs_minecraft_vanilla_experience.workspace = true
 mcrs_minecraft_vanilla_respawn.workspace = true
 mcrs_minecraft_vanilla_swing.workspace = true
 mcrs_minecraft_vanilla_worldgen.workspace = true

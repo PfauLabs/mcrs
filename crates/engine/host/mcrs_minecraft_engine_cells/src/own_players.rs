@@ -8,7 +8,7 @@ use mcrs_minecraft_game_mode::PlayerGameMode;
 
 use mcrs_minecraft_engine_channel::RosterRow;
 use mcrs_minecraft_engine_damage::Health;
-use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::{PlayerBody, PlayerFileState};
 use mcrs_minecraft_engine_shared::GameProfile;
 
 #[derive(Resource, Default)]
@@ -24,6 +24,7 @@ type RosterQuery<'w, 's> = Populated<
         &'static PlayerGameMode,
         PlayerBody,
         Option<&'static Health>,
+        Option<&'static PlayerFileState>,
     ),
     With<Player>,
 >;
@@ -43,7 +44,7 @@ pub(crate) fn report_own_players(
 ) {
     own.0.clear();
     own.0.extend(players.iter().map(
-        |(&Owner(session), profile, &transform, mode, body, health)| RosterRow {
+        |(&Owner(session), profile, &transform, mode, body, health, file_state)| RosterRow {
             dim: label.0,
             session,
             uuid: profile.id,
@@ -52,6 +53,7 @@ pub(crate) fn report_own_players(
             mode: mode.0,
             dimensions: body.dimensions(),
             has_health: health.is_none_or(Health::has_health),
+            xp_level: file_state.map_or(0, |state| state.xp_level),
         },
     ));
 }

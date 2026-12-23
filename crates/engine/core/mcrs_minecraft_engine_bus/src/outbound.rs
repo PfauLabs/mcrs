@@ -18,9 +18,9 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLevelEvent, ClientboundLightUpdate, ClientboundLogin, ClientboundOpenScreen,
     ClientboundPlayerAbilities, ClientboundPlayerCombatKill, ClientboundPlayerLookAt,
     ClientboundPlayerPosition, ClientboundRespawn, ClientboundSectionBlocksUpdate,
-    ClientboundSetChunkCacheCenter, ClientboundSetCursorItem, ClientboundSetHealth,
-    ClientboundSetHeldSlot, ClientboundSetTime, ClientboundSystemChatPacket, ClientboundTabList,
-    ClientboundTickingState, ClientboundTickingStep,
+    ClientboundSetChunkCacheCenter, ClientboundSetCursorItem, ClientboundSetExperience,
+    ClientboundSetHealth, ClientboundSetHeldSlot, ClientboundSetTime, ClientboundSystemChatPacket,
+    ClientboundTabList, ClientboundTickingState, ClientboundTickingStep,
 };
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::Text;
@@ -137,6 +137,7 @@ pub enum PacketPayload {
     ChangeDifficulty(ClientboundChangeDifficulty),
     TickingState(ClientboundTickingState),
     TickingStep(ClientboundTickingStep),
+    SetExperience(ClientboundSetExperience),
     SetHealth(ClientboundSetHealth),
     HurtAnimation(ClientboundHurtAnimation),
     PlayerCombatKill(ClientboundPlayerCombatKill<'static>),
