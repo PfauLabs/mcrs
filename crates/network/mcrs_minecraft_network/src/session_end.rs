@@ -48,6 +48,8 @@ impl fmt::Display for EndReason {
     }
 }
 
+impl std::error::Error for EndReason {}
+
 #[derive(Debug)]
 pub enum SendError {
     Ended(EndReason),

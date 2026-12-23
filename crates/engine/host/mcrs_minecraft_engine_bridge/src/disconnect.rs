@@ -5,9 +5,7 @@ use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::{Commands, Query, ResMut};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_session::{
-    Place, PlayerSession, Session, SessionAnchors, SessionPlacement,
-};
+use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors, SessionPlacement};
 
 use crate::dim_inputs::DimInputs;
 use crate::session::HostAnchorRef;
@@ -29,7 +27,7 @@ pub struct Departing {
 fn on_player_disconnect(
     trigger: On<Remove<ServerSideConnection>>,
     connections: Query<&HostAnchorRef>,
-    mut sessions: Query<(&Session, &mut SessionPlacement, Option<&GameProfile>)>,
+    sessions: Query<(&Session, &SessionPlacement, Option<&GameProfile>)>,
     mut dim_channels: ResMut<DimInputs>,
     mut commands: Commands,
 ) {
@@ -37,33 +35,28 @@ fn on_player_disconnect(
         return;
     };
     commands.entity(host_anchor).try_despawn();
-    let Ok((session, mut placement, profile)) = sessions.get_mut(host_anchor) else {
+    let Ok((&Session(session), placement, profile)) = sessions.get(host_anchor) else {
         return;
     };
-
     let place = placement.place();
-    let dim = place.dim();
-    let releasing = dim.is_some_and(|dim| {
-        let despawn = InboundPlayerDespawn { session: session.0 };
-        dim_channels.send_control(dim, ToDim::Despawn(despawn))
-    });
-    let mut left = None;
-    if place.in_world()
-        && let (Some(dim), Some(profile)) = (dim, profile)
-    {
-        let profile = profile.clone();
-        if releasing {
-            commands.spawn(Departing {
-                dim,
-                session: session.0,
-                profile,
-            });
-        } else {
-            left = Some(profile);
-        }
+    let Some(dim) = place.dim() else {
+        return;
+    };
+    let releasing =
+        dim_channels.send_control(dim, ToDim::Despawn(InboundPlayerDespawn { session }));
+    if !place.in_world() {
+        return;
     }
-    placement.set(Place::Unplaced);
-    if let Some(profile) = left {
+    let Some(profile) = profile.cloned() else {
+        return;
+    };
+    if releasing {
+        commands.spawn(Departing {
+            dim,
+            session,
+            profile,
+        });
+    } else {
         commands.trigger(Leave { profile });
     }
 }

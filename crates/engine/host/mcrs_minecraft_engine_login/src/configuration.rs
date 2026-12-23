@@ -216,8 +216,10 @@ fn finish_prepared_joins(
 }
 
 fn refuse_out_of_step(mut commands: Commands, connection: Entity, con: &mut ServerSideConnection) {
-    con.kick(Text::translate("disconnect.packetError", Vec::new()));
-    commands.entity(connection).try_despawn();
+    con.kick(
+        commands.entity(connection),
+        Text::translate("disconnect.packetError", Vec::new()),
+    );
 }
 
 #[derive(EntityEvent, Clone, Copy, Debug)]
@@ -270,8 +272,7 @@ fn begin_entry(
     }
     let in_play = |connection| states.get(connection) == Ok(&ConnectionState::Game);
     if sessions.in_world(profile.id, Some(own), in_play) {
-        con.kick(duplicate_login_reason());
-        commands.entity(due.connection).try_despawn();
+        con.kick(commands.entity(due.connection), duplicate_login_reason());
         return;
     }
     request_entry(commands, due.connection);

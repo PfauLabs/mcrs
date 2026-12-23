@@ -157,7 +157,7 @@ fn connection_removal_despawns_the_session_and_routes_despawn_via_lifecycle() {
 }
 
 #[test]
-fn a_late_cleanup_leaves_the_name_to_the_player_who_logged_in_again() {
+fn the_end_of_one_connection_keeps_the_other_session_of_the_same_name() {
     let mut app = make_app();
     let first = insert_accepted_login(&mut app, fresh_profile());
     let second = insert_accepted_login(&mut app, fresh_profile());

@@ -72,7 +72,8 @@ detection set to error.
   it in a system of the tick. A server loop publishes no clock for it.
 - **A network timer stops only for a fault of the server.** A state that the peer can hold, such as
   a full inbound queue, does not stop it.
-- **A connection ends when its entity despawns.** Use `try_despawn`. Do not remove
+- **A connection ends when its entity despawns.** `ServerSideConnection::kick` sends the reason and
+  despawns. Without a reason, use `try_despawn`. Do not remove
   `ServerSideConnection`: the entity then stays for the life of the process. The peer or a plugin
   can end a connection at each moment, so a deferred write to its entity uses `try_insert`.
   This is true also for a crate that does not name `ServerSideConnection`: the entity of a

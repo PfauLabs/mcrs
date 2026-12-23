@@ -83,7 +83,7 @@ pub(crate) fn admit_login(
     let refusal = refusal.or_else(|| admission.limit_refusal(con.remote_addr().ip(), profile.id));
     if let Some(reason) = refusal {
         tracing::info!(name = %profile.username, "login refused: {reason:?}");
-        refuse_login(admission.commands, connection, &mut con, reason);
+        con.kick(admission.commands.entity(connection), reason);
         return;
     }
     admission.admit(connection, &mut con, profile);
@@ -106,16 +106,6 @@ impl LoginReplies<'_> {
     pub(crate) fn finish(&self, con: &mut ServerSideConnection, profile: &GameProfile) {
         con.raw.finish_login(profile.into(), self.session_id.0);
     }
-}
-
-pub(crate) fn refuse_login(
-    mut commands: Commands,
-    connection: Entity,
-    con: &mut ServerSideConnection,
-    reason: Text,
-) {
-    con.kick(reason);
-    commands.entity(connection).try_despawn();
 }
 
 #[derive(SystemParam)]
@@ -192,8 +182,10 @@ impl Admission<'_, '_> {
             must_wait = true;
             if let Some((other_connection, mut other, _)) = other {
                 tracing::info!(name = %profile.username, "a new login under the same id ends the session");
-                other.kick(duplicate_login_reason());
-                self.commands.entity(other_connection).try_despawn();
+                other.kick(
+                    self.commands.entity(other_connection),
+                    duplicate_login_reason(),
+                );
             }
         }
         if must_wait {

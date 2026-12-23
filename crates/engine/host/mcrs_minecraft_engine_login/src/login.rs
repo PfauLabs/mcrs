@@ -21,7 +21,7 @@ use mcrs_minecraft_session::SessionCall;
 use mcrs_minecraft_text::Text;
 use std::net::SocketAddr;
 
-use crate::admission::{ChatSessionId, JoinBuckets, LoginReplies, refuse_login};
+use crate::admission::{ChatSessionId, JoinBuckets, LoginReplies};
 pub use crate::admission::{JoinLimits, JoinRate, NetworkCompressionThreshold};
 use crate::admission_request::request_auth;
 use crate::login_clock::{LoginStarted, start_login_clock};
@@ -142,12 +142,7 @@ pub(crate) fn handle_hello_packet(
     };
     if !is_valid_player_name(&pkt.username) {
         tracing::info!(name = ?pkt.username.0, "login refused: invalid characters in username");
-        refuse_login(
-            commands,
-            event.entity,
-            &mut con,
-            invalid_player_name_reason(),
-        );
+        con.kick(commands.entity(event.entity), invalid_player_name_reason());
         return;
     }
     if forwarding.is_some() {
@@ -164,13 +159,13 @@ pub(crate) fn handle_hello_packet(
             Ok(started) => {
                 commands.entity(event.entity).try_insert(started);
             }
-            Err(reason) => refuse_login(commands, event.entity, &mut con, reason),
+            Err(reason) => con.kick(commands.entity(event.entity), reason),
         }
         return;
     }
     match hello_profile(&pkt.username, host, peer) {
         Ok(profile) => request_auth(commands, event.entity, profile),
-        Err(reason) => refuse_login(commands, event.entity, &mut con, reason),
+        Err(reason) => con.kick(commands.entity(event.entity), reason),
     }
 }
 
@@ -192,7 +187,7 @@ pub(crate) fn handle_custom_query_answer(
         Ok(player) => player,
         Err(refusal) => {
             tracing::info!(?refusal, "login refused: forwarding answer");
-            refuse_login(commands, connection, &mut con, refusal.reason());
+            con.kick(commands.entity(connection), refusal.reason());
             return;
         }
     };
@@ -201,7 +196,9 @@ pub(crate) fn handle_custom_query_answer(
     if con.raw.remote_addr != forwarded {
         con.raw.remote_addr = forwarded;
     }
-    commands.entity(connection).try_remove::<AwaitingForwarding>();
+    commands
+        .entity(connection)
+        .try_remove::<AwaitingForwarding>();
     let profile = GameProfile {
         id: player.id,
         username: player.name,
@@ -240,8 +237,7 @@ fn end_slow_logins(
             continue;
         }
         tracing::info!(name = ?profile.map(|profile| &profile.username), "login timed out");
-        con.kick(slow_login_reason());
-        commands.entity(connection).try_despawn();
+        con.kick(commands.entity(connection), slow_login_reason());
         let (Some(LoginState::AwaitingDeparture), Some(profile)) = (login, profile) else {
             continue;
         };
@@ -294,8 +290,10 @@ pub(crate) fn handle_login_acknowledged(
         return;
     }
     if login != Some(&LoginState::Accepted) {
-        con.kick(premature_acknowledgement_reason());
-        commands.entity(event.entity).try_despawn();
+        con.kick(
+            commands.entity(event.entity),
+            premature_acknowledgement_reason(),
+        );
         return;
     }
     con.raw.login_acknowledged();

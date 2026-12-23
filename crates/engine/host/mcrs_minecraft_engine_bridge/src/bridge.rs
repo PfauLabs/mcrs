@@ -54,7 +54,7 @@ use mcrs_minecraft_engine_connection::{ConnectionBuffers, NetworkRuntime, Server
 use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_packet_events::{Malformed, PacketDispatcher};
 use mcrs_minecraft_network::{
-    EndReason, Instant, RawConnection, SendError, SharedAppend, SharedFrames, WriterWakes,
+    Instant, RawConnection, SendError, SharedAppend, SharedFrames, WriterWakes,
 };
 use mcrs_minecraft_network_server::{PingLimits, PlayPings};
 use mcrs_minecraft_protocol::ConnectionState;
@@ -445,8 +445,7 @@ fn dispatch_listed(
             && layer_one.probes.overdue()
         {
             let reason = Text::translate("disconnect.timeout", []);
-            conn.kick(reason);
-            commands.entity(entity).try_despawn();
+            conn.kick(commands.entity(entity), reason);
             continue;
         }
         write_queue(
@@ -807,25 +806,21 @@ pub fn bridge_inbound(
         if *state != ConnectionState::Game {
             continue;
         }
-        let route = match anchor_ref.and_then(|&HostAnchorRef(anchor)| sessions.get(anchor).ok()) {
-            Some((&Session(session), placement)) => {
-                let Some(dim) = placement.place().attached() else {
-                    if let Some(end) = conn.raw.reader_end() {
-                        end_unreadable(entity, &conn, end, commands.reborrow());
-                    }
-                    continue;
-                };
-                Some((session, dim))
+        let route = anchor_ref
+            .and_then(|&HostAnchorRef(anchor)| sessions.get(anchor).ok())
+            .map(|(&Session(session), placement)| (session, placement.place().attached()));
+        if let Some((_, None)) = route {
+            if let Some(end) = conn.raw.reader_end() {
+                conn.close(commands.entity(entity), end);
             }
-            None => None,
-        };
+            continue;
+        }
 
         for _ in 0..PACKETS_PER_PASS {
             match conn.raw.try_recv() {
                 Ok(Some(pkt)) => {
                     if !rate.count(pkt.timestamp, rate_limit) {
-                        conn.kick(InboundRateLimit::reason());
-                        commands.entity(entity).try_despawn();
+                        conn.kick(commands.entity(entity), InboundRateLimit::reason());
                         telemetry.kick_flood_total += 1;
                         break;
                     }
@@ -834,8 +829,7 @@ pub fn bridge_inbound(
                         match dispatcher.dispatch(ConnectionState::Game, pkt.id, &pkt.payload) {
                             Ok(trigger) => trigger,
                             Err(malformed) => {
-                                conn.reject(&malformed);
-                                commands.entity(entity).try_despawn();
+                                conn.reject(commands.entity(entity), &malformed);
                                 break;
                             }
                         };
@@ -854,14 +848,16 @@ pub fn bridge_inbound(
                     if let Action::Disconnect(refused) = action {
                         match refused.translation_key() {
                             Some(key) => {
-                                conn.kick(Text::translate(key, []));
+                                conn.kick(commands.entity(entity), Text::translate(key, []));
                             }
-                            None => conn.reject(&Malformed {
-                                cause: refused.to_string(),
-                                log: None,
-                            }),
+                            None => conn.reject(
+                                commands.entity(entity),
+                                &Malformed {
+                                    cause: refused.to_string(),
+                                    log: None,
+                                },
+                            ),
                         }
-                        commands.entity(entity).try_despawn();
                         break;
                     }
                     if let Some(trigger) = trigger {
@@ -870,7 +866,7 @@ pub fn bridge_inbound(
                     let ends_state = dispatcher.ends_state(ConnectionState::Game, pkt.id);
 
                     if trigger.is_some()
-                        && let Some((session, dim)) = route
+                        && let Some((session, Some(dim))) = route
                     {
                         dim_inputs.send_serverbound(
                             dim,
@@ -891,24 +887,13 @@ pub fn bridge_inbound(
                     }
                 }
                 Ok(None) => break,
-                Err(_) => {
-                    let end = conn.raw.end().unwrap_or(EndReason::Internal);
-                    end_unreadable(entity, &conn, end, commands.reborrow());
+                Err(end) => {
+                    conn.close(commands.entity(entity), end);
                     break;
                 }
             }
         }
     }
-}
-
-fn end_unreadable(
-    entity: Entity,
-    conn: &ServerSideConnection,
-    end: EndReason,
-    mut commands: Commands<'_, '_>,
-) {
-    warn!(conn = ?entity, peer = %conn.remote_addr(), "disconnecting client: {end}");
-    commands.entity(entity).try_despawn();
 }
 
 fn check_play(

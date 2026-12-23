@@ -4,9 +4,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::Commands;
 use bevy_ecs::system::{Populated, Res};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
-use mcrs_minecraft_network::EndReason;
 use mcrs_minecraft_protocol::ConnectionState;
-use tracing::warn;
 
 pub const PRE_GAME_FRAMES_PER_PASS: usize = 16;
 
@@ -43,8 +41,7 @@ pub fn run_event_loop(
             match conn.raw.try_recv() {
                 Ok(Some(pkt)) => {
                     if !rate.count(pkt.timestamp, rate_limit) {
-                        conn.kick(InboundRateLimit::reason());
-                        commands.entity(entity).try_despawn();
+                        conn.kick(commands.entity(entity), InboundRateLimit::reason());
                         telemetry.kick_flood_total += 1;
                         break;
                     }
@@ -54,8 +51,7 @@ pub fn run_event_loop(
                         }
                         Ok(None) => {}
                         Err(malformed) => {
-                            conn.reject(&malformed);
-                            commands.entity(entity).try_despawn();
+                            conn.reject(commands.entity(entity), &malformed);
                             break;
                         }
                     }
@@ -64,10 +60,8 @@ pub fn run_event_loop(
                     }
                 }
                 Ok(None) => break,
-                Err(_) => {
-                    let end = conn.raw.end().unwrap_or(EndReason::Internal);
-                    warn!(conn = ?entity, peer = %conn.remote_addr(), "disconnecting client: {end}");
-                    commands.entity(entity).try_despawn();
+                Err(end) => {
+                    conn.close(commands.entity(entity), end);
                     break;
                 }
             }

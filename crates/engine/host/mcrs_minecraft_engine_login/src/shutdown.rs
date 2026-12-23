@@ -100,11 +100,10 @@ pub(crate) fn shutdown_system(
     }
     if matches!(*phase, ShutdownPhase::Draining) {
         for (entity, mut side_connection) in connections.iter_mut() {
-            side_connection.kick(Text::translate(
-                "multiplayer.disconnect.server_shutdown",
-                Vec::new(),
-            ));
-            commands.entity(entity).try_despawn();
+            side_connection.kick(
+                commands.entity(entity),
+                Text::translate("multiplayer.disconnect.server_shutdown", Vec::new()),
+            );
         }
         let failed = cells.as_ref().is_some_and(|cells| cells.save_failed());
         let saved = cells.as_ref().is_none_or(|cells| cells.save_complete());

@@ -31,7 +31,6 @@ use mcrs_minecraft_session::{HasJoinedClass, SessionCall};
 
 use mcrs_minecraft_text::Text;
 
-use crate::admission::refuse_login;
 use crate::admission_request::request_auth;
 use crate::has_joined_stage::{HasJoinedAnswer, HasJoinedInput, HasJoinedJob, HasJoinedStage};
 use crate::login_clock::elapsed;
@@ -235,7 +234,7 @@ fn start_key_task(
 ) {
     let Some(task) = task else {
         let reason = internal_exception("no task pool for the key exchange");
-        refuse_login(commands, connection, con, reason);
+        con.kick(commands.entity(connection), reason);
         return;
     };
     commands
@@ -245,14 +244,14 @@ fn start_key_task(
 }
 
 fn unexpected_packet(
-    commands: Commands,
+    mut commands: Commands,
     connection: Entity,
     con: &mut ServerSideConnection,
     packet: &str,
 ) {
     tracing::info!(packet, "login refused: packet in the wrong state");
     let reason = internal_exception(format_args!("unexpected {packet}"));
-    refuse_login(commands, connection, con, reason);
+    con.kick(commands.entity(connection), reason);
 }
 
 pub(crate) fn handle_key_packet(
@@ -348,10 +347,8 @@ pub(crate) fn complete_key_exchange(
                 let keys = StreamKeyPair::shared_secret(*secret.as_bytes());
                 con.raw.switch_cipher_outbound(keys.outbound);
             }
-            refuse_login(
-                commands.reborrow(),
-                connection,
-                &mut con,
+            con.kick(
+                commands.entity(connection),
                 internal_exception(KEY_EXCHANGE_FAILED),
             );
             return;
@@ -413,14 +410,12 @@ pub(crate) fn complete_has_joined_call(
     mut commands: Commands,
 ) {
     let connection = finished.connection;
-    let class = finished.event_mut().class.take();
-    let Ok((mut call, mut con)) = calls.get_mut(connection) else {
+    let (Some(class), Ok((mut call, mut con))) =
+        (finished.event_mut().class.take(), calls.get_mut(connection))
+    else {
         return;
     };
     commands.entity(connection).try_remove::<HasJoinedPending>();
-    let Some(class) = class else {
-        return;
-    };
     let name = mem::take(&mut call.name);
     let profile = match class {
         HasJoinedClass::Verified(verified) => GameProfile {
@@ -432,29 +427,19 @@ pub(crate) fn complete_has_joined_call(
             match hello_profile(&name, host.as_deref(), con.remote_addr().ip()) {
                 Ok(profile) => profile,
                 Err(reason) => {
-                    refuse_login(commands.reborrow(), connection, &mut con, reason);
+                    con.kick(commands.entity(connection), reason);
                     return;
                 }
             }
         }
         HasJoinedClass::Unavailable => {
             tracing::info!(%name, "login refused: the session server is unavailable");
-            refuse_login(
-                commands.reborrow(),
-                connection,
-                &mut con,
-                authservers_down_reason(),
-            );
+            con.kick(commands.entity(connection), authservers_down_reason());
             return;
         }
         HasJoinedClass::NotVerified => {
             tracing::info!(%name, "login refused: the session server did not confirm the join");
-            refuse_login(
-                commands.reborrow(),
-                connection,
-                &mut con,
-                unverified_reason(),
-            );
+            con.kick(commands.entity(connection), unverified_reason());
             return;
         }
     };
@@ -510,8 +495,8 @@ mod tests {
     use mcrs_minecraft_session::{HasJoinedRequest, VerifiedProfile};
 
     use super::*;
-    use mcrs_minecraft_engine_connection::server_side_connection_event::Auth;
     use crate::has_joined_stage::HasJoinedCall;
+    use mcrs_minecraft_engine_connection::server_side_connection_event::Auth;
 
     static RUNNING: AtomicUsize = AtomicUsize::new(0);
     static HIGHEST: AtomicUsize = AtomicUsize::new(0);

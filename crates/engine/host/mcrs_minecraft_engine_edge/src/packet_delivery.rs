@@ -58,11 +58,13 @@ fn disconnect(world: &mut World, session: PlayerSession, reason: Text) {
     else {
         return;
     };
-    let Some(mut socket) = world.get_mut::<ServerSideConnection>(connection) else {
-        return;
-    };
-    socket.kick(reason);
-    world.despawn(connection);
+    let (mut entities, mut commands) = world.entities_and_commands();
+    if let Ok(mut entity) = entities.get_mut(connection)
+        && let Some(mut socket) = entity.get_mut::<ServerSideConnection>()
+    {
+        socket.kick(commands.entity(connection), reason);
+    }
+    world.flush();
 }
 
 #[derive(Clone, Copy, Debug)]
