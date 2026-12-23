@@ -10,10 +10,6 @@ pub fn system_message(session: PlayerSession, content: &Text) -> Option<Outbound
     Some(outbound::to(session, system_chat(content)))
 }
 
-pub fn broadcast_message(content: &Text) -> Option<OutboundPlayerPacket> {
-    announce_to(PacketTarget::AllPlayers, content)
-}
-
 pub fn announce_to(audience: PacketTarget, content: &Text) -> Option<OutboundPlayerPacket> {
     let content = RawText::from_text(content).ok()?;
     let audience = match audience {

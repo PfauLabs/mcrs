@@ -25,7 +25,6 @@ use mcrs_minecraft_engine_shared::{
     GameProfile, InboundPlayerDespawn, OpList, OpListEntry, WorldHost,
 };
 use mcrs_minecraft_engine_tick::BirthClock;
-use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_network_server::ForwardingSecret;
@@ -493,7 +492,7 @@ fn second_login_ends_first_session_and_plays_once_player_is_saved() {
     assert_eq!(sessions_under(&mut app, STEVE), [anchor(&app, &second)]);
 }
 
-fn announced(app: &mut App) -> Vec<(PacketTarget, Text<ItemValue<Named>>)> {
+fn announced(app: &mut App) -> Vec<(PacketTarget, mcrs_minecraft_item::Text<Named>)> {
     app.world_mut()
         .resource_mut::<Messages<OutboundPlayerPacket>>()
         .drain()

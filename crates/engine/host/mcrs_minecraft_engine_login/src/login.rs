@@ -176,23 +176,14 @@ pub(crate) fn handle_hello_packet(
 
 pub(crate) fn handle_custom_query_answer(
     event: On<Received<ServerboundCustomQueryAnswer<'static>>>,
-    mut query: Query<(
-        &mut ServerSideConnection,
-        Has<AwaitingForwarding>,
-        Has<LoginState>,
-    )>,
+    mut query: Query<(&mut ServerSideConnection, Has<AwaitingForwarding>)>,
     forwarding: Option<Res<ProxyForwarding>>,
     mut commands: Commands,
 ) {
     let connection = event.entity;
-    let Ok((mut con, awaiting, decided)) = query.get_mut(connection) else {
+    let Ok((mut con, awaiting)) = query.get_mut(connection) else {
         return;
     };
-    if decided {
-        con.kick(ForwardingRefusal::UnexpectedAnswer.reason());
-        commands.entity(connection).remove::<ServerSideConnection>();
-        return;
-    }
     let checked = match (awaiting, forwarding, event.packet()) {
         (true, Some(forwarding), Some(answer)) => forwarding.0.check(&answer),
         _ => Err(ForwardingRefusal::UnexpectedAnswer),

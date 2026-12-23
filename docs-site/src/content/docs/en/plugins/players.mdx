@@ -169,7 +169,7 @@ The module `server_side_connection_event` of `mcrs_minecraft_engine_bus` holds f
 | `Join` | the server has sent the player to a dimension world, which creates the player entity on a later tick | nothing, it reports a fact |
 | `Leave` | the dimension world let the player go, or it is closed, or the server stopped waiting for its save | nothing, it reports a fact |
 
-Each event carries an entity. Read the `GameProfile` of that entity to know the player. In `Leave` the connection is already gone, so the entity is a record of the departure, and it exists only until the observers ran.
+Each event carries an entity. Read the `GameProfile` of that entity to know the player. In `Leave` the connection is already gone, so the event carries another entity with the same profile, and that entity exists only until the observers ran.
 
 ### Change or turn off the join and leave lines
 

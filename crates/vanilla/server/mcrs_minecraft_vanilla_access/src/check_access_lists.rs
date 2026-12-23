@@ -48,13 +48,9 @@ impl JoinCheck<'_> {
         self.whitelist.allows(id) || self.ops.get(id).is_some()
     }
 
-    fn ban(&self, id: &uuid::Uuid) -> Option<&BanEntry> {
-        self.bans.active(id)
-    }
-
     fn refusal_of(&self, connection: Entity, profiles: Query<&GameProfile>) -> Option<Text> {
         let profile = profiles.get(connection).ok()?;
-        if let Some(ban) = self.ban(&profile.id) {
+        if let Some(ban) = self.bans.active(&profile.id) {
             return Some(banned_reason(ban));
         }
         if !self.allows(&profile.id) {

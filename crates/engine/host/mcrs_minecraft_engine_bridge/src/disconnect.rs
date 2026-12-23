@@ -67,22 +67,26 @@ pub fn process_disconnect(
     };
 
     let place = placement.place();
-    let releasing = despawn_from_dim(session.0, place, dim_channels);
+    let dim = place.dim();
+    let releasing = dim.is_some_and(|dim| {
+        let despawn = InboundPlayerDespawn { session: session.0 };
+        dim_channels.send_control(dim, ToDim::Despawn(despawn))
+    });
     if place.in_world()
-        && let Some(profile) = profile
-        && let Some(dim) = place.dim()
+        && let (Some(dim), Some(profile)) = (dim, profile)
     {
-        let departing = commands
-            .spawn((
+        if releasing {
+            commands.spawn((
                 profile.clone(),
                 Departing {
                     dim,
                     session: session.0,
                 },
-            ))
-            .id();
-        if !releasing {
-            commands.queue(move |world: &mut World| release_departing(world, departing));
+            ));
+        } else {
+            commands.trigger(Leave {
+                entity: host_anchor,
+            });
         }
     }
     placement.set(Place::Unplaced);
@@ -96,16 +100,6 @@ pub fn process_disconnect(
     if let Ok(mut anchor_entity) = commands.get_entity(host_anchor) {
         anchor_entity.try_despawn();
     }
-}
-
-pub fn despawn_from_dim(
-    session: PlayerSession,
-    place: Place,
-    dim_channels: &mut DimInputs,
-) -> bool {
-    place.dim().is_some_and(|dim| {
-        dim_channels.send_control(dim, ToDim::Despawn(InboundPlayerDespawn { session }))
-    })
 }
 
 pub fn release_departing(world: &mut World, departing: Entity) {
