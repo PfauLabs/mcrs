@@ -3,13 +3,13 @@ use alloc::string::{String, ToString};
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
-    HoverItem, Hovers, Mapped, child_mut, json_to_text, substitute_of, text_to_json,
+    HoverItem, Hovers, Mapped, child_mut, substitute_of,
 };
 use mcrs_minecraft_text::field_name::{
     ACTION, CLICK_EVENT, COMPONENTS, EXTRA, HOVER_EVENT, ID, NAME, SEPARATOR, SHOW_ENTITY,
     SHOW_ITEM, SHOW_TEXT, TYPE, UUID, VALUE, WITH,
 };
-use mcrs_minecraft_text::{is_allowed_chat_character, is_web_uri};
+use mcrs_minecraft_text::{is_allowed_chat_character, is_web_uri, json_to_text, text_to_json};
 
 use crate::data::KEY_RENAMES;
 

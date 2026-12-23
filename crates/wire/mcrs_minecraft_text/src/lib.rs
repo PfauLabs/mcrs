@@ -15,6 +15,7 @@ pub mod field_name;
 mod format_code;
 mod into_text;
 mod item_hover;
+mod json_text;
 mod object_info;
 mod raw_text;
 mod tagged_compound;
@@ -27,6 +28,7 @@ pub use data_source::{DataSource, ScoreboardValueContent};
 pub use format_code::FormatCode;
 pub use into_text::IntoText;
 pub use item_hover::{DialogRef, ItemHover};
+pub use json_text::{json_to_text, text_to_json};
 pub use object_info::ObjectInfo;
 pub use raw_text::RawText;
 pub use text::{

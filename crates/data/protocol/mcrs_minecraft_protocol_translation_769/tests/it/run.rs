@@ -14,8 +14,9 @@ use mcrs_minecraft_protocol_translation_core::{
     Domain, Frame, HopContext, Phase, Records, Registry, Remap, Schema, SessionState, Settings,
     TranslateError, next_record,
 };
-use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx, json_to_text};
+use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_text::json_to_text;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 

@@ -1,9 +1,7 @@
-use alloc::collections::BTreeMap;
-use alloc::string::{String, ToString};
-use alloc::vec::Vec;
-use core::fmt::{self, Formatter};
+use std::collections::BTreeMap;
+use std::fmt::{self, Formatter};
 
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 

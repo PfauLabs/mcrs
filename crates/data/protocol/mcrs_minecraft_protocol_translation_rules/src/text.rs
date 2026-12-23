@@ -1,5 +1,4 @@
 use crate::chunk::{child_mut, retain_counted};
-use crate::json_text::{json_to_text, text_to_json};
 use alloc::format;
 use alloc::string::{String, ToString};
 use mcrs_minecraft_item::dialog_field::{
@@ -23,7 +22,7 @@ use mcrs_minecraft_text::field_name::{
     OBJECT, PLAYER, SCORE, SELECTOR, SEPARATOR, SHOW_DIALOG, SHOW_ENTITY, SHOW_ITEM, SHOW_TEXT,
     SPRITE, TEXT, TRANSLATE, TYPE, UUID, VALUE, WITH,
 };
-use mcrs_minecraft_text::{ItemHover, Text};
+use mcrs_minecraft_text::{ItemHover, Text, json_to_text, text_to_json};
 
 const SOUND_ID: &str = "sound_id";
 
