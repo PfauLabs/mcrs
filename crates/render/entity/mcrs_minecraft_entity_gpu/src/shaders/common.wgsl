@@ -35,6 +35,12 @@ struct TickRecord {
     walk_speed: f32,
 }
 
+struct SlotTicks {
+    current: TickRecord,
+    previous: TickRecord,
+    tick: u32,
+}
+
 struct CullRecord {
     bx: i32,
     by: i32,

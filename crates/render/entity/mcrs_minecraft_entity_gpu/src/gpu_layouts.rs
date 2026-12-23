@@ -29,7 +29,7 @@ const WRITE: Slot = Slot::Storage {
     access: Access::ReadWrite,
 };
 
-pub(crate) const SCATTER: [(u32, Slot); 4] = [(0, Slot::Frame), (1, WRITE), (3, WRITE), (17, READ)];
+pub(crate) const SCATTER: [(u32, Slot); 3] = [(0, Slot::Frame), (1, WRITE), (17, READ)];
 pub(crate) const CULL: [(u32, Slot); 10] = [
     (0, Slot::Frame),
     (4, READ),
@@ -43,10 +43,9 @@ pub(crate) const CULL: [(u32, Slot); 10] = [
     (27, WRITE),
 ];
 pub(crate) const BUCKET: [(u32, Slot); 4] = [(5, READ), (11, WRITE), (15, WRITE), (27, WRITE)];
-pub(crate) const POSE: [(u32, Slot); 11] = [
+pub(crate) const POSE: [(u32, Slot); 10] = [
     (0, Slot::Frame),
     (1, WRITE),
-    (3, WRITE),
     (5, READ),
     (6, READ),
     (8, Slot::Table),
@@ -70,10 +69,9 @@ pub(crate) const EXPAND: [(u32, Slot); 12] = [
     (19, Slot::Table),
     (20, READ),
 ];
-pub(crate) const PREPARE: [(u32, Slot); 10] = [
+pub(crate) const PREPARE: [(u32, Slot); 9] = [
     (0, Slot::Frame),
     (1, WRITE),
-    (3, WRITE),
     (5, READ),
     (15, WRITE),
     (21, WRITE),

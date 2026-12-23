@@ -1,6 +1,5 @@
 @group(0) @binding(0) var<uniform> frame: Frame;
-@group(0) @binding(1) var<storage, read_write> ticks: array<TickRecord>;
-@group(0) @binding(3) var<storage, read_write> tick_of_record: array<u32>;
+@group(0) @binding(1) var<storage, read_write> slot_ticks: array<SlotTicks>;
 @group(0) @binding(4) var<storage, read> culls: array<CullRecord>;
 @group(0) @binding(5) var<storage, read> states: array<StateRecord>;
 @group(0) @binding(6) var<storage, read> inputs: array<f32>;
@@ -54,14 +53,6 @@ const COUNTER_VISIBLE_BASE: u32 = COUNTER_VISIBLE + DEFINITIONS;
 const COUNTER_VISIBLE_CURSOR: u32 = COUNTER_VISIBLE_BASE + DEFINITIONS;
 const NO_IMPOSTOR: u32 = 0xffffffffu;
 
-fn current_tick(slot: u32) -> u32 {
-    return 2u * slot;
-}
-
-fn previous_tick(slot: u32) -> u32 {
-    return 2u * slot + 1u;
-}
-
 @compute @workgroup_size(64)
 fn scatter_ticks(@builtin(global_invocation_id) id: vec3<u32>) {
     if (id.x >= frame.scatter_count) {
@@ -70,12 +61,12 @@ fn scatter_ticks(@builtin(global_invocation_id) id: vec3<u32>) {
     let entry = scatter[id.x];
     let fresh = (entry.tick & SCATTER_FRESH) != 0u;
     if (fresh) {
-        ticks[previous_tick(entry.slot)] = entry.record;
+        slot_ticks[entry.slot].previous = entry.record;
     } else {
-        ticks[previous_tick(entry.slot)] = ticks[current_tick(entry.slot)];
+        slot_ticks[entry.slot].previous = slot_ticks[entry.slot].current;
     }
-    ticks[current_tick(entry.slot)] = entry.record;
-    tick_of_record[entry.slot] = entry.tick & ~SCATTER_FRESH;
+    slot_ticks[entry.slot].current = entry.record;
+    slot_ticks[entry.slot].tick = entry.tick & ~SCATTER_FRESH;
 }
 
 var<workgroup> group_bones: atomic<u32>;

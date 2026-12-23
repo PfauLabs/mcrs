@@ -521,7 +521,7 @@ mod tests {
         COUNTER_VISIBLE,
     };
     use crate::frame_uniform::FrameUniform;
-    use crate::gpu_buffers::COUNTERS_PER_DEFINITION;
+    use crate::gpu_buffers::{COUNTERS_PER_DEFINITION, SLOT_TICKS_BYTES};
     use crate::gpu_layouts as layouts;
     use mcrs_minecraft_entity_library::{
         CULL_FULL_RIG_ONLY, CULL_VALID, CULL_VIEWS_SHIFT, CullRecord, DefinitionRecord, EntityPack,
@@ -564,6 +564,7 @@ mod tests {
         let sizes = [
             ("Frame", size_of::<FrameUniform>()),
             ("TickRecord", size_of::<TickRecord>()),
+            ("SlotTicks", SLOT_TICKS_BYTES as usize),
             ("CullRecord", size_of::<CullRecord>()),
             ("StateRecord", size_of::<StateRecord>()),
             ("ScatterEntry", size_of::<ScatterEntry>()),

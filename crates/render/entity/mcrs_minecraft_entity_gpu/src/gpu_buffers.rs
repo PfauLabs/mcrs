@@ -9,6 +9,8 @@ use mcrs_minecraft_entity_library::{
 };
 
 const RIGS_PER_WORKGROUP: u32 = 64;
+pub(crate) const SLOT_TICKS_BYTES: u64 =
+    2 * size_of::<TickRecord>() as u64 + size_of::<u32>() as u64;
 const VISIBLE_BYTES: u64 = 8;
 const BONE_MATRIX_BYTES: u64 = 48;
 const INSTANCE_BYTES: u64 = 80;
@@ -57,7 +59,6 @@ pub(crate) struct SlotBuffers {
     pub(crate) capacity: u32,
     pub(crate) input_values: u32,
     pub(crate) ticks: Buffer,
-    pub(crate) tick_of_record: Buffer,
     pub(crate) culls: Buffer,
     pub(crate) states: Buffer,
     pub(crate) inputs: Buffer,
@@ -69,7 +70,7 @@ impl SlotBuffers {
             .max_storage_buffer_binding_size
             .min(limits.max_buffer_size);
         let input_bytes = u64::from(input_values) * size_of::<f32>() as u64;
-        let slot_bytes = input_bytes.max(2 * size_of::<TickRecord>() as u64);
+        let slot_bytes = input_bytes.max(SLOT_TICKS_BYTES);
         u64::from(slot_capacity)
             .next_power_of_two()
             .saturating_mul(slot_bytes)
@@ -90,8 +91,7 @@ impl SlotBuffers {
         Self {
             capacity,
             input_values,
-            ticks: storage("entity ticks", 2 * count * size_of::<TickRecord>() as u64),
-            tick_of_record: storage("entity tick of record", count * 4),
+            ticks: storage("entity ticks", count * SLOT_TICKS_BYTES),
             culls: storage("entity culls", count * size_of::<CullRecord>() as u64),
             states: storage("entity states", count * size_of::<StateRecord>() as u64),
             inputs: storage(
@@ -104,7 +104,6 @@ impl SlotBuffers {
     pub(crate) fn copy_into(&self, other: &Self, encoder: &mut CommandEncoder) {
         for (from, to) in [
             (&self.ticks, &other.ticks),
-            (&self.tick_of_record, &other.tick_of_record),
             (&self.culls, &other.culls),
             (&self.states, &other.states),
             (&self.inputs, &other.inputs),

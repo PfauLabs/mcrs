@@ -68,10 +68,9 @@ impl Binds {
         f: &FrameBuffers,
         atlas: &ImpostorAtlas,
     ) -> Self {
-        let buffers: [(u32, BindingResource<'_>); 24] = [
+        let buffers: [(u32, BindingResource<'_>); 23] = [
             (0, f.uniform.as_entire_binding()),
             (1, s.ticks.as_entire_binding()),
-            (3, s.tick_of_record.as_entire_binding()),
             (4, s.culls.as_entire_binding()),
             (5, s.states.as_entire_binding()),
             (6, s.inputs.as_entire_binding()),
