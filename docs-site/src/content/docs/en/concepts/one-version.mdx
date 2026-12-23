@@ -40,22 +40,24 @@ The command replaces the version file, the client jar descriptor, the generated 
 
 There are no datafixers, so mcrs does not upgrade old saves. A chunk or player file must carry the targeted `DataVersion`. When the value is missing or different, you get an error that names both numbers, because there is no migration chain.[^388] An unknown field in a file the game wrote is also a loud error, and mcrs does not keep such a field as raw bytes. Worlds written between an update and the ports that follow it are not worth keeping.
 
-The client must be the same snapshot as the server. A vanilla client of that snapshot can join in offline mode. A client of another version cannot, for now.
+A client of the targeted snapshot joins with no translation, and in offline mode too. Clients of older releases, down to 1.21.4, join through the translator described below.
 
-The protocol crate holds the packets of one version and no older packet layouts, so the engine does no version negotiation.
+The engine works with the packets of one version and does no version negotiation. Older packet layouts live only in the translation crates at the network edge.
 
 If you run a server for players, read [What mcrs is, and what it is not](/docs/en/start/what-is-mcrs/) first. For production the project points to Paper, Folia, Minestom and Velocity.
 
-## Support for older clients is planned
+## Older clients join through a translator
 
-Most players stay on releases, so a lobby or a proxy needs to accept their clients. A proposal in review adds a translator at the network edge.[^537] It is a chain of steps that converts frames between the client protocol and the targeted protocol, from the targeted version down to 1.21.4, which is protocol 769. The engine would still see only one version. Each step would list what it degrades, and a new snapshot would change only the newest step.
+Most players stay on releases, so a lobby or a proxy needs to accept their clients. The network edge translates their protocol.[^537] The translator is a chain of steps, one between each two neighbouring protocols, from the targeted version down to 1.21.4, which is protocol 769. The engine still sees only one version. Each step has a specification that lists what it degrades, and a new snapshot changes only the newest step.
 
-<Aside type="caution" title="WIP">
-The translator is a decision in review and has no code.[^537] Saves and data packs of older versions stay refused.[^412]
+The default build includes every step. A Cargo feature such as `oldest-776` in place of the default stops the chain earlier.
+
+<Aside type="caution" title="Limits">
+An older client sees a substitute for each block, item and mob that its version does not have. Saves and data packs of older versions stay refused.[^412]
 </Aside>
 
 Next: [Status: what works today](/docs/en/start/status/).
 
 [^412]: <Status issue={412} /> The decision to target one version at a time, with no backward compatibility.
 [^388]: <Status issue={388} /> The decision that saves are read at exactly the targeted data version, with no datafixers.
-[^537]: <Status issue={537} /> The proposed decision that the network edge translates client protocols down to 1.21.4.
+[^537]: <Status issue={537} /> The decision that the network edge translates client protocols down to 1.21.4.

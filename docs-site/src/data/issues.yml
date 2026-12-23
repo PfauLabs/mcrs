@@ -157,7 +157,7 @@
 524: { state: wip, title: "Remove the names of the game's code from comments outside world generation" }
 537: { state: wip, title: "Decision: one implemented version, and the network edge translates client protocols down to 1.21.6" }
 538: { state: wip, title: "Translate between the targeted protocol and 26.3 at the network edge" }
-539: { state: wip, title: "Translation steps for every release down to 1.21.6" }
+539: { state: works, title: "Translation steps for every release down to 1.21.4" }
 545: { state: wip, title: "Library crates hold no locks or atomics without a measured reason" }
 546: { state: wip, title: "Create and remove dimension worlds while the server runs, and move players between them" }
 566: { state: partial, title: "Direction: library code without shared ownership, locks, trait objects or hot-path allocation" }

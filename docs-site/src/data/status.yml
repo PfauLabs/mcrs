@@ -46,11 +46,11 @@
 - id: protocol
   title: { en: Protocol, ru: Протокол }
   works:
-    en: "Handshake, status, login, configuration and play. 76 of 144 clientbound and 52 of 69 serverbound play packets are typed."
-    ru: "Handshake, status, login, configuration и play. Типизировано 76 из 144 clientbound и 52 из 69 serverbound play-пакетов."
+    en: "Handshake, status, login, configuration and play. 76 of 144 clientbound and 52 of 69 serverbound play packets are typed. Clients of older releases, down to 1.21.4, join through a translator at the network edge."
+    ru: "Handshake, status, login, configuration и play. Типизировано 76 из 144 clientbound и 52 из 69 serverbound play-пакетов. Клиенты более старых релизов, вплоть до 1.21.4, заходят через транслятор на границе сети."
   missing:
-    en: "The other play packets travel as raw bytes. Only one game version at a time; translation for older clients is planned."
-    ru: "Остальные play-пакеты идут сырыми байтами. Одна версия игры за раз, трансляция для старых клиентов только запланирована."
+    en: "The other play packets travel as raw bytes."
+    ru: "Остальные play-пакеты идут сырыми байтами."
   state: partial
   issues: [295, 537]
   evidence: "crates/wire/mcrs_minecraft_protocol/src/table.rs; crates/data/protocol/mcrs_minecraft_protocol_clientbound/src/table.rs; crates/data/protocol/mcrs_minecraft_protocol_serverbound/src/table.rs; crates/data/protocol/mcrs_minecraft_protocol_clientbound/tests/it/codec/packet_tables.rs; crates/data/protocol/mcrs_minecraft_protocol_serverbound/tests/it/packet_tables.rs"
