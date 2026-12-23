@@ -7,7 +7,8 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::Result;
 use mcrs_minecraft_protocol_clientbound::player_list::PlayerListEntry;
-use std::collections::{BTreeMap, BTreeSet};
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 use std::mem;
 use uuid::Uuid;
 
@@ -79,6 +80,7 @@ pub struct PlayerList {
     viewers: BTreeMap<EntityId, ViewerEntries>,
     subjects: BTreeMap<EntityId, SubjectProfile>,
     removals: BTreeMap<EntityId, Vec<Uuid>>,
+    selection: Selection,
 }
 
 impl PlayerList {
@@ -212,6 +214,7 @@ impl PlayerList {
             viewers,
             subjects,
             removals,
+            selection,
         } = self;
         for (&viewer, entries) in viewers.iter_mut() {
             let new = entries.chosen_at.is_none();
@@ -221,7 +224,13 @@ impl PlayerList {
             if entries.chosen_at != Some(generation)
                 && let Some(own) = member(roster, viewer)
             {
-                let listed = nearest(viewer, own.position, roster, LISTED_CAP.saturating_sub(1));
+                let listed = nearest(
+                    viewer,
+                    own.position,
+                    roster,
+                    LISTED_CAP.saturating_sub(1),
+                    selection,
+                );
                 entries.chosen_at = Some(generation);
                 let relisting = Relisting {
                     viewer,
@@ -229,7 +238,7 @@ impl PlayerList {
                     roster,
                     sees: &sees,
                 };
-                relisting.apply(entries, subjects, &listed, out)?;
+                relisting.apply(entries, subjects, listed, out)?;
             }
             if !new {
                 evict_idle(viewer, entries, subjects, removals, tick);
@@ -295,7 +304,7 @@ impl<F: Fn(EntityId, EntityId) -> bool> Relisting<'_, F> {
         &self,
         entries: &mut ViewerEntries,
         subjects: &mut BTreeMap<EntityId, SubjectProfile>,
-        chosen: &BTreeSet<EntityId>,
+        chosen: &[EntityId],
         out: &mut Vec<Dispatch>,
     ) -> Result<()> {
         let mut listed: Vec<PlayerListEntry<'static>> = Vec::new();
@@ -341,7 +350,7 @@ impl<F: Fn(EntityId, EntityId) -> bool> Relisting<'_, F> {
         for (&subject, entry) in &mut entries.entries {
             if subject == self.viewer
                 || entry.listing == Listing::Unlisted
-                || chosen.contains(&subject)
+                || chosen.binary_search(&subject).is_ok()
             {
                 continue;
             }
@@ -425,33 +434,69 @@ fn send_latency(
     Ok(())
 }
 
+#[derive(Debug)]
 struct Ranked {
     distance: f64,
     player: EntityId,
 }
 
-fn nearest(
+impl Ord for Ranked {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.distance
+            .total_cmp(&other.distance)
+            .then(self.player.cmp(&other.player))
+    }
+}
+
+impl PartialOrd for Ranked {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl PartialEq for Ranked {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other) == Ordering::Equal
+    }
+}
+
+impl Eq for Ranked {}
+
+#[derive(Default, Debug)]
+struct Selection {
+    farthest_kept: BinaryHeap<Ranked>,
+    chosen: Vec<EntityId>,
+}
+
+fn nearest<'s>(
     viewer: EntityId,
     position: DVec3,
     roster: &[Member<'_>],
     limit: usize,
-) -> BTreeSet<EntityId> {
-    let mut ranked: Vec<Ranked> = roster
-        .iter()
-        .filter(|member| member.player != viewer)
-        .map(|member| Ranked {
+    selection: &'s mut Selection,
+) -> &'s [EntityId] {
+    let Selection {
+        farthest_kept,
+        chosen,
+    } = selection;
+    farthest_kept.clear();
+    for member in roster.iter().filter(|member| member.player != viewer) {
+        let candidate = Ranked {
             distance: member.position.distance_squared(position),
             player: member.player,
-        })
-        .collect();
-    ranked.sort_unstable_by(|first, second| {
-        first
-            .distance
-            .total_cmp(&second.distance)
-            .then(first.player.cmp(&second.player))
-    });
-    ranked.truncate(limit);
-    ranked.iter().map(|ranked| ranked.player).collect()
+        };
+        if farthest_kept.len() < limit {
+            farthest_kept.push(candidate);
+        } else if let Some(mut farthest) = farthest_kept.peek_mut()
+            && candidate < *farthest
+        {
+            *farthest = candidate;
+        }
+    }
+    chosen.clear();
+    chosen.extend(farthest_kept.iter().map(|kept| kept.player));
+    chosen.sort_unstable();
+    chosen
 }
 
 #[cfg(test)]
@@ -523,8 +568,15 @@ mod tests {
             member_at(EntityId(4), 5.0),
         ];
 
-        let listed = nearest(EntityId(1), DVec3::new(0.0, 64.0, 0.0), &roster, 2);
+        let mut selection = Selection::default();
+        let listed = nearest(
+            EntityId(1),
+            DVec3::new(0.0, 64.0, 0.0),
+            &roster,
+            2,
+            &mut selection,
+        );
 
-        assert_eq!(listed, BTreeSet::from([EntityId(3), EntityId(4)]));
+        assert_eq!(listed, [EntityId(3), EntityId(4)]);
     }
 }
