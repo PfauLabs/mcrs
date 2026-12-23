@@ -156,8 +156,10 @@ the result in the proxy. `design` for the configuration error. Kind: semantic. C
   server does not start:
   - the BungeeCord mode with no token and without the unverified value;
   - an empty token;
-  - a token when forwarding is off, in the Velocity mode or with the unverified value. An operator
-    who sets a token but not the mode would otherwise run an open server.
+  - a token when forwarding is off, in the Velocity mode or with the unverified value;
+  - a secret that is not empty when forwarding is off or in the BungeeCord mode, with each trust.
+- **Reason:** an operator who sets a token or a secret but not the mode would otherwise run an open
+  server.
 - **Behavior:** in the BungeeCord mode, with each trust, the server accepts connections only over
   TCP. It does not start the WebTransport listener. The Velocity mode does not change.
 - **Reason:** the proxy does not use WebTransport. That listener uses the same port number over

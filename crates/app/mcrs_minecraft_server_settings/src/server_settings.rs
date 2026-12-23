@@ -10,11 +10,11 @@ use mcrs_minecraft_game_mode::GameMode;
 
 use crate::setting_error::SettingError;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ForwardingMode {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ForwardingSetting {
     Off,
-    Velocity,
-    BungeeCord,
+    Velocity(Secret),
+    BungeeCord(Vec<Secret>),
     BungeeCordUnverified,
 }
 
@@ -45,9 +45,7 @@ pub struct ServerSettings {
     pub online_mode: bool,
     pub prevent_proxy_connections: bool,
     pub key_rotation_period_seconds: u32,
-    pub forwarding: ForwardingMode,
-    pub forwarding_secret: Secret,
-    pub forwarding_tokens: Vec<Secret>,
+    pub forwarding: ForwardingSetting,
     pub proxy_upstreams: Vec<IpAddr>,
     pub local_packs: Vec<String>,
     pub spawn: Option<[f64; 3]>,
@@ -74,9 +72,7 @@ impl Default for ServerSettings {
             online_mode: true,
             prevent_proxy_connections: false,
             key_rotation_period_seconds: 60,
-            forwarding: ForwardingMode::Off,
-            forwarding_secret: Secret::default(),
-            forwarding_tokens: Vec::new(),
+            forwarding: ForwardingSetting::Off,
             proxy_upstreams: Vec::new(),
             local_packs: Vec::new(),
             spawn: None,
@@ -138,17 +134,7 @@ impl ServerSettings {
                     |raw| raw.parse().ok(),
                 )
                 .unwrap_or(defaults.key_rotation_period_seconds),
-            forwarding: reader
-                .read(
-                    "FORWARDING",
-                    "off, velocity, bungeecord or bungeecord-unverified",
-                    forwarding_mode,
-                )
-                .unwrap_or(defaults.forwarding),
-            forwarding_secret: lookup("FORWARDING_SECRET")
-                .map_or(defaults.forwarding_secret, Secret),
-            forwarding_tokens: lookup("FORWARDING_TOKENS")
-                .map_or(defaults.forwarding_tokens, |raw| tokens(&raw)),
+            forwarding: reader.forwarding().unwrap_or(defaults.forwarding),
             proxy_upstreams: reader
                 .read(
                     "PROXY_UPSTREAMS",
@@ -217,6 +203,36 @@ impl<L: Fn(&str) -> Option<String>, R: FnMut(SettingError)> Reader<'_, L, R> {
     fn flag(&mut self, name: &'static str, default: bool) -> bool {
         self.read(name, "on or off", flag).unwrap_or(default)
     }
+
+    fn forwarding(&mut self) -> Option<ForwardingSetting> {
+        let raw = (self.lookup)("FORWARDING");
+        let secret = Secret((self.lookup)("FORWARDING_SECRET").unwrap_or_default());
+        let tokens = (self.lookup)("FORWARDING_TOKENS").map_or_else(Vec::new, |raw| tokens(&raw));
+        let mode = raw.as_deref().unwrap_or("off").trim();
+        let forwarding = forwarding_mode(mode, &secret, &tokens);
+        let expected = match forwarding {
+            None => "off, velocity, bungeecord or bungeecord-unverified",
+            Some(
+                ForwardingSetting::Off
+                | ForwardingSetting::BungeeCord(_)
+                | ForwardingSetting::BungeeCordUnverified,
+            ) if !secret.0.is_empty() => "velocity, the only mode that uses MCRS_FORWARDING_SECRET",
+            Some(
+                ForwardingSetting::Off
+                | ForwardingSetting::Velocity(_)
+                | ForwardingSetting::BungeeCordUnverified,
+            ) if !tokens.is_empty() => {
+                "bungeecord, the only mode that checks MCRS_FORWARDING_TOKENS"
+            }
+            Some(forwarding) => return Some(forwarding),
+        };
+        (self.report)(SettingError {
+            name: "FORWARDING",
+            value: mode.to_owned(),
+            expected,
+        });
+        None
+    }
 }
 
 fn flag(raw: &str) -> Option<bool> {
@@ -227,16 +243,16 @@ fn flag(raw: &str) -> Option<bool> {
     }
 }
 
-fn forwarding_mode(raw: &str) -> Option<ForwardingMode> {
+fn forwarding_mode(raw: &str, secret: &Secret, tokens: &[Secret]) -> Option<ForwardingSetting> {
     match raw.to_ascii_lowercase().as_str() {
-        "velocity" => Some(ForwardingMode::Velocity),
-        "bungeecord" => Some(ForwardingMode::BungeeCord),
-        "bungeecord-unverified" => Some(ForwardingMode::BungeeCordUnverified),
+        "velocity" => Some(ForwardingSetting::Velocity(secret.clone())),
+        "bungeecord" => Some(ForwardingSetting::BungeeCord(tokens.to_vec())),
+        "bungeecord-unverified" => Some(ForwardingSetting::BungeeCordUnverified),
         _ => flag(raw).map(|on| {
             if on {
-                ForwardingMode::Velocity
+                ForwardingSetting::Velocity(secret.clone())
             } else {
-                ForwardingMode::Off
+                ForwardingSetting::Off
             }
         }),
     }
@@ -305,7 +321,6 @@ mod tests {
             ("PREVENT_PROXY_CONNECTIONS", "true"),
             ("KEY_ROTATION_PERIOD_SECONDS", " 15 "),
             ("FORWARDING", " BungeeCord "),
-            ("FORWARDING_SECRET", " secret "),
             ("FORWARDING_TOKENS", " first, second ,,"),
             ("PROXY_UPSTREAMS", " 192.0.2.1, ::1 "),
             ("LOCAL_PACKS", " worldgen, ,probe "),
@@ -332,11 +347,11 @@ mod tests {
                 online_mode: false,
                 prevent_proxy_connections: true,
                 key_rotation_period_seconds: 15,
-                forwarding: ForwardingMode::BungeeCord,
-                forwarding_secret: Secret(" secret ".to_owned()),
-                forwarding_tokens: ["first", "second", "", ""]
-                    .map(|token| Secret(token.to_owned()))
-                    .to_vec(),
+                forwarding: ForwardingSetting::BungeeCord(
+                    ["first", "second", "", ""]
+                        .map(|token| Secret(token.to_owned()))
+                        .to_vec(),
+                ),
                 proxy_upstreams: vec![[192, 0, 2, 1].into(), core::net::Ipv6Addr::LOCALHOST.into()],
                 local_packs: vec!["worldgen".to_owned(), "probe".to_owned()],
                 spawn: Some([1.5, 70.0, -3.0]),
@@ -350,21 +365,25 @@ mod tests {
 
     #[test]
     fn fwd_cfg_001_each_spelling_names_its_forwarding_mode() {
-        for (mode, spellings) in [
-            (ForwardingMode::Off, &["off", "0", "False", "no"][..]),
+        let velocity = ForwardingSetting::Velocity(Secret::default());
+        for (forwarding, spellings) in [
+            (ForwardingSetting::Off, &["off", "0", "False", "no"][..]),
             (
-                ForwardingMode::Velocity,
+                velocity,
                 &["velocity", "Velocity", "ON", "1", "true", "yes"],
             ),
-            (ForwardingMode::BungeeCord, &["bungeecord", "BungeeCord"]),
             (
-                ForwardingMode::BungeeCordUnverified,
+                ForwardingSetting::BungeeCord(Vec::new()),
+                &["bungeecord", "BungeeCord"],
+            ),
+            (
+                ForwardingSetting::BungeeCordUnverified,
                 &["bungeecord-unverified", "BUNGEECORD-UNVERIFIED"],
             ),
         ] {
             for spelling in spellings {
                 let expected = ServerSettings {
-                    forwarding: mode,
+                    forwarding: forwarding.clone(),
                     ..ServerSettings::default()
                 };
                 assert_eq!(
@@ -377,20 +396,63 @@ mod tests {
     }
 
     #[test]
-    fn fwd_bc_005_tokens_are_absent_when_empty_and_hidden_from_debug() {
-        assert_eq!(
-            read(&[("FORWARDING_TOKENS", " ")]),
-            (ServerSettings::default(), vec![])
-        );
-        let (settings, _) = read(&[
-            ("FORWARDING_SECRET", "a-secret"),
-            ("FORWARDING_TOKENS", "a-token"),
-        ]);
-        let printed = format!("{settings:?}");
-        assert!(
-            !printed.contains("a-secret") && !printed.contains("a-token"),
-            "{printed}"
-        );
+    fn fwd_cfg_003_a_secret_or_a_token_belongs_to_the_mode_that_uses_it() {
+        let secret = |text: &str| Secret(text.to_owned());
+        let velocity = ForwardingSetting::Velocity(secret(" a-secret "));
+        let tokens = ForwardingSetting::BungeeCord(vec![secret("a-token"), secret("b-token")]);
+        let cases = [
+            (Some("velocity"), " a-secret ", " ", Some(velocity)),
+            (Some("bungeecord"), "", "a-token, b-token", Some(tokens)),
+            (None, "a-secret", "", None),
+            (Some("off"), "a-secret", "", None),
+            (Some("bungeecord"), "a-secret", "a-token", None),
+            (Some("bungeecord-unverified"), "a-secret", "", None),
+            (None, "", "a-token", None),
+            (Some("off"), "", "a-token", None),
+            (Some("velocity"), "a-secret", "a-token", None),
+            (Some("bungeecord-unverified"), "", "a-token", None),
+        ];
+        for (mode, secret, tokens, expected) in cases {
+            let mut pairs = vec![("FORWARDING_SECRET", secret), ("FORWARDING_TOKENS", tokens)];
+            pairs.extend(mode.map(|mode| ("FORWARDING", mode)));
+            let rejected = if expected.is_some() {
+                vec![]
+            } else {
+                vec!["FORWARDING"]
+            };
+            let expected = ServerSettings {
+                forwarding: expected.unwrap_or(ForwardingSetting::Off),
+                ..ServerSettings::default()
+            };
+            assert_eq!(
+                read(&pairs),
+                (expected, rejected),
+                "{mode:?} {secret:?} {tokens:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn fwd_bc_005_neither_debug_nor_an_error_prints_a_secret_or_a_token() {
+        for mode in ["velocity", "bungeecord", "off"] {
+            let mut printed = Vec::new();
+            let settings = ServerSettings::read(
+                |name| match name {
+                    "FORWARDING" => Some(mode.to_owned()),
+                    "FORWARDING_SECRET" if mode != "bungeecord" => Some("a-secret".to_owned()),
+                    "FORWARDING_TOKENS" if mode != "velocity" => Some("a-token".to_owned()),
+                    _ => None,
+                },
+                |error| printed.push(format!("{error} {error:?}")),
+            );
+            printed.push(format!("{settings:?}"));
+            for text in printed {
+                assert!(
+                    !text.contains("a-secret") && !text.contains("a-token"),
+                    "{text}"
+                );
+            }
+        }
     }
 
     #[test]
