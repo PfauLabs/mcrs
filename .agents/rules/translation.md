@@ -31,6 +31,11 @@ all hops share, live once.
 - **A hop knows only its two protocols.** A kind, a key or an id that a hop compares is the one of
   its source version. State that all hops share holds the native value. The accessor maps it, as
   `entity_type(hop, session, entity)` does. A hop never compares a native value.
+- **The session owns the kept entities.** The session keeps the type of each entity id, with one
+  limit and one count. A hop asks `entity_ref` for the type, and it refuses an entity that the
+  session does not keep. A hop keeps only the values that it adds for a kept id.
+- **State of a menu is keyed by its container id.** The server can close or replace a menu without a
+  packet of the client. A flag that only `container_close` resets stays set in the next menu.
 - **The walker owns the bounds of an entry.** A sink that removes an entry returns `Patch::Drop`.
   A hop never computes the start of an entry from the offset of a field in it.
 - **An up hop writes only what the newer decoder accepts.** It calls the check of the crate that

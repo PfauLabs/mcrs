@@ -256,7 +256,7 @@ Confidence: medium.
 - **Writer copy:** it keeps the entity types (TR769-ENT-001) and one held orb (TR769-PLAY-007). It
   keeps the flags and the saddle of each saddle mob (TR769-ENT-006). It keeps the block offset of
   each minecart (TR769-ENT-005).
-- **Reader copy:** it keeps one Boolean for the cursor (TR769-SB-002).
+- **Reader copy:** it keeps one container id for the cursor (TR769-SB-002).
 
 Provenance: `design`. Reason: the hop removes the two variant registries from the output, so no
 later copy can read them there. Kind: semantic. Confidence: medium.
@@ -1381,16 +1381,22 @@ Kind: wire. Confidence: high.
 - **No hash:** the hop never makes a hash. Thus it has no unsafe type. A claim with two empty lists
   matches only a server stack with the same item, the same count and an empty patch. The client
   then has the correct stack, so no false match occurs.
-- **Cursor that is not certain:** the reader copy keeps one Boolean. It becomes true when the hop
-  makes a never-matching claim for the cursor. It becomes false at each `container_close` of the
-  client and at the change to CONFIGURATION. An empty cursor that is not certain gives a claim with
+- **Cursor that is not certain:** the reader copy keeps at most one container id. When the hop makes
+  a never-matching claim for the cursor, it keeps the container id of the click. The cursor is not
+  certain in a click with the kept container id. A click with another container id does not change
+  the kept id, unless its cursor also gets a never-matching claim. The hop forgets the id at each
+  `container_close` of the client and at the change to CONFIGURATION. An empty cursor that is not certain gives a claim with
   the item `minecraft:stone` and the count 0.
-- **Reason of the Boolean:** `set_cursor_item` does not change the state id. A second click can go
+- **Reason of the kept id:** `set_cursor_item` does not change the state id. A second click can go
   out before the answer to the first. Its answer must again have the true cursor, so that the
   client does not keep an old stack.
+- **Another menu:** the client gets each answer of the old menu before the `open_screen` of the new
+  menu. The server ignores a click with the id of a menu that is not open
+  (`inventory-transactions.md`, ITX-JAV-001). Thus no late answer changes the cursor of the new
+  menu.
 - **Cost:** each click with a stack that has a patch gives one `container_set_slot` for each such
   slot that changed. It gives one `set_cursor_item` for the cursor. After the first such cursor,
-  each click gives one more `set_cursor_item`, until the player closes the menu.
+  each click in the same menu gives one more `set_cursor_item`, until the player closes the menu.
 - **What the player sees:** the answer has the stack that the client predicted, so nothing changes
   on the screen. When the player clicks again before the answer to a slot, the state id is old. The
   server then sends the full content one time (TRC-CLM-001).

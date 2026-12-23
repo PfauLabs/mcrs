@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::state::{Cursor, State};
+use crate::state::State;
 
 const STONE: &str = "minecraft:stone";
 const CLICK_SLOT_LEN: usize = 3;
@@ -45,7 +45,7 @@ pub(crate) fn container_click(
     let state = &mut *c.state;
     c.out
         .edit(&mut c.session.edits, target, frame.body, |e| {
-            e.read::<VarInt>()?;
+            let container = e.read::<VarInt>()?.value().0;
             e.read::<VarInt>()?;
             e.bytes(CLICK_SLOT_LEN)?;
             e.read::<VarInt>()?;
@@ -58,17 +58,18 @@ pub(crate) fn container_click(
             if !e.rest().is_empty() {
                 return Err(MALFORMED);
             }
-            let claim = match (state.cursor, claim) {
-                (Cursor::Certain, claim) => claim,
-                (Cursor::Uncertain, Claim::Empty) => Claim::NeverMatching {
+            let uncertain = state.uncertain_cursor == Some(container);
+            let claim = match (uncertain, claim) {
+                (false, claim) => claim,
+                (true, Claim::Empty) => Claim::NeverMatching {
                     item: stone(remaps)?,
                 },
-                (Cursor::Uncertain, Claim::Plain { item, .. } | Claim::NeverMatching { item }) => {
+                (true, Claim::Plain { item, .. } | Claim::NeverMatching { item }) => {
                     Claim::NeverMatching { item }
                 }
             };
             if matches!(claim, Claim::NeverMatching { .. }) {
-                state.cursor = Cursor::Uncertain;
+                state.uncertain_cursor = Some(container);
             }
             write(e, &stack, claim, resynced)
         })
@@ -79,7 +80,7 @@ pub(crate) fn container_close(
     c: &mut Ctx<'_, State>,
     _: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    c.state.cursor = Cursor::Certain;
+    c.state.uncertain_cursor = None;
     Ok(Handled::Unchanged)
 }
 

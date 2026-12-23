@@ -5,14 +5,7 @@ pub struct State {
     pub(crate) mounts: BTreeMap<i32, Mount>,
     pub(crate) carts: BTreeMap<i32, i32>,
     pub(crate) orb: Option<HeldOrb>,
-    pub(crate) cursor: Cursor,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum Cursor {
-    #[default]
-    Certain,
-    Uncertain,
+    pub(crate) uncertain_cursor: Option<i32>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -44,6 +37,6 @@ impl State {
 
     pub fn leave_game(&mut self) {
         self.forget_entities();
-        self.cursor = Cursor::Certain;
+        self.uncertain_cursor = None;
     }
 }

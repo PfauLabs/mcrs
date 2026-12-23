@@ -179,7 +179,7 @@ Confidence: medium.
 
 | Hop | Rule of the hop | Never-matching claim when the claim has |
 |-----|-----------------|-----------------------------------------|
-| 769 to 770 | TR769-SB-002 | an added component or a removed component; the cursor after such a claim, until the menu closes |
+| 769 to 770 | TR769-SB-002 | an added component or a removed component; the cursor after such a claim, in the same menu, until the menu closes |
 | 770 to 771 | TR770-SB-004 | an item or a type that the up hop cannot map |
 | 772 to 773 | TR772-SB-004 | an item or a type that the up hop cannot map |
 | 773 to 774 | TR773-SB-003 | an item or a type that the up hop cannot map |
