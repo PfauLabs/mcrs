@@ -141,7 +141,7 @@ supported range.
    the append and writes the records of the client protocol.
 4. A broadcast encodes a shared packet once. The transform can give a client form for the packet.
    One connection then translates and frames it. Each connection with the same form and
-   compression threshold reuses the frame. The frame lives as long as the packet. The other
+   compression threshold reuses the frame. RFD 60 gives the life of a frame. The other
    connections translate the packet again, each for itself. Today a translated connection has a
    form only for the chunk packet.
 5. Stage 2 runs in the writer task, where the frames have their final order. It holds the rules
@@ -616,5 +616,5 @@ the shared session state. The server setting `incomplete_translation` goes, and 
 is the only gate.
 
 2026-12-23: The cache of shared frames also serves translated connections. A transform gives the
-client form of a shared packet, and a frame lives as long as its packet. This amends point 4 of
+client form of a shared packet. RFD 60 gives the life of a frame. This amends point 4 of
 "The path of a frame" and points 2 and 4 of "The fact record never reaches the socket".

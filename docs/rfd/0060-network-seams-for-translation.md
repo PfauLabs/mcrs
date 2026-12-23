@@ -84,8 +84,13 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   runs. The switch rules, the inbound phase and the movement check see native frames only.
 - **Outbound, stage 1.** Each writer appends to the writer queue. Stage 1 runs at the append.
 - **Shared frames.** A broadcast encodes a frame once. The cache of shared frames holds one frame
-  for each form and compression threshold of a packet. It keeps them as long as another owner holds
-  the packet. A packet with no form takes the path of its own connection.
+  for each form and compression threshold of a packet. A packet with no form takes the path of its
+  own connection.
+
+  The sender states the life of a packet. The frames of a `Dispatch` packet go at the end of the
+  dispatch. The frames of a `Held` packet stay as long as another owner holds the packet. Only the
+  column packets and the command trees are `Held`. A `Held` packet owns its whole buffer, because
+  another slice of the buffer counts as an owner.
 
   The cache counts the recipients for each form and threshold. It makes a frame only for the second
   recipient of that pair. A dispatch frames at most 512 KiB of packets for translated forms and
@@ -134,10 +139,21 @@ version goes as soon as no player waits for it. A waited version has a limit of 
 that limit, the edge asks the dimension for a new version. A removed version sends no request. The
 next player who needs the column causes one.
 
-The log holds only changes that the dimension sends as packets. A change with no packet reaches a
-late player only after the edge removes the version. That is at most 30 seconds, or longer while
-players wait for the version. No code in the repository makes such a change today. A new packet for
-block entity data must go through `ColumnChange`.
+Each `ColumnChange` names its audience:
+
+- `Everyone`: the holders of the column get the change, and the log keeps it.
+- `Holders`: only the holders get the change. An event has this audience.
+- `Newcomers`: only the log keeps the change. A block write without the client flag has this
+  audience.
+
+A new packet for block entity data must go through `ColumnChange`.
+
+The edge gives each column stream a subscription id. A request for a version carries the id, and
+the version returns it. The edge drops a version with another id. Such a version comes from a
+stream that ended, and it misses the changes between the two streams.
+
+A new version can hold other light than the clients that hold the column. The dimension then sends
+the light of the version to the holders.
 
 The 64 MiB limit counts the column packets and the logged changes. It does not count the frames.
 

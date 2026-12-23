@@ -48,6 +48,13 @@ detection set to error.
 - **A fact that a packet states has no second message.** The code that routes the packet updates
   the state, so the order of the queue is the order of the facts.
 
+## Replies and caches
+
+- **A reply that crosses the dimension boundary names the request that it answers.** The two sides
+  run apart, so a reply to an older request can arrive after a newer request.
+- **A cache gets the lifetime of an entry from the sender.** It does not infer it from a reference
+  count, because another slice of the same buffer also counts as an owner.
+
 ## Packets and hits
 
 - **A client packet takes effect in its observer.** Do not queue its state change for a later
