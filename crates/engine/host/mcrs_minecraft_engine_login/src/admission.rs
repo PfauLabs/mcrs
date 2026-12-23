@@ -115,9 +115,7 @@ pub(crate) fn refuse_login(
     reason: Text,
 ) {
     con.kick(reason);
-    commands
-        .entity(connection)
-        .remove::<(ServerSideConnection, GameProfile)>();
+    commands.entity(connection).try_despawn();
 }
 
 #[derive(SystemParam)]
@@ -195,20 +193,18 @@ impl Admission<'_, '_> {
             if let Some((other_connection, mut other, _)) = other {
                 tracing::info!(name = %profile.username, "a new login under the same id ends the session");
                 other.kick(duplicate_login_reason());
-                self.commands
-                    .entity(other_connection)
-                    .remove::<ServerSideConnection>();
+                self.commands.entity(other_connection).try_despawn();
             }
         }
         if must_wait {
             self.commands
                 .entity(connection)
-                .insert(LoginState::AwaitingDeparture);
+                .try_insert(LoginState::AwaitingDeparture);
         } else {
             self.replies.finish(con, profile);
             self.commands
                 .entity(connection)
-                .insert(LoginState::Accepted);
+                .try_insert(LoginState::Accepted);
         }
     }
 }

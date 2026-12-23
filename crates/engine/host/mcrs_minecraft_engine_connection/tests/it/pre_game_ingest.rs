@@ -173,7 +173,7 @@ fn a_rate_above_the_limit_before_the_game_state_is_cut_off_like_one_in_it() {
         }
     }
 
-    assert!(!world.entity(connection).contains::<ServerSideConnection>());
+    assert!(world.get_entity(connection).is_err());
     assert_eq!(world.resource::<BridgeTelemetry>().kick_flood_total, 1);
     assert_eq!(
         world.resource::<KeepAlives>().0,
@@ -336,6 +336,6 @@ fn unknown_id_before_game_state_is_counted_and_ends_connection() {
         "the frame behind the first fault is never read"
     );
     for connection in [login, configuration] {
-        assert!(!world.entity(connection).contains::<ServerSideConnection>());
+        assert!(world.get_entity(connection).is_err());
     }
 }

@@ -97,7 +97,7 @@ pub fn attach_outbound_queue(
     ));
     commands
         .entity(add.entity)
-        .insert((OutboundQueue::default(), probes));
+        .try_insert((OutboundQueue::default(), probes));
 }
 
 #[derive(Default)]
@@ -450,7 +450,7 @@ fn dispatch_listed(
         {
             let reason = Text::translate("disconnect.timeout", []);
             conn.kick(reason);
-            commands.entity(entity).remove::<ServerSideConnection>();
+            commands.entity(entity).try_despawn();
             continue;
         }
         write_queue(
@@ -495,7 +495,7 @@ fn ready_to_write(
             warn!(conn = ?entity, %peer, "the connection ended the session: {end}");
             telemetry.session_ended_total = telemetry.session_ended_total.saturating_add(1);
         }
-        commands.entity(entity).remove::<ServerSideConnection>();
+        commands.entity(entity).try_despawn();
         return false;
     }
 
@@ -508,7 +508,7 @@ fn ready_to_write(
             "kick: the unsent bytes are over the limit"
         );
         conn.raw.discard_unsent();
-        commands.entity(entity).remove::<ServerSideConnection>();
+        commands.entity(entity).try_despawn();
         telemetry.kick_overflow_total += 1;
         return false;
     }
@@ -805,9 +805,7 @@ pub fn bridge_inbound_to_channel(
         if !route_serverbound(placement, &mut pending, &mut dim_inputs, msg)
             && let Some(connection) = connection
         {
-            commands
-                .entity(connection.entity())
-                .remove::<mcrs_minecraft_engine_connection::ServerSideConnection>();
+            commands.entity(connection.entity()).try_despawn();
         }
     }
 }
@@ -897,7 +895,7 @@ pub fn bridge_inbound(
                 Ok(Some(pkt)) => {
                     if !rate.count(pkt.timestamp, rate_limit) {
                         conn.kick(InboundRateLimit::reason());
-                        commands.entity(entity).remove::<ServerSideConnection>();
+                        commands.entity(entity).try_despawn();
                         telemetry.kick_flood_total += 1;
                         break;
                     }
@@ -907,7 +905,7 @@ pub fn bridge_inbound(
                             Ok(trigger) => trigger,
                             Err(malformed) => {
                                 conn.reject(&malformed);
-                                commands.entity(entity).remove::<ServerSideConnection>();
+                                commands.entity(entity).try_despawn();
                                 break;
                             }
                         };
@@ -933,7 +931,7 @@ pub fn bridge_inbound(
                                 log: None,
                             }),
                         }
-                        commands.entity(entity).remove::<ServerSideConnection>();
+                        commands.entity(entity).try_despawn();
                         break;
                     }
                     if let Some(trigger) = trigger {
@@ -961,7 +959,7 @@ pub fn bridge_inbound(
                             },
                         )
                     {
-                        commands.entity(entity).remove::<ServerSideConnection>();
+                        commands.entity(entity).try_despawn();
                         break;
                     }
                     if ends_state {
@@ -972,7 +970,7 @@ pub fn bridge_inbound(
                 Err(_) => {
                     let end = conn.raw.end().unwrap_or(EndReason::Internal);
                     warn!(conn = ?entity, peer = %conn.remote_addr(), "disconnecting client: {end}");
-                    commands.entity(entity).remove::<ServerSideConnection>();
+                    commands.entity(entity).try_despawn();
                     break;
                 }
             }

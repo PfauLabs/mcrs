@@ -157,7 +157,7 @@ pub(crate) fn request_joins(
         {
             commands
                 .entity(anchor)
-                .insert(sources.read(profile).request);
+                .try_insert(sources.read(profile).request);
         }
     }
 }
@@ -224,8 +224,8 @@ pub(crate) fn enter_world(
     };
     commands
         .entity(anchor)
-        .remove::<(JoinRequest, PreparedJoin)>();
-    commands.entity(connection).remove::<ConfigurationStep>();
+        .try_remove::<(JoinRequest, PreparedJoin)>();
+    commands.entity(connection).try_remove::<ConfigurationStep>();
     let entered = match refusal {
         Some(reason) => Err(reason),
         None => sessions
@@ -274,7 +274,7 @@ pub(crate) fn enter_world(
         Err(reason) => {
             tracing::info!(name = %profile.username, "refused at the entry to the world: {reason:?}");
             con.kick(reason);
-            commands.entity(connection).remove::<ServerSideConnection>();
+            commands.entity(connection).try_despawn();
         }
     }
 }

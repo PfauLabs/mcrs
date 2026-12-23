@@ -130,7 +130,7 @@ fn on_configuration_enter(
         });
         commands
             .entity(entity)
-            .insert(ConfigurationStep::KnownPacks(offered));
+            .try_insert(ConfigurationStep::KnownPacks(offered));
     }
 }
 
@@ -203,7 +203,7 @@ fn finish_prepared_joins(
         if !join.is_for(placement.place()) {
             continue;
         }
-        commands.entity(anchor).insert(join);
+        commands.entity(anchor).try_insert(join);
         let connection = connection.entity();
         if let Ok((mut con, step)) = connections.get_mut(connection)
             && *step == ConfigurationStep::Preparing
@@ -216,7 +216,7 @@ fn finish_prepared_joins(
 
 fn refuse_out_of_step(mut commands: Commands, connection: Entity, con: &mut ServerSideConnection) {
     con.kick(Text::translate("disconnect.packetError", Vec::new()));
-    commands.entity(connection).remove::<ServerSideConnection>();
+    commands.entity(connection).try_despawn();
 }
 
 #[derive(EntityEvent, Clone, Copy, Debug)]
@@ -270,9 +270,7 @@ fn begin_entry(
     let in_play = |connection| states.get(connection) == Ok(&ConnectionState::Game);
     if sessions.in_world(profile.id, Some(own), in_play) {
         con.kick(duplicate_login_reason());
-        commands
-            .entity(due.connection)
-            .remove::<ServerSideConnection>();
+        commands.entity(due.connection).try_despawn();
         return;
     }
     request_entry(commands, due.connection);

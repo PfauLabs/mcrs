@@ -30,6 +30,8 @@ pub(crate) fn start_login_clock(
 ) {
     let connection = trigger.event().entity;
     if states.get(connection) == Ok(&ConnectionState::Login) {
-        commands.entity(connection).insert(LoginStarted(clock.0));
+        commands
+            .entity(connection)
+            .try_insert(LoginStarted(clock.0));
     }
 }

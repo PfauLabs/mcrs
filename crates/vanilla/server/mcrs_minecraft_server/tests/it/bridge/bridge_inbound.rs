@@ -5,7 +5,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageRegistry;
 use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{IntoSystem, RunSystemOnce, System};
+use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_bridge::{
     DimInputs, HostAnchorRef, OutboundQueue, SessionBundle, bridge_inbound,
@@ -17,7 +17,7 @@ use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_connection::{NetworkPlugin, ServerSideConnection};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, Session, SessionPlacement};
+use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::ReceivedPacket;
@@ -187,7 +187,7 @@ fn a_rate_above_the_limit_ends_the_connection() {
     arrive(&mut world, &tx, start + Duration::from_secs(3), 1);
 
     assert!(
-        world.get::<ServerSideConnection>(socket).is_none(),
+        world.get_entity(socket).is_err(),
         "MVC-VAN-019: the average of the third second is 57.8"
     );
     assert_eq!(world.resource::<BridgeTelemetry>().kick_flood_total, 1);
@@ -205,57 +205,6 @@ fn a_new_connection_has_an_outbound_queue_at_once() {
         .id();
 
     assert!(world.get::<OutboundQueue>(socket).is_some());
-}
-
-#[test]
-fn disconnect_clears_pending() {
-    use mcrs_minecraft_engine_bridge::{LeavingSessions, process_disconnect};
-
-    let mut world = World::new();
-    world.init_resource::<PlayerSessionCounter>();
-    world.init_resource::<DimInputs>();
-
-    let dim = Entity::from_raw_u32(10).expect("nonzero");
-    let in_dim = Entity::from_raw_u32(30).expect("nonzero");
-
-    let (socket, _tx) = spawn_ingame_connection(&mut world);
-    let player = register_player(&mut world, dim, Some(in_dim));
-    attach_anchor(&mut world, socket, player);
-
-    assert!(
-        world.get::<Session>(player).is_some(),
-        "session should exist before disconnect"
-    );
-
-    assert!(
-        world.get::<OutboundQueue>(socket).is_some(),
-        "OutboundQueue should exist before disconnect"
-    );
-
-    world
-        .run_system_once(
-            move |mut commands: bevy_ecs::prelude::Commands,
-                  mut sessions: LeavingSessions,
-                  mut dim_channels: bevy_ecs::system::ResMut<DimInputs>| {
-                process_disconnect(
-                    player,
-                    sessions.reborrow(),
-                    &mut dim_channels,
-                    commands.reborrow(),
-                );
-            },
-        )
-        .expect("process_disconnect system ran");
-
-    assert!(
-        world.get_entity(player).is_err(),
-        "the session must be gone after disconnect"
-    );
-
-    assert!(
-        world.get::<OutboundQueue>(socket).is_none(),
-        "OutboundQueue must be removed from socket entity after disconnect"
-    );
 }
 
 fn frame(id: i32, payload: &[u8]) -> ReceivedPacket {
@@ -451,7 +400,7 @@ fn a_malformed_frame_disconnects_its_client_in_the_protocol_of_its_state() {
 
         assert_eq!(world.resource::<DeliveredIds>().0, [0; 0], "{state:?}");
         assert!(
-            !world.entity(socket).contains::<ServerSideConnection>(),
+            world.get_entity(socket).is_err(),
             "{state:?} is still connected"
         );
         let received = crate::mock_connection::received_frames(&mut outgoing);
@@ -597,7 +546,7 @@ fn a_packet_past_the_nbt_budget_of_the_plugin_disconnects_and_is_not_delivered()
         run_inbound(&mut world);
 
         let name = game_serverbound::NAMES[id as usize];
-        let connected = world.entity(socket).contains::<ServerSideConnection>();
+        let connected = world.get_entity(socket).is_ok();
         if delivered {
             assert_eq!(world.resource::<DeliveredIds>().0, [id], "{name} {budget}");
             assert!(connected, "{name} {budget} keeps the connection");

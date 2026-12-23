@@ -8,7 +8,7 @@ use crate::admission::admit_login;
 use crate::join_sources::enter_world;
 
 pub(crate) fn request_auth(mut commands: Commands, connection: Entity, profile: GameProfile) {
-    commands.entity(connection).insert(profile);
+    commands.entity(connection).try_insert(profile);
     commands.queue(move |world: &mut World| {
         let mut auth = Auth {
             entity: connection,

@@ -44,7 +44,7 @@ pub fn run_event_loop(
                 Ok(Some(pkt)) => {
                     if !rate.count(pkt.timestamp, rate_limit) {
                         conn.kick(InboundRateLimit::reason());
-                        commands.entity(entity).remove::<ServerSideConnection>();
+                        commands.entity(entity).try_despawn();
                         telemetry.kick_flood_total += 1;
                         break;
                     }
@@ -55,7 +55,7 @@ pub fn run_event_loop(
                         Ok(None) => {}
                         Err(malformed) => {
                             conn.reject(&malformed);
-                            commands.entity(entity).remove::<ServerSideConnection>();
+                            commands.entity(entity).try_despawn();
                             break;
                         }
                     }
@@ -67,7 +67,7 @@ pub fn run_event_loop(
                 Err(_) => {
                     let end = conn.raw.end().unwrap_or(EndReason::Internal);
                     warn!(conn = ?entity, peer = %conn.remote_addr(), "disconnecting client: {end}");
-                    commands.entity(entity).despawn();
+                    commands.entity(entity).try_despawn();
                     break;
                 }
             }

@@ -9,23 +9,11 @@ use mcrs_minecraft_engine_session::{
     Place, PlayerSession, Session, SessionAnchors, SessionPlacement,
 };
 
-use crate::bridge_queue::OutboundQueue;
 use crate::dim_inputs::DimInputs;
-use crate::session::{HostAnchorRef, SessionConnection};
+use crate::session::HostAnchorRef;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Leave;
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn};
-
-pub type LeavingSessions<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static Session,
-        &'static mut SessionPlacement,
-        Option<&'static SessionConnection>,
-        Option<&'static GameProfile>,
-    ),
->;
 
 #[derive(Component, Debug)]
 pub struct Departing {
@@ -38,34 +26,17 @@ pub struct Departing {
     feature = "telemetry-tracy",
     tracing::instrument(name = "disconnect::on_player_disconnect", skip_all)
 )]
-pub fn on_player_disconnect(
+fn on_player_disconnect(
     trigger: On<Remove<ServerSideConnection>>,
-    connection_refs: Query<&HostAnchorRef>,
-    mut sessions: LeavingSessions,
+    connections: Query<&HostAnchorRef>,
+    mut sessions: Query<(&Session, &mut SessionPlacement, Option<&GameProfile>)>,
     mut dim_channels: ResMut<DimInputs>,
     mut commands: Commands,
 ) {
-    let socket = trigger.event().entity;
-    if let Ok(host_anchor_ref) = connection_refs.get(socket) {
-        process_disconnect(
-            host_anchor_ref.0,
-            sessions.reborrow(),
-            &mut dim_channels,
-            commands.reborrow(),
-        );
-    }
-    if let Ok(mut socket_entity) = commands.get_entity(socket) {
-        socket_entity.try_despawn();
-    }
-}
-
-pub fn process_disconnect(
-    host_anchor: Entity,
-    mut sessions: LeavingSessions,
-    dim_channels: &mut DimInputs,
-    mut commands: Commands,
-) {
-    let Ok((session, mut placement, connection, profile)) = sessions.get_mut(host_anchor) else {
+    let Ok(&HostAnchorRef(host_anchor)) = connections.get(trigger.event().entity) else {
+        return;
+    };
+    let Ok((session, mut placement, profile)) = sessions.get_mut(host_anchor) else {
         return;
     };
 
@@ -91,16 +62,7 @@ pub fn process_disconnect(
         }
     }
     placement.set(Place::Unplaced);
-
-    if let Some(connection) = connection
-        && let Ok(mut socket_entity) = commands.get_entity(connection.entity())
-    {
-        socket_entity.try_remove::<OutboundQueue>();
-    }
-
-    if let Ok(mut anchor_entity) = commands.get_entity(host_anchor) {
-        anchor_entity.try_despawn();
-    }
+    commands.entity(host_anchor).try_despawn();
 
     if let Some(profile) = left {
         commands.trigger(Leave { profile });

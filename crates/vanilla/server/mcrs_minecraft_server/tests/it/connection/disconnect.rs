@@ -45,12 +45,6 @@ fn connect(app: &mut App, place: Place) -> Entity {
         .id()
 }
 
-fn close(app: &mut App, connection: Entity) {
-    app.world_mut()
-        .entity_mut(connection)
-        .remove::<ServerSideConnection>();
-}
-
 fn despawn_count(app: &App, dim: Entity) -> usize {
     app.world()
         .resource::<DimInputs>()
@@ -68,18 +62,12 @@ fn every_disconnect_of_a_mass_disconnect_is_cleaned_up_at_once() {
         .map(|_| connect(&mut app, Place::InDim(dim)))
         .collect();
 
-    for &connection in &connections {
-        close(&mut app, connection);
+    for connection in connections {
+        app.world_mut().despawn(connection);
     }
 
     assert_eq!(despawn_count(&app, dim), 100);
     assert_eq!(session_count(&mut app), 0, "every session is despawned");
-    assert!(
-        connections
-            .iter()
-            .all(|&connection| app.world().get_entity(connection).is_err()),
-        "every disconnected connection entity is despawned",
-    );
 }
 
 #[test]
@@ -88,30 +76,8 @@ fn disconnect_while_joining_despawns_in_dimension_and_loses_session() {
     let mut app = build_app(dim);
     let connection = connect(&mut app, Place::Joining(dim));
 
-    close(&mut app, connection);
+    app.world_mut().despawn(connection);
 
     assert_eq!(despawn_count(&app, dim), 1);
     assert_eq!(session_count(&mut app), 0, "the session is despawned");
-    assert!(
-        app.world().get_entity(connection).is_err(),
-        "the disconnected connection entity is despawned",
-    );
-}
-
-#[test]
-fn disconnect_before_session_despawns_the_connection_entity() {
-    let dim = Entity::from_raw_u32(403).unwrap();
-    let mut app = build_app(dim);
-    let (raw, _outgoing) = mock_connection::make_mock_raw_connection();
-    let connection = app
-        .world_mut()
-        .spawn(ServerSideConnection { raw: Box::new(raw) })
-        .id();
-
-    close(&mut app, connection);
-
-    assert!(
-        app.world().get_entity(connection).is_err(),
-        "a connection without a session is despawned on disconnect",
-    );
 }

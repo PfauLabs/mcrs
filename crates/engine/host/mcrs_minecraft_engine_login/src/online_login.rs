@@ -240,8 +240,8 @@ fn start_key_task(
     };
     commands
         .entity(connection)
-        .remove::<AwaitingKey>()
-        .insert(KeyTask { task, name });
+        .try_remove::<AwaitingKey>()
+        .try_insert(KeyTask { task, name });
 }
 
 fn unexpected_packet(
@@ -316,7 +316,7 @@ pub(crate) fn finish_key_tasks(mut logins: Query<(Entity, &mut KeyTask)>, mut co
             continue;
         };
         let name = mem::take(&mut key_task.name);
-        commands.entity(connection).remove::<KeyTask>();
+        commands.entity(connection).try_remove::<KeyTask>();
         commands.trigger(KeyTaskFinished {
             connection,
             name,
@@ -376,7 +376,7 @@ pub(crate) fn complete_key_exchange(
         client_ip,
         call: settings.has_joined_call,
     }));
-    commands.entity(connection).insert(HasJoinedPending {
+    commands.entity(connection).try_insert(HasJoinedPending {
         name,
         deferred_keys,
     });
@@ -408,17 +408,17 @@ pub(crate) fn finish_has_joined_calls(mut link: ResMut<HasJoinedLink>, mut comma
 
 pub(crate) fn complete_has_joined_call(
     mut finished: On<HasJoinedFinished>,
-    mut calls: Query<(&mut HasJoinedPending, Option<&mut ServerSideConnection>)>,
+    mut calls: Query<(&mut HasJoinedPending, &mut ServerSideConnection)>,
     host: Option<Res<WorldHost>>,
     mut commands: Commands,
 ) {
     let connection = finished.connection;
     let class = finished.event_mut().class.take();
-    let Ok((mut call, con)) = calls.get_mut(connection) else {
+    let Ok((mut call, mut con)) = calls.get_mut(connection) else {
         return;
     };
-    commands.entity(connection).remove::<HasJoinedPending>();
-    let (Some(class), Some(mut con)) = (class, con) else {
+    commands.entity(connection).try_remove::<HasJoinedPending>();
+    let Some(class) = class else {
         return;
     };
     let name = mem::take(&mut call.name);
@@ -471,7 +471,7 @@ pub(crate) fn complete_has_joined_call(
         .switch_cipher_inbound_after(ServerboundOptionsApplied::ID, keys.inbound.clone());
     commands
         .entity(connection)
-        .insert(AwaitingOptionsApplied(Some(Release { profile, keys })));
+        .try_insert(AwaitingOptionsApplied(Some(Release { profile, keys })));
 }
 
 pub(crate) fn handle_options_applied(
@@ -494,7 +494,7 @@ pub(crate) fn handle_options_applied(
     con.raw.switch_cipher_outbound(keys.outbound);
     commands
         .entity(connection)
-        .remove::<AwaitingOptionsApplied>();
+        .try_remove::<AwaitingOptionsApplied>();
     request_auth(commands.reborrow(), connection, profile);
 }
 
@@ -610,38 +610,32 @@ mod tests {
         );
     }
 
+    #[derive(Resource, Default)]
+    struct Finished(usize);
+
     #[test]
     fn an_answer_for_a_closed_connection_has_no_effect() {
         let mut app = App::new();
         app.insert_resource(HasJoinedLink::new(1, SessionCall::new()));
+        app.init_resource::<Finished>();
         app.add_systems(Update, finish_has_joined_calls);
         app.add_observer(complete_has_joined_call);
-        let timed_out = app
-            .world_mut()
-            .spawn(HasJoinedPending {
-                name: "Steve".to_owned(),
-                deferred_keys: None,
-            })
-            .id();
-        let despawned = app.world_mut().spawn_empty().id();
-        app.world_mut().despawn(despawned);
-        {
-            let mut link = app.world_mut().resource_mut::<HasJoinedLink>();
-            link.0
-                .send(HasJoinedInput::Start(job(timed_out, instant_verified)));
-            link.0
-                .send(HasJoinedInput::Start(job(despawned, instant_verified)));
-        }
+        app.add_observer(|_: On<HasJoinedFinished>, mut finished: ResMut<Finished>| {
+            finished.0 += 1;
+        });
+        let closed = app.world_mut().spawn_empty().id();
+        app.world_mut().despawn(closed);
+        app.world_mut()
+            .resource_mut::<HasJoinedLink>()
+            .0
+            .send(HasJoinedInput::Start(job(closed, instant_verified)));
         let deadline = Instant::now() + Duration::from_secs(10);
-        while app.world().entity(timed_out).contains::<HasJoinedPending>()
-            && Instant::now() < deadline
-        {
+        while app.world().resource::<Finished>().0 == 0 && Instant::now() < deadline {
             app.update();
             thread::sleep(Duration::from_millis(2));
         }
-        app.update();
+        assert_eq!(app.world().resource::<Finished>().0, 1);
         let mut admissions = app.world_mut().query::<&GameProfile>();
         assert_eq!(admissions.iter(app.world()).count(), 0);
-        assert!(!app.world().entity(timed_out).contains::<HasJoinedPending>());
     }
 }

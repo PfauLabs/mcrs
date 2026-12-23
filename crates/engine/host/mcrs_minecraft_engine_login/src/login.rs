@@ -153,7 +153,7 @@ pub(crate) fn handle_hello_packet(
         con.raw
             .writer(&mut ConnectionBuffers::default())
             .write_packet(&forwarding_query());
-        commands.entity(event.entity).insert(AwaitingForwarding);
+        commands.entity(event.entity).try_insert(AwaitingForwarding);
         return;
     }
     let host = host.as_deref();
@@ -161,7 +161,7 @@ pub(crate) fn handle_hello_packet(
     if online.required(host, &pkt.username, peer) {
         match online.begin(&mut con, &pkt.username) {
             Ok(started) => {
-                commands.entity(event.entity).insert(started);
+                commands.entity(event.entity).try_insert(started);
             }
             Err(reason) => refuse_login(commands, event.entity, &mut con, reason),
         }
@@ -200,7 +200,7 @@ pub(crate) fn handle_custom_query_answer(
     if con.raw.remote_addr != forwarded {
         con.raw.remote_addr = forwarded;
     }
-    commands.entity(connection).remove::<AwaitingForwarding>();
+    commands.entity(connection).try_remove::<AwaitingForwarding>();
     let profile = GameProfile {
         id: player.id,
         username: player.name,
@@ -240,7 +240,7 @@ fn end_slow_logins(
         }
         tracing::info!(name = ?profile.map(|profile| &profile.username), "login timed out");
         con.kick(slow_login_reason());
-        commands.entity(connection).remove::<ServerSideConnection>();
+        commands.entity(connection).try_despawn();
         let (Some(LoginState::AwaitingDeparture), Some(profile)) = (login, profile) else {
             continue;
         };
@@ -272,7 +272,7 @@ fn finish_awaiting_logins(
         if *state == LoginState::AwaitingDeparture && !sessions.in_world(profile.id, None, in_play)
         {
             replies.finish(&mut con, profile);
-            commands.entity(connection).insert(LoginState::Accepted);
+            commands.entity(connection).try_insert(LoginState::Accepted);
         }
     }
 }
@@ -294,16 +294,14 @@ pub(crate) fn handle_login_acknowledged(
     }
     if login != Some(&LoginState::Accepted) {
         con.kick(premature_acknowledgement_reason());
-        commands
-            .entity(event.entity)
-            .remove::<ServerSideConnection>();
+        commands.entity(event.entity).try_despawn();
         return;
     }
     con.raw.login_acknowledged();
     commands
         .entity(event.entity)
-        .remove::<LoginStarted>()
-        .insert(ConnectionState::Configuration);
+        .try_remove::<LoginStarted>()
+        .try_insert(ConnectionState::Configuration);
 }
 
 fn premature_acknowledgement_reason() -> Text {

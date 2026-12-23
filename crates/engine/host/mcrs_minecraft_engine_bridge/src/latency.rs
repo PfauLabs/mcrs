@@ -28,6 +28,6 @@ pub(crate) fn measure_latency<R: Row>(
         return;
     };
     if previous != Some(&latency) {
-        commands.entity(answer.entity).insert(latency);
+        commands.entity(answer.entity).try_insert(latency);
     }
 }

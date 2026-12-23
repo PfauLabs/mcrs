@@ -22,7 +22,7 @@ use mcrs_minecraft_engine_login::{ConfigurationStep, LoginState};
 use mcrs_minecraft_engine_login::{ServerProfile, ShutdownPlugin};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
-use mcrs_minecraft_engine_session::{Place, Session, SessionPlacement};
+use mcrs_minecraft_engine_session::{Place, PlayerSession, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{
     GameProfile, InboundPlayerDespawn, OpList, OpListEntry, WorldHost,
 };
@@ -376,15 +376,8 @@ fn a_hello_under_a_name_the_game_refuses_is_disconnected_with_its_reason() {
         let mut client = connect(&mut app);
         send_hello(&mut app, &client, name, Uuid::new_v4());
 
-        let world = app.world();
         assert!(
-            world.get::<GameProfile>(client.connection).is_none(),
-            "{name:?}"
-        );
-        assert!(
-            world
-                .get::<ServerSideConnection>(client.connection)
-                .is_none(),
+            app.world().get_entity(client.connection).is_err(),
             "{name:?} is still connected"
         );
         let received = client.received(&mut app);
@@ -748,6 +741,11 @@ fn a_session_finishing_configuration_while_another_under_its_id_plays_is_refused
         );
     }
 
+    let playing = app
+        .world()
+        .get::<Session>(anchor(&app, &clients[0]))
+        .unwrap()
+        .0;
     send(&mut app, &clients[0], &ServerboundFinishConfiguration);
     send(&mut app, &clients[1], &ServerboundFinishConfiguration);
 
@@ -761,7 +759,17 @@ fn a_session_finishing_configuration_while_another_under_its_id_plays_is_refused
         play_disconnect_reason(&clients[1].received(&mut app)),
         duplicate_login()
     );
-    assert!(!connected(&app, &clients[1]));
+    let spawned: Vec<PlayerSession> = app
+        .world()
+        .resource::<DimInputs>()
+        .control(dim)
+        .iter()
+        .filter_map(|message| match message {
+            ToDim::Spawn(spawn) => Some(spawn.session),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(spawned, [playing], "only the first client enters the world");
 }
 
 #[derive(Resource, Default)]

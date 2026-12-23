@@ -104,7 +104,7 @@ pub(crate) fn shutdown_system(
                 "multiplayer.disconnect.server_shutdown",
                 Vec::new(),
             ));
-            commands.entity(entity).remove::<ServerSideConnection>();
+            commands.entity(entity).try_despawn();
         }
         let failed = cells.as_ref().is_some_and(|cells| cells.save_failed());
         let saved = cells.as_ref().is_none_or(|cells| cells.save_complete());

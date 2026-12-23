@@ -1,11 +1,11 @@
+use crate::mock_connection;
 use crate::support::session_count;
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::prelude::{Commands, ResMut};
-use bevy_ecs::system::RunSystemOnce;
 use mcrs_minecraft_engine_bridge::{
-    DimInputs, HostAnchorRef, LeavingSessions, SessionConnection, process_disconnect,
+    DimInputs, DisconnectProtocolPlugin, HostAnchorRef, SessionConnection,
 };
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_login::LoginState;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
 use mcrs_minecraft_engine_session::{Place, PlayerSession, Session, SessionPlacement};
@@ -17,15 +17,21 @@ fn make_app() -> App {
     app.add_plugins(LoginPlugin::offline());
     app.init_resource::<mcrs_minecraft_engine_session::PlayerSessionCounter>();
     app.init_resource::<DimInputs>();
+    app.add_plugins(DisconnectProtocolPlugin);
     app.add_message::<InboundPlayerDespawn>();
     app
 }
 
 fn insert_accepted_login(app: &mut App, profile: GameProfile) -> Entity {
-    let entity = app.world_mut().spawn_empty().id();
-    app.world_mut()
-        .entity_mut(entity)
-        .insert((profile, LoginState::Accepted));
+    let (raw, _outgoing) = mock_connection::make_mock_raw_connection();
+    let entity = app
+        .world_mut()
+        .spawn((
+            ServerSideConnection { raw: Box::new(raw) },
+            profile,
+            LoginState::Accepted,
+        ))
+        .id();
     app.update();
     entity
 }
@@ -114,27 +120,7 @@ fn connection_removal_despawns_the_session_and_routes_despawn_via_lifecycle() {
         .expect("placement present")
         .set(Place::InDim(current_dim));
 
-    app.world_mut()
-        .run_system_once(
-            move |mut commands: Commands,
-                  mut sessions: LeavingSessions,
-                  mut dim_channels: ResMut<DimInputs>| {
-                process_disconnect(
-                    host_anchor,
-                    sessions.reborrow(),
-                    &mut dim_channels,
-                    commands.reborrow(),
-                );
-
-                process_disconnect(
-                    host_anchor,
-                    sessions.reborrow(),
-                    &mut dim_channels,
-                    commands.reborrow(),
-                );
-            },
-        )
-        .expect("system runs without panicking");
+    app.world_mut().despawn(connection_entity);
 
     app.update();
 
@@ -154,7 +140,7 @@ fn connection_removal_despawns_the_session_and_routes_despawn_via_lifecycle() {
     assert_eq!(
         despawn_msgs.len(),
         1,
-        "exactly one despawn routed to control channel (second call routes nothing)",
+        "exactly one despawn routed to control channel",
     );
     match &despawn_msgs[0] {
         mcrs_minecraft_engine_channel::ToDim::Despawn(InboundPlayerDespawn { session: sess }) => {
@@ -172,27 +158,13 @@ fn a_late_cleanup_leaves_the_name_to_the_player_who_logged_in_again() {
     let mut app = make_app();
     let first = insert_accepted_login(&mut app, fresh_profile());
     let second = insert_accepted_login(&mut app, fresh_profile());
-    let first_anchor = anchor_of(&app, first);
     let second_session = app
         .world()
         .get::<Session>(anchor_of(&app, second))
         .expect("session present")
         .0;
 
-    app.world_mut()
-        .run_system_once(
-            move |mut commands: Commands,
-                  mut sessions: LeavingSessions,
-                  mut dim_channels: ResMut<DimInputs>| {
-                process_disconnect(
-                    first_anchor,
-                    sessions.reborrow(),
-                    &mut dim_channels,
-                    commands.reborrow(),
-                );
-            },
-        )
-        .expect("system runs without panicking");
+    app.world_mut().despawn(first);
 
     assert_eq!(
         sessions_named(&mut app, "test_player"),

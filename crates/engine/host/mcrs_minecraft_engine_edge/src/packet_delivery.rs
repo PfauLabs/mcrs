@@ -62,9 +62,7 @@ fn disconnect(world: &mut World, session: PlayerSession, reason: Text) {
         return;
     };
     socket.kick(reason);
-    world
-        .entity_mut(connection)
-        .remove::<ServerSideConnection>();
+    world.despawn(connection);
 }
 
 #[derive(Clone, Copy, Debug)]
