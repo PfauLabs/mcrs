@@ -49,7 +49,7 @@ pub fn run_event_loop(
                     }
                     match dispatcher.dispatch_for(conn.raw.profile(), state, pkt.id, &pkt.payload) {
                         Ok(Some(trigger)) => {
-                            trigger.raise(commands.reborrow(), entity, pkt.payload)
+                            trigger.raise(commands.reborrow(), entity, pkt.payload);
                         }
                         Ok(None) => {}
                         Err(malformed) => {
