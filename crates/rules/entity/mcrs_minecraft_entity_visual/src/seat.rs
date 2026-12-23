@@ -6,6 +6,7 @@ use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_pose::{Pose, Scaling};
 use mcrs_minecraft_trig::{Sine, radians_from_degrees};
 
+use crate::client_entity::buried_warden;
 use crate::placement::Placement;
 use crate::synced_data::{BodyData, SyncedData};
 use crate::walk::Walk;
@@ -396,6 +397,9 @@ fn shape(body: SeatBody<'_>, ride: Ride) -> Shape {
     if data.pose == Pose::Sleeping {
         return Shape::fixed(SLEEPING_SIZE, SLEEPING_SIZE, f64::from(SLEEPING_SIZE));
     }
+    if let Some(buried) = buried_warden(body.kind, data.pose) {
+        return Shape::fixed(buried.width, buried.height, f64::from(buried.height));
+    }
     let type_size = EntitySize::of(body.kind);
     let age = if data.baby {
         Factor::both(ride.age_scale)
@@ -434,9 +438,6 @@ fn shape(body: SeatBody<'_>, ride: Ride) -> Shape {
         ) => {
             let point = if size_received { height } else { 0.0 };
             return Shape::fixed(width, height, f64::from(point));
-        }
-        (EntityType::Warden, _) if matches!(data.pose, Pose::Digging | Pose::Emerging) => {
-            return Shape::fixed(type_size.width, 1.0, 1.0);
         }
         (EntityType::ArmorStand, BodyData::Marker(true)) => return Shape::fixed(0.0, 0.0, 0.0),
         (EntityType::Camel | EntityType::CamelHusk, _) => {

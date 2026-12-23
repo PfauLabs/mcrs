@@ -54,10 +54,8 @@ impl ClientEntity {
             data.pose.player_dimensions()
         } else if has_kind(self.kind) {
             let size = EntitySize::of(self.kind);
-            if self.kind == EntityType::Warden
-                && matches!(data.pose, Pose::Digging | Pose::Emerging)
-            {
-                return Some(Dimensions::fixed(size.width, BURIED_WARDEN_HEIGHT));
+            if let Some(buried) = buried_warden(self.kind, data.pose) {
+                return Some(buried);
             }
             let scale = if data.baby {
                 BabyScale::of(self.kind).0
@@ -86,4 +84,9 @@ impl ClientEntity {
         self.dimensions(data)
             .map_or(0.0, |dimensions| f64::from(dimensions.height))
     }
+}
+
+pub(crate) fn buried_warden(kind: EntityType, pose: Pose) -> Option<Dimensions> {
+    (kind == EntityType::Warden && matches!(pose, Pose::Digging | Pose::Emerging))
+        .then(|| Dimensions::fixed(EntitySize::of(kind).width, BURIED_WARDEN_HEIGHT))
 }
