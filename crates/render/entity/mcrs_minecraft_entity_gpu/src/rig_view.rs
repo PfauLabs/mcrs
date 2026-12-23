@@ -7,10 +7,12 @@ use wgpu::{
 use crate::counts_readback::CountsReadback;
 use crate::frame_uniform::FrameUniform;
 use crate::gpu_buffers::{FrameBuffers, SlotBuffers, StaticBuffers, impostor_draws, impostor_list};
-use crate::gpu_layouts::{ARGS, Access, CULL, DRAW, EXPAND, Layouts, POSE, PREPARE, SCATTER, Slot};
+use crate::gpu_layouts::{
+    ARGS, Access, BUCKET, CULL, DRAW, EXPAND, Layouts, POSE, PREPARE, SCATTER, Slot,
+};
 use crate::gpu_pipelines::Pipelines;
 use crate::impostor_atlas::{BakeResources, ImpostorAtlas, SharedBakeResources};
-use mcrs_minecraft_entity_library::{MAX_DEFINITIONS, ScatterEntry};
+use mcrs_minecraft_entity_library::ScatterEntry;
 
 const PYRAMID_GROUP: u32 = 1;
 
@@ -48,6 +50,7 @@ pub enum RigBuffer {
 struct Binds {
     scatter: BindGroup,
     cull: BindGroup,
+    bucket: BindGroup,
     pose: BindGroup,
     expand: BindGroup,
     prepare: BindGroup,
@@ -65,7 +68,7 @@ impl Binds {
         f: &FrameBuffers,
         atlas: &ImpostorAtlas,
     ) -> Self {
-        let buffers: [(u32, BindingResource<'_>); 22] = [
+        let buffers: [(u32, BindingResource<'_>); 24] = [
             (0, f.uniform.as_entire_binding()),
             (1, s.ticks.as_entire_binding()),
             (3, s.tick_of_record.as_entire_binding()),
@@ -88,6 +91,8 @@ impl Binds {
             (22, atlas.pairs_binding()),
             (24, f.impostor_draws.as_entire_binding()),
             (25, atlas.covers_binding()),
+            (26, st.definitions.as_entire_binding()),
+            (27, f.unsorted_visible.as_entire_binding()),
         ];
         let bind = |label: &str, layout: &BindGroupLayout, bindings: &[(u32, Slot)]| {
             let entries: Vec<BindGroupEntry<'_>> = bindings
@@ -106,6 +111,7 @@ impl Binds {
         Self {
             scatter: bind("entity scatter", &layouts.scatter, &SCATTER),
             cull: bind("entity cull", &layouts.cull, &CULL),
+            bucket: bind("entity bucket", &layouts.bucket, &BUCKET),
             pose: bind("entity pose", &layouts.pose, &POSE),
             expand: bind("entity expand", &layouts.expand, &EXPAND),
             prepare: bind("entity impostor prepare", &layouts.prepare, &PREPARE),
@@ -248,6 +254,9 @@ impl RigView {
             pass.set_pipeline(&pipelines.dispatch_args);
             pass.set_bind_group(0, &self.binds.args, &[]);
             pass.dispatch_workgroups(1, 1, 1);
+            pass.set_pipeline(&pipelines.bucket_visible);
+            pass.set_bind_group(0, &self.binds.bucket, &[]);
+            pass.dispatch_workgroups_indirect(&self.frame.indirect, self.frame.bucket_args);
         }
         {
             let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor {
@@ -268,7 +277,7 @@ impl RigView {
                 timestamp_writes: writes(ComputePass::Expand),
             });
             pass.set_bind_group(0, &self.binds.expand, &[]);
-            let expand_base = MAX_DEFINITIONS.min(pipelines.definitions.len().max(1)) as u64 * 12;
+            let expand_base = pipelines.definitions.len() as u64 * 12;
             for (index, definition) in pipelines.definitions.iter().enumerate() {
                 if definition.pose.is_some() {
                     pass.set_pipeline(&definition.expand);

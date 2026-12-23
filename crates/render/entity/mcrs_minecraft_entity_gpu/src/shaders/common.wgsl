@@ -134,6 +134,13 @@ struct Variant {
     cutout_first: u32,
 }
 
+struct DefinitionRecord {
+    @align(16) box_height: f32,
+    baby_scale: f32,
+    expand_lanes: u32,
+    spare: u32,
+}
+
 struct Instance {
     row0: vec4<f32>,
     row1: vec4<f32>,

@@ -353,21 +353,13 @@ fn assert_molang_input_case(gpu: &support::Gpu, case: &MolangInputCase) {
             inputs,
             layers,
         };
-        assert_case_tick(
-            gpu,
-            &library,
-            capacities,
-            &mut entity_gpu,
-            &mut animation,
-            tick,
-        );
+        assert_case_tick(gpu, &library, &mut entity_gpu, &mut animation, tick);
     }
 }
 
 fn assert_case_tick(
     gpu: &support::Gpu,
     library: &EntityLibrary,
-    capacities: Capacities,
     entity_gpu: &mut mcrs_minecraft_entity_gpu::EntityGpu,
     animation: &mut EntityAnimation,
     tick: TickInput<'_>,
@@ -403,7 +395,7 @@ fn assert_case_tick(
             layers: tick.layers,
         },
     );
-    let (seen, _, _) = compare_with_cpu(gpu, entity_gpu, library, capacities, &slots);
+    let (seen, _, _) = compare_with_cpu(gpu, entity_gpu, &slots);
     assert_eq!(
         seen, 1,
         "{} tick {}",

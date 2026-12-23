@@ -20,8 +20,9 @@ use crate::pose_program::{PoseProgram, PoseProgramError};
 use crate::records::{HIDEABLE_ENTRIES, MAX_LAYERS};
 
 pub const NO_PALETTE: u16 = u16::MAX;
-pub const MAX_DEFINITIONS: usize = 16;
+pub const MAX_DEFINITIONS: usize = UNIFORM_TABLE_BYTES / size_of::<DefinitionRecord>();
 pub const MAX_ARRAYS: usize = 8;
+const UNIFORM_TABLE_BYTES: usize = 64 * 1024;
 
 #[derive(Clone, Copy, Debug)]
 pub struct DefinitionSource<'a> {
@@ -45,6 +46,15 @@ pub struct VariantRecord {
     pub array_layer: u32,
     pub uv_scale: [f32; 2],
     pub cutout_first: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
+pub struct DefinitionRecord {
+    pub box_height: f32,
+    pub baby_scale: f32,
+    pub expand_lanes: u32,
+    pub spare: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -76,6 +86,16 @@ pub struct DefinitionTables {
 }
 
 impl DefinitionTables {
+    #[must_use]
+    pub fn record(&self) -> DefinitionRecord {
+        DefinitionRecord {
+            box_height: self.box_height,
+            baby_scale: self.baby_scale,
+            expand_lanes: self.size.cuboids,
+            spare: 0,
+        }
+    }
+
     #[must_use]
     pub fn palette_entry(&self, name: &str) -> Option<usize> {
         self.palette

@@ -38,6 +38,7 @@ pub(crate) struct DefinitionGpu {
 pub(crate) struct Pipelines {
     pub(crate) scatter: ComputePipeline,
     pub(crate) cull: ComputePipeline,
+    pub(crate) bucket_visible: ComputePipeline,
     pub(crate) dispatch_args: ComputePipeline,
     pub(crate) draw_args: ComputePipeline,
     pub(crate) draw: RenderPipeline,
@@ -71,6 +72,7 @@ impl Pipelines {
             bind_group_layouts: &[Some(&layouts.cull), Some(&layouts.pyramid)],
             immediate_size: 0,
         });
+        let bucket_layout = compute_layout_of(&layouts.bucket);
         let pose_layout = compute_layout_of(&layouts.pose);
         let expand_layout = compute_layout_of(&layouts.expand);
         let prepare_layout = compute_layout_of(&layouts.prepare);
@@ -94,6 +96,7 @@ impl Pipelines {
         };
         let scatter = pipeline(&scatter_layout, &compute_module, "scatter_ticks");
         let cull = pipeline(&cull_layout, &compute_module, "cull");
+        let bucket_visible = pipeline(&bucket_layout, &compute_module, "bucket_visible");
         let dispatch_args = pipeline(&args_pipeline_layout, &compute_module, "dispatch_args");
         let draw_args = pipeline(&args_pipeline_layout, &compute_module, "draw_args");
         let impostor_draw_args =
@@ -130,6 +133,7 @@ impl Pipelines {
         Self {
             scatter,
             cull,
+            bucket_visible,
             dispatch_args,
             draw_args,
             draw,
@@ -164,27 +168,6 @@ fn pose_source(
 fn compute_header(library: &EntityLibrary) -> String {
     let definitions_count = library.definitions.len().max(1);
     let arrays_count = library.arrays.len().clamp(1, MAX_ARRAYS);
-    let lanes: Vec<String> = (0..definitions_count)
-        .map(|index| {
-            library
-                .definitions
-                .get(index)
-                .map_or(1, |definition| definition.size.cuboids)
-                .to_string()
-                + "u"
-        })
-        .collect();
-    let box_sizes: Vec<String> = (0..definitions_count)
-        .map(|index| {
-            let (height, baby) = library
-                .definitions
-                .get(index)
-                .map_or((1.0, 1.0), |definition| {
-                    (definition.box_height, definition.baby_scale)
-                });
-            format!("vec2<f32>({height:?}, {baby:?})")
-        })
-        .collect();
     let variants_count = library.variants.len().max(1);
     let first_cover = library.impostor_frames.len() * IMPOSTOR_VIEWS;
     COMMON.to_owned()
@@ -193,17 +176,6 @@ fn compute_header(library: &EntityLibrary) -> String {
         + &COMPUTE
             .replace("#{DEFINITIONS}", &definitions_count.to_string())
             .replace("#{ARRAYS}", &arrays_count.to_string())
-            .replace(
-                "#{EXPAND_LANES}",
-                &format!("array<u32, {definitions_count}>({})", lanes.join(", ")),
-            )
-            .replace(
-                "#{BOX_SIZES}",
-                &format!(
-                    "array<vec2<f32>, {definitions_count}>({})",
-                    box_sizes.join(", ")
-                ),
-            )
             .replace("#{VARIANTS}", &variants_count.to_string())
             .replace("#{MODELS}", &library.models.len().max(1).to_string())
             .replace("#{BONES}", &library.bones.len().max(1).to_string())
@@ -545,13 +517,15 @@ mod tests {
 
     use super::*;
     use crate::counts_readback::{
-        COUNTER_DROPPED, COUNTER_FACES, COUNTER_IMPOSTORS, COUNTER_VISIBLE,
+        COUNTER_DROPPED, COUNTER_FACES, COUNTER_FULL_RIGS, COUNTER_IMPOSTORS, COUNTER_REFUSED,
+        COUNTER_VISIBLE,
     };
     use crate::frame_uniform::FrameUniform;
+    use crate::gpu_buffers::COUNTERS_PER_DEFINITION;
     use crate::gpu_layouts as layouts;
     use mcrs_minecraft_entity_library::{
-        CULL_FULL_RIG_ONLY, CULL_VALID, CULL_VIEWS_SHIFT, CullRecord, EntityPack, NO_PALETTE,
-        STATE_BABY, STATE_DYING, ScatterEntry, StateRecord, TextureImage, TickRecord,
+        CULL_FULL_RIG_ONLY, CULL_VALID, CULL_VIEWS_SHIFT, CullRecord, DefinitionRecord, EntityPack,
+        NO_PALETTE, STATE_BABY, STATE_DYING, ScatterEntry, StateRecord, TextureImage, TickRecord,
         VariantRecord,
     };
     use mcrs_minecraft_entity_view::SCATTER_FRESH;
@@ -596,6 +570,7 @@ mod tests {
             ("ModelRecord", size_of::<ModelRecord>()),
             ("BoneRecord", size_of::<BoneRecord>()),
             ("Variant", size_of::<VariantRecord>()),
+            ("DefinitionRecord", size_of::<DefinitionRecord>()),
         ];
         for (name, size) in sizes {
             assert_eq!(struct_size(&module, name), Some(size), "the size of {name}");
@@ -615,10 +590,20 @@ mod tests {
                 "SHADE_TABLE_NETHER",
                 i64::from(face_shade::shader_index(CardinalLight::Nether)),
             ),
+            (
+                "COUNTER_FACE_REGIONS",
+                (COUNTER_VISIBLE - MAX_ARRAYS - 1) as i64,
+            ),
             ("COUNTER_VISIBLE", COUNTER_VISIBLE as i64),
+            (
+                "COUNTER_VISIBLE_CURSOR",
+                COUNTER_VISIBLE as i64 + COUNTERS_PER_DEFINITION as i64 - 1,
+            ),
             ("COUNTER_FACES", COUNTER_FACES as i64),
             ("COUNTER_DROPPED", COUNTER_DROPPED as i64),
             ("COUNTER_IMPOSTORS", COUNTER_IMPOSTORS as i64),
+            ("COUNTER_FULL_RIGS", COUNTER_FULL_RIGS as i64),
+            ("COUNTER_REFUSED", COUNTER_REFUSED as i64),
         ];
         for (name, value) in constants {
             assert_eq!(constant(&module, name), Some(value), "the value of {name}");
@@ -714,6 +699,7 @@ mod tests {
             &[
                 ("scatter_ticks", &layouts::SCATTER),
                 ("cull", &layouts::CULL),
+                ("bucket_visible", &layouts::BUCKET),
                 ("dispatch_args", &layouts::ARGS),
                 ("draw_args", &layouts::ARGS),
                 ("impostor_draw_args", &layouts::ARGS),

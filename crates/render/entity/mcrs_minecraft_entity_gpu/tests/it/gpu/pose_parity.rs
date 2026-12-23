@@ -1,13 +1,13 @@
 use crate::support;
 use wgpu::CommandEncoderDescriptor;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use glam::{Affine3A, Mat3, Vec3, Vec4};
 use mcrs_minecraft_entity_animation::{
     EntityAnimation, EntityQuery, Pose, PoseBinding, QuerySource, Rig,
 };
-use mcrs_minecraft_entity_gpu::{EntityGpu, FrameUniform, RigBuffer};
+use mcrs_minecraft_entity_gpu::{EntityFrameCounts, EntityGpu, FrameUniform, RigBuffer};
 use mcrs_minecraft_entity_library::{
     CULL_VALID, Capacities, CullRecord, DefinitionTables, EntityLibrary, EntityPack, InputFrame,
     MAX_LAYERS, PackEntity, StateRecord, TickRecord, f16_up, input_record,
@@ -426,8 +426,6 @@ pub(super) struct DrawnLayer {
 pub(super) fn compare_with_cpu<'a>(
     gpu: &support::Gpu,
     entity_gpu: &EntityGpu,
-    library: &EntityLibrary,
-    capacities: Capacities,
     slots: &HashMap<u32, Slot<'a>>,
 ) -> (usize, f32, BTreeMap<&'a str, Errors>) {
     let counters: Vec<u32> =
@@ -436,75 +434,73 @@ pub(super) fn compare_with_cpu<'a>(
         bytemuck::cast_slice(&gpu.read_rig(entity_gpu, RigBuffer::Visible)).to_vec();
     let bones: Vec<[f32; 4]> =
         bytemuck::cast_slice(&gpu.read_rig(entity_gpu, RigBuffer::BoneMatrices)).to_vec();
-    let mut seen = 0;
+    let mut seen = BTreeSet::new();
     let mut errors: BTreeMap<&str, Errors> = BTreeMap::new();
     let mut worst = 0.0f32;
-    for definition in 0..library.definitions.len() {
-        let count = counters[1 + definition] as usize;
-        let base = definition * capacities.full_rigs as usize;
-        for &[slot, first_bone] in &visible[base..base + count] {
-            let found = &slots[&slot];
-            let mut first_bone = first_bone as usize;
-            for layer in &found.layers {
-                let baked = found.entity.geometries[layer.geometry].as_ref().unwrap();
-                let gpu_transforms: Vec<Affine3A> = (0..baked.bones.len())
-                    .map(|bone| {
-                        let at = (first_bone + bone) * 3;
-                        let [r0, r1, r2] =
-                            [bones[at], bones[at + 1], bones[at + 2]].map(Vec4::from);
-                        Affine3A::from_cols_array(&[
-                            r0.x, r1.x, r2.x, r0.y, r1.y, r2.y, r0.z, r1.z, r2.z, r0.w, r1.w, r2.w,
-                        ])
-                    })
-                    .collect();
-                let parents: Vec<Option<usize>> =
-                    baked.bones.iter().map(|bone| bone.parent).collect();
-                let gpu_locals = locals(&gpu_transforms, &parents);
-                let cpu_locals = locals(&layer.reference, &parents);
-                for ((bone, gpu_local), cpu_local) in
-                    baked.bones.iter().zip(&gpu_locals).zip(&cpu_locals)
-                {
-                    assert!(
-                        gpu_local.is_finite() && cpu_local.is_finite(),
-                        "{} bone {}: gpu {gpu_local:?}, cpu {cpu_local:?}",
-                        found.case.model,
-                        bone.name,
-                    );
-                    let (ratio, difference) = compare(
-                        &decompose(*gpu_local, bone.pivot),
-                        &decompose(*cpu_local, bone.pivot),
-                    );
-                    assert!(
-                        ratio <= 1.0,
-                        "{} / {} {:?} bone {}: {difference:?}\ngpu {gpu_local:?}\ncpu {cpu_local:?}",
-                        found.case.model,
-                        found.case.layer,
-                        found.case.inputs.clip_start_ticks,
-                        bone.name,
-                    );
-                    worst = worst.max(ratio);
-                    errors
-                        .entry(found.case.model.as_str())
-                        .or_default()
-                        .max(difference);
-                }
-                first_bone += baked.bones.len();
+    let full_rigs = EntityFrameCounts::of(&counters).full_rigs as usize;
+    for &[slot, first_bone] in &visible[..full_rigs] {
+        assert!(
+            seen.insert(slot),
+            "the visible list holds slot {slot} twice"
+        );
+        let found = &slots[&slot];
+        let mut first_bone = first_bone as usize;
+        for layer in &found.layers {
+            let baked = found.entity.geometries[layer.geometry].as_ref().unwrap();
+            let gpu_transforms: Vec<Affine3A> = (0..baked.bones.len())
+                .map(|bone| {
+                    let at = (first_bone + bone) * 3;
+                    let [r0, r1, r2] = [bones[at], bones[at + 1], bones[at + 2]].map(Vec4::from);
+                    Affine3A::from_cols_array(&[
+                        r0.x, r1.x, r2.x, r0.y, r1.y, r2.y, r0.z, r1.z, r2.z, r0.w, r1.w, r2.w,
+                    ])
+                })
+                .collect();
+            let parents: Vec<Option<usize>> = baked.bones.iter().map(|bone| bone.parent).collect();
+            let gpu_locals = locals(&gpu_transforms, &parents);
+            let cpu_locals = locals(&layer.reference, &parents);
+            for ((bone, gpu_local), cpu_local) in
+                baked.bones.iter().zip(&gpu_locals).zip(&cpu_locals)
+            {
+                assert!(
+                    gpu_local.is_finite() && cpu_local.is_finite(),
+                    "{} bone {}: gpu {gpu_local:?}, cpu {cpu_local:?}",
+                    found.case.model,
+                    bone.name,
+                );
+                let (ratio, difference) = compare(
+                    &decompose(*gpu_local, bone.pivot),
+                    &decompose(*cpu_local, bone.pivot),
+                );
+                assert!(
+                    ratio <= 1.0,
+                    "{} / {} {:?} bone {}: {difference:?}\ngpu {gpu_local:?}\ncpu {cpu_local:?}",
+                    found.case.model,
+                    found.case.layer,
+                    found.case.inputs.clip_start_ticks,
+                    bone.name,
+                );
+                worst = worst.max(ratio);
+                errors
+                    .entry(found.case.model.as_str())
+                    .or_default()
+                    .max(difference);
             }
-            seen += 1;
+            first_bone += baked.bones.len();
         }
     }
-    (seen, worst, errors)
+    (seen.len(), worst, errors)
 }
 
 pub(super) fn pose_pass(
     gpu: &support::Gpu,
     library: &EntityLibrary,
     arena: &mut SlotArena,
-) -> (EntityGpu, Capacities) {
+) -> EntityGpu {
     let capacities = Capacities::for_cap(library.largest_rig(), 1024);
     let mut entity_gpu = gpu.entity_gpu(library, capacities, arena.capacity());
     run_pose_pass(gpu, &mut entity_gpu, arena);
-    (entity_gpu, capacities)
+    entity_gpu
 }
 
 pub(super) fn run_pose_pass(gpu: &support::Gpu, entity_gpu: &mut EntityGpu, arena: &mut SlotArena) {
@@ -595,8 +591,8 @@ fn the_gpu_pose_of_each_case_agrees_with_the_cpu_animation() {
         );
     }
 
-    let (entity_gpu, capacities) = pose_pass(&gpu, &library, &mut arena);
-    let (seen, worst, errors) = compare_with_cpu(&gpu, &entity_gpu, &library, capacities, &slots);
+    let entity_gpu = pose_pass(&gpu, &library, &mut arena);
+    let (seen, worst, errors) = compare_with_cpu(&gpu, &entity_gpu, &slots);
     println!(
         "{}: {seen} cases, worst error {worst:.3} of the tolerance",
         gpu.name

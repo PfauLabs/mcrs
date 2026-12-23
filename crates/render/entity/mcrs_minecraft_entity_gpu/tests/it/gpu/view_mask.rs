@@ -93,9 +93,8 @@ fn a_view_draws_only_the_slots_whose_view_set_holds_its_bit() {
         );
         let visible: Vec<[u32; 2]> =
             bytemuck::cast_slice(&gpu.read_rig(&entity_gpu, RigBuffer::Visible)).to_vec();
-        let first = definition * capacities.full_rigs as usize;
         assert_eq!(
-            visible.get(first).map(|entry| entry.first()),
+            visible.first().map(|entry| entry.first()),
             Some(Some(&drawn)),
             "{view:?}: the visible slot is the one of the view"
         );

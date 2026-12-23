@@ -118,7 +118,7 @@ fn pose(@builtin(global_invocation_id) id: vec3<u32>) {
     if (id.x >= count) {
         return;
     }
-    let index = DEFINITION * frame.visible_capacity + id.x;
+    let index = atomicLoad(&counters[COUNTER_VISIBLE_BASE + DEFINITION]) + id.x;
     let entry = visible[index];
     let slot = entry.x;
     let state = states[slot];

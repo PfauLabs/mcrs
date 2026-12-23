@@ -21,6 +21,8 @@
 @group(0) @binding(22) var<storage, read> impostor_pairs: array<u32>;
 @group(0) @binding(24) var<storage, read_write> impostor_draws: array<ImpostorDraw>;
 @group(0) @binding(25) var<storage, read> impostor_covers: array<vec4<f32>>;
+@group(0) @binding(26) var<uniform> definitions: array<DefinitionRecord, DEFINITIONS>;
+@group(0) @binding(27) var<storage, read_write> unsorted_visible: array<vec2<u32>>;
 
 struct ScatterEntry {
     slot: u32,
@@ -32,23 +34,24 @@ const WORKGROUP: u32 = 64u;
 const SCATTER_FRESH: u32 = 0x80000000u;
 const DEFINITIONS: u32 = #{DEFINITIONS}u;
 const ARRAYS: u32 = #{ARRAYS}u;
-const EXPAND_LANES = #{EXPAND_LANES};
-const BOX_SIZES = #{BOX_SIZES};
 const VARIANTS: u32 = #{VARIANTS}u;
 const MODELS: u32 = #{MODELS}u;
 const BONES: u32 = #{BONES}u;
 const FIRST_COVER: u32 = #{FIRST_COVER}u;
 const COUNTER_BONES: u32 = 0u;
-const COUNTER_VISIBLE: u32 = 1u;
-const COUNTER_FACES: u32 = 17u;
-const COUNTER_DROPPED: u32 = 25u;
-const COUNTER_IMPOSTORS: u32 = 26u;
-const COUNTER_CUTOUT_IMPOSTORS: u32 = 27u;
-const COUNTER_SMALL_IMPOSTORS: u32 = 28u;
-const COUNTER_CUTOUT_FACES: u32 = 29u;
-const COUNTER_REFUSED: u32 = 37u;
-const COUNTER_RESERVED_FACES: u32 = 38u;
-const COUNTER_FACE_REGIONS: u32 = 39u;
+const COUNTER_FULL_RIGS: u32 = 1u;
+const COUNTER_FACES: u32 = 2u;
+const COUNTER_DROPPED: u32 = 10u;
+const COUNTER_IMPOSTORS: u32 = 11u;
+const COUNTER_CUTOUT_IMPOSTORS: u32 = 12u;
+const COUNTER_SMALL_IMPOSTORS: u32 = 13u;
+const COUNTER_CUTOUT_FACES: u32 = 14u;
+const COUNTER_REFUSED: u32 = 22u;
+const COUNTER_RESERVED_FACES: u32 = 23u;
+const COUNTER_FACE_REGIONS: u32 = 24u;
+const COUNTER_VISIBLE: u32 = 33u;
+const COUNTER_VISIBLE_BASE: u32 = COUNTER_VISIBLE + DEFINITIONS;
+const COUNTER_VISIBLE_CURSOR: u32 = COUNTER_VISIBLE_BASE + DEFINITIONS;
 const NO_IMPOSTOR: u32 = 0xffffffffu;
 
 fn current_tick(slot: u32) -> u32 {
@@ -80,8 +83,8 @@ var<workgroup> group_bones_base: u32;
 var<workgroup> group_faces_reserved: atomic<u32>;
 var<workgroup> group_faces_reserved_base: u32;
 var<workgroup> group_region_faces: array<atomic<u32>, 8>;
-var<workgroup> group_visible: array<atomic<u32>, 16>;
-var<workgroup> group_visible_base: array<u32, 16>;
+var<workgroup> group_visible: atomic<u32>;
+var<workgroup> group_visible_base: u32;
 var<workgroup> group_impostors: atomic<u32>;
 var<workgroup> group_impostors_base: u32;
 
@@ -155,10 +158,8 @@ fn cull(
         if (local == 0u) {
             atomicStore(&group_bones, 0u);
             atomicStore(&group_faces_reserved, 0u);
+            atomicStore(&group_visible, 0u);
             atomicStore(&group_impostors, 0u);
-        }
-        if (local < 16u) {
-            atomicStore(&group_visible[local], 0u);
         }
         if (local < ARRAYS) {
             atomicStore(&group_region_faces[local], 0u);
@@ -191,12 +192,11 @@ fn cull(
                     keep = definition < DEFINITIONS && bone_count != 0u;
                     if (keep) {
                         ready = (flags & CULL_FULL_RIG_ONLY) == 0u && impostor_ready(state);
-                        var sizes = BOX_SIZES;
-                        let size = sizes[definition];
-                        let baby = select(1.0, size.y, (state.flags & STATE_BABY) != 0u);
+                        let size = definitions[definition];
+                        let baby = select(1.0, size.baby_scale, (state.flags & STATE_BABY) != 0u);
                         let scale = unpack2x16float(state.light_scale >> 16u).x;
                         let distance = max(length(centre - frame.camera_offset), 1e-3);
-                        let height = size.x * baby * scale * frame.projection_scale / distance;
+                        let height = size.box_height * baby * scale * frame.projection_scale / distance;
                         impostor = ready && height < frame.height_threshold;
                     }
                 }
@@ -228,7 +228,7 @@ fn cull(
             && first_face + face_count <= frame.face_capacity;
         var visible_offset = 0u;
         if (fits) {
-            visible_offset = atomicAdd(&group_visible[definition], 1u);
+            visible_offset = atomicAdd(&group_visible, 1u);
             let state = states[slot];
             for (var layer = 0u; layer < 4u; layer = layer + 1u) {
                 let count = layer_faces[layer];
@@ -238,11 +238,8 @@ fn cull(
             }
         }
         workgroupBarrier();
-        if (local < DEFINITIONS) {
-            let count = atomicLoad(&group_visible[local]);
-            if (count != 0u) {
-                group_visible_base[local] = atomicAdd(&counters[COUNTER_VISIBLE + local], count);
-            }
+        if (local == 0u) {
+            group_visible_base = atomicAdd(&counters[COUNTER_FULL_RIGS], atomicLoad(&group_visible));
         }
         if (local < ARRAYS) {
             let count = atomicLoad(&group_region_faces[local]);
@@ -252,9 +249,10 @@ fn cull(
         }
         workgroupBarrier();
         if (full) {
-            let index = group_visible_base[definition] + visible_offset;
+            let index = group_visible_base + visible_offset;
             if (fits && index < frame.visible_capacity) {
-                visible[definition * frame.visible_capacity + index] = vec2<u32>(slot, first_bone);
+                unsorted_visible[index] = vec2<u32>(slot, first_bone);
+                atomicAdd(&counters[COUNTER_VISIBLE + definition], 1u);
             } else {
                 atomicAdd(&counters[COUNTER_REFUSED], 1u);
                 if (ready) {
@@ -286,14 +284,22 @@ fn cull(
 
 @compute @workgroup_size(1)
 fn dispatch_args() {
+    let full_rigs = min(atomicLoad(&counters[COUNTER_FULL_RIGS]), frame.visible_capacity);
+    atomicStore(&counters[COUNTER_FULL_RIGS], full_rigs);
+    let bucket = DEFINITIONS * 6u + ARRAYS * 8u + 12u;
+    indirect[bucket] = (full_rigs + WORKGROUP - 1u) / WORKGROUP;
+    indirect[bucket + 1u] = 1u;
+    indirect[bucket + 2u] = 1u;
+    var base = 0u;
     for (var definition = 0u; definition < DEFINITIONS; definition = definition + 1u) {
-        let count = min(atomicLoad(&counters[COUNTER_VISIBLE + definition]), frame.visible_capacity);
-        atomicStore(&counters[COUNTER_VISIBLE + definition], count);
+        let count = atomicLoad(&counters[COUNTER_VISIBLE + definition]);
+        atomicStore(&counters[COUNTER_VISIBLE_BASE + definition], base);
+        atomicStore(&counters[COUNTER_VISIBLE_CURSOR + definition], base);
+        base = base + count;
         indirect[definition * 3u] = (count + WORKGROUP - 1u) / WORKGROUP;
         indirect[definition * 3u + 1u] = 1u;
         indirect[definition * 3u + 2u] = 1u;
-        var lanes_of = EXPAND_LANES;
-        let lanes = count * lanes_of[definition];
+        let lanes = count * definitions[definition].expand_lanes;
         let expand = DEFINITIONS * 3u + definition * 3u;
         indirect[expand] = min((lanes + WORKGROUP - 1u) / WORKGROUP, 65535u);
         indirect[expand + 1u] = 1u;
@@ -303,6 +309,16 @@ fn dispatch_args() {
         let first = atomicLoad(&counters[COUNTER_FACE_REGIONS + layer_array]);
         atomicAdd(&counters[COUNTER_FACE_REGIONS + layer_array + 1u], first);
     }
+}
+
+@compute @workgroup_size(64)
+fn bucket_visible(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (id.x >= atomicLoad(&counters[COUNTER_FULL_RIGS])) {
+        return;
+    }
+    let entry = unsorted_visible[id.x];
+    let definition = state_definition(states[entry.x]);
+    visible[atomicAdd(&counters[COUNTER_VISIBLE_CURSOR + definition], 1u)] = entry;
 }
 
 @compute @workgroup_size(1)

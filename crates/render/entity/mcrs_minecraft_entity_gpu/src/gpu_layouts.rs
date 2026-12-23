@@ -7,7 +7,7 @@ use wgpu::{
 };
 
 use crate::frame_uniform::FrameUniform;
-use mcrs_minecraft_entity_library::EntityLibrary;
+use mcrs_minecraft_entity_library::{DefinitionRecord, EntityLibrary};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Access {
@@ -30,17 +30,19 @@ const WRITE: Slot = Slot::Storage {
 };
 
 pub(crate) const SCATTER: [(u32, Slot); 4] = [(0, Slot::Frame), (1, WRITE), (3, WRITE), (17, READ)];
-pub(crate) const CULL: [(u32, Slot); 9] = [
+pub(crate) const CULL: [(u32, Slot); 10] = [
     (0, Slot::Frame),
     (4, READ),
     (5, READ),
     (8, Slot::Table),
-    (11, WRITE),
     (15, WRITE),
     (19, Slot::Table),
     (21, WRITE),
     (22, READ),
+    (26, Slot::Table),
+    (27, WRITE),
 ];
+pub(crate) const BUCKET: [(u32, Slot); 4] = [(5, READ), (11, WRITE), (15, WRITE), (27, WRITE)];
 pub(crate) const POSE: [(u32, Slot); 11] = [
     (0, Slot::Frame),
     (1, WRITE),
@@ -68,7 +70,7 @@ pub(crate) const EXPAND: [(u32, Slot); 12] = [
     (19, Slot::Table),
     (20, READ),
 ];
-pub(crate) const PREPARE: [(u32, Slot); 9] = [
+pub(crate) const PREPARE: [(u32, Slot); 10] = [
     (0, Slot::Frame),
     (1, WRITE),
     (3, WRITE),
@@ -78,8 +80,14 @@ pub(crate) const PREPARE: [(u32, Slot); 9] = [
     (22, READ),
     (24, WRITE),
     (25, READ),
+    (26, Slot::Table),
 ];
-pub(crate) const ARGS: [(u32, Slot); 3] = [(0, Slot::Frame), (15, WRITE), (16, WRITE)];
+pub(crate) const ARGS: [(u32, Slot); 4] = [
+    (0, Slot::Frame),
+    (15, WRITE),
+    (16, WRITE),
+    (26, Slot::Table),
+];
 pub(crate) const DRAW: [(u32, Slot); 9] = [
     (0, Slot::Frame),
     (5, READ),
@@ -92,7 +100,9 @@ pub(crate) const DRAW: [(u32, Slot); 9] = [
     (19, Slot::Table),
 ];
 
-const PASSES: [&[(u32, Slot)]; 7] = [&SCATTER, &CULL, &POSE, &EXPAND, &PREPARE, &ARGS, &DRAW];
+const PASSES: [&[(u32, Slot)]; 8] = [
+    &SCATTER, &CULL, &BUCKET, &POSE, &EXPAND, &PREPARE, &ARGS, &DRAW,
+];
 
 pub fn passes_fit(limits: &wgpu::Limits) -> bool {
     let fits = |count: usize, limit: u32| u32::try_from(count).is_ok_and(|count| count <= limit);
@@ -116,6 +126,7 @@ pub fn tables_fit(library: &EntityLibrary, limits: &wgpu::Limits) -> bool {
         size_of_val(library.models.as_slice()),
         size_of_val(library.bones.as_slice()),
         size_of_val(library.variants.as_slice()),
+        library.definitions.len() * size_of::<DefinitionRecord>(),
     ]
     .into_iter()
     .all(|bytes| u64::try_from(bytes).is_ok_and(|bytes| bytes <= limit))
@@ -124,6 +135,7 @@ pub fn tables_fit(library: &EntityLibrary, limits: &wgpu::Limits) -> bool {
 pub(crate) struct Layouts {
     pub(crate) scatter: BindGroupLayout,
     pub(crate) cull: BindGroupLayout,
+    pub(crate) bucket: BindGroupLayout,
     pub(crate) pose: BindGroupLayout,
     pub(crate) expand: BindGroupLayout,
     pub(crate) prepare: BindGroupLayout,
@@ -169,6 +181,7 @@ impl Layouts {
         Self {
             scatter: compute("entity scatter", &SCATTER),
             cull: compute("entity cull", &CULL),
+            bucket: compute("entity bucket", &BUCKET),
             pose: compute("entity pose", &POSE),
             expand: compute("entity expand", &EXPAND),
             prepare: compute("entity impostor prepare", &PREPARE),

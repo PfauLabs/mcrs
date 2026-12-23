@@ -3,6 +3,7 @@ use mcrs_minecraft_render_controller::RenderControllers;
 
 use crate::records::MAX_LAYERS;
 
+pub const BONES_PER_RIG: u32 = 16;
 pub const FACES_PER_RIG: u32 = 96;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,13 +66,16 @@ pub struct Capacities {
 impl Capacities {
     #[must_use]
     pub fn for_cap(largest: RigSize, full_rigs: u32) -> Self {
+        let budget = |per_rig: u32, largest: u32| {
+            full_rigs
+                .saturating_mul(per_rig)
+                .max(largest)
+                .min(full_rigs.saturating_mul(largest))
+        };
         Self {
             full_rigs,
-            bones: full_rigs.saturating_mul(largest.bones),
-            faces: full_rigs
-                .saturating_mul(FACES_PER_RIG)
-                .max(largest.faces)
-                .min(full_rigs.saturating_mul(largest.faces)),
+            bones: budget(BONES_PER_RIG, largest.bones),
+            faces: budget(FACES_PER_RIG, largest.faces),
         }
     }
 }

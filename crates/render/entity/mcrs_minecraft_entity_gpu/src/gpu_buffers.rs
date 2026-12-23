@@ -1,17 +1,19 @@
 use wgpu::util::DeviceExt;
 use wgpu::{Buffer, BufferDescriptor, BufferUsages, CommandEncoder, Device};
 
+use crate::counts_readback::COUNTER_VISIBLE;
 use crate::frame_uniform::FrameUniform;
 use mcrs_minecraft_entity_library::{
-    Capacities, CullRecord, EntityLibrary, MAX_ARRAYS, MAX_DEFINITIONS, ScatterEntry, StateRecord,
-    TickRecord,
+    Capacities, CullRecord, DefinitionRecord, DefinitionTables, EntityLibrary, MAX_ARRAYS,
+    ScatterEntry, StateRecord, TickRecord,
 };
 
-pub(crate) const COUNTERS: u64 = 64;
+const RIGS_PER_WORKGROUP: u32 = 64;
 const VISIBLE_BYTES: u64 = 8;
 const BONE_MATRIX_BYTES: u64 = 48;
 const INSTANCE_BYTES: u64 = 80;
 const FACE_BYTES: u64 = 8;
+pub(crate) const COUNTERS_PER_DEFINITION: u64 = 3;
 
 #[must_use]
 pub fn fitting_capacities(
@@ -22,26 +24,26 @@ pub fn fitting_capacities(
     let binding = limits
         .max_storage_buffer_binding_size
         .min(limits.max_buffer_size);
-    let definitions = library.definitions.len().clamp(1, MAX_DEFINITIONS) as u64;
+    let holds = |entry_bytes: u64| {
+        binding
+            .checked_div(entry_bytes)
+            .map_or(0, |entries| u32::try_from(entries).unwrap_or(u32::MAX))
+    };
+    let dispatched = limits
+        .max_compute_workgroups_per_dimension
+        .saturating_mul(RIGS_PER_WORKGROUP);
+    let full_rigs = desired_full_rigs
+        .min(holds(VISIBLE_BYTES))
+        .min(holds(INSTANCE_BYTES))
+        .min(dispatched);
     let largest = library.largest_rig();
-    let per_rig = [
-        definitions.saturating_mul(VISIBLE_BYTES),
-        u64::from(largest.bones).saturating_mul(BONE_MATRIX_BYTES),
-        definitions.saturating_mul(INSTANCE_BYTES),
-    ];
-    let mut cap = desired_full_rigs;
-    for bytes in per_rig {
-        if let Some(quotient) = binding.checked_div(bytes) {
-            let max_rigs = u32::try_from(quotient).unwrap_or(u32::MAX);
-            cap = cap.min(max_rigs);
-        }
-    }
-    let bound_faces = u32::try_from(binding / FACE_BYTES).unwrap_or(u32::MAX);
-    (cap > 0).then(|| {
-        let capacities = Capacities::for_cap(largest, cap);
+    let bound_bones = holds(BONE_MATRIX_BYTES);
+    (full_rigs > 0 && bound_bones >= largest.bones).then(|| {
+        let capacities = Capacities::for_cap(largest, full_rigs);
         Capacities {
-            faces: capacities.faces.min(bound_faces),
-            ..capacities
+            full_rigs,
+            bones: capacities.bones.min(bound_bones),
+            faces: capacities.faces.min(holds(FACE_BYTES)),
         }
     })
 }
@@ -118,6 +120,7 @@ pub(crate) struct StaticBuffers {
     pub(crate) cuboids: Buffer,
     pub(crate) variants: Buffer,
     pub(crate) cutout: Buffer,
+    pub(crate) definitions: Buffer,
 }
 
 impl StaticBuffers {
@@ -136,6 +139,11 @@ impl StaticBuffers {
                 usage,
             })
         };
+        let definitions: Vec<DefinitionRecord> = library
+            .definitions
+            .iter()
+            .map(DefinitionTables::record)
+            .collect();
         let (uniform, storage) = (BufferUsages::UNIFORM, BufferUsages::STORAGE);
         Self {
             models: table(
@@ -155,18 +163,23 @@ impl StaticBuffers {
                 uniform,
             ),
             cutout: table("entity cutout", &library.cutout, storage),
+            definitions: table(
+                "entity definitions",
+                bytemuck::cast_slice(&definitions),
+                uniform,
+            ),
         }
     }
 }
 
 pub(crate) struct FrameBuffers {
     pub(crate) uniform: Buffer,
+    pub(crate) unsorted_visible: Buffer,
     pub(crate) visible: Buffer,
     pub(crate) bone_matrices: Buffer,
     pub(crate) instances: Buffer,
     pub(crate) faces: Buffer,
     pub(crate) counters: Buffer,
-    pub(crate) counters_zero: Buffer,
     pub(crate) indirect: Buffer,
     pub(crate) scatter: Buffer,
     pub(crate) scatter_capacity: u32,
@@ -174,6 +187,7 @@ pub(crate) struct FrameBuffers {
     pub(crate) impostor_draws: Buffer,
     pub(crate) draw_base: u64,
     pub(crate) impostor_args: u64,
+    pub(crate) bucket_args: u64,
 }
 
 const IMPOSTOR_DRAW_BYTES: u64 = 128;
@@ -213,10 +227,11 @@ impl FrameBuffers {
             })
         };
         let storage = BufferUsages::STORAGE | BufferUsages::COPY_SRC;
-        let draw_base = definitions.max(1) as u64 * 24;
-        let impostor_args = draw_base + arrays.clamp(1, MAX_ARRAYS) as u64 * 16;
-        let definitions = definitions.clamp(1, MAX_DEFINITIONS) as u64;
+        let definitions = definitions.max(1) as u64;
         let arrays = arrays.clamp(1, MAX_ARRAYS) as u64;
+        let draw_base = definitions * 24;
+        let impostor_args = draw_base + arrays * 16;
+        let bucket_args = impostor_args + 48 + arrays * 16;
         let rigs = u64::from(capacities.full_rigs);
         Self {
             uniform: buffer(
@@ -224,21 +239,14 @@ impl FrameBuffers {
                 size_of::<FrameUniform>() as u64,
                 BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             ),
-            visible: buffer(
-                "entity visible",
-                definitions * rigs * VISIBLE_BYTES,
-                storage,
-            ),
+            unsorted_visible: buffer("entity unsorted visible", rigs * VISIBLE_BYTES, storage),
+            visible: buffer("entity visible", rigs * VISIBLE_BYTES, storage),
             bone_matrices: buffer(
                 "entity bone matrices",
                 u64::from(capacities.bones) * BONE_MATRIX_BYTES,
                 storage,
             ),
-            instances: buffer(
-                "entity instances",
-                definitions * rigs * INSTANCE_BYTES,
-                storage,
-            ),
+            instances: buffer("entity instances", rigs * INSTANCE_BYTES, storage),
             faces: buffer(
                 "entity faces",
                 u64::from(capacities.faces) * FACE_BYTES,
@@ -246,17 +254,12 @@ impl FrameBuffers {
             ),
             counters: buffer(
                 "entity counters",
-                COUNTERS * 4,
-                storage | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
+                (COUNTER_VISIBLE as u64 + definitions * COUNTERS_PER_DEFINITION) * 4,
+                storage | BufferUsages::COPY_DST,
             ),
-            counters_zero: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("entity counters zero"),
-                contents: &[0u8; (COUNTERS * 4) as usize],
-                usage: BufferUsages::COPY_SRC,
-            }),
             indirect: buffer(
                 "entity indirect",
-                (definitions * 6 + arrays * 8 + 12) * 4,
+                bucket_args + 12,
                 storage | BufferUsages::INDIRECT,
             ),
             scatter: buffer(
@@ -269,11 +272,12 @@ impl FrameBuffers {
             impostor_draws: impostor_draws(device, scatter_capacity),
             draw_base,
             impostor_args,
+            bucket_args,
         }
     }
 
     pub(crate) fn reset_counters(&self, encoder: &mut CommandEncoder) {
-        encoder.copy_buffer_to_buffer(&self.counters_zero, 0, &self.counters, 0, COUNTERS * 4);
+        encoder.clear_buffer(&self.counters, 0, None);
     }
 }
 
@@ -328,7 +332,7 @@ mod tests {
     }
 
     #[test]
-    fn the_bones_limit_the_rigs_and_the_faces_keep_their_budget() {
+    fn the_instances_limit_the_rigs_and_the_bones_and_faces_keep_their_budgets() {
         let default_limits = wgpu::Limits::default();
         let large_limits = wgpu::Limits {
             max_storage_buffer_binding_size: 512 * 1024 * 1024,
@@ -371,21 +375,43 @@ mod tests {
                 600,
                 75_000,
                 &default_limits,
-                capacities(69_905, 2_796_200, 6_710_880),
+                capacities(75_000, 1_200_000, 7_200_000),
             ),
             (
                 40,
                 600,
                 75_000,
                 &large_limits,
-                capacities(75_000, 3_000_000, 7_200_000),
+                capacities(75_000, 1_200_000, 7_200_000),
             ),
             (
                 40,
                 600,
                 75_000,
                 &buffer_limited,
-                capacities(69_905, 2_796_200, 6_710_880),
+                capacities(75_000, 1_200_000, 7_200_000),
+            ),
+            (40, 600, 1, &default_limits, capacities(1, 40, 600)),
+            (
+                40,
+                600,
+                300_000,
+                &default_limits,
+                capacities(300_000, 2_796_202, 16_777_216),
+            ),
+            (
+                40,
+                600,
+                2_000_000,
+                &large_limits,
+                capacities(2_000_000, 11_184_810, 67_108_864),
+            ),
+            (
+                40,
+                600,
+                2_000_000,
+                &buffer_limited,
+                capacities(1_677_721, 2_796_202, 16_777_216),
             ),
             (
                 1,

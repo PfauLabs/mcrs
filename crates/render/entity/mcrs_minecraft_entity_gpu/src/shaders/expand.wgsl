@@ -85,7 +85,7 @@ fn expand(
     let count = atomicLoad(&counters[COUNTER_VISIBLE + DEFINITION]);
     let mob = id.x / LANES;
     if (mob < count) {
-        index = DEFINITION * frame.visible_capacity + mob;
+        index = atomicLoad(&counters[COUNTER_VISIBLE_BASE + DEFINITION]) + mob;
         let entry = visible[index];
         let state = states[entry.x];
         let found = find_cuboid(state, entry.y, id.x % LANES);
