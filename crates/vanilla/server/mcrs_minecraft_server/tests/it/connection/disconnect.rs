@@ -1,15 +1,13 @@
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
-use mcrs_minecraft_engine_bridge::{
-    DimInputs, DisconnectProtocolPlugin, HostAnchorRef, SessionBundle,
-};
+use mcrs_minecraft_engine_bridge::{DimInputs, DisconnectProtocolPlugin};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_channel::{DimClosed, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::DimDespawnQueue;
 use mcrs_minecraft_engine_edge::receive_dim_lifecycle;
-use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
+use mcrs_minecraft_engine_session::Place;
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn, InboundPlayerSpawn};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -22,7 +20,6 @@ fn build_app(dim: Entity) -> App {
     let mut app = App::new();
     app.add_message::<InboundPlayerSpawn>();
     app.add_message::<InboundPlayerDespawn>();
-    app.init_resource::<PlayerSessionCounter>();
     app.init_resource::<DimInputs>();
     app.init_resource::<DimDespawnQueue>();
     app.add_plugins(DisconnectProtocolPlugin);
@@ -31,24 +28,10 @@ fn build_app(dim: Entity) -> App {
 }
 
 fn connect(app: &mut App, place: Place) -> Entity {
-    let session = app
-        .world_mut()
-        .resource_mut::<PlayerSessionCounter>()
-        .next();
-    let host_anchor = app
-        .world_mut()
-        .spawn(SessionBundle::placed(
-            session,
-            SessionPlacement::new(place, 0),
-        ))
-        .id();
-    let (raw, _outgoing) = mock_connection::make_mock_raw_connection();
-    app.world_mut()
-        .spawn((
-            ServerSideConnection { raw: Box::new(raw) },
-            HostAnchorRef(host_anchor),
-        ))
-        .id()
+    let world = app.world_mut();
+    let (connection, _outgoing) = mock_connection::spawn_mock_connection(world);
+    mock_connection::register_player_at(world, connection, place);
+    connection
 }
 
 fn despawn_count(app: &App, dim: Entity) -> usize {

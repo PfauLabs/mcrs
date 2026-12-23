@@ -346,14 +346,13 @@ impl PlayServer {
         let trigger = PacketDispatcher::serverbound()
             .with_play(mcrs_minecraft_engine_edge::GAME_SERVERBOUND)
             .dispatch(ConnectionState::Game, P::ID, &data)
-            .unwrap();
+            .unwrap()
+            .expect("the packet has a structure");
         let world = self.app.world_mut();
-        if let (Some(trigger), Some(connection)) = (
-            trigger,
-            world
-                .get::<SessionConnection>(anchor)
-                .map(SessionConnection::entity),
-        ) {
+        if let Some(connection) = world
+            .get::<SessionConnection>(anchor)
+            .map(SessionConnection::entity)
+        {
             trigger.raise(world.commands(), connection, data.clone());
             world.flush();
         }

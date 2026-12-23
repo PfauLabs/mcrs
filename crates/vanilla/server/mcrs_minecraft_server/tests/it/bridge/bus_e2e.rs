@@ -9,12 +9,15 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_dimension::{DimSpawnQueue, DimSpawnRequest};
+use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{InboundPlayerPacket, InboundPlayerSpawn, PersistedSnapshot};
 use mcrs_minecraft_network::Instant;
+use mcrs_minecraft_protocol::{ConnectionState, Packet};
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerLoaded;
 
 use crate::host_app;
 use crate::mock_connection::{marker, marker_seq};
@@ -140,6 +143,11 @@ fn messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick() {
     }
 
     let session = PlayerSession(1);
+    let trigger = PacketDispatcher::serverbound()
+        .with_play(mcrs_minecraft_engine_edge::GAME_SERVERBOUND)
+        .dispatch(ConnectionState::Game, ServerboundPlayerLoaded::ID, &[])
+        .unwrap()
+        .expect("the packet has a structure");
 
     let mut inputs = app.world_mut().resource_mut::<DimInputs>();
     let spawned = inputs.send_control(
@@ -165,7 +173,7 @@ fn messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick() {
                 session,
                 id,
                 data: Bytes::new(),
-                trigger: None,
+                trigger,
                 acknowledged_tick: 0,
                 arrival: Instant::now(),
             },

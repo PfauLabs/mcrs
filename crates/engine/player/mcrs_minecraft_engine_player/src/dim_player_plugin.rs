@@ -120,9 +120,8 @@ fn dispatch_inbound_to_dim(
             in_dim_entity = ?in_dim_entity,
             "dispatch_inbound_to_dim: routing packet to dim entity"
         );
-        if let Some(trigger) = msg.trigger {
-            trigger.raise(commands.reborrow(), in_dim_entity, msg.data.clone());
-        }
+        msg.trigger
+            .raise(commands.reborrow(), in_dim_entity, msg.data.clone());
     }
 }
 

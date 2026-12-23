@@ -8,7 +8,6 @@ use bevy_ecs::system::{Commands, Query};
 use mcrs_minecraft_engine_bridge::{
     DimInputs, DisconnectProtocolPlugin, HostAnchorRef, SessionConnection,
 };
-use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_login::LoginState;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
 use mcrs_minecraft_engine_session::{Place, PlayerSession, Session, SessionPlacement};
@@ -26,15 +25,10 @@ fn make_app() -> App {
 }
 
 fn insert_accepted_login(app: &mut App, profile: GameProfile) -> Entity {
-    let (raw, _outgoing) = mock_connection::make_mock_raw_connection();
-    let entity = app
-        .world_mut()
-        .spawn((
-            ServerSideConnection { raw: Box::new(raw) },
-            profile,
-            LoginState::Accepted,
-        ))
-        .id();
+    let (entity, _outgoing) = mock_connection::spawn_mock_connection(app.world_mut());
+    app.world_mut()
+        .entity_mut(entity)
+        .insert((profile, LoginState::Accepted));
     app.update();
     entity
 }

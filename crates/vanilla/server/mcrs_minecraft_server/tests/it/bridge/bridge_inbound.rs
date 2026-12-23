@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_connection::{NetworkPlugin, ServerSideConnection};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
+use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -40,7 +40,6 @@ use tokio::sync::mpsc;
 fn build_inbound_world() -> World {
     let mut world = World::new();
     MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
-    world.init_resource::<PlayerSessionCounter>();
     world.init_resource::<DimInputs>();
     world.init_resource::<BridgeTelemetry>();
     world.insert_resource(

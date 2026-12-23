@@ -861,7 +861,7 @@ pub fn bridge_inbound(
                             session,
                             id: pkt.id,
                             data: pkt.payload,
-                            trigger: Some(trigger),
+                            trigger,
                             acknowledged_tick: probes
                                 .as_deref()
                                 .map_or(0, Probes::acknowledged_tick),
@@ -900,37 +900,17 @@ mod tests {
 
     use crate::session::SessionBundle;
     use mcrs_minecraft_engine_bus::to_target;
-    use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetTime;
-
     use mcrs_minecraft_engine_session::PlayerSession;
-
-    fn spawn_dim(world: &mut World) -> Entity {
-        let dim = world.spawn_empty().id();
-        world.resource_mut::<DimInputs>().insert(dim);
-        dim
-    }
-
-    fn run<M>(world: &mut World, system: impl IntoSystem<(), (), M>) {
-        let mut sys = IntoSystem::into_system(system);
-        sys.initialize(world);
-        let _ = sys.run((), world);
-        sys.apply_deferred(world);
-    }
-
-    fn world() -> World {
-        let mut world = World::new();
-        world.init_resource::<DimInputs>();
-        world.init_resource::<SessionAnchors>();
-        world
-    }
+    use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetTime;
 
     #[test]
     fn a_broadcast_reaches_only_connections_in_play() {
-        let mut world = world();
+        let mut world = World::new();
+        world.init_resource::<SessionAnchors>();
         MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
         world.init_resource::<BridgeTelemetry>();
         world.init_resource::<PendingConnections>();
-        let dim = spawn_dim(&mut world);
+        let dim = world.spawn_empty().id();
         let states = [
             ConnectionState::Login,
             ConnectionState::Configuration,
@@ -968,7 +948,10 @@ mod tests {
                     }),
                 ));
         }
-        run(&mut world, bridge_outbound);
+        let mut system = IntoSystem::into_system(bridge_outbound);
+        system.initialize(&mut world);
+        let _ = system.run((), &mut world);
+        system.apply_deferred(&mut world);
 
         let delivered: Vec<(ConnectionState, usize)> = states
             .iter()
