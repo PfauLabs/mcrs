@@ -6518,11 +6518,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_protocol_translation::transform::Transform::counters",
-      "fingerprint": "4cd05b7d601d45a4"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_random::quart_pos::QuartPos::MASK",
       "fingerprint": "c04d69d8f95b0cf3"
     },
