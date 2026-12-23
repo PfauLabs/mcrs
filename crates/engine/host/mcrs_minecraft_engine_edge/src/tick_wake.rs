@@ -23,6 +23,6 @@ impl TickWake {
     }
 
     pub fn wait(&self, deadline: Instant) -> bool {
-        self.receiver.recv_deadline(deadline).is_ok()
+        Instant::now() < deadline && self.receiver.recv_deadline(deadline).is_ok()
     }
 }

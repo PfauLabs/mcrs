@@ -96,6 +96,8 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   The cache counts the recipients for each form and threshold. It makes a frame only for the second
   recipient of that pair. A dispatch frames at most 512 KiB of packets for translated forms and
   for pairs with one recipient in the dispatch. The writer task frames all other packets.
+  Between two ticks, no dispatch starts after the deadline of the next tick, except the one that
+  each pass does first. Thus such work delays a tick by one dispatch at most.
 
   When the cache cannot frame a packet, `append_shared` queues the packet unframed and returns
   `FrameFailed`. The bridge counts the failure. This is the same for an unchanged packet and for a
