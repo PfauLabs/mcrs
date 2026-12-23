@@ -27,11 +27,12 @@ use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_protocol_field::entity::Metadata;
 use mcrs_minecraft_protocol_field::{Hand, LpVec3};
 use mcrs_minecraft_replication::{
-    MobReport, PlayerData, PlayerEntries, PlayerSpawn, ReplicationData, SwingRecipients, record,
-    wire_id,
+    MobReport, MobSignal, PlayerData, PlayerEntries, PlayerSpawn, ReplicationData, SwingRecipients,
+    record, wire_id,
 };
 use std::collections::BTreeMap;
 use std::mem;
+use std::ops::RangeInclusive;
 use uuid::Uuid;
 
 #[derive(Debug, Default)]
@@ -50,14 +51,40 @@ pub struct EntityCodec {
     attributed: Vec<EntityId>,
     posed: Vec<EntityId>,
     swings: Vec<PendingSwing>,
-    signals: Vec<PendingSignal>,
+    signals: BTreeMap<SignalKey, PendingSignal>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct SignalKey {
+    subject: EntityId,
+    order: usize,
+}
+
+impl SignalKey {
+    const fn all_of(subject: EntityId) -> RangeInclusive<Self> {
+        Self { subject, order: 0 }..=Self {
+            subject,
+            order: usize::MAX,
+        }
+    }
 }
 
 #[derive(Debug)]
 struct PendingSignal {
-    subject: EntityId,
-    packet: Bytes,
-    to_owner: bool,
+    signal: MobSignal,
+    packet: Option<Bytes>,
+}
+
+impl PendingSignal {
+    fn packet(&mut self, subject: EntityId) -> Option<Bytes> {
+        if self.packet.is_none() {
+            self.packet = self.signal.encode(subject).unwrap_or_else(|error| {
+                tracing::warn!("a signal did not encode: {error:#}");
+                None
+            });
+        }
+        self.packet.clone()
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -158,11 +185,8 @@ impl EntityCodec {
             self.owners.remove(&viewer);
             self.delivery.remember(viewer);
             self.latency.remove(&viewer);
-            let mobs = &self.mobs;
-            self.holds
-                .release_where(viewer, |held| !mobs.contains(held));
+            self.holds.remove_viewer(viewer);
         }
-        self.holds.remove_subject(subject);
         if let Some(packet) = self.list.leave(subject)? {
             self.delivery.owe(viewer, packet);
         }
@@ -181,7 +205,16 @@ impl EntityCodec {
                     self.mobs.spawn(subject, spawn, self.tick);
                 }
                 EntityEvent::Data(ReplicationData::Mob(MobReport::Signal(signal))) => {
-                    self.mobs.signal(subject, *signal, &self.holds)?;
+                    if let MobSignal::Swing {
+                        hand,
+                        animation,
+                        duration,
+                    } = *signal
+                    {
+                        self.mobs.swing(subject, hand, animation, duration);
+                    } else if !self.holds.holders(subject).is_empty() {
+                        self.signal(subject, *signal);
+                    }
                 }
                 EntityEvent::Move(ReplicationData::Mob(MobReport::Move(state))) => {
                     self.mobs.record(subject, *state);
@@ -197,7 +230,7 @@ impl EntityCodec {
                 }
                 EntityEvent::Enter { .. } | EntityEvent::Despawn if self.mobs.contains(subject) => {
                     if matches!(event, EntityEvent::Despawn) {
-                        self.mobs.despawn(subject, &mut self.holds);
+                        self.mobs.despawn(subject);
                     }
                 }
                 EntityEvent::Move(ReplicationData::Player(PlayerData::Pose(pose))) => {
@@ -235,17 +268,7 @@ impl EntityCodec {
                     });
                 }
                 EntityEvent::Data(ReplicationData::Player(PlayerData::Signal(signal))) => {
-                    match signal.encode(subject) {
-                        Ok(Some(packet)) => self.signals.push(PendingSignal {
-                            subject,
-                            packet,
-                            to_owner: signal.reaches_subject(),
-                        }),
-                        Ok(None) => {}
-                        Err(error) => {
-                            tracing::warn!("a player signal did not encode: {error:#}");
-                        }
-                    }
+                    self.signal(subject, *signal);
                 }
                 EntityEvent::Show => {
                     if let Some(state) = self.subjects.get_mut(&subject) {
@@ -266,6 +289,18 @@ impl EntityCodec {
         Ok(())
     }
 
+    fn signal(&mut self, subject: EntityId, signal: MobSignal) {
+        let key = SignalKey {
+            subject,
+            order: self.signals.len(),
+        };
+        let pending = PendingSignal {
+            signal,
+            packet: None,
+        };
+        self.signals.insert(key, pending);
+    }
+
     fn send_signals(&mut self) {
         let Self {
             subjects,
@@ -274,22 +309,19 @@ impl EntityCodec {
             signals,
             ..
         } = self;
-        for PendingSignal {
-            subject,
-            packet,
-            to_owner,
-        } in signals.drain(..)
-        {
-            let Some(owner) = subjects.get(&subject).map(|state| state.viewer) else {
-                continue;
-            };
-            for &viewer in holds.holders(subject) {
-                if viewer != owner {
-                    delivery.owe(viewer, packet.clone());
-                }
-            }
-            if to_owner {
-                delivery.owe(owner, packet);
+        for (SignalKey { subject, .. }, mut pending) in mem::take(signals) {
+            let owner = subjects.get(&subject).map(|state| state.viewer);
+            let observers = holds
+                .holders(subject)
+                .iter()
+                .copied()
+                .filter(|&viewer| Some(viewer) != owner);
+            let informed = owner.filter(|_| pending.signal.reaches_subject());
+            for viewer in observers.chain(informed) {
+                let Some(packet) = pending.packet(subject) else {
+                    break;
+                };
+                delivery.owe(viewer, packet);
             }
         }
     }
@@ -360,18 +392,13 @@ impl EntityCodec {
         })
     }
 
-    fn send_last_signals(&self, viewer: ViewerId, subjects: &[EntityId], chunks: &mut Vec<Bytes>) {
-        for signal in &self.signals {
-            if subjects.contains(&signal.subject) && self.holds.contains(viewer, signal.subject) {
-                chunks.push(signal.packet.clone());
-            }
-        }
-    }
-
-    fn release_all(&mut self, viewer: ViewerId, subjects: &[EntityId]) -> Option<Bytes> {
+    fn release_all(&mut self, viewer: ViewerId, subjects: &[EntityId], chunks: &mut Vec<Bytes>) {
         let own = self.owners.get(&viewer).copied();
         for &subject in subjects {
-            self.holds.remove(viewer, subject);
+            if self.holds.remove(viewer, subject) {
+                let last = self.signals.range_mut(SignalKey::all_of(subject));
+                chunks.extend(last.filter_map(|(_, pending)| pending.packet(subject)));
+            }
             if self.mobs.lose(viewer, subject) {
                 continue;
             }
@@ -381,11 +408,8 @@ impl EntityCodec {
         }
         let entity_ids: Vec<VarInt> = subjects.iter().copied().map(wire_id).collect();
         match record(&ClientboundRemoveEntities { entity_ids }) {
-            Ok(removal) => Some(removal),
-            Err(error) => {
-                tracing::warn!("a removal did not encode: {error:#}");
-                None
-            }
+            Ok(removal) => chunks.push(removal),
+            Err(error) => tracing::warn!("a removal did not encode: {error:#}"),
         }
     }
 
@@ -607,13 +631,12 @@ impl ReplicationCodec for EntityCodec {
                 }
             }
             Hold::Lose { subjects } => {
-                self.mobs.farewell(viewer, subjects, chunks);
-                self.send_last_signals(viewer, subjects, chunks);
-                chunks.extend(self.release_all(viewer, subjects));
+                self.release_all(viewer, subjects, chunks);
             }
             Hold::Forget => {
                 self.delivery.drop_owed(viewer);
-                self.mobs.forget(viewer, &mut self.holds);
+                self.mobs.forget(viewer);
+                self.holds.remove_viewer(viewer);
                 if self.owners.contains_key(&viewer) {
                     self.delivery.forget(viewer);
                 }
@@ -1230,12 +1253,41 @@ mod tests {
             entity_ids: vec![wire_id(PLAYER)],
         })
         .unwrap();
-        assert_eq!(lost, [smoke.clone(), removal]);
+        assert_eq!(lost, [smoke.clone(), removal.clone()]);
         let finished = finish_by_viewer(&mut codec, 1);
         assert_eq!(
             (finished.get(&OBSERVER_A), finished.get(&OBSERVER_B)),
-            (None, Some(&vec![smoke])),
+            (None, Some(&vec![smoke.clone()])),
             "each viewer gets the signal once"
+        );
+
+        codec.apply(
+            2,
+            &TileDelta {
+                tile: TileKey::new(0, 0, 0),
+                events: [
+                    EntityEvent::Data(PlayerData::Signal(MobSignal::Removed).into()),
+                    EntityEvent::Despawn,
+                ]
+                .map(|event| SubjectEvent {
+                    subject: PLAYER,
+                    event,
+                })
+                .into(),
+            },
+        );
+        let mut left = Vec::new();
+        codec.hold(
+            OBSERVER_B,
+            Hold::Lose {
+                subjects: &[PLAYER],
+            },
+            &mut left,
+        );
+        assert_eq!(
+            left,
+            [smoke, removal],
+            "a player that leaves the dimension sends its last signal first"
         );
     }
 

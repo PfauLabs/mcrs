@@ -21,8 +21,7 @@ pub struct Muxer<C> {
     codec: C,
     tile_width: NonZeroU32,
     tiles: BTreeMap<TileKey, TileStream>,
-    homes: BTreeMap<EntityId, TileKey>,
-    hidden: BTreeSet<EntityId>,
+    homes: BTreeMap<EntityId, Home>,
     viewers: BTreeMap<ViewerId, Viewer>,
     loose: Vec<ViewerBytes>,
     owed: Vec<ViewerBytes>,
@@ -38,6 +37,12 @@ pub struct Muxer<C> {
     touches: Vec<TileTouch>,
     spare_touches: Vec<TileTouch>,
     departed: Vec<EntityId>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Home {
+    tile: TileKey,
+    hidden: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,7 +108,6 @@ impl<C: ReplicationCodec> Muxer<C> {
             tile_width,
             tiles: BTreeMap::new(),
             homes: BTreeMap::new(),
-            hidden: BTreeSet::new(),
             viewers: BTreeMap::new(),
             loose: Vec::new(),
             owed: Vec::new(),
@@ -258,7 +262,7 @@ impl<C: ReplicationCodec> Muxer<C> {
         let mut planned_events = false;
         for SubjectEvent { subject, event } in &delta.events {
             let subject = *subject;
-            let passage = passage(&mut self.hidden, subject, event);
+            let passage = passage(&mut self.homes, tile, subject, event);
             let range = match passage {
                 Passage::Unseen => continue,
                 Passage::Appears => self.ranges.get(&subject).copied().or_else(|| {
@@ -275,7 +279,6 @@ impl<C: ReplicationCodec> Muxer<C> {
                 match passage {
                     Passage::Appears => {
                         stream.insert_ranged(subject, range);
-                        self.homes.insert(subject, tile);
                         self.ranges.insert(subject, range);
                         self.range_bounds = Some(match self.range_bounds {
                             Some(bounds) => RangeBounds {
@@ -291,9 +294,6 @@ impl<C: ReplicationCodec> Muxer<C> {
                     }
                     Passage::Vanishes => {
                         stream.remove_ranged(subject);
-                        if self.homes.get(&subject) == Some(&tile) {
-                            self.homes.remove(&subject);
-                        }
                         if matches!(event, EntityEvent::Despawn) {
                             self.departed.push(subject);
                         }
@@ -311,14 +311,10 @@ impl<C: ReplicationCodec> Muxer<C> {
                 Passage::Appears => {
                     before.get_or_insert_with(|| stream.subjects.to_vec());
                     stream.insert(subject);
-                    self.homes.insert(subject, tile);
                 }
                 Passage::Vanishes => {
                     before.get_or_insert_with(|| stream.subjects.to_vec());
                     stream.remove(subject);
-                    if self.homes.get(&subject) == Some(&tile) {
-                        self.homes.remove(&subject);
-                    }
                 }
                 Passage::Stays | Passage::Unseen => continue,
             }
@@ -366,8 +362,9 @@ impl<C: ReplicationCodec> Muxer<C> {
                     continue;
                 };
                 for &subject in &touch.crossed {
-                    let place = self.homes.get(&subject).and_then(|&home| {
-                        Some(Place::new(state.reach(home)?, *self.ranges.get(&subject)?))
+                    let place = self.homes.get(&subject).and_then(|home| {
+                        let range = self.tiles.get(&home.tile)?.range_of(subject)?;
+                        Some(Place::new(state.reach(home.tile)?, range))
                     });
                     settled.record(viewer, state.track(&self.codec, subject, place));
                 }
@@ -651,39 +648,75 @@ impl<C: ReplicationCodec> Muxer<C> {
 }
 
 fn passage<D>(
-    hidden: &mut BTreeSet<EntityId>,
+    homes: &mut BTreeMap<EntityId, Home>,
+    tile: TileKey,
     subject: EntityId,
     event: &EntityEvent<D>,
 ) -> Passage {
+    let shown = Home {
+        tile,
+        hidden: false,
+    };
+    let home = homes.get_mut(&subject);
     match event {
-        EntityEvent::Hide => {
-            hidden.insert(subject);
-            Passage::Vanishes
-        }
-        EntityEvent::Show => {
-            hidden.remove(&subject);
+        EntityEvent::Spawn(_) => {
+            homes.insert(subject, shown);
             Passage::Appears
         }
-        EntityEvent::Despawn => {
-            hidden.remove(&subject);
+        EntityEvent::Enter { .. } => {
+            let home = homes.entry(subject).or_insert(shown);
+            home.tile = tile;
+            if home.hidden {
+                Passage::Unseen
+            } else {
+                Passage::Appears
+            }
+        }
+        EntityEvent::Leave { to } => {
+            if let Some(home) = home.filter(|home| home.tile == tile) {
+                home.tile = *to;
+            }
             Passage::Vanishes
         }
-        EntityEvent::Leave { .. } => Passage::Vanishes,
-        _ if hidden.contains(&subject) => Passage::Unseen,
-        EntityEvent::Spawn(_) | EntityEvent::Enter { .. } => Passage::Appears,
-        EntityEvent::Move(_) | EntityEvent::Data(_) => Passage::Stays,
+        EntityEvent::Despawn => {
+            if home.is_some_and(|home| home.tile == tile) {
+                homes.remove(&subject);
+            }
+            Passage::Vanishes
+        }
+        EntityEvent::Hide => match home {
+            Some(home) if home.tile == tile && !home.hidden => {
+                home.hidden = true;
+                Passage::Vanishes
+            }
+            _ => Passage::Unseen,
+        },
+        EntityEvent::Show => match home {
+            Some(home) if home.tile == tile && home.hidden => {
+                home.hidden = false;
+                Passage::Appears
+            }
+            _ => Passage::Unseen,
+        },
+        EntityEvent::Move(_) | EntityEvent::Data(_) => {
+            if home.is_some_and(|home| home.hidden) {
+                Passage::Unseen
+            } else {
+                Passage::Stays
+            }
+        }
     }
 }
 
 fn wanted(
     tiles: &BTreeMap<TileKey, TileStream>,
-    homes: &BTreeMap<EntityId, TileKey>,
+    homes: &BTreeMap<EntityId, Home>,
     state: &Viewer,
     subject: EntityId,
 ) -> Option<Tier> {
-    let tile = homes.get(&subject)?;
-    let rank = tiles.get(tile)?.rank(subject)?;
-    state.wanted_tier(*tile, rank, subject)
+    let tile = homes.get(&subject)?.tile;
+    let rank = tiles.get(&tile)?.rank(subject)?;
+    state.wanted_tier(tile, rank, subject)
 }
 
 fn due(tile: TileKey, tier: Tier, tick: u64) -> bool {
@@ -1046,6 +1079,14 @@ mod tests {
 
         publish(&mut muxer, 6, at(NEXT, vec![event(7, EntityEvent::Hide)]));
         assert_eq!(text(&mut muxer), BTreeMap::from([(1, "remove 7;".into())]));
+
+        let unknown = [EntityEvent::Hide, EntityEvent::Show].map(|shown| event(900, shown));
+        publish(&mut muxer, 8, at(NEXT, unknown.into()));
+        assert_eq!(
+            text(&mut muxer),
+            BTreeMap::new(),
+            "a subject that did not spawn takes no place"
+        );
     }
 
     const RANGE: u32 = 160;
