@@ -139,8 +139,8 @@ supported range.
    native frames.
 3. Outbound, a writer appends a native packet to the writer queue. Stage 1 of the transform runs at
    the append and writes the records of the client protocol.
-4. A broadcast encodes a shared packet once. When the transform gives a client form for the
-   packet, one connection translates and frames it, and each connection with the same form and
+4. A broadcast encodes a shared packet once. The transform can give a client form for the packet.
+   One connection then translates and frames it. Each connection with the same form and
    compression threshold reuses the frame. The frame lives as long as the packet. The other
    connections translate the packet again, each for itself. Today a translated connection has a
    form only for the chunk packet.
@@ -305,8 +305,8 @@ connection does. They show each result of the table.
 The writer copy sees each record that the queue copy writes, in each phase. `FrameWriter` gives
 each record of a part with records, and each shared packet, to `frame`. A part with a frame of the
 shared cache skips `frame`. That is correct because `session_down` leaves a record with an id that
-is not negative unchanged, except at the end of a level, which a shared packet is not. A record
-is in the client form. Only a record that a hop claims is in the native form, with a mark.
+is not negative unchanged. The one exception is the end of a level, and a shared packet is not one.
+A record is in the client form. Only a record that a hop claims is in the native form, with a mark.
 
 So the writer copy sees no form between two hops. Hop 774 removes the registry
 `minecraft:world_clock`, so the writer copy never sees it, and it cannot derive the clock id.
@@ -357,7 +357,7 @@ The fact record never reaches the socket:
 3. A close encodes only the native disconnect body, renumbered by `disconnect`. No record goes
    through the close path. The writer task frames each batch only through `FrameWriter::frame`, and it
    drops the batches that are left after a stop.
-4. A broadcast packet goes through `append_translation` of a connection, unless the connection
+4. A broadcast packet goes through `translate_shared` of a connection, unless the connection
    reuses a frame. A connection has a form only when its facts are published, so a reused frame
    holds no fact. A fact record stays in the translated records of one connection, and that
    connection appends them to its own queue. `append_unframed` carries a native packet, and only

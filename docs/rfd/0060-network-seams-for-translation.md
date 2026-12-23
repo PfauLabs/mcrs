@@ -85,8 +85,12 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
 - **Outbound, stage 1.** Each writer appends to the writer queue. Stage 1 runs at the append.
 - **Shared frames.** A broadcast encodes a frame once. The cache of shared frames holds one frame
   for each form and compression threshold of a packet. It keeps them as long as another owner holds
-  the packet. A packet with no form takes the path of its own connection. One dispatch frames at
-  most 512 KiB of packets for a translated form, or for a packet with one recipient in the dispatch.
+  the packet. A packet with no form takes the path of its own connection.
+
+  The cache counts the recipients for each form and threshold. It makes a frame only for the second
+  recipient of that pair. A dispatch frames at most 512 KiB of packets for translated forms and
+  for pairs with one recipient in the dispatch. The writer task frames all other packets.
+
   When an unchanged packet cannot be framed, `append_shared` returns the error to the bridge. The
   bridge queues the packet unframed and counts the failure. When a translated packet cannot be
   framed, its records stay in the queue.
@@ -121,7 +125,8 @@ The age of a version counts from its publication. A use does not make it younger
 a kept version in these cases:
 
 - It is 600 ticks (30 seconds) old.
-- All versions of the edge are larger than 64 MiB. The edge removes the oldest publication first.
+- All versions of the edge, with their logs, are larger than 64 MiB. The edge removes the oldest
+  publication first.
 - Its log needs more than 32 changes.
 
 The edge does not remove a version that a player waits for because of its age or its size. An old
@@ -134,7 +139,7 @@ late player only after the edge removes the version. That is at most 30 seconds,
 players wait for the version. No code in the repository makes such a change today. A new packet for
 block entity data must go through `ColumnChange`.
 
-The 64 MiB limit counts the column packets. It does not count the frames or the logged changes.
+The 64 MiB limit counts the column packets and the logged changes. It does not count the frames.
 
 ### End of a connection
 
