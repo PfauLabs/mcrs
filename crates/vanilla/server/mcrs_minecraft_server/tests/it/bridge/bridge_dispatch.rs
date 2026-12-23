@@ -12,6 +12,7 @@ use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionPlacement};
 use mcrs_minecraft_protocol::Packet;
+use mcrs_minecraft_protocol::frame::PacketLife;
 use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
@@ -37,6 +38,7 @@ fn chunk_load(chunk_bytes: &[u8]) -> PacketPayload {
     PacketPayload::ChunkLoad {
         column,
         packet: Bytes::from(packet),
+        life: PacketLife::Held,
     }
 }
 

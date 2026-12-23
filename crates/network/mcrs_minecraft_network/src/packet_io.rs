@@ -10,9 +10,7 @@ use crate::outbound::{
 };
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
-use crate::shared_frames::{
-    FrameTarget, PacketLife, SharedAppend, SharedFrame, SharedFrames, SharedOutput,
-};
+use crate::shared_frames::{FrameTarget, SharedAppend, SharedFrame, SharedFrames, SharedOutput};
 #[cfg(not(target_family = "wasm"))]
 use crate::writer_wakes::WriterWakes;
 use crate::{Instant, ReceivedPacket};
@@ -22,8 +20,8 @@ use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::{
-    Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, TransformFault,
-    Translated,
+    Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, PacketLife,
+    TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::login::GameProfile;
@@ -1300,27 +1298,18 @@ impl<T: FrameTransform> RawConnection<T> {
             ),
             None => Ok(None),
         };
-        match (made, translated) {
-            (Ok(Some(found)), _) => {
-                self.queue.append_framed(found.frame, found.id);
-                Ok(SharedAppend::FrameMade)
-            }
-            (Err(error), Translated::Unchanged) => Err(SendError::Encode(error.into())),
-            (_, Translated::Unchanged) => {
-                self.queue.append_shared(packet);
-                Ok(SharedAppend::Unframed)
-            }
-            (_, Translated::Written) => {
-                self.queue.append_translated(output);
-                Ok(SharedAppend::Unframed)
-            }
+        if let Ok(Some(found)) = made {
+            self.queue.append_framed(found.frame, found.id);
+            return Ok(SharedAppend::FrameMade);
         }
-    }
-
-    pub fn append_unframed(&mut self, packet: Bytes) -> Result<(), SendError> {
-        self.open()?;
-        self.queue.append_shared(packet);
-        Ok(())
+        match translated {
+            Translated::Unchanged => self.queue.append_shared(packet),
+            Translated::Written => self.queue.append_translated(output),
+        }
+        Ok(match made {
+            Ok(_) => SharedAppend::Unframed,
+            Err(_) => SharedAppend::FrameFailed,
+        })
     }
 
     pub fn reader_end(&mut self) -> Option<EndReason> {

@@ -10,7 +10,7 @@ use mcrs_minecraft_block::definition::{BlockStateData, Blocks};
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_core::{Direction, Versioned};
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
-use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, GameRules, InDimension};
@@ -43,7 +43,7 @@ use mcrs_minecraft_server::{
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};
-use crate::support::{Captured, Out, capture, rows_hold, run_case, ticks};
+use crate::support::{Captured, Out, WATCHER, capture, hears, rows_hold, run_case, ticks};
 
 const BREAKER: Uuid = Uuid::from_u128(1);
 const STONE: &str = "minecraft:stone";
@@ -245,10 +245,10 @@ fn answer_for(out: &[Out], client: Client, pos: BlockPos) -> Vec<String> {
             {
                 describe(&packet.data, pos)
             }
-            (Out::Change(change), Client::Breaker(session)) if change.audience != (ColumnAudience::Holders { except: Some(session), near: None }) => {
+            (Out::Change(change), Client::Breaker(session)) if hears(session, change) => {
                 describe(&change.payload, pos)
             }
-            (Out::Change(change), Client::Watcher) => describe(&change.payload, pos),
+            (Out::Change(change), Client::Watcher) if hears(WATCHER, change) => describe(&change.payload, pos),
             (Out::Ack(ack), Client::Breaker(session)) if ack.session == session => {
                 Some(format!("ack {}", ack.sequence))
             }
@@ -706,10 +706,10 @@ fn level_events(out: &[Out], client: Client) -> Vec<(BlockPos, i32)> {
             {
                 Some(&packet.data)
             }
-            (Out::Change(change), Client::Breaker(session)) if change.audience != (ColumnAudience::Holders { except: Some(session), near: None }) => {
+            (Out::Change(change), Client::Breaker(session)) if hears(session, change) => {
                 Some(&change.payload)
             }
-            (Out::Change(change), Client::Watcher) => Some(&change.payload),
+            (Out::Change(change), Client::Watcher) if hears(WATCHER, change) => Some(&change.payload),
             _ => None,
         })
         .filter_map(|payload| match payload {

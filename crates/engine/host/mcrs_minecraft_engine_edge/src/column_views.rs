@@ -10,19 +10,19 @@ use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_engine_column_lifecycle::MAX_SPAWNS_PER_TICK;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, PlayerSession, VIEW_MARGIN};
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::frame::PacketLife;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundChunkBatchFinished, ClientboundChunkBatchStart,
     ClientboundChunkCacheRadius, ClientboundForgetLevelChunk, ClientboundSetChunkCacheCenter,
 };
-use mcrs_voxel::{BlockPos, ColumnPos};
+use mcrs_voxel::ColumnPos;
 use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
 
 use crate::batch_pacing::BatchPacing;
 use mcrs_minecraft_engine_bus::{
-    BlockActionAck, ColumnAudience, ColumnChange, ColumnRequest, ColumnVersion,
-    OutboundPlayerPacket, PacketPayload, PacketTarget, PlayerView, SubscriptionId, ViewerPosition,
-    to,
+    BlockActionAck, ColumnChange, ColumnRequest, ColumnVersion, OutboundPlayerPacket,
+    PacketPayload, PacketTarget, PlayerView, SubscriptionId, ViewerPosition, to,
 };
 
 const COLUMNS_KEPT_WHILE_EMPTY: usize = 32;
@@ -425,27 +425,19 @@ impl ColumnViews {
             dim,
             column: change.column,
         };
-        if !matches!(change.audience, ColumnAudience::Holders { .. }) {
+        if change.audience.is_logged() {
             self.change_stream(at, |stream| stream.log(&change, logged_bytes(&change)));
         }
-        let (except, near) = match change.audience {
-            ColumnAudience::Everyone => (None, None),
-            ColumnAudience::Holders { except, near } => (except, near),
-            ColumnAudience::Newcomers => return,
-        };
         let Some(stream) = self.feeds.get(at) else {
             return;
         };
         let players = &self.players;
         let recipients: SmallVec<[PlayerSession; 8]> = stream
-            .holders_except(except.map(viewer))
+            .holders()
             .map(|holder| PlayerSession(holder.0))
-            .filter(|session| {
-                near.is_none_or(|pos| {
-                    players
-                        .get(session)
-                        .and_then(|player| player.position)
-                        .is_some_and(|position| hears_block_event(pos, position))
+            .filter(|&session| {
+                change.audience.reaches(session, || {
+                    players.get(&session).and_then(|player| player.position)
                 })
             })
             .collect();
@@ -595,7 +587,7 @@ impl ColumnViews {
                 let first = sends == 0;
                 let handed = self.feeds.hand_over(picked.at, viewer(session), |version| {
                     let column = picked.at.column;
-                    batch_bytes = batch_bytes.saturating_add(version.bytes.len());
+                    batch_bytes = batch_bytes.saturating_add(version.byte_len());
                     send_version(session, column, version, first, out);
                 });
                 if !handed {
@@ -649,6 +641,7 @@ fn send_version(
         PacketPayload::ChunkLoad {
             column,
             packet: version.bytes.clone(),
+            life: PacketLife::Held,
         },
     ));
     for change in &version.changes {
@@ -686,13 +679,6 @@ fn send_cache_view(
     }
 }
 
-const BLOCK_EVENT_RANGE_SQUARED: f64 = 64.0 * 64.0;
-
-fn hears_block_event(pos: BlockPos, position: DVec3) -> bool {
-    let corner = DVec3::new(f64::from(pos.x), f64::from(pos.y), f64::from(pos.z));
-    corner.distance_squared(position) < BLOCK_EVENT_RANGE_SQUARED
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct DimColumns {
     pub views: Vec<PlayerView>,
@@ -717,6 +703,7 @@ impl DimColumns {
 mod tests {
     use super::*;
     use bevy_ecs::world::World as EcsWorld;
+    use mcrs_minecraft_engine_bus::ColumnAudience;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundBlockEvent, ClientboundBlockUpdate, ClientboundLevelEvent,
     };
@@ -1040,7 +1027,7 @@ mod tests {
             .filter_map(|packet| match (packet.target, packet.data) {
                 (
                     PacketTarget::SinglePlayer(session),
-                    PacketPayload::ChunkLoad { column, packet },
+                    PacketPayload::ChunkLoad { column, packet, .. },
                 ) => Some((session, column, packet)),
                 _ => None,
             })

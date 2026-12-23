@@ -342,6 +342,12 @@ pub enum Translated {
     Written,
 }
 
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum PacketLife {
+    Dispatch,
+    Held,
+}
+
 #[non_exhaustive]
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum CloseClass {

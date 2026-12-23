@@ -10,7 +10,6 @@ pub struct ChunkStream<C> {
     waiting: Vec<ViewerId>,
     holders: Vec<ViewerId>,
     version: Option<StreamVersion<C>>,
-    logged_bytes: usize,
     asked: Asked,
 }
 
@@ -20,7 +19,6 @@ impl<C> Default for ChunkStream<C> {
             waiting: Vec::new(),
             holders: Vec::new(),
             version: None,
-            logged_bytes: 0,
             asked: Asked::No,
         }
     }
@@ -36,6 +34,14 @@ enum Asked {
 pub struct StreamVersion<C> {
     pub bytes: Bytes,
     pub changes: Vec<C>,
+    logged_bytes: usize,
+}
+
+impl<C> StreamVersion<C> {
+    #[must_use]
+    pub fn byte_len(&self) -> usize {
+        self.bytes.len().saturating_add(self.logged_bytes)
+    }
 }
 
 #[must_use]
@@ -47,11 +53,8 @@ pub enum StreamNeed {
 }
 
 impl<C> ChunkStream<C> {
-    pub fn holders_except(&self, except: Option<ViewerId>) -> impl Iterator<Item = ViewerId> {
-        self.holders
-            .iter()
-            .copied()
-            .filter(move |&holder| Some(holder) != except)
+    pub fn holders(&self) -> impl Iterator<Item = ViewerId> {
+        self.holders.iter().copied()
     }
 
     #[must_use]
@@ -66,9 +69,7 @@ impl<C> ChunkStream<C> {
 
     #[must_use]
     pub fn version_len(&self) -> usize {
-        self.version.as_ref().map_or(0, |version| {
-            version.bytes.len().saturating_add(self.logged_bytes)
-        })
+        self.version.as_ref().map_or(0, StreamVersion::byte_len)
     }
 
     pub fn evict(&mut self) {
@@ -134,10 +135,10 @@ impl<C> ChunkStream<C> {
         if self.waiting.is_empty() {
             return;
         }
-        self.logged_bytes = 0;
         self.version = Some(StreamVersion {
             bytes,
             changes: Vec::new(),
+            logged_bytes: 0,
         });
     }
 }
@@ -155,7 +156,7 @@ impl<C: Clone> ChunkStream<C> {
         };
         if version.changes.len() < limit {
             version.changes.push(change.clone());
-            self.logged_bytes = self.logged_bytes.saturating_add(bytes);
+            version.logged_bytes = version.logged_bytes.saturating_add(bytes);
             return StreamNeed::Nothing;
         }
         self.version = None;
@@ -203,6 +204,7 @@ mod tests {
             let expected = kept.then(|| StreamVersion {
                 bytes: Bytes::from_static(b"v"),
                 changes: (0..changes).collect(),
+                logged_bytes: 0,
             });
             assert_eq!(served, expected, "{changes}");
             assert_eq!(need == StreamNeed::Version, !kept, "{changes}");

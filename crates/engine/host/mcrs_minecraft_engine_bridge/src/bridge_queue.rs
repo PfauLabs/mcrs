@@ -3,7 +3,7 @@ use std::collections::VecDeque;
 use bevy_ecs::component::Component;
 use bytes::Bytes;
 use mcrs_minecraft_engine_connection::PacketKind;
-use mcrs_minecraft_network::PacketLife;
+use mcrs_minecraft_protocol::frame::PacketLife;
 
 use crate::player_chat_index::PlayerChatIndex;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
@@ -101,14 +101,13 @@ impl From<PacketPayload> for QueuedPacket {
         let kind = payload_kind(&payload);
         let changes_prediction = payload_changes_prediction(&payload);
         match payload {
-            PacketPayload::ChunkLoad { packet, .. } | PacketPayload::Commands(packet) => {
-                Self::Encoded(EncodedPacket {
-                    kind,
-                    changes_prediction,
-                    life: PacketLife::Held,
-                    packet,
-                })
-            }
+            PacketPayload::ChunkLoad { packet, life, .. }
+            | PacketPayload::Commands { packet, life } => Self::Encoded(EncodedPacket {
+                kind,
+                changes_prediction,
+                life,
+                packet,
+            }),
             PacketPayload::Replication(records) => Self::Records(records),
             payload => Self::Payload(payload),
         }

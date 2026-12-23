@@ -21,6 +21,7 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_player_motion_state::RelativeRotation;
+use mcrs_minecraft_protocol::frame::PacketLife;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -261,7 +262,7 @@ pub(crate) fn sent_tree(packets: &[PacketPayload]) -> ClientboundCommands<'_> {
     let bytes = packets
         .iter()
         .find_map(|packet| match packet {
-            PacketPayload::Commands(bytes) => Some(bytes),
+            PacketPayload::Commands { packet, .. } => Some(packet),
             _ => None,
         })
         .expect("the player receives its tree on joining");
@@ -1992,7 +1993,7 @@ fn operator_tree(add_command_plugins: fn(&mut bevy_app::App)) -> Vec<u8> {
     packets
         .iter()
         .find_map(|packet| match packet {
-            PacketPayload::Commands(bytes) => Some(bytes.to_vec()),
+            PacketPayload::Commands { packet, .. } => Some(packet.to_vec()),
             _ => None,
         })
         .expect("the player receives its tree on joining")
@@ -2019,7 +2020,10 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
         ));
     });
     assert_eq!(vanilla_first, locate_first);
-    let packets = [PacketPayload::Commands(vanilla_first.into())];
+    let packets = [PacketPayload::Commands {
+        packet: vanilla_first.into(),
+        life: PacketLife::Held,
+    }];
     assert_eq!(
         root_literals(&packets),
         [

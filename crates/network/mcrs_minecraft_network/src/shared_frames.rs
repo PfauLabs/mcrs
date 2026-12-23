@@ -2,7 +2,9 @@ use std::collections::{HashMap, VecDeque};
 use std::mem;
 
 use bytes::Bytes;
-use mcrs_minecraft_protocol::frame::{FrameError, FrameTransform, Identity, Translated};
+use mcrs_minecraft_protocol::frame::{
+    FrameError, FrameTransform, Identity, PacketLife, Translated,
+};
 use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
 
 use crate::outbound::packet_id;
@@ -24,12 +26,7 @@ pub enum SharedAppend {
     Unframed,
     FrameMade,
     FrameReused,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PacketLife {
-    Dispatch,
-    Held,
+    FrameFailed,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -216,9 +213,12 @@ impl<T: FrameTransform> SharedFrames<T> {
             return Ok(None);
         };
         let lone = output.translated == Translated::Written || form.recipients_in_dispatch < 2;
-        let lone_bytes = self.lone_bytes.saturating_add(packet.len());
-        if lone && lone_bytes > LONE_BYTES_PER_DISPATCH {
-            return Ok(None);
+        if lone {
+            let lone_bytes = self.lone_bytes.saturating_add(packet.len());
+            if lone_bytes > LONE_BYTES_PER_DISPATCH {
+                return Ok(None);
+            }
+            self.lone_bytes = lone_bytes;
         }
         self.encoder
             .append_encoded(output.packet, target.compression)?;
@@ -228,9 +228,6 @@ impl<T: FrameTransform> SharedFrames<T> {
             change: output.change,
         };
         self.encoder.clear();
-        if lone {
-            self.lone_bytes = lone_bytes;
-        }
         form.made = Some(found.clone());
         Ok(Some(found))
     }

@@ -87,18 +87,19 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   for each form and compression threshold of a packet. A packet with no form takes the path of its
   own connection.
 
-  The sender states the life of a packet. The frames of a `Dispatch` packet go at the end of the
+  The sender states the life of a packet in the payload. The frames of a `Dispatch` packet go at the end of the
   dispatch. The frames of a `Held` packet stay as long as another owner holds the packet. Only the
   column packets and the command trees are `Held`. A `Held` packet owns its whole buffer, because
-  another slice of the buffer counts as an owner.
+  another slice of the buffer counts as an owner. The bridge removes all frames when no connection
+  is left.
 
   The cache counts the recipients for each form and threshold. It makes a frame only for the second
   recipient of that pair. A dispatch frames at most 512 KiB of packets for translated forms and
   for pairs with one recipient in the dispatch. The writer task frames all other packets.
 
-  When an unchanged packet cannot be framed, `append_shared` returns the error to the bridge. The
-  bridge queues the packet unframed and counts the failure. When a translated packet cannot be
-  framed, its records stay in the queue.
+  When the cache cannot frame a packet, `append_shared` queues the packet unframed and returns
+  `FrameFailed`. The bridge counts the failure. This is the same for an unchanged packet and for a
+  translated packet. The writer task then meets the same error and ends the session with its reason.
 - **Outbound, stage 2.** The writer task frames the packets in their wire order. Stage 2 runs there,
   off the tick.
 
@@ -145,8 +146,15 @@ Each `ColumnChange` names its audience:
 - `Everyone`: the holders of the column get the change, and the log keeps it.
 - `Holders`: only the holders get the change. An event has this audience. It can skip one player,
   and it can name a block. Then only the holders within 64 blocks of that block get the event.
-- `Newcomers`: only the log keeps the change. A block write without the client flag has this
-  audience.
+- `Newcomers`: only the log keeps the change.
+
+`ColumnAudience` holds this rule. The edge and the tests ask it who gets a change.
+
+At the end of each block step, the log holds each block write of that step. The holders get a write
+with the client flag at the next broadcast. A write that no broadcast of the step sent goes to the
+log as `Newcomers` in the same step. These are a write without the client flag, a write of the block
+events and a write in a pause. Without this rule, a player who takes the column before the next
+broadcast gets an old block.
 
 A new packet for block entity data must go through `ColumnChange`.
 
@@ -157,7 +165,11 @@ stream that ended, and it misses the changes between the two streams.
 A new version can hold other light than the clients that hold the column. The dimension then sends
 the light of the version to the holders.
 
-The 64 MiB limit counts the column packets and the logged changes. It does not count the frames.
+The 64 MiB limit and the limit of a column batch count the column packets and the logged changes.
+They do not count the frames.
+
+When a column does not encode, the dimension keeps it as unavailable. It tries again when the
+column enters the loaded area again, or when a player needs the column after all players left it.
 
 ### End of a connection
 

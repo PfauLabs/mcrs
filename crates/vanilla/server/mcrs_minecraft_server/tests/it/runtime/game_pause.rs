@@ -29,7 +29,7 @@ use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
-use crate::support::{chats, stone_items};
+use crate::support::{WATCHER, chats, hears, stone_items};
 use crate::world::persistence::block_at;
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
@@ -79,9 +79,12 @@ fn replies(packets: &[PacketPayload]) -> Vec<String> {
 struct Changes(Vec<PacketPayload>);
 
 fn capture(mut changes: MessageReader<ColumnChange>, mut captured: ResMut<Changes>) {
-    captured
-        .0
-        .extend(changes.read().map(|change| change.payload.clone()));
+    captured.0.extend(
+        changes
+            .read()
+            .filter(|change| hears(WATCHER, change))
+            .map(|change| change.payload.clone()),
+    );
 }
 
 fn changes_filled(server: &mut PlayServer) -> bool {

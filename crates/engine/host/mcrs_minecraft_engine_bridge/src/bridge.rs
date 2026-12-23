@@ -55,14 +55,13 @@ use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, NetworkRuntime, ServerSideConnection};
 use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_packet_events::{Malformed, PacketDispatcher};
-use mcrs_minecraft_network::{
-    Instant, PacketLife, RawConnection, SendError, SharedAppend, SharedFrames, WriterWakes,
-};
+use mcrs_minecraft_network::{Instant, RawConnection, SharedAppend, SharedFrames, WriterWakes};
 use mcrs_minecraft_network_server::{PingLimits, PlayPings};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::common::{
     ClientboundPayload, ClientboundRawPayload, MAX_CLIENTBOUND_PAYLOAD,
 };
+use mcrs_minecraft_protocol::frame::PacketLife;
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{Bounded, Encode, ErrorKind, Packet, RawBytes, WritePacket};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -366,6 +365,10 @@ pub fn dispatch_encode(
     every.clear();
 }
 
+pub fn release_frames(mut frames: ResMut<BridgeFrames>) {
+    *frames = BridgeFrames::default();
+}
+
 pub fn dispatch_pending(
     mut players: Writers,
     placements: Query<&SessionPlacement>,
@@ -655,17 +658,8 @@ fn append_encoded(
     buffers: &mut ConnectionBuffers,
 ) {
     let bytes = packet.len() as u64;
-    let append = match raw.append_shared(packet.clone(), frames, buffers) {
+    let append = match raw.append_shared(packet, frames, buffers) {
         Ok(append) => append,
-        Err(SendError::Encode(_)) => {
-            telemetry.shared_frame_failures_total =
-                telemetry.shared_frame_failures_total.saturating_add(1);
-            if let Err(error) = raw.append_unframed(packet) {
-                warn!(conn = ?entity, "a shared packet could not be queued: {error}");
-                return;
-            }
-            SharedAppend::Unframed
-        }
         Err(error) => {
             warn!(conn = ?entity, "a shared packet could not be queued: {error}");
             return;
@@ -675,6 +669,10 @@ fn append_encoded(
     telemetry.shared_bytes_total = telemetry.shared_bytes_total.saturating_add(bytes);
     match append {
         SharedAppend::Unframed => {}
+        SharedAppend::FrameFailed => {
+            telemetry.shared_frame_failures_total =
+                telemetry.shared_frame_failures_total.saturating_add(1);
+        }
         SharedAppend::FrameMade => {
             telemetry.shared_frames_total = telemetry.shared_frames_total.saturating_add(1);
             telemetry.framed_appends_total = telemetry.framed_appends_total.saturating_add(1);
@@ -706,7 +704,7 @@ where
         PacketPayload::PlayerLookAt(p) => sink.write_packet_fallible(&p),
         PacketPayload::PlayerAbilities(p) => sink.write_packet_fallible(&p),
         PacketPayload::ChunkLoad { .. }
-        | PacketPayload::Commands(_)
+        | PacketPayload::Commands { .. }
         | PacketPayload::Replication(_)
         | PacketPayload::OwnEntityState(_) => Err(mcrs_minecraft_protocol::Error::invalid(
             "a serialized packet reached the encoder",

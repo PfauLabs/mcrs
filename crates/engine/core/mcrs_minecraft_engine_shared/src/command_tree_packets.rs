@@ -2,6 +2,7 @@ use bevy_ecs::resource::Resource;
 use bytes::Bytes;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_protocol::frame::PacketLife;
 
 use crate::PlayerOpLevel;
 
@@ -23,6 +24,12 @@ impl CommandTreePackets {
         op_level: PlayerOpLevel,
     ) -> Option<OutboundPlayerPacket> {
         let packet = self.by_level.get(usize::from(op_level.clamped()))?.clone();
-        Some(to(session, PacketPayload::Commands(packet)))
+        Some(to(
+            session,
+            PacketPayload::Commands {
+                packet,
+                life: PacketLife::Held,
+            },
+        ))
     }
 }

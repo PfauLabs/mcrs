@@ -7,6 +7,7 @@ use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_profile::Property;
+use mcrs_minecraft_protocol::frame::PacketLife;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Encode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -109,6 +110,7 @@ pub enum PacketPayload {
     ChunkLoad {
         column: ColumnPos,
         packet: Bytes,
+        life: PacketLife,
     },
     ChunkUnload(ClientboundForgetLevelChunk),
     ChunkBatchStart(ClientboundChunkBatchStart),
@@ -132,7 +134,10 @@ pub enum PacketPayload {
     PlayerChat(UnsignedPlayerChat),
     DisguisedChat(ClientboundDisguisedChat<'static>),
     GameEvent(ClientboundGameEvent),
-    Commands(Bytes),
+    Commands {
+        packet: Bytes,
+        life: PacketLife,
+    },
     CommandSuggestions(ClientboundCommandSuggestions<'static>),
     SetTime(ClientboundSetTime),
     ChangeDifficulty(ClientboundChangeDifficulty),

@@ -30,12 +30,15 @@ use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 use bevy_ecs::message::Messages;
+use bevy_math::DVec3;
 use mcrs_command::Limits;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
-use mcrs_minecraft_engine_bus::{BlockActionAck, ColumnChange, OutboundPlayerPacket};
-use mcrs_minecraft_engine_session::Session;
+use mcrs_minecraft_engine_bus::{
+    BlockActionAck, ColumnAudience, ColumnChange, OutboundPlayerPacket,
+};
+use mcrs_minecraft_engine_session::{PlayerSession, Session};
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -211,7 +214,7 @@ pub fn level_steps(packets: &[PacketPayload]) -> Vec<LevelStep> {
             PacketPayload::OpLevelEntityEvent(event) => {
                 Some(LevelStep::OpLevel(event.entity_status))
             }
-            PacketPayload::Commands(_) => Some(LevelStep::Commands),
+            PacketPayload::Commands { .. } => Some(LevelStep::Commands),
             PacketPayload::PlayerPosition(_) => Some(LevelStep::Position),
             PacketPayload::PlayerAbilities(_) => Some(LevelStep::Abilities),
             PacketPayload::SetTime(_) => Some(LevelStep::Time),
@@ -471,4 +474,16 @@ pub fn player_display_name(player: &str, uuid: Uuid) -> Text<Named> {
 
 pub fn run_case<F: FnOnce()>(failed: &mut Vec<String>, check: F) {
     row(failed, std::any::type_name::<F>(), check);
+}
+
+pub const WATCHER: PlayerSession = PlayerSession(u64::MAX);
+
+pub fn hears(holder: PlayerSession, change: &ColumnChange) -> bool {
+    let beside_the_event = || match change.audience {
+        ColumnAudience::Holders { near, .. } => {
+            near.map(|pos| DVec3::new(f64::from(pos.x), f64::from(pos.y), f64::from(pos.z)))
+        }
+        ColumnAudience::Everyone | ColumnAudience::Newcomers => None,
+    };
+    change.audience.reaches(holder, beside_the_event)
 }

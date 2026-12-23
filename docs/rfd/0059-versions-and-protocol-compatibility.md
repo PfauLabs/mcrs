@@ -360,8 +360,8 @@ The fact record never reaches the socket:
 4. A broadcast packet goes through `translate_shared` of a connection, unless the connection
    reuses a frame. A connection has a form only when its facts are published, so a reused frame
    holds no fact. A fact record stays in the translated records of one connection, and that
-   connection appends them to its own queue. `append_unframed` carries a native packet, and only
-   after a failure of the shared cache with an unchanged packet.
+   connection appends them to its own queue. `append_shared` queues the native packet only when
+   the translation left it unchanged.
 5. A fact that a deferred record changes reaches the writer copy at the next fence, in order with
    that record.
 
