@@ -17,15 +17,13 @@ use bevy_app::{App, PluginGroup};
 use bevy_math::DVec3;
 use mcrs_minecraft_engine_server::{BoundAddress, runner};
 use mcrs_minecraft_network::ReceivedPacket;
-use mcrs_minecraft_protocol::{Decode, Packet, WritePacket};
+use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::chunk::LightData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundForgetLevelChunk, ClientboundLevelChunkWithLight,
     ClientboundLightUpdate, ClientboundSectionBlocksUpdate,
 };
 use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
-use mcrs_minecraft_protocol_serverbound::MoveFlags;
-use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundMovePlayerPos;
 use mcrs_voxel::ColumnPos;
 
 use common::{Answered, TICK};
@@ -241,20 +239,18 @@ async fn fly(
             match common::answer(&mut connection, &packet)? {
                 Answered::Teleported(to) => position = Some(to),
                 Answered::Batch { columns } => trace.batched += columns,
-                Answered::KeepAlive => {}
+                Answered::Alive => {}
                 Answered::Other => trace.record(&packet, tick, bot)?,
             }
         }
+        let mut moved_to = None;
         if let Some(at) = position.as_mut()
             && tick > WARMUP_TICKS
         {
             *at += step;
-            connection.write_packet(&ServerboundMovePlayerPos {
-                position: (*at).into(),
-                flags: MoveFlags::new(),
-            });
+            moved_to = Some(*at);
         }
-        connection.flush()?;
+        common::end_tick(&mut connection, moved_to)?;
     }
     Ok(trace)
 }

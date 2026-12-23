@@ -13,16 +13,18 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_network::join::{Join, Joined, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network::{RawConnection, ReceivedPacket};
-use mcrs_minecraft_protocol::common::KeepAlive;
+use mcrs_minecraft_protocol::common::{KeepAlive, Pong};
 use mcrs_minecraft_protocol::game::ClientboundKeepAlive;
 use mcrs_minecraft_protocol::game::ServerboundKeepAlive;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet, WritePacket};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundChunkBatchFinished, ClientboundPlayerPosition,
+    ClientboundChunkBatchFinished, ClientboundPing, ClientboundPlayerPosition,
 };
+use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
-    ServerboundAcceptTeleportation, ServerboundChunkBatchReceived,
+    ServerboundAcceptTeleportation, ServerboundChunkBatchReceived, ServerboundClientTickEnd,
+    ServerboundMovePlayerPos, ServerboundPong,
 };
 use mcrs_minecraft_server::MinecraftServerPlugins;
 
@@ -89,8 +91,8 @@ pub enum Answered {
     Teleported(DVec3),
     /// A batch of columns ended; the bot asked for the next one.
     Batch { columns: usize },
-    /// The bot answered a keep-alive.
-    KeepAlive,
+    /// The bot answered a keep-alive or a ping.
+    Alive,
     /// The packet needs no answer.
     Other,
 }
@@ -118,8 +120,26 @@ pub fn answer(connection: &mut RawConnection, packet: &ReceivedPacket) -> anyhow
         connection.write_packet(&ServerboundKeepAlive(KeepAlive {
             payload: keep_alive.0.payload,
         }));
-        Ok(Answered::KeepAlive)
+        Ok(Answered::Alive)
+    } else if packet.id == ClientboundPing::ID {
+        let ping = ClientboundPing::decode(body)?;
+        connection.write_packet(&ServerboundPong(Pong { payload: ping.id }));
+        Ok(Answered::Alive)
     } else {
         Ok(Answered::Other)
     }
+}
+
+/// Moves the bot to `moved_to`, when there is one, then ends its client tick and sends what the
+/// tick wrote. The server disconnects a client that moves twice in one client tick.
+pub fn end_tick(connection: &mut RawConnection, moved_to: Option<DVec3>) -> anyhow::Result<()> {
+    if let Some(position) = moved_to {
+        connection.write_packet(&ServerboundMovePlayerPos {
+            position: position.into(),
+            flags: MoveFlags::new(),
+        });
+    }
+    connection.write_packet(&ServerboundClientTickEnd);
+    connection.flush()?;
+    Ok(())
 }

@@ -35,10 +35,7 @@ use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_server::{BoundAddress, runner};
 use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
-use mcrs_minecraft_protocol_serverbound::MoveFlags;
-use mcrs_minecraft_protocol_serverbound::serverbound::{
-    ServerboundChatCommand, ServerboundMovePlayerPos,
-};
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 
 use common::{Answered, TICK};
 
@@ -466,9 +463,10 @@ async fn bot(
             match common::answer(&mut connection, &packet)? {
                 Answered::Teleported(to) => position = Some(to),
                 Answered::Batch { columns } => counts.received(index, columns),
-                Answered::KeepAlive | Answered::Other => {}
+                Answered::Alive | Answered::Other => {}
             }
         }
+        let mut moved_to = None;
         if let Some(at) = position.as_mut() {
             if let Some(dimension) = destination.take() {
                 let command = format!("execute in {dimension} run tp @s 0 100 0");
@@ -478,12 +476,9 @@ async fn bot(
                 position = None;
             } else {
                 *at += step;
-                connection.write_packet(&ServerboundMovePlayerPos {
-                    position: (*at).into(),
-                    flags: MoveFlags::new(),
-                });
+                moved_to = Some(*at);
             }
         }
-        connection.flush()?;
+        common::end_tick(&mut connection, moved_to)?;
     }
 }
