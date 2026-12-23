@@ -11,8 +11,13 @@
 //! draw on Metal; `tools/metal-trace` does (section 4.15). Each frame starts with a
 //! compute pass of arithmetic, `MCRS_GPU_HOT` workgroups (16384 by default), that holds the GPU
 //! at its clock. It writes the last counter of the entity passes, so the
-//! passes wait for it. It also times the CPU writes of the slot records in a tick and their
-//! upload.
+//! passes wait for it.
+//!
+//! The pigs are entities of a Bevy app with `EntityViewPlugin`, so each one has the slot
+//! records, the layers and the input record that the client gives it. It times one update of
+//! that app, which is the CPU work of the main world for the drawn entities, and the upload of
+//! its records. A frame with a tick and a frame between two ticks have their own medians. It
+//! says when the pig needs no input record, because no frame then evaluates its animation.
 //!
 //! Every pass has a label, so `tools/metal-trace` reads the GPU time of each one from a Metal
 //! System Trace: `gbuffer entities` and `gbuffer no entities` alternate. With `MCRS_SPLIT_DRAW`
@@ -33,29 +38,35 @@
 #[expect(dead_code, reason = "the example uses a part of the test support")]
 mod support;
 
-use std::time::Instant;
-use wgpu::CommandEncoderDescriptor;
-use wgpu::PipelineCompilationOptions;
-use wgpu::TextureViewDescriptor;
+use std::time::{Duration, Instant};
 
+use bevy::prelude::{App, Entity, Fixed, MinimalPlugins, Time, World};
+use bevy::time::TimeUpdateStrategy;
 use glam::camera::rh::proj::directx;
 use glam::camera::rh::view;
-use glam::{Vec2, Vec3};
+use glam::{DVec3, Vec2, Vec3};
 use mcrs_minecraft_core::CardinalLight;
-use mcrs_minecraft_entity_animation::{EntityAnimation, EntityQuery};
 use mcrs_minecraft_entity_gpu::{
     ComputePass, EntityFrameCounts, EntityGpu, FULL_RIG_CAP, FrameUniform, HeightThreshold,
     PassQueries, RigBuffer, fitting_capacities,
 };
-use mcrs_minecraft_entity_library::{
-    CULL_VALID, CullRecord, EntityLibrary, EntityPack, StateRecord, TextureImage, TickRecord,
-    f16_up,
+use mcrs_minecraft_entity_library::{EntityLibrary, host_properties};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_view::{
+    EntityAssets, EntityClock, EntityPasses, EntityViewPlugin, SlotArena,
 };
-use mcrs_minecraft_entity_view::{EntityViews, Freshness, SlotArena};
-use mcrs_minecraft_render_controller::RenderQuery;
+use mcrs_minecraft_entity_visual::{
+    ClientEntity, Equipment, Living, Motion, Placement, SyncedData,
+};
+use mcrs_minecraft_item_equipment::EquipmentSlot;
+use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
+use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_render_format::FrameView;
-use mcrs_molang::Value;
-use mcrs_molang_vm::ScalarVm;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+use wgpu::CommandEncoderDescriptor;
+use wgpu::PipelineCompilationOptions;
+use wgpu::TextureViewDescriptor;
 
 const SIDE: i32 = 316;
 const WIDTH: u32 = 2560;
@@ -64,13 +75,19 @@ const FRAMES_PER_TICK: u32 = 3;
 const WARMUP: u32 = 60;
 const MEASURED: u32 = 256;
 
+/// The time from one frame to the next. Three frames make one tick exactly, and the first
+/// frame of each three is the one with the tick.
+const FRAME_TIMES: [Duration; FRAMES_PER_TICK as usize] = [
+    Duration::from_nanos(16_666_667),
+    Duration::from_nanos(16_666_666),
+    Duration::from_nanos(16_666_667),
+];
+const TICK_TIME: Duration = Duration::from_millis(50);
+
 struct Pig {
-    slot: u32,
+    entity: Entity,
     walking: bool,
-    position: Vec3,
     heading: f32,
-    walk_position: f32,
-    walk_speed: f32,
 }
 
 fn random(state: &mut u64) -> f32 {
@@ -80,86 +97,64 @@ fn random(state: &mut u64) -> f32 {
     (*state >> 40) as f32 / (1u64 << 24) as f32
 }
 
-fn texture(identifier: &str, side: u32) -> TextureImage {
-    TextureImage {
-        identifier: identifier.into(),
-        width: std::num::NonZero::new(side).unwrap(),
-        height: side,
-        rgba: (0..side * side)
-            .flat_map(|texel| [200, 120 + (texel % 7) as u8, 130, 255])
-            .collect(),
-    }
+/// The app of the main world with the entity assets of the corpus.
+fn view_app(array_layers: u32) -> App {
+    let assets = EntityAssets::build(
+        ResourceSet::corpus().unwrap(),
+        test_registries(),
+        &host_properties().unwrap(),
+        array_layers,
+        1,
+    );
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, EntityViewPlugin))
+        .insert_resource(assets)
+        .insert_resource(Time::<Fixed>::from_duration(TICK_TIME));
+    app.finish();
+    app.insert_resource(EntityPasses(true));
+    app
 }
 
-fn record(pig: &Pig) -> TickRecord {
-    let block = pig.position.floor();
-    let fraction = ((pig.position - block) * 65536.0)
-        .as_uvec3()
-        .min(glam::UVec3::splat(65535));
-    TickRecord {
-        block: block.as_ivec3().to_array(),
-        fraction: [fraction.x as u16, fraction.y as u16, fraction.z as u16],
-        body_yaw: TickRecord::turn_from_degrees(pig.heading),
-        head_yaw: TickRecord::turn_from_degrees(pig.heading + 20.0),
-        pitch: 0,
-        walk_position: pig.walk_position.to_bits(),
-        walk_speed: pig.walk_speed.to_bits(),
-    }
-}
-
-/// The pigs of the field, one on each block, with their slot records.
-fn spawn(library: &PigLibrary, tick: u32, seed: &mut u64) -> (SlotArena, Vec<Pig>) {
-    let mut arena = SlotArena::new();
+/// The pigs of the field, one on each block.
+fn spawn(world: &mut World, seed: &mut u64) -> Vec<Pig> {
     let mut pigs = Vec::new();
     for x in 0..SIDE {
         for z in 0..SIDE {
             if pigs.len() == 100_000 {
                 break;
             }
-            let slot = arena.allocate();
-            let saddled = random(seed) < 0.1;
-            let pig = Pig {
-                slot,
-                walking: random(seed) < 0.5,
-                position: Vec3::new(x as f32 + 0.5, 64.0, z as f32 + 0.5),
-                heading: random(seed) * 360.0,
-                walk_position: 0.0,
-                walk_speed: 0.0,
-            };
-            arena.write_tick(slot, tick, record(&pig), Freshness::Fresh);
-            arena.write_cull(
-                slot,
-                CullRecord {
-                    block: pig.position.floor().as_ivec3().to_array(),
-                    radius: f16_up(1.6),
-                    flags: CULL_VALID | EntityViews::WORLD.cull_flags(),
-                },
-            );
-            arena.write_state(
-                slot,
-                StateRecord {
-                    definition: library.definition,
-                    layer_mask: if saddled { 3 } else { 1 },
-                    layers: if saddled {
-                        [[library.model, 1], [library.model, 0], [0; 2], [0; 2]]
-                    } else {
-                        [[library.model, 0], [0; 2], [0; 2], [0; 2]]
+            let mut equipment = Equipment::default();
+            if random(seed) < 0.1 {
+                let saddle = ItemTemplate::new(Kind(1), Count::ONE);
+                equipment.set(EquipmentSlot::Saddle, Some(saddle));
+            }
+            let walking = random(seed) < 0.5;
+            let heading = random(seed) * 360.0;
+            let position = DVec3::new(f64::from(x) + 0.5, 64.0, f64::from(z) + 0.5);
+            let mut living = Living::new(heading + 20.0);
+            living.body_yaw = heading;
+            let entity = world
+                .spawn((
+                    ClientEntity {
+                        network_id: pigs.len() as i32,
+                        uuid: <_>::default(),
+                        kind: EntityType::Pig,
                     },
-                    hidden: [if saddled { library.saddle_hidden } else { 0 }, 0, 0, 0],
-                    hurt_start: -1e9,
-                    scale: f16_up(1.0),
-                    block_light: 15,
-                    sky_light: 15,
-                    clock_offset: 0,
-                    input: u32::MAX,
-                    ..StateRecord::default()
-                },
-            );
-            pigs.push(pig);
+                    Motion::new(Placement::new(position, heading, 0.0), position),
+                    Age::new(0),
+                    SyncedData::default(),
+                    living,
+                    equipment,
+                ))
+                .id();
+            pigs.push(Pig {
+                entity,
+                walking,
+                heading,
+            });
         }
     }
-
-    (arena, pigs)
+    pigs
 }
 
 /// The gbuffer targets and the depth target of the frame.
@@ -192,31 +187,30 @@ fn gbuffer(device: &wgpu::Device) -> Vec<wgpu::TextureView> {
     .collect()
 }
 
-/// One tick of the walking pigs: a step along a seeded path.
-fn walk(pigs: &mut [Pig], seed: &mut u64) {
-    for pig in pigs.iter_mut().filter(|pig| pig.walking) {
-        let step = 0.1;
+/// One tick: each pig gets older, and a walking pig makes a step along a seeded path.
+fn walk(world: &mut World, pigs: &mut [Pig], seed: &mut u64) {
+    for pig in pigs {
+        let mut entity = world.entity_mut(pig.entity);
+        entity.get_mut::<Age>().unwrap().advance();
+        if !pig.walking {
+            continue;
+        }
         pig.heading += (random(seed) - 0.5) * 10.0;
-        let direction = pig.heading.to_radians();
-        pig.position.x = (pig.position.x - direction.sin() * step).clamp(0.0, SIDE as f32);
-        pig.position.z = (pig.position.z + direction.cos() * step).clamp(0.0, SIDE as f32);
-        pig.walk_speed += (0.4 - pig.walk_speed) * 0.4;
-        pig.walk_position += pig.walk_speed;
-    }
-}
-
-/// The records of the pigs that moved in a tick, as the tick systems of the client write them.
-fn write_records(pigs: &[Pig], arena: &mut SlotArena, tick: u32) {
-    for pig in pigs.iter().filter(|pig| pig.walking) {
-        arena.write_tick(pig.slot, tick, record(pig), Freshness::Carried);
-        arena.write_cull(
-            pig.slot,
-            CullRecord {
-                block: pig.position.floor().as_ivec3().to_array(),
-                radius: f16_up(1.6),
-                flags: CULL_VALID | EntityViews::WORLD.cull_flags(),
-            },
-        );
+        let direction = f64::from(pig.heading.to_radians());
+        let step = 0.05 + 0.1 * random(seed);
+        let mut motion = entity.get_mut::<Motion>().unwrap();
+        motion.previous = motion.current;
+        let side = f64::from(SIDE);
+        let position = &mut motion.current.position;
+        position.x = (position.x - direction.sin() * f64::from(step)).clamp(0.0, side);
+        position.z = (position.z + direction.cos() * f64::from(step)).clamp(0.0, side);
+        motion.current.yaw = pig.heading;
+        let mut living = entity.get_mut::<Living>().unwrap();
+        living.previous_body_yaw = living.body_yaw;
+        living.previous_head_yaw = living.head_yaw;
+        living.body_yaw = pig.heading;
+        living.head_yaw = pig.heading + 20.0;
+        living.walk.advance(4.0 * step, 1.0);
     }
 }
 
@@ -409,9 +403,16 @@ struct Measurements {
     pass_times: [Vec<f64>; 4],
     wall_with: Vec<f64>,
     wall_without: Vec<f64>,
-    tick_cpu: Vec<f64>,
-    upload_cpu: Vec<f64>,
-    upload_bytes: Vec<f64>,
+    tick_frames: CpuFrames,
+    other_frames: CpuFrames,
+}
+
+/// The CPU samples of the frames of one kind.
+#[derive(Default)]
+struct CpuFrames {
+    update: Vec<f64>,
+    upload: Vec<f64>,
+    bytes: Vec<f64>,
 }
 
 fn report(measured: &mut Measurements) {
@@ -432,44 +433,41 @@ fn report(measured: &mut Measurements) {
         median(&mut measured.wall_without)
     );
     println!("all entity passes {:.4} ms", sum + draw);
-    println!(
-        "CPU tick writes {:.3} ms median per tick; upload {:.3} ms median, {:.2} MB per tick",
-        median(&mut measured.tick_cpu),
-        median(&mut measured.upload_cpu),
-        median(&mut measured.upload_bytes) / 1e6
-    );
-}
-
-/// The library of the pack with two opaque textures, the pig definition, its adult model and
-/// the bones that the saddle layer hides.
-struct PigLibrary {
-    library: EntityLibrary,
-    definition: u16,
-    model: u16,
-    saddle_hidden: u16,
-}
-
-fn pig_library(pack: &EntityPack) -> PigLibrary {
-    let (definition, pig_entity) = pack.entity("minecraft:pig").unwrap();
-    let textures = [texture("test:pig", 64), texture("test:saddle", 64)];
-    let library = EntityLibrary::build(&pack.sources(), &textures, 2048);
-    let tables = &library.definitions[definition];
-    let choices = pig_entity.controllers.evaluate(
-        &mut ScalarVm::new(),
-        &mut EntityAnimation::new(&pig_entity.rig, 0),
-        |query| match query {
-            RenderQuery::Entity(EntityQuery::IsSaddled) => Some(Value::Number(1.0)),
-            _ => None,
-        },
-    );
-    let model = tables.models[choices[0].geometry].unwrap();
-    let saddle_hidden = tables.hidden_mask(&choices[0]);
-    PigLibrary {
-        definition: definition as u16,
-        model,
-        saddle_hidden,
-        library,
+    for (name, frames) in [
+        ("with a tick", &mut measured.tick_frames),
+        ("between ticks", &mut measured.other_frames),
+    ] {
+        println!(
+            "CPU frame {name}: update {:.3} ms, upload {:.3} ms, {:.2} MB (medians)",
+            median(&mut frames.update),
+            median(&mut frames.upload),
+            median(&mut frames.bytes) / 1e6
+        );
     }
+}
+
+/// How the pig of the corpus divides its animation between the CPU and the GPU.
+fn report_inputs(library: &EntityLibrary) {
+    let Some(tables) = library
+        .definitions
+        .iter()
+        .find(|tables| tables.identifier == "minecraft:pig")
+    else {
+        println!("the corpus has no pig");
+        return;
+    };
+    if tables.program.as_ref().unwrap().inputs.is_used() {
+        println!(
+            "the pig needs an input record; a slot holds {} values",
+            library.input_values()
+        );
+    } else {
+        println!("the pig needs no input record");
+    }
+    println!(
+        "the CPU evaluates its animation: {}",
+        tables.animates_on_cpu()
+    );
 }
 
 fn median(values: &mut [f64]) -> f64 {
@@ -484,16 +482,21 @@ fn median(values: &mut [f64]) -> f64 {
 fn main() {
     let gpu = support::Gpu::new().expect("an adapter");
     println!("adapter: {}", gpu.name);
-    let pack = support::pack();
-    let pigs_library = pig_library(&pack);
-    let library = &pigs_library.library;
+    let mut app = view_app(gpu.device.limits().max_texture_array_layers);
+    report_inputs(&app.world().resource::<EntityAssets>().library);
 
     let mut seed = 0x5eed_u64;
-    let mut tick = 1u32;
-    let (mut arena, mut pigs) = spawn(&pigs_library, tick, &mut seed);
+    let mut pigs = spawn(app.world_mut(), &mut seed);
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
+    app.update();
+    let library = &app.world().resource::<EntityAssets>().library;
     let capacities = fitting_capacities(library, FULL_RIG_CAP, &gpu.device.limits()).unwrap();
     println!("full rig cap: {}", capacities.full_rigs);
-    let mut entity_gpu = gpu.entity_gpu(library, capacities, arena.capacity());
+    let mut entity_gpu = gpu.entity_gpu(
+        library,
+        capacities,
+        app.world().resource::<SlotArena>().capacity(),
+    );
     let targets = gbuffer(&gpu.device);
     let frame_view = camera();
     let heater = Heater::new(&gpu.device);
@@ -515,33 +518,43 @@ fn main() {
     let mut pass_times: [Vec<f64>; 4] = Default::default();
     let mut wall_with = Vec::new();
     let mut wall_without = Vec::new();
-    let mut tick_cpu = Vec::new();
-    let mut upload_cpu = Vec::new();
-    let mut upload_bytes = Vec::new();
+    let mut tick_frames = CpuFrames::default();
+    let mut other_frames = CpuFrames::default();
     let mut threshold = HeightThreshold::new();
     for frame_index in 0..WARMUP + 2 * MEASURED {
         let measuring = frame_index >= WARMUP;
         let draw = (frame_index - WARMUP.min(frame_index)) % 2 == 0;
-        if frame_index % FRAMES_PER_TICK == 0 {
-            tick += 1;
-            walk(&mut pigs, &mut seed);
-            let started = Instant::now();
-            write_records(&pigs, &mut arena, tick);
-            if measuring {
-                tick_cpu.push(started.elapsed().as_secs_f64() * 1e3);
-            }
+        let ticks = frame_index % FRAMES_PER_TICK == 0;
+        if ticks {
+            walk(app.world_mut(), &mut pigs, &mut seed);
         }
-        let partial = (frame_index % FRAMES_PER_TICK) as f32 / FRAMES_PER_TICK as f32;
+        let step = match frame_index {
+            0 => TICK_TIME,
+            _ => FRAME_TIMES[(frame_index % FRAMES_PER_TICK) as usize],
+        };
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(step));
         let started = Instant::now();
-        let upload = arena.take_upload();
+        app.update();
+        let update = started.elapsed();
+        let clock = *app.world().resource::<EntityClock>();
+        assert_eq!(clock.tick, frame_index / FRAMES_PER_TICK + 1);
+
         let mut encoder = gpu
             .device
             .create_command_encoder(&CommandEncoderDescriptor::default());
         heater.encode(&mut encoder);
+        let started = Instant::now();
+        let upload = app.world_mut().resource_mut::<SlotArena>().take_upload();
         entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, upload.records());
-        if measuring && !upload.ticks.is_empty() {
-            upload_cpu.push(started.elapsed().as_secs_f64() * 1e3);
-            upload_bytes.push(upload.bytes() as f64);
+        if measuring {
+            let frames = if ticks {
+                &mut tick_frames
+            } else {
+                &mut other_frames
+            };
+            frames.update.push(update.as_secs_f64() * 1e3);
+            frames.upload.push(started.elapsed().as_secs_f64() * 1e3);
+            frames.bytes.push(upload.bytes() as f64);
         }
         let taken = entity_gpu.take_counts();
         for error in &taken.failures {
@@ -552,7 +565,12 @@ fn main() {
         }
         let uniform = FrameUniform {
             height_threshold: threshold.pixels(),
-            ..FrameUniform::new(&frame_view, tick, partial, CardinalLight::Default)
+            ..FrameUniform::new(
+                &frame_view,
+                clock.tick,
+                clock.partial_tick,
+                CardinalLight::Default,
+            )
         };
         entity_gpu.write_frame(&gpu.queue, &uniform, upload.slot_count);
         entity_gpu.encode_compute(
@@ -610,8 +628,7 @@ fn main() {
         pass_times,
         wall_with,
         wall_without,
-        tick_cpu,
-        upload_cpu,
-        upload_bytes,
+        tick_frames,
+        other_frames,
     });
 }

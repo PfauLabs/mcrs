@@ -7794,6 +7794,7 @@ dependencies = [
 name = "mcrs_minecraft_entity_gpu"
 version = "0.5.8"
 dependencies = [
+ "bevy",
  "bytemuck",
  "criterion",
  "futures-lite",
@@ -7803,10 +7804,15 @@ dependencies = [
  "mcrs_minecraft_entity_animation",
  "mcrs_minecraft_entity_library",
  "mcrs_minecraft_entity_model",
+ "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_entity_view",
  "mcrs_minecraft_entity_visual",
  "mcrs_minecraft_fixtures",
+ "mcrs_minecraft_item_equipment",
+ "mcrs_minecraft_item_stack",
  "mcrs_minecraft_mesh_format",
+ "mcrs_minecraft_motion_state",
+ "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_render_controller",
  "mcrs_minecraft_render_format",
  "mcrs_minecraft_resource_pack",
