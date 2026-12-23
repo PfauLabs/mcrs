@@ -1,3 +1,4 @@
+mod host_presence;
 mod local_server;
 #[cfg(feature = "test-support")]
 pub mod test_support;

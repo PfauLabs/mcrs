@@ -31,7 +31,8 @@ use mcrs_minecraft_session::{HasJoinedClass, SessionCall};
 
 use mcrs_minecraft_text::Text;
 
-use crate::admission_request::request_admission;
+use crate::admission::refuse_login;
+use crate::admission_request::request_auth;
 use crate::has_joined_stage::{HasJoinedAnswer, HasJoinedInput, HasJoinedJob, HasJoinedStage};
 use crate::login_clock::elapsed;
 use crate::login_settings::LoginSettings;
@@ -137,16 +138,6 @@ fn internal_exception(detail: impl fmt::Display) -> Text {
         "disconnect.genericReason",
         [Text::text(format!("Internal Exception: {detail}"))],
     )
-}
-
-pub(crate) fn refuse_login(
-    mut commands: Commands,
-    connection: Entity,
-    con: &mut ServerSideConnection,
-    reason: Text,
-) {
-    con.kick(reason);
-    commands.entity(connection).remove::<ServerSideConnection>();
 }
 
 #[derive(SystemParam)]
@@ -468,7 +459,7 @@ pub(crate) fn complete_has_joined_call(
         }
     };
     let Some(keys) = call.deferred_keys.take() else {
-        request_admission(commands.reborrow(), connection, profile);
+        request_auth(commands.reborrow(), connection, profile);
         return;
     };
     con.raw
@@ -504,7 +495,7 @@ pub(crate) fn handle_options_applied(
     commands
         .entity(connection)
         .remove::<AwaitingOptionsApplied>();
-    request_admission(commands.reborrow(), connection, profile);
+    request_auth(commands.reborrow(), connection, profile);
 }
 
 #[cfg(test)]
@@ -519,7 +510,6 @@ mod tests {
     use mcrs_minecraft_session::{HasJoinedRequest, VerifiedProfile};
 
     use super::*;
-    use crate::admission_request::AwaitingAdmission;
     use crate::has_joined_stage::HasJoinedCall;
 
     static RUNNING: AtomicUsize = AtomicUsize::new(0);
@@ -650,7 +640,7 @@ mod tests {
             thread::sleep(Duration::from_millis(2));
         }
         app.update();
-        let mut admissions = app.world_mut().query::<&AwaitingAdmission>();
+        let mut admissions = app.world_mut().query::<&GameProfile>();
         assert_eq!(admissions.iter(app.world()).count(), 0);
         assert!(!app.world().entity(timed_out).contains::<HasJoinedPending>());
     }

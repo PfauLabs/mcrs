@@ -4,6 +4,8 @@ use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_shared::{GameProfile, OpList, OpListEntry};
 use std::net::IpAddr;
 
+use crate::session_state::LoginState;
+
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ServerProfile {
     Local,
@@ -16,18 +18,18 @@ pub(crate) fn is_loopback(address: IpAddr) -> bool {
 }
 
 pub(crate) fn grant_loopback_ops(
-    profile: On<Insert<GameProfile>>,
+    login: On<Insert<LoginState>>,
     profile_setting: Res<ServerProfile>,
-    connections: Query<(&ServerSideConnection, &GameProfile)>,
+    connections: Query<(&ServerSideConnection, &GameProfile, &LoginState)>,
     mut ops: ResMut<OpList>,
 ) {
     if *profile_setting != ServerProfile::Local {
         return;
     }
-    let Ok((connection, profile)) = connections.get(profile.event().entity) else {
+    let Ok((connection, profile, state)) = connections.get(login.event().entity) else {
         return;
     };
-    if !is_loopback(connection.remote_addr().ip()) {
+    if *state != LoginState::Accepted || !is_loopback(connection.remote_addr().ip()) {
         return;
     }
     if ops.grant_loopback(OpListEntry::owner(profile.id, profile.username.clone())) {

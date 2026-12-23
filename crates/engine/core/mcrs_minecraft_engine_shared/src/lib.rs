@@ -19,7 +19,7 @@ pub use background_writer::{BackgroundWriter, WriteJob};
 pub use command_tree_packets::CommandTreePackets;
 pub use default_game_mode::DefaultGameMode;
 pub use dim_inbox_drain::DimInboxDrain;
-pub use game_profile::{GameProfile, player_display_name, presence_text};
+pub use game_profile::{GameProfile, player_display_name};
 pub use inbound::{
     InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OutboundPlayerReleased,
 };

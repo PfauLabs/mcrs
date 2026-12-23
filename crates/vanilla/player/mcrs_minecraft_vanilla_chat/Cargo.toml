@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_vanilla_chat"
-description = "The chat handling of the server as a plugin that a user can replace"
+description = "The chat handling of the server and the join and leave lines, as plugins that a user can replace"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

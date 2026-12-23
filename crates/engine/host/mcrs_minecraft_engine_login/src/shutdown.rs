@@ -132,7 +132,6 @@ pub(crate) fn shutdown_system(
 mod tests {
     use super::*;
     use mcrs_minecraft_engine_session::PlayerSession;
-    use mcrs_minecraft_protocol::uuid::Uuid;
 
     #[test]
     fn a_shutdown_request_exits_the_app() {
@@ -165,8 +164,6 @@ mod tests {
         let player = app
             .world_mut()
             .spawn(Departing {
-                id: Uuid::from_u128(1),
-                name: String::new(),
                 dim: Entity::PLACEHOLDER,
                 session: PlayerSession(1),
             })

@@ -11,6 +11,7 @@ sources:
   - src/main.rs
   - crates/engine/host/mcrs_minecraft_engine_server/src/server_network_plugin.rs
   - crates/engine/host/mcrs_minecraft_engine_login/src/login.rs
+  - crates/engine/host/mcrs_minecraft_engine_login/src/admission.rs
   - crates/vanilla/server/mcrs_minecraft_vanilla_access/src/check_access_lists.rs
   - crates/vanilla/server/mcrs_minecraft_vanilla_access/src/plugin.rs
   - crates/engine/host/mcrs_minecraft_engine_login/src/loopback_ops.rs
@@ -85,7 +86,7 @@ Nobody has run this feature against a real HAProxy or nginx yet. The tests write
 
 The `join_limits` field of `ServerNetworkPlugin` holds a `JoinLimits` with three limits. The server binary has no variable for them, and `src/main.rs` keeps the defaults.
 
-<Example file="crates/engine/host/mcrs_minecraft_engine_login/src/login.rs" from="impl Default for JoinLimits" title="The default limits" />
+<Example file="crates/engine/host/mcrs_minecraft_engine_login/src/admission.rs" from="impl Default for JoinLimits" title="The default limits" />
 
 | Field | Default | What it limits |
 |---|---|---|

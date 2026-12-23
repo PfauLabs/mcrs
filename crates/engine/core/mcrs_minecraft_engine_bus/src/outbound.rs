@@ -35,7 +35,7 @@ pub struct OutboundPlayerPacket {
     pub epoch: u32,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PacketTarget {
     SinglePlayer(PlayerSession),
     AllInDim(Entity),

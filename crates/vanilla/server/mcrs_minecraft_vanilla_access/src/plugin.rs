@@ -3,7 +3,7 @@ use mcrs_minecraft_command_effects::{AppCommandsExt, report_registration};
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
 
 use crate::ban_list_host_plugin::BanListHostPlugin;
-use crate::check_access_lists::check_access_lists;
+use crate::check_access_lists::{check_auth, check_login};
 use crate::whitelist_host_plugin::WhitelistHostPlugin;
 use crate::{ban, kick, op, whitelist};
 
@@ -18,7 +18,8 @@ impl Plugin for AccessPlugin {
         app.insert_resource(self.whitelist.clone());
         app.insert_resource(self.banlist.clone());
         app.add_plugins((WhitelistHostPlugin, BanListHostPlugin));
-        app.add_observer(check_access_lists);
+        app.add_observer(check_auth);
+        app.add_observer(check_login);
     }
 }
 

@@ -7,7 +7,7 @@ use crate::column_views::DimColumns;
 use crate::departure_routing;
 use crate::muxer_link::{self, Answers};
 use crate::packet_delivery;
-use mcrs_minecraft_engine_bridge::{Departing, DimInputs};
+use mcrs_minecraft_engine_bridge::{Departing, DimInputs, release_departing};
 use mcrs_minecraft_engine_channel::{ClientOutput, DimDelivered, ToDim};
 use mcrs_minecraft_engine_player_flow::OrderedPlayer;
 
@@ -114,6 +114,6 @@ pub fn forget_departures(world: &mut World, matches: impl Fn(&Departing) -> bool
         .map(|(entity, _)| entity)
         .collect();
     for entity in released {
-        world.despawn(entity);
+        release_departing(world, entity);
     }
 }

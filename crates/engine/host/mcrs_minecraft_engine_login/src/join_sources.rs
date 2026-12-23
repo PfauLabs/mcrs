@@ -1,14 +1,12 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::MessageWriter;
-use bevy_ecs::observer::On;
 use bevy_ecs::query::{With, Without};
-use bevy_ecs::system::{Commands, Query, Res, ResMut, SystemParam};
+use bevy_ecs::system::{Commands, In, Query, Res, ResMut, SystemParam};
 use bevy_math::DVec3;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef};
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, broadcast_message};
+use mcrs_minecraft_engine_bus::server_side_connection_event::{Join, Login};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
@@ -19,15 +17,14 @@ use mcrs_minecraft_engine_player_state::ClientInfo;
 use mcrs_minecraft_engine_session::{Place, PlayerViewDistance, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{
     GameProfile, InboundPlayerSpawn, PersistedError, PersistedRegistry, PersistedSnapshot,
-    SavedSpawn, SpawnOverride, presence_text,
+    SavedSpawn, SpawnOverride,
 };
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{RespawnData, player_dat_path, read_player_dat};
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::Text;
 use std::sync::Arc;
 
-use crate::admission_request::{AdmissionDue, AwaitingAdmission, LoginRefusal};
 use crate::session_state::ConfigurationStep;
 
 #[derive(SystemParam)]
@@ -200,11 +197,13 @@ pub(crate) fn place_joins(
 }
 
 pub(crate) fn enter_world(
-    due: On<AdmissionDue>,
+    In(Login {
+        entity: connection,
+        refusal,
+    }): In<Login>,
     mut connections: Query<
         (
-            &AwaitingAdmission,
-            Option<&LoginRefusal>,
+            &GameProfile,
             &HostAnchorRef,
             &mut ConnectionState,
             &mut ServerSideConnection,
@@ -216,18 +215,15 @@ pub(crate) fn enter_world(
     mut dim_inputs: ResMut<DimInputs>,
     dimension_list: Option<Res<DimensionList>>,
     sources: JoinSources,
-    mut broadcasts: MessageWriter<OutboundPlayerPacket>,
     mut commands: Commands,
 ) {
-    let connection: Entity = due.connection;
-    let Ok((awaiting, refusal, &HostAnchorRef(anchor), mut state, mut con, info)) =
+    let Ok((profile, &HostAnchorRef(anchor), mut state, mut con, info)) =
         connections.get_mut(connection)
     else {
         return;
     };
-    let AwaitingAdmission(profile) = awaiting;
     let entered = match refusal {
-        Some(LoginRefusal(reason)) => Err(reason.clone()),
+        Some(reason) => Err(reason),
         None => sessions
             .get_mut(anchor)
             .ok()
@@ -261,11 +257,7 @@ pub(crate) fn enter_world(
                 );
                 if sent {
                     placement.set(Place::Joining(dim));
-                    let text = presence_text(
-                        profile.username.clone().into_text(),
-                        "multiplayer.player.joined",
-                    );
-                    broadcasts.write_batch(broadcast_message(&text));
+                    commands.trigger(Join { entity: connection });
                 }
                 sent
             })
@@ -278,7 +270,7 @@ pub(crate) fn enter_world(
         .entity(anchor)
         .remove::<(JoinRequest, PreparedJoin)>();
     let mut connection = commands.entity(connection);
-    connection.remove::<(AwaitingAdmission, LoginRefusal, ConfigurationStep)>();
+    connection.remove::<ConfigurationStep>();
     match entered {
         Ok(()) => {
             state.set_if_neq(ConnectionState::Game);

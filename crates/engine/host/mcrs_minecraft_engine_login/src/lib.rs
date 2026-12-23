@@ -1,5 +1,6 @@
 #![recursion_limit = "2048"]
 
+mod admission;
 mod admission_request;
 pub mod configuration;
 mod has_joined_stage;

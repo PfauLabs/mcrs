@@ -1,32 +1,35 @@
-use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::event::EntityEvent;
 use bevy_ecs::system::Commands;
+use bevy_ecs::world::World;
+use mcrs_minecraft_engine_bus::server_side_connection_event::{Auth, Login};
 use mcrs_minecraft_engine_shared::GameProfile;
-use mcrs_minecraft_text::Text;
 
-#[derive(Component, Debug)]
-pub struct AwaitingAdmission(pub GameProfile);
+use crate::admission::admit_login;
+use crate::join_sources::enter_world;
 
-#[derive(Component, Debug)]
-pub struct LoginRefusal(pub Text);
-
-#[derive(EntityEvent, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LoginGate {
-    #[event_target]
-    pub connection: Entity,
+pub(crate) fn request_auth(mut commands: Commands, connection: Entity, profile: GameProfile) {
+    commands.entity(connection).insert(profile);
+    commands.queue(move |world: &mut World| {
+        let mut auth = Auth {
+            entity: connection,
+            refusal: None,
+        };
+        world.trigger_ref(&mut auth);
+        if let Err(error) = world.run_system_cached_with(admit_login, auth) {
+            tracing::error!(%error, "a login was not decided");
+        }
+    });
 }
 
-#[derive(EntityEvent, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct AdmissionDue {
-    #[event_target]
-    pub(crate) connection: Entity,
-}
-
-pub(crate) fn request_admission(mut commands: Commands, connection: Entity, profile: GameProfile) {
-    commands
-        .entity(connection)
-        .insert(AwaitingAdmission(profile));
-    commands.trigger(LoginGate { connection });
-    commands.trigger(AdmissionDue { connection });
+pub(crate) fn request_entry(mut commands: Commands, connection: Entity) {
+    commands.queue(move |world: &mut World| {
+        let mut login = Login {
+            entity: connection,
+            refusal: None,
+        };
+        world.trigger_ref(&mut login);
+        if let Err(error) = world.run_system_cached_with(enter_world, login) {
+            tracing::error!(%error, "an entry to the world was not decided");
+        }
+    });
 }

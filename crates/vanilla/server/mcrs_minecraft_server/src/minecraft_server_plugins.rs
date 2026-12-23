@@ -15,7 +15,9 @@ use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, Serv
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
 use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
-use mcrs_minecraft_vanilla_chat::{ChatCommandsPlugin, ChatPlugin};
+use mcrs_minecraft_vanilla_chat::{
+    ChatCommandsPlugin, ChatPlugin, JoinAnnouncerPlugin, LeaveAnnouncerPlugin,
+};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_death::{DeathDropsPlugin, DeathMessagesPlugin};
@@ -107,6 +109,8 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaDifficultyRequestsPlugin)
             .add(ServerStateCommandsPlugin)
             .add(ChatCommandsPlugin)
+            .add(JoinAnnouncerPlugin)
+            .add(LeaveAnnouncerPlugin)
             .add(LocateCommandPlugin)
             .add(self.worlds)
             .add(VanillaChatPlugin)

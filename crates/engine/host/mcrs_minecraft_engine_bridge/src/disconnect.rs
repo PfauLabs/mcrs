@@ -2,23 +2,21 @@ use bevy_app::{App, Plugin};
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Remove;
-use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::{Commands, Query, ResMut};
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, broadcast_message};
+use bevy_ecs::world::World;
+use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_engine_bus::server_side_connection_event::Leave;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::{
     Place, PlayerSession, Session, SessionAnchors, SessionPlacement,
 };
-use mcrs_minecraft_protocol::uuid::Uuid;
 
 use crate::bridge_queue::OutboundQueue;
 use crate::dim_inputs::DimInputs;
 use crate::session::{HostAnchorRef, SessionConnection};
 use mcrs_minecraft_engine_channel::ToDim;
-use mcrs_minecraft_engine_shared::{
-    GameProfile, InboundPlayerDespawn, player_display_name, presence_text,
-};
+use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn};
 
 pub type LeavingSessions<'w, 's> = Query<
     'w,
@@ -33,8 +31,6 @@ pub type LeavingSessions<'w, 's> = Query<
 
 #[derive(Component, Debug)]
 pub struct Departing {
-    pub id: Uuid,
-    pub name: String,
     pub dim: Entity,
     pub session: PlayerSession,
 }
@@ -76,12 +72,13 @@ pub fn process_disconnect(
         && let Some(profile) = profile
         && let Some(dim) = releasing
     {
-        commands.spawn(Departing {
-            id: profile.id,
-            name: profile.username.clone(),
-            dim,
-            session: session.0,
-        });
+        commands.spawn((
+            profile.clone(),
+            Departing {
+                dim,
+                session: session.0,
+            },
+        ));
     }
     placement.set(Place::Unplaced);
 
@@ -106,18 +103,13 @@ pub fn despawn_from_dim(
     })
 }
 
-fn announce_leave(
-    removed: On<Remove<Departing>>,
-    departing: Query<&Departing>,
-    mut broadcasts: MessageWriter<OutboundPlayerPacket>,
-) {
-    if let Ok(departing) = departing.get(removed.event().entity) {
-        let text = presence_text(
-            player_display_name(&departing.name, departing.id),
-            "multiplayer.player.left",
-        );
-        broadcasts.write_batch(broadcast_message(&text));
+pub fn release_departing(world: &mut World, departing: Entity) {
+    if world.get::<Departing>(departing).is_none() {
+        return;
     }
+    world.trigger(Leave { entity: departing });
+    world.flush();
+    world.despawn(departing);
 }
 
 pub struct DisconnectProtocolPlugin;
@@ -127,6 +119,5 @@ impl Plugin for DisconnectProtocolPlugin {
         app.init_resource::<SessionAnchors>();
         app.add_message::<OutboundPlayerPacket>();
         app.add_observer(on_player_disconnect);
-        app.add_observer(announce_leave);
     }
 }

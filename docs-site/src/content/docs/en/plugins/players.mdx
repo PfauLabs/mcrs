@@ -8,6 +8,10 @@ audience: [jvm]
 stability: stable
 tracking: [1072]
 sources:
+  - crates/engine/core/mcrs_minecraft_engine_bus/src/server_side_connection_event.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/join_announcer.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/leave_announcer.rs
+  - crates/app/client/mcrs_minecraft_client_local_server/src/host_presence.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs
   - crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs
@@ -153,6 +157,33 @@ A swing with the cause `SwingSource::Command` includes the actor exactly once, e
 This is server packet delivery. The mcrs client does not consume the swing packet or render its animation yet.
 
 For health, damage filters, death messages and respawn requests, see [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/).
+
+## Observe a login, a join and a leave
+
+The module `server_side_connection_event` of `mcrs_minecraft_engine_bus` holds four events, named after the events of SpongeAPI. They run in the host app, not in a dimension world, so add the observer with `app.add_observer(...)` on the server app.
+
+| Event | When | What an observer can change |
+|---|---|---|
+| `Auth` | the profile is known, before the server accepts the login | `refusal`: `Some(text)` refuses the player with this text |
+| `Login` | the configuration is finished, before the player enters the world | `refusal`, as in `Auth` |
+| `Join` | a dimension world took the player | nothing, it reports a fact |
+| `Leave` | the dimension world let the player go | nothing, it reports a fact |
+
+Each event carries an entity. Read the `GameProfile` of that entity to know the player. In `Leave` the connection is already gone, so the entity is a record of the departure, and it exists only until the observers ran.
+
+### Change or turn off the join and leave lines
+
+The engine writes no chat line itself. `JoinAnnouncerPlugin` and `LeaveAnnouncerPlugin` of `mcrs_minecraft_vanilla_chat` observe `Join` and `Leave`. Each builds the vanilla line, raises `JoinAnnouncement` or `LeaveAnnouncement` on the same entity, and sends what the observers left in it.
+
+<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/join_announcer.rs" from={"#[derive(EntityEvent, Clone, Debug)]\npub struct JoinAnnouncement"} title="JoinAnnouncement" />
+
+`message` holds the vanilla line. Set it to `None` and nobody gets a line, the server console included. An `audience` other than `AllPlayers` also keeps the line out of the console. To turn off all join lines, disable the plugin with `disable::<JoinAnnouncerPlugin>()` on the plugin group, as [Remove and replace vanilla parts](/docs/en/plugins/customize-server/) shows.
+
+A local world of the mcrs client hides the lines of its owner this way, and guests keep theirs:
+
+<Example file="crates/app/client/mcrs_minecraft_client_local_server/src/host_presence.rs" from="fn hide_host_join(" title="The owner of a local world joins without a line" />
+
+The ban list and the whitelist of `AccessPlugin` are observers of `Auth` and `Login`. Bevy gives observers no order, so a plugin cannot reliably lift the refusal of another plugin.
 
 ## Send a message to a player
 

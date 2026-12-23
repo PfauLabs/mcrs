@@ -1453,23 +1453,8 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_login::login::Admission",
-      "fingerprint": "feeb417767f7c865"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_login::login::AwaitingForwarding",
       "fingerprint": "15f15272d76089a1"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_login::login::ChatSessionId",
-      "fingerprint": "b883abef54f7920b"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_login::login::LoginReplies",
-      "fingerprint": "a41646c3073de383"
     },
     {
       "rule": "pub-without-workspace-user",

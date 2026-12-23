@@ -713,17 +713,16 @@ The points for the engine:
    - with no gate, the engine admits each profile that passes its own limits;
    - the limits of the engine stay in the engine: the full server and the join rate.
 
-   The shape is a gate event and a gate observer. It has three public items in `login.rs`:
-   - `AwaitingAdmission` holds the profile on the connection until the engine admits it;
-   - `LoginGate` is the gate event. The engine triggers it on the connection when the profile
-     is known, and again at the entry to the world, because a list can change between the two.
-     The `ConnectionState` of the connection is `Login` at the first and `Configuration` at the
-     second;
-   - `LoginRefusal` holds the text of a refusal. A gate observer puts it on the connection.
+   The shape is two events in the module `server_side_connection_event` of `engine_bus`. The
+   profile is the component `GameProfile` of the connection.
+   - The engine triggers `Auth` on the connection when the profile is known.
+   - The engine triggers `Login` on the connection at the entry to the world, because a list can
+     change between the two.
+   - An observer sets the field `refusal` of the event to a text to refuse the connection.
 
-   The engine then triggers a private event. Its observer refuses the connection with the text
-   of `LoginRefusal`, or it applies the limits of the engine and admits. The shape uses no trait
-   object and no stored closure.
+   After the observers, the engine reads `refusal`. It refuses the connection with the text, or
+   it applies its own limits and admits. The answer is a field and not a component, because it
+   has no use after the engine reads it. The shape uses no trait object and no stored closure.
 
    The first text proposed a public system set. A system set does not keep the behaviour, for
    two reasons:
@@ -731,9 +730,8 @@ The points for the engine:
      each login before it in the same tick: the full server, the count for each address and the
      duplicate session. A system set moves the admission to a later system, and two logins of
      one tick then do not see each other.
-   - The engine grants the operator status to a local player when `GameProfile` goes on the
-     connection. An operator passes the whitelist. Thus the profile stays in
-     `AwaitingAdmission` until the gate is done, and the grant comes after the whitelist check.
+   - An operator passes the whitelist. Thus the engine grants the operator status to a local
+     player when it accepts the login, and that comes after the whitelist check.
 2. **`CoordinatorPlugin` does not add `BanListHostPlugin` and `WhitelistHostPlugin`.** The two
    files leave `engine_host`: 29 entries become 27.
 3. **`ServerNetworkPlugin` loses the fields `whitelist` and `banlist`.** `AccessPlugin` takes
@@ -812,8 +810,7 @@ count to `engine_bridge`. Thus the two steps run one after the other, in any ord
    packet. The rule decides `op.rs`, and it decides step 3. If a local server registers `ban`,
    `pardon`, `banlist` or `whitelist`, `mcrs_minecraft_server` must add the plugin, the client
    is no witness, and step 3 does not run.
-2. **The plugin point.** Add the gate event, `AwaitingAdmission` and `LoginRefusal` to
-   `login.rs`. Move the ban check and the whitelist check of `Admission::admit` into one gate
+2. **The plugin point.** Add the two gate events that point 1 of the engine describes. Move the ban check and the whitelist check of `Admission::admit` into one gate
    observer of the same crate.
    The gate reads `OpList`: an operator passes the whitelist. `JoinCheck`, `banned_reason` and
    `not_whitelisted_reason` have no caller outside `login.rs`.

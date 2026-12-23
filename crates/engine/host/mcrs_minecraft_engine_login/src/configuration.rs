@@ -1,5 +1,5 @@
-use crate::admission_request::request_admission;
-use crate::join_sources::{PreparedJoin, enter_world, place_joins, request_joins};
+use crate::admission_request::request_entry;
+use crate::join_sources::{PreparedJoin, place_joins, request_joins};
 use crate::session_state::{ConfigurationStep, SessionsById, duplicate_login_reason};
 use bevy_app::{App, Plugin, Update};
 use bevy_ecs::change_detection::DetectChangesMut;
@@ -52,7 +52,6 @@ impl Plugin for ConfigurationStatePlugin {
         app.add_observer(on_known_packs_response);
         app.add_observer(on_configuration_ack);
         app.add_observer(begin_entry);
-        app.add_observer(enter_world);
         app.add_observer(on_game_configuration_ack);
         app.add_message::<JoinPrepared>();
         app.add_systems(
@@ -289,7 +288,7 @@ fn begin_entry(
             .remove::<ServerSideConnection>();
         return;
     }
-    request_admission(commands, due.connection, profile.clone());
+    request_entry(commands, due.connection);
 }
 
 fn on_game_configuration_ack(
