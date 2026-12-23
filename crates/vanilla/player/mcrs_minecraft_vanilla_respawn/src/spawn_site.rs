@@ -85,11 +85,10 @@ impl SpawnSite<'_, '_> {
     pub(crate) fn world_spawn(&self) -> Option<Respawn> {
         let saved = self.saved.as_deref();
         let target = self.respawn_dimension(saved)?;
-        let spawn = spawn_block(saved);
         let placed = self.is_own(target).then(|| self.placement()).flatten();
         let (translation, search) = match placed {
             Some(translation) => (translation, SpawnSearch::Done),
-            None => (lower_face_centre(spawn), SpawnSearch::InTarget),
+            None => (self.spawn_centre(), SpawnSearch::InTarget),
         };
         Some(Respawn {
             dimension: target.label,
@@ -151,7 +150,10 @@ impl SpawnSite<'_, '_> {
     }
 
     pub(crate) fn placement(&self) -> Option<DVec3> {
-        (self.default_mode() == GameMode::Spectator || self.is_loaded())
+        if self.default_mode() == GameMode::Spectator {
+            return Some(self.spawn_centre());
+        }
+        self.is_loaded()
             .then(|| self.adjusted(spawn_block(self.saved.as_deref())))
     }
 
@@ -164,11 +166,11 @@ impl SpawnSite<'_, '_> {
             return false;
         };
         self.join_columns().columns().all(|column| {
-            let withheld = self
+            let can_land = self
                 .store
                 .as_deref()
-                .is_some_and(|store| store.is_withheld(column));
-            withheld
+                .is_some_and(|store| store.can_land(column));
+            !can_land
                 || index
                     .get(&column)
                     .is_some_and(|slot| self.columns.contains(slot.entity))
@@ -192,10 +194,6 @@ impl SpawnSite<'_, '_> {
 
     fn adjusted(&self, spawn: BlockPos) -> DVec3 {
         let centre = lower_face_centre(spawn);
-        let mode = self.default_mode();
-        if mode == GameMode::Spectator {
-            return centre;
-        }
         let Ok((dimension, config, index)) = self.dimension.single() else {
             return centre;
         };
@@ -211,7 +209,7 @@ impl SpawnSite<'_, '_> {
             min_y: config.min_y,
             max_y: config.max_y(),
         };
-        if mode == GameMode::Adventure {
+        if self.default_mode() == GameMode::Adventure {
             return blocks.height_fix(spawn).unwrap_or(centre);
         }
         let radius = self.search_radius();

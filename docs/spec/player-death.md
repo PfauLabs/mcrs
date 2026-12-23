@@ -1228,8 +1228,9 @@ empty. A player that keeps its inventory (PLD-DRP-001) sends no such packet.
 - **Rule:** PLD-RSP-005 and PLD-RSP-007.
 - **Reference:** the spawn placement always has the blocks of the column of `S`.
 - **Behavior:** the server can hold no blocks of a column, because it cannot read the saved column
-  (`persistence.md`, SAVE-QUARANTINE-002) or because the generation of the column failed. Such a
-  column is not a valid candidate. When no candidate is valid and the column of `S` has no blocks,
+  (`persistence.md`, SAVE-QUARANTINE-002) or because the generation of the column failed. This is
+  also true for an absent column of a dimension that has no world generator. The respawn does not
+  wait for such a column, and the column is not a valid candidate. When no candidate is valid and the column of `S` has no blocks,
   the result is the bottom centre of `S`. The server does no height fix there. It does not find the
   position again when the column loads.
 - **Reason:** a height fix without blocks gives the minimum height of the dimension. The player is
