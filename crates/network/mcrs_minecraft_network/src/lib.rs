@@ -30,7 +30,7 @@ pub use crate::packet_io_error::PacketIoError;
 pub use crate::session_end::{
     ConnectionPackets, DisconnectBodies, EndReason, KeepAliveSource, SendError,
 };
-pub use crate::shared_frames::{SharedAppend, SharedFrames};
+pub use crate::shared_frames::{PacketLife, SharedAppend, SharedFrames};
 #[cfg(not(target_family = "wasm"))]
 pub use crate::writer_wakes::WriterWakes;
 

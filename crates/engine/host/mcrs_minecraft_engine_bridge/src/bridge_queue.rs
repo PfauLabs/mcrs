@@ -3,6 +3,7 @@ use std::collections::VecDeque;
 use bevy_ecs::component::Component;
 use bytes::Bytes;
 use mcrs_minecraft_engine_connection::PacketKind;
+use mcrs_minecraft_network::PacketLife;
 
 use crate::player_chat_index::PlayerChatIndex;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
@@ -43,6 +44,7 @@ pub enum QueuedPacket {
 pub struct EncodedPacket {
     pub kind: PacketKind,
     pub changes_prediction: bool,
+    pub life: PacketLife,
     pub packet: Bytes,
 }
 
@@ -103,6 +105,7 @@ impl From<PacketPayload> for QueuedPacket {
                 Self::Encoded(EncodedPacket {
                     kind,
                     changes_prediction,
+                    life: PacketLife::Held,
                     packet,
                 })
             }

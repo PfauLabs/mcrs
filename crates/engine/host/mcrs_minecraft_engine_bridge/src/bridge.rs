@@ -56,7 +56,7 @@ use mcrs_minecraft_engine_connection::{ConnectionBuffers, NetworkRuntime, Server
 use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_packet_events::{Malformed, PacketDispatcher};
 use mcrs_minecraft_network::{
-    Instant, RawConnection, SendError, SharedAppend, SharedFrames, WriterWakes,
+    Instant, PacketLife, RawConnection, SendError, SharedAppend, SharedFrames, WriterWakes,
 };
 use mcrs_minecraft_network_server::{PingLimits, PlayPings};
 use mcrs_minecraft_protocol::ConnectionState;
@@ -261,6 +261,7 @@ fn encode_once(
     Ok(QueuedPacket::Encoded(EncodedPacket {
         kind,
         changes_prediction,
+        life: PacketLife::Dispatch,
         packet: Bytes::copy_from_slice(&buffer.0),
     }))
 }
@@ -475,7 +476,7 @@ fn count_recipients(
 ) {
     for queued in queue.iter() {
         if let QueuedPacket::Encoded(encoded) = queued {
-            raw.add_shared_recipient(&encoded.packet, frames);
+            raw.add_shared_recipient(&encoded.packet, encoded.life, frames);
         }
     }
 }

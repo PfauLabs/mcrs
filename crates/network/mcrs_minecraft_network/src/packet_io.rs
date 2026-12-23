@@ -10,7 +10,7 @@ use crate::outbound::{
 };
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
-use crate::shared_frames::{FrameTarget, SharedAppend, SharedFrames, SharedOutput};
+use crate::shared_frames::{FrameTarget, PacketLife, SharedAppend, SharedFrames, SharedOutput};
 #[cfg(not(target_family = "wasm"))]
 use crate::writer_wakes::WriterWakes;
 use crate::{Instant, ReceivedPacket};
@@ -1247,9 +1247,14 @@ impl<T: FrameTransform> RawConnection<T> {
         })
     }
 
-    pub fn add_shared_recipient(&self, packet: &Bytes, frames: &mut SharedFrames<T>) {
+    pub fn add_shared_recipient(
+        &self,
+        packet: &Bytes,
+        life: PacketLife,
+        frames: &mut SharedFrames<T>,
+    ) {
         if let Some(target) = self.frame_target(packet) {
-            frames.add_recipient(packet, target);
+            frames.add_recipient(packet, life, target);
         }
     }
 
@@ -1444,8 +1449,8 @@ mod tests {
         let (mut raw, _outbound, _inbound) = RawConnection::<T>::new_for_test_full(8);
         let packet = Bytes::from_static(&[0x05, 1, 2, 3]);
         let mut frames = SharedFrames::<T>::default();
-        raw.add_shared_recipient(&packet, &mut frames);
-        raw.add_shared_recipient(&packet, &mut frames);
+        raw.add_shared_recipient(&packet, PacketLife::Dispatch, &mut frames);
+        raw.add_shared_recipient(&packet, PacketLife::Dispatch, &mut frames);
         raw.append_shared(packet, &mut frames, &mut FrameBuffers::default())
             .unwrap()
     }

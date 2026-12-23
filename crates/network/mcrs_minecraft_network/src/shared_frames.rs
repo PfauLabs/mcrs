@@ -26,6 +26,12 @@ pub enum SharedAppend {
     FrameReused,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PacketLife {
+    Dispatch,
+    Held,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct PacketKey {
     address: usize,
@@ -43,6 +49,7 @@ impl PacketKey {
 
 struct SharedPacket<T: FrameTransform> {
     packet: Bytes,
+    life: PacketLife,
     kept: bool,
     forms: Vec<FormFrame<T>>,
 }
@@ -91,13 +98,22 @@ impl<T: FrameTransform> Default for SharedFrames<T> {
 }
 
 impl<T: FrameTransform> SharedFrames<T> {
-    pub(crate) fn add_recipient(&mut self, packet: &Bytes, target: FrameTarget<T>) {
+    pub(crate) fn add_recipient(
+        &mut self,
+        packet: &Bytes,
+        life: PacketLife,
+        target: FrameTarget<T>,
+    ) {
         let key = PacketKey::of(packet);
         let entry = self.packets.entry(key).or_insert_with(|| SharedPacket {
             packet: packet.clone(),
+            life,
             kept: false,
             forms: Vec::new(),
         });
+        if life == PacketLife::Held {
+            entry.life = PacketLife::Held;
+        }
         if entry
             .forms
             .iter()
@@ -144,6 +160,10 @@ impl<T: FrameTransform> SharedFrames<T> {
             let Some(entry) = self.packets.get_mut(&key) else {
                 continue;
             };
+            if entry.life == PacketLife::Dispatch {
+                self.packets.remove(&key);
+                continue;
+            }
             for form in &mut entry.forms {
                 form.recipients_in_dispatch = 0;
             }
@@ -244,7 +264,7 @@ mod tests {
         let packet = Bytes::from(vec![7; 1000]);
         let mut frames = SharedFrames::<Identity>::default();
         for target in [PLAIN, COMPRESSED, COMPRESSED] {
-            frames.add_recipient(&packet, target);
+            frames.add_recipient(&packet, PacketLife::Dispatch, target);
         }
         let made = [PLAIN, COMPRESSED].map(|target| {
             frames
@@ -256,12 +276,24 @@ mod tests {
     }
 
     #[test]
-    fn an_entry_lives_as_long_as_another_owner_holds_its_packet() {
+    fn slices_of_one_buffer_leave_the_cache_with_their_dispatch() {
+        let buffer = Bytes::from(vec![7; 1000]);
+        let mut frames = SharedFrames::<Identity>::default();
+        for range in [0..500, 500..1000] {
+            frames.add_recipient(&buffer.slice(range), PacketLife::Dispatch, COMPRESSED);
+        }
+        drop(buffer);
+        frames.end_dispatch();
+        assert!(frames.is_empty());
+    }
+
+    #[test]
+    fn a_held_entry_lives_as_long_as_another_owner_holds_its_packet() {
         let packet = Bytes::from(vec![7; 1000]);
         let mut frames = SharedFrames::<Identity>::default();
-        frames.add_recipient(&packet, COMPRESSED);
+        frames.add_recipient(&packet, PacketLife::Held, COMPRESSED);
         frames.end_dispatch();
-        frames.add_recipient(&packet, COMPRESSED);
+        frames.add_recipient(&packet, PacketLife::Held, COMPRESSED);
         assert!(
             frames
                 .make(&packet, &COMPRESSED, unchanged(&packet))
