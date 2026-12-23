@@ -36,7 +36,7 @@ use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registry_load::{ErrorChain, RegistryAdditions};
 use mcrs_minecraft_save::{SaveError, SaveLock};
 use mcrs_minecraft_server::MinecraftServerPlugins;
-use mcrs_minecraft_server_settings::ServerSettings;
+use mcrs_minecraft_server_settings::WorldSettings;
 use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
 
 const CLIENT_RESERVED_THREADS: usize = 1;
@@ -48,7 +48,7 @@ pub struct LocalServerPlugin {
     pub ops_file: Option<PathBuf>,
     pub username: String,
     pub open_to_lan: bool,
-    pub settings: ServerSettings,
+    pub world: WorldSettings,
     pub extend_server: fn(&mut App),
 }
 
@@ -223,7 +223,7 @@ fn open_local_world(
 
 fn server_plugins(settings: &LocalServerPlugin) -> MinecraftServerPlugins {
     let mut defaults = MinecraftServerPlugins::default();
-    if let Some(join_distance) = settings.settings.join_distance {
+    if let Some(join_distance) = settings.world.join_distance {
         defaults.respawn.join_distance = join_distance;
     }
     MinecraftServerPlugins {
@@ -235,7 +235,7 @@ fn server_plugins(settings: &LocalServerPlugin) -> MinecraftServerPlugins {
         },
         ..defaults
     }
-    .with_local_packs(settings.settings.local_packs.iter().cloned())
+    .with_local_packs(settings.world.local_packs.iter().cloned())
     .with_thread_budget(server_threads())
 }
 
@@ -319,12 +319,12 @@ fn build_server(
                     })
                     .chain(listed),
                 ),
-                seed: settings.settings.world_seed,
-                preset: settings.settings.world_preset,
+                seed: settings.world.seed,
+                preset: settings.world.preset,
                 default_game_mode: None,
                 start_difficulty: None,
                 host: Some(profile),
-                spawn: settings.settings.spawn,
+                spawn: settings.world.spawn,
                 synchronous_writes: SynchronousWrites::Off,
                 ..Default::default()
             },

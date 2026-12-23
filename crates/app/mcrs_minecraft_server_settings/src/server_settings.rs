@@ -8,7 +8,9 @@ use core::num::NonZeroUsize;
 use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_game_mode::GameMode;
 
+use crate::reader::{Reader, flag};
 use crate::setting_error::{SettingError, SettingOutcome, SettingProblem};
+use crate::world_settings::WorldSettings;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LoginModeSetting {
@@ -28,207 +30,16 @@ impl fmt::Debug for Secret {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub struct ServerSettings {
-    pub port: Option<u16>,
-    pub compute_threads: Option<NonZeroUsize>,
-    pub world_seed: u64,
-    pub world_preset: String,
-    pub default_game_mode: Option<GameMode>,
-    pub difficulty: Difficulty,
-    pub mob_ai: bool,
-    pub lan_announce: bool,
-    pub compression_threshold: Option<i32>,
-    pub accept_transfers: bool,
-    pub enable_status: bool,
-    pub hide_online_players: bool,
-    pub login_mode: LoginModeSetting,
-    pub prevent_proxy_connections: bool,
-    pub key_rotation_period_seconds: u32,
-    pub proxy_upstreams: Vec<IpAddr>,
-    pub local_packs: Vec<String>,
-    pub spawn: Option<[f64; 3]>,
-    pub join_distance: Option<u8>,
-    pub metrics_address: Option<SocketAddr>,
-    pub keep_spawn_loaded: bool,
-}
-
-impl Default for ServerSettings {
-    fn default() -> Self {
-        Self {
-            port: None,
-            compute_threads: None,
-            world_seed: 0,
-            world_preset: "normal".to_owned(),
-            default_game_mode: None,
-            difficulty: Difficulty::Easy,
-            mob_ai: true,
-            lan_announce: true,
-            compression_threshold: None,
-            accept_transfers: false,
-            enable_status: true,
-            hide_online_players: false,
-            login_mode: LoginModeSetting::Online,
-            prevent_proxy_connections: false,
-            key_rotation_period_seconds: 60,
-            proxy_upstreams: Vec::new(),
-            local_packs: Vec::new(),
-            spawn: None,
-            join_distance: None,
-            metrics_address: None,
-            keep_spawn_loaded: false,
-        }
-    }
-}
-
-impl ServerSettings {
-    pub fn read(
-        lookup: impl Fn(&str) -> Option<String>,
-        mut report: impl FnMut(SettingError),
-    ) -> Self {
-        let defaults = Self::default();
-        let mut reader = Reader {
-            lookup: &lookup,
-            report: &mut report,
-        };
-        Self {
-            port: reader.read("PORT", "a port from 1 to 65535", positive),
-            compute_threads: reader.read("COMPUTE_THREADS", "a positive count", |raw| {
-                raw.parse().ok()
-            }),
-            world_seed: reader
-                .read("WORLD_SEED", "a signed or an unsigned 64-bit number", seed)
-                .unwrap_or(defaults.world_seed),
-            world_preset: reader
-                .read("WORLD_PRESET", "a preset name", |raw| {
-                    (!raw.is_empty()).then(|| raw.to_lowercase())
-                })
-                .unwrap_or(defaults.world_preset),
-            default_game_mode: reader.read("DEFAULT_GAMEMODE", "a game mode", |raw| {
-                raw.to_ascii_lowercase().parse().ok()
-            }),
-            difficulty: reader
-                .read("DIFFICULTY", "a difficulty name or id", |raw| {
-                    Difficulty::from_name_or_id(&raw.to_ascii_lowercase())
-                })
-                .unwrap_or(defaults.difficulty),
-            mob_ai: reader.flag("MOB_AI", defaults.mob_ai),
-            lan_announce: reader.flag("LAN_ANNOUNCE", defaults.lan_announce),
-            compression_threshold: reader.read("COMPRESSION_THRESHOLD", "a whole number", |raw| {
-                raw.parse().ok()
-            }),
-            accept_transfers: reader.flag("ACCEPT_TRANSFERS", defaults.accept_transfers),
-            enable_status: reader.flag("ENABLE_STATUS", defaults.enable_status),
-            hide_online_players: reader.flag("HIDE_ONLINE_PLAYERS", defaults.hide_online_players),
-            login_mode: reader
-                .login_mode(&defaults.login_mode)
-                .unwrap_or(defaults.login_mode),
-            prevent_proxy_connections: reader.flag(
-                "PREVENT_PROXY_CONNECTIONS",
-                defaults.prevent_proxy_connections,
-            ),
-            key_rotation_period_seconds: reader
-                .read(
-                    "KEY_ROTATION_PERIOD_SECONDS",
-                    "a whole number of seconds",
-                    |raw| raw.parse().ok(),
-                )
-                .unwrap_or(defaults.key_rotation_period_seconds),
-            proxy_upstreams: reader
-                .read_or_stop(
-                    "PROXY_UPSTREAMS",
-                    "IP addresses separated by commas",
-                    |raw| raw.split(',').map(|ip| ip.trim().parse().ok()).collect(),
-                )
-                .unwrap_or(defaults.proxy_upstreams),
-            local_packs: reader
-                .read(
-                    "LOCAL_PACKS",
-                    "pack folder names separated by commas",
-                    |raw| {
-                        raw.split(',')
-                            .map(str::trim)
-                            .filter(|name| !name.is_empty())
-                            .map(|name| pack_folder(name).then(|| name.to_owned()))
-                            .collect()
-                    },
-                )
-                .unwrap_or(defaults.local_packs),
-            spawn: reader.read("SPAWN", "x,y,z in blocks", |raw| {
-                let mut at = raw.split(',').map(|part| {
-                    part.trim()
-                        .parse::<f64>()
-                        .ok()
-                        .filter(|value| value.is_finite())
-                });
-                let spot = [at.next()??, at.next()??, at.next()??];
-                at.next().is_none().then_some(spot)
-            }),
-            join_distance: reader.read("JOIN_DISTANCE", "columns from 0 to 32", |raw| {
-                raw.parse().ok().filter(|columns| *columns <= 32)
-            }),
-            metrics_address: reader.read("METRICS_ADDRESS", "an IP address with a port", |raw| {
-                raw.parse().ok()
-            }),
-            keep_spawn_loaded: reader.flag("KEEP_SPAWN_LOADED", defaults.keep_spawn_loaded),
-        }
-    }
-}
-
-struct Reader<'a, L, R> {
-    lookup: &'a L,
-    report: &'a mut R,
-}
-
-impl<L: Fn(&str) -> Option<String>, R: FnMut(SettingError)> Reader<'_, L, R> {
-    fn read<T>(
-        &mut self,
-        name: &'static str,
-        expected: &'static str,
-        parse: impl FnOnce(&str) -> Option<T>,
-    ) -> Option<T> {
-        self.read_with(name, expected, SettingOutcome::KeepsDefault, parse)
-    }
-
-    fn read_or_stop<T>(
-        &mut self,
-        name: &'static str,
-        expected: &'static str,
-        parse: impl FnOnce(&str) -> Option<T>,
-    ) -> Option<T> {
-        self.read_with(name, expected, SettingOutcome::StopsStart, parse)
-    }
-
-    fn read_with<T>(
-        &mut self,
-        name: &'static str,
-        expected: &'static str,
-        outcome: SettingOutcome,
-        parse: impl FnOnce(&str) -> Option<T>,
-    ) -> Option<T> {
-        let value = (self.lookup)(name)?;
-        let parsed = parse(value.trim());
-        if parsed.is_none() {
-            (self.report)(SettingError {
-                name,
-                problem: SettingProblem::Unreadable { value, expected },
-                outcome,
-            });
-        }
-        parsed
-    }
-
-    fn flag(&mut self, name: &'static str, default: bool) -> bool {
-        self.read(name, "on or off", flag).unwrap_or(default)
-    }
-
-    fn login_mode(&mut self, default: &LoginModeSetting) -> Option<LoginModeSetting> {
-        let online = self.flag("ONLINE_MODE", *default == LoginModeSetting::Online);
-        let secret = Secret((self.lookup)("FORWARDING_SECRET").unwrap_or_default());
-        let tokens = (self.lookup)("FORWARDING_TOKENS").map_or_else(Vec::new, |raw| tokens(&raw));
-        let forwarding = if (self.lookup)("FORWARDING").is_some() {
-            self.read_or_stop(
+impl LoginModeSetting {
+    fn read_from<L: Fn(&str) -> Option<String>, R: FnMut(SettingError)>(
+        reader: &mut Reader<'_, L, R>,
+        default: &Self,
+    ) -> Option<Self> {
+        let online = reader.flag("ONLINE_MODE", *default == Self::Online);
+        let secret = Secret((reader.lookup)("FORWARDING_SECRET").unwrap_or_default());
+        let tokens = (reader.lookup)("FORWARDING_TOKENS").map_or_else(Vec::new, |raw| tokens(&raw));
+        let forwarding = if (reader.lookup)("FORWARDING").is_some() {
+            reader.read_or_stop(
                 "FORWARDING",
                 "off, velocity, bungeecord or bungeecord-unverified",
                 forwarding_mode,
@@ -256,19 +67,125 @@ impl<L: Fn(&str) -> Option<String>, R: FnMut(SettingError)> Reader<'_, L, R> {
         let mut refused = false;
         for (_, name, conflict) in conflicts.into_iter().filter(|(found, ..)| *found) {
             refused = true;
-            (self.report)(SettingError {
+            (reader.report)(SettingError {
                 name,
                 problem: SettingProblem::Conflict(conflict),
                 outcome: SettingOutcome::StopsStart,
             });
         }
         (!refused).then_some(match forwarding {
-            ForwardingMode::Off if online => LoginModeSetting::Online,
-            ForwardingMode::Off => LoginModeSetting::Offline,
-            ForwardingMode::Velocity => LoginModeSetting::Velocity(secret),
-            ForwardingMode::BungeeCord => LoginModeSetting::BungeeCord(tokens),
-            ForwardingMode::BungeeCordUnverified => LoginModeSetting::BungeeCordUnverified,
+            ForwardingMode::Off if online => Self::Online,
+            ForwardingMode::Off => Self::Offline,
+            ForwardingMode::Velocity => Self::Velocity(secret),
+            ForwardingMode::BungeeCord => Self::BungeeCord(tokens),
+            ForwardingMode::BungeeCordUnverified => Self::BungeeCordUnverified,
         })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct ServerSettings {
+    pub port: Option<u16>,
+    pub compute_threads: Option<NonZeroUsize>,
+    pub default_game_mode: Option<GameMode>,
+    pub difficulty: Difficulty,
+    pub mob_ai: bool,
+    pub lan_announce: bool,
+    pub compression_threshold: Option<i32>,
+    pub accept_transfers: bool,
+    pub enable_status: bool,
+    pub hide_online_players: bool,
+    pub login_mode: LoginModeSetting,
+    pub prevent_proxy_connections: bool,
+    pub key_rotation_period_seconds: u32,
+    pub proxy_upstreams: Vec<IpAddr>,
+    pub world: WorldSettings,
+    pub metrics_address: Option<SocketAddr>,
+    pub keep_spawn_loaded: bool,
+}
+
+impl Default for ServerSettings {
+    fn default() -> Self {
+        Self {
+            port: None,
+            compute_threads: None,
+            default_game_mode: None,
+            difficulty: Difficulty::Easy,
+            mob_ai: true,
+            lan_announce: true,
+            compression_threshold: None,
+            accept_transfers: false,
+            enable_status: true,
+            hide_online_players: false,
+            login_mode: LoginModeSetting::Online,
+            prevent_proxy_connections: false,
+            key_rotation_period_seconds: 60,
+            proxy_upstreams: Vec::new(),
+            world: WorldSettings::default(),
+            metrics_address: None,
+            keep_spawn_loaded: false,
+        }
+    }
+}
+
+impl ServerSettings {
+    pub fn read(
+        lookup: impl Fn(&str) -> Option<String>,
+        mut report: impl FnMut(SettingError),
+    ) -> Self {
+        let defaults = Self::default();
+        let mut reader = Reader {
+            lookup: &lookup,
+            report: &mut report,
+        };
+        Self {
+            port: reader.read("PORT", "a port from 1 to 65535", positive),
+            compute_threads: reader.read("COMPUTE_THREADS", "a positive count", |raw| {
+                raw.parse().ok()
+            }),
+            default_game_mode: reader.read("DEFAULT_GAMEMODE", "a game mode", |raw| {
+                raw.to_ascii_lowercase().parse().ok()
+            }),
+            difficulty: reader
+                .read("DIFFICULTY", "a difficulty name or id", |raw| {
+                    Difficulty::from_name_or_id(&raw.to_ascii_lowercase())
+                })
+                .unwrap_or(defaults.difficulty),
+            mob_ai: reader.flag("MOB_AI", defaults.mob_ai),
+            lan_announce: reader.flag("LAN_ANNOUNCE", defaults.lan_announce),
+            compression_threshold: reader.read("COMPRESSION_THRESHOLD", "a whole number", |raw| {
+                raw.parse().ok()
+            }),
+            accept_transfers: reader.flag("ACCEPT_TRANSFERS", defaults.accept_transfers),
+            enable_status: reader.flag("ENABLE_STATUS", defaults.enable_status),
+            hide_online_players: reader.flag("HIDE_ONLINE_PLAYERS", defaults.hide_online_players),
+            login_mode: LoginModeSetting::read_from(&mut reader, &defaults.login_mode)
+                .unwrap_or(defaults.login_mode),
+            prevent_proxy_connections: reader.flag(
+                "PREVENT_PROXY_CONNECTIONS",
+                defaults.prevent_proxy_connections,
+            ),
+            key_rotation_period_seconds: reader
+                .read(
+                    "KEY_ROTATION_PERIOD_SECONDS",
+                    "a whole number of seconds",
+                    |raw| raw.parse().ok(),
+                )
+                .unwrap_or(defaults.key_rotation_period_seconds),
+            proxy_upstreams: reader
+                .read_or_stop(
+                    "PROXY_UPSTREAMS",
+                    "IP addresses separated by commas",
+                    |raw| raw.split(',').map(|ip| ip.trim().parse().ok()).collect(),
+                )
+                .unwrap_or(defaults.proxy_upstreams),
+            world: WorldSettings::read_from(&mut reader),
+            metrics_address: reader.read("METRICS_ADDRESS", "an IP address with a port", |raw| {
+                raw.parse().ok()
+            }),
+            keep_spawn_loaded: reader.flag("KEEP_SPAWN_LOADED", defaults.keep_spawn_loaded),
+        }
     }
 }
 
@@ -278,14 +195,6 @@ enum ForwardingMode {
     Velocity,
     BungeeCord,
     BungeeCordUnverified,
-}
-
-fn flag(raw: &str) -> Option<bool> {
-    match raw.to_ascii_lowercase().as_str() {
-        "on" | "1" | "true" | "yes" => Some(true),
-        "off" | "0" | "false" | "no" => Some(false),
-        _ => None,
-    }
 }
 
 fn forwarding_mode(raw: &str) -> Option<ForwardingMode> {
@@ -312,19 +221,8 @@ fn tokens(raw: &str) -> Vec<Secret> {
         .collect()
 }
 
-fn pack_folder(name: &str) -> bool {
-    !matches!(name, "." | "..") && !name.contains(['/', '\\'])
-}
-
 fn positive(raw: &str) -> Option<u16> {
     raw.parse().ok().filter(|count| *count > 0)
-}
-
-fn seed(raw: &str) -> Option<u64> {
-    raw.parse::<i64>()
-        .map(|seed| seed as u64)
-        .or_else(|_| raw.parse::<u64>())
-        .ok()
 }
 
 #[cfg(test)]
@@ -379,8 +277,6 @@ mod tests {
             ServerSettings {
                 port: Some(25570),
                 compute_threads: NonZeroUsize::new(8),
-                world_seed: u64::MAX,
-                world_preset: "flat".to_owned(),
                 default_game_mode: Some(GameMode::Survival),
                 difficulty: Difficulty::Hard,
                 mob_ai: false,
@@ -397,9 +293,13 @@ mod tests {
                         .to_vec(),
                 ),
                 proxy_upstreams: vec![[192, 0, 2, 1].into(), core::net::Ipv6Addr::LOCALHOST.into()],
-                local_packs: vec!["worldgen".to_owned(), "probe".to_owned()],
-                spawn: Some([1.5, 70.0, -3.0]),
-                join_distance: Some(0),
+                world: WorldSettings {
+                    seed: u64::MAX,
+                    preset: "flat".to_owned(),
+                    local_packs: vec!["worldgen".to_owned(), "probe".to_owned()],
+                    spawn: Some([1.5, 70.0, -3.0]),
+                    join_distance: Some(0),
+                },
                 metrics_address: Some(([127, 0, 0, 1], 9100).into()),
                 keep_spawn_loaded: true,
             }
@@ -550,7 +450,7 @@ mod tests {
             ("JOIN_DISTANCE", "33"),
             ("METRICS_ADDRESS", "9100"),
         ]);
-        assert_eq!(settings.world_seed, u64::MAX, "an unsigned seed reads");
+        assert_eq!(settings.world.seed, u64::MAX, "an unsigned seed reads");
         assert_eq!(
             (
                 settings.port,

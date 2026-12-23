@@ -59,6 +59,7 @@ fn main() -> AppExit {
 fn respawn(settings: &ServerSettings) -> VanillaRespawnPlugin {
     VanillaRespawnPlugin {
         join_distance: settings
+            .world
             .join_distance
             .unwrap_or(VanillaRespawnPlugin::default().join_distance),
         residency: if settings.keep_spawn_loaded {
@@ -127,11 +128,11 @@ fn serve() -> AppExit {
         worlds: DimensionWorldsPlugin {
             world,
             ops,
-            seed: settings.world_seed,
-            preset: settings.world_preset.clone(),
+            seed: settings.world.seed,
+            preset: settings.world.preset.clone(),
             default_game_mode: settings.default_game_mode,
             start_difficulty: Some(settings.difficulty),
-            spawn: settings.spawn,
+            spawn: settings.world.spawn,
             ..Default::default()
         },
         world_gen: WorldGenPlugin::default(),
@@ -139,7 +140,7 @@ fn serve() -> AppExit {
         respawn: respawn(&settings),
         network,
     }
-    .with_local_packs(settings.local_packs.iter().cloned())
+    .with_local_packs(settings.world.local_packs.iter().cloned())
     .build();
     if !settings.mob_ai {
         server = server.disable::<VanillaMobAiPlugin>();
@@ -293,7 +294,7 @@ fn selector(settings: &ServerSettings, world: Option<&Path>) -> Selector {
     if world.is_some_and(|folder| folder.join("level.dat").is_file()) {
         selector
     } else {
-        selector.with_hashed_seed(obfuscate_seed(settings.world_seed as i64))
+        selector.with_hashed_seed(obfuscate_seed(settings.world.seed as i64))
     }
 }
 

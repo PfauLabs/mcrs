@@ -21,7 +21,7 @@ use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_protocol::{Bounded, WritePacket};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_save::SaveLock;
-use mcrs_minecraft_server_settings::ServerSettings;
+use mcrs_minecraft_server_settings::WorldSettings;
 
 use crate::boot::boot;
 use crate::stacks::{self, Entry, Stack};
@@ -57,7 +57,7 @@ pub(crate) fn local_client(extend_server: fn(&mut App), extra: impl FnOnce(&mut 
                 ops_file: None,
                 username: "Player".to_owned(),
                 open_to_lan: false,
-                settings: ServerSettings::default(),
+                world: WorldSettings::default(),
                 extend_server,
             },
         ))

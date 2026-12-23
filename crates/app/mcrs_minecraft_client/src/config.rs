@@ -272,8 +272,8 @@ impl Knobs {
     }
 
     #[cfg(all(feature = "singleplayer", not(target_family = "wasm")))]
-    pub fn server_settings(&self) -> mcrs_minecraft_server_settings::ServerSettings {
-        mcrs_minecraft_server_settings::ServerSettings::read(
+    pub fn world_settings(&self) -> mcrs_minecraft_server_settings::WorldSettings {
+        mcrs_minecraft_server_settings::WorldSettings::read(
             |name| self.knob(name).map(str::to_owned),
             |error| eprintln!("{error}"),
         )

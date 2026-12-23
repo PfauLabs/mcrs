@@ -16,7 +16,7 @@ use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use mcrs_minecraft_save::{
     NewWorld, NewWorldMode, SaveLock, WorldSummary, read_level_dat, write_level_dat,
 };
-use mcrs_minecraft_server_settings::ServerSettings;
+use mcrs_minecraft_server_settings::WorldSettings;
 
 const TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -83,7 +83,7 @@ fn server() -> LocalServerPlugin {
         ops_file: None,
         username: "Player".to_owned(),
         open_to_lan: false,
-        settings: ServerSettings::default(),
+        world: WorldSettings::default(),
         extend_server: |_| {},
     }
 }
