@@ -36,7 +36,7 @@ pub fn plugins() -> MinecraftServerPlugins {
         .map(|root| root.join("assets").display().to_string());
     plugins.network = ServerNetworkPlugin::embedded();
     plugins.network.announce_on_lan = false;
-    plugins.worlds.default_game_mode = GameMode::Creative;
+    plugins.worlds.default_game_mode = Some(GameMode::Creative);
     plugins
 }
 

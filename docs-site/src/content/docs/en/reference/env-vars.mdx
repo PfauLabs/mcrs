@@ -66,7 +66,7 @@ A variable that is on or off accepts `on`, `1`, `true` or `yes` for on, and `off
 | `MCRS_COMPUTE_THREADS` | plugin default | Size of the compute thread pool. A positive number. |
 | `MCRS_WORLD_SEED` | `0` | World seed, signed or unsigned 64-bit. A negative seed keeps its bits, like a Java long. |
 | `MCRS_WORLD_PRESET` | `normal` | World preset, short (`flat`) or namespaced (`minecraft:flat`), lower-cased. |
-| `MCRS_DEFAULT_GAMEMODE` | `creative` | Game mode of a new player: `survival`, `creative`, `adventure` or `spectator`. |
+| `MCRS_DEFAULT_GAMEMODE` | the mode of a saved world, `creative` otherwise | Game mode of a new player: `survival`, `creative`, `adventure` or `spectator`. A set value also applies to a saved world and replaces the mode in its `level.dat`. |
 | `MCRS_DIFFICULTY` | `easy` | World difficulty: `peaceful`, `easy`, `normal` or `hard`, or its number from `0` to `3`. Every start applies it over the saved difficulty; see [the difficulty of a world](/docs/en/server/worlds/#the-difficulty-is-set-at-every-start). |
 | `MCRS_MOB_AI` | on | Whether mobs think. Off removes the mob brain plugin. |
 | `MCRS_LAN_ANNOUNCE` | on | Whether the server announces itself on the local network. A server that listens on loopback never announces. |

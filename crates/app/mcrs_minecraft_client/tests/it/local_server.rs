@@ -11,13 +11,14 @@ use mcrs_minecraft_client_local_world::{
 };
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
-use mcrs_minecraft_engine_shared::{DefaultOpLevel, GameProfile, OpList, PlayerOpLevel};
+use mcrs_minecraft_engine_shared::{
+    DefaultGameMode, DefaultOpLevel, GameProfile, OpList, PlayerOpLevel,
+};
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_game_mode::{PlayerGameMode, PreviousGameMode};
 use mcrs_minecraft_item::inventory::slots;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_save::{SaveLock, WeatherData, write_weather};
-use mcrs_minecraft_server_settings::ServerSettings;
 
 use crate::local_world::{client, local_client, world_folder};
 use crate::stacks::stack_at;
@@ -151,7 +152,7 @@ fn a_new_local_player_joins_with_the_server_default_mode_the_first_slot_and_an_e
     assert_eq!(app.world().get::<Selected>(player), Some(&Selected(0)));
     assert_eq!(
         app.world().get::<PlayerGameMode>(player),
-        Some(&PlayerGameMode(ServerSettings::default().default_game_mode))
+        Some(&PlayerGameMode(DefaultGameMode::default().0))
     );
     assert_eq!(
         app.world().get::<PreviousGameMode>(player),

@@ -321,7 +321,7 @@ fn build_server(
                 ),
                 seed: settings.settings.world_seed,
                 preset: settings.settings.world_preset,
-                default_game_mode: settings.settings.default_game_mode,
+                default_game_mode: None,
                 start_difficulty: None,
                 host: Some(profile),
                 spawn: settings.settings.spawn,

@@ -39,7 +39,7 @@ pub(crate) fn bake_dimensions(
     preset: Res<WorldPresetName>,
     host: Option<Res<WorldHost>>,
     mut seed: ResMut<WorldSeed>,
-    mut game_mode: ResMut<DefaultGameMode>,
+    stated_mode: Option<Res<DefaultGameMode>>,
 ) {
     let baked = dimension_list(
         &registries,
@@ -48,7 +48,7 @@ pub(crate) fn bake_dimensions(
         &preset.0,
         host.map(|host| host.id),
         &mut seed,
-        &mut game_mode,
+        stated_mode.as_deref().map(|mode| mode.0),
     );
     match baked {
         Ok(BakedWorld {
@@ -58,7 +58,12 @@ pub(crate) fn bake_dimensions(
         }) => {
             info!(%source, dimensions = list.len(), "dimension list");
             if let Some(level) = level {
+                if let Some(mode) = GameMode::from_id(level.game_type) {
+                    commands.insert_resource(DefaultGameMode(mode));
+                }
                 commands.insert_resource(OpenedLevel(level));
+            } else if stated_mode.is_none() {
+                commands.init_resource::<DefaultGameMode>();
             }
             commands.insert_resource(DimensionList::new(
                 list.iter()
@@ -85,7 +90,7 @@ fn dimension_list(
     preset: &str,
     host: Option<Uuid>,
     seed: &mut WorldSeed,
-    game_mode: &mut DefaultGameMode,
+    stated_mode: Option<GameMode>,
 ) -> Result<BakedWorld, WorldOpenError> {
     let (saved, level) = match save {
         Some(save) => {
@@ -93,13 +98,10 @@ fn dimension_list(
                 dimensions: given.map(|given| &given.0),
                 preset,
                 seed: seed.0.cast_signed(),
-                game_mode: game_mode.0,
+                stated_mode,
             };
             let opened = open_world(&save.0, registries, &new_world, host)?;
             seed.0 = opened.seed.cast_unsigned();
-            if let Some(mode) = GameMode::from_id(opened.level.game_type) {
-                game_mode.0 = mode;
-            }
             (Some(opened.dimensions), Some(opened.level))
         }
         None => (None, None),
@@ -142,7 +144,7 @@ struct NewWorld<'a> {
     dimensions: Option<&'a Dimensions>,
     preset: &'a str,
     seed: i64,
-    game_mode: GameMode,
+    stated_mode: Option<GameMode>,
 }
 
 struct OpenedWorld {
@@ -188,18 +190,25 @@ fn open_world(
     let mut level = if let Some(level) = level {
         level
     } else {
-        let level = new_level(dir, new_world.game_mode);
+        let level = new_level(
+            dir,
+            new_world
+                .stated_mode
+                .unwrap_or(DefaultGameMode::default().0),
+        );
         write_level_dat(dir, &level)?;
         level
     };
-    let first_start = !level.initialized;
-    if first_start {
+    let read = level.clone();
+    if let Some(mode) = new_world.stated_mode {
+        level.game_type = mode.id();
+    }
+    if !level.initialized {
         level.spawn = RespawnData::default();
         level.initialized = true;
     }
-    let new_host = host.filter(|&host| level.singleplayer_uuid != Some(host));
-    level.singleplayer_uuid = new_host.or(level.singleplayer_uuid);
-    if first_start || new_host.is_some() {
+    level.singleplayer_uuid = host.or(level.singleplayer_uuid);
+    if level != read {
         write_level_dat(dir, &level)?;
     }
     Ok(OpenedWorld {
@@ -254,7 +263,7 @@ mod tests {
             dimensions: None,
             preset: "normal",
             seed: 42,
-            game_mode: GameMode::Creative,
+            stated_mode: None,
         };
         open_world(dir, test_registries(), &new_world, None)
     }

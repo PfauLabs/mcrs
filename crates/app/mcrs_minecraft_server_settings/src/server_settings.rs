@@ -16,7 +16,7 @@ pub struct ServerSettings {
     pub compute_threads: Option<NonZeroUsize>,
     pub world_seed: u64,
     pub world_preset: String,
-    pub default_game_mode: GameMode,
+    pub default_game_mode: Option<GameMode>,
     pub difficulty: Difficulty,
     pub mob_ai: bool,
     pub lan_announce: bool,
@@ -42,7 +42,7 @@ impl Default for ServerSettings {
             compute_threads: None,
             world_seed: 0,
             world_preset: "normal".to_owned(),
-            default_game_mode: GameMode::Creative,
+            default_game_mode: None,
             difficulty: Difficulty::Easy,
             mob_ai: true,
             lan_announce: true,
@@ -86,11 +86,9 @@ impl ServerSettings {
                     (!raw.is_empty()).then(|| raw.to_lowercase())
                 })
                 .unwrap_or(defaults.world_preset),
-            default_game_mode: reader
-                .read("DEFAULT_GAMEMODE", "a game mode", |raw| {
-                    raw.to_ascii_lowercase().parse().ok()
-                })
-                .unwrap_or(defaults.default_game_mode),
+            default_game_mode: reader.read("DEFAULT_GAMEMODE", "a game mode", |raw| {
+                raw.to_ascii_lowercase().parse().ok()
+            }),
             difficulty: reader
                 .read("DIFFICULTY", "a difficulty name or id", |raw| {
                     Difficulty::from_name_or_id(&raw.to_ascii_lowercase())
@@ -258,7 +256,7 @@ mod tests {
                 compute_threads: NonZeroUsize::new(8),
                 world_seed: u64::MAX,
                 world_preset: "flat".to_owned(),
-                default_game_mode: GameMode::Survival,
+                default_game_mode: Some(GameMode::Survival),
                 difficulty: Difficulty::Hard,
                 mob_ai: false,
                 lan_announce: false,
@@ -306,7 +304,7 @@ mod tests {
                 settings.difficulty,
                 settings.mob_ai
             ),
-            (None, None, GameMode::Creative, Difficulty::Easy, true)
+            (None, None, None, Difficulty::Easy, true)
         );
         assert_eq!(
             rejected,

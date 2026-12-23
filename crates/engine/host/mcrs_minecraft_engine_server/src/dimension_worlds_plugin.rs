@@ -32,7 +32,7 @@ pub struct DimensionWorldsPlugin {
     pub dimensions: Option<Dimensions>,
     pub ops: OpList,
     pub default_op_level: u8,
-    pub default_game_mode: GameMode,
+    pub default_game_mode: Option<GameMode>,
     pub start_difficulty: Option<Difficulty>,
     pub host: Option<WorldHost>,
     pub spawn: Option<[f64; 3]>,
@@ -51,7 +51,7 @@ impl Default for DimensionWorldsPlugin {
             dimensions: None,
             ops: OpList::default(),
             default_op_level: 0,
-            default_game_mode: GameMode::Creative,
+            default_game_mode: None,
             start_difficulty: None,
             host: None,
             spawn: None,
@@ -104,7 +104,9 @@ impl Plugin for DimensionWorldsPlugin {
         }
         app.insert_resource(self.ops.clone());
         app.insert_resource(DefaultOpLevel(PlayerOpLevel(self.default_op_level)));
-        app.insert_resource(DefaultGameMode(self.default_game_mode));
+        if let Some(mode) = self.default_game_mode {
+            app.insert_resource(DefaultGameMode(mode));
+        }
         if let Some(difficulty) = self.start_difficulty {
             app.insert_resource(StartDifficulty(difficulty));
         }
