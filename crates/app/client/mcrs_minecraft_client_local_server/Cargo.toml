@@ -34,7 +34,6 @@ mcrs_minecraft_registry_load.workspace = true
 mcrs_minecraft_save.workspace = true
 mcrs_minecraft_server.workspace = true
 mcrs_minecraft_server_settings.workspace = true
-mcrs_minecraft_vanilla_chat.workspace = true
 mcrs_minecraft_worldgen_builtin.workspace = true
 mcrs_minecraft_engine_item = { workspace = true, optional = true }
 mcrs_minecraft_engine_slots = { workspace = true, optional = true }

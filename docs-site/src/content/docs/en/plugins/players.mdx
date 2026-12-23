@@ -11,7 +11,6 @@ sources:
   - crates/engine/host/mcrs_minecraft_engine_connection/src/server_side_connection_event.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/join_announcer.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/leave_announcer.rs
-  - crates/app/client/mcrs_minecraft_client_local_server/src/host_presence.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs
   - crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs
@@ -178,10 +177,6 @@ The engine writes no chat line itself. `JoinAnnouncerPlugin` and `LeaveAnnouncer
 <Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/join_announcer.rs" from={"#[derive(EntityEvent, Clone, Debug)]\npub struct JoinAnnouncement"} title="JoinAnnouncement" />
 
 `message` holds the vanilla line. Set it to `None` and nobody gets a line, the server console included. The console prints the line for `AllPlayers`, and for a `PlayerSet` or a `SinglePlayer` that names `PlayerSession::SERVER`. So `SinglePlayer(PlayerSession::SERVER)` keeps the line in the console only. No `audience` delivers the join line to the joining player, because that player is not in the world yet. To turn off all join lines, disable the plugin with `disable::<JoinAnnouncerPlugin>()` on the plugin group, as [Remove and replace vanilla parts](/docs/en/plugins/customize-server/) shows.
-
-A local world of the mcrs client hides the lines of its owner this way, and guests keep theirs:
-
-<Example file="crates/app/client/mcrs_minecraft_client_local_server/src/host_presence.rs" from="fn hide_host_join(" title="The owner of a local world joins without a line" />
 
 The ban list and the whitelist of `AccessPlugin` are observers of `Auth` and `Login`. Bevy gives observers no order, so a plugin cannot reliably lift the refusal of another plugin.
 

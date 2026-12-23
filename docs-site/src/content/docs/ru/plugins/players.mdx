@@ -102,10 +102,6 @@ import Example from '~/components/Example.astro';
 
 В `message` лежит ванильная строка. Запишите туда `None`, и ее не получит никто, включая консоль сервера. Консоль печатает строку для `AllPlayers`, а также для `PlayerSet` или `SinglePlayer`, где указана `PlayerSession::SERVER`. Поэтому с `SinglePlayer(PlayerSession::SERVER)` строка останется только в консоли. Самому входящему игроку строка о входе не придет ни при какой `audience`: он еще не в мире. Чтобы выключить все строки о входе, отключите плагин через `disable::<JoinAnnouncerPlugin>()` на группе плагинов, как показано на странице [Убрать и заменить ванильные части](/docs/ru/plugins/customize-server/).
 
-Локальный мир клиента mcrs так скрывает строки о своем владельце, а строки о гостях остаются:
-
-<Example file="crates/app/client/mcrs_minecraft_client_local_server/src/host_presence.rs" from="fn hide_host_join(" title="Владелец локального мира входит без строки" />
-
 Бан-лист и whitelist из `AccessPlugin` - это наблюдатели `Auth` и `Login`. Порядка у наблюдателей в Bevy нет, поэтому надежно снять отказ другого плагина нельзя.
 
 ## Отправка сообщения игроку

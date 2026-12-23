@@ -39,8 +39,6 @@ use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_server_settings::ServerSettings;
 use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
 
-use crate::host_presence::HostPresencePlugin;
-
 const CLIENT_RESERVED_THREADS: usize = 1;
 
 #[derive(Clone)]
@@ -344,7 +342,6 @@ fn build_server(
         let mut server = App::new();
         server.insert_resource(WorldLock(lock));
         server.add_plugins(plugins);
-        server.add_plugins(HostPresencePlugin);
         if settings.open_to_lan {
             server.insert_resource(PauseRequest::new(PauseRule::Ignore));
         }
