@@ -19,7 +19,8 @@ use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::{BlockStateNumber, Direction};
 use mcrs_minecraft_engine_block_update::{BlockBroken, BlockSetRequest};
 use mcrs_minecraft_engine_bus::{
-    BlockActionAck, ColumnChange, OutboundPlayerPacket, PacketPayload, disconnect, to,
+    BlockActionAck, ColumnAudience, ColumnChange, OutboundPlayerPacket, PacketPayload, disconnect,
+    to,
 };
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
@@ -127,7 +128,7 @@ pub(crate) fn observed(
     ColumnChange {
         column: ColumnPos::from(pos),
         payload,
-        except,
+        audience: ColumnAudience::Holders { except },
     }
 }
 

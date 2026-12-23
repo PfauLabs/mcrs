@@ -10,7 +10,7 @@ use glam::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
-use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload};
+use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, PacketPayload};
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -151,6 +151,6 @@ fn level_event(pos: BlockPos, effect: i32, effect_data: i32) -> ColumnChange {
             effect_data,
             global: false,
         }),
-        except: None,
+        audience: ColumnAudience::Holders { except: None },
     }
 }

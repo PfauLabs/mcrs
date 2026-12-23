@@ -42,7 +42,8 @@ use crate::landed_columns::LandedColumns;
 use crate::light_codec::{build_delta_light_data, build_stored_light_data};
 use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_engine_bus::{
-    ColumnChange, ColumnRequest, ColumnVersion, PacketPayload, PlayerView, ViewerPosition,
+    ColumnAudience, ColumnChange, ColumnRequest, ColumnVersion, PacketPayload, PlayerView,
+    ViewerPosition,
 };
 use mcrs_minecraft_engine_columns::{
     ColumnProduction, ColumnProductionSet, ColumnSnapshots, ColumnStoreLink, ColumnStreamSet,
@@ -315,7 +316,7 @@ fn light_change(column: ColumnPos, light_data: LightData<'static>) -> ColumnChan
             z: VarInt(column.z),
             light_data,
         }),
-        except: None,
+        audience: ColumnAudience::Everyone,
     }
 }
 

@@ -20,8 +20,8 @@ use smallvec::SmallVec;
 
 use crate::batch_pacing::BatchPacing;
 use mcrs_minecraft_engine_bus::{
-    BlockActionAck, ColumnChange, ColumnRequest, ColumnVersion, OutboundPlayerPacket,
-    PacketPayload, PacketTarget, PlayerView, ViewerPosition, to,
+    BlockActionAck, ColumnAudience, ColumnChange, ColumnRequest, ColumnVersion,
+    OutboundPlayerPacket, PacketPayload, PacketTarget, PlayerView, ViewerPosition, to,
 };
 
 const COLUMNS_KEPT_WHILE_EMPTY: usize = 32;
@@ -421,24 +421,27 @@ impl ColumnViews {
             dim,
             column: change.column,
         };
-        let (need, near) = match &change.payload {
-            PacketPayload::BlockEvent(event) => (StreamNeed::Nothing, Some(event.pos)),
-            PacketPayload::LevelEvent(_) | PacketPayload::BlockDestruction(_) => {
-                (StreamNeed::Nothing, None)
-            }
-            _ => {
-                let logged = self
-                    .feeds
-                    .update(at, |stream| stream.log(&change, logged_bytes(&change)));
-                (logged.unwrap_or(StreamNeed::Nothing), None)
-            }
+        if !matches!(change.audience, ColumnAudience::Holders { .. }) {
+            let need = self
+                .feeds
+                .update(at, |stream| stream.log(&change, logged_bytes(&change)));
+            self.need(at, need.unwrap_or(StreamNeed::Nothing));
+        }
+        let except = match change.audience {
+            ColumnAudience::Everyone => None,
+            ColumnAudience::Holders { except } => except,
+            ColumnAudience::Newcomers => return,
+        };
+        let near = match &change.payload {
+            PacketPayload::BlockEvent(event) => Some(event.pos),
+            _ => None,
         };
         let Some(stream) = self.feeds.get(at) else {
             return;
         };
         let players = &self.players;
         let recipients: SmallVec<[PlayerSession; 8]> = stream
-            .holders_except(change.except.map(viewer))
+            .holders_except(except.map(viewer))
             .map(|holder| PlayerSession(holder.0))
             .filter(|session| {
                 near.is_none_or(|pos| {
@@ -457,7 +460,6 @@ impl ColumnViews {
                 epoch: 0,
             });
         }
-        self.need(at, need);
     }
 
     pub fn take_dim(
@@ -794,7 +796,7 @@ mod tests {
                 block_pos: BlockPos::new(column.x * 16, 0, column.z * 16),
                 block_state_id: mcrs_minecraft_core::BlockStateNumber(1),
             }),
-            except: None,
+            audience: ColumnAudience::Everyone,
         }
     }
 
@@ -842,6 +844,33 @@ mod tests {
     }
 
     #[test]
+    fn a_change_for_newcomers_reaches_only_the_clients_that_take_the_column_later() {
+        let dim = dim();
+        let (holder, newcomer) = (PlayerSession(1), PlayerSession(2));
+        let column = ColumnPos::new(0, 0);
+        let mut views = ColumnViews::default();
+        look(&mut views, dim, holder, 0);
+        send(&mut views);
+        publish(&mut views, dim, column, b"column");
+        send(&mut views);
+
+        let mut out = Vec::new();
+        let silent = ColumnChange {
+            audience: ColumnAudience::Newcomers,
+            ..block_change(column)
+        };
+        views.take_change(dim, silent, &mut out);
+        assert!(out.is_empty(), "the holder hears nothing: {out:?}");
+
+        look(&mut views, dim, newcomer, 0);
+        let updates = send(&mut views)
+            .iter()
+            .filter(|packet| matches!(packet.data, PacketPayload::BlockUpdate(_)))
+            .count();
+        assert_eq!(updates, 1);
+    }
+
+    #[test]
     fn a_block_event_reaches_only_the_clients_that_hold_the_column_when_it_happens() {
         let dim = dim();
         let session = PlayerSession(1);
@@ -857,7 +886,7 @@ mod tests {
                 param: 0,
                 block: VarInt(1),
             }),
-            except: None,
+            audience: ColumnAudience::Holders { except: None },
         };
 
         publish(&mut views, dim, column, b"column");
@@ -898,7 +927,7 @@ mod tests {
                 param: 0,
                 block: VarInt(1),
             }),
-            except: None,
+            audience: ColumnAudience::Holders { except: None },
         };
         let mut heard = Vec::new();
         for y in [74.0, 73.99] {
@@ -934,7 +963,9 @@ mod tests {
                 effect_data: 1,
                 global: false,
             }),
-            except: Some(breaker),
+            audience: ColumnAudience::Holders {
+                except: Some(breaker),
+            },
         };
 
         let mut views_out = Vec::new();

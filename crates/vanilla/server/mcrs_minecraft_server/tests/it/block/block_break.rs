@@ -10,7 +10,7 @@ use mcrs_minecraft_block::definition::{BlockStateData, Blocks};
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_core::{Direction, Versioned};
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
-use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, GameRules, InDimension};
@@ -245,7 +245,7 @@ fn answer_for(out: &[Out], client: Client, pos: BlockPos) -> Vec<String> {
             {
                 describe(&packet.data, pos)
             }
-            (Out::Change(change), Client::Breaker(session)) if change.except != Some(session) => {
+            (Out::Change(change), Client::Breaker(session)) if change.audience != (ColumnAudience::Holders { except: Some(session) }) => {
                 describe(&change.payload, pos)
             }
             (Out::Change(change), Client::Watcher) => describe(&change.payload, pos),
@@ -706,7 +706,7 @@ fn level_events(out: &[Out], client: Client) -> Vec<(BlockPos, i32)> {
             {
                 Some(&packet.data)
             }
-            (Out::Change(change), Client::Breaker(session)) if change.except != Some(session) => {
+            (Out::Change(change), Client::Breaker(session)) if change.audience != (ColumnAudience::Holders { except: Some(session) }) => {
                 Some(&change.payload)
             }
             (Out::Change(change), Client::Watcher) => Some(&change.payload),

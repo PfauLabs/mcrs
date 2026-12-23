@@ -8,5 +8,12 @@ use crate::outbound::PacketPayload;
 pub struct ColumnChange {
     pub column: ColumnPos,
     pub payload: PacketPayload,
-    pub except: Option<PlayerSession>,
+    pub audience: ColumnAudience,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ColumnAudience {
+    Everyone,
+    Holders { except: Option<PlayerSession> },
+    Newcomers,
 }

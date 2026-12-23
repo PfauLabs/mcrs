@@ -139,7 +139,9 @@ mod tests {
     };
     use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
-    use mcrs_minecraft_engine_bus::{ColumnChange, ColumnVersion, PacketPayload, PlayerView};
+    use mcrs_minecraft_engine_bus::{
+        ColumnAudience, ColumnChange, ColumnVersion, PacketPayload, PlayerView,
+    };
 
     fn setup_muxer(placement: Placement) -> (Entity, ColumnPos, Link<MuxerStage>) {
         let mut world = EcsWorld::new();
@@ -267,7 +269,7 @@ mod tests {
                         block_pos: BlockPos::new(1, 64, 1),
                         block_state_id: mcrs_minecraft_core::BlockStateNumber(1),
                     }),
-                    except: None,
+                    audience: ColumnAudience::Everyone,
                 }],
                 ..DimColumns::default()
             },
@@ -365,7 +367,7 @@ mod tests {
                         block_pos: BlockPos::new(1, 64, 1),
                         block_state_id: mcrs_minecraft_core::BlockStateNumber(1),
                     }),
-                    except: None,
+                    audience: ColumnAudience::Everyone,
                 }],
                 ..DimColumns::default()
             },

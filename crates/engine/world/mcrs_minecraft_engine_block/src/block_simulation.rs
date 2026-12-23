@@ -55,7 +55,7 @@ use crate::cell_volume::CellVolume;
 use crate::pending_writes::PendingWritesPlugin;
 use crate::random_tick_speed::RandomTickSpeed;
 use mcrs_minecraft_body_grid::BodyGrid;
-use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
+use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_columns::{ColumnSaveSet, ScheduledTicks, StoredColumnLandSet};
 use mcrs_minecraft_engine_damage::DamageSet;
@@ -506,7 +506,7 @@ fn run_block_simulation<B, D>(
                     spread: &spread,
                 },
             );
-            mark_client_writes(&mut outlets.marks, &out.writes);
+            mark_writes(&mut outlets.marks, &out.writes);
             if !paused {
                 outlets
                     .marks
@@ -546,7 +546,7 @@ fn run_block_simulation<B, D>(
             "neighbor update chain limit reached; further updates dropped",
         );
     }
-    mark_client_writes(
+    mark_writes(
         &mut outlets.marks,
         out.writes.get(broadcast_cut..).unwrap_or_default(),
     );
@@ -792,10 +792,12 @@ impl Spread for PoolSpread<'_> {
     }
 }
 
-fn mark_client_writes(marks: &mut BroadcastMarks, writes: &[BlockWrite]) {
+fn mark_writes(marks: &mut BroadcastMarks, writes: &[BlockWrite]) {
     for write in writes {
         if write.flags.contains(BlockUpdateFlags::CLIENTS) {
             marks.mark(write.pos);
+        } else {
+            marks.mark_for_newcomers(write.pos);
         }
     }
 }
@@ -818,7 +820,7 @@ fn publish_block_events(
                 param: event.b as u8,
                 block: VarInt(i32::from(event.block.number())),
             }),
-            except: None,
+            audience: ColumnAudience::Holders { except: None },
         });
     }
 }
