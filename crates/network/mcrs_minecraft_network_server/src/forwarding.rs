@@ -1,12 +1,11 @@
-pub(crate) mod bungeecord;
-pub(crate) mod guard_tokens;
-pub(crate) mod secret;
+use std::net::IpAddr;
 
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_text::Text;
 
-use crate::forwarding::bungeecord::BungeeCordTrust;
-use crate::forwarding::secret::ForwardingSecret;
+use crate::bungeecord::BungeeCordTrust;
+use crate::velocity::ForwardingSecret;
 
 #[derive(Clone, Debug)]
 pub enum Forwarding {
@@ -19,4 +18,41 @@ pub enum Forwarding {
 pub struct ForwardedIdentity {
     pub id: Uuid,
     pub properties: Vec<Property>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ForwardedPlayer {
+    pub address: IpAddr,
+    pub id: Uuid,
+    pub name: String,
+    pub properties: Vec<Property>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ForwardingRefusal {
+    UnexpectedAnswer,
+    NoPayload,
+    NoForwardedData,
+    Unverified,
+    UnsupportedVersion,
+    Malformed,
+}
+
+impl ForwardingRefusal {
+    #[must_use]
+    pub fn reason(self) -> Text {
+        match self {
+            Self::UnexpectedAnswer => Text::translate(
+                "multiplayer.disconnect.unexpected_query_response",
+                Vec::new(),
+            ),
+            Self::NoPayload => Text::text("This server requires you to connect with Velocity."),
+            Self::NoForwardedData => {
+                Text::text("This server requires you to connect with BungeeCord.")
+            }
+            Self::Unverified => Text::text("Unable to verify player details"),
+            Self::UnsupportedVersion => Text::text("Unsupported forwarding version"),
+            Self::Malformed => Text::text("Malformed player details"),
+        }
+    }
 }

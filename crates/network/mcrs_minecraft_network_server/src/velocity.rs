@@ -1,5 +1,3 @@
-use std::net::IpAddr;
-
 use hmac::{Hmac, KeyInit, Mac};
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::login::CustomQuery;
@@ -7,8 +5,9 @@ use mcrs_minecraft_protocol::login::ServerboundCustomQueryAnswer;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Decode, RawBytes, VarInt};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
-use mcrs_minecraft_text::Text;
 use sha2::Sha256;
+
+use crate::forwarding::{ForwardedPlayer, ForwardingRefusal};
 
 pub const FORWARDING_CHANNEL: ResourceLocation<'static> = rl!("velocity:player_info");
 const REQUESTED_FORWARDING_VERSION: u8 = 4;
@@ -43,43 +42,6 @@ impl std::error::Error for EmptyForwardingSecret {}
 impl std::fmt::Debug for ForwardingSecret {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("ForwardingSecret(..)")
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ForwardedPlayer {
-    pub address: IpAddr,
-    pub id: Uuid,
-    pub name: String,
-    pub properties: Vec<Property>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ForwardingRefusal {
-    UnexpectedAnswer,
-    NoPayload,
-    NoForwardedData,
-    Unverified,
-    UnsupportedVersion,
-    Malformed,
-}
-
-impl ForwardingRefusal {
-    #[must_use]
-    pub fn reason(self) -> Text {
-        match self {
-            Self::UnexpectedAnswer => Text::translate(
-                "multiplayer.disconnect.unexpected_query_response",
-                Vec::new(),
-            ),
-            Self::NoPayload => Text::text("This server requires you to connect with Velocity."),
-            Self::NoForwardedData => {
-                Text::text("This server requires you to connect with BungeeCord.")
-            }
-            Self::Unverified => Text::text("Unable to verify player details"),
-            Self::UnsupportedVersion => Text::text("Unsupported forwarding version"),
-            Self::Malformed => Text::text("Malformed player details"),
-        }
     }
 }
 
@@ -152,6 +114,7 @@ mod tests {
 
     use super::*;
     use mcrs_minecraft_protocol::Encode;
+    use mcrs_minecraft_text::Text;
 
     const KEY: &str = "example-secret";
     const SIGNED_V4: &str = "040b3230332e302e3131332e37001122334455667788\

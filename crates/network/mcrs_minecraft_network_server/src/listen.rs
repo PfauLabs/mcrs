@@ -1,6 +1,6 @@
 use crate::accept::{self, AcceptSettings};
 use crate::accept_outcome::AcceptOutcomes;
-use crate::forwarding::bungeecord::BungeeCordTrust;
+use crate::bungeecord::BungeeCordTrust;
 use crate::intent::{AcceptedConnection, DisconnectTexts, IntentSettings};
 use crate::listen_error::ListenError;
 use crate::status::{StatusFrames, StatusPlayers, StatusSettings};

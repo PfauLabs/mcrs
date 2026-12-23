@@ -1,6 +1,6 @@
 use crate::accept_outcome::AcceptOutcome;
+use crate::bungeecord::{BungeeCordTrust, ForwardedClient};
 use crate::forwarding::ForwardedIdentity;
-use crate::forwarding::bungeecord::{BungeeCordTrust, ForwardedClient};
 use crate::listen_error::EncodeError;
 use crate::session_error::SessionError;
 use bytes::Bytes;
