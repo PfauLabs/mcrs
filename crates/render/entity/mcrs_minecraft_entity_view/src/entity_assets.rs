@@ -22,7 +22,8 @@ use mcrs_molang::string_hash;
 use serde::Deserialize;
 
 use mcrs_minecraft_entity_library::{
-    EntityLibrary, EntityPack, SKIN_SIDE, TextureImage, VARIANT_REGISTRIES, VariantInfo, Variants,
+    EntityLibrary, EntityPack, PackEntity, SKIN_SIDE, TextureImage, VARIANT_REGISTRIES,
+    VariantImages, VariantInfo, Variants,
 };
 
 pub const SKIN_SLOTS: u16 = 256;
@@ -117,14 +118,7 @@ impl EntityAssets {
         properties: TickProperties<'_>,
     ) -> Option<u64> {
         let entity = self.pack.entities.get(usize::from(definition))?;
-        let mut read = entity
-            .controllers
-            .queries()
-            .filter_map(|query| match query {
-                RenderQuery::Entity(query) => Some(*query),
-                RenderQuery::EquipmentTexture { .. } => None,
-            })
-            .chain(entity.rig.script_queries())
+        let mut read = layer_entity_queries(entity)
             .filter_map(|query| match query {
                 EntityQuery::Property(id) | EntityQuery::HasProperty(Some(id)) => Some(id),
                 _ => None,
@@ -153,6 +147,17 @@ impl EntityAssets {
             bevy::log::warn!("{diagnostic}");
         }
     }
+}
+
+fn layer_entity_queries(entity: &PackEntity) -> impl Iterator<Item = EntityQuery> {
+    entity
+        .controllers
+        .queries()
+        .filter_map(|query| match query {
+            RenderQuery::Entity(query) => Some(*query),
+            RenderQuery::EquipmentTexture { .. } => None,
+        })
+        .chain(entity.rig.script_queries())
 }
 
 #[must_use]
@@ -202,10 +207,28 @@ impl EntityAssets {
             ..Self::default()
         };
         let mut identifiers: BTreeSet<String> = DEFAULT_SKINS.map(str::to_owned).into();
+        let reads_asset = pack
+            .entities
+            .iter()
+            .flat_map(layer_entity_queries)
+            .any(|query| query == EntityQuery::VariantAsset);
+        let images = if reads_asset {
+            VariantImages::All
+        } else {
+            VariantImages::Replacing
+        };
         for registry in &VARIANT_REGISTRIES {
-            (registry.add)(registries, registry, &mut assets.variants, &mut identifiers);
+            let variants = &mut assets.variants;
+            (registry.add)(registries, registry, images, variants, &mut identifiers);
         }
-        add_equipment(resources, &mut assets.equipment_textures, &mut identifiers);
+        let reads_equipment = pack
+            .entities
+            .iter()
+            .flat_map(|entity| entity.controllers.queries())
+            .any(|query| matches!(query, RenderQuery::EquipmentTexture { .. }));
+        if reads_equipment {
+            add_equipment(resources, &mut assets.equipment_textures, &mut identifiers);
+        }
         for entity in &pack.entities {
             identifiers.extend(
                 entity

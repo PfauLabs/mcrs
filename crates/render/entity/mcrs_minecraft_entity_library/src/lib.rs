@@ -37,5 +37,5 @@ pub use records::{
 };
 pub use skin_image::{SKIN_SIDE, SkinError, SkinImage};
 pub use slot_records::{RecordRange, SlotRecords};
-pub use variant_source::{VARIANT_REGISTRIES, VariantRegistry};
+pub use variant_source::{VARIANT_REGISTRIES, VariantImages, VariantRegistry};
 pub use variants::{VariantInfo, VariantKey, VariantTextures, Variants};

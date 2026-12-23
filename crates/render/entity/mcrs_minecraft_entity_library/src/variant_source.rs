@@ -78,11 +78,17 @@ impl VariantSource for FrogVariantFile {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VariantImages {
+    Replacing,
+    All,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct VariantRegistry {
     pub(crate) kind: EntityType,
     pub(crate) default: &'static str,
-    pub add: fn(&Registries, &VariantRegistry, &mut Variants, &mut BTreeSet<String>),
+    pub add: fn(&Registries, &VariantRegistry, VariantImages, &mut Variants, &mut BTreeSet<String>),
 }
 
 pub const VARIANT_REGISTRIES: [VariantRegistry; 2] = [
@@ -101,6 +107,7 @@ pub const VARIANT_REGISTRIES: [VariantRegistry; 2] = [
 fn add_variants<V: VariantSource>(
     registries: &Registries,
     registry: &VariantRegistry,
+    images: VariantImages,
     variants: &mut Variants,
     identifiers: &mut BTreeSet<String>,
 ) {
@@ -122,8 +129,10 @@ fn add_variants<V: VariantSource>(
             baby_asset: baby_asset.as_deref().map(string_hash),
             replaces: built_in.is_none().then_some(V::TEXTURES),
         };
-        identifiers.insert(asset);
-        identifiers.extend(baby_asset);
+        if images == VariantImages::All || info.replaces.is_some() {
+            identifiers.insert(asset);
+            identifiers.extend(baby_asset);
+        }
         let key = VariantKey {
             kind: registry.kind,
             number: id.number(),
