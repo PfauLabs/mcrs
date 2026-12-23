@@ -74,79 +74,79 @@ fn difficulty_text(key: &'static str, difficulty: Difficulty) -> Text<Named> {
     )
 }
 
-#[test]
-fn a_request_and_a_lock_change_the_difficulty_only_for_a_gamemaster_or_the_host() {
-    struct Case {
-        name: &'static str,
-        host: Option<Uuid>,
-        sender: Uuid,
-        allowed: bool,
-    }
-    let cases = [
-        Case {
-            name: "gamemaster",
-            host: None,
-            sender: OPERATOR,
-            allowed: true,
-        },
-        Case {
-            name: "guest",
-            host: None,
-            sender: GUEST,
-            allowed: false,
-        },
-        Case {
-            name: "guest that hosts the world",
-            host: Some(GUEST),
-            sender: GUEST,
-            allowed: true,
-        },
-    ];
-    for case in cases {
-        let mut server = start(case.host);
-        let (sender, _) = server.join(case.sender, "sender");
-        let (viewer, joined) = server.join(VIEWER, "viewer");
-        let viewer = server.session_of(viewer).unwrap();
-        let joined = changes(&joined).last().copied();
-        let mut held = joined;
-        let hard: fn(&mut PlayServer, Entity) = |server, anchor| {
-            request(server, anchor, Difficulty::Hard);
-        };
-        let steps: [(fn(&mut PlayServer, Entity), _); 4] = [
-            (hard, change(Difficulty::Hard, false)),
-            (hard, change(Difficulty::Hard, false)),
-            (
-                |server, anchor| lock(server, anchor, true),
-                change(Difficulty::Hard, true),
-            ),
-            (
-                |server, anchor| lock(server, anchor, false),
-                change(Difficulty::Hard, false),
-            ),
-        ];
-        for (send, announced) in steps {
-            send(&mut server, sender);
-            if let Some(&last) = changes(&sent_to(viewer, server.ticks_all(2))).last() {
-                held = Some(last);
-            }
-            let expected = if case.allowed {
-                Some(announced)
-            } else {
-                joined
-            };
-            assert_eq!(held, expected, "{}: {announced:?}", case.name);
-        }
-    }
+fn join_viewer(server: &mut PlayServer) -> (PlayerSession, Option<ClientboundChangeDifficulty>) {
+    let (viewer, joined) = server.join(VIEWER, "viewer");
+    let viewer = server.session_of(viewer).unwrap();
+    (viewer, changes(&joined).last().copied())
 }
 
 #[test]
-fn a_locked_difficulty_refuses_requests_and_the_command_still_sets_it() {
+fn the_difficulty_changes_only_for_a_gamemaster_the_host_or_a_command() {
     let mut server = start(None);
+    let (guest, _) = server.join(GUEST, "guest");
+    let (viewer, joined) = join_viewer(&mut server);
+    requests_and_locks(&mut server, guest, viewer, joined, false, "guest");
     let (operator, _) = server.join(OPERATOR, "op");
-    lock(&mut server, operator, true);
+    requests_and_locks(&mut server, operator, viewer, joined, true, "gamemaster");
+    command(&mut server, operator, "difficulty normal");
+    a_locked_difficulty_refuses_requests_and_the_command_still_sets_it(&mut server, operator);
+    a_console_run_reaches_each_operator_with_the_server_name(&mut server, operator, guest);
+
+    let mut server = start(Some(GUEST));
+    let (host, _) = server.join(GUEST, "host");
+    let (viewer, joined) = join_viewer(&mut server);
+    requests_and_locks(
+        &mut server,
+        host,
+        viewer,
+        joined,
+        true,
+        "guest that hosts the world",
+    );
+}
+
+fn requests_and_locks(
+    server: &mut PlayServer,
+    sender: Entity,
+    viewer: PlayerSession,
+    joined: Option<ClientboundChangeDifficulty>,
+    allowed: bool,
+    name: &str,
+) {
+    let mut held = joined;
+    let hard: fn(&mut PlayServer, Entity) = |server, anchor| {
+        request(server, anchor, Difficulty::Hard);
+    };
+    let steps: [(fn(&mut PlayServer, Entity), _); 4] = [
+        (hard, change(Difficulty::Hard, false)),
+        (hard, change(Difficulty::Hard, false)),
+        (
+            |server, anchor| lock(server, anchor, true),
+            change(Difficulty::Hard, true),
+        ),
+        (
+            |server, anchor| lock(server, anchor, false),
+            change(Difficulty::Hard, false),
+        ),
+    ];
+    for (send, announced) in steps {
+        send(server, sender);
+        if let Some(&last) = changes(&sent_to(viewer, server.ticks_all(2))).last() {
+            held = Some(last);
+        }
+        let expected = if allowed { Some(announced) } else { joined };
+        assert_eq!(held, expected, "{name}: {announced:?}");
+    }
+}
+
+fn a_locked_difficulty_refuses_requests_and_the_command_still_sets_it(
+    server: &mut PlayServer,
+    operator: Entity,
+) {
+    lock(server, operator, true);
     let _ = server.ticks(operator, 2);
 
-    request(&mut server, operator, Difficulty::Hard);
+    request(server, operator, Difficulty::Hard);
     let packets = server.ticks(operator, 2);
     assert!(
         changes(&packets)
@@ -155,7 +155,7 @@ fn a_locked_difficulty_refuses_requests_and_the_command_still_sets_it() {
         "{packets:?}"
     );
 
-    let packets = command(&mut server, operator, "difficulty peaceful");
+    let packets = command(server, operator, "difficulty peaceful");
     assert_eq!(
         changes(&packets).last(),
         Some(&change(Difficulty::Peaceful, true))
@@ -168,7 +168,7 @@ fn a_locked_difficulty_refuses_requests_and_the_command_still_sets_it() {
         )]
     );
 
-    let packets = command(&mut server, operator, "difficulty peaceful");
+    let packets = command(server, operator, "difficulty peaceful");
     assert!(
         changes(&packets)
             .last()
@@ -183,7 +183,7 @@ fn a_locked_difficulty_refuses_requests_and_the_command_still_sets_it() {
         ))]
     );
     assert_eq!(
-        chats(&command(&mut server, operator, "difficulty")),
+        chats(&command(server, operator, "difficulty")),
         [difficulty_text(
             "commands.difficulty.query",
             Difficulty::Peaceful
@@ -204,14 +204,14 @@ fn console(server: &mut PlayServer, dim: Entity, line: &str) {
     );
 }
 
-#[test]
-fn a_console_run_reaches_each_operator_with_the_server_name() {
-    let mut server = start(None);
-    let (operator, _) = server.join(OPERATOR, "op");
-    let (guest, _) = server.join(GUEST, "guest");
+fn a_console_run_reaches_each_operator_with_the_server_name(
+    server: &mut PlayServer,
+    operator: Entity,
+    guest: Entity,
+) {
     let dim = server.dim;
-    console(&mut server, dim, "difficulty hard");
-    console(&mut server, dim, "difficulty hard");
+    console(server, dim, "difficulty hard");
+    console(server, dim, "difficulty hard");
     let packets = server.ticks_all(2);
     let to = |anchor: Entity| {
         let session = server

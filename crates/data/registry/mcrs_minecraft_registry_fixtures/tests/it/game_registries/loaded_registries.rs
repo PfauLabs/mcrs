@@ -42,7 +42,6 @@ struct ReportedEntry {
     protocol_id: usize,
 }
 
-#[test]
 fn the_loaded_static_registries_number_their_entries_as_the_report() {
     let report: BTreeMap<String, ReportedRegistry> = serde_json::from_slice(
         &std::fs::read(assets().unwrap().join("mcrs/reports/registries.json")).unwrap(),
@@ -80,10 +79,6 @@ fn errors_of<T>(loaded: Result<T, RegistryLoadError>) -> Vec<Diagnostic> {
             .collect(),
         Err(error) => panic!("the load stops before the loader runs: {error}"),
     }
-}
-
-fn refused_by_the_loader(registry: &str, name: &str, json: &str) -> String {
-    load_text(&[(&format!("minecraft/{registry}/{name}.json"), json)])
 }
 
 fn refused_each(cases: &[(&str, String)]) -> Vec<(String, String)> {
@@ -124,7 +119,6 @@ fn instrument(sound: &str) -> String {
     )
 }
 
-#[test]
 fn every_registry_of_the_reports_is_loaded() {
     let report = datapack_report();
     let set = test_registries();
@@ -476,36 +470,6 @@ fn an_empty_variant_registry_fails_the_load() {
     }
 }
 
-#[test]
-fn a_chat_parameter_outside_the_game_set_fails() {
-    let decoration = |parameter: &str| {
-        format!(r#"{{"translation_key":"chat.type.text","parameters":["sender","{parameter}"]}}"#)
-    };
-    let chat_type = |parameter: &str| {
-        format!(
-            r#"{{"chat":{},"narration":{}}}"#,
-            decoration(parameter),
-            decoration("content")
-        )
-    };
-
-    let text = refused_by_the_loader("chat_type", "odd", &chat_type("victim"));
-    for part in [
-        "minecraft:chat_type",
-        "minecraft:odd",
-        "minecraft/chat_type/odd.json",
-        "victim",
-        "sender",
-        "target",
-        "content",
-    ] {
-        assert!(text.contains(part), "{part} missing from:\n{text}");
-    }
-
-    let text = refused_by_the_loader("chat_type", "fine", &chat_type("target"));
-    assert!(!text.contains("minecraft:chat_type"), "{text}");
-}
-
 fn registered_names(registry: &str) -> BTreeSet<String> {
     loaded_names(test_registries(), registry)
         .into_iter()
@@ -546,24 +510,6 @@ where
 {
     let value: T = read_named(test_registries(), json).unwrap_or_else(|e| panic!("{json}: {e}"));
     mcrs_minecraft_nbt_serde::to_nbt_compound(&write_named(test_registries(), &value)).unwrap()
-}
-
-#[test]
-fn a_dialog_shown_from_nested_text_must_exist() {
-    let shown = |dialog: &str| {
-        let notice = format!(
-            r#"{{"type":"minecraft:notice","title":{{"text":"t","extra":[{{"text":"x",
-                "click_event":{{"action":"show_dialog","dialog":"{dialog}"}}}}]}}}}"#
-        );
-        load_text(&[("minecraft/dialog/odd.json", &notice)])
-    };
-    let text = shown("minecraft:nowhere");
-    for part in ["minecraft:dialog", "minecraft:nowhere", "minecraft:odd"] {
-        assert!(text.contains(part), "{part} missing from:\n{text}");
-    }
-    let text = shown("minecraft:odd");
-    assert!(!text.contains("minecraft:nowhere"), "{text}");
-    assert!(!text.contains("Error"), "{text}");
 }
 
 const DIALOG_SAMPLES: &[(&str, &str)] = &[
@@ -681,7 +627,6 @@ const ACTION_SAMPLES: &[(&str, &str)] = &[
     ),
 ];
 
-#[test]
 fn every_dialog_type_round_trips() {
     assert_samples_round_trip(
         "minecraft:dialog_type",
@@ -1002,40 +947,6 @@ pub(crate) fn load_shipped_and(
 }
 
 #[test]
-fn a_worldgen_file_that_does_not_parse_stops_the_load() {
-    for registry in [
-        "carver",
-        "feature",
-        "placed_feature",
-        "processor_list",
-        "structure",
-        "structure_set",
-    ] {
-        let broken = format!("test/worldgen/{registry}/broken.json");
-        let errors = errors_of(WithFiles::test_pack(&[(&broken, r#"{"bad":true}"#)]).load());
-        let [
-            Diagnostic::Entry {
-                registry: refused,
-                entry,
-                file,
-                message,
-                ..
-            },
-        ] = errors.as_slice()
-        else {
-            panic!("{registry}: one entry error expected: {errors:?}");
-        };
-        assert_eq!(refused.as_str(), format!("minecraft:worldgen/{registry}"));
-        assert_eq!(entry.as_str(), "test:broken");
-        assert!(
-            file.as_deref().is_some_and(|file| file.ends_with(&broken)),
-            "{registry}: {file:?}"
-        );
-        assert!(!message.is_empty(), "{registry}: no reason");
-    }
-}
-
-#[test]
 fn a_time_marker_defined_twice_for_one_clock_fails_the_load() {
     let refused = load_shipped_and(
         "test/timeline",
@@ -1175,7 +1086,6 @@ fn a_dimension_type_reads_its_holder_fields_as_vanilla_does() {
     }
 }
 
-#[test]
 fn every_preset_parses_in_registry_context() {
     let set = test_registries();
     let presets = set
@@ -1230,67 +1140,204 @@ fn every_preset_parses_in_registry_context() {
 }
 
 #[test]
-fn an_inline_dimension_type_is_refused() {
+fn the_vanilla_registries_hold_what_the_reports_and_the_files_say() {
+    the_loaded_static_registries_number_their_entries_as_the_report();
+    every_registry_of_the_reports_is_loaded();
+    every_dialog_type_round_trips();
+    every_preset_parses_in_registry_context();
+}
+
+const BROKEN_WORLDGEN: [&str; 6] = [
+    "carver",
+    "feature",
+    "placed_feature",
+    "processor_list",
+    "structure",
+    "structure_set",
+];
+
+struct Refused {
+    registry: &'static str,
+    name: &'static str,
+    json: String,
+    parts: Vec<&'static str>,
+}
+
+fn chat_type(parameter: &str) -> String {
+    let decoration = |parameter: &str| {
+        format!(r#"{{"translation_key":"chat.type.text","parameters":["sender","{parameter}"]}}"#)
+    };
+    format!(
+        r#"{{"chat":{},"narration":{}}}"#,
+        decoration(parameter),
+        decoration("content")
+    )
+}
+
+fn showing_dialog(dialog: &str) -> String {
+    format!(
+        r#"{{"type":"minecraft:notice","title":{{"text":"t","extra":[{{"text":"x",
+            "click_event":{{"action":"show_dialog","dialog":"{dialog}"}}}}]}}}}"#
+    )
+}
+
+fn rotated_provider(state: &str) -> String {
+    format!(r#"{{"type":"minecraft:rotated","state":"{state}"}}"#)
+}
+
+fn preset_with(overworld: &str) -> String {
+    format!(r#"{{"dimensions":{{"minecraft:overworld":{overworld}}}}}"#)
+}
+
+fn refused_files() -> Vec<Refused> {
     let inline: serde_json::Value = serde_json::from_slice(
         &std::fs::read(vanilla_dir().join("dimension_type/overworld.json")).unwrap(),
     )
     .unwrap();
-    let text = format!(
-        r#"{{"dimensions":{{"minecraft:overworld":{{"type":{inline},"generator":{{"type":"minecraft:debug"}}}}}}}}"#
-    );
-    let refused = refused_by_the_loader("worldgen/world_preset", "inline", &text);
-    let line = refused
-        .lines()
-        .find(|line| line.contains("minecraft:inline"))
-        .unwrap_or_else(|| {
-            panic!("a dimension type written out in the preset is refused: {refused}")
-        });
-    assert!(
-        line.contains("dimensions.minecraft:overworld.type"),
-        "{line}"
-    );
-}
-
-#[test]
-fn an_empty_preset_object_names_dimensions() {
-    let refused = refused_by_the_loader("worldgen/world_preset", "empty", "{}");
-    let line = refused
-        .lines()
-        .find(|line| line.contains("minecraft:empty"))
-        .unwrap_or_else(|| panic!("no line names the preset: {refused}"));
-    assert!(line.contains("dimensions"), "{line}");
-}
-
-#[test]
-fn a_preset_naming_something_the_registries_lack_fails_the_load() {
-    let cases = [
-        (
+    let preset = |name: &'static str, registry: &'static str, overworld: &str| Refused {
+        registry: "worldgen/world_preset",
+        name,
+        json: preset_with(overworld),
+        parts: vec![registry, "test:no_such_name"],
+    };
+    vec![
+        Refused {
+            registry: "chat_type",
+            name: "odd_chat",
+            json: chat_type("victim"),
+            parts: vec![
+                "minecraft:chat_type",
+                "minecraft/chat_type/odd_chat.json",
+                "victim",
+                "sender",
+                "target",
+                "content",
+            ],
+        },
+        Refused {
+            registry: "dialog",
+            name: "odd_dialog",
+            json: showing_dialog("minecraft:nowhere"),
+            parts: vec!["minecraft:dialog", "minecraft:nowhere"],
+        },
+        Refused {
+            registry: "worldgen/block_state_provider",
+            name: "odd_provider",
+            json: rotated_provider("minecraft:no_such_provider"),
+            parts: vec!["minecraft:no_such_provider"],
+        },
+        Refused {
+            registry: "worldgen/world_preset",
+            name: "inline_preset",
+            json: preset_with(&format!(
+                r#"{{"type":{inline},"generator":{{"type":"minecraft:debug"}}}}"#
+            )),
+            parts: vec!["dimensions.minecraft:overworld.type"],
+        },
+        Refused {
+            registry: "worldgen/world_preset",
+            name: "empty_preset",
+            json: "{}".to_owned(),
+            parts: vec!["dimensions"],
+        },
+        preset(
+            "preset_dimension_type",
             "minecraft:dimension_type",
             r#"{"type":"test:no_such_name","generator":{"type":"minecraft:debug"}}"#,
         ),
-        (
+        preset(
+            "preset_noise_settings",
             "minecraft:worldgen/noise_settings",
             r#"{"generator":{"type":"minecraft:noise","settings":"test:no_such_name","biome_source":{"type":"minecraft:the_end"}},"type":"minecraft:overworld"}"#,
         ),
-        (
+        preset(
+            "preset_biome",
             "minecraft:worldgen/biome",
             r#"{"generator":{"type":"minecraft:noise","biome_source":{"type":"minecraft:fixed","biome":"test:no_such_name"},"settings":"minecraft:overworld"},"type":"minecraft:overworld"}"#,
         ),
-        (
+        preset(
+            "preset_parameter_list",
             "minecraft:worldgen/multi_noise_biome_source_parameter_list",
             r#"{"generator":{"type":"minecraft:noise","biome_source":{"type":"minecraft:multi_noise","preset":"test:no_such_name"},"settings":"minecraft:overworld"},"type":"minecraft:overworld"}"#,
         ),
-    ];
-    for (registry, entry) in cases {
-        let preset = format!(r#"{{"dimensions":{{"minecraft:overworld":{entry}}}}}"#);
-        let refused = refused_by_the_loader("worldgen/world_preset", "test_preset", &preset);
-        let line = refused
-            .lines()
-            .find(|line| line.contains("test_preset"))
-            .unwrap_or_else(|| panic!("{registry}: no line names the preset: {refused}"));
-        assert!(line.contains(registry), "{registry}: {line}");
-        assert!(line.contains("test:no_such_name"), "{registry}: {line}");
+    ]
+}
+
+#[test]
+fn each_wrong_file_of_one_pack_is_refused_under_its_own_name() {
+    let cases = refused_files();
+    let mut files: Vec<(String, String)> = cases
+        .iter()
+        .map(|case| {
+            let path = format!("minecraft/{}/{}.json", case.registry, case.name);
+            (path, case.json.clone())
+        })
+        .collect();
+    files.extend(BROKEN_WORLDGEN.map(|registry| {
+        let path = format!("test/worldgen/{registry}/broken.json");
+        (path, r#"{"bad":true}"#.to_owned())
+    }));
+    let errors = errors_of(WithFiles::test_pack(&files).load());
+    let lines: Vec<String> = errors.iter().map(ToString::to_string).collect();
+
+    for case in &cases {
+        let entry = format!("minecraft:{}", case.name);
+        let text = lines
+            .iter()
+            .filter(|line| line.contains(&entry))
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(!text.is_empty(), "no line names {entry}: {lines:?}");
+        for part in &case.parts {
+            assert!(text.contains(part), "{entry}: {part} missing from:\n{text}");
+        }
     }
+    for registry in BROKEN_WORLDGEN {
+        let key = format!("minecraft:worldgen/{registry}");
+        let broken = format!("test/worldgen/{registry}/broken.json");
+        let found: Vec<&Diagnostic> = errors
+            .iter()
+            .filter(|error| {
+                matches!(
+                    error,
+                    Diagnostic::Entry { registry, entry, .. }
+                        if registry.as_str() == key && entry.as_str() == "test:broken"
+                )
+            })
+            .collect();
+        let [Diagnostic::Entry { file, message, .. }] = found.as_slice() else {
+            panic!("{registry}: one entry error expected: {errors:?}");
+        };
+        assert!(
+            file.as_deref().is_some_and(|file| file.ends_with(&broken)),
+            "{registry}: {file:?}"
+        );
+        assert!(!message.is_empty(), "{registry}: no reason");
+    }
+    for line in &lines {
+        assert!(
+            line.contains("test:broken")
+                || (cases.iter()).any(|case| line.contains(&format!("minecraft:{}", case.name))),
+            "an error of no case: {line}"
+        );
+    }
+}
+
+#[test]
+fn the_valid_forms_of_the_refused_files_load() {
+    let refused = load_text(&[
+        ("minecraft/chat_type/fine_chat.json", &chat_type("target")),
+        (
+            "minecraft/dialog/odd_dialog.json",
+            &showing_dialog("minecraft:odd_dialog"),
+        ),
+        (
+            "minecraft/worldgen/block_state_provider/odd_provider.json",
+            &rotated_provider("minecraft:soil_beneath_tree"),
+        ),
+    ]);
+    assert!(refused.is_empty(), "{refused}");
 }
 
 #[test]
@@ -1312,14 +1359,4 @@ fn an_item_and_a_block_of_one_name_keep_their_own_numbers() {
         differing += usize::from(item.number() != block.number());
     }
     assert!(differing > 0, "no shared name is numbered differently");
-}
-
-#[test]
-fn a_block_state_provider_names_only_providers_that_exist() {
-    let rotated = |state: &str| format!(r#"{{"type":"minecraft:rotated","state":"{state}"}}"#);
-    let path = "minecraft/worldgen/block_state_provider/odd.json";
-    let missing = load_text(&[(path, &rotated("minecraft:no_such_provider"))]);
-    assert!(missing.contains("minecraft:no_such_provider"), "{missing}");
-    let present = load_text(&[(path, &rotated("minecraft:soil_beneath_tree"))]);
-    assert!(present.is_empty(), "{present}");
 }

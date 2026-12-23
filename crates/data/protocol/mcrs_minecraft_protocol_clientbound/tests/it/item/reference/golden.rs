@@ -109,7 +109,6 @@ fn bare(delimited: &[u8]) -> Vec<u8> {
     out
 }
 
-#[test]
 fn a_patch_matches_the_vanilla_stream_codec() {
     let items = test_item_table();
     let names = names(&items);
@@ -133,7 +132,6 @@ fn a_patch_matches_the_vanilla_stream_codec() {
     assert_eq!(sorted_entries(&ours), sorted_entries(&vanilla_delimited));
 }
 
-#[test]
 fn the_length_prefixed_stack_reads_the_vanilla_stream_codec() {
     let items = test_item_table();
     let names = names(&items);
@@ -175,7 +173,6 @@ fn sorted_entries(frame: &[u8]) -> (Vec<&[u8]>, Vec<i32>) {
     (entries, removed)
 }
 
-#[test]
 fn a_parsed_patch_matches_vanilla_in_the_saved_form_and_on_the_wire() {
     let items = test_item_table();
     let names = names(&items);
@@ -223,7 +220,6 @@ fn same_bare_entries(vanilla: &[u8], ours: &[u8]) -> bool {
     input.is_empty() && vanilla_removals == removals
 }
 
-#[test]
 fn the_hashed_map_of_a_stack_matches_its_vanilla_wire() {
     let items = test_item_table();
     let names = names(&items);
@@ -293,7 +289,6 @@ fn the_hashed_map_wire_is_the_vanilla_layout() {
     assert_eq!(out, bytes);
 }
 
-#[test]
 fn a_template_matches_the_vanilla_stream_codec() {
     let items = test_item_table();
     let names = names(&items);
@@ -315,4 +310,13 @@ fn a_template_matches_the_vanilla_stream_codec() {
     assert_eq!(sorted_entries(&ours), (vanilla, removals));
     let decoded = WireTemplate::decode(&mut expected.as_slice()).unwrap();
     assert_same_saved(&decoded.read(&names).unwrap(), &template, &names);
+}
+
+#[test]
+fn an_item_stack_reads_and_writes_the_vanilla_wire() {
+    a_patch_matches_the_vanilla_stream_codec();
+    the_length_prefixed_stack_reads_the_vanilla_stream_codec();
+    a_parsed_patch_matches_vanilla_in_the_saved_form_and_on_the_wire();
+    the_hashed_map_of_a_stack_matches_its_vanilla_wire();
+    a_template_matches_the_vanilla_stream_codec();
 }

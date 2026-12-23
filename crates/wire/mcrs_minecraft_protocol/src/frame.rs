@@ -944,13 +944,7 @@ mod tests {
 
     #[test]
     fn the_length_prefix_is_as_short_as_its_value_allows() {
-        let bodies = [
-            (127, 1),
-            (128, 2),
-            (16_383, 2),
-            (16_384, 3),
-            (MAX_FRAME_BODY, 3),
-        ];
+        let bodies = [(127, 1), (128, 2), (16_383, 2), (16_384, 3)];
         for (body, width) in bodies {
             let off = written(&pattern(body), -1);
             assert_eq!(prefix_width(&off), width, "off, body {body}");

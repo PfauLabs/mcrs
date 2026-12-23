@@ -84,6 +84,16 @@ fn own_updates(packets: &[PacketPayload]) -> Vec<OwnUpdate> {
 }
 
 #[test]
+fn own_and_tracking_players_get_each_changed_attribute() {
+    atr_net_003_the_own_player_gets_each_change_of_its_sprint_modifier();
+    a_sprint_stop_without_a_sprint_sends_nothing_and_changes_nothing();
+    two_instances_changed_in_one_tick_go_out_in_one_packet_in_id_order();
+    atr_net_003_a_tracking_player_gets_the_sprint_modifier_of_the_player_it_tracks();
+    trk_data_004_the_spawn_bundle_of_a_creative_player_holds_its_range_modifiers();
+    atr_net_005_a_creative_player_gets_its_range_modifiers_after_the_login();
+    a_modifier_of_a_player_holds_after_a_change_of_dimension();
+}
+
 fn atr_net_003_the_own_player_gets_each_change_of_its_sprint_modifier() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityAttributesPlugin, VanillaSprintAttributePlugin));
@@ -126,7 +136,6 @@ fn atr_net_003_the_own_player_gets_each_change_of_its_sprint_modifier() {
     assert_eq!(idle, []);
 }
 
-#[test]
 fn a_sprint_stop_without_a_sprint_sends_nothing_and_changes_nothing() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityAttributesPlugin, VanillaSprintAttributePlugin));
@@ -152,7 +161,6 @@ fn a_sprint_stop_without_a_sprint_sends_nothing_and_changes_nothing() {
     assert_eq!(last_changed(&mut server), before);
 }
 
-#[test]
 fn two_instances_changed_in_one_tick_go_out_in_one_packet_in_id_order() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityAttributesPlugin, VanillaCreativeRangePlugin));
@@ -184,7 +192,6 @@ fn tracked_updates(packets: &[PacketPayload]) -> Vec<OwnUpdate> {
         .collect()
 }
 
-#[test]
 fn atr_net_003_a_tracking_player_gets_the_sprint_modifier_of_the_player_it_tracks() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityAttributesPlugin, VanillaSprintAttributePlugin));
@@ -235,7 +242,6 @@ fn atr_net_003_a_tracking_player_gets_the_sprint_modifier_of_the_player_it_track
     );
 }
 
-#[test]
 fn trk_data_004_the_spawn_bundle_of_a_creative_player_holds_its_range_modifiers() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityAttributesPlugin, VanillaCreativeRangePlugin));
@@ -303,7 +309,6 @@ fn creative_ranges() -> [Entry; 2] {
     expected
 }
 
-#[test]
 fn atr_net_005_a_creative_player_gets_its_range_modifiers_after_the_login() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityAttributesPlugin, VanillaCreativeRangePlugin));
@@ -331,7 +336,6 @@ fn atr_net_005_a_creative_player_gets_its_range_modifiers_after_the_login() {
     assert_eq!(updates[0].entries, creative_ranges());
 }
 
-#[test]
 fn a_modifier_of_a_player_holds_after_a_change_of_dimension() {
     let mut app = host_app::make_host_app();
     app.add_plugins(VanillaEntityAttributesPlugin);
@@ -436,6 +440,11 @@ fn leave_and_read_file(server: &mut PlayServer, anchor: Entity, uuid: Uuid) -> P
 }
 
 #[test]
+fn the_attributes_of_a_player_go_through_its_file() {
+    a_new_player_that_leaves_has_an_empty_attribute_list_in_its_file();
+    a_player_that_leaves_and_joins_again_keeps_its_base_and_permanent_modifier();
+}
+
 fn a_new_player_that_leaves_has_an_empty_attribute_list_in_its_file() {
     let mut app = host_app::make_host_app();
     app.add_plugins(VanillaEntityAttributesPlugin);
@@ -449,7 +458,6 @@ fn a_new_player_that_leaves_has_an_empty_attribute_list_in_its_file() {
     assert_eq!(attributes.map(<[NbtTag]>::len), Some(0));
 }
 
-#[test]
 fn a_player_that_leaves_and_joins_again_keeps_its_base_and_permanent_modifier() {
     let mut app = host_app::make_host_app();
     app.add_plugins(VanillaEntityAttributesPlugin);

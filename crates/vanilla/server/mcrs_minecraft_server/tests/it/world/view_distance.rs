@@ -67,7 +67,7 @@ fn a_client_information_in_play_shrinks_and_grows_the_view() {
         uuid: Uuid::from_u128(1),
         name: "Viewer",
         position: DVec3::new(8.5, 100.0, 8.5),
-        view_distance: 4,
+        view_distance: 3,
     };
     let anchor = host_app::admit(&mut server.app, label, &arrival);
     let session = server.session_of(anchor).expect("a placed session");
@@ -96,10 +96,10 @@ fn a_client_information_in_play_shrinks_and_grows_the_view() {
     );
     let narrow = held.clone();
 
-    server.queue(anchor, &client_information(4, ChatMode::Enabled));
+    server.queue(anchor, &client_information(3, ChatMode::Enabled));
     let grown = settle(&mut server.app, label, session, &mut held);
     assert_eq!(grown.forgotten, [], "a larger view forgets no column");
-    assert_eq!(held, wide, "the view of 4 comes back");
+    assert_eq!(held, wide, "the view of 3 comes back");
     let mut sent = grown.loaded;
     sent.sort_unstable();
     let ring: Vec<(i32, i32)> = (&wide - &narrow).into_iter().collect();

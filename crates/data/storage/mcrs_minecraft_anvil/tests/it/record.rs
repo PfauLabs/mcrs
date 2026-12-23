@@ -14,104 +14,45 @@ use mcrs_minecraft_region_file::{RegionErrorKind, RegionFile};
 use mcrs_voxel::ColumnPos;
 
 #[test]
-fn a_chunk_one_data_version_off_either_way_is_refused_and_the_current_one_loads() {
-    let fixture = Fixture::new("data_version_adjacent");
+fn a_chunk_of_another_data_version_is_refused_and_the_current_one_loads() {
+    let fixture = Fixture::new("data_version");
     let current = VERSION.world_version;
-    read_one(
-        &fixture,
-        ZLIB,
-        &chunk_nbt_versioned(0, 0, Vec::new(), current),
-    )
-    .unwrap();
-    for found in [current - 1, current + 1] {
-        let err = read_one(
-            &fixture,
-            ZLIB,
-            &chunk_nbt_versioned(0, 0, Vec::new(), found),
-        )
-        .unwrap_err();
-        assert!(
-            matches!(
-                err.kind,
-                RegionErrorKind::Parse(ChunkError::DataVersion { found: f, expected }) if f == found && expected == current
+    let versioned = |found| chunk_nbt_versioned(0, 0, Vec::new(), found);
+    read_one(&fixture, ZLIB, &versioned(current)).unwrap();
+
+    let mut old_layout = NbtCompound::new();
+    old_layout.put_component("Level", NbtCompound::new());
+    let untagged = old_layout.clone();
+    old_layout.put_int("DataVersion", 1343);
+    let cases = [
+        ("one below", versioned(current - 1), Some(current - 1)),
+        ("one above", versioned(current + 1), Some(current + 1)),
+        ("an older layout", old_layout, Some(1343)),
+        ("older than the version tag", untagged, None),
+    ];
+    for (what, root, found) in cases {
+        let err = read_one(&fixture, ZLIB, &root).unwrap_err();
+        let (matched, message) = match found {
+            Some(found) => (
+                matches!(
+                    err.kind,
+                    RegionErrorKind::Parse(ChunkError::DataVersion { found: f, expected })
+                        if f == found && expected == current
+                ),
+                format!("DataVersion {found}, expected {current}"),
             ),
-            "{err}"
-        );
-        assert!(
-            err.to_string()
-                .ends_with(&format!("DataVersion {found}, expected {current}")),
-            "{err}"
-        );
+            None => (
+                matches!(
+                    err.kind,
+                    RegionErrorKind::Parse(ChunkError::MissingDataVersion { expected })
+                        if expected == current
+                ),
+                format!("no DataVersion, expected {current}"),
+            ),
+        };
+        assert!(matched, "{what}: {err}");
+        assert!(err.to_string().ends_with(&message), "{what}: {err}");
     }
-}
-
-#[test]
-fn an_unknown_key_in_a_section_fails_the_load_by_name() {
-    let fixture = Fixture::new("unknown_key");
-    let mut section = section(
-        0,
-        container(vec![NbtTag::Compound(block("minecraft:stone"))], None),
-    );
-    section.put_int("starlight.skylight_state", 3);
-    let root = chunk_nbt(0, 0, vec![NbtTag::Compound(section)]);
-    let err = read_one(&fixture, ZLIB, &root).unwrap_err();
-    assert!(
-        err.to_string().contains("starlight.skylight_state"),
-        "{err}"
-    );
-}
-
-#[test]
-fn a_chunk_older_than_the_version_tag_says_so() {
-    let fixture = Fixture::new("no_version");
-    let mut root = NbtCompound::new();
-    root.put_component("Level", NbtCompound::new());
-    let err = read_one(&fixture, ZLIB, &root).unwrap_err();
-    assert!(
-        matches!(
-            err.kind,
-            RegionErrorKind::Parse(ChunkError::MissingDataVersion { expected }) if expected == VERSION.world_version
-        ),
-        "{err}"
-    );
-    assert!(
-        err.to_string().ends_with(&format!(
-            "no DataVersion, expected {}",
-            VERSION.world_version
-        )),
-        "{err}"
-    );
-}
-
-#[test]
-fn an_older_layout_reports_its_version_not_its_first_odd_field() {
-    let fixture = Fixture::new("old_layout");
-    let mut root = NbtCompound::new();
-    root.put_int("DataVersion", 1343);
-    root.put_component("Level", NbtCompound::new());
-    let err = read_one(&fixture, ZLIB, &root).unwrap_err();
-    assert!(
-        matches!(
-            err.kind,
-            RegionErrorKind::Parse(ChunkError::DataVersion {
-                found: 1343,
-                expected
-            }) if expected == VERSION.world_version
-        ),
-        "{err}"
-    );
-}
-
-#[test]
-fn a_chunk_with_an_unregistered_status_is_a_load_error() {
-    let fixture = Fixture::new("unregistered_status");
-    let mut root = chunk_nbt(0, 0, Vec::new());
-    root.put_string("status", "minecraft:not_a_status".to_string());
-    let err = read_one(&fixture, ZLIB, &root).unwrap_err();
-    assert!(
-        matches!(err.kind, RegionErrorKind::Parse(ChunkError::Nbt(_))),
-        "{err}"
-    );
 }
 
 #[test]
@@ -307,30 +248,6 @@ fn edit_compound(root: &mut NbtCompound, key: &str, edit: impl FnOnce(&mut NbtCo
     root.put_component(key, inner);
 }
 
-#[test]
-fn an_unknown_key_in_a_column_record_fails_the_load_by_name() {
-    let mut cases = vec![("root", {
-        let mut root = chunk_with_every_key();
-        root.put_int("mcrs_unknown_key", 1);
-        root
-    })];
-    for key in [
-        "Heightmaps",
-        "UpgradeData",
-        "blending_data",
-        "retrogen",
-        "structures",
-    ] {
-        let mut root = chunk_with_every_key();
-        edit_compound(&mut root, key, |inner| inner.put_int("mcrs_unknown_key", 1));
-        cases.push((key, root));
-    }
-    for (what, root) in cases {
-        let error = parse_error(&root);
-        assert!(error.contains("mcrs_unknown_key"), "{what}: {error}");
-    }
-}
-
 fn with_piece(edit: impl FnOnce(&mut NbtCompound)) -> NbtCompound {
     let mut root = chunk_with_every_key();
     edit_compound(&mut root, "structures", |structures| {
@@ -348,14 +265,63 @@ fn with_piece(edit: impl FnOnce(&mut NbtCompound)) -> NbtCompound {
     root
 }
 
-#[test]
-fn an_unknown_piece_id_or_an_unlisted_piece_key_fails_the_load_by_name() {
-    let error = parse_error(&with_piece(|piece| piece.put_int("mcrs_unknown_key", 1)));
-    assert!(error.contains("mcrs_unknown_key"), "{error}");
-    let error = parse_error(&with_piece(|piece| {
+fn column_records_with_something_unknown() -> Vec<(&'static str, NbtCompound, &'static str)> {
+    let mut cases = vec![(
+        "root",
+        {
+            let mut root = chunk_with_every_key();
+            root.put_int("mcrs_unknown_key", 1);
+            root
+        },
+        "mcrs_unknown_key",
+    )];
+    for key in [
+        "Heightmaps",
+        "UpgradeData",
+        "blending_data",
+        "retrogen",
+        "structures",
+    ] {
+        let mut root = chunk_with_every_key();
+        edit_compound(&mut root, key, |inner| inner.put_int("mcrs_unknown_key", 1));
+        cases.push((key, root, "mcrs_unknown_key"));
+    }
+    let piece_key = with_piece(|piece| piece.put_int("mcrs_unknown_key", 1));
+    cases.push(("an unlisted piece key", piece_key, "mcrs_unknown_key"));
+    let piece_id = with_piece(|piece| {
         piece.put_string("id", "minecraft:no_such_piece".to_string());
-    }));
-    assert!(error.contains("no_such_piece"), "{error}");
+    });
+    cases.push(("an unknown piece id", piece_id, "no_such_piece"));
+    cases
+}
+
+#[test]
+fn a_column_record_with_something_unknown_fails_the_load_by_name() {
+    for (what, root, named) in column_records_with_something_unknown() {
+        let error = parse_error(&root);
+        assert!(error.contains(named), "{what}: {error}");
+    }
+
+    let fixture = Fixture::new("unknown_in_record");
+    let mut section = section(
+        0,
+        container(vec![NbtTag::Compound(block("minecraft:stone"))], None),
+    );
+    section.put_int("starlight.skylight_state", 3);
+    let root = chunk_nbt(0, 0, vec![NbtTag::Compound(section)]);
+    let err = read_one(&fixture, ZLIB, &root).unwrap_err();
+    assert!(
+        err.to_string().contains("starlight.skylight_state"),
+        "a section key: {err}"
+    );
+
+    let mut root = chunk_nbt(0, 0, Vec::new());
+    root.put_string("status", "minecraft:not_a_status".to_string());
+    let err = read_one(&fixture, ZLIB, &root).unwrap_err();
+    assert!(
+        matches!(err.kind, RegionErrorKind::Parse(ChunkError::Nbt(_))),
+        "an unregistered status: {err}"
+    );
 }
 
 fn fluid_tick(id: &str, x: i32, z: NbtTag) -> NbtTag {

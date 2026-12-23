@@ -12,7 +12,7 @@ use mcrs_voxel::BlockPos;
 
 use super::block_place::{Placer, on_the_ground, placer_in};
 use crate::host_app::PlayServer;
-use crate::support::{Out, placing_app_with, ticks, write_block};
+use crate::support::{Out, placing_app_with, rows_hold, run_case, ticks, write_block};
 
 const STONE: u16 = 1;
 
@@ -68,7 +68,6 @@ fn replace_ground(server: &mut PlayServer, placer: &Placer, pos: BlockPos, block
     ticks(server, 2);
 }
 
-#[test]
 fn pck_inv_003_a_held_item_is_selected_and_the_held_slot_is_sent_also_when_it_did_not_change() {
     let (mut server, placer, ground) = picker();
     let held = pick(&mut server, &placer, ground);
@@ -81,7 +80,6 @@ fn pck_inv_003_a_held_item_is_selected_and_the_held_slot_is_sent_also_when_it_di
     );
 }
 
-#[test]
 fn pck_inv_004_a_creative_pick_of_a_new_item_takes_the_next_empty_hotbar_slot() {
     let (mut server, placer, ground) = picker();
     replace_ground(&mut server, &placer, ground, "dirt");
@@ -101,7 +99,6 @@ fn pck_inv_004_a_creative_pick_of_a_new_item_takes_the_next_empty_hotbar_slot() 
     );
 }
 
-#[test]
 fn pck_blk_001_a_block_out_of_range_gets_no_result() {
     let (mut server, placer, ground) = picker();
     replace_ground(&mut server, &placer, ground, "dirt");
@@ -111,7 +108,6 @@ fn pck_blk_001_a_block_out_of_range_gets_no_result() {
     assert_eq!(hotbar(&mut server, placer.player).0, 0);
 }
 
-#[test]
 fn pck_chk_001_a_spectator_gets_no_result() {
     let (mut server, placer, ground) = picker();
     replace_ground(&mut server, &placer, ground, "dirt");
@@ -120,4 +116,20 @@ fn pck_chk_001_a_spectator_gets_no_result() {
     assert!(pick(&mut server, &placer, ground).is_empty());
     let (selected, kinds) = hotbar(&mut server, placer.player);
     assert_eq!((selected, kinds.get(1).copied().flatten()), (0, None));
+}
+
+#[test]
+fn pick_block() {
+    let mut failed = Vec::new();
+    run_case(
+        &mut failed,
+        pck_inv_003_a_held_item_is_selected_and_the_held_slot_is_sent_also_when_it_did_not_change,
+    );
+    run_case(
+        &mut failed,
+        pck_inv_004_a_creative_pick_of_a_new_item_takes_the_next_empty_hotbar_slot,
+    );
+    run_case(&mut failed, pck_blk_001_a_block_out_of_range_gets_no_result);
+    run_case(&mut failed, pck_chk_001_a_spectator_gets_no_result);
+    rows_hold(failed);
 }

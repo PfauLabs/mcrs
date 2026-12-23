@@ -20,7 +20,7 @@ use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 use super::block_place::{Placer, on_the_ground, placer_in, use_on};
 use super::block_support::{KEEP_SHAPE, P, World, block_at};
 use crate::host_app::PlayServer;
-use crate::support::{failed, placing_app_with, ticks, write_block};
+use crate::support::{failed, placing_app_with, rows_hold, run_case, ticks, write_block};
 
 fn fence_placer(
     ground: impl Fn(&DimensionTypeConfig) -> BlockPos,
@@ -35,7 +35,6 @@ fn fence_placer(
     (server, placer, ground, dimension)
 }
 
-#[test]
 fn block_connections_update_fences_panes_walls_and_gates_on_neighbour_changes() {
     let mut world = World::new();
     let stone = world.state("minecraft:stone", &[]);
@@ -101,7 +100,6 @@ fn block_connections_update_fences_panes_walls_and_gates_on_neighbour_changes() 
     assert_eq!(world.block_at(P), gate);
 }
 
-#[test]
 fn wall_above_honey_block_and_e8_stacked_wall_with_post() {
     let mut world = World::new();
     let wall = world.state("minecraft:cobblestone_wall", &[]);
@@ -149,7 +147,6 @@ fn nether_fences_are_wooden(additions: &mut RegistryAdditions) {
     additions.embedded_packs.push("nether_fences".to_owned());
 }
 
-#[test]
 fn con_data_002_a_registry_reload_rebuilds_both_connection_tables() {
     let (mut server, placer, ground, dimension) = fence_placer(on_the_ground);
     let blocks = server.world().resource::<Blocks>();
@@ -182,7 +179,6 @@ fn con_data_002_a_registry_reload_rebuilds_both_connection_tables() {
     assert_eq!(block_at(&mut server, dimension, target), fence_east);
 }
 
-#[test]
 fn plc_tck_002_a_fence_placed_beside_snow_whose_support_breaks_in_the_same_tick_has_no_connection()
 {
     let (mut server, placer, ground, dimension) = fence_placer(on_the_ground);
@@ -222,7 +218,6 @@ fn plc_tck_002_a_fence_placed_beside_snow_whose_support_breaks_in_the_same_tick_
     assert_eq!(block_at(&mut server, dimension, target), fence);
 }
 
-#[test]
 fn block_place_rejects_fence_next_to_an_unloaded_horizontal_neighbour() {
     let (mut server, placer, ground, dimension) =
         fence_placer(|cfg| BlockPos::new(15, cfg.min_y + 1, 8));
@@ -276,7 +271,6 @@ fn block_place_rejects_fence_next_to_an_unloaded_horizontal_neighbour() {
     assert_eq!(placed, fence);
 }
 
-#[test]
 fn a_plain_write_into_an_unloaded_section_does_not_make_it_readable_to_a_placement_in_the_same_tick()
  {
     let (mut server, placer, ground, dimension) =
@@ -294,7 +288,6 @@ fn a_plain_write_into_an_unloaded_section_does_not_make_it_readable_to_a_placeme
     assert_eq!(block_at(&mut server, dimension, target), BlockStateId::AIR);
 }
 
-#[test]
 fn a_placement_reads_the_break_of_the_same_tick() {
     let (mut server, placer, ground, dimension) = fence_placer(on_the_ground);
     let blocks = server.world().resource::<Blocks>();
@@ -319,7 +312,6 @@ fn a_placement_reads_the_break_of_the_same_tick() {
     assert_eq!(block_at(&mut server, dimension, target), fence);
 }
 
-#[test]
 fn con_run_001_a_fill_keeps_the_listed_side_and_calculates_the_others() {
     let mut world = World::with_commands();
     let stone = world.state("minecraft:stone", &[]);
@@ -355,7 +347,6 @@ fn success(count: i32) -> Text<Named> {
     Text::translate_args("commands.fill.success", vec![count.into()])
 }
 
-#[test]
 fn cmd_fill_004_a_fill_over_two_fences_connects_both_and_counts_one() {
     let mut world = World::with_commands();
     let east = two_unconnected_fences(&mut world);
@@ -370,7 +361,6 @@ fn cmd_fill_004_a_fill_over_two_fences_connects_both_and_counts_one() {
     );
 }
 
-#[test]
 fn cmd_fill_007_a_strict_fill_over_air_counts_each_position_and_connects_nothing() {
     let mut world = World::with_commands();
     let east = P + Direction::East.normal();
@@ -387,7 +377,6 @@ fn cmd_fill_007_a_strict_fill_over_air_counts_each_position_and_connects_nothing
     );
 }
 
-#[test]
 fn cmd_fill_004_a_fill_over_air_connects_the_fences_and_counts_each_position() {
     let mut world = World::with_commands();
     let east = P + Direction::East.normal();
@@ -397,4 +386,51 @@ fn cmd_fill_004_a_fill_over_air_connects_the_fences_and_counts_each_position() {
     );
     assert!(connected(&mut world, P, "east"));
     assert!(connected(&mut world, east, "west"));
+}
+
+#[test]
+fn connections_on_place_and_change() {
+    let mut failed = Vec::new();
+    run_case(
+        &mut failed,
+        block_connections_update_fences_panes_walls_and_gates_on_neighbour_changes,
+    );
+    run_case(
+        &mut failed,
+        wall_above_honey_block_and_e8_stacked_wall_with_post,
+    );
+    run_case(
+        &mut failed,
+        con_data_002_a_registry_reload_rebuilds_both_connection_tables,
+    );
+    run_case(&mut failed, plc_tck_002_a_fence_placed_beside_snow_whose_support_breaks_in_the_same_tick_has_no_connection);
+    run_case(
+        &mut failed,
+        block_place_rejects_fence_next_to_an_unloaded_horizontal_neighbour,
+    );
+    run_case(&mut failed, a_plain_write_into_an_unloaded_section_does_not_make_it_readable_to_a_placement_in_the_same_tick);
+    run_case(&mut failed, a_placement_reads_the_break_of_the_same_tick);
+    rows_hold(failed);
+}
+
+#[test]
+fn fill_connections() {
+    let mut failed = Vec::new();
+    run_case(
+        &mut failed,
+        con_run_001_a_fill_keeps_the_listed_side_and_calculates_the_others,
+    );
+    run_case(
+        &mut failed,
+        cmd_fill_004_a_fill_over_two_fences_connects_both_and_counts_one,
+    );
+    run_case(
+        &mut failed,
+        cmd_fill_004_a_fill_over_air_connects_the_fences_and_counts_each_position,
+    );
+    run_case(
+        &mut failed,
+        cmd_fill_007_a_strict_fill_over_air_counts_each_position_and_connects_nothing,
+    );
+    rows_hold(failed);
 }

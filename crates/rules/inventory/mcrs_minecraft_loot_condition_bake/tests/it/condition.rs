@@ -76,7 +76,6 @@ fn default_state(block: &str) -> BlockStateId {
         .default_state_id
 }
 
-#[test]
 fn loot_ctx_013_a_condition_reads_only_allowed_parameters() {
     let cases = [
         (
@@ -122,7 +121,6 @@ fn loot_ctx_013_a_condition_reads_only_allowed_parameters() {
     }
 }
 
-#[test]
 fn a_condition_is_validated_against_the_key_set_of_the_node() {
     let cases = [
         (
@@ -165,7 +163,6 @@ fn a_condition_is_validated_against_the_key_set_of_the_node() {
     }
 }
 
-#[test]
 fn loot_cnd_a_condition_without_its_parameter() {
     let fresh = || XoroshiroRandom::new(42);
     let after_one_float = || {
@@ -253,7 +250,6 @@ fn reg_fld_006_the_decode_of_a_condition_is_strict_on_types() {
     }
 }
 
-#[test]
 fn reg_fld_614_the_block_of_a_location_is_one_predicate() {
     let cases = [
         (
@@ -283,7 +279,6 @@ fn reg_fld_614_the_block_of_a_location_is_one_predicate() {
     }
 }
 
-#[test]
 fn an_unknown_block_of_a_location_is_named_in_the_problem() {
     let file: ConditionFile = serde_json::from_str(
         r#"{"type": "minecraft:location_check", "predicate": {"block": {"blocks": "minecraft:no_such_block"}}}"#,
@@ -333,7 +328,6 @@ fn reg_fld_719_720_a_value_and_a_range_decode_by_their_form() {
     }
 }
 
-#[test]
 fn loot_cnd_006_match_block_reads_the_block_entity() {
     let match_chest = condition(
         r#"{"type": "minecraft:match_block", "blocks": "minecraft:chest", "nbt": "{CustomName: \"x\"}"}"#,
@@ -362,7 +356,6 @@ fn loot_cnd_006_match_block_reads_the_block_entity() {
     }
 }
 
-#[test]
 fn loot_cnd_007_match_tool_matches_components() {
     let worn_pickaxe = condition(
         r#"{"type": "minecraft:match_tool", "predicate": {"items": "minecraft:diamond_pickaxe", "components": {"minecraft:damage": 3}}}"#,
@@ -388,7 +381,6 @@ fn loot_cnd_007_match_tool_matches_components() {
     }
 }
 
-#[test]
 fn loot_cnd_009_entity_properties_tests_its_target() {
     let any_this = r#"{"type": "minecraft:entity_properties", "entity": "this", "predicate": {}}"#;
     let any_attacker =
@@ -475,7 +467,6 @@ fn enchanted_sword(enchantment: &str, level: u8) -> ItemStack {
     .expect("sorted levels in range")
 }
 
-#[test]
 fn loot_cnd_010_the_chance_follows_the_level_on_the_attacker() {
     let bonus = |enchantment: &str| {
         condition(&format!(
@@ -516,7 +507,6 @@ fn loot_cnd_010_the_chance_follows_the_level_on_the_attacker() {
     }
 }
 
-#[test]
 fn loot_cnd_011_018_a_condition_on_one_parameter() {
     let killed = r#"{"type": "minecraft:killed_by_player"}"#;
     let active = r#"{"type": "minecraft:enchantment_active_check", "active": true}"#;
@@ -543,7 +533,6 @@ fn loot_cnd_011_018_a_condition_on_one_parameter() {
     }
 }
 
-#[test]
 fn loot_cnd_012_entity_scores_stop_at_the_first_failure() {
     let scores = |entity: &str, scores: &str| {
         format!(
@@ -627,7 +616,6 @@ fn loot_cnd_012_entity_scores_stop_at_the_first_failure() {
     }
 }
 
-#[test]
 fn loot_cnd_013_damage_source_properties_tests_the_source() {
     let check =
         |predicate: &str| format!(r#"{{"type": "minecraft:damage_source_properties"{predicate}}}"#);
@@ -667,7 +655,6 @@ fn damage_type(name: &str) -> Id<DamageType> {
         .expect("a vanilla damage type")
 }
 
-#[test]
 fn loot_cnd_014_weather_check_compares_each_present_field() {
     let check = |fields: &str| format!(r#"{{"type": "minecraft:weather_check"{fields}}}"#);
     let raining = check(r#", "raining": true"#);
@@ -716,7 +703,6 @@ fn loot_cnd_014_flags_decode_from_the_bytes_of_nbt() {
     }
 }
 
-#[test]
 fn loot_cnd_015_time_check_tests_the_ticks_of_the_clock() {
     let check = |period: &str, value: &str| {
         format!(
@@ -750,7 +736,6 @@ fn loot_cnd_015_time_check_tests_the_ticks_of_the_clock() {
     }
 }
 
-#[test]
 fn loot_cnd_016_017_a_value_check_reads_in_order() {
     let int = |value: &str, test: &str| {
         format!(r#"{{"type": "minecraft:int_value_check", "value": {value}, "test": {test}}}"#)
@@ -784,7 +769,6 @@ fn loot_cnd_016_017_a_value_check_reads_in_order() {
     }
 }
 
-#[test]
 fn loot_cnd_019_environment_attribute_check_reads_by_position() {
     let check = |attribute: &str, value: &str| {
         format!(
@@ -854,4 +838,24 @@ fn loot_cnd_019_environment_attribute_check_reads_by_position() {
             "{json} {environment:?} {origin:?}"
         );
     }
+}
+
+#[test]
+fn conditions_validate_and_test_against_the_vanilla_registries() {
+    loot_ctx_013_a_condition_reads_only_allowed_parameters();
+    a_condition_is_validated_against_the_key_set_of_the_node();
+    loot_cnd_a_condition_without_its_parameter();
+    reg_fld_614_the_block_of_a_location_is_one_predicate();
+    an_unknown_block_of_a_location_is_named_in_the_problem();
+    loot_cnd_006_match_block_reads_the_block_entity();
+    loot_cnd_007_match_tool_matches_components();
+    loot_cnd_009_entity_properties_tests_its_target();
+    loot_cnd_010_the_chance_follows_the_level_on_the_attacker();
+    loot_cnd_011_018_a_condition_on_one_parameter();
+    loot_cnd_012_entity_scores_stop_at_the_first_failure();
+    loot_cnd_013_damage_source_properties_tests_the_source();
+    loot_cnd_014_weather_check_compares_each_present_field();
+    loot_cnd_015_time_check_tests_the_ticks_of_the_clock();
+    loot_cnd_016_017_a_value_check_reads_in_order();
+    loot_cnd_019_environment_attribute_check_reads_by_position();
 }

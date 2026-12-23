@@ -69,14 +69,12 @@ fn one(mob: Mob) -> Crowd {
     crowd(vec![mob])
 }
 
-#[test]
 fn an_absent_entity_fails_each_predicate_pred_ent_001() {
     let world = one(zombie());
     assert!(passes("{}", &world, Some(0)));
     assert!(!passes("{}", &world, None));
 }
 
-#[test]
 #[expect(clippy::too_many_lines, reason = "one table of cases")]
 fn each_sub_predicate_adds_its_test_pred_ent_005_to_022() {
     let speed = registry_id("minecraft:mob_effect", "minecraft:speed");
@@ -418,14 +416,12 @@ fn each_sub_predicate_adds_its_test_pred_ent_005_to_022() {
     }
 }
 
-#[test]
 fn distance_fails_without_an_origin_pred_ent_009() {
     let mut scratch = PredicateScratch::default();
     let distance = bake(r#"{"distance": {}}"#);
     assert!(!distance.matches(&one(zombie()), None, Some(0), tables(), &mut scratch));
 }
 
-#[test]
 fn nested_predicates_test_the_second_entity_pred_ent_017() {
     let pig = || Mob {
         entity_type: Some(registry_id("minecraft:entity_type", "minecraft:pig")),
@@ -478,7 +474,6 @@ fn nested_predicates_test_the_second_entity_pred_ent_017() {
     }
 }
 
-#[test]
 fn a_test_without_its_host_value_fails_pred_gen_004() {
     let passing = ["{}", r#"{"movement": {}}"#];
     let failing = [
@@ -509,7 +504,6 @@ fn a_test_without_its_host_value_fails_pred_gen_004() {
     }
 }
 
-#[test]
 fn the_bake_refuses_a_nesting_deeper_than_its_bound() {
     let nest = |depth: usize| {
         let mut json = "{}".to_owned();
@@ -571,7 +565,6 @@ fn a_null_fails_only_at_the_top_level_reg_fld_011() {
     }
 }
 
-#[test]
 fn an_empty_form_tests_only_what_its_rule_names_pred_gen_005() {
     let of_type = |name: &str| Mob {
         entity_type: Some(registry_id("minecraft:entity_type", name)),
@@ -619,7 +612,6 @@ fn an_empty_form_tests_only_what_its_rule_names_pred_gen_005() {
     }
 }
 
-#[test]
 fn a_match_fails_past_its_bound_of_nested_entities() {
     let rider = Mob {
         vehicle: Some(0),
@@ -652,7 +644,6 @@ fn a_match_fails_past_its_bound_of_nested_entities() {
     );
 }
 
-#[test]
 fn the_fields_without_a_match_decode_and_fail_at_the_match() {
     let world = one(zombie());
     let cases = [
@@ -670,7 +661,6 @@ fn the_fields_without_a_match_decode_and_fail_at_the_match() {
     }
 }
 
-#[test]
 fn equipment_tests_the_stack_of_each_slot_pred_ent_015() {
     let names = [
         ("head", EquipmentSlot::Head),
@@ -714,7 +704,6 @@ fn equipment_tests_the_stack_of_each_slot_pred_ent_015() {
     }
 }
 
-#[test]
 fn slots_pass_when_one_slot_of_the_range_passes_pred_ent_019_020() {
     let held = |slot: u16, stack: Option<ItemStack>| Held { slot, stack };
     let player = Mob {
@@ -767,4 +756,19 @@ fn slots_pass_when_one_slot_of_the_range_passes_pred_ent_019_020() {
     for (json, mob, expected) in cases {
         assert_eq!(passes(json, &one(mob), Some(0)), expected, "{json}");
     }
+}
+
+#[test]
+fn an_entity_predicate_tests_the_entity_as_its_rules_say() {
+    an_absent_entity_fails_each_predicate_pred_ent_001();
+    each_sub_predicate_adds_its_test_pred_ent_005_to_022();
+    distance_fails_without_an_origin_pred_ent_009();
+    nested_predicates_test_the_second_entity_pred_ent_017();
+    a_test_without_its_host_value_fails_pred_gen_004();
+    the_bake_refuses_a_nesting_deeper_than_its_bound();
+    an_empty_form_tests_only_what_its_rule_names_pred_gen_005();
+    a_match_fails_past_its_bound_of_nested_entities();
+    the_fields_without_a_match_decode_and_fail_at_the_match();
+    equipment_tests_the_stack_of_each_slot_pred_ent_015();
+    slots_pass_when_one_slot_of_the_range_passes_pred_ent_019_020();
 }

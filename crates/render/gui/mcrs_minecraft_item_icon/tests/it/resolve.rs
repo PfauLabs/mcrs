@@ -10,8 +10,7 @@ use mcrs_minecraft_item_stack::UndecodedWireValue;
 use crate::corpus::TABLE;
 use crate::corpus::{icon, stack, view};
 
-#[test]
-fn item_stacks_resolve_against_the_corpus() {
+pub(crate) fn item_stacks_resolve_against_the_corpus() {
     an_overlay_carries_the_count_and_the_durability();
     a_firework_star_tints_only_its_overlay();
     an_icon_is_dynamic_only_when_its_model_reads_the_holder_or_the_time();

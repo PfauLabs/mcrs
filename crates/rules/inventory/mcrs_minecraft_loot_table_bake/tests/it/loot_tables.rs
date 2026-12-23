@@ -23,6 +23,7 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_test_alloc::allocations;
 
 use crate::fixture::{LOOT, block_table, blocks, context, names, state, stream, tool};
+use crate::{entry_types, item_modifiers};
 
 const TABLES: &[(&str, &str)] = &[
     ("t:blocks/a_first", r#"{"pools": []}"#),
@@ -424,7 +425,6 @@ pub fn added_table(name: &str) -> Id<mcrs_minecraft_loot::registry_keys::LootTab
         .expect("an added table")
 }
 
-#[test]
 fn loot_ctx_013_a_part_that_reads_outside_the_table_type_is_an_issue() {
     let issues: Vec<_> = ADDED
         .2
@@ -442,7 +442,6 @@ fn loot_ctx_013_a_part_that_reads_outside_the_table_type_is_an_issue() {
     );
 }
 
-#[test]
 fn loot_ctx_017_a_table_chain_continues_into_its_providers() {
     let mut issues: Vec<_> = ADDED
         .2
@@ -464,8 +463,7 @@ fn loot_ctx_017_a_table_chain_continues_into_its_providers() {
     assert_eq!(issues, expected);
 }
 
-#[test]
-fn loot_ctx_012_a_context_without_a_required_parameter_is_refused() {
+pub fn loot_ctx_012_a_context_without_a_required_parameter_is_refused() {
     let stone = state("minecraft:stone", &[]);
     let table = block_table(&LOOT.0.tables, stone);
     let mut without_tool = context(stone, None);
@@ -516,7 +514,7 @@ fn loot_ctx_012_a_context_without_a_required_parameter_is_refused() {
             &mut LootScratch::new(),
             &mut stacks,
         );
-        assert_eq!(rolled, expected);
+        assert_eq!(rolled, expected, "{expected:?}");
         if expected.is_err() {
             assert!(stacks.is_empty(), "{stacks:?}");
         }
@@ -549,7 +547,6 @@ pub fn roll_with_stream(name: &str) -> (Vec<(String, u8)>, XoroshiroRandom) {
     (names(stacks), random)
 }
 
-#[test]
 fn loot_evl_011_modifiers_and_bonus_rolls_take_their_draws_per_stack() {
     let stick = |count| ("minecraft:stick".to_owned(), count);
     for (name, stacks, draws) in [
@@ -564,7 +561,6 @@ fn loot_evl_011_modifiers_and_bonus_rolls_take_their_draws_per_stack() {
     }
 }
 
-#[test]
 fn loot_evl_001_a_table_of_another_type_rolls_by_its_id() {
     let stick = ("minecraft:stick".to_owned(), 3);
     let snowball = |count| ("minecraft:snowball".to_owned(), count);
@@ -578,11 +574,11 @@ fn loot_evl_001_a_table_of_another_type_rolls_by_its_id() {
             snowball(16),
             snowball(16),
             snowball(6)
-        ]
+        ],
+        "t:gift"
     );
 }
 
-#[test]
 fn loot_out_001_the_division_keeps_empty_stacks_and_splits_large_counts() {
     let stick = |count| ("minecraft:stick".to_owned(), count);
     let empty = (String::new(), 0);
@@ -596,11 +592,11 @@ fn loot_out_001_the_division_keeps_empty_stacks_and_splits_large_counts() {
             stick(64),
             stick(64),
             stick(44)
-        ]
+        ],
+        "t:counts"
     );
 }
 
-#[test]
 fn loot_rnd_001_a_table_added_before_keeps_the_keyed_stream() {
     let stone = state("minecraft:stone", &[]);
     let base = block_table(&LOOT.0.tables, stone);
@@ -674,7 +670,6 @@ fn not_allowed(path: &str, param: ContextParam, key_set: ContextKeySet) -> LootR
     }
 }
 
-#[test]
 fn a_table_is_checked_against_the_key_set_of_the_node() {
     let own = r#"{"pools": [{"rolls": 1, "entries": [{"type": "minecraft:item",
         "name": "minecraft:stick", "condition": {"type": "minecraft:match_tool"}}]}]}"#;
@@ -723,7 +718,6 @@ fn a_table_is_checked_against_the_key_set_of_the_node() {
     }
 }
 
-#[test]
 fn a_modifier_is_checked_against_the_key_set_of_the_node() {
     let reads = r#"{"type": "minecraft:set_count", "count": 1,
         "condition": {"type": "minecraft:match_tool"}}"#;
@@ -767,7 +761,6 @@ fn predicate_id(name: &str) -> Id<LootCondition> {
         .expect("the predicate is loaded")
 }
 
-#[test]
 fn a_predicate_is_checked_against_the_key_set_of_the_node() {
     let reads = r#"{"type": "minecraft:match_tool"}"#;
     let unknown = r#"{"type": "minecraft:inverted", "term": "t:nope"}"#;
@@ -807,7 +800,6 @@ fn a_predicate_is_checked_against_the_key_set_of_the_node() {
     );
 }
 
-#[test]
 fn a_named_and_a_baked_predicate_are_tested_alike() {
     let (registries, loot, _) = &*ADDED;
     let stone = state("minecraft:stone", &[]);
@@ -839,4 +831,26 @@ fn a_named_and_a_baked_predicate_are_tested_alike() {
         );
         assert_eq!(tested, Some(expected), "{predicate:?}");
     }
+}
+
+#[test]
+fn the_added_pack_tables_roll_and_report_their_faults() {
+    loot_ctx_013_a_part_that_reads_outside_the_table_type_is_an_issue();
+    loot_ctx_017_a_table_chain_continues_into_its_providers();
+    loot_evl_011_modifiers_and_bonus_rolls_take_their_draws_per_stack();
+    loot_evl_001_a_table_of_another_type_rolls_by_its_id();
+    loot_out_001_the_division_keeps_empty_stacks_and_splits_large_counts();
+    loot_rnd_001_a_table_added_before_keeps_the_keyed_stream();
+    a_table_is_checked_against_the_key_set_of_the_node();
+    a_modifier_is_checked_against_the_key_set_of_the_node();
+    a_predicate_is_checked_against_the_key_set_of_the_node();
+    a_named_and_a_baked_predicate_are_tested_alike();
+    entry_types::loot_evl_010_a_nested_table_rolls_in_the_same_evaluation();
+    entry_types::loot_evl_009_an_expanded_entry_gives_one_candidate_per_member();
+    entry_types::loot_evl_007_a_dynamic_entry_makes_the_stacks_of_the_context();
+    entry_types::loot_evl_003_quality_and_luck_change_the_weights();
+    entry_types::loot_evl_002_the_luck_adds_bonus_rolls();
+    entry_types::loot_ctx_016_entry_faults_are_issues_with_their_path();
+    entry_types::loot_ctx_017_a_chain_of_nested_tables_past_the_limit_is_an_issue_at_each_place();
+    item_modifiers::loot_mod_count_damage_enchant_modifiers_give_stacks_without_draws();
 }

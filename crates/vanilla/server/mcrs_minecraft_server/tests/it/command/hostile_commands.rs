@@ -36,20 +36,25 @@ fn answer(server: &mut PlayServer, operator: Entity, line: &str) -> (String, boo
 }
 
 #[test]
-fn hostile_lines_fail_with_an_answer_and_the_server_keeps_ticking() {
+fn hostile_lines_get_an_answer_and_selectors_order_mobs_by_tile() {
     let mut server = start();
     load_stone_column(&mut server);
     let (operator, _) = server.join(OPERATOR, "op");
     server.ticks(operator, 2);
+    a_selector_lists_the_mobs_by_tile(&mut server, operator);
+    hostile_lines_fail_with_an_answer(&mut server, operator);
+}
+
+fn hostile_lines_fail_with_an_answer(server: &mut PlayServer, operator: Entity) {
     let summon = "summon minecraft:pig 4 64 4 {UUID:[I;9,9,9,9]}";
     let damage = format!("damage {PIG} 1");
     assert_eq!(
-        answer(&mut server, operator, summon),
+        answer(server, operator, summon),
         ("commands.summon.success".to_owned(), false)
     );
     server.ticks(operator, 2);
     assert_eq!(
-        answer(&mut server, operator, &format!("kill {PIG}")),
+        answer(server, operator, &format!("kill {PIG}")),
         ("commands.kill.success.single".to_owned(), false)
     );
 
@@ -97,7 +102,7 @@ fn hostile_lines_fail_with_an_answer_and_the_server_keeps_ticking() {
     ];
     for (line, key) in cases {
         assert_eq!(
-            answer(&mut server, operator, line),
+            answer(server, operator, line),
             (key.to_owned(), true),
             "{line}"
         );
@@ -105,24 +110,19 @@ fn hostile_lines_fail_with_an_answer_and_the_server_keeps_ticking() {
 
     server.ticks(operator, 25);
     assert_eq!(
-        answer(&mut server, operator, summon),
+        answer(server, operator, summon),
         ("commands.summon.success".to_owned(), false),
         "the pig left the world after its death time, so its UUID is free"
     );
 }
 
-#[test]
-fn a_selector_lists_the_mobs_by_tile_before_the_summon_order() {
-    let mut server = start();
-    load_stone_column(&mut server);
-    let (operator, _) = server.join(OPERATOR, "op");
-    server.ticks(operator, 2);
+fn a_selector_lists_the_mobs_by_tile(server: &mut PlayServer, operator: Entity) {
     for line in [
         "summon minecraft:pig 40 64 4 {UUID:[I;1,1,1,1]}",
         "summon minecraft:pig 4 64 4 {UUID:[I;2,2,2,2]}",
     ] {
         assert_eq!(
-            answer(&mut server, operator, line),
+            answer(server, operator, line),
             ("commands.summon.success".to_owned(), false),
             "{line}"
         );
@@ -131,7 +131,7 @@ fn a_selector_lists_the_mobs_by_tile_before_the_summon_order() {
     let first_is_near =
         "execute as @e[type=minecraft:pig,limit=1] if entity @s[x=4,y=64,z=4,distance=..10]";
     assert_eq!(
-        answer(&mut server, operator, first_is_near),
+        answer(server, operator, first_is_near),
         ("commands.execute.conditional.pass_count".to_owned(), false),
         "the pig of the tile at x 0 comes before the pig of the tile at x 32 that was summoned first"
     );

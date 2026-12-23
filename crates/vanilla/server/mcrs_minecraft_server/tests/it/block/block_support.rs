@@ -31,7 +31,7 @@ use serde_json::{Value, json};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
-use crate::support::{loot_registries, replies};
+use crate::support::{loot_registries, replies, rows_hold, run_case};
 
 pub(super) const P: BlockPos = BlockPos::new(10, 64, 8);
 const BELOW: BlockPos = BlockPos::new(10, 63, 8);
@@ -194,7 +194,6 @@ fn one(item: Item) -> Vec<(Kind, u8)> {
     vec![(Kind(item.id().number()), 1)]
 }
 
-#[test]
 fn sup_run_001_a_plant_whose_base_goes_is_destroyed_and_drops_its_item() {
     let mut world = World::new();
     let dirt = world.state("minecraft:dirt", &[]);
@@ -207,7 +206,6 @@ fn sup_run_001_a_plant_whose_base_goes_is_destroyed_and_drops_its_item() {
     assert_eq!(world.item_entities(), one(Item::Poppy));
 }
 
-#[test]
 fn sim_set_004_a_waterlogged_plant_whose_base_goes_leaves_a_water_source() {
     let mut world = World::new();
     let dirt = world.state("minecraft:dirt", &[]);
@@ -225,7 +223,6 @@ fn sim_set_004_a_waterlogged_plant_whose_base_goes_leaves_a_water_source() {
     assert_eq!(world.item_entities(), one(Item::MangrovePropagule));
 }
 
-#[test]
 fn sup_run_001_a_plant_stays_after_a_set_with_keep_shape() {
     let mut world = World::new();
     let dirt = world.state("minecraft:dirt", &[]);
@@ -240,7 +237,6 @@ fn sup_run_001_a_plant_stays_after_a_set_with_keep_shape() {
     assert_eq!(world.block_at(P), BlockStateId::AIR);
 }
 
-#[test]
 fn sup_veg_002_both_parts_of_a_sunflower_go_with_its_base() {
     let mut world = World::new();
     let dirt = world.state("minecraft:dirt", &[]);
@@ -311,7 +307,6 @@ fn sup_run_001_an_unavailable_base_keeps_the_plant() {
     assert_eq!(world.block_at(lowest), poppy);
 }
 
-#[test]
 fn sup_veg_002_a_side_neighbour_leaves_a_tall_plant() {
     let mut world = World::new();
     let dirt = world.state("minecraft:dirt", &[]);
@@ -379,4 +374,30 @@ fn sim_nbr_004_the_chain_limit_of_the_plugin_stops_a_support_cascade() {
             "with {limit:?}, each popped carpet drops once"
         );
     }
+}
+
+#[test]
+fn support_cascade() {
+    let mut failed = Vec::new();
+    run_case(
+        &mut failed,
+        sup_run_001_a_plant_whose_base_goes_is_destroyed_and_drops_its_item,
+    );
+    run_case(
+        &mut failed,
+        sim_set_004_a_waterlogged_plant_whose_base_goes_leaves_a_water_source,
+    );
+    run_case(
+        &mut failed,
+        sup_run_001_a_plant_stays_after_a_set_with_keep_shape,
+    );
+    run_case(
+        &mut failed,
+        sup_veg_002_both_parts_of_a_sunflower_go_with_its_base,
+    );
+    run_case(
+        &mut failed,
+        sup_veg_002_a_side_neighbour_leaves_a_tall_plant,
+    );
+    rows_hold(failed);
 }

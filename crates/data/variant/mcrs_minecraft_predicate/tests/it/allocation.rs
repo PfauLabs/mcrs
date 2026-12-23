@@ -61,7 +61,6 @@ fn allocations_during<T>(run: impl FnOnce() -> T) -> (T, usize) {
     (value, ALLOCATIONS.with(Cell::get))
 }
 
-#[test]
 fn a_match_that_reads_no_block_entity_data_allocates_nothing_after_warm_up() {
     let json = r#"{
         "position": {"y": {"min": 64.0}},
@@ -100,7 +99,6 @@ fn a_match_that_reads_no_block_entity_data_allocates_nothing_after_warm_up() {
     assert_eq!(allocations, 0, "a match allocated after warm-up");
 }
 
-#[test]
 fn an_entity_match_that_reads_no_saved_data_allocates_nothing_after_warm_up() {
     let json = r##"{
         "vehicle": {"entity_type": "minecraft:pig"},
@@ -170,4 +168,10 @@ fn an_entity_match_that_reads_no_saved_data_allocates_nothing_after_warm_up() {
 
     assert!(passes, "the crowd meets each test");
     assert_eq!(allocations, 0, "a match allocated after warm-up");
+}
+
+#[test]
+fn a_match_that_reads_no_saved_data_allocates_nothing_after_warm_up() {
+    a_match_that_reads_no_block_entity_data_allocates_nothing_after_warm_up();
+    an_entity_match_that_reads_no_saved_data_allocates_nothing_after_warm_up();
 }

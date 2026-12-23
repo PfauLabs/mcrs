@@ -129,10 +129,10 @@ fn tab_sprite_id(sprite: TabSprite) -> GuiSpriteId {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    mod jar {
+    pub(crate) mod jar {
 
         use mcrs_minecraft_client_widget::{GuiInput, Widgets};
 
@@ -154,8 +154,7 @@ mod tests {
             framebuffer: UVec2::new(854, 480),
         };
 
-        #[test]
-        fn each_tab_at_427_draws_the_sprite_of_its_state_in_its_rectangle() {
+        pub(crate) fn each_tab_at_427_draws_the_sprite_of_its_state_in_its_rectangle() {
             let tab = |label: &str| Tab {
                 label: label.into(),
                 active: true,

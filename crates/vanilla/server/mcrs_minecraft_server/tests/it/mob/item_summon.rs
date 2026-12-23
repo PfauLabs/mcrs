@@ -54,14 +54,23 @@ fn items(server: &mut PlayServer) -> Vec<(DVec3, u8)> {
 }
 
 #[test]
-fn ien_spn_001_a_summoned_item_falls_onto_the_floor_with_its_stack() {
+fn summoned_items_need_a_stack_match_selectors_and_fall() {
     let mut server = start();
     load_stone_column(&mut server);
     let (operator, _) = server.join(OPERATOR, "op");
     server.ticks(operator, 2);
 
+    a_summoned_item_without_its_stack_or_with_an_unknown_key_fails(&mut server, operator);
+    an_entity_selector_finds_a_summoned_item_and_kill_removes_it(&mut server, operator);
+    ien_spn_001_a_summoned_item_falls_onto_the_floor_with_its_stack(&mut server, operator);
+}
+
+fn ien_spn_001_a_summoned_item_falls_onto_the_floor_with_its_stack(
+    server: &mut PlayServer,
+    operator: Entity,
+) {
     let reply = run(
-        &mut server,
+        server,
         operator,
         r#"summon minecraft:item 4 70 4 {Item:{id:"minecraft:stone",count:10},PickupDelay:10s}"#,
     );
@@ -69,42 +78,37 @@ fn ien_spn_001_a_summoned_item_falls_onto_the_floor_with_its_stack() {
 
     assert_eq!(reply, "commands.summon.success");
     assert_eq!(
-        items(&mut server),
+        items(server),
         [(DVec3::new(4.5, 64.0, 4.5), 10)],
         "R8: no start velocity; the stack falls and lies on the stone"
     );
 }
 
-#[test]
-fn a_summoned_item_without_its_stack_or_with_an_unknown_key_fails() {
-    let mut server = start();
-    load_stone_column(&mut server);
-    let (operator, _) = server.join(OPERATOR, "op");
-    server.ticks(operator, 2);
-
+fn a_summoned_item_without_its_stack_or_with_an_unknown_key_fails(
+    server: &mut PlayServer,
+    operator: Entity,
+) {
     for line in [
         "summon minecraft:item 4 70 4",
         r"summon minecraft:item 4 70 4 {Age:5s}",
         r#"summon minecraft:item 4 70 4 {Item:{id:"minecraft:stone",count:1},Glowing:1b}"#,
     ] {
         assert_eq!(
-            run(&mut server, operator, line),
+            run(server, operator, line),
             "commands.summon.failed",
             "{line}"
         );
     }
     server.ticks(operator, 2);
-    assert!(items(&mut server).is_empty());
+    assert!(items(server).is_empty());
 }
 
-#[test]
-fn an_entity_selector_finds_a_summoned_item_and_kill_removes_it() {
-    let mut server = start();
-    load_stone_column(&mut server);
-    let (operator, _) = server.join(OPERATOR, "op");
-    server.ticks(operator, 2);
+fn an_entity_selector_finds_a_summoned_item_and_kill_removes_it(
+    server: &mut PlayServer,
+    operator: Entity,
+) {
     let summoned = run(
-        &mut server,
+        server,
         operator,
         r#"summon minecraft:item 4 70 4 {Item:{id:"minecraft:stone",count:1}}"#,
     );
@@ -129,10 +133,7 @@ fn an_entity_selector_finds_a_summoned_item_and_kill_removes_it() {
             "commands.execute.conditional.fail",
         ),
     ] {
-        assert_eq!(run(&mut server, operator, line), expected, "{line}");
+        assert_eq!(run(server, operator, line), expected, "{line}");
     }
-    assert!(
-        items(&mut server).is_empty(),
-        "kill removes the item entity"
-    );
+    assert!(items(server).is_empty(), "kill removes the item entity");
 }

@@ -635,7 +635,10 @@ mod tests {
 
     use crate::column_fluid_field;
     use crate::generation_planner::PlanBuffers;
-    use crate::modern_carvers::{CarverBiomeTable, ModernCarverBlockIds, apply_modern_carvers};
+    use crate::modern_carvers::{
+        CarverBiomeTable, ColumnSpan, ModernCarverBlockIds, SourceTileKey, SourceWindow,
+        apply_modern_carvers,
+    };
     use mcrs_minecraft_biome::parameter_list::Preset;
     use mcrs_minecraft_registry_fixtures::corpus;
     use mcrs_minecraft_resource_id::Id;
@@ -644,6 +647,7 @@ mod tests {
     use mcrs_minecraft_worldgen_key::registry_keys::Biome;
     use mcrs_minecraft_worldgen_seed_map::climate_target_at;
     use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+    use mcrs_voxel::ColumnPos;
 
     fn overworld_height() -> HeightContext {
         HeightContext {
@@ -697,12 +701,16 @@ mod tests {
         });
         let mut ws = Workspace::new();
         for (chunk_x, chunk_z) in [(0, 0), (-13, 7)] {
+            let mut window = SourceWindow::default();
+            let span = ColumnSpan::around(ColumnPos::new(chunk_x, chunk_z), 8);
+            for key in SourceTileKey::covering(span) {
+                window.push(key, table.source_tile(&router, &mut ws, key));
+            }
             for source_x in (chunk_x - 8)..=(chunk_x + 8) {
                 for source_z in (chunk_z - 8)..=(chunk_z + 8) {
                     let point = climate_target_at(&router, &mut ws, source_x * 4, 0, source_z * 4);
                     let expected = table.carvers_at_for_test(point);
-                    let tiled =
-                        table.carvers_of_source_for_test(&router, &mut ws, source_x, source_z);
+                    let tiled = table.carvers_of_source(&window, source_x, source_z);
                     assert!(
                         std::ptr::eq(expected.as_ptr(), tiled.as_ptr()),
                         "source ({source_x}, {source_z}) of chunk ({chunk_x}, {chunk_z})"

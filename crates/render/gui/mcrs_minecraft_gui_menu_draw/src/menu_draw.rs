@@ -212,7 +212,6 @@ mod tests {
             quads
         }
 
-        #[test]
         fn each_state_of_a_button_and_a_slider_draws_its_sprites_and_caption_colour() {
             let button = GuiRect::new(10, 20, 150, 20);
             let slider = GuiRect::new(10, 50, 150, 20);
@@ -343,7 +342,6 @@ mod tests {
             quads
         }
 
-        #[test]
         fn an_edit_box_draws_its_frame_cursor_and_selection_by_state_and_blink() {
             const BOX: WidgetId = WidgetId(1);
             let rect = GuiRect::new(10, 20, 150, 20);
@@ -432,7 +430,6 @@ mod tests {
             }
         }
 
-        #[test]
         fn a_text_wider_than_its_limit_is_cut_before_an_ellipsis() {
             let limit = corpus_font().str_width("Opt...");
             let kind = WidgetKind::Text {
@@ -459,7 +456,6 @@ mod tests {
             assert_eq!(text, "Opt...");
         }
 
-        #[test]
         fn a_widget_tooltip_shows_only_after_its_delay() {
             let mut widget = Widget::new(
                 WidgetId(1),
@@ -480,6 +476,19 @@ mod tests {
                 tooltip.lines().is_some()
             });
             assert_eq!(shown, [false, false, true]);
+        }
+
+        #[test]
+        fn the_menu_widgets_draw_their_sprites_text_tooltips_and_scroll_areas() {
+            each_state_of_a_button_and_a_slider_draws_its_sprites_and_caption_colour();
+            an_edit_box_draws_its_frame_cursor_and_selection_by_state_and_blink();
+            a_text_wider_than_its_limit_is_cut_before_an_ellipsis();
+            a_widget_tooltip_shows_only_after_its_delay();
+            crate::menu_draw_plugin::tests::the_caret_of_a_focused_edit_box_blinks_without_any_input();
+            crate::scroll_area_draw::tests::jar::an_option_list_draws_the_rows_in_its_clip_then_the_thumb_of_its_offset();
+            crate::scroll_area_draw::tests::jar::selected_row_outline_is_white_while_focused_then_grey();
+            crate::tab_bar_draw::tests::jar::each_tab_at_427_draws_the_sprite_of_its_state_in_its_rectangle();
+            crate::edit_box_draw::tests::runs_split_the_visible_text_and_clip_to_it();
         }
     }
 }

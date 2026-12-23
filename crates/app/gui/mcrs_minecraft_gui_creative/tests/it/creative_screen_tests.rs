@@ -155,7 +155,6 @@ struct ScrollRow {
     slots: &'static [(u16, Option<usize>)],
 }
 
-#[test]
 fn the_wheel_scrolls_by_rows_only_when_the_content_exceeds_the_grid() {
     let rows = [
         ScrollRow {
@@ -218,7 +217,6 @@ struct ChangeRow {
     scroll: f64,
 }
 
-#[test]
 fn a_change_of_the_content_keeps_the_first_visible_row() {
     let rows = [
         ChangeRow {
@@ -279,7 +277,6 @@ struct SelectRow {
     text: &'static str,
 }
 
-#[test]
 fn a_selection_resets_the_scroll_and_the_search_text() {
     let rows = [
         SelectRow {
@@ -371,7 +368,6 @@ struct SearchRow {
     not_found: &'static [&'static str],
 }
 
-#[test]
 fn the_search_text_filters_the_search_list_by_name_id_and_tag() {
     let rows = [
         SearchRow {
@@ -437,7 +433,6 @@ fn the_search_text_filters_the_search_list_by_name_id_and_tag() {
     }
 }
 
-#[test]
 fn the_search_finds_a_player_head_by_the_name_of_its_player() {
     let id = TABLE
         .id(NameTable::Item, rl!("minecraft:player_head"))
@@ -461,7 +456,6 @@ fn the_search_finds_a_player_head_by_the_name_of_its_player() {
     assert!(!index.matches(1, &query), "a head without a profile is not");
 }
 
-#[test]
 fn an_empty_tab_is_hidden() {
     let only_building_blocks = sized(10);
     let visible = only_building_blocks.visible_tabs();
@@ -571,4 +565,14 @@ fn select(app: &mut App, tab: CreativeTab) {
         .resource_scope(|world, mut screen: Mut<CreativeScreenState>| {
             screen.select(tab, world.resource::<CreativeTabContent>());
         });
+}
+
+#[test]
+fn the_creative_screen_state_scrolls_selects_and_searches_its_content() {
+    the_wheel_scrolls_by_rows_only_when_the_content_exceeds_the_grid();
+    a_change_of_the_content_keeps_the_first_visible_row();
+    a_selection_resets_the_scroll_and_the_search_text();
+    the_search_text_filters_the_search_list_by_name_id_and_tag();
+    the_search_finds_a_player_head_by_the_name_of_its_player();
+    an_empty_tab_is_hidden();
 }

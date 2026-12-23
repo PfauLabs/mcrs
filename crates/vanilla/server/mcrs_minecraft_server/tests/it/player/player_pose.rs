@@ -12,6 +12,12 @@ use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer, replicated, sent_to};
 
 #[test]
+fn the_pose_of_a_player_follows_its_input_its_space_and_its_move_rules() {
+    pose_net_003_a_shift_input_reaches_each_tracker_as_crouching_and_the_shift_flag();
+    phy_box_006_a_crawling_player_with_free_space_above_stands_up_without_a_new_input();
+    pose_move_rules_a_forced_pose_replaces_the_selected_pose();
+}
+
 fn pose_net_003_a_shift_input_reaches_each_tracker_as_crouching_and_the_shift_flag() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityPhysicsPlugin, VanillaPlayerPosePlugin));
@@ -56,7 +62,6 @@ fn pose_net_003_a_shift_input_reaches_each_tracker_as_crouching_and_the_shift_fl
     );
 }
 
-#[test]
 fn phy_box_006_a_crawling_player_with_free_space_above_stands_up_without_a_new_input() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityPhysicsPlugin, VanillaPlayerPosePlugin));
@@ -73,7 +78,6 @@ fn phy_box_006_a_crawling_player_with_free_space_above_stands_up_without_a_new_i
     assert_eq!(server.world().get::<Pose>(player), Some(&Pose::Standing));
 }
 
-#[test]
 fn pose_move_rules_a_forced_pose_replaces_the_selected_pose() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityPhysicsPlugin, VanillaPlayerPosePlugin));

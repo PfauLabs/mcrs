@@ -62,64 +62,6 @@ fn key(text: &Text<Named>) -> Option<&str> {
 }
 
 #[test]
-fn a_chat_line_reaches_everyone_unless_it_is_rejected_or_the_sender_hides_chat() {
-    let cases = [
-        ("a plain line", ChatMode::Enabled, "hello", true, None),
-        (
-            "an illegal character",
-            ChatMode::Enabled,
-            "a\u{a7}b",
-            false,
-            Some("multiplayer.disconnect.illegal_characters"),
-        ),
-        (
-            "a control character",
-            ChatMode::Enabled,
-            "a\u{7}b",
-            false,
-            Some("multiplayer.disconnect.illegal_characters"),
-        ),
-        (
-            "hidden chat",
-            ChatMode::Hidden,
-            "hello",
-            false,
-            Some("chat.disabled.options"),
-        ),
-    ];
-    for (case, mode, message, broadcast, reply) in cases {
-        let mut server = PlayServer::start(chat_app(), &[], 0);
-        let (sender, _) = server.join(Uuid::from_u128(1), "Sender");
-        let (_, mut outgoing) = server.connect(sender);
-        let session = server.session_of(sender);
-        server.queue(sender, &client_information(2, mode));
-        server.queue(sender, &line(message));
-        let sent = server.ticks_all(2);
-
-        let heard: Vec<(&str, bool)> = broadcasts(&sent)
-            .into_iter()
-            .map(|chat| (chat.content.as_str(), chat.unsigned_content.is_some()))
-            .collect();
-        if broadcast {
-            assert_eq!(heard, [(message, false)], "{case}");
-        } else {
-            assert!(heard.is_empty(), "{case}: {heard:?}");
-        }
-
-        let told: Vec<String> = sent
-            .iter()
-            .filter(|packet| matches!(packet.target, PacketTarget::SinglePlayer(target) if Some(target) == session))
-            .filter_map(|packet| match &packet.data {
-                PacketPayload::SystemChat(chat) => key(&chat.content.to_text().unwrap().map(&ItemHoverMap).unwrap()).map(str::to_owned),
-                _ => None,
-            })
-            .chain(mock_connection::disconnect_key(&mut outgoing))
-            .collect();
-        assert_eq!(told, reply.into_iter().collect::<Vec<_>>(), "{case}");
-    }
-}
-
-#[test]
 fn an_observer_that_cancels_a_chat_line_stops_its_broadcast() {
     fn cancel(mut event: On<ChatEvent>) {
         event.cancelled = true;
@@ -166,7 +108,69 @@ fn an_observer_that_replaces_a_chat_line_changes_its_broadcast() {
 }
 
 #[test]
-fn a_chat_line_without_a_chat_session_is_an_unsigned_player_chat_as_in_the_vanilla_record() {
+fn chat_lines_are_broadcast_or_refused_as_unsigned_player_chat() {
+    let mut server = PlayServer::start(chat_app(), &[], 0);
+    lines_reach_everyone_unless_rejected_or_hidden(&mut server);
+    a_line_without_a_chat_session_matches_the_vanilla_record(&mut server);
+}
+
+fn lines_reach_everyone_unless_rejected_or_hidden(server: &mut PlayServer) {
+    let cases = [
+        ("a plain line", ChatMode::Enabled, "hello", true, None),
+        (
+            "an illegal character",
+            ChatMode::Enabled,
+            "a\u{a7}b",
+            false,
+            Some("multiplayer.disconnect.illegal_characters"),
+        ),
+        (
+            "a control character",
+            ChatMode::Enabled,
+            "a\u{7}b",
+            false,
+            Some("multiplayer.disconnect.illegal_characters"),
+        ),
+        (
+            "hidden chat",
+            ChatMode::Hidden,
+            "hello",
+            false,
+            Some("chat.disabled.options"),
+        ),
+    ];
+    for (id, (case, mode, message, broadcast, reply)) in (1..).zip(cases) {
+        let (sender, _) = server.join(Uuid::from_u128(id), &format!("Sender{id}"));
+        let (_, mut outgoing) = server.connect(sender);
+        let session = server.session_of(sender);
+        server.queue(sender, &client_information(2, mode));
+        server.queue(sender, &line(message));
+        let sent = server.ticks_all(2);
+
+        let heard: Vec<(&str, bool)> = broadcasts(&sent)
+            .into_iter()
+            .map(|chat| (chat.content.as_str(), chat.unsigned_content.is_some()))
+            .collect();
+        if broadcast {
+            assert_eq!(heard, [(message, false)], "{case}");
+        } else {
+            assert!(heard.is_empty(), "{case}: {heard:?}");
+        }
+
+        let told: Vec<String> = sent
+            .iter()
+            .filter(|packet| matches!(packet.target, PacketTarget::SinglePlayer(target) if Some(target) == session))
+            .filter_map(|packet| match &packet.data {
+                PacketPayload::SystemChat(chat) => key(&chat.content.to_text().unwrap().map(&ItemHoverMap).unwrap()).map(str::to_owned),
+                _ => None,
+            })
+            .chain(mock_connection::disconnect_key(&mut outgoing))
+            .collect();
+        assert_eq!(told, reply.into_iter().collect::<Vec<_>>(), "{case}");
+    }
+}
+
+fn a_line_without_a_chat_session_matches_the_vanilla_record(server: &mut PlayServer) {
     let record: Value = serde_json::from_str(
         include_str!(
             "../../../../../../../tools/vanilla-server/experiments/chat-command-checks/record/vanilla.jsonl"
@@ -180,7 +184,6 @@ fn a_chat_line_without_a_chat_session_is_an_unsigned_player_chat_as_in_the_vanil
     let uuid = Uuid::parse_str(record["sender"].as_str().unwrap()).unwrap();
     let name = record["sender_name"]["text"].as_str().unwrap();
     let content = record["content"].as_str().unwrap();
-    let mut server = PlayServer::start(chat_app(), &[], 0);
     let (sender, _) = server.join(uuid, name);
     server.queue(sender, &line(content));
 

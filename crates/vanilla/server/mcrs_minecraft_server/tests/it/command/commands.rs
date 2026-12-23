@@ -312,10 +312,15 @@ fn plain(messages: &[Text<Named>]) -> Vec<String> {
 }
 
 #[test]
-fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
+fn the_command_tree_and_suggestions_follow_the_permission_of_the_player() {
     let mut server = start();
     let (op, packets) = server.join(OPERATOR, "Op");
-    let mut literals = root_literals(&packets);
+    client_parses_the_tree(&packets);
+    operator_tree_and_commands(&mut server, op, &packets);
+}
+
+fn operator_tree_and_commands(server: &mut PlayServer, op: Entity, joined: &[PacketPayload]) {
+    let mut literals = root_literals(joined);
     literals.sort();
     assert_eq!(
         literals,
@@ -351,26 +356,24 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
     let (guest, packets) = server.join(GUEST, "Guest");
     assert_eq!(root_literals(&packets), ["me", "list", "msg", "tell", "w"]);
 
-    assert_eq!(suggest(&mut server, op, "/ec"), ["echo"]);
-    assert!(suggest(&mut server, guest, "/ec").is_empty());
+    assert_eq!(suggest(server, op, "/ec"), ["echo"]);
+    assert!(suggest(server, guest, "/ec").is_empty());
 
     for (line, reply) in [("echo 3", "echo 3"), ("shout 5", "echo 5")] {
         assert_eq!(
-            plain(&chats(&command(&mut server, op, line))),
+            plain(&chats(&command(server, op, line))),
             [reply],
             "commands that share a handler type each read their own arguments: {line}"
         );
     }
     assert_eq!(
-        chats(&command(&mut server, guest, "echo 3")),
+        chats(&command(server, guest, "echo 3")),
         [
             red(translated("command.unknown.command", &[])),
             error_context("", "echo 3", "echo 3")
         ]
     );
-    let [too_low, context] = chats(&command(&mut server, op, "echo 0"))
-        .try_into()
-        .unwrap();
+    let [too_low, context] = chats(&command(server, op, "echo 0")).try_into().unwrap();
     assert_eq!(
         too_low,
         red(Text::translate_args(
@@ -383,6 +386,102 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
         "the minimum, then the value, as numbers"
     );
     assert_eq!(context, error_context("echo ", "0", "echo 0"));
+    latest_request_wins(server, op);
+    overlong_requests(server, op, guest);
+}
+
+fn latest_request_wins(server: &mut PlayServer, op: Entity) {
+    for (id, text) in [(1, "/g"), (2, "/ga"), (3, "/ec")] {
+        server.queue(
+            op,
+            &ServerboundCommandSuggestion {
+                id: VarInt(id),
+                text: Bounded(text),
+            },
+        );
+    }
+    let packets = server.ticks(op, 2);
+    assert_eq!(replies(&packets), [(3, vec!["echo".to_owned()])]);
+}
+
+fn overlong_requests(server: &mut PlayServer, op: Entity, guest: Entity) {
+    let cases = [
+        ("guest at the chat limit", guest, 256, true),
+        ("guest past the chat limit", guest, 257, false),
+        ("operator at the command block limit", op, 32_500, true),
+    ];
+    for (case, player, units, answered) in cases {
+        let text = format!("/{}", "a".repeat(units - 1));
+        let packets = server.send(
+            player,
+            &ServerboundCommandSuggestion {
+                id: VarInt(1),
+                text: Bounded(&text),
+            },
+        );
+        assert_eq!(!replies(&packets).is_empty(), answered, "{case}");
+    }
+}
+
+fn client_parses_the_tree(joined: &[PacketPayload]) {
+    use mcrs_minecraft_chat_client::{ChatAbilities, CommandInput, Context, Hint, RequestIds};
+    use mcrs_minecraft_command::{NoLookup, Source};
+    let tree = client_tree_of(joined);
+    let source = Source::new(CommandLevel::Gamemasters, &NoLookup);
+    let cx = Context {
+        tree: &tree,
+        source: &source,
+        abilities: ChatAbilities::default(),
+        auto_suggest: true,
+        completions: &[],
+    };
+    let mut input = CommandInput::default();
+    let mut ids = RequestIds::default();
+    let mut lines = |line: &str| -> Vec<String> {
+        assert_eq!(
+            input.refresh(line, line.len(), &cx, &mut ids),
+            None,
+            "{line}"
+        );
+        input
+            .hints()
+            .iter()
+            .map(|hint| match hint {
+                Hint::Usage(range) => input.usage_text(range.clone()).to_owned(),
+                other => format!("{other:?}"),
+            })
+            .collect()
+    };
+    assert_eq!(
+        lines("/execute in minecraft:the_end run tp "),
+        [
+            "<location>",
+            "<destination>",
+            "<targets> (<location>|<destination>)",
+        ],
+        "after `run` the parse continues at the root"
+    );
+    assert_eq!(lines("/gamemode creative "), ["[<target>]"]);
+    let line = "/execute in minecraft:the_end run tp @s ";
+    assert_eq!(input.refresh(line, line.len(), &cx, &mut ids), None);
+    let [Hint::Error(error)] = input.hints() else {
+        panic!("{:?}", input.hints());
+    };
+    assert_eq!(
+        (error.kind, error.position),
+        (ErrorKind::Library(LibraryError::UnknownArgument), Some(39)),
+        "a separator with nothing after it is trailing data, and the destination has no child"
+    );
+    let highlights: Vec<_> = input
+        .highlights()
+        .iter()
+        .map(|&(span, _)| span.start..span.end)
+        .collect();
+    assert_eq!(
+        highlights,
+        [37..39, 39..40],
+        "only the argument after `run` has a colour"
+    );
 }
 
 fn error_context(before: &str, rest: &str, line: &str) -> Text<Named> {
@@ -405,12 +504,22 @@ fn error_context(before: &str, rest: &str, line: &str) -> Text<Named> {
 }
 
 #[test]
-fn a_game_mode_change_sends_the_abilities_after_the_game_event() {
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
+fn game_mode_changes_reach_the_abilities_the_messages_and_the_player_lists() {
+    let (mut server, op, nether_player) = two_dimensions(Limits::default());
+    abilities_follow_the_game_event(&mut server, op);
+    gamemode_reaches_every_dimension_unless_the_selector_is_world_limited(
+        &mut server,
+        op,
+        nether_player,
+    );
+    a_target_that_an_earlier_stage_changed_is_not_changed_again(&mut server, op, nether_player);
+    a_mode_set_before_a_dimension_change_reaches_the_own_entry(&mut server, op);
+}
+
+fn abilities_follow_the_game_event(server: &mut PlayServer, op: Entity) {
     let mut flags = Vec::new();
     for mode in ["spectator", "creative", "survival", "creative"] {
-        let mut packets = command(&mut server, op, &format!("gamemode {mode}"));
+        let mut packets = command(server, op, &format!("gamemode {mode}"));
         packets.extend(server.ticks(op, 1));
         let event = packets
             .iter()
@@ -441,6 +550,142 @@ fn a_game_mode_change_sends_the_abilities_after_the_game_event() {
             [false; 4],
             [true, false, true, true],
         ]
+    );
+}
+
+fn gamemode_reaches_every_dimension_unless_the_selector_is_world_limited(
+    server: &mut PlayServer,
+    op: Entity,
+    nether_player: Entity,
+) {
+    let nether = host_app::label_of(&server.app, "minecraft:the_nether");
+    let overworld = server.dim;
+    let guest = anchor_of(server, GUEST);
+    let mode = || Text::translate("gameMode.adventure", vec![]);
+
+    command(server, op, "gamemode survival @a[distance=..5]");
+    assert_eq!(mode_in(server, nether, nether_player), GameMode::Creative);
+    assert_eq!(mode_in(server, overworld, guest), GameMode::Survival);
+
+    server.queue(
+        op,
+        &ServerboundChatCommand {
+            command: Bounded("gamemode adventure @a"),
+        },
+    );
+    let packets = server.ticks_all(3);
+    assert_eq!(mode_in(server, nether, nether_player), GameMode::Adventure);
+    assert_eq!(
+        told(&packets, server.session_of(op).unwrap()),
+        [
+            Text::translate("commands.gamemode.success.self", vec![mode()]),
+            Text::translate(
+                "commands.gamemode.success.other",
+                vec![player_display_name("Guest", GUEST), mode()]
+            ),
+            Text::translate(
+                "commands.gamemode.success.other",
+                vec![player_display_name("Nether", THIRD), mode()]
+            ),
+        ]
+    );
+    assert_eq!(
+        told(&packets, server.session_of(nether_player).unwrap()),
+        [Text::translate("gameMode.changed", vec![mode()])]
+    );
+    assert!(
+        packets.iter().any(|packet| matches!(packet.target, PacketTarget::SinglePlayer(target) if Some(target) == server.session_of(nether_player))
+            && matches!(packet.data, PacketPayload::GameEvent(_))),
+        "the player in the Nether hears of its new mode from its own dimension"
+    );
+}
+
+fn a_target_that_an_earlier_stage_changed_is_not_changed_again(
+    server: &mut PlayServer,
+    op: Entity,
+    nether_player: Entity,
+) {
+    let nether = host_app::label_of(&server.app, "minecraft:the_nether");
+    command(server, op, "gamemode survival @a");
+    server.ticks_all(3);
+    server.queue(
+        op,
+        &ServerboundChatCommand {
+            command: Bounded("execute as @a run gamemode creative @a"),
+        },
+    );
+    let packets = server.ticks_all(3);
+    let mode = || Text::translate("gameMode.creative", vec![]);
+    assert_eq!(
+        told(&packets, server.session_of(op).unwrap()),
+        [
+            Text::translate("commands.gamemode.success.self", vec![mode()]),
+            Text::translate(
+                "commands.gamemode.success.other",
+                vec![player_display_name("Guest", GUEST), mode()]
+            ),
+            Text::translate(
+                "commands.gamemode.success.other",
+                vec![player_display_name("Nether", THIRD), mode()]
+            ),
+        ]
+    );
+    assert_eq!(
+        told(&packets, server.session_of(nether_player).unwrap()),
+        [Text::translate("gameMode.changed", vec![mode()])]
+    );
+    assert_eq!(mode_in(server, nether, nether_player), GameMode::Creative);
+}
+
+fn a_mode_set_before_a_dimension_change_reaches_the_own_entry(server: &mut PlayServer, op: Entity) {
+    let guest = anchor_of(server, GUEST);
+    server.queue(
+        op,
+        &ServerboundChatCommand {
+            command: Bounded("gamemode spectator"),
+        },
+    );
+    server.queue(
+        op,
+        &ServerboundChatCommand {
+            command: Bounded("execute in minecraft:the_nether run tp @s 0 100 0"),
+        },
+    );
+
+    let (op, guest) = (
+        server.session_of(op).unwrap(),
+        server.session_of(guest).unwrap(),
+    );
+    let packets = server.ticks_all(3);
+
+    let mut modes: Vec<GameMode> = Vec::new();
+    for (id, body) in host_app::replicated(&host_app::sent_to(op, packets.clone())) {
+        if id != ClientboundPlayerInfoUpdate::ID {
+            continue;
+        }
+        let update = ClientboundPlayerInfoUpdate::decode(&mut body.as_slice()).unwrap();
+        if update.actions.update_game_mode() {
+            modes.extend(
+                update
+                    .entries
+                    .iter()
+                    .filter(|entry| entry.player_uuid == OPERATOR)
+                    .map(|entry| entry.game_mode),
+            );
+        }
+    }
+    assert_eq!(modes, [GameMode::Spectator]);
+    assert!(
+        host_app::replicated(&host_app::sent_to(guest, packets))
+            .iter()
+            .filter(|(id, _)| *id == ClientboundPlayerInfoRemove::ID)
+            .any(
+                |(_, body)| ClientboundPlayerInfoRemove::decode(&mut body.as_slice())
+                    .unwrap()
+                    .players
+                    .contains(&OPERATOR)
+            ),
+        "a player of another dimension leaves the player list"
     );
 }
 
@@ -500,46 +745,6 @@ fn an_admin_message_reaches_only_the_other_listed_operators_of_every_dimension()
     assert!(admin_to(server.session_of(op).unwrap()).is_empty());
 }
 
-#[test]
-fn a_tick_answers_only_the_latest_request_of_a_player() {
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
-    for (id, text) in [(1, "/g"), (2, "/ga"), (3, "/ec")] {
-        server.queue(
-            op,
-            &ServerboundCommandSuggestion {
-                id: VarInt(id),
-                text: Bounded(text),
-            },
-        );
-    }
-    let packets = server.ticks(op, 2);
-    assert_eq!(replies(&packets), [(3, vec!["echo".to_owned()])]);
-}
-
-#[test]
-fn overlong_request_replies_only_to_a_command_block_editor() {
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
-    let (guest, _) = server.join(GUEST, "Guest");
-    let cases = [
-        ("guest at the chat limit", guest, 256, true),
-        ("guest past the chat limit", guest, 257, false),
-        ("operator at the command block limit", op, 32_500, true),
-    ];
-    for (case, player, units, answered) in cases {
-        let text = format!("/{}", "a".repeat(units - 1));
-        let packets = server.send(
-            player,
-            &ServerboundCommandSuggestion {
-                id: VarInt(1),
-                text: Bounded(&text),
-            },
-        );
-        assert_eq!(!replies(&packets).is_empty(), answered, "{case}");
-    }
-}
-
 fn clashing(r: &mut CommandRegistrar<'_, VanillaCommands, ()>) -> Result<Echo, BuildError> {
     let partial = r.literal(NodeId::ROOT, "partial").runs(()).id()?;
     r.literal(NodeId::ROOT, "echo").runs(()).id()?;
@@ -565,9 +770,8 @@ fn a_command_whose_nodes_clash_is_not_registered_at_all() {
         "{:?}",
         clash.err()
     );
-    let server = PlayServer::start(app, &[], 0);
-    let tree = server
-        .app
+    app.finish();
+    let tree = app
         .world()
         .resource::<mcrs_minecraft_command_context::CommandTree<VanillaCommands>>()
         .graph();
@@ -604,10 +808,23 @@ pub(crate) fn red(text: Text<Named>) -> Text<Named> {
 }
 
 #[test]
-fn execute_conditions_report_their_result_as_the_run_stage() {
-    let mut server = start();
+fn execute_conditions_test_players_predicates_blocks_and_block_entities() {
+    let mut app = command_host(Limits::default());
+    app.insert_resource(raining());
+    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.add_plugins(VanillaBlocksPlugin::default());
+    let mut server = PlayServer::start(app, &[(OPERATOR, 2)], 0);
     let (op, _) = server.join(OPERATOR, "Op");
     server.join(GUEST, "Guest");
+    conditions_report_their_result(&mut server, op);
+    predicates_are_tested_by_definition(&mut server, op);
+    predicates_see_the_rain(&mut server, op);
+    load_stone_column(&mut server);
+    block_entity_data_is_tested(&mut server, op);
+    blocks_and_heights_are_read(&mut server, op);
+}
+
+fn conditions_report_their_result(server: &mut PlayServer, op: Entity) {
     let pass = translated("commands.execute.conditional.pass", &[]);
     let fail = red(translated("commands.execute.conditional.fail", &[]));
     let one = translated("commands.execute.conditional.pass_count", &["1"]);
@@ -639,22 +856,11 @@ fn execute_conditions_report_their_result_as_the_run_stage() {
         ),
     ];
     for (line, expected) in cases {
-        assert_eq!(chats(&command(&mut server, op, line)), expected, "{line}");
+        assert_eq!(chats(&command(server, op, line)), expected, "{line}");
     }
 }
 
-#[test]
-fn execute_tests_a_predicate_by_its_definition_and_refuses_an_unknown_one() {
-    let mut app = command_host(Limits::default());
-    install_item_table(app.world_mut(), test_item_table()).unwrap();
-    app.add_plugins(VanillaBlocksPlugin::default());
-    let mut server = PlayServer::start_in(
-        app,
-        &[("minecraft:overworld", "minecraft:overworld")],
-        &[(OPERATOR, 2)],
-        0,
-    );
-    let (op, _) = server.join(OPERATOR, "Op");
+fn predicates_are_tested_by_definition(server: &mut PlayServer, op: Entity) {
     let pass = translated("commands.execute.conditional.pass", &[]);
     let fail = red(translated("commands.execute.conditional.fail", &[]));
     let cases = [
@@ -676,9 +882,9 @@ fn execute_tests_a_predicate_by_its_definition_and_refuses_an_unknown_one() {
         ),
     ];
     for (line, expected) in cases {
-        assert_eq!(chats(&command(&mut server, op, line)), [expected], "{line}");
+        assert_eq!(chats(&command(server, op, line)), [expected], "{line}");
     }
-    let unknown = command(&mut server, op, "execute if predicate minecraft:nope");
+    let unknown = command(server, op, "execute if predicate minecraft:nope");
     assert_eq!(
         chats(&unknown).first(),
         Some(&red(said(
@@ -688,30 +894,7 @@ fn execute_tests_a_predicate_by_its_definition_and_refuses_an_unknown_one() {
     );
 }
 
-fn raining() -> Weather {
-    let weather = Weather {
-        raining: true,
-        ..Weather::default()
-    };
-    Weather {
-        level: weather.initial_level(),
-        ..weather
-    }
-}
-
-#[test]
-fn execute_predicate_sees_the_rain_of_the_host() {
-    let mut app = command_host(Limits::default());
-    app.insert_resource(raining());
-    install_item_table(app.world_mut(), test_item_table()).unwrap();
-    app.add_plugins(VanillaBlocksPlugin::default());
-    let mut server = PlayServer::start_in(
-        app,
-        &[("minecraft:overworld", "minecraft:overworld")],
-        &[(OPERATOR, 2)],
-        0,
-    );
-    let (op, _) = server.join(OPERATOR, "Op");
+fn predicates_see_the_rain(server: &mut PlayServer, op: Entity) {
     let pass = translated("commands.execute.conditional.pass", &[]);
     let fail = red(translated("commands.execute.conditional.fail", &[]));
     let cases = [
@@ -725,7 +908,121 @@ fn execute_predicate_sees_the_rain_of_the_host() {
         ),
     ];
     for (line, expected) in cases {
-        assert_eq!(chats(&command(&mut server, op, line)), [expected], "{line}");
+        assert_eq!(chats(&command(server, op, line)), [expected], "{line}");
+    }
+}
+
+fn block_entity_data_is_tested(server: &mut PlayServer, op: Entity) {
+    place_block_entity(
+        server,
+        GeneratedBlockEntity::chest(
+            mcrs_voxel::BlockPos::new(8, 63, 8),
+            "minecraft:chests/simple_dungeon".to_owned(),
+            5,
+        ),
+    );
+    place_block_entity(
+        server,
+        GeneratedBlockEntity::Chest(mcrs_minecraft_block_entity::ContainerData {
+            x: 9,
+            y: 63,
+            z: 8,
+            loot_table: None,
+            loot_table_seed: 0,
+            items: Vec::new(),
+            custom_name: None,
+            components: None,
+        }),
+    );
+    let pass = translated("commands.execute.conditional.pass", &[]);
+    let fail = red(translated("commands.execute.conditional.fail", &[]));
+    let cases = [
+        ("execute if block ~1 ~-1 ~ stone{Items:[]}", pass.clone()),
+        ("execute if block ~ ~-1 ~ stone{Items:[]}", fail.clone()),
+        ("execute if block ~ ~-1 ~ stone{}", pass.clone()),
+        (
+            "execute if block ~ ~-1 ~ stone{x:8,y:63,z:8,id:\"minecraft:chest\",components:{}}",
+            pass.clone(),
+        ),
+        (
+            "execute if block ~ ~-1 ~ stone{LootTable:\"minecraft:chests/simple_dungeon\",LootTableSeed:5L}",
+            pass,
+        ),
+        ("execute if block ~ ~-2 ~ stone{}", fail),
+    ];
+    for (line, expected) in cases {
+        assert_eq!(chats(&command(server, op, line)), [expected], "{line}");
+    }
+}
+
+fn blocks_and_heights_are_read(server: &mut PlayServer, op: Entity) {
+    let pass = translated("commands.execute.conditional.pass", &[]);
+    let fail = red(translated("commands.execute.conditional.fail", &[]));
+    let unloaded = red(translated("argument.pos.unloaded", &[]));
+    let cases = [
+        ("execute if loaded ~ ~ ~", pass.clone()),
+        ("execute if loaded 100000 64 100000", fail.clone()),
+        ("execute if loaded ~ 99999 ~", pass.clone()),
+        ("execute if block ~ ~-1 ~ minecraft:stone", pass.clone()),
+        ("execute if block ~ ~ ~ air", pass.clone()),
+        ("execute unless block ~ ~-1 ~ stone", fail.clone()),
+        ("execute if block ~ ~ ~ stone", fail.clone()),
+        (
+            "execute if block ~ ~-1 ~ #minecraft:base_stone_overworld",
+            pass.clone(),
+        ),
+        (
+            "execute if block ~ ~ ~ #minecraft:base_stone_overworld",
+            fail.clone(),
+        ),
+        (
+            "execute unless block ~ ~-1 ~ #minecraft:base_stone_overworld",
+            fail,
+        ),
+        (
+            "execute unless block ~ ~ ~ #minecraft:base_stone_overworld",
+            pass.clone(),
+        ),
+        (
+            "execute if block ~ 1000 ~ air",
+            red(translated("argument.pos.outofworld", &[])),
+        ),
+        ("execute if block 100000 64 100000 stone", unloaded.clone()),
+        (
+            "execute positioned 100000 64 100000 positioned over world_surface run tp @s ~ ~ ~",
+            unloaded,
+        ),
+    ];
+    for (line, expected) in cases {
+        assert_eq!(chats(&command(server, op, line)), [expected], "{line}");
+    }
+    assert!(
+        chats(&command(
+            server,
+            op,
+            "execute as @s if block 100000 64 100000 stone run tp @s 0 64 0"
+        ))
+        .is_empty()
+    );
+    command(
+        server,
+        op,
+        "execute positioned 3.5 100 4.5 positioned over world_surface run tp @s ~ ~ ~",
+    );
+    assert_eq!(
+        transform(server, op).translation,
+        DVec3::new(3.5, 64.0, 4.5)
+    );
+}
+
+fn raining() -> Weather {
+    let weather = Weather {
+        raining: true,
+        ..Weather::default()
+    };
+    Weather {
+        level: weather.initial_level(),
+        ..weather
     }
 }
 
@@ -770,12 +1067,13 @@ fn weather_events_after_clear_in_rain(dimensions: &[(&str, &str)]) -> Vec<Vec<Ve
 }
 
 #[test]
-fn weather_clear_in_rain_lowers_the_rain_strength_of_the_dimension_with_one_stop() {
-    let [ticks] =
-        &weather_events_after_clear_in_rain(&[("minecraft:overworld", "minecraft:overworld")])[..]
-    else {
-        panic!("one dimension gives one list");
-    };
+fn weather_clear_in_rain_stops_once_in_each_weather_dimension_with_or_without_players() {
+    let dimensions = weather_events_after_clear_in_rain(&[
+        ("minecraft:overworld", "minecraft:overworld"),
+        ("test:sky", "minecraft:overworld"),
+        ("minecraft:the_nether", "minecraft:the_nether"),
+    ]);
+    let ticks = &dimensions[0];
 
     let stop = 0.190_000_68;
     assert_eq!(ticks.len(), 101);
@@ -795,18 +1093,11 @@ fn weather_clear_in_rain_lowers_the_rain_strength_of_the_dimension_with_one_stop
             "tick {index}: {events:?}"
         );
     }
-}
-
-#[test]
-fn a_weather_dimension_with_no_player_steps_its_strengths_with_the_overworld() {
-    let ticks = weather_events_after_clear_in_rain(&[
-        ("minecraft:overworld", "minecraft:overworld"),
-        ("test:sky", "minecraft:overworld"),
-        ("minecraft:the_nether", "minecraft:the_nether"),
-    ]);
-
-    assert_eq!(ticks[0].len(), 101);
-    assert_eq!(ticks, [ticks[0].clone(), ticks[0].clone(), Vec::new()]);
+    assert_eq!(
+        dimensions,
+        [ticks.clone(), ticks.clone(), Vec::new()],
+        "overworld, a weather dimension with no player, the nether"
+    );
 }
 
 #[test]
@@ -993,10 +1284,16 @@ fn a_join_in_the_tick_of_a_clock_edit_elsewhere_gets_the_edit_after_its_level_pa
 }
 
 #[test]
-fn execute_modifies_the_source_of_each_later_stage() {
+fn execute_changes_the_source_and_an_observer_can_cancel_the_command() {
     let mut server = start();
     let (op, _) = server.join(OPERATOR, "Op");
     let (guest, _) = server.join(GUEST, "Guest");
+    errors_are_reported_only_outside_a_fork(&mut server, op);
+    modifiers_change_the_source(&mut server, op, guest);
+    a_cancelled_command_sends_nothing(&mut server, op);
+}
+
+fn modifiers_change_the_source(server: &mut PlayServer, op: Entity, guest: Entity) {
     let cases = [
         (
             "execute positioned 1 64 1 run tp @s ~ ~ ~",
@@ -1030,8 +1327,8 @@ fn execute_modifies_the_source_of_each_later_stage() {
         ),
     ];
     for (line, (x, y, z), rotation) in cases {
-        command(&mut server, op, line);
-        let transform = transform(&mut server, op);
+        command(server, op, line);
+        let transform = transform(server, op);
         assert_eq!(transform.translation, DVec3::new(x, y, z), "{line}");
         if let Some((yaw, pitch)) = rotation {
             assert_eq!(
@@ -1042,7 +1339,7 @@ fn execute_modifies_the_source_of_each_later_stage() {
         }
     }
     let packets = command(
-        &mut server,
+        server,
         op,
         "execute positioned 0.5 64 0.5 anchored eyes facing 0.5 64 10.5 run tp @s ~ ~ ~ ~ ~",
     );
@@ -1053,34 +1350,31 @@ fn execute_modifies_the_source_of_each_later_stage() {
             ["0.500000", "64.000000", "0.500000"]
         )]
     );
-    let rotation = transform(&mut server, op).rotation;
+    let rotation = transform(server, op).rotation;
     let looks_down = 1.62f32.atan2(10.0).to_degrees();
     assert!(
         rotation.yaw().abs() < 1e-3 && (rotation.pitch() - looks_down).abs() < 1e-3,
         "the player looks from its eyes 1.62 above the target 10 blocks south: {rotation:?}"
     );
 
-    command(&mut server, op, "execute as Guest run tp @s 20 70 20");
+    command(server, op, "execute as Guest run tp @s 20 70 20");
     assert_eq!(
-        transform(&mut server, guest).translation,
+        transform(server, guest).translation,
         DVec3::new(20.5, 70.0, 20.5)
     );
-    command(&mut server, op, "execute at Guest run tp @s ~ ~ ~");
+    command(server, op, "execute at Guest run tp @s ~ ~ ~");
     assert_eq!(
-        transform(&mut server, op).translation,
+        transform(server, op).translation,
         DVec3::new(20.5, 70.0, 20.5)
     );
-    command(&mut server, op, "execute as @a run tp @s 3 80 3");
+    command(server, op, "execute as @a run tp @s 3 80 3");
     assert_eq!(
-        transform(&mut server, guest).translation,
+        transform(server, guest).translation,
         DVec3::new(3.5, 80.0, 3.5)
     );
 }
 
-#[test]
-fn execute_reports_errors_only_outside_a_fork() {
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
+fn errors_are_reported_only_outside_a_fork(server: &mut PlayServer, op: Entity) {
     let invalid = red(translated("commands.teleport.invalidPosition", &[]));
     let cases = [
         (
@@ -1090,8 +1384,28 @@ fn execute_reports_errors_only_outside_a_fork() {
         ("execute as @s run tp @s 0 25000000 0", vec![]),
     ];
     for (line, expected) in cases {
-        assert_eq!(chats(&command(&mut server, op, line)), expected, "{line}");
+        assert_eq!(chats(&command(server, op, line)), expected, "{line}");
     }
+}
+
+fn a_cancelled_command_sends_nothing(server: &mut PlayServer, op: Entity) {
+    fn cancel_for_known_players(
+        mut event: bevy_ecs::prelude::On<CommandEvent>,
+        targets: bevy_ecs::prelude::Res<CommandTargets>,
+    ) {
+        let event = event.event_mut();
+        event.cancelled = targets
+            .players
+            .iter()
+            .any(|player| player.entity == Some(event.player()));
+    }
+    let dim = server.dim;
+    server.world_in(dim).add_observer(cancel_for_known_players);
+
+    assert_eq!(
+        chats(&command(server, op, "echo 3")),
+        Vec::<Text<Named>>::new()
+    );
 }
 
 #[test]
@@ -1130,117 +1444,22 @@ fn execute_stops_at_the_fork_and_sequence_limits() {
         ),
         "one stage and the run of the first player fit in a sequence of 2"
     );
-}
-
-#[test]
-fn execute_reads_the_blocks_and_heights_of_loaded_chunks() {
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
-    load_stone_column(&mut server);
-    let pass = translated("commands.execute.conditional.pass", &[]);
-    let fail = red(translated("commands.execute.conditional.fail", &[]));
-    let unloaded = red(translated("argument.pos.unloaded", &[]));
-    let cases = [
-        ("execute if loaded ~ ~ ~", pass.clone()),
-        ("execute if loaded 100000 64 100000", fail.clone()),
-        ("execute if loaded ~ 99999 ~", pass.clone()),
-        ("execute if block ~ ~-1 ~ minecraft:stone", pass.clone()),
-        ("execute if block ~ ~ ~ air", pass.clone()),
-        ("execute unless block ~ ~-1 ~ stone", fail.clone()),
-        ("execute if block ~ ~ ~ stone", fail.clone()),
-        (
-            "execute if block ~ ~-1 ~ #minecraft:base_stone_overworld",
-            pass.clone(),
-        ),
-        (
-            "execute if block ~ ~ ~ #minecraft:base_stone_overworld",
-            fail.clone(),
-        ),
-        (
-            "execute unless block ~ ~-1 ~ #minecraft:base_stone_overworld",
-            fail,
-        ),
-        (
-            "execute unless block ~ ~ ~ #minecraft:base_stone_overworld",
-            pass.clone(),
-        ),
-        (
-            "execute if block ~ 1000 ~ air",
-            red(translated("argument.pos.outofworld", &[])),
-        ),
-        ("execute if block 100000 64 100000 stone", unloaded.clone()),
-        (
-            "execute positioned 100000 64 100000 positioned over world_surface run tp @s ~ ~ ~",
-            unloaded,
-        ),
-    ];
-    for (line, expected) in cases {
-        assert_eq!(chats(&command(&mut server, op, line)), [expected], "{line}");
-    }
-    assert!(
+    let (mut server, op, _) = two_dimensions(Limits {
+        sequence: 3,
+        ..Limits::default()
+    });
+    assert_eq!(
         chats(&command(
             &mut server,
             op,
-            "execute as @s if block 100000 64 100000 stone run tp @s 0 64 0"
-        ))
-        .is_empty()
+            "execute as @a in minecraft:the_nether run tp Nether 0 64 0"
+        )),
+        [moved_to(
+            player_display_name("Nether", THIRD),
+            ["0.500000", "64.000000", "0.500000"]
+        )],
+        "two stages and one run fit in a sequence of 3"
     );
-    command(
-        &mut server,
-        op,
-        "execute positioned 3.5 100 4.5 positioned over world_surface run tp @s ~ ~ ~",
-    );
-    assert_eq!(
-        transform(&mut server, op).translation,
-        DVec3::new(3.5, 64.0, 4.5)
-    );
-}
-
-#[test]
-fn execute_tests_the_saved_data_of_a_block_entity() {
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
-    load_stone_column(&mut server);
-    place_block_entity(
-        &mut server,
-        GeneratedBlockEntity::chest(
-            mcrs_voxel::BlockPos::new(8, 63, 8),
-            "minecraft:chests/simple_dungeon".to_owned(),
-            5,
-        ),
-    );
-    place_block_entity(
-        &mut server,
-        GeneratedBlockEntity::Chest(mcrs_minecraft_block_entity::ContainerData {
-            x: 9,
-            y: 63,
-            z: 8,
-            loot_table: None,
-            loot_table_seed: 0,
-            items: Vec::new(),
-            custom_name: None,
-            components: None,
-        }),
-    );
-    let pass = translated("commands.execute.conditional.pass", &[]);
-    let fail = red(translated("commands.execute.conditional.fail", &[]));
-    let cases = [
-        ("execute if block ~1 ~-1 ~ stone{Items:[]}", pass.clone()),
-        ("execute if block ~ ~-1 ~ stone{Items:[]}", fail.clone()),
-        ("execute if block ~ ~-1 ~ stone{}", pass.clone()),
-        (
-            "execute if block ~ ~-1 ~ stone{x:8,y:63,z:8,id:\"minecraft:chest\",components:{}}",
-            pass.clone(),
-        ),
-        (
-            "execute if block ~ ~-1 ~ stone{LootTable:\"minecraft:chests/simple_dungeon\",LootTableSeed:5L}",
-            pass,
-        ),
-        ("execute if block ~ ~-2 ~ stone{}", fail),
-    ];
-    for (line, expected) in cases {
-        assert_eq!(chats(&command(&mut server, op, line)), [expected], "{line}");
-    }
 }
 
 pub(crate) const THIRD: Uuid = Uuid::from_u128(3);
@@ -1261,8 +1480,14 @@ pub(crate) fn two_dimensions(limits: Limits) -> (PlayServer, Entity, Entity) {
 }
 
 #[test]
-fn execute_in_runs_the_rest_of_the_line_in_the_named_dimension() {
+fn execute_in_runs_forks_and_moves_the_source_across_dimensions() {
     let (mut server, op, player) = two_dimensions(Limits::default());
+    execute_in_runs_in_the_named_dimension(&mut server, op, player);
+    a_forked_chain_keeps_its_fork(&mut server, op);
+    execute_in_moves_the_source_player(&mut server, op);
+}
+
+fn execute_in_runs_in_the_named_dimension(server: &mut PlayServer, op: Entity, player: Entity) {
     let nether = host_app::label_of(&server.app, "minecraft:the_nether");
     let pass = translated("commands.execute.conditional.pass", &[]);
     let cases = [
@@ -1312,13 +1537,13 @@ fn execute_in_runs_the_rest_of_the_line_in_the_named_dimension() {
         ),
     ];
     for (line, expected) in cases {
-        let mut packets = command(&mut server, op, line);
+        let mut packets = command(server, op, line);
         packets.extend(server.ticks(op, 1));
         assert_eq!(chats(&packets), expected, "{line}");
     }
 
     let packets = command(
-        &mut server,
+        server,
         op,
         "execute positioned 800.0 64 -160.0 in minecraft:the_nether run tp Nether ~ ~ ~",
     );
@@ -1331,137 +1556,45 @@ fn execute_in_runs_the_rest_of_the_line_in_the_named_dimension() {
         "the operator hears from the Nether"
     );
     assert_eq!(
-        transform_in(&mut server, nether, player).translation,
+        transform_in(server, nether, player).translation,
         DVec3::new(100.0, 64.0, -20.0)
     );
 }
 
-#[test]
-fn a_forked_chain_keeps_its_fork_and_its_cost_in_the_dimension_it_moves_to() {
-    let (mut server, op, _) = two_dimensions(Limits::default());
+fn a_forked_chain_keeps_its_fork(server: &mut PlayServer, op: Entity) {
     let line = "execute as @a in minecraft:the_nether run tp Nether 0 64 0";
     let moved = moved_to(
         player_display_name("Nether", THIRD),
         ["0.500000", "64.000000", "0.500000"],
     );
     assert_eq!(
-        chats(&command(&mut server, op, line)),
-        [moved.clone(), moved.clone(), moved.clone()]
+        chats(&command(server, op, line)),
+        [moved.clone(), moved.clone(), moved]
     );
     assert!(
         chats(&command(
-            &mut server,
+            server,
             op,
             "execute as @a in minecraft:the_nether run tp Nobody 0 64 0"
         ))
         .is_empty()
     );
-
-    let (mut server, op, _) = two_dimensions(Limits {
-        sequence: 3,
-        ..Limits::default()
-    });
-    assert_eq!(
-        chats(&command(&mut server, op, line)),
-        [moved],
-        "two stages and one run fit in a sequence of 3"
-    );
 }
 
-type MessageArg = mcrs_minecraft_text::TranslateArg<mcrs_minecraft_item::ItemValue<Named>>;
-
-pub(crate) fn said(key: &'static str, with: Vec<MessageArg>) -> Text<Named> {
-    Text::translate_args(key, with)
-}
-
-pub(crate) fn name(id: &str) -> MessageArg {
-    id.to_owned().into()
-}
-
-#[test]
-fn game_mode_set_before_dimension_change_reaches_own_entry() {
-    let mut server = start_in(
-        &[
-            ("minecraft:overworld", "minecraft:overworld"),
-            ("minecraft:the_end", "minecraft:the_end"),
-        ],
-        Limits::default(),
-    );
-    let (op, _) = server.join(OPERATOR, "Op");
-    let (guest, _) = server.join(GUEST, "Guest");
-    server.queue(
-        op,
-        &ServerboundChatCommand {
-            command: Bounded("gamemode spectator"),
-        },
-    );
-    server.queue(
-        op,
-        &ServerboundChatCommand {
-            command: Bounded("execute in minecraft:the_end run tp @s 0 100 0"),
-        },
-    );
-
-    let (op, guest) = (
-        server.session_of(op).unwrap(),
-        server.session_of(guest).unwrap(),
-    );
-    let packets = server.ticks_all(3);
-
-    let mut modes: Vec<GameMode> = Vec::new();
-    for (id, body) in host_app::replicated(&host_app::sent_to(op, packets.clone())) {
-        if id != ClientboundPlayerInfoUpdate::ID {
-            continue;
-        }
-        let update = ClientboundPlayerInfoUpdate::decode(&mut body.as_slice()).unwrap();
-        if update.actions.update_game_mode() {
-            modes.extend(
-                update
-                    .entries
-                    .iter()
-                    .filter(|entry| entry.player_uuid == OPERATOR)
-                    .map(|entry| entry.game_mode),
-            );
-        }
-    }
-    assert_eq!(modes, [GameMode::Spectator]);
-    assert!(
-        host_app::replicated(&host_app::sent_to(guest, packets))
-            .iter()
-            .filter(|(id, _)| *id == ClientboundPlayerInfoRemove::ID)
-            .any(
-                |(_, body)| ClientboundPlayerInfoRemove::decode(&mut body.as_slice())
-                    .unwrap()
-                    .players
-                    .contains(&OPERATOR)
-            ),
-        "a player of another dimension leaves the player list"
-    );
-}
-
-#[test]
-fn execute_in_moves_the_source_player_to_another_dimension() {
+fn execute_in_moves_the_source_player(server: &mut PlayServer, op: Entity) {
     use mcrs_minecraft_protocol_clientbound::{PositionFlag as F, PositionFlags};
-    let mut server = start_in(
-        &[
-            ("minecraft:overworld", "minecraft:overworld"),
-            ("minecraft:the_end", "minecraft:the_end"),
-        ],
-        Limits::default(),
-    );
-    let (op, _) = server.join(OPERATOR, "Op");
     let overworld = server.dim;
-    let end = host_app::label_of(&server.app, "minecraft:the_end");
+    let nether = host_app::label_of(&server.app, "minecraft:the_nether");
 
     let packets = command(
-        &mut server,
+        server,
         op,
-        "execute in minecraft:the_end run tp @s 0 100 0",
+        "execute in minecraft:the_nether run tp @s 0 100 0",
     );
 
     assert!(server.player_in(overworld, op).is_none());
     assert_eq!(
-        transform_in(&mut server, end, op).translation,
+        transform_in(server, nether, op).translation,
         DVec3::new(0.5, 100.0, 0.5)
     );
     let flags: Vec<_> = packets
@@ -1485,9 +1618,9 @@ fn execute_in_moves_the_source_player_to_another_dimension() {
     );
     assert_eq!(
         chats(&command(
-            &mut server,
+            server,
             op,
-            "execute in minecraft:the_end if entity @a[distance=..5]"
+            "execute in minecraft:the_nether if entity @a[distance=..5]"
         )),
         [translated(
             "commands.execute.conditional.pass_count",
@@ -1497,7 +1630,17 @@ fn execute_in_moves_the_source_player_to_another_dimension() {
     );
 }
 
-fn anchor_of(server: &mut PlayServer, uuid: Uuid) -> Entity {
+type MessageArg = mcrs_minecraft_text::TranslateArg<mcrs_minecraft_item::ItemValue<Named>>;
+
+pub(crate) fn said(key: &'static str, with: Vec<MessageArg>) -> Text<Named> {
+    Text::translate_args(key, with)
+}
+
+pub(crate) fn name(id: &str) -> MessageArg {
+    id.to_owned().into()
+}
+
+pub(crate) fn anchor_of(server: &mut PlayServer, uuid: Uuid) -> Entity {
     let world = server.app.world_mut();
     world
         .query::<(Entity, &mcrs_minecraft_engine_shared::GameProfile)>()
@@ -1529,95 +1672,6 @@ fn told(
             _ => None,
         })
         .collect()
-}
-
-#[test]
-fn gamemode_changes_every_dimension_unless_selector_is_world_limited() {
-    let (mut server, op, nether_player) = two_dimensions(Limits::default());
-    let nether = host_app::label_of(&server.app, "minecraft:the_nether");
-    let overworld = server.dim;
-    let guest = anchor_of(&mut server, GUEST);
-    let mode = || Text::translate("gameMode.adventure", vec![]);
-
-    command(&mut server, op, "gamemode survival @a[distance=..5]");
-    assert_eq!(
-        mode_in(&mut server, nether, nether_player),
-        GameMode::Creative
-    );
-    assert_eq!(mode_in(&mut server, overworld, guest), GameMode::Survival);
-
-    server.queue(
-        op,
-        &ServerboundChatCommand {
-            command: Bounded("gamemode adventure @a"),
-        },
-    );
-    let packets = server.ticks_all(3);
-    assert_eq!(
-        mode_in(&mut server, nether, nether_player),
-        GameMode::Adventure
-    );
-    assert_eq!(
-        told(&packets, server.session_of(op).unwrap()),
-        [
-            Text::translate("commands.gamemode.success.self", vec![mode()]),
-            Text::translate(
-                "commands.gamemode.success.other",
-                vec![player_display_name("Guest", GUEST), mode()]
-            ),
-            Text::translate(
-                "commands.gamemode.success.other",
-                vec![player_display_name("Nether", THIRD), mode()]
-            ),
-        ]
-    );
-    assert_eq!(
-        told(&packets, server.session_of(nether_player).unwrap()),
-        [Text::translate("gameMode.changed", vec![mode()])]
-    );
-    assert!(
-        packets.iter().any(|packet| matches!(packet.target, PacketTarget::SinglePlayer(target) if Some(target) == server.session_of(nether_player))
-            && matches!(packet.data, PacketPayload::GameEvent(_))),
-        "the player in the Nether hears of its new mode from its own dimension"
-    );
-}
-
-#[test]
-fn a_target_that_an_earlier_stage_changed_is_not_changed_again() {
-    let (mut server, op, nether_player) = two_dimensions(Limits::default());
-    let nether = host_app::label_of(&server.app, "minecraft:the_nether");
-    command(&mut server, op, "gamemode survival @a");
-    server.ticks_all(3);
-    server.queue(
-        op,
-        &ServerboundChatCommand {
-            command: Bounded("execute as @a run gamemode creative @a"),
-        },
-    );
-    let packets = server.ticks_all(3);
-    let mode = || Text::translate("gameMode.creative", vec![]);
-    assert_eq!(
-        told(&packets, server.session_of(op).unwrap()),
-        [
-            Text::translate("commands.gamemode.success.self", vec![mode()]),
-            Text::translate(
-                "commands.gamemode.success.other",
-                vec![player_display_name("Guest", GUEST), mode()]
-            ),
-            Text::translate(
-                "commands.gamemode.success.other",
-                vec![player_display_name("Nether", THIRD), mode()]
-            ),
-        ]
-    );
-    assert_eq!(
-        told(&packets, server.session_of(nether_player).unwrap()),
-        [Text::translate("gameMode.changed", vec![mode()])]
-    );
-    assert_eq!(
-        mode_in(&mut server, nether, nether_player),
-        GameMode::Creative
-    );
 }
 
 #[test]
@@ -1780,93 +1834,6 @@ fn client_tree_of(
             .unwrap();
     assert_eq!(graph.node_count(), decoded.nodes.len());
     graph
-}
-
-#[test]
-fn the_client_parses_the_tree_it_receives_and_shows_the_usage_of_the_caret() {
-    use mcrs_minecraft_chat_client::{ChatAbilities, CommandInput, Context, Hint, RequestIds};
-    use mcrs_minecraft_command::{NoLookup, Source};
-    let mut server = start();
-    let (_, packets) = server.join(OPERATOR, "Op");
-    let tree = client_tree_of(&packets);
-    let source = Source::new(CommandLevel::Gamemasters, &NoLookup);
-    let cx = Context {
-        tree: &tree,
-        source: &source,
-        abilities: ChatAbilities::default(),
-        auto_suggest: true,
-        completions: &[],
-    };
-    let mut input = CommandInput::default();
-    let mut ids = RequestIds::default();
-    let mut lines = |line: &str| -> Vec<String> {
-        assert_eq!(
-            input.refresh(line, line.len(), &cx, &mut ids),
-            None,
-            "{line}"
-        );
-        input
-            .hints()
-            .iter()
-            .map(|hint| match hint {
-                Hint::Usage(range) => input.usage_text(range.clone()).to_owned(),
-                other => format!("{other:?}"),
-            })
-            .collect()
-    };
-    assert_eq!(
-        lines("/execute in minecraft:the_end run tp "),
-        [
-            "<location>",
-            "<destination>",
-            "<targets> (<location>|<destination>)",
-        ],
-        "after `run` the parse continues at the root"
-    );
-    assert_eq!(lines("/gamemode creative "), ["[<target>]"]);
-    let line = "/execute in minecraft:the_end run tp @s ";
-    assert_eq!(input.refresh(line, line.len(), &cx, &mut ids), None);
-    let [Hint::Error(error)] = input.hints() else {
-        panic!("{:?}", input.hints());
-    };
-    assert_eq!(
-        (error.kind, error.position),
-        (ErrorKind::Library(LibraryError::UnknownArgument), Some(39)),
-        "a separator with nothing after it is trailing data, and the destination has no child"
-    );
-    let highlights: Vec<_> = input
-        .highlights()
-        .iter()
-        .map(|&(span, _)| span.start..span.end)
-        .collect();
-    assert_eq!(
-        highlights,
-        [37..39, 39..40],
-        "only the argument after `run` has a colour"
-    );
-}
-
-#[test]
-fn an_observer_that_cancels_a_command_reads_the_targets_of_the_pass() {
-    fn cancel_for_known_players(
-        mut event: bevy_ecs::prelude::On<CommandEvent>,
-        targets: bevy_ecs::prelude::Res<CommandTargets>,
-    ) {
-        let event = event.event_mut();
-        event.cancelled = targets
-            .players
-            .iter()
-            .any(|player| player.entity == Some(event.player()));
-    }
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
-    let dim = server.dim;
-    server.world_in(dim).add_observer(cancel_for_known_players);
-
-    assert_eq!(
-        chats(&command(&mut server, op, "echo 3")),
-        Vec::<Text<Named>>::new()
-    );
 }
 
 #[test]

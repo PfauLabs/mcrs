@@ -5,6 +5,7 @@ use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::uuid::Uuid;
 
 use mcrs_minecraft_protocol_clientbound::clientbound::LookAtEntity;
 
@@ -12,16 +13,78 @@ use crate::host_app::{self, PlayServer};
 use crate::support::{chats, player_display_name};
 
 use crate::command::commands::{
-    GUEST, OPERATOR, THIRD, command, moved_to, red, start, start_in, transform, transform_in,
-    translated,
+    GUEST, THIRD, command, command_host, moved_to, red, transform, transform_in, translated,
 };
 
+const RELATIVE: Uuid = Uuid::from_u128(11);
+const FACING: Uuid = Uuid::from_u128(12);
+const ACCEPTING: Uuid = Uuid::from_u128(13);
+const UNCONFIRMED: Uuid = Uuid::from_u128(14);
+const CHAINED: Uuid = Uuid::from_u128(15);
+const NON_FINITE: Uuid = Uuid::from_u128(16);
+const COUNTED: Uuid = Uuid::from_u128(17);
+const FOLLOWER: Uuid = Uuid::from_u128(18);
+
 #[test]
-fn teleport_sends_the_relative_axes_and_reports_the_resolved_position() {
+fn teleport_moves_validates_and_confirms_each_player() {
+    let mut server = PlayServer::start_in(
+        command_host(Limits::default()),
+        &[
+            ("minecraft:overworld", "minecraft:overworld"),
+            ("minecraft:the_nether", "minecraft:the_nether"),
+        ],
+        &[
+            (RELATIVE, 2),
+            (FACING, 2),
+            (ACCEPTING, 2),
+            (UNCONFIRMED, 2),
+            (CHAINED, 2),
+            (NON_FINITE, 2),
+            (COUNTED, 2),
+            (FOLLOWER, 2),
+        ],
+        0,
+    );
+    the_relative_axes_are_sent_and_the_position_reported(&mut server);
+    facing_keeps_the_rotation_then_looks_at_the_target(&mut server);
+    a_move_after_each_accept_moves_the_player(&mut server);
+    a_move_is_ignored_until_the_accept(&mut server);
+    a_command_starts_from_the_teleported_position(&mut server);
+    non_finite_coordinates_are_rejected(&mut server);
+    teleport_ids_follow_the_counter(&mut server);
+    an_entity_gives_dimension_position_and_rotation(&mut server);
+}
+
+fn teleport_ids(packets: &[PacketPayload]) -> Vec<i32> {
+    packets
+        .iter()
+        .filter_map(|packet| match packet {
+            PacketPayload::PlayerPosition(position) => Some(position.teleport_id.0),
+            _ => None,
+        })
+        .collect()
+}
+
+fn accept_teleports(server: &mut PlayServer, dim: Entity, anchor: Entity, ids: &[i32]) {
+    use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundAcceptTeleportation;
+    let at = transform_in(server, dim, anchor).translation;
+    for &id in ids {
+        server.queue(
+            anchor,
+            &ServerboundAcceptTeleportation {
+                teleport_id: VarInt(id),
+                position: at.into(),
+                look: mcrs_minecraft_core::Look::default(),
+            },
+        );
+    }
+    server.ticks(anchor, 2);
+}
+
+fn the_relative_axes_are_sent_and_the_position_reported(server: &mut PlayServer) {
     use mcrs_minecraft_protocol_clientbound::{PositionFlag as F, PositionFlags};
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
-    let packets = command(&mut server, op, "tp ~1 ~ 3");
+    let (op, _) = server.join(RELATIVE, "Relative");
+    let packets = command(server, op, "tp ~1 ~ 3");
     let position = packets
         .iter()
         .find_map(|packet| match packet {
@@ -37,19 +100,17 @@ fn teleport_sends_the_relative_axes_and_reports_the_resolved_position() {
     assert_eq!(
         chats(&packets),
         [moved_to(
-            player_display_name("Op", OPERATOR),
+            player_display_name("Relative", RELATIVE),
             ["9.500000", "64.000000", "3.500000"]
         )]
     );
 }
 
-#[test]
-fn teleport_facing_keeps_the_rotation_then_looks_at_the_target() {
+fn facing_keeps_the_rotation_then_looks_at_the_target(server: &mut PlayServer) {
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerLookAt;
     use mcrs_minecraft_protocol_clientbound::{PositionFlag as F, PositionFlags};
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
-    let packets = command(&mut server, op, "tp @s 0.5 64 0.5 facing 0.5 64 10.5");
+    let (op, _) = server.join(FACING, "Facing");
+    let packets = command(server, op, "tp @s 0.5 64 0.5 facing 0.5 64 10.5");
     let moves: Vec<_> = packets
         .iter()
         .filter_map(|packet| match packet {
@@ -80,59 +141,25 @@ fn teleport_facing_keeps_the_rotation_then_looks_at_the_target() {
     );
 }
 
-fn teleport_ids(packets: &[PacketPayload]) -> Vec<i32> {
-    packets
-        .iter()
-        .filter_map(|packet| match packet {
-            PacketPayload::PlayerPosition(position) => Some(position.teleport_id.0),
-            _ => None,
-        })
-        .collect()
-}
-
-fn accept_teleports(server: &mut PlayServer, dim: Entity, anchor: Entity, ids: &[i32]) {
-    use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundAcceptTeleportation;
-    let at = transform_in(server, dim, anchor).translation;
-    for &id in ids {
-        server.queue(
-            anchor,
-            &ServerboundAcceptTeleportation {
-                teleport_id: VarInt(id),
-                position: at.into(),
-                look: mcrs_minecraft_core::Look::default(),
-            },
-        );
-    }
-    server.ticks(anchor, 2);
-}
-
-#[test]
-fn a_client_move_after_it_accepts_each_teleport_moves_the_player() {
+fn a_move_after_each_accept_moves_the_player(server: &mut PlayServer) {
     use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundMovePlayerPos;
-    let mut server = start_in(
-        &[
-            ("minecraft:overworld", "minecraft:overworld"),
-            ("minecraft:the_end", "minecraft:the_end"),
-        ],
-        Limits::default(),
-    );
-    let (op, joined) = server.join(OPERATOR, "Op");
+    let (op, joined) = server.join(ACCEPTING, "Accepting");
     server.load(op);
     let overworld = server.dim;
-    accept_teleports(&mut server, overworld, op, &teleport_ids(&joined));
-    let end = host_app::label_of(&server.app, "minecraft:the_end");
+    accept_teleports(server, overworld, op, &teleport_ids(&joined));
+    let nether = host_app::label_of(&server.app, "minecraft:the_nether");
     let cases = [
         ("tp @s 2 64 2", overworld, DVec3::new(3.0, 64.0, 2.0)),
         (
-            "execute in minecraft:the_end run tp @s 0 100 0",
-            end,
+            "execute in minecraft:the_nether run tp @s 0 100 0",
+            nether,
             DVec3::new(1.0, 100.0, 0.0),
         ),
     ];
     for (line, dim, step) in cases {
-        let ids = teleport_ids(&command(&mut server, op, line));
+        let ids = teleport_ids(&command(server, op, line));
         assert_eq!(ids.len(), 1, "{line}: one position per move");
-        accept_teleports(&mut server, dim, op, &ids);
+        accept_teleports(server, dim, op, &ids);
         server.load(op);
         let packets = server.send(
             op,
@@ -141,11 +168,7 @@ fn a_client_move_after_it_accepts_each_teleport_moves_the_player() {
                 flags: mcrs_minecraft_protocol_serverbound::MoveFlags::new().with_on_ground(true),
             },
         );
-        assert_eq!(
-            transform_in(&mut server, dim, op).translation,
-            step,
-            "{line}"
-        );
+        assert_eq!(transform_in(server, dim, op).translation, step, "{line}");
         assert!(
             teleport_ids(&packets).is_empty(),
             "{line}: the server does not echo a client move"
@@ -153,13 +176,11 @@ fn a_client_move_after_it_accepts_each_teleport_moves_the_player() {
     }
 }
 
-#[test]
-fn a_client_move_is_ignored_until_the_client_accepts_the_teleport() {
+fn a_move_is_ignored_until_the_accept(server: &mut PlayServer) {
     use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundMovePlayerPos;
-    let mut server = start();
-    let (op, joined) = server.join(OPERATOR, "Op");
+    let (op, joined) = server.join(UNCONFIRMED, "Unconfirmed");
     server.load(op);
-    let ids = teleport_ids(&command(&mut server, op, "tp @s 2 64 2"));
+    let ids = teleport_ids(&command(server, op, "tp @s 2 64 2"));
     let pending = [teleport_ids(&joined), ids].concat();
     let step = DVec3::new(3.0, 64.0, 2.0);
     let move_to_step = |server: &mut PlayServer| {
@@ -173,27 +194,25 @@ fn a_client_move_is_ignored_until_the_client_accepts_the_teleport() {
         transform(server, op).translation
     };
     assert_eq!(
-        move_to_step(&mut server),
+        move_to_step(server),
         DVec3::new(2.5, 64.0, 2.5),
         "two teleports are unconfirmed"
     );
     let dim = server.dim;
-    accept_teleports(&mut server, dim, op, &pending[..1]);
+    accept_teleports(server, dim, op, &pending[..1]);
     assert_eq!(
-        move_to_step(&mut server),
+        move_to_step(server),
         DVec3::new(2.5, 64.0, 2.5),
         "TP-CONFIRM-ACC-002: an accept of a replaced teleport confirms nothing"
     );
-    accept_teleports(&mut server, dim, op, &pending[1..]);
-    assert_eq!(move_to_step(&mut server), step);
+    accept_teleports(server, dim, op, &pending[1..]);
+    assert_eq!(move_to_step(server), step);
 }
 
-#[test]
-fn a_command_after_a_teleport_in_the_same_tick_starts_from_the_new_position() {
+fn a_command_starts_from_the_teleported_position(server: &mut PlayServer) {
     use mcrs_minecraft_protocol::Bounded;
     use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
+    let (op, _) = server.join(CHAINED, "Chained");
     for line in ["tp 0.5 64 20.5", "tp ~ ~ ~5"] {
         server.queue(
             op,
@@ -208,7 +227,7 @@ fn a_command_after_a_teleport_in_the_same_tick_starts_from_the_new_position() {
     let end = DVec3::new(0.5, 64.0, 25.5);
     assert_eq!(
         (
-            transform(&mut server, op).translation,
+            transform(server, op).translation,
             teleport_ids(&packets),
             pending,
             chats(&packets).last().cloned(),
@@ -218,7 +237,7 @@ fn a_command_after_a_teleport_in_the_same_tick_starts_from_the_new_position() {
             vec![2, 3],
             Some((3, end)),
             Some(moved_to(
-                player_display_name("Op", OPERATOR),
+                player_display_name("Chained", CHAINED),
                 ["0.500000", "64.000000", "25.500000"]
             )),
         ),
@@ -226,11 +245,9 @@ fn a_command_after_a_teleport_in_the_same_tick_starts_from_the_new_position() {
     );
 }
 
-#[test]
-fn teleport_rejects_non_finite_coordinates() {
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
-    let before = transform(&mut server, op).translation;
+fn non_finite_coordinates_are_rejected(server: &mut PlayServer) {
+    let (op, _) = server.join(NON_FINITE, "NonFinite");
+    let before = transform(server, op).translation;
     let huge = "9".repeat(400);
     let range_error = red(translated("commands.teleport.invalidPosition", &[]));
     let cases = [
@@ -241,9 +258,9 @@ fn teleport_rejects_non_finite_coordinates() {
         (format!("tp 0 -{huge} 0"), false),
     ];
     for (line, any_error) in cases {
-        let packets = command(&mut server, op, &line);
+        let packets = command(server, op, &line);
         assert!(teleport_ids(&packets).is_empty(), "{line}");
-        assert_eq!(transform(&mut server, op).translation, before, "{line}");
+        assert_eq!(transform(server, op).translation, before, "{line}");
         if !any_error {
             assert!(
                 !chats(&packets).contains(&range_error),
@@ -253,12 +270,10 @@ fn teleport_rejects_non_finite_coordinates() {
     }
 }
 
-#[test]
-fn login_sends_one_position_and_teleport_ids_follow_the_counter() {
-    let mut server = start();
-    let (op, joined) = server.join(OPERATOR, "Op");
-    let first = teleport_ids(&command(&mut server, op, "tp 0 100 0"));
-    let second = teleport_ids(&command(&mut server, op, "tp 0 101 0"));
+fn teleport_ids_follow_the_counter(server: &mut PlayServer) {
+    let (op, joined) = server.join(COUNTED, "Counted");
+    let first = teleport_ids(&command(server, op, "tp 0 100 0"));
+    let second = teleport_ids(&command(server, op, "tp 0 101 0"));
     assert_eq!(
         (teleport_ids(&joined), first, second),
         (vec![1], vec![2], vec![3]),
@@ -266,17 +281,9 @@ fn login_sends_one_position_and_teleport_ids_follow_the_counter() {
     );
 }
 
-#[test]
-fn teleport_to_an_entity_takes_its_dimension_position_and_rotation() {
+fn an_entity_gives_dimension_position_and_rotation(server: &mut PlayServer) {
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerLookAt;
-    let mut server = start_in(
-        &[
-            ("minecraft:overworld", "minecraft:overworld"),
-            ("minecraft:the_nether", "minecraft:the_nether"),
-        ],
-        Limits::default(),
-    );
-    let (op, _) = server.join(OPERATOR, "Op");
+    let (op, _) = server.join(FOLLOWER, "Follower");
     let (_, joined) = server.join(GUEST, "Guest");
     let guest_id = joined
         .iter()
@@ -288,9 +295,9 @@ fn teleport_to_an_entity_takes_its_dimension_position_and_rotation() {
     let overworld = server.dim;
     let nether = host_app::label_of(&server.app, "minecraft:the_nether");
     server.join_in(nether, THIRD, "Nether");
-    command(&mut server, op, "tp Guest 13.5 64 8.5 -30 5");
+    command(server, op, "tp Guest 13.5 64 8.5 -30 5");
     command(
-        &mut server,
+        server,
         op,
         "execute in minecraft:the_nether run tp Nether 9.5 64 8.5 90 10",
     );
@@ -313,14 +320,14 @@ fn teleport_to_an_entity_takes_its_dimension_position_and_rotation() {
     ];
     for (line, dim, (x, y, z), (yaw, pitch), destination) in cases {
         assert_eq!(
-            chats(&command(&mut server, op, line)),
+            chats(&command(server, op, line)),
             [Text::translate(
                 "commands.teleport.success.entity.single",
-                vec![player_display_name("Op", OPERATOR), destination]
+                vec![player_display_name("Follower", FOLLOWER), destination]
             )],
             "{line}"
         );
-        let at = transform_in(&mut server, dim, op);
+        let at = transform_in(server, dim, op);
         assert_eq!(
             (at.translation, at.rotation.yaw(), at.rotation.pitch()),
             (DVec3::new(x, y, z), yaw, pitch),
@@ -329,11 +336,11 @@ fn teleport_to_an_entity_takes_its_dimension_position_and_rotation() {
     }
 
     command(
-        &mut server,
+        server,
         op,
         "execute in minecraft:overworld run tp @s 0.5 64 0.5",
     );
-    let packets = command(&mut server, op, "tp @s 0.5 64 0.5 facing entity Guest");
+    let packets = command(server, op, "tp @s 0.5 64 0.5 facing entity Guest");
     let looks: Vec<_> = packets
         .iter()
         .filter_map(|packet| match packet {
@@ -352,7 +359,7 @@ fn teleport_to_an_entity_takes_its_dimension_position_and_rotation() {
             }),
         }]
     );
-    let rotation = transform(&mut server, op).rotation;
+    let rotation = transform(server, op).rotation;
     let yaw = 8.0f32.atan2(13.0).to_degrees() - 90.0;
     assert!(
         (rotation.yaw() - yaw).abs() < 1e-3 && rotation.pitch().abs() < 1e-3,

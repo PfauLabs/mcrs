@@ -456,6 +456,14 @@ enum HitWriter {
 }
 
 #[test]
+fn a_hit_records_its_tick_and_knocks_back() {
+    goal_pnc_001_a_hit_before_the_tick_records_the_game_time_of_the_last_tick();
+    a_hit_on_another_pig_between_two_hits_keeps_the_composed_knockback();
+    a_knockback_in_a_frozen_tick_moves_the_velocity_and_reaches_the_viewers();
+    a_pig_with_a_full_knockback_resistance_from_an_edit_keeps_its_velocity();
+    atk_ord_005_ai_mob_sees_hit_record_and_knockback_in_the_same_tick();
+}
+
 fn goal_pnc_001_a_hit_before_the_tick_records_the_game_time_of_the_last_tick() {
     const GAME_TIME: i64 = 5_000_000_000;
     for (writer, frozen, recorded) in [
@@ -501,6 +509,11 @@ fn goal_pnc_001_a_hit_before_the_tick_records_the_game_time_of_the_last_tick() {
 }
 
 #[test]
+fn the_server_decides_which_attack_hits() {
+    the_server_accepts_or_refuses_an_attack();
+    the_attack_packet_that_arrives_first_hits_first();
+}
+
 fn the_server_accepts_or_refuses_an_attack() {
     let mut arena = Arena::start();
     arena
@@ -572,7 +585,6 @@ fn the_server_accepts_or_refuses_an_attack() {
     }
 }
 
-#[test]
 fn the_attack_packet_that_arrives_first_hits_first() {
     let mut arena = Arena::start();
     arena
@@ -698,7 +710,6 @@ fn velocity_after_two_hits(other_pig: OtherPig) -> DVec3 {
         .velocity
 }
 
-#[test]
 fn a_hit_on_another_pig_between_two_hits_keeps_the_composed_knockback() {
     let adjacent = velocity_after_two_hits(OtherPig::HitLast);
     let between = velocity_after_two_hits(OtherPig::HitBetween);
@@ -709,7 +720,6 @@ fn a_hit_on_another_pig_between_two_hits_keeps_the_composed_knockback() {
     );
 }
 
-#[test]
 fn a_knockback_in_a_frozen_tick_moves_the_velocity_and_reaches_the_viewers() {
     let mut arena = Arena::start();
     arena
@@ -765,7 +775,6 @@ fn a_knockback_in_a_frozen_tick_moves_the_velocity_and_reaches_the_viewers() {
     );
 }
 
-#[test]
 fn a_pig_with_a_full_knockback_resistance_from_an_edit_keeps_its_velocity() {
     let mut arena = Arena::start();
     arena
@@ -790,6 +799,15 @@ fn a_pig_with_a_full_knockback_resistance_from_an_edit_keeps_its_velocity() {
 }
 
 #[test]
+fn strength_and_sweep_follow_the_state_of_the_attacker() {
+    falling_full_strength_attack_deals_critical_damage_and_adds_exhaustion();
+    grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion();
+    primary_and_sweep_compose_knockback_and_stamp_same_hit_tick();
+    a_filter_cancels_a_sweep_hit_and_a_cancelled_primary_hit_has_no_sweep();
+    atk_str_002_a_change_of_the_held_item_resets_the_attack_counter();
+    atk_ord_001_an_attack_reads_the_move_and_the_slot_of_the_packets_before_it();
+}
+
 fn falling_full_strength_attack_deals_critical_damage_and_adds_exhaustion() {
     use mcrs_minecraft_engine_player_state::{ClientOnGround, PlayerFileState};
 
@@ -966,7 +984,6 @@ fn summon_watched_pig(server: &mut PlayServer, alice: Entity, near: DVec3) -> (E
     (pig, id)
 }
 
-#[test]
 fn atk_ord_005_ai_mob_sees_hit_record_and_knockback_in_the_same_tick() {
     use mcrs_minecraft_engine_mob_ai::MobAiState;
     use mcrs_minecraft_mob_view::{DamageCause, DamageRecord};
@@ -1120,7 +1137,6 @@ fn confirm_teleport_and_move(arena: &mut Arena, delta: DVec3) {
     let _ = arena.server.ticks_all(6);
 }
 
-#[test]
 fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
     use mcrs_minecraft_engine_player_state::{ClientOnGround, LastMove, PlayerFileState};
     use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientTickEnd;
@@ -1225,7 +1241,6 @@ fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
     );
 }
 
-#[test]
 fn primary_and_sweep_compose_knockback_and_stamp_same_hit_tick() {
     use mcrs_minecraft_engine_player_state::ClientOnGround;
 
@@ -1310,7 +1325,6 @@ fn primary_and_sweep_compose_knockback_and_stamp_same_hit_tick() {
     );
 }
 
-#[test]
 fn a_filter_cancels_a_sweep_hit_and_a_cancelled_primary_hit_has_no_sweep() {
     use mcrs_minecraft_engine_player_state::ClientOnGround;
 
@@ -1350,7 +1364,6 @@ fn add_items(app: &mut App) {
     app.add_plugins((VanillaItemEntityPlugin, InventoryPersistencePlugin));
 }
 
-#[test]
 fn atk_str_002_a_change_of_the_held_item_resets_the_attack_counter() {
     use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
 
@@ -1377,7 +1390,6 @@ fn atk_str_002_a_change_of_the_held_item_resets_the_attack_counter() {
     }
 }
 
-#[test]
 fn atk_ord_001_an_attack_reads_the_move_and_the_slot_of_the_packets_before_it() {
     use mcrs_minecraft_engine_player_state::{ClientOnGround, PlayerFileState};
     use mcrs_minecraft_protocol_serverbound::MoveFlags;

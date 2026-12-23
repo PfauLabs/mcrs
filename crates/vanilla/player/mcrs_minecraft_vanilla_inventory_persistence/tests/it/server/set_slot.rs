@@ -1,3 +1,4 @@
+use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
@@ -29,12 +30,19 @@ use crate::server::fixture::slot_stack;
 use crate::server::fixture::stack;
 use crate::server::fixture::stacks;
 
+#[derive(Clone, Copy)]
+enum Via {
+    Trigger,
+    Command,
+    CreativeTrigger,
+}
+
 #[derive(Resource)]
 struct WriteRequest {
     player: Entity,
     slot: SlotRef,
     stack: Option<ItemStack>,
-    use_trigger: bool,
+    via: Via,
     old_entity: Option<Entity>,
 }
 
@@ -46,19 +54,17 @@ struct ReadResult {
 }
 
 fn writer(request: Res<WriteRequest>, mut commands: Commands) {
-    if request.use_trigger {
-        commands.trigger(PlayerInventoryAction {
-            player: request.player,
-            kind: InventoryActionKind::SetSlot {
-                slot: request.slot,
-                stack: request.stack.clone(),
-            },
-        });
-    } else {
-        commands
-            .entity(request.player)
-            .set_slot(request.slot, request.stack.clone());
-    }
+    let (player, slot) = (request.player, request.slot);
+    let stack = request.stack.clone();
+    let kind = match request.via {
+        Via::Trigger => InventoryActionKind::SetSlot { slot, stack },
+        Via::CreativeTrigger => InventoryActionKind::CreativeSet { slot, stack },
+        Via::Command => {
+            commands.entity(player).set_slot(slot, stack);
+            return;
+        }
+    };
+    commands.trigger(PlayerInventoryAction { player, kind });
 }
 
 fn reader(
@@ -79,39 +85,33 @@ fn reader(
         .map(|entity| all_entities.get(entity).is_ok());
 }
 
-fn creative_writer(request: Res<WriteRequest>, mut commands: Commands) {
-    commands.trigger(PlayerInventoryAction {
-        player: request.player,
-        kind: InventoryActionKind::CreativeSet {
-            slot: request.slot,
-            stack: request.stack.clone(),
-        },
-    });
+struct Written {
+    app: App,
+    player: Entity,
+    old_entity: Option<Entity>,
+    stacks_before: usize,
 }
 
-#[test]
-fn set_slot_trigger_in_survival_is_readable_and_synced_in_same_tick() {
+fn written(mode: GameMode, index: u16, stack: Option<ItemStack>, via: Via) -> Written {
     let mut app = app();
-    let expected = patched_stone();
-    let player = {
-        let world = app.world_mut();
-        let player = joined(world);
-        world
-            .entity_mut(player)
-            .insert(PlayerGameMode(GameMode::Survival));
-        world.insert_resource(WriteRequest {
-            player,
-            slot: SlotRef {
-                holder: player,
-                index: 1,
-            },
-            stack: Some(expected.clone()),
-            use_trigger: true,
-            old_entity: None,
-        });
-        world.init_resource::<ReadResult>();
-        player
-    };
+    let world = app.world_mut();
+    let player = joined(world);
+    world.entity_mut(player).insert(PlayerGameMode(mode));
+    let old_entity = world
+        .get::<Slots>(player)
+        .and_then(|slots| slots.get(usize::from(index)));
+    let stacks_before = world.query::<&Kind>().iter(world).count();
+    world.insert_resource(WriteRequest {
+        player,
+        slot: SlotRef {
+            holder: player,
+            index,
+        },
+        stack,
+        via,
+        old_entity,
+    });
+    world.init_resource::<ReadResult>();
     app.add_systems(
         FixedUpdate,
         (writer, reader).chain().in_set(TickSet::Simulate),
@@ -119,8 +119,32 @@ fn set_slot_trigger_in_survival_is_readable_and_synced_in_same_tick() {
 
     app.world_mut().run_schedule(FixedUpdate);
 
+    assert!(app.world().resource::<ReadResult>().ran);
+    Written {
+        app,
+        player,
+        old_entity,
+        stacks_before,
+    }
+}
+
+#[test]
+fn set_slot_is_readable_and_synced_in_the_same_tick_and_refuses_what_it_must() {
+    set_slot_trigger_in_survival_is_readable_and_synced_in_same_tick();
+    set_slot_command_in_creative_is_readable_and_synced_in_same_tick();
+    set_slot_replaces_existing_stack_in_survival_and_despawns_old_entity();
+    set_slot_clears_slot_in_survival_and_despawns_old_entity();
+    set_slot_rejects_over_max_count_without_modifying_slot_or_leaking_entities();
+    creative_set_action_in_survival_still_does_nothing();
+}
+
+fn set_slot_trigger_in_survival_is_readable_and_synced_in_same_tick() {
+    let expected = patched_stone();
+    let Written {
+        mut app, player, ..
+    } = written(GameMode::Survival, 1, Some(expected.clone()), Via::Trigger);
+
     let read = app.world().resource::<ReadResult>();
-    assert!(read.ran);
     assert_eq!(read.stack, Some(expected.clone()));
     assert_eq!(slot_stack(app.world_mut(), player, 1), Some(expected));
     let packets = sent(app.world_mut());
@@ -128,79 +152,34 @@ fn set_slot_trigger_in_survival_is_readable_and_synced_in_same_tick() {
     assert!(packets[0].starts_with("slot 37 "), "{}", packets[0]);
 }
 
-#[test]
 fn set_slot_command_in_creative_is_readable_and_synced_in_same_tick() {
-    let mut app = app();
     let expected = stack(DIRT, 12);
-    let player = {
-        let world = app.world_mut();
-        let player = joined(world);
-        world
-            .entity_mut(player)
-            .insert(PlayerGameMode(GameMode::Creative));
-        world.insert_resource(WriteRequest {
-            player,
-            slot: SlotRef {
-                holder: player,
-                index: 2,
-            },
-            stack: Some(expected.clone()),
-            use_trigger: false,
-            old_entity: None,
-        });
-        world.init_resource::<ReadResult>();
-        player
-    };
-    app.add_systems(
-        FixedUpdate,
-        (writer, reader).chain().in_set(TickSet::Simulate),
-    );
-
-    app.world_mut().run_schedule(FixedUpdate);
+    let Written {
+        mut app, player, ..
+    } = written(GameMode::Creative, 2, Some(expected.clone()), Via::Command);
 
     let read = app.world().resource::<ReadResult>();
-    assert!(read.ran);
     assert_eq!(read.stack, Some(expected.clone()));
     assert_eq!(slot_stack(app.world_mut(), player, 2), Some(expected));
     assert_eq!(sent(app.world_mut()), vec!["slot 38 2x12 state 2"]);
 }
 
-#[test]
 fn set_slot_replaces_existing_stack_in_survival_and_despawns_old_entity() {
-    let mut app = app();
     let replacement = stack(DIRT, 9);
-    let (player, old_entity) = {
-        let world = app.world_mut();
-        let player = joined(world);
-        world
-            .entity_mut(player)
-            .insert(PlayerGameMode(GameMode::Survival));
-        let old_entity = world
-            .get::<Slots>(player)
-            .and_then(|slots| slots.get(0))
-            .expect("slot 0 holds initial stack");
-        world.insert_resource(WriteRequest {
-            player,
-            slot: SlotRef {
-                holder: player,
-                index: 0,
-            },
-            stack: Some(replacement.clone()),
-            use_trigger: true,
-            old_entity: Some(old_entity),
-        });
-        world.init_resource::<ReadResult>();
-        (player, old_entity)
-    };
-    app.add_systems(
-        FixedUpdate,
-        (writer, reader).chain().in_set(TickSet::Simulate),
+    let Written {
+        mut app,
+        player,
+        old_entity,
+        ..
+    } = written(
+        GameMode::Survival,
+        0,
+        Some(replacement.clone()),
+        Via::Trigger,
     );
-
-    app.world_mut().run_schedule(FixedUpdate);
+    let old_entity = old_entity.expect("slot 0 holds initial stack");
 
     let read = app.world().resource::<ReadResult>();
-    assert!(read.ran);
     assert_eq!(read.stack, Some(replacement));
     assert_eq!(read.old_alive, Some(false));
     assert!(app.world().get_entity(old_entity).is_err());
@@ -208,41 +187,16 @@ fn set_slot_replaces_existing_stack_in_survival_and_despawns_old_entity() {
     assert_eq!(sent(app.world_mut()), vec!["slot 36 2x9 state 2"]);
 }
 
-#[test]
 fn set_slot_clears_slot_in_survival_and_despawns_old_entity() {
-    let mut app = app();
-    let (player, old_entity) = {
-        let world = app.world_mut();
-        let player = joined(world);
-        world
-            .entity_mut(player)
-            .insert(PlayerGameMode(GameMode::Survival));
-        let old_entity = world
-            .get::<Slots>(player)
-            .and_then(|slots| slots.get(0))
-            .expect("slot 0 holds initial stack");
-        world.insert_resource(WriteRequest {
-            player,
-            slot: SlotRef {
-                holder: player,
-                index: 0,
-            },
-            stack: None,
-            use_trigger: true,
-            old_entity: Some(old_entity),
-        });
-        world.init_resource::<ReadResult>();
-        (player, old_entity)
-    };
-    app.add_systems(
-        FixedUpdate,
-        (writer, reader).chain().in_set(TickSet::Simulate),
-    );
-
-    app.world_mut().run_schedule(FixedUpdate);
+    let Written {
+        mut app,
+        player,
+        old_entity,
+        ..
+    } = written(GameMode::Survival, 0, None, Via::Trigger);
+    let old_entity = old_entity.expect("slot 0 holds initial stack");
 
     let read = app.world().resource::<ReadResult>();
-    assert!(read.ran);
     assert_eq!(read.stack, None);
     assert_eq!(read.old_alive, Some(false));
     assert!(app.world().get_entity(old_entity).is_err());
@@ -250,41 +204,17 @@ fn set_slot_clears_slot_in_survival_and_despawns_old_entity() {
     assert_eq!(sent(app.world_mut()), vec!["slot 36 empty state 2"]);
 }
 
-#[test]
 fn set_slot_rejects_over_max_count_without_modifying_slot_or_leaking_entities() {
-    let mut app = app();
-    let (player, count_before) = {
-        let world = app.world_mut();
-        let player = joined(world);
-        world
-            .entity_mut(player)
-            .insert(PlayerGameMode(GameMode::Survival));
-        let count_before = world.query::<&Kind>().iter(world).count();
-        world.insert_resource(WriteRequest {
-            player,
-            slot: SlotRef {
-                holder: player,
-                index: 0,
-            },
-            stack: Some(ItemStack::new(
-                STONE,
-                Count::new(65).expect("count above zero"),
-            )),
-            use_trigger: true,
-            old_entity: None,
-        });
-        world.init_resource::<ReadResult>();
-        (player, count_before)
-    };
-    app.add_systems(
-        FixedUpdate,
-        (writer, reader).chain().in_set(TickSet::Simulate),
-    );
-
-    app.world_mut().run_schedule(FixedUpdate);
+    let over = ItemStack::new(STONE, Count::new(65).expect("count above zero"));
+    let Written {
+        mut app,
+        player,
+        stacks_before,
+        ..
+    } = written(GameMode::Survival, 0, Some(over), Via::Trigger);
 
     let count_after = app.world_mut().query::<&Kind>().iter(app.world()).count();
-    assert_eq!(count_after, count_before);
+    assert_eq!(count_after, stacks_before);
     assert_eq!(
         app.world().resource::<ReadResult>().stack,
         Some(stack(STONE, 5))
@@ -293,37 +223,17 @@ fn set_slot_rejects_over_max_count_without_modifying_slot_or_leaking_entities() 
     assert_eq!(sent(app.world_mut()), Vec::<String>::new());
 }
 
-#[test]
 fn creative_set_action_in_survival_still_does_nothing() {
-    let mut app = app();
-    let player = {
-        let world = app.world_mut();
-        let player = joined(world);
-        world
-            .entity_mut(player)
-            .insert(PlayerGameMode(GameMode::Survival));
-        world.insert_resource(WriteRequest {
-            player,
-            slot: SlotRef {
-                holder: player,
-                index: 0,
-            },
-            stack: Some(stack(DIRT, 10)),
-            use_trigger: true,
-            old_entity: None,
-        });
-        world.init_resource::<ReadResult>();
-        player
-    };
-    app.add_systems(
-        FixedUpdate,
-        (creative_writer, reader).chain().in_set(TickSet::Simulate),
+    let Written {
+        mut app, player, ..
+    } = written(
+        GameMode::Survival,
+        0,
+        Some(stack(DIRT, 10)),
+        Via::CreativeTrigger,
     );
 
-    app.world_mut().run_schedule(FixedUpdate);
-
     let read = app.world().resource::<ReadResult>();
-    assert!(read.ran);
     assert_eq!(read.stack, Some(stack(STONE, 5)));
     assert_eq!(stacks(app.world(), player), vec![(0, STONE, 5)]);
     assert_eq!(sent(app.world_mut()), Vec::<String>::new());

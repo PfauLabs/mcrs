@@ -26,9 +26,8 @@ fn passes(state_json: &str, block: &str, properties: &[(&str, &str)]) -> bool {
     )
 }
 
-#[test]
 #[expect(clippy::too_many_lines, reason = "one table of cases")]
-fn state_entry_follows_property_names_and_order_pred_blk_007_009() {
+pub(crate) fn state_entry_follows_property_names_and_order_pred_blk_007_009() {
     let wheat = "minecraft:wheat";
     let furnace = "minecraft:furnace";
     let cluster = "minecraft:amethyst_cluster";

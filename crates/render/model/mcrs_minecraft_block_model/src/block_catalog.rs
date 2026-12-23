@@ -104,7 +104,6 @@ mod tests {
     use mcrs_minecraft_resource_set::sprite_atlas::SpriteLimits;
     use mcrs_minecraft_resource_set::sprite_error::SpriteError;
 
-    #[test]
     fn a_global_state_id_names_the_block_and_every_property_it_stands_for() {
         let corpus = corpus();
         assert_eq!(
@@ -137,7 +136,6 @@ mod tests {
         }
     }
 
-    #[test]
     fn a_texture_that_cannot_be_read_draws_the_missing_sprite_on_its_faces_only() {
         const STONE: &str = "minecraft/textures/block/stone.png";
         let corpus = corpus();
@@ -227,6 +225,12 @@ mod tests {
                 assert_eq!(sprites, expected, "{texture}");
             }
         }
+    }
+
+    #[test]
+    fn the_corpus_catalog_names_its_states_and_draws_missing_textures_as_missing() {
+        a_global_state_id_names_the_block_and_every_property_it_stands_for();
+        a_texture_that_cannot_be_read_draws_the_missing_sprite_on_its_faces_only();
     }
 
     mod exhaustive {

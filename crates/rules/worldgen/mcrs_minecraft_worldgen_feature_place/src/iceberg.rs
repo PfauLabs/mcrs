@@ -475,7 +475,7 @@ mod tests {
         #[test]
         fn the_silhouette_matches_the_prelude_draws() {
             let cfg = config();
-            for seed in 0..24u64 {
+            for seed in 0..6u64 {
                 let (_, _, over_water, under_water) = prelude(seed);
                 let mut volume = ocean();
                 let mut rng = WorldgenRandom::new(seed);

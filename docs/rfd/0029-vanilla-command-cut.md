@@ -168,7 +168,7 @@ order is the order of registration.
   on the order of registration of each command, not only on the order of the root.
 - `docs/spec/commands-packet.md`, CMDP-TREE-003, leaves the choice of the numbers unspecified.
 - No test pins the order. The case
-  `an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot` of
+  `the_command_tree_and_suggestions_follow_the_permission_of_the_player` of
   `mcrs_minecraft_server` sorts the literals before it compares them.
 - No test reads a node of a tree of `player_tree` by a fixed number. The author searched the
   tests of `mcrs_minecraft_command`, `command_argument_vanilla`, `chat_client` and

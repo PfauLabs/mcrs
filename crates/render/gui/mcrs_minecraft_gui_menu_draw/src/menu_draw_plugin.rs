@@ -28,7 +28,7 @@ impl Plugin for MenuDrawPlugin {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::time::Duration;
 
     use bevy::time::Real;
@@ -95,8 +95,7 @@ mod tests {
             .to_vec()
     }
 
-    #[test]
-    fn the_caret_of_a_focused_edit_box_blinks_without_any_input() {
+    pub(crate) fn the_caret_of_a_focused_edit_box_blinks_without_any_input() {
         let mut app = edit_box_app();
         advance(&mut app, 0);
         let first = quads(&mut app);

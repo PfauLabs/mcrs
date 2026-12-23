@@ -134,74 +134,6 @@ fn a_change_survives_the_column_going_cold_and_coming_back() {
     );
 }
 
-#[test]
-fn a_view_wider_than_the_hot_area_is_sent_whole_and_loads_nothing_past_it() {
-    let (mut app, label) = server();
-    let world = dimension_world(&mut app, label);
-    world.insert_resource(SimulationDistance {
-        horizontal: 1,
-        vertical: u8::MAX,
-    });
-    let dimension = dimension_of(world);
-    let session = PlayerSession(1);
-    let player = spawn_viewer(world, session, DVec3::new(8.5, 100.0, 8.5), 5);
-    let loaded_reach = 2 + LOADING_RINGS;
-    let loaded_past_the_hot_area = |world: &mut World| {
-        world.get::<ColumnIndex>(dimension).is_some_and(|index| {
-            index
-                .keys()
-                .any(|column| column.x.abs().max(column.z.abs()) > loaded_reach)
-        })
-    };
-
-    tick_until_sent(
-        &mut app,
-        label,
-        session,
-        "the whole view was sent",
-        |views| holds_whole_view(views, session),
-        |world| {
-            assert!(
-                !loaded_past_the_hot_area(world),
-                "a column past the hot area was loaded into the dimension"
-            );
-        },
-    );
-    let view = dimension_world(&mut app, label)
-        .get::<SentChunkView>(player)
-        .and_then(|sent| sent.0)
-        .expect("the view was applied");
-    assert!(
-        i32::from(view.distance) > loaded_reach,
-        "the view reaches past the loaded columns"
-    );
-
-    let world = dimension_world(&mut app, label);
-    let late = PlayerSession(2);
-    spawn_viewer(world, late, DVec3::new(8.5, 100.0, 8.5), 5);
-    tick_until_sent(
-        &mut app,
-        label,
-        late,
-        "the late view was sent",
-        |views| holds_whole_view(views, late),
-        |world| {
-            let generating = world
-                .query::<&SectionStage>()
-                .iter(world)
-                .any(|stage| *stage == SectionStage::Generating);
-            assert!(
-                !generating,
-                "a column the data layer holds was generated again"
-            );
-            assert!(
-                !loaded_past_the_hot_area(world),
-                "a cold column was loaded instead of sent from the data layer"
-            );
-        },
-    );
-}
-
 #[derive(Resource, Default)]
 struct Published(Vec<PublishedColumn>);
 
@@ -307,7 +239,7 @@ fn light_updates_without_a_block_change(published: &[PublishedColumn]) -> Vec<Co
 }
 
 #[test]
-fn a_column_that_turns_hot_sends_no_light_its_viewers_already_hold() {
+fn a_view_wider_than_the_hot_area_is_sent_whole_and_moves_without_repeating_light() {
     let (mut app, label) = server();
     let sub_app = host_app::sub_app(&mut app, label);
     sub_app.init_resource::<Published>();
@@ -323,25 +255,95 @@ fn a_column_that_turns_hot_sends_no_light_its_viewers_already_hold() {
         .expect("the dimension's shape")
         .section_count as usize
         + 2;
+    let dimension = dimension_of(world);
     let session = PlayerSession(1);
     let player = spawn_viewer(world, session, DVec3::new(8.5, 100.0, 8.5), 5);
+
+    the_view_is_sent_whole_without_loading_past_the_hot_area(
+        &mut app, label, dimension, session, player,
+    );
+    columns_that_turn_hot_send_no_light_their_viewers_hold(&mut app, label, session, player, rows);
+}
+
+fn the_view_is_sent_whole_without_loading_past_the_hot_area(
+    app: &mut App,
+    label: Entity,
+    dimension: Entity,
+    session: PlayerSession,
+    player: Entity,
+) {
+    let loaded_reach = 2 + LOADING_RINGS;
+    let loaded_past_the_hot_area = |world: &mut World| {
+        world.get::<ColumnIndex>(dimension).is_some_and(|index| {
+            index
+                .keys()
+                .any(|column| column.x.abs().max(column.z.abs()) > loaded_reach)
+        })
+    };
+
     tick_until_sent(
-        &mut app,
+        app,
         label,
         session,
         "the whole view was sent",
         |views| holds_whole_view(views, session),
-        |_| {},
+        |world| {
+            assert!(
+                !loaded_past_the_hot_area(world),
+                "a column past the hot area was loaded into the dimension"
+            );
+        },
+    );
+    let view = dimension_world(app, label)
+        .get::<SentChunkView>(player)
+        .and_then(|sent| sent.0)
+        .expect("the view was applied");
+    assert!(
+        i32::from(view.distance) > loaded_reach,
+        "the view reaches past the loaded columns"
     );
 
+    let world = dimension_world(app, label);
+    let late = PlayerSession(2);
+    spawn_viewer(world, late, DVec3::new(8.5, 100.0, 8.5), 5);
+    tick_until_sent(
+        app,
+        label,
+        late,
+        "the late view was sent",
+        |views| holds_whole_view(views, late),
+        |world| {
+            let generating = world
+                .query::<&SectionStage>()
+                .iter(world)
+                .any(|stage| *stage == SectionStage::Generating);
+            assert!(
+                !generating,
+                "a column the data layer holds was generated again"
+            );
+            assert!(
+                !loaded_past_the_hot_area(world),
+                "a cold column was loaded instead of sent from the data layer"
+            );
+        },
+    );
+}
+
+fn columns_that_turn_hot_send_no_light_their_viewers_hold(
+    app: &mut App,
+    label: Entity,
+    session: PlayerSession,
+    player: Entity,
+    rows: usize,
+) {
     for step in 1..=4 {
-        dimension_world(&mut app, label)
+        dimension_world(app, label)
             .get_mut::<Transform>(player)
             .expect("the player stands somewhere")
             .translation
             .x = 8.5 + 16.0 * f64::from(step);
         tick_until_sent(
-            &mut app,
+            app,
             label,
             session,
             "the moved view was sent",
@@ -349,11 +351,11 @@ fn a_column_that_turns_hot_sends_no_light_its_viewers_already_hold() {
             |_| {},
         );
         for _ in 0..40 {
-            host_app::tick(&mut app);
+            host_app::tick(app);
         }
     }
 
-    let published = &dimension_world(&mut app, label).resource::<Published>().0;
+    let published = &dimension_world(app, label).resource::<Published>().0;
     let lit = published
         .iter()
         .filter(|entry| matches!(entry, PublishedColumn::Light(..)))

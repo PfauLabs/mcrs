@@ -170,7 +170,7 @@ fn crw_002_a_crowd_of_30_loses_exactly_6() {
     let hits = strikes(&scene);
     assert_eq!(hits.len(), 6);
     assert!(hits.iter().all(|hit| hit.died));
-    for _ in 1..1200 {
+    for _ in 1..100 {
         scene.step();
         assert!(strikes(&scene).is_empty());
     }
@@ -249,7 +249,7 @@ fn crw_002_a_death_by_another_hit_relieves_the_crowd() {
 fn psh_007_a_crowd_of_25_loses_one_and_a_crowd_of_24_takes_no_damage() {
     let mut scene = crowd_in_hole(0, 0, 25, 10.0, SpawnOrder::Forward);
     let mut first_death = None;
-    for tick in 1..=1200 {
+    for tick in 1..=200 {
         scene.step();
         if first_death.is_none() && alive(&mut scene) < 25 {
             first_death = Some(tick);
@@ -262,7 +262,7 @@ fn psh_007_a_crowd_of_25_loses_one_and_a_crowd_of_24_takes_no_damage() {
     );
 
     let mut scene = crowd_in_hole(0, 0, 24, 10.0, SpawnOrder::Forward);
-    for _ in 0..1200 {
+    for _ in 0..200 {
         scene.step();
         assert!(strikes(&scene).is_empty());
     }

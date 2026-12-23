@@ -127,21 +127,18 @@ impl Family {
         }
     }
 
-    fn finish(self, name: &str) {
+    fn finish(self, name: &str) -> Vec<String> {
         println!(
             "{name}: {} files, {} values, {} failures",
             self.files,
             self.values,
             self.failures.len()
         );
-        assert!(self.files > 0, "{name}: no files");
-        assert!(self.values > 0, "{name}: no values");
-        assert!(
-            self.failures.is_empty(),
-            "{name}: {} failures\n{}",
-            self.failures.len(),
-            self.failures.join("\n")
-        );
+        let mut failures = self.failures;
+        if self.files == 0 || self.values == 0 {
+            failures.push(format!("{name}: no files or no values"));
+        }
+        failures
     }
 }
 
@@ -162,7 +159,7 @@ fn json_files(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-fn run(name: &str, visit: impl Fn(&mut Family, &Path, &NbtCompound)) {
+fn run(name: &str, visit: impl Fn(&mut Family, &Path, &NbtCompound)) -> Vec<String> {
     let mut family = Family::default();
     for file in json_files(
         &mcrs_minecraft_client_jar::vanilla_dir()
@@ -177,7 +174,7 @@ fn run(name: &str, visit: impl Fn(&mut Family, &Path, &NbtCompound)) {
         family.files += 1;
         visit(&mut family, &file, &root);
     }
-    family.finish(name);
+    family.finish(name)
 }
 
 fn string<'a>(map: &'a NbtCompound, key: &str) -> Option<&'a str> {
@@ -248,8 +245,7 @@ fn walk(family: &mut Family, file: &Path, at: &str, value: &NbtTag) {
 mod exhaustive {
     use super::*;
 
-    #[test]
-    fn recipe_results_are_item_stack_templates() {
+    fn recipe_results_are_item_stack_templates() -> Vec<String> {
         run("recipe", |family, file, root| {
             let kind = string(root, "type").unwrap();
             let field = match kind {
@@ -278,18 +274,16 @@ mod exhaustive {
                 return;
             }
             family.check(Form::Template, file, field, result);
-        });
+        })
     }
 
-    #[test]
-    fn loot_table_patches_and_predicates_round_trip() {
+    fn loot_table_patches_and_predicates_round_trip() -> Vec<String> {
         run("loot_table", |family, file, root| {
             walk(family, file, "", &NbtTag::Compound(root.clone()));
-        });
+        })
     }
 
-    #[test]
-    fn villager_trades_carry_templates_and_exact_predicates() {
+    fn villager_trades_carry_templates_and_exact_predicates() -> Vec<String> {
         run("villager_trade", |family, file, root| {
             if let Some(gives) = root.get("gives") {
                 family.check(Form::Template, file, "gives", gives);
@@ -307,20 +301,36 @@ mod exhaustive {
                 }
             }
             walk(family, file, "", &NbtTag::Compound(root.clone()));
-        });
+        })
     }
 
-    #[test]
-    fn predicate_files_hold_item_predicates() {
+    fn predicate_files_hold_item_predicates() -> Vec<String> {
         run("predicate", |family, file, root| {
             walk(family, file, "", &NbtTag::Compound(root.clone()));
-        });
+        })
+    }
+
+    fn advancement_icons_and_item_predicates_round_trip() -> Vec<String> {
+        run("advancement", |family, file, root| {
+            walk(family, file, "", &NbtTag::Compound(root.clone()));
+        })
     }
 
     #[test]
-    fn advancement_icons_and_item_predicates_round_trip() {
-        run("advancement", |family, file, root| {
-            walk(family, file, "", &NbtTag::Compound(root.clone()));
-        });
+    fn every_item_value_of_the_vanilla_pack_round_trips() {
+        let failures = [
+            recipe_results_are_item_stack_templates(),
+            loot_table_patches_and_predicates_round_trip(),
+            villager_trades_carry_templates_and_exact_predicates(),
+            predicate_files_hold_item_predicates(),
+            advancement_icons_and_item_predicates_round_trip(),
+        ]
+        .concat();
+        assert!(
+            failures.is_empty(),
+            "{} failures\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
     }
 }

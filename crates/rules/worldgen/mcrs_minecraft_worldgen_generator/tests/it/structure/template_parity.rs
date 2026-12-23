@@ -716,20 +716,16 @@ mod exhaustive {
     use super::*;
 
     #[test]
-    fn the_block_entity_type_order_is_the_registry_s() -> Checked {
+    fn the_block_entity_types_the_loot_seeded_kinds_and_every_template_id_are_pinned() -> Checked {
+        let dump = dump()?;
         assert_eq!(
             BlockEntityType::ENTRIES
                 .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>(),
-            dump()?.types
+            dump.types,
+            "the block entity type order is the registry's"
         );
-        Ok(())
-    }
-
-    #[test]
-    fn the_loot_seeded_kinds_and_every_template_block_entity_id_are_pinned() -> Checked {
-        let dump = dump()?;
         let type_of = block_entity_types()?;
         let mut seeded: BTreeSet<&str> = BTreeSet::new();
         for (_, kind, loot_seeded) in &dump.blocks {

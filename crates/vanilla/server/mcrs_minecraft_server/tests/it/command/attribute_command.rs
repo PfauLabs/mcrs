@@ -46,13 +46,20 @@ fn answer(server: &mut PlayServer, operator: Entity, line: &str) -> (String, Opt
 }
 
 #[test]
-fn attribute_sets_reads_and_resets_the_base_of_a_mob() {
+fn the_attribute_command_reads_and_changes_mobs_and_players() {
     let mut server = start();
     load_stone_column(&mut server);
     let (operator, _) = server.join(OPERATOR, "op");
     server.ticks(operator, 2);
+    the_base_of_a_mob_is_set_read_and_reset(&mut server, operator);
+    the_base_of_a_player_is_set_and_reset(&mut server, operator);
+    get_reads_a_base_that_a_command_of_the_same_tick_set(&mut server, operator);
+    a_lower_max_health_lowers_the_health(&mut server, operator);
+}
+
+fn the_base_of_a_mob_is_set_read_and_reset(server: &mut PlayServer, operator: Entity) {
     answer(
-        &mut server,
+        server,
         operator,
         "summon minecraft:pig 4 64 4 {UUID:[I;9,9,9,9]}",
     );
@@ -85,7 +92,7 @@ fn attribute_sets_reads_and_resets_the_base_of_a_mob() {
     for (form, key, number) in cases {
         let line = format!("{max_health} {form}");
         assert_eq!(
-            answer(&mut server, operator, &line),
+            answer(server, operator, &line),
             (key.to_owned(), number),
             "{line}"
         );
@@ -101,19 +108,14 @@ fn attribute_sets_reads_and_resets_the_base_of_a_mob() {
         ),
     ] {
         assert_eq!(
-            answer(&mut server, operator, &line),
+            answer(server, operator, &line),
             (key.to_owned(), None),
             "{line}"
         );
     }
 }
 
-#[test]
-fn attribute_sets_and_resets_the_base_of_a_player() {
-    let mut server = start();
-    load_stone_column(&mut server);
-    let (operator, _) = server.join(OPERATOR, "op");
-    server.ticks(operator, 2);
+fn the_base_of_a_player_is_set_and_reset(server: &mut PlayServer, operator: Entity) {
     let cases = [
         (
             "base set 40",
@@ -131,19 +133,14 @@ fn attribute_sets_and_resets_the_base_of_a_player() {
     for (form, key, number) in cases {
         let line = format!("attribute @p minecraft:max_health {form}");
         assert_eq!(
-            answer(&mut server, operator, &line),
+            answer(server, operator, &line),
             (key.to_owned(), Some(number)),
             "{line}"
         );
     }
 }
 
-#[test]
-fn attribute_get_reads_a_base_that_a_command_of_the_same_tick_set() {
-    let mut server = start();
-    load_stone_column(&mut server);
-    let (operator, _) = server.join(OPERATOR, "op");
-    server.ticks(operator, 2);
+fn get_reads_a_base_that_a_command_of_the_same_tick_set(server: &mut PlayServer, operator: Entity) {
     for line in [
         "attribute @p minecraft:max_health base set 40",
         "attribute @p minecraft:max_health get",
@@ -170,15 +167,10 @@ fn attribute_get_reads_a_base_that_a_command_of_the_same_tick_set() {
     assert_eq!(got, Some(40.0), "{replies:?}");
 }
 
-#[test]
-fn a_lower_max_health_lowers_the_health_of_a_player() {
-    let mut server = start();
-    load_stone_column(&mut server);
-    let (operator, _) = server.join(OPERATOR, "op");
-    server.ticks(operator, 2);
+fn a_lower_max_health_lowers_the_health(server: &mut PlayServer, operator: Entity) {
     let player = server.player(operator);
     answer(
-        &mut server,
+        server,
         operator,
         "attribute @p minecraft:max_health base set 10",
     );

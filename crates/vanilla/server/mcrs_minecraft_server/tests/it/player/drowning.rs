@@ -148,6 +148,15 @@ fn has_damage_event(packets: &[PacketPayload], entity_id: i32) -> bool {
 }
 
 #[test]
+fn the_air_supply_of_a_player_drains_and_refills() {
+    survival_player_drowns_after_320_ticks_and_refills_out_of_water();
+    bubble_column_immunity_and_gamerule_control_drowning();
+    water_breathing_protects_for_each_tick_of_its_duration();
+    air_refills_in_a_column_that_is_not_loaded();
+    a_frozen_game_still_drains_player_air();
+    oxygen_bonus_reduces_air_drain_probability_and_keeps_refill();
+}
+
 fn survival_player_drowns_after_320_ticks_and_refills_out_of_water() {
     let mut arena = Arena::start();
     let entity_id = arena.entity_id();
@@ -206,7 +215,6 @@ fn survival_player_drowns_after_320_ticks_and_refills_out_of_water() {
     assert_eq!(arena.air(), 300, "respawn resets air supply to 300");
 }
 
-#[test]
 fn bubble_column_immunity_and_gamerule_control_drowning() {
     let mut arena = Arena::start();
     arena.submerge_eyes(Block::Water);
@@ -240,7 +248,6 @@ fn bubble_column_immunity_and_gamerule_control_drowning() {
     assert!(air_updates(&packets).contains(&-19));
 }
 
-#[test]
 fn water_breathing_protects_for_each_tick_of_its_duration() {
     const DURATION: u32 = 5;
     let mut arena = Arena::start();
@@ -255,7 +262,6 @@ fn water_breathing_protects_for_each_tick_of_its_duration() {
     assert_eq!(arena.air(), 299);
 }
 
-#[test]
 fn air_refills_in_a_column_that_is_not_loaded() {
     let mut arena = Arena::start();
     let player = arena.player;
@@ -270,7 +276,6 @@ fn air_refills_in_a_column_that_is_not_loaded() {
     assert_eq!(arena.air(), 104);
 }
 
-#[test]
 fn a_frozen_game_still_drains_player_air() {
     let mut arena = Arena::start();
     arena.submerge_eyes(Block::Water);
@@ -282,7 +287,6 @@ fn a_frozen_game_still_drains_player_air() {
     assert_eq!(arena.air(), 285);
 }
 
-#[test]
 fn oxygen_bonus_reduces_air_drain_probability_and_keeps_refill() {
     let mut arena = Arena::start();
     let entity_id = arena.entity_id();

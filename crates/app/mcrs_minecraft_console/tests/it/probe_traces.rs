@@ -6,29 +6,78 @@ use std::path::Path;
 
 const PROBE: &str = "../../../tools/mcrs_minecraft_probe";
 
+#[derive(Clone, Copy, PartialEq)]
+enum ChatPart {
+    PlainMessages,
+    MessagesAndActions,
+    Removals,
+}
+
+fn runs_in(part: ChatPart, step: &str) -> bool {
+    if step == "prepare" || step.starts_with("join-") {
+        return true;
+    }
+    let of_step = if step.starts_with("msg-plain") {
+        ChatPart::PlainMessages
+    } else if step.starts_with("msg-") || step.starts_with("me-") {
+        ChatPart::MessagesAndActions
+    } else {
+        ChatPart::Removals
+    };
+    of_step == part
+}
+
 #[test]
-fn the_scenarios_on_the_embedded_server_match_the_vanilla_traces() {
-    std::thread::scope(|scope| {
-        for name in ["bans", "kick_parse", "chat_commands"] {
-            scope.spawn(move || matches_the_vanilla_trace(name));
-        }
+fn bans_match_the_vanilla_trace() {
+    matches_the_vanilla_trace("bans", "bans", |_| true);
+}
+
+#[test]
+fn kick_parse_errors_match_the_vanilla_trace() {
+    matches_the_vanilla_trace("kick-parse", "kick_parse", |_| true);
+}
+
+#[test]
+fn private_messages_of_a_plain_player_match_the_vanilla_trace() {
+    matches_the_vanilla_trace("msg-plain", "chat_commands", |step| {
+        runs_in(ChatPart::PlainMessages, step)
     });
 }
 
-fn matches_the_vanilla_trace(name: &str) {
+#[test]
+fn operator_messages_and_actions_match_the_vanilla_trace() {
+    matches_the_vanilla_trace("msg-and-me", "chat_commands", |step| {
+        runs_in(ChatPart::MessagesAndActions, step)
+    });
+}
+
+#[test]
+fn kick_and_the_remaining_chat_steps_match_the_vanilla_trace() {
+    matches_the_vanilla_trace("removals", "chat_commands", |step| {
+        runs_in(ChatPart::Removals, step)
+    });
+}
+
+fn matches_the_vanilla_trace(case: &str, name: &str, runs: impl Fn(&str) -> bool) {
     let probe = Path::new(PROBE);
-    let scenario: Scenario =
+    let mut scenario: Scenario =
         serde_json::from_slice(&fs::read(probe.join(format!("scenarios/{name}.json"))).unwrap())
             .unwrap();
-    let vanilla: Trace =
+    let mut vanilla: Trace =
         serde_json::from_slice(&fs::read(probe.join(format!("traces/{name}.json"))).unwrap())
             .unwrap();
-    let known: KnownDifferences =
+    let mut known: KnownDifferences =
         serde_json::from_slice(&fs::read(probe.join(format!("traces/{name}.mcrs.json"))).unwrap())
             .unwrap();
+    scenario.steps.retain(|step| runs(&step.id));
+    vanilla.steps.retain(|step| runs(&step.id));
+    known
+        .differences
+        .retain(|difference| runs(&difference.step.id));
+    known.skipped.retain(|skipped| runs(&skipped.id));
     let run = known.mcrs_scenario(&scenario);
 
-    let directory = std::env::temp_dir().join(format!("mcrs-probe-{name}-{}", std::process::id()));
+    let directory = std::env::temp_dir().join(format!("mcrs-probe-{case}-{}", std::process::id()));
     fs::create_dir_all(&directory).unwrap();
     let ban_file = directory.join("banned-players.json");
     fs::write(
@@ -45,6 +94,6 @@ fn matches_the_vanilla_trace(name: &str) {
     let differences = differences(&vanilla, &known, &mcrs.unwrap()).unwrap();
     assert!(
         differences.is_empty(),
-        "{name}: the embedded server differs from the vanilla trace and the known differences:\n{differences}"
+        "{case}: the embedded server differs from the vanilla trace and the known differences:\n{differences}"
     );
 }

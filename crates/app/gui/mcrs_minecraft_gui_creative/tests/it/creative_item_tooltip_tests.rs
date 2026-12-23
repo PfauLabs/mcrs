@@ -126,8 +126,8 @@ fn shown_lines(app: &App) -> Vec<(String, u32)> {
     lines
 }
 
-#[test]
-fn the_creative_screen_shows_the_item_tooltip_of_the_hovered_slot_with_the_creative_parts() {
+pub(crate) fn the_creative_screen_shows_the_item_tooltip_of_the_hovered_slot_with_the_creative_parts()
+ {
     let rows = [
         TooltipRow {
             name: "a grid slot of an items tab adds no tab part",

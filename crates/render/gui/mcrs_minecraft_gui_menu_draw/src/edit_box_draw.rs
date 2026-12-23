@@ -183,12 +183,11 @@ fn draw_run(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
 
-    #[test]
-    fn runs_split_the_visible_text_and_clip_to_it() {
+    pub(crate) fn runs_split_the_visible_text_and_clip_to_it() {
         use Slant::{Italic, Upright};
         let font = corpus_font();
         let cases = [

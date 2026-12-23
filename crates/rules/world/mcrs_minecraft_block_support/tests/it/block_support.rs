@@ -159,12 +159,10 @@ fn world(blocks: &[(Direction, &str)]) -> impl FnMut(BlockPos) -> BlockStateId +
     }
 }
 
-#[test]
 fn the_vanilla_predicates_read_no_name_the_data_pack_lacks() {
     assert_eq!(WORLD.2, []);
 }
 
-#[test]
 fn a_subject_stays_on_the_bases_its_predicate_accepts() {
     use Direction::{Down, East, West};
     let cases: &[(&str, &[(Direction, &str)], bool)] = &[
@@ -220,7 +218,6 @@ fn a_subject_stays_on_the_bases_its_predicate_accepts() {
     }
 }
 
-#[test]
 fn a_shape_update_runs_the_test_only_from_a_tested_direction() {
     let unsupported = |subject| {
         Direction::ALL.map(|from| support().stays_after_update(state(subject), P, from, world(&[])))
@@ -244,7 +241,6 @@ fn a_shape_update_runs_the_test_only_from_a_tested_direction() {
     }
 }
 
-#[test]
 fn each_part_of_a_tall_plant_stays_while_the_other_part_and_the_base_do() {
     use Direction::{Down, Up, West};
     let lower = "sunflower[half=lower]";
@@ -279,11 +275,19 @@ fn each_part_of_a_tall_plant_stays_while_the_other_part_and_the_base_do() {
     );
 }
 
-#[test]
 fn the_upper_part_of_a_tall_plant_goes_when_only_its_lower_part_has_a_filter() {
     use Direction::Down;
     let upper = state("lilac[half=upper]");
     let alone = support().stays_after_update(upper, P, Down, world(&[(Down, "dirt")]));
     let held = support().stays_after_update(upper, P, Down, world(&[(Down, "lilac[half=lower]")]));
     assert_eq!([alone, held], [false, true]);
+}
+
+#[test]
+fn the_patched_predicates_decide_where_a_block_stays() {
+    the_vanilla_predicates_read_no_name_the_data_pack_lacks();
+    a_subject_stays_on_the_bases_its_predicate_accepts();
+    a_shape_update_runs_the_test_only_from_a_tested_direction();
+    each_part_of_a_tall_plant_stays_while_the_other_part_and_the_base_do();
+    the_upper_part_of_a_tall_plant_goes_when_only_its_lower_part_has_a_filter();
 }

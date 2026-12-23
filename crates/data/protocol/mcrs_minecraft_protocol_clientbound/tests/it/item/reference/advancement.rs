@@ -80,7 +80,6 @@ fn positioned(name: &str, value: Advancement, x: f32, y: f32) -> PositionedAdvan
     }
 }
 
-#[test]
 fn an_advancement_matches_the_vanilla_stream_codec() {
     let bytes = hex(golden("root.wire"));
     let mut r = &bytes[..];
@@ -120,7 +119,6 @@ fn display_info_matches_the_vanilla_codec() {
     );
 }
 
-#[test]
 fn update_advancements_packet_matches_vanilla() {
     let bytes = hex(golden("advancements.wire"));
     let mut r = &bytes[..];
@@ -195,6 +193,12 @@ fn update_advancements_packet_matches_vanilla() {
     let mut out = Vec::new();
     packet.encode(&mut out).unwrap();
     assert_eq!(out, empty);
+}
+
+#[test]
+fn advancements_and_their_update_packet_match_the_vanilla_stream_codec() {
+    an_advancement_matches_the_vanilla_stream_codec();
+    update_advancements_packet_matches_vanilla();
 }
 
 #[test]

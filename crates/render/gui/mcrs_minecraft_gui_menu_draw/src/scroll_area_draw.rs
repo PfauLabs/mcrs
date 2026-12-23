@@ -202,10 +202,10 @@ fn shift_up(quads: &mut [GuiQuad], shift: i32) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    mod jar {
+    pub(crate) mod jar {
 
         use mcrs_minecraft_client_widget::{
             AreaSlot, GuiInput, PointerButton, PointerPress, Widgets,
@@ -261,8 +261,7 @@ mod tests {
             quads.windows(run.len()).position(|window| window == run)
         }
 
-        #[test]
-        fn an_option_list_draws_the_rows_in_its_clip_then_the_thumb_of_its_offset() {
+        pub(crate) fn an_option_list_draws_the_rows_in_its_clip_then_the_thumb_of_its_offset() {
             let area = GuiRect::new(0, 33, 427, 70);
             let mut list = WidgetList::options();
             for _ in 0..4 {
@@ -325,8 +324,7 @@ mod tests {
             }
         }
 
-        #[test]
-        fn selected_row_outline_is_white_while_focused_then_grey() {
+        pub(crate) fn selected_row_outline_is_white_while_focused_then_grey() {
             let mut widgets = screen();
             let area = GuiRect::new(0, 38, 427, 150);
             let kind = WidgetKind::SelectionList(SelectionList::new(3, 36));

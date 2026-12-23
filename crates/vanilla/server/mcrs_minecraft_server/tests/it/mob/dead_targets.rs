@@ -198,20 +198,6 @@ const CASES: [Case; 14] = [
         },
     },
     Case {
-        line: "kill @e[type=player]",
-        runner: Runner::Live,
-        reply: || {
-            Text::translate(
-                "commands.kill.success.single",
-                vec![player_display_name("Live", LIVE)],
-            )
-        },
-        after: After::Stays {
-            dead_moves: false,
-            live_moves: false,
-        },
-    },
-    Case {
         line: "kill Dead",
         runner: Runner::Live,
         reply: || {
@@ -262,6 +248,20 @@ const CASES: [Case; 14] = [
         },
     },
     Case {
+        line: "kill @e[type=player]",
+        runner: Runner::Live,
+        reply: || {
+            Text::translate(
+                "commands.kill.success.single",
+                vec![player_display_name("Live", LIVE)],
+            )
+        },
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
+    },
+    Case {
         line: "kick Dead",
         runner: Runner::Live,
         reply: || {
@@ -279,8 +279,14 @@ const CASES: [Case; 14] = [
 
 #[test]
 fn a_blocked_command_selects_no_dead_player_and_the_others_still_do() {
+    let mut world = Fixture::start();
+    let mut link = world.server.connect(world.dead);
     for case in CASES {
-        let mut world = Fixture::start();
+        if matches!(case.after, After::Kicked) {
+            world = Fixture::start();
+            link = world.server.connect(world.dead);
+        }
+        while link.1.try_recv().is_ok() {}
         let dead_before = world.position(world.dead);
         let live_before = world.position(world.live);
         let mode_before = world.server.game_mode(world.dead);
@@ -288,14 +294,13 @@ fn a_blocked_command_selects_no_dead_player_and_the_others_still_do() {
             Runner::Dead => world.dead,
             Runner::Live => world.live,
         };
-        let (connection, _outgoing) = world.server.connect(world.dead);
         let replies = world.run(runner, case.line);
         assert_eq!(replies.first(), Some(&(case.reply)()), "{}", case.line);
         let dead_disconnected = world
             .server
             .app
             .world()
-            .get::<ServerSideConnection>(connection)
+            .get::<ServerSideConnection>(link.0)
             .is_none();
         let After::Stays {
             dead_moves,

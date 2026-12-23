@@ -1,8 +1,7 @@
-use bevy_app::{App, AppExit, TaskPoolPlugin, Update};
+use bevy_app::{App, TaskPoolPlugin};
 use bevy_asset::io::AssetSourceId;
 use bevy_asset::{AssetApp, AssetPlugin};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::MessageWriter;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_client_column::Columns;
@@ -19,35 +18,9 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::RegistryValue;
 use mcrs_minecraft_resource_id::Id;
 use std::net::SocketAddr;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 pub const JOIN_TIMEOUT: Duration = Duration::from_secs(120);
-
-pub fn start_server(mut server: App) -> impl FnOnce() {
-    let stop = Arc::new(AtomicBool::new(false));
-    let stop_flag = stop.clone();
-    server.add_systems(Update, move |mut exit: MessageWriter<AppExit>| {
-        if stop_flag.load(Ordering::Relaxed) {
-            exit.write(AppExit::Success);
-        }
-    });
-    let (finished_send, finished_recv) = mpsc::channel();
-    let server_thread = mcrs_minecraft_engine_server::spawn_server_thread(server, move |app| {
-        mcrs_minecraft_engine_server::run_server_loop(app);
-        finished_send.send(()).ok();
-    })
-    .expect("the embedded server thread starts");
-    move || {
-        stop.store(true, Ordering::Relaxed);
-        finished_recv
-            .recv_timeout(Duration::from_secs(30))
-            .expect("the embedded server did not stop after AppExit");
-        server_thread.join().expect("server thread joined");
-    }
-}
 
 pub fn joining_client(server: SocketAddr, view_distance: u8) -> App {
     let mut client = App::new();

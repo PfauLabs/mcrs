@@ -44,67 +44,139 @@ fn every_cell_holds_its_resolved_id() {
     assert_eq!(index, Blocks::ENTRY_COUNT);
 }
 
-#[test]
-fn an_unknown_key_in_a_palette_entry_is_a_loud_error() {
-    let fixture = Fixture::new("palette_unknown_key");
-    let mut entry = block("minecraft:stone");
-    entry.put_int("Weight", 3);
-    let root = chunk_nbt(
-        0,
-        0,
-        vec![NbtTag::Compound(section(
-            0,
-            container(vec![NbtTag::Compound(entry)], None),
-        ))],
-    );
-    let err = read_one(&fixture, ZLIB, &root).unwrap_err();
-    assert!(
-        matches!(err.kind, RegionErrorKind::Parse(ChunkError::Nbt(_))),
-        "{err}"
-    );
-    assert!(err.to_string().contains("Weight"), "{err}");
+struct BadSection {
+    what: &'static str,
+    section: NbtCompound,
+    named: &'static str,
+    refused: fn(&ChunkError) -> bool,
 }
 
-#[test]
-fn an_unresolvable_palette_entry_is_a_loud_error() {
-    let fixture = Fixture::new("resolve_unknown");
-    let root = chunk_nbt(
+fn stone_with_old_biomes() -> NbtCompound {
+    let mut s = section(
         0,
-        0,
-        vec![NbtTag::Compound(section(
-            0,
-            container(vec![NbtTag::Compound(block("modded:widget"))], None),
-        ))],
+        container(vec![NbtTag::Compound(block("minecraft:stone"))], None),
     );
-    let err = read_one(&fixture, ZLIB, &root).unwrap_err();
-    assert!(
-        matches!(&err.kind, RegionErrorKind::Parse(ChunkError::UnknownPaletteEntry { name }) if name == "modded:widget"),
-        "{err}"
-    );
-}
-
-#[test]
-fn a_single_value_section_with_data_is_a_loud_error() {
-    let fixture = Fixture::new("single_value_data");
-    let root = chunk_nbt(
-        0,
-        0,
-        vec![NbtTag::Compound(section(
-            0,
-            container(
-                vec![NbtTag::Compound(block("minecraft:stone"))],
-                Some(vec![0i64; 256]),
-            ),
-        ))],
-    );
-    let err = read_one(&fixture, ZLIB, &root).unwrap_err();
-    assert!(
-        matches!(
-            err.kind,
-            RegionErrorKind::Parse(ChunkError::UnexpectedData { .. })
+    s.put_component(
+        "biomes",
+        container(
+            vec![
+                NbtTag::String("minecraft:plains".to_string()),
+                NbtTag::String("minecraft:desert".to_string()),
+            ],
+            Some(vec![0i64; 1]),
         ),
-        "{err}"
     );
+    s
+}
+
+fn bad_sections() -> Vec<BadSection> {
+    let mut weighted = block("minecraft:stone");
+    weighted.put_int("Weight", 3);
+    let huge: Vec<NbtTag> = (0..=u32::from(u16::MAX) + 1)
+        .map(|i| NbtTag::Compound(block(&format!("b{i}"))))
+        .collect();
+    let mut past_the_palette = vec![0u16; Blocks::ENTRY_COUNT];
+    past_the_palette[Blocks::index(2, 0, 0)] = 5;
+    let row = |what, palette, data, refused: fn(&ChunkError) -> bool| BadSection {
+        what,
+        section: section(0, container(palette, data)),
+        named: "",
+        refused,
+    };
+    vec![
+        BadSection {
+            named: "Weight",
+            ..row(
+                "an unknown key in a palette entry",
+                vec![NbtTag::Compound(weighted)],
+                None,
+                |e| matches!(e, ChunkError::Nbt(_)),
+            )
+        },
+        row(
+            "an unresolvable palette entry",
+            vec![NbtTag::Compound(block("modded:widget"))],
+            None,
+            |e| matches!(e, ChunkError::UnknownPaletteEntry { name } if name == "modded:widget"),
+        ),
+        row(
+            "a single value section with data",
+            vec![NbtTag::Compound(block("minecraft:stone"))],
+            Some(vec![0i64; 256]),
+            |e| matches!(e, ChunkError::UnexpectedData { .. }),
+        ),
+        BadSection {
+            what: "a biome container of the old entry count",
+            section: stone_with_old_biomes(),
+            named: "",
+            refused: |e| {
+                matches!(
+                    e,
+                    ChunkError::DataLength {
+                        found: 1,
+                        expected: 64,
+                        bits: 1,
+                        ..
+                    }
+                )
+            },
+        },
+        row("a missing data array", air_and_stone(), None, |e| {
+            matches!(e, ChunkError::MissingData { bits: 4, .. })
+        }),
+        row("a palette too large to index", huge, None, |e| {
+            matches!(e, ChunkError::PaletteTooLarge { len: 65537, .. })
+        }),
+        row("an empty palette", Vec::new(), None, |e| {
+            matches!(e, ChunkError::EmptyPalette { .. })
+        }),
+        row(
+            "a data array of the wrong length",
+            air_and_stone(),
+            Some(vec![0i64; 255]),
+            |e| {
+                matches!(
+                    e,
+                    ChunkError::DataLength {
+                        found: 255,
+                        expected: 256,
+                        bits: 4,
+                        ..
+                    }
+                )
+            },
+        ),
+        row(
+            "a palette index past the palette",
+            air_and_stone(),
+            Some(pack(&past_the_palette, 4)),
+            |e| {
+                matches!(
+                    e,
+                    ChunkError::PaletteIndex {
+                        index: 5,
+                        len: 2,
+                        ..
+                    }
+                )
+            },
+        ),
+    ]
+}
+
+#[test]
+fn a_section_with_a_bad_container_is_a_loud_error() {
+    let fixture = Fixture::new("bad_container");
+    for bad in bad_sections() {
+        let what = bad.what;
+        let root = chunk_nbt(0, 0, vec![NbtTag::Compound(bad.section)]);
+        let err = read_one(&fixture, ZLIB, &root).unwrap_err();
+        let RegionErrorKind::Parse(error) = &err.kind else {
+            panic!("{what}: {err}");
+        };
+        assert!((bad.refused)(error), "{what}: {err}");
+        assert!(err.to_string().contains(bad.named), "{what}: {err}");
+    }
 }
 
 #[test]
@@ -137,66 +209,6 @@ fn a_global_palette_section_is_stored_at_its_own_width() {
 }
 
 #[test]
-fn a_biome_container_of_the_old_entry_count_is_a_load_error() {
-    let fixture = Fixture::new("biome_old_entry_count");
-    let mut s = section(
-        0,
-        container(vec![NbtTag::Compound(block("minecraft:stone"))], None),
-    );
-    s.put_component(
-        "biomes",
-        container(
-            vec![
-                NbtTag::String("minecraft:plains".to_string()),
-                NbtTag::String("minecraft:desert".to_string()),
-            ],
-            Some(vec![0i64; 1]),
-        ),
-    );
-
-    let err = read_one(&fixture, ZLIB, &chunk_nbt(0, 0, vec![NbtTag::Compound(s)])).unwrap_err();
-    assert!(
-        matches!(
-            err.kind,
-            RegionErrorKind::Parse(ChunkError::DataLength {
-                found: 1,
-                expected: 64,
-                bits: 1,
-                ..
-            })
-        ),
-        "{err}"
-    );
-}
-
-#[test]
-fn a_missing_data_array_is_an_error_not_an_empty_section() {
-    let fixture = Fixture::new("missing_data");
-    let root = chunk_nbt(
-        0,
-        0,
-        vec![NbtTag::Compound(section(
-            0,
-            container(
-                vec![
-                    NbtTag::Compound(block("minecraft:air")),
-                    NbtTag::Compound(block("minecraft:stone")),
-                ],
-                None,
-            ),
-        ))],
-    );
-    let err = read_one(&fixture, ZLIB, &root).unwrap_err();
-    assert!(
-        matches!(
-            err.kind,
-            RegionErrorKind::Parse(ChunkError::MissingData { bits: 4, .. })
-        ),
-        "{err}"
-    );
-}
-
-#[test]
 fn a_256_entry_palette_is_stored_at_eight_bits() {
     let fixture = Fixture::new("eight_bits");
     let palette: Vec<NbtTag> = (0..256)
@@ -221,110 +233,6 @@ fn a_256_entry_palette_is_stored_at_eight_bits() {
     assert_eq!(blocks.get(9, 0, 0), Some(numbered(200)));
     assert_eq!(blocks.get(15, 15, 15), Some(numbered(1)));
     assert_eq!(blocks.get(1, 0, 0), Some(numbered(0)));
-}
-
-#[test]
-fn a_palette_too_large_to_index_is_a_loud_error() {
-    let fixture = Fixture::new("palette_too_large");
-    let palette: Vec<NbtTag> = (0..=u32::from(u16::MAX) + 1)
-        .map(|i| NbtTag::Compound(block(&format!("b{i}"))))
-        .collect();
-    let root = chunk_nbt(
-        0,
-        0,
-        vec![NbtTag::Compound(section(0, container(palette, None)))],
-    );
-    let err = read_one(&fixture, ZLIB, &root).unwrap_err();
-    assert!(
-        matches!(
-            err.kind,
-            RegionErrorKind::Parse(ChunkError::PaletteTooLarge { len: 65537, .. })
-        ),
-        "{err}"
-    );
-}
-
-#[test]
-fn an_empty_palette_is_a_loud_error() {
-    let fixture = Fixture::new("empty_palette");
-    let root = chunk_nbt(
-        0,
-        0,
-        vec![NbtTag::Compound(section(0, container(Vec::new(), None)))],
-    );
-    let err = read_one(&fixture, ZLIB, &root).unwrap_err();
-    assert!(
-        matches!(
-            err.kind,
-            RegionErrorKind::Parse(ChunkError::EmptyPalette { .. })
-        ),
-        "{err}"
-    );
-}
-
-#[test]
-fn a_data_array_of_the_wrong_length_is_an_error() {
-    let fixture = Fixture::new("data_length");
-    let root = chunk_nbt(
-        0,
-        0,
-        vec![NbtTag::Compound(section(
-            0,
-            container(
-                vec![
-                    NbtTag::Compound(block("minecraft:air")),
-                    NbtTag::Compound(block("minecraft:stone")),
-                ],
-                Some(vec![0i64; 255]),
-            ),
-        ))],
-    );
-    let err = read_one(&fixture, ZLIB, &root).unwrap_err();
-    assert!(
-        matches!(
-            err.kind,
-            RegionErrorKind::Parse(ChunkError::DataLength {
-                found: 255,
-                expected: 256,
-                bits: 4,
-                ..
-            })
-        ),
-        "{err}"
-    );
-}
-
-#[test]
-fn a_palette_index_past_the_palette_is_an_error() {
-    let fixture = Fixture::new("palette_index");
-    let mut entries = vec![0u16; Blocks::ENTRY_COUNT];
-    entries[Blocks::index(2, 0, 0)] = 5;
-    let root = chunk_nbt(
-        0,
-        0,
-        vec![NbtTag::Compound(section(
-            0,
-            container(
-                vec![
-                    NbtTag::Compound(block("minecraft:air")),
-                    NbtTag::Compound(block("minecraft:stone")),
-                ],
-                Some(pack(&entries, 4)),
-            ),
-        ))],
-    );
-    let err = read_one(&fixture, ZLIB, &root).unwrap_err();
-    assert!(
-        matches!(
-            err.kind,
-            RegionErrorKind::Parse(ChunkError::PaletteIndex {
-                index: 5,
-                len: 2,
-                ..
-            })
-        ),
-        "{err}"
-    );
 }
 
 fn air_and_stone() -> Vec<NbtTag> {

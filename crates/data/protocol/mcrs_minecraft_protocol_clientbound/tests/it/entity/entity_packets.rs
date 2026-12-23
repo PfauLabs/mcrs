@@ -63,7 +63,6 @@ fn add_entity_writes_pitch_before_yaw() {
     assert_eq!(tail, [1, 2, 3, 4]);
 }
 
-#[test]
 fn entity_data_uses_the_registered_serializer_ids() {
     let entries = vec![
         (0, MetaDataValue::Byte(0x20), 0),
@@ -168,7 +167,6 @@ fn optional_wire_forms_reserve_zero_for_absent() {
     );
 }
 
-#[test]
 fn equipment_chains_slots_with_the_continuation_bit() {
     let packet = ClientboundSetEquipment {
         entity_id: VarInt(9),
@@ -201,6 +199,12 @@ fn equipment_chains_slots_with_the_continuation_bit() {
         .encode(&mut buf)
         .is_err()
     );
+}
+
+#[test]
+fn entity_data_and_equipment_keep_their_wire_layout() {
+    entity_data_uses_the_registered_serializer_ids();
+    equipment_chains_slots_with_the_continuation_bit();
 }
 
 #[test]

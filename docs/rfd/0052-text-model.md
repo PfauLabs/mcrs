@@ -411,7 +411,7 @@ These tests guard the change:
   `tests/it/session/text.rs` in `mcrs_minecraft_protocol_clientbound`;
 - `data_pack_text_checks_its_item_hover_at_load` in `mcrs_minecraft_registry_fixtures`;
 - `a_chat_packet_forwards_its_text_without_allocating` in `mcrs_minecraft_protocol_clientbound`;
-- `a_steady_hover_frame_allocates_nothing` in `mcrs_minecraft_gui_container`;
+- `the_hovered_entry_shows_and_updates_its_item_tooltip_without_allocation` in `mcrs_minecraft_gui_container`;
 - a size test in `mcrs_minecraft_text`: `Text` has the size of `usize`;
 - `the_buffer_gives_the_result_of_the_specification` in `mcrs_minecraft_text`: the four inputs of
   section "The buffer of a text map", in JSON and in NBT.

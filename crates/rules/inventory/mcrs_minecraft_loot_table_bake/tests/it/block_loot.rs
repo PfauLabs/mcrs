@@ -12,6 +12,7 @@ use mcrs_minecraft_registry_fixtures::{
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::fixture::{Around, LOOT, block_table, blocks, context, names, state, stream, tool};
+use crate::loot_tables::loot_ctx_012_a_context_without_a_required_parameter_is_refused;
 
 struct Break<'a> {
     state: BlockStateId,
@@ -87,12 +88,10 @@ fn assert_share(
     );
 }
 
-#[test]
 fn loot_src_001_every_vanilla_block_table_bakes() {
     assert_eq!(LOOT.1, []);
 }
 
-#[test]
 fn loot_evl_005_stone_drops_stone_to_silk_touch_and_cobblestone_otherwise() {
     let stone = state("minecraft:stone", &[]);
     assert_eq!(Break::of(stone).drops(0), one("minecraft:cobblestone", 1));
@@ -107,7 +106,6 @@ fn loot_evl_005_stone_drops_stone_to_silk_touch_and_cobblestone_otherwise() {
     );
 }
 
-#[test]
 fn loot_mod_003_counts_are_limited_and_a_count_of_0_drops_nothing() {
     let glowstone = Break::of(state("minecraft:glowstone", &[])).spread(900);
     let counts: Vec<_> = glowstone.keys().cloned().collect();
@@ -126,7 +124,6 @@ fn loot_mod_003_counts_are_limited_and_a_count_of_0_drops_nothing() {
     );
 }
 
-#[test]
 fn loot_cnd_006_a_door_drops_from_its_lower_part() {
     let lower = state("minecraft:oak_door", &[("half", "lower")]);
     let upper = state("minecraft:oak_door", &[("half", "upper")]);
@@ -134,7 +131,6 @@ fn loot_cnd_006_a_door_drops_from_its_lower_part() {
     assert_eq!(Break::of(upper).drops(0), []);
 }
 
-#[test]
 fn loot_cnd_008_tall_grass_drops_while_its_other_part_stands() {
     let shears = tool("minecraft:shears", &[]);
     let upper = state("minecraft:tall_grass", &[("half", "upper")]);
@@ -153,7 +149,6 @@ fn loot_cnd_008_tall_grass_drops_while_its_other_part_stands() {
     assert_eq!(alone.drops(0), []);
 }
 
-#[test]
 fn loot_cnd_009_snow_drops_only_to_an_entity() {
     let snow = state("minecraft:snow", &[("layers", "3")]);
     assert_eq!(Break::of(snow).drops(0), one("minecraft:snowball", 3));
@@ -164,7 +159,6 @@ fn loot_cnd_009_snow_drops_only_to_an_entity() {
     assert_eq!(removed.drops(0), []);
 }
 
-#[test]
 fn loot_cnd_007_match_tool_tests_the_item_of_the_tool() {
     let cluster = state("minecraft:amethyst_cluster", &[]);
     assert_eq!(
@@ -181,7 +175,6 @@ fn loot_cnd_007_match_tool_tests_the_item_of_the_tool() {
     );
 }
 
-#[test]
 fn loot_cnd_003_an_explosion_keeps_items_with_the_chance_1_over_its_radius() {
     let stone = state("minecraft:stone", &[]);
     let small = Break {
@@ -194,6 +187,19 @@ fn loot_cnd_003_an_explosion_keeps_items_with_the_chance_1_over_its_radius() {
         ..Break::of(stone)
     };
     assert_eq!(large.spread(100).keys().collect::<Vec<_>>(), [&Vec::new()]);
+}
+
+#[test]
+fn the_vanilla_block_tables_roll_what_the_data_pack_says() {
+    loot_src_001_every_vanilla_block_table_bakes();
+    loot_evl_005_stone_drops_stone_to_silk_touch_and_cobblestone_otherwise();
+    loot_mod_003_counts_are_limited_and_a_count_of_0_drops_nothing();
+    loot_cnd_006_a_door_drops_from_its_lower_part();
+    loot_cnd_008_tall_grass_drops_while_its_other_part_stands();
+    loot_cnd_009_snow_drops_only_to_an_entity();
+    loot_cnd_007_match_tool_tests_the_item_of_the_tool();
+    loot_cnd_003_an_explosion_keeps_items_with_the_chance_1_over_its_radius();
+    loot_ctx_012_a_context_without_a_required_parameter_is_refused();
 }
 
 #[test]

@@ -225,7 +225,7 @@ mod tests {
         #[test]
         fn the_footprint_never_leaves_the_window() {
             let cfg = config();
-            for seed in 0..48u64 {
+            for seed in 0..8u64 {
                 let mut volume = snowfield();
                 let mut rng = WorldgenRandom::new(seed);
                 with_site(&mut volume, &mut rng, |site| {

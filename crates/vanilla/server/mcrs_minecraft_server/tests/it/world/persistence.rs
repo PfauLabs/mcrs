@@ -1,9 +1,9 @@
 use mcrs_engine_store::ChunkVersion;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use bevy_app::{App, Plugin};
+use bevy_app::{App, AppExit, Plugin};
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -46,14 +46,15 @@ use mcrs_minecraft_structure_piece::piece::{GridTag, MonumentBuildingTag, SavedP
 use mcrs_minecraft_vanilla_chat::ChatPlugin;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_volume::ColumnLayout;
-use mcrs_minecraft_world_preset::dimension::Dimensions;
 use mcrs_minecraft_worldgen_structure::hardcoded::ocean_monument;
+use mcrs_minecraft_worldgen_structure::piece::OceanMonumentPiece;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 use serde::{Deserialize, Serialize};
 
 use crate::host_app::{self, PlayServer, label_of, world as dimension_world};
 use crate::mock_connection;
-use crate::support::{dimension_list_with_extra, preset, slot_stack};
+use crate::support::{dimension_list_with_extra, preset, row, rows_hold, slot_stack};
+use crate::world::player_file::a_vanilla_player_file_writes_back_equal;
 use crate::world::world_server::{
     OVERWORLD, WorldServer, block_state, dimension_of, place, spawn_viewer, tick_until,
     wait_for_generation,
@@ -61,21 +62,19 @@ use crate::world::world_server::{
 
 const EDITED: BlockPos = BlockPos::new(8, 64, 8);
 const CHEST: BlockPos = BlockPos::new(9, 64, 8);
+const MONUMENT: BlockPos = BlockPos::new(24, 64, 8);
+const SEED: i64 = 4;
 const PATIENCE: Duration = Duration::from_secs(120);
 
 fn scratch_world(name: &str) -> PathBuf {
-    scratch_world_at(name, 4, preset("minecraft:beta"))
-}
-
-fn scratch_world_at(name: &str, seed: i64, dimensions: Dimensions) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("mcrs-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     write_world_gen_settings(
         &dir,
         &WorldGenSettings {
-            seed,
-            dimensions,
+            seed: SEED,
+            dimensions: preset("minecraft:beta"),
             bonus_chest: false,
             generate_structures: true,
             legacy_custom_options: None,
@@ -113,18 +112,27 @@ fn landed(app: &mut App, label: Entity, pos: BlockPos) {
     });
 }
 
-fn save(app: &mut App) {
+fn started(save_dir: &Path) -> (App, Entity) {
+    let mut app = WorldServer {
+        worlds: Placement::Thread,
+        save: Some(save_dir.to_path_buf()),
+        ..WorldServer::default()
+    }
+    .start();
+    let label = label_of(&app, OVERWORLD);
+    viewed(&mut app, label);
+    landed(&mut app, label, EDITED);
+    (app, label)
+}
+
+fn save(app: &mut App, expected: AppExit) {
     app.world_mut().write_message(ShutdownRequest);
     let deadline = Instant::now() + PATIENCE;
     while app.should_exit().is_none() {
         assert!(Instant::now() < deadline, "the shutdown never exited");
         host_app::tick(app);
     }
-    assert_eq!(
-        app.should_exit(),
-        Some(bevy_app::AppExit::Success),
-        "the shutdown did not exit successfully"
-    );
+    assert_eq!(app.should_exit(), Some(expected), "the shutdown exit");
 }
 
 fn spawn_chest(app: &mut App, label: Entity) {
@@ -160,19 +168,13 @@ fn chest_is_there(world: &mut World) -> bool {
 }
 
 #[test]
-fn a_world_edited_on_one_run_comes_back_on_the_next() {
+fn a_restart_brings_the_world_back_and_a_failed_player_write_fails_the_shutdown() {
     let save_dir = scratch_world("restart");
+    let column = ColumnPos::new(MONUMENT.x >> 4, MONUMENT.z >> 4);
+    let generated = ocean_monument::rebuild(SEED, column).expect("a monument builds at the column");
 
-    let mut first = WorldServer {
-        worlds: Placement::Thread,
-        save: Some(save_dir.clone()),
-        ..WorldServer::default()
-    }
-    .start();
-    let label = label_of(&first, OVERWORLD);
-    viewed(&mut first, label);
-    landed(&mut first, label, EDITED);
-
+    let (mut first, label) = started(&save_dir);
+    landed(&mut first, label, MONUMENT);
     let glowstone = block_state(&first, "minecraft:glowstone");
     let chest = block_state(&first, "minecraft:chest");
     let session = PlayerSession(1);
@@ -184,7 +186,8 @@ fn a_world_edited_on_one_run_comes_back_on_the_next() {
             && block_at(world, dimension, CHEST) == Some(chest)
     });
     spawn_chest(&mut first, label);
-    save(&mut first);
+    save(&mut first, AppExit::Success);
+    let disk = overworld_disk(&first, &save_dir);
     drop(first);
 
     let region = save_dir.join("dimensions/minecraft/overworld/region");
@@ -193,16 +196,10 @@ fn a_world_edited_on_one_run_comes_back_on_the_next() {
         .filter_map(Result::ok)
         .find(|entry| entry.path().extension().is_some_and(|ext| ext == "mca"));
     assert!(region.is_some(), "the overworld holds no region file");
+    save_monument_without_rooms(disk, column, &generated);
 
-    let mut second = WorldServer {
-        worlds: Placement::Thread,
-        save: Some(save_dir.clone()),
-        ..WorldServer::default()
-    }
-    .start();
-    let label = label_of(&second, OVERWORLD);
-    viewed(&mut second, label);
-    landed(&mut second, label, EDITED);
+    let (mut second, label) = started(&save_dir);
+    landed(&mut second, label, MONUMENT);
     let world = dimension_world(&mut second, label);
     let dimension = dimension_of(world);
     assert_eq!(
@@ -217,92 +214,13 @@ fn a_world_edited_on_one_run_comes_back_on_the_next() {
     );
     tick_until(&mut second, label, "the chest came back", chest_is_there);
 
-    drop(second);
-    let _ = std::fs::remove_dir_all(save_dir);
-}
+    let mut failed = Vec::new();
+    row(&mut failed, "a vanilla player file", || {
+        let world = dimension_world(&mut second, label);
+        a_vanilla_player_file_writes_back_equal(world, &save_dir);
+    });
 
-#[derive(Clone, Copy, Debug)]
-enum Reopen {
-    NextFrame,
-    SameFrame,
-}
-
-#[test]
-fn a_dimension_closed_at_run_time_keeps_its_edits_when_it_opens_again() {
-    for (reopen, scratch) in [
-        (Reopen::NextFrame, "reopen"),
-        (Reopen::SameFrame, "reopen-one-frame"),
-    ] {
-        let save_dir = scratch_world(scratch);
-        let mut app = WorldServer {
-            worlds: Placement::Thread,
-            save: Some(save_dir.clone()),
-            ..WorldServer::default()
-        }
-        .start();
-        let closed = label_of(&app, OVERWORLD);
-        viewed(&mut app, closed);
-        landed(&mut app, closed, EDITED);
-        let glowstone = block_state(&app, "minecraft:glowstone");
-        place(&mut app, closed, PlayerSession(1), EDITED, glowstone);
-        tick_until(&mut app, closed, "the edit landed", |world| {
-            let dimension = dimension_of(world);
-            block_at(world, dimension, EDITED) == Some(glowstone)
-        });
-
-        app.world_mut().despawn(closed);
-        if let Reopen::NextFrame = reopen {
-            host_app::tick(&mut app);
-        }
-        host_app::enqueue_spawn(&mut app, OVERWORLD, OVERWORLD);
-        host_app::tick(&mut app);
-        let opened = label_of(&app, OVERWORLD);
-        assert_ne!(
-            opened, closed,
-            "the dimension opened again under a new label, {reopen:?}"
-        );
-
-        viewed(&mut app, opened);
-        landed(&mut app, opened, EDITED);
-        let world = dimension_world(&mut app, opened);
-        let dimension = dimension_of(world);
-        assert_eq!(
-            block_at(world, dimension, EDITED),
-            Some(glowstone),
-            "the edit was lost when the dimension closed, {reopen:?}"
-        );
-
-        drop(app);
-        let _ = std::fs::remove_dir_all(save_dir);
-    }
-}
-
-#[cfg(unix)]
-#[test]
-fn a_player_file_that_cannot_be_written_fails_the_shutdown() {
-    use std::os::unix::fs::PermissionsExt;
-
-    let save_dir = scratch_world("player-write");
-    let players = save_dir.join("players/data");
-    std::fs::create_dir_all(&players).unwrap();
-    std::fs::set_permissions(&players, std::fs::Permissions::from_mode(0o555)).unwrap();
-    let probe = players.join("probe");
-    if std::fs::write(&probe, b"").is_ok() {
-        let _ = std::fs::remove_file(probe);
-        std::fs::set_permissions(&players, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let _ = std::fs::remove_dir_all(save_dir);
-        return;
-    }
-
-    let mut app = WorldServer {
-        worlds: Placement::Thread,
-        save: Some(save_dir.clone()),
-        ..WorldServer::default()
-    }
-    .start();
-    let label = label_of(&app, OVERWORLD);
-    viewed(&mut app, label);
-    let world = dimension_world(&mut app, label);
+    let world = dimension_world(&mut second, label);
     let player = world
         .query_filtered::<Entity, With<Player>>()
         .single(world)
@@ -312,16 +230,97 @@ fn a_player_file_that_cannot_be_written_fails_the_shutdown() {
         username: "walker".into(),
         properties: vec![],
     });
+    let exit = if block_player_files(&save_dir) {
+        AppExit::error()
+    } else {
+        AppExit::Success
+    };
+    save(&mut second, exit);
+    unblock_player_files(&save_dir);
 
-    app.world_mut().write_message(ShutdownRequest);
-    let deadline = Instant::now() + PATIENCE;
-    while app.should_exit().is_none() {
-        assert!(Instant::now() < deadline, "the shutdown never exited");
-        host_app::tick(&mut app);
+    let disk = overworld_disk(&second, &save_dir);
+    drop(second);
+    monument_was_saved_with_its_rooms(disk, column, &generated);
+    let _ = std::fs::remove_dir_all(save_dir);
+    rows_hold(failed);
+}
+
+#[cfg(unix)]
+fn set_player_files_mode(save_dir: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let players = save_dir.join("players/data");
+    std::fs::create_dir_all(&players).unwrap();
+    std::fs::set_permissions(&players, std::fs::Permissions::from_mode(mode)).unwrap();
+}
+
+#[cfg(unix)]
+fn block_player_files(save_dir: &Path) -> bool {
+    set_player_files_mode(save_dir, 0o555);
+    let probe = save_dir.join("players/data/probe");
+    let writable = std::fs::write(&probe, b"").is_ok();
+    if writable {
+        let _ = std::fs::remove_file(probe);
     }
-    assert_eq!(app.should_exit(), Some(bevy_app::AppExit::error()));
+    !writable
+}
 
-    std::fs::set_permissions(&players, std::fs::Permissions::from_mode(0o755)).unwrap();
+#[cfg(unix)]
+fn unblock_player_files(save_dir: &Path) {
+    set_player_files_mode(save_dir, 0o755);
+}
+
+#[cfg(not(unix))]
+fn block_player_files(_: &Path) -> bool {
+    false
+}
+
+#[cfg(not(unix))]
+fn unblock_player_files(_: &Path) {}
+
+#[derive(Clone, Copy, Debug)]
+enum Reopen {
+    NextFrame,
+    SameFrame,
+}
+
+#[test]
+fn a_dimension_closed_at_run_time_keeps_its_edits_when_it_opens_again() {
+    let save_dir = scratch_world("reopen");
+    let (mut app, mut label) = started(&save_dir);
+    let glowstone = block_state(&app, "minecraft:glowstone");
+
+    for (reopen, pos) in [(Reopen::NextFrame, EDITED), (Reopen::SameFrame, CHEST)] {
+        place(&mut app, label, PlayerSession(1), pos, glowstone);
+        tick_until(&mut app, label, "the edit landed", |world| {
+            let dimension = dimension_of(world);
+            block_at(world, dimension, pos) == Some(glowstone)
+        });
+
+        let closed = label;
+        app.world_mut().despawn(closed);
+        if let Reopen::NextFrame = reopen {
+            host_app::tick(&mut app);
+        }
+        host_app::enqueue_spawn(&mut app, OVERWORLD, OVERWORLD);
+        host_app::tick(&mut app);
+        label = label_of(&app, OVERWORLD);
+        assert_ne!(
+            label, closed,
+            "the dimension opened again under a new label, {reopen:?}"
+        );
+
+        viewed(&mut app, label);
+        landed(&mut app, label, pos);
+        let world = dimension_world(&mut app, label);
+        let dimension = dimension_of(world);
+        assert_eq!(
+            block_at(world, dimension, pos),
+            Some(glowstone),
+            "the edit was lost when the dimension closed, {reopen:?}"
+        );
+    }
+
     drop(app);
     let _ = std::fs::remove_dir_all(save_dir);
 }
@@ -612,8 +611,6 @@ fn only_the_host_registers_codecs_and_only_before_the_first_dimension() {
     assert!(on_host.contains(&SCORE_KEYS[0]));
 }
 
-const SEED: i64 = 4;
-
 fn overworld_disk(app: &App, save_dir: &std::path::Path) -> RegionDisk {
     let key = OVERWORLD.parse().unwrap();
     RegionDisk::new(
@@ -624,39 +621,11 @@ fn overworld_disk(app: &App, save_dir: &std::path::Path) -> RegionDisk {
     )
 }
 
-fn monument_tag(disk: &mut RegionDisk, column: ColumnPos) -> MonumentBuildingTag {
-    let stored = disk
-        .read(column)
-        .unwrap()
-        .chunk()
-        .expect("the column is saved");
-    let start =
-        &stored.chunk.structures.starts[&ResourceLocationBuf::minecraft("monument").unwrap()];
-    match &start.pieces[..] {
-        [SavedPiece::OceanMonumentBuilding(tag)] => tag.clone(),
-        other => panic!("the start holds {other:?}"),
-    }
-}
-
-#[test]
-fn a_saved_monument_without_rooms_is_saved_again_with_its_rebuilt_room_graph() {
-    let save_dir = scratch_world_at("monument-rooms", SEED, preset("minecraft:beta"));
-    let column = ColumnPos::new(EDITED.x >> 4, EDITED.z >> 4);
-    let generated = ocean_monument::rebuild(SEED, column).expect("a monument builds at the column");
-
-    let mut first = WorldServer {
-        worlds: Placement::Thread,
-        save: Some(save_dir.clone()),
-        ..WorldServer::default()
-    }
-    .start();
-    let label = label_of(&first, OVERWORLD);
-    viewed(&mut first, label);
-    landed(&mut first, label, EDITED);
-    save(&mut first);
-
-    let mut disk = overworld_disk(&first, &save_dir);
-    drop(first);
+fn save_monument_without_rooms(
+    mut disk: RegionDisk,
+    column: ColumnPos,
+    generated: &OceanMonumentPiece,
+) {
     let mut stored = disk
         .read(column)
         .unwrap()
@@ -691,22 +660,24 @@ fn a_saved_monument_without_rooms_is_saved_again_with_its_rebuilt_room_graph() {
         encoded: &payload,
     }])
     .unwrap();
-    drop(disk);
+}
 
-    let mut second = WorldServer {
-        worlds: Placement::Thread,
-        save: Some(save_dir.clone()),
-        ..WorldServer::default()
-    }
-    .start();
-    let label = label_of(&second, OVERWORLD);
-    viewed(&mut second, label);
-    landed(&mut second, label, EDITED);
-    save(&mut second);
-
-    let mut disk = overworld_disk(&second, &save_dir);
-    drop(second);
-    let saved = monument_tag(&mut disk, column);
+fn monument_was_saved_with_its_rooms(
+    mut disk: RegionDisk,
+    column: ColumnPos,
+    generated: &OceanMonumentPiece,
+) {
+    let stored = disk
+        .read(column)
+        .unwrap()
+        .chunk()
+        .expect("the column is saved");
+    let start =
+        &stored.chunk.structures.starts[&ResourceLocationBuf::minecraft("monument").unwrap()];
+    let saved = match &start.pieces[..] {
+        [SavedPiece::OceanMonumentBuilding(tag)] => tag,
+        other => panic!("the start holds {other:?}"),
+    };
     assert_eq!(saved.rooms.len(), generated.rooms.len());
     assert_eq!(saved.children.len(), generated.children.len());
     assert!(!saved.rooms.is_empty() && !saved.children.is_empty());
@@ -714,5 +685,4 @@ fn a_saved_monument_without_rooms_is_saved_again_with_its_rebuilt_room_graph() {
         assert_eq!(saved.index, generated.index);
         assert_eq!(saved.openings, generated.has_opening.map(i8::from));
     }
-    let _ = std::fs::remove_dir_all(save_dir);
 }

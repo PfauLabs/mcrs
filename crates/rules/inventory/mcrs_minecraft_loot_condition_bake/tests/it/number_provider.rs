@@ -101,7 +101,6 @@ const PASSES: &str = r#"{"type": "minecraft:survives_explosion"}"#;
 const FAILS: &str =
     r#"{"type": "minecraft:inverted", "term": {"type": "minecraft:survives_explosion"}}"#;
 
-#[test]
 fn loot_num_004_to_019_int_types_give_their_values_and_errors() {
     let conditional = format!(
         r#"{{"type": "minecraft:conditional", "condition": {PASSES}, "on_true": 1, "on_false": 2}}"#
@@ -200,7 +199,6 @@ fn loot_num_004_to_019_int_types_give_their_values_and_errors() {
     }
 }
 
-#[test]
 fn loot_num_005_to_021_float_types_give_their_values_and_errors() {
     let nan = r#"{"type": "div", "left": 0, "right": 0}"#;
     let ceil_nan = format!(r#"{{"type": "ceil", "input": {nan}}}"#);
@@ -260,7 +258,6 @@ fn loot_num_005_to_021_float_types_give_their_values_and_errors() {
     }
 }
 
-#[test]
 fn loot_num_007_binary_operands_draw_in_their_order() {
     let mut random = fresh();
     let first = random.next_f32();
@@ -297,7 +294,6 @@ fn loot_num_007_binary_operands_draw_in_their_order() {
     }
 }
 
-#[test]
 fn loot_num_001_an_error_takes_no_later_draw() {
     let json = r#"{"type": "minecraft:add", "inputs": [
         {"type": "minecraft:div", "left": 1, "right": 0},
@@ -307,7 +303,6 @@ fn loot_num_001_an_error_takes_no_later_draw() {
     assert_eq!(random, fresh());
 }
 
-#[test]
 fn loot_num_015_drawing_types_take_their_draws() {
     let weighted = r#"{"type": "minecraft:weighted_list", "distribution": [
         {"data": 10, "weight": 1},
@@ -362,7 +357,6 @@ fn loot_num_015_drawing_types_take_their_draws() {
     assert_eq!(selected, [true, true]);
 }
 
-#[test]
 fn loot_num_016_a_positional_attribute_reads_the_origin() {
     let positional = float(
         r#"{"type": "minecraft:environment_attribute",
@@ -446,7 +440,6 @@ fn nested(depth: usize) -> String {
     )
 }
 
-#[test]
 fn loot_ctx_017_a_chain_has_at_most_64_members() {
     let (_, problems) = bake(loot_registries(), &VANILLA, &nested(63), |baker, json| {
         baker.int_provider(&serde_json::from_str(json).expect("an int provider"))
@@ -530,7 +523,6 @@ static PACK: LazyLock<(Registries, NamedEntries, Vec<NamedIssue>)> = LazyLock::n
     (registries, providers, issues)
 });
 
-#[test]
 fn loot_ctx_014_a_cycle_and_a_missing_key_are_faults() {
     let (registries, providers, issues) = &*PACK;
     let mut found: Vec<(&str, MemberKind, &ConditionProblem)> = issues
@@ -584,7 +576,6 @@ fn loot_ctx_014_a_cycle_and_a_missing_key_are_faults() {
     }
 }
 
-#[test]
 fn loot_ctx_017_a_chain_of_predicates_has_at_most_64_members() {
     let (_, _, issues) = &*PACK;
     let mut found: Vec<(&str, MemberKind, bool)> = issues
@@ -606,7 +597,6 @@ fn loot_ctx_017_a_chain_of_predicates_has_at_most_64_members() {
     );
 }
 
-#[test]
 fn loot_ctx_017_a_key_refers_to_one_baked_entry() {
     let (registries, providers, _) = &*PACK;
     let uses = vec![r#""t:one""#; 4097].join(", ");
@@ -633,7 +623,6 @@ fn loot_ctx_017_a_key_refers_to_one_baked_entry() {
     }
 }
 
-#[test]
 fn reg_fld_722_the_vanilla_named_entries_bake() {
     let registries = loot_registries();
     assert!(
@@ -652,7 +641,6 @@ fn reg_fld_722_the_vanilla_named_entries_bake() {
     assert_eq!(issues, []);
 }
 
-#[test]
 fn loot_num_010_a_uniform_draws_only_for_a_range() {
     let mut random = fresh();
     let draw = random.next_f32();
@@ -692,4 +680,24 @@ fn loot_num_010_a_uniform_draws_only_for_a_range() {
         assert_eq!(read_int(json, &context, &mut random), value, "{json}");
         assert_eq!(random, fresh(), "the draws of {json}");
     }
+}
+
+#[test]
+fn number_providers_read_their_values_and_draws() {
+    loot_num_004_to_019_int_types_give_their_values_and_errors();
+    loot_num_005_to_021_float_types_give_their_values_and_errors();
+    loot_num_007_binary_operands_draw_in_their_order();
+    loot_num_001_an_error_takes_no_later_draw();
+    loot_num_015_drawing_types_take_their_draws();
+    loot_num_016_a_positional_attribute_reads_the_origin();
+    loot_ctx_017_a_chain_has_at_most_64_members();
+    reg_fld_722_the_vanilla_named_entries_bake();
+    loot_num_010_a_uniform_draws_only_for_a_range();
+}
+
+#[test]
+fn the_pack_entries_resolve_their_references() {
+    loot_ctx_014_a_cycle_and_a_missing_key_are_faults();
+    loot_ctx_017_a_chain_of_predicates_has_at_most_64_members();
+    loot_ctx_017_a_key_refers_to_one_baked_entry();
 }

@@ -293,6 +293,11 @@ fn walk_away(muxer: Placement) {
 }
 
 #[test]
+fn a_crowd_is_listed_and_shown_up_to_the_cap() {
+    a_crowd_lists_at_most_the_cap_and_costs_nothing_once_it_stands_still();
+    a_crowd_past_the_cap_shows_at_most_the_cap_and_moves_each_player_it_shows();
+}
+
 fn a_crowd_lists_at_most_the_cap_and_costs_nothing_once_it_stands_still() {
     let mut scene = Scene::crowd(LISTED_CAP + 10, 1);
     scene.tick(LIST_INTERVAL_TICKS as usize);
@@ -326,9 +331,8 @@ fn a_player_that_disconnects_leaves_the_player_list_of_its_viewers() {
     assert_eq!(scene.first_sees_second_at(), None);
 }
 
-#[test]
 fn a_crowd_past_the_cap_shows_at_most_the_cap_and_moves_each_player_it_shows() {
-    let players = 320;
+    let players = CAP + 20;
     let mut scene = Scene::crowd(players, 1);
     let origin = scene.position(0);
     for index in 1..players {

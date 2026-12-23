@@ -8,8 +8,12 @@ use mcrs_minecraft_item_stack_fixtures::enchanted;
 use mcrs_minecraft_model_file::model_file::GuiLight;
 use mcrs_minecraft_resource_id::Id;
 
+use crate::caps::{
+    an_item_model_over_the_caps_is_listed, no_vanilla_item_model_exceeds_the_caps_of_an_icon,
+};
 use crate::corpus::TABLE;
 use crate::corpus::{MESHES, icon, stack};
+use crate::resolve::item_stacks_resolve_against_the_corpus;
 
 fn near(a: Vec3, b: [f32; 3]) -> bool {
     a.abs_diff_eq(Vec3::from(b), 1e-4)
@@ -36,9 +40,12 @@ fn facing(quad: &[GuiVertex; 4]) -> Vec3 {
 }
 
 #[test]
-fn icons_draw_the_gui_posed_shaded_meshes_of_the_corpus() {
+fn item_icons_resolve_draw_and_stay_within_the_caps_on_the_corpus() {
     a_block_item_shows_its_top_north_and_east_faces_lit_from_the_side();
     a_flat_item_is_drawn_at_sprite_colour_and_glints_when_enchanted();
+    item_stacks_resolve_against_the_corpus();
+    no_vanilla_item_model_exceeds_the_caps_of_an_icon();
+    an_item_model_over_the_caps_is_listed();
 }
 
 fn a_block_item_shows_its_top_north_and_east_faces_lit_from_the_side() {

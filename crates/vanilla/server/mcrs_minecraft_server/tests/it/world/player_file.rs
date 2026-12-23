@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_entity::Transform;
@@ -8,9 +10,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_save::{PlayerDat, read_player_dat, write_player_dat};
 
-use crate::host_app::{label_of, world as dimension_world};
 use crate::support::{slot_stack, stack};
-use crate::world::world_server::{OVERWORLD, WorldServer};
 
 const KEYS: [&str; 4] = ["Inventory", "EnderItems", "SelectedItemSlot", "equipment"];
 
@@ -40,18 +40,12 @@ fn vanilla_player() -> PlayerDat {
     dat
 }
 
-#[test]
-fn a_vanilla_player_file_with_items_loads_in_the_server_and_writes_back_equal() {
-    let dir = std::env::temp_dir().join(format!("mcrs-player-file-{}", Uuid::new_v4()));
-    std::fs::create_dir_all(&dir).unwrap();
+pub(crate) fn a_vanilla_player_file_writes_back_equal(world: &mut World, dir: &Path) {
     let id = Uuid::from_u128(0xabcd);
     let input = vanilla_player();
-    write_player_dat(&dir, id, &input).unwrap();
+    write_player_dat(dir, id, &input).unwrap();
 
-    let mut app = WorldServer::default().start();
-    let label = label_of(&app, OVERWORLD);
-    let world: &mut World = dimension_world(&mut app, label);
-    world.insert_resource(WorldSave(dir.clone()));
+    world.insert_resource(WorldSave(dir.to_path_buf()));
     let player = world
         .spawn((
             GameProfile {
@@ -71,10 +65,10 @@ fn a_vanilla_player_file_with_items_loads_in_the_server_and_writes_back_equal() 
         "the load rejected the file"
     );
     write_player(world, player, CaptureCause::Autosave);
-    let output = read_player_dat(&dir, id).unwrap().unwrap();
+    world.despawn(player);
+    let output = read_player_dat(dir, id).unwrap().unwrap();
 
     for key in KEYS {
         assert_eq!(output.get(key), input.get(key), "{key} came back different");
     }
-    let _ = std::fs::remove_dir_all(dir);
 }

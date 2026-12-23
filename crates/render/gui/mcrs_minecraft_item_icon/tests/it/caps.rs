@@ -5,8 +5,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use mcrs_minecraft_gui_fixtures::gui_test_assets::MODELS;
 
-#[test]
-fn no_vanilla_item_model_exceeds_the_caps_of_an_icon() {
+pub(crate) fn no_vanilla_item_model_exceeds_the_caps_of_an_icon() {
     let over: Vec<&ResourceLocationBuf> = models_over_caps(&MODELS).collect();
     assert!(over.is_empty(), "{over:?}");
     assert!(
@@ -21,8 +20,7 @@ struct Row {
     over_caps: bool,
 }
 
-#[test]
-fn an_item_model_over_the_caps_is_listed() {
+pub(crate) fn an_item_model_over_the_caps_is_listed() {
     let BakedNode::Model { model, .. } = MODELS.missing else {
         panic!("the missing item model is one model");
     };

@@ -13,6 +13,8 @@ use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
 
 const V2_LOCAL: &[u8] = b"\r\n\r\n\0\r\nQUIT\n\x20\x00\x00\x00";
+const PAST_THE_FRAME_THAT_A_HEADER_ANNOUNCES: &str =
+    "a-host-name-that-fills-the-first-frame-of-the-connection.example";
 
 fn server_trusting(upstream: IpAddr) -> (App, SocketAddr) {
     crate::support::server(NetworkPlugin {
@@ -33,7 +35,7 @@ fn answered(address: SocketAddr, header: &[u8]) -> bool {
             let mut io = PacketIo::new(stream);
             io.send_packet(&ServerboundHandshake {
                 protocol_version: VarInt(VERSION.protocol_version),
-                server_address: Bounded("127.0.0.1"),
+                server_address: Bounded(PAST_THE_FRAME_THAT_A_HEADER_ANNOUNCES),
                 server_port: address.port(),
                 intent: Intent::Status,
             })

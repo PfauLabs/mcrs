@@ -34,6 +34,15 @@ const START: BlockPos = BlockPos::new(0, 5, 0);
 const FLOOR: BlockPos = BlockPos::new(0, 0, 0);
 
 #[test]
+fn a_requested_fall_spawns_ticks_and_lands_as_the_rules_say() {
+    fbk_spn_001_a_requested_fall_leaves_the_leftover_and_spawns_the_falling_block();
+    fbk_lnd_the_landings_on_the_floor();
+    fbk_the_water_of_a_concrete_powder();
+    fbk_tck_004_the_maximum_age_drops_the_item_and_0_disables_it();
+    one_falling_block_for_a_block_and_one_block_for_a_cell();
+    fbk_tck_001_a_falling_block_that_the_pass_does_not_step_takes_no_tick();
+}
+
 fn fbk_spn_001_a_requested_fall_leaves_the_leftover_and_spawns_the_falling_block() {
     let mut app = app(Settings::default());
     let world = app.world_mut();
@@ -57,7 +66,6 @@ fn fbk_spn_001_a_requested_fall_leaves_the_leftover_and_spawns_the_falling_block
     );
 }
 
-#[test]
 fn fbk_lnd_the_landings_on_the_floor() {
     struct Case {
         name: &'static str,
@@ -131,7 +139,6 @@ fn fbk_lnd_the_landings_on_the_floor() {
     }
 }
 
-#[test]
 fn fbk_the_water_of_a_concrete_powder() {
     struct Case {
         name: &'static str,
@@ -192,7 +199,6 @@ fn fbk_the_water_of_a_concrete_powder() {
     }
 }
 
-#[test]
 fn fbk_tck_004_the_maximum_age_drops_the_item_and_0_disables_it() {
     let high = BlockPos::new(0, 40, 0);
     for (max_age, placed, items) in [(10, "air", vec![item_of("sand")]), (0, "sand", vec![])] {
@@ -206,7 +212,6 @@ fn fbk_tck_004_the_maximum_age_drops_the_item_and_0_disables_it() {
     }
 }
 
-#[test]
 fn one_falling_block_for_a_block_and_one_block_for_a_cell() {
     struct Case {
         name: &'static str,
@@ -267,7 +272,6 @@ fn one_falling_block_for_a_block_and_one_block_for_a_cell() {
     }
 }
 
-#[test]
 fn fbk_tck_001_a_falling_block_that_the_pass_does_not_step_takes_no_tick() {
     struct Case {
         name: &'static str,

@@ -47,9 +47,14 @@ fn other_mode(mode: GameMode) -> GameMode {
 }
 
 #[test]
-fn a_listed_op_receives_its_level_after_login_and_may_use_it() {
-    let uuid = Uuid::new_v4();
-    let mut server = start(&[(uuid, 2)], 0);
+fn an_op_level_comes_from_the_list_or_the_default_and_every_change_reaches_the_client() {
+    let listed = Uuid::new_v4();
+    let mut server = start(&[(listed, 2)], 1);
+    a_listed_op_receives_its_level_after_login_and_may_use_it(&mut server, listed);
+    an_unlisted_player_receives_the_default_level_and_every_change_to_it(&mut server);
+}
+
+fn a_listed_op_receives_its_level_after_login_and_may_use_it(server: &mut PlayServer, uuid: Uuid) {
     let (anchor, packets) = server.join(uuid, "op_level");
 
     assert_eq!(op_statuses(&packets), vec![26]);
@@ -72,10 +77,8 @@ fn a_listed_op_receives_its_level_after_login_and_may_use_it() {
     assert_eq!(server.game_mode(anchor), target);
 }
 
-#[test]
-fn an_unlisted_player_receives_the_default_level_and_every_change_to_it() {
-    let mut server = start(&[(Uuid::new_v4(), 4)], 1);
-    let (anchor, packets) = server.join(Uuid::new_v4(), "op_level");
+fn an_unlisted_player_receives_the_default_level_and_every_change_to_it(server: &mut PlayServer) {
+    let (anchor, packets) = server.join(Uuid::new_v4(), "unlisted");
     assert_eq!(op_statuses(&packets), vec![25]);
     assert!(op_statuses(&server.ticks(anchor, 2)).is_empty());
 
@@ -124,42 +127,6 @@ fn run(server: &mut PlayServer, source: Entity, target: Entity, line: &str) -> A
     }
 }
 
-#[test]
-fn op_and_deop_change_online_level_at_once_and_fail_without_change() {
-    let mut server = start_with_commands();
-    let (admin, _) = server.join(ADMIN, "Admin");
-    let target_id = Uuid::new_v4();
-    let (target, _) = server.join(target_id, "Target");
-
-    let op = run(&mut server, admin, target, "op target");
-    assert_eq!(op.source, [named("commands.op.success", "Target")]);
-    assert_eq!(
-        level_steps(&op.target),
-        [LevelStep::OpLevel(28), LevelStep::Commands]
-    );
-    let host_level = |server: &mut PlayServer| {
-        let ops = server.app.world().resource::<OpList>();
-        ops.get(&target_id).map(|entry| entry.level)
-    };
-    assert_eq!(host_level(&mut server), Some(4));
-    assert_eq!(
-        run(&mut server, admin, target, "op Target").source,
-        [failed("commands.op.failed")]
-    );
-
-    let deop = run(&mut server, admin, target, "deop Target");
-    assert_eq!(deop.source, [named("commands.deop.success", "Target")]);
-    assert_eq!(
-        level_steps(&deop.target),
-        [LevelStep::OpLevel(24), LevelStep::Commands]
-    );
-    assert_eq!(host_level(&mut server), None);
-    assert_eq!(
-        run(&mut server, admin, target, "deop Target").source,
-        [failed("commands.deop.failed")]
-    );
-}
-
 fn start_with_ops_file(automatic: Uuid) -> (PlayServer, std::path::PathBuf) {
     let mut server = start_with_commands();
     let dir = std::env::temp_dir().join(format!("mcrs-loopback-ops-{}", Uuid::new_v4()));
@@ -171,7 +138,7 @@ fn start_with_ops_file(automatic: Uuid) -> (PlayServer, std::path::PathBuf) {
     };
     OpList::new([admin]).save(&path).unwrap();
     let mut ops = OpList::read(&path).unwrap();
-    assert!(ops.grant_loopback(OpListEntry::owner(automatic, "Target".to_owned())));
+    assert!(ops.grant_loopback(OpListEntry::owner(automatic, "Auto".to_owned())));
     server.app.insert_resource(ops);
     (server, path)
 }
@@ -185,32 +152,75 @@ fn names_in(path: &std::path::Path) -> Vec<String> {
 }
 
 #[test]
-fn loop_file_001_a_write_of_the_ops_file_leaves_the_automatic_operator_out() {
-    let target_id = Uuid::new_v4();
-    let (mut server, path) = start_with_ops_file(target_id);
+fn op_commands_change_levels_and_keep_the_automatic_operator_out_of_the_file() {
+    let automatic = Uuid::new_v4();
+    let (mut server, path) = start_with_ops_file(automatic);
     let (admin, _) = server.join(ADMIN, "Admin");
-    let (other, _) = server.join(Uuid::new_v4(), "Other");
-    server.join(target_id, "Target");
+    let (auto, _) = server.join(automatic, "Auto");
 
-    let op = run(&mut server, admin, other, "op Other");
-    assert_eq!(op.source, [named("commands.op.success", "Other")]);
-    assert_eq!(names_in(&path), ["Admin", "Other"]);
+    op_of_an_automatic_operator_fails_and_writes_nothing(&mut server, admin, auto, &path);
+    a_write_of_the_ops_file_leaves_the_automatic_operator_out(&mut server, admin, &path);
+    op_and_deop_change_online_level_at_once_and_fail_without_change(&mut server, admin);
     let ops = server.app.world().resource::<OpList>();
-    assert_eq!(ops.get(&target_id).map(|entry| entry.level), Some(4));
+    assert_eq!(ops.get(&automatic).map(|entry| entry.level), Some(4));
     std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }
 
-#[test]
-fn loop_file_002_op_of_an_automatic_operator_fails_and_writes_nothing() {
+fn op_of_an_automatic_operator_fails_and_writes_nothing(
+    server: &mut PlayServer,
+    admin: Entity,
+    auto: Entity,
+    path: &std::path::Path,
+) {
+    let op = run(server, admin, auto, "op Auto");
+    assert_eq!(op.source, [failed("commands.op.failed")]);
+    assert_eq!(names_in(path), ["Admin"]);
+}
+
+fn a_write_of_the_ops_file_leaves_the_automatic_operator_out(
+    server: &mut PlayServer,
+    admin: Entity,
+    path: &std::path::Path,
+) {
+    let (other, _) = server.join(Uuid::new_v4(), "Other");
+
+    let op = run(server, admin, other, "op Other");
+    assert_eq!(op.source, [named("commands.op.success", "Other")]);
+    assert_eq!(names_in(path), ["Admin", "Other"]);
+}
+
+fn op_and_deop_change_online_level_at_once_and_fail_without_change(
+    server: &mut PlayServer,
+    admin: Entity,
+) {
     let target_id = Uuid::new_v4();
-    let (mut server, path) = start_with_ops_file(target_id);
-    let (admin, _) = server.join(ADMIN, "Admin");
     let (target, _) = server.join(target_id, "Target");
 
-    let op = run(&mut server, admin, target, "op Target");
-    assert_eq!(op.source, [failed("commands.op.failed")]);
-    assert_eq!(names_in(&path), ["Admin"]);
-    let ops = server.app.world().resource::<OpList>();
-    assert_eq!(ops.get(&target_id).map(|entry| entry.level), Some(4));
-    std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    let op = run(server, admin, target, "op target");
+    assert_eq!(op.source, [named("commands.op.success", "Target")]);
+    assert_eq!(
+        level_steps(&op.target),
+        [LevelStep::OpLevel(28), LevelStep::Commands]
+    );
+    let host_level = |server: &mut PlayServer| {
+        let ops = server.app.world().resource::<OpList>();
+        ops.get(&target_id).map(|entry| entry.level)
+    };
+    assert_eq!(host_level(server), Some(4));
+    assert_eq!(
+        run(server, admin, target, "op Target").source,
+        [failed("commands.op.failed")]
+    );
+
+    let deop = run(server, admin, target, "deop Target");
+    assert_eq!(deop.source, [named("commands.deop.success", "Target")]);
+    assert_eq!(
+        level_steps(&deop.target),
+        [LevelStep::OpLevel(24), LevelStep::Commands]
+    );
+    assert_eq!(host_level(server), None);
+    assert_eq!(
+        run(server, admin, target, "deop Target").source,
+        [failed("commands.deop.failed")]
+    );
 }

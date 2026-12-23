@@ -24,6 +24,7 @@ use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_player_holders::{PlayerHolders, PlayerHoldersPlugin, restore_holders};
 use mcrs_minecraft_resource::ResourceLocation;
 
+use crate::creative_item_tooltip_tests::the_creative_screen_shows_the_item_tooltip_of_the_hovered_slot_with_the_creative_parts;
 use crate::creative_screen_tests::VANILLA;
 use crate::creative_test_app::{ATLAS, insert_gui_assets};
 use mcrs_minecraft_gui_container::menu_screen_kind::MenuScreenKind;
@@ -310,7 +311,6 @@ fn icon_origins(layer: &GuiLayer) -> Vec<IVec2> {
         .collect()
 }
 
-#[test]
 fn the_creative_screen_draws_the_tabs_the_background_and_the_slots_of_the_selected_tab() {
     let rows = [
         DrawRow {
@@ -413,7 +413,6 @@ fn the_creative_screen_draws_the_tabs_the_background_and_the_slots_of_the_select
     }
 }
 
-#[test]
 fn the_open_clears_the_search_and_the_scroll_and_keeps_the_tab() {
     let mut app = creative_app();
     let type_and_scroll = |screen: &mut CreativeScreenState, content: &CreativeTabContent| {
@@ -455,7 +454,6 @@ fn the_open_clears_the_search_and_the_scroll_and_keeps_the_tab() {
     assert_eq!(state.search_text(), "", "each open clears the search");
 }
 
-#[test]
 fn a_steady_frame_over_a_tab_draws_its_title_without_allocation() {
     let mut app = creative_app();
     open_creative(app.world_mut());
@@ -497,7 +495,6 @@ fn a_steady_frame_over_a_tab_draws_its_title_without_allocation() {
     assert_eq!(title, ["Colored Blocks"]);
 }
 
-#[test]
 fn a_drag_over_the_hotbar_previews_the_split_and_the_rest_of_the_carried_stack() {
     let mut app = creative_app();
     let world = app.world_mut();
@@ -565,4 +562,13 @@ fn a_drag_over_the_hotbar_previews_the_split_and_the_rest_of_the_carried_stack()
         ],
         "3 in each previewed entry and 1 at the mouse"
     );
+}
+
+#[test]
+fn the_creative_screen_draws_its_tabs_slots_tooltips_and_drag_and_resets_on_open() {
+    the_creative_screen_draws_the_tabs_the_background_and_the_slots_of_the_selected_tab();
+    the_open_clears_the_search_and_the_scroll_and_keeps_the_tab();
+    a_steady_frame_over_a_tab_draws_its_title_without_allocation();
+    a_drag_over_the_hotbar_previews_the_split_and_the_rest_of_the_carried_stack();
+    the_creative_screen_shows_the_item_tooltip_of_the_hovered_slot_with_the_creative_parts();
 }

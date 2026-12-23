@@ -136,8 +136,8 @@ fn draw_top(
 }
 
 #[cfg(test)]
-mod tests {
-    mod jar {
+pub(crate) mod tests {
+    pub(crate) mod jar {
         use mcrs_minecraft_gui_screen::ScreenStack;
 
         use super::super::*;
@@ -150,8 +150,7 @@ mod tests {
             *app.world().resource::<GuiFade>()
         }
 
-        #[test]
-        fn only_the_first_title_screen_of_a_run_fades_in_once_its_assets_load() {
+        pub(crate) fn only_the_first_title_screen_of_a_run_fades_in_once_its_assets_load() {
             let mut app = session_app();
             let atlas = app.world_mut().remove_resource::<GuiAtlasLayout>().unwrap();
             let player = app

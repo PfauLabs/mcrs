@@ -39,7 +39,6 @@ fn files() -> Vec<(String, Vec<u8>)> {
     files
 }
 
-#[test]
 fn every_prototype_writes_the_components_of_its_file() {
     let table = test_item_table();
     let names = RegistryNames::new(test_registries(), &table);
@@ -267,6 +266,7 @@ fn a_repeated_identifier_fails_to_load() {
 
 #[test]
 fn the_item_corpus_resolves_against_the_block_corpus() {
+    every_prototype_writes_the_components_of_its_file();
     ids_are_dense_and_named();
     every_prototype_kind_is_round_tripped_by_the_protocol();
     block_placers_and_remainders_resolve();

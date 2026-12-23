@@ -40,19 +40,46 @@ const STOPPED_BY_THE_CONSOLE: &str = r#"{ "console": {
     } }]
 } }"#;
 
-#[test]
-fn stop_gives_its_feedback_and_then_shuts_the_server_down() {
-    for (source, scenario, expected) in [
-        ("owner", STOP_FROM_THE_OWNER, STOPPED_BY_THE_OWNER),
-        ("console", STOP_FROM_THE_CONSOLE, STOPPED_BY_THE_CONSOLE),
-    ] {
-        let scenario: Scenario = serde_json::from_str(scenario).unwrap();
-        let expected: Observed = serde_json::from_str(expected).unwrap();
-        let server = EmbeddedServer::start(&scenario.target, BanList::default());
-        let trace = server.run(&scenario, None).unwrap();
-        server.wait_for_exit();
+fn stops_the_server(server: EmbeddedServer, scenario: &Scenario) -> Observed {
+    let trace = server.run(scenario, None).unwrap();
+    server.wait_for_exit();
+    trace.steps.into_iter().next_back().unwrap().observed
+}
 
-        let stop = trace.steps.last().unwrap();
-        assert_eq!(stop.observed, expected, "stop from the {source}");
-    }
+#[test]
+fn stop_from_the_owner_replies_and_disconnects_every_player() {
+    let scenario: Scenario = serde_json::from_str(STOP_FROM_THE_OWNER).unwrap();
+    let expected: Observed = serde_json::from_str(STOPPED_BY_THE_OWNER).unwrap();
+    let server = EmbeddedServer::start(&scenario.target, BanList::default());
+
+    assert_eq!(stops_the_server(server, &scenario), expected);
+}
+
+#[test]
+fn console_lines_answer_in_english_and_stop_shuts_the_server_down() {
+    let scenario: Scenario = serde_json::from_str(STOP_FROM_THE_CONSOLE).unwrap();
+    let expected: Observed = serde_json::from_str(STOPPED_BY_THE_CONSOLE).unwrap();
+    let server = EmbeddedServer::start(&scenario.target, BanList::default());
+
+    let feedback = server
+        .console(&["kill @e[type=!player]".to_owned()])
+        .unwrap();
+    let handed_off = server
+        .console_until(
+            &["execute in minecraft:the_nether run kill @e[type=!player]".to_owned()],
+            "execute in minecraft:the_nether run say console-end",
+        )
+        .unwrap();
+    let parse_error = server.console(&["kill @e[limit=0]".to_owned()]).unwrap();
+    let stopped = stops_the_server(server, &scenario);
+
+    assert_eq!(feedback, ["No entity was found"]);
+    assert_eq!(handed_off, ["No entity was found"]);
+    assert_eq!(parse_error.len(), 2, "{parse_error:?}");
+    assert_eq!(parse_error[0], "Limit must be at least 1");
+    assert!(
+        parse_error[1].ends_with("@e[limit=0]<--[HERE]"),
+        "{parse_error:?}"
+    );
+    assert_eq!(stopped, expected, "stop from the console");
 }

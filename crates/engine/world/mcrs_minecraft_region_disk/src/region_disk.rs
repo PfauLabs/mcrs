@@ -846,7 +846,6 @@ mod tests {
         column
     }
 
-    #[test]
     fn a_column_written_to_a_region_reads_back_and_keeps_its_neighbour() {
         let dir = temp_dir("round_trip");
         let _ = std::fs::remove_dir_all(&dir);
@@ -919,7 +918,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(Path::new(&dir));
     }
 
-    #[test]
     fn a_default_state_is_written_as_a_bare_id_and_any_other_with_all_its_properties() {
         use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
         use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -1019,7 +1017,6 @@ mod tests {
         mcrs_minecraft_anvil::parse_chunk(&bytes, &mut blocks, &mut biomes, |_| true).unwrap()
     }
 
-    #[test]
     fn a_full_column_with_world_generation_heightmaps_loads_and_ignores_them() {
         let chunk = full_chunk_with_maps(&[
             "WORLD_SURFACE_WG",
@@ -1032,7 +1029,6 @@ mod tests {
         assert!(stored(chunk, one_section(), &test_corpus().0, 0).is_ok());
     }
 
-    #[test]
     fn a_full_column_without_its_four_heightmaps_does_not_load() {
         let chunk = full_chunk_with_maps(&["WORLD_SURFACE_WG", "OCEAN_FLOOR_WG", "WORLD_SURFACE"]);
         assert!(matches!(
@@ -1041,7 +1037,6 @@ mod tests {
         ));
     }
 
-    #[test]
     fn unknown_block_entities_and_structures_round_trip() {
         use mcrs_minecraft_anvil::{BlendingData, ChunkStructures, StructureStart};
         use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -1151,7 +1146,6 @@ mod tests {
             .expect("the test corpus has a biome")
     }
 
-    #[test]
     fn a_damaged_region_is_copied_before_a_new_column_replaces_it() {
         let dir = temp_dir("quarantine");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1199,7 +1193,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
     fn a_column_of_another_version_is_quarantined() {
         use mcrs_minecraft_nbt::Nbt;
         use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -1232,7 +1225,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
     fn a_column_that_is_not_full_reads_as_missing_and_keeps_its_bytes() {
         let dir = temp_dir("not_full");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1271,7 +1263,6 @@ mod tests {
         }
     }
 
-    #[test]
     fn a_bad_column_does_not_hide_its_neighbour() {
         use mcrs_minecraft_nbt::Nbt;
         use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -1303,7 +1294,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
     fn a_failed_region_write_leaves_the_retry_to_the_caller() {
         let dir = temp_dir("retry_by_caller");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1342,7 +1332,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
     fn a_reopened_region_keeps_the_sectors_of_a_failed_batch_over_its_file_header() {
         let dir = temp_dir("held_header");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1392,7 +1381,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
     fn a_region_shorter_than_its_header_reads_as_no_record_and_takes_a_write() {
         let dir = temp_dir("short_header");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1420,7 +1408,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
     fn a_flush_copies_a_region_with_a_damaged_slot_before_rewriting_it() {
         let dir = temp_dir("flush_damaged_slot");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1456,7 +1443,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
     fn a_region_that_cannot_be_copied_is_not_read_as_missing() {
         let dir = temp_dir("quarantine_failure");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1505,7 +1491,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
     fn a_damaged_region_with_no_quarantine_directory_is_never_written_over() {
         let cases: [(&str, fn(&mut Vec<u8>)); 2] = [
             ("a slot outside the file", |bytes| {
@@ -1538,7 +1523,6 @@ mod tests {
         }
     }
 
-    #[test]
     fn old_region_handles_are_released() {
         let dir = temp_dir("release");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1566,7 +1550,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
     fn a_missing_region_is_not_quarantined() {
         let dir = temp_dir("missing");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1574,7 +1557,6 @@ mod tests {
         assert!(disk.read(ColumnPos::new(0, 0)).unwrap().chunk().is_none());
         assert!(!dir.join("quarantine").exists());
     }
-    #[test]
     fn quarantine_copies_an_external_column_beside_its_region() {
         let dir = temp_dir("quarantine_external");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1609,7 +1591,6 @@ mod tests {
         (entry >> 8) as usize * SECTOR_BYTES
     }
 
-    #[test]
     fn each_record_compression_writes_its_compression_byte_and_reads_back() {
         let cases = [
             (None, 4),
@@ -1639,7 +1620,6 @@ mod tests {
         }
     }
 
-    #[test]
     fn an_external_column_whose_stub_names_another_method_loads_and_is_written_again() {
         let dir = temp_dir("external_method");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1689,7 +1669,6 @@ mod tests {
         }
     }
 
-    #[test]
     fn a_saved_column_fills_each_row_of_its_dimension_and_keeps_each_section_at_its_y() {
         let blocks = test_corpus().0.clone();
         let registries = test_registries().clone();
@@ -1756,7 +1735,6 @@ mod tests {
         }
     }
 
-    #[test]
     fn an_older_write_after_a_flush_does_not_replace_a_newer_column() {
         let dir = temp_dir("older_after_flush");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1775,7 +1753,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
     fn a_flush_forces_what_the_record_writes_left_unforced() {
         for (sync, forces) in [(SynchronousWrites::Off, 2), (SynchronousWrites::On, 0)] {
             let dir = temp_dir(&format!("forces_{sync:?}"));
@@ -1801,5 +1778,40 @@ mod tests {
             );
             let _ = std::fs::remove_dir_all(&dir);
         }
+    }
+
+    #[test]
+    fn a_damaged_or_foreign_region_is_never_lost_or_read_as_missing() {
+        a_damaged_region_is_copied_before_a_new_column_replaces_it();
+        a_column_of_another_version_is_quarantined();
+        a_column_that_is_not_full_reads_as_missing_and_keeps_its_bytes();
+        a_bad_column_does_not_hide_its_neighbour();
+        a_region_shorter_than_its_header_reads_as_no_record_and_takes_a_write();
+        a_flush_copies_a_region_with_a_damaged_slot_before_rewriting_it();
+        a_region_that_cannot_be_copied_is_not_read_as_missing();
+        a_damaged_region_with_no_quarantine_directory_is_never_written_over();
+        quarantine_copies_an_external_column_beside_its_region();
+        old_region_handles_are_released();
+        a_missing_region_is_not_quarantined();
+    }
+
+    #[test]
+    fn failed_stale_and_unforced_writes_keep_the_newest_column() {
+        a_failed_region_write_leaves_the_retry_to_the_caller();
+        a_reopened_region_keeps_the_sectors_of_a_failed_batch_over_its_file_header();
+        an_older_write_after_a_flush_does_not_replace_a_newer_column();
+        a_flush_forces_what_the_record_writes_left_unforced();
+    }
+
+    #[test]
+    fn a_saved_column_keeps_the_region_format_and_reads_back() {
+        a_column_written_to_a_region_reads_back_and_keeps_its_neighbour();
+        a_default_state_is_written_as_a_bare_id_and_any_other_with_all_its_properties();
+        a_full_column_with_world_generation_heightmaps_loads_and_ignores_them();
+        a_full_column_without_its_four_heightmaps_does_not_load();
+        unknown_block_entities_and_structures_round_trip();
+        each_record_compression_writes_its_compression_byte_and_reads_back();
+        an_external_column_whose_stub_names_another_method_loads_and_is_written_again();
+        a_saved_column_fills_each_row_of_its_dimension_and_keeps_each_section_at_its_y();
     }
 }

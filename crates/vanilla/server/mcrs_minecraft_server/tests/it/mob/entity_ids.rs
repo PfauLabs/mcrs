@@ -33,6 +33,11 @@ fn spawn_entity(server: &mut PlayServer, dim: Entity) -> EntityId {
 }
 
 #[test]
+fn entity_ids_stay_unique_across_dimensions_and_ranges() {
+    an_entity_taken_into_another_dimension_keeps_its_id_and_wire_id();
+    a_dimension_that_spends_its_range_gets_another_one();
+}
+
 fn an_entity_taken_into_another_dimension_keeps_its_id_and_wire_id() {
     let (mut server, overworld, end) = overworld_and_end();
     let world = server.world_in(overworld);
@@ -48,7 +53,6 @@ fn an_entity_taken_into_another_dimension_keeps_its_id_and_wire_id() {
     assert_ne!(spawn_entity(&mut server, end), carried.0);
 }
 
-#[test]
 fn a_dimension_that_spends_its_range_gets_another_one() {
     let (mut server, overworld, end) = overworld_and_end();
     let mut ids = BTreeSet::new();

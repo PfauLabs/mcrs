@@ -309,7 +309,6 @@ mod tests {
             .push(Arrival::Blocks(vec![BlockChange { pos, state }]));
     }
 
-    #[test]
     fn cbk_lgt_003_a_broken_roof_lets_the_sky_in_within_the_frame() {
         let mut app = cave_app();
         let cave = BlockPos::new(5, 14, 5);
@@ -321,7 +320,6 @@ mod tests {
         assert_eq!(sky_and_block(&app, cave), (15, 0));
     }
 
-    #[test]
     fn cbk_lgt_001_a_placed_light_source_lights_and_its_break_darkens() {
         let mut app = cave_app();
         let source = BlockPos::new(5, 20, 5);
@@ -335,7 +333,6 @@ mod tests {
         assert_eq!(sky_and_block(&app, source + IVec3::Y), (15, 0));
     }
 
-    #[test]
     fn cbk_lgt_009_server_light_of_the_frame_wins_over_the_local_light() {
         let mut app = cave_app();
         server_sets(&mut app, BlockPos::new(5, 15, 5), AIR);
@@ -408,7 +405,6 @@ mod tests {
 
     const LAMP: BlockPos = BlockPos::new(5, 20, 5);
 
-    #[test]
     fn cbk_lgt_014_a_column_without_light_is_lit_from_its_blocks() {
         let mut app = unlit_app(UnlitColumnLight::Block);
         arrive(&mut app, ColumnPos::new(0, 0), Some(LAMP));
@@ -418,7 +414,6 @@ mod tests {
         assert_eq!(sky_and_block(&app, BlockPos::new(15, 20, 15)).1, 0);
     }
 
-    #[test]
     fn cbk_lgt_015_the_form_for_block_light_leaves_the_sky_alone() {
         let above = BlockPos::new(5, 25, 5);
         let mut app = unlit_app(UnlitColumnLight::Block);
@@ -432,7 +427,6 @@ mod tests {
         assert_eq!(sky_and_block(&app, above), (15, 10));
     }
 
-    #[test]
     fn cbk_lgt_013_with_the_option_off_nothing_is_calculated() {
         let mut app = unlit_app(UnlitColumnLight::Off);
         arrive(&mut app, ColumnPos::new(0, 0), Some(LAMP));
@@ -441,7 +435,6 @@ mod tests {
         assert!(!app.world().resource::<ColumnStore>().has_unlit_arrivals());
     }
 
-    #[test]
     fn cbk_lgt_016_light_crosses_into_a_held_column_and_out_of_it() {
         let edge = BlockPos::new(15, 20, 5);
         let mut app = unlit_app(UnlitColumnLight::Block);
@@ -460,7 +453,6 @@ mod tests {
         assert_eq!(sky_and_block(&app, BlockPos::new(16, 20, 5)).1, 14);
     }
 
-    #[test]
     fn cbk_lgt_016_a_held_column_whose_light_does_not_move_is_not_relit() {
         let mut app = unlit_app(UnlitColumnLight::Block);
         arrive(
@@ -481,7 +473,6 @@ mod tests {
         );
     }
 
-    #[test]
     fn cbk_lgt_017_columns_that_arrive_in_one_frame_are_lit_in_one_step() {
         let mut app = unlit_app(UnlitColumnLight::Block);
         let pool = AsyncComputeTaskPool::get_or_init(bevy::tasks::TaskPool::new);
@@ -527,7 +518,6 @@ mod tests {
         );
     }
 
-    #[test]
     fn cbk_lgt_014_a_column_taken_while_the_light_cannot_run_stays_for_later() {
         let mut app = unlit_app(UnlitColumnLight::Block);
         let blocks = app
@@ -545,7 +535,6 @@ mod tests {
         assert!(!app.world().resource::<ColumnStore>().has_unlit_arrivals());
     }
 
-    #[test]
     fn cbk_lgt_017_a_column_named_early_does_not_light_the_ones_still_waiting() {
         let lamp_a = BlockPos::new(15, 20, 5);
         let lamp_b = BlockPos::new(17, 20, 5);
@@ -562,7 +551,6 @@ mod tests {
         assert_eq!(sky_and_block(&app, BlockPos::new(18, 20, 5)).1, 14);
     }
 
-    #[test]
     fn cbk_lgt_017_a_block_change_in_a_column_that_waits_is_lit_once() {
         let mut app = unlit_app(UnlitColumnLight::Block);
         arrive(&mut app, ColumnPos::new(0, 0), Some(LAMP));
@@ -574,7 +562,6 @@ mod tests {
         assert_eq!(sky_and_block(&app, BlockPos::new(10, 21, 10)).1, 14);
     }
 
-    #[test]
     fn cbk_lgt_015_a_dimension_without_sky_keeps_the_sky_of_a_held_column() {
         let mut app = unlit_app(UnlitColumnLight::BlockAndSky);
         app.world_mut()
@@ -600,7 +587,6 @@ mod tests {
         assert_eq!(sky_and_block(&app, BlockPos::new(20, 5, 5)).0, 15);
     }
 
-    #[test]
     fn cbk_lgt_016_a_column_that_replaces_a_held_one_leaves_no_light_of_the_old_one() {
         let edge = BlockPos::new(15, 20, 5);
         let mut app = unlit_app(UnlitColumnLight::Block);
@@ -616,7 +602,6 @@ mod tests {
         }
     }
 
-    #[test]
     fn cbk_lgt_014_a_column_replaced_or_removed_before_the_step_is_not_lit() {
         let sky_cell = BlockPos::new(0, 0, 0);
         let mut app = unlit_app(UnlitColumnLight::BlockAndSky);
@@ -633,7 +618,6 @@ mod tests {
         assert!(!app.world().resource::<ColumnStore>().has_unlit_arrivals());
     }
 
-    #[test]
     fn cbk_lgt_014_the_form_for_block_light_lights_a_column_that_came_with_sky_light() {
         let above = BlockPos::new(5, 25, 5);
         let mut app = unlit_app(UnlitColumnLight::Block);
@@ -654,7 +638,6 @@ mod tests {
         assert_eq!(sky_and_block(&app, LAMP + IVec3::Y).1, 0);
     }
 
-    #[test]
     fn cbk_lgt_017_a_batch_over_a_few_frames_lights_each_column_once_and_settles() {
         let mut app = unlit_app(UnlitColumnLight::BlockAndSky);
         let columns: Vec<ColumnPos> = (0..10)
@@ -746,5 +729,34 @@ mod tests {
             changed,
             "settling nothing leaves the store's change tick where it was"
         );
+    }
+
+    #[test]
+    fn cbk_lgt_001_003_009_local_light_follows_blocks_until_the_server_sends_light() {
+        cbk_lgt_003_a_broken_roof_lets_the_sky_in_within_the_frame();
+        cbk_lgt_001_a_placed_light_source_lights_and_its_break_darkens();
+        cbk_lgt_009_server_light_of_the_frame_wins_over_the_local_light();
+    }
+
+    #[test]
+    fn cbk_lgt_013_014_015_an_unlit_column_is_lit_in_the_chosen_form() {
+        cbk_lgt_014_a_column_without_light_is_lit_from_its_blocks();
+        cbk_lgt_015_the_form_for_block_light_leaves_the_sky_alone();
+        cbk_lgt_013_with_the_option_off_nothing_is_calculated();
+        cbk_lgt_014_a_column_taken_while_the_light_cannot_run_stays_for_later();
+        cbk_lgt_015_a_dimension_without_sky_keeps_the_sky_of_a_held_column();
+        cbk_lgt_014_a_column_replaced_or_removed_before_the_step_is_not_lit();
+        cbk_lgt_014_the_form_for_block_light_lights_a_column_that_came_with_sky_light();
+    }
+
+    #[test]
+    fn cbk_lgt_016_017_local_light_crosses_columns_and_each_section_is_lit_once() {
+        cbk_lgt_016_light_crosses_into_a_held_column_and_out_of_it();
+        cbk_lgt_016_a_held_column_whose_light_does_not_move_is_not_relit();
+        cbk_lgt_017_columns_that_arrive_in_one_frame_are_lit_in_one_step();
+        cbk_lgt_017_a_column_named_early_does_not_light_the_ones_still_waiting();
+        cbk_lgt_017_a_block_change_in_a_column_that_waits_is_lit_once();
+        cbk_lgt_016_a_column_that_replaces_a_held_one_leaves_no_light_of_the_old_one();
+        cbk_lgt_017_a_batch_over_a_few_frames_lights_each_column_once_and_settles();
     }
 }

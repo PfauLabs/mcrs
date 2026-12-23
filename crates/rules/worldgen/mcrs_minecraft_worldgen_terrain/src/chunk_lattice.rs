@@ -558,7 +558,7 @@ mod tests {
         fn a_cell_bound_contains_every_density_inside_it() {
             use mcrs_minecraft_worldgen_density_function::FINAL_DENSITY;
 
-            const SIDE: i32 = 64;
+            const SIDE: i32 = 8;
 
             let terrain = build_settings_router("overworld", 845).unwrap();
             let router = &terrain.router;

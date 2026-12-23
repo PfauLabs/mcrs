@@ -358,6 +358,14 @@ fn write_file(dir: &std::path::Path, root: NbtCompound) {
 }
 
 #[test]
+fn the_player_file_round_trips_and_refuses_keys_outside_the_layout() {
+    a_player_file_with_every_key_writes_back_as_the_same_compound();
+    a_key_that_the_layout_does_not_list_fails_the_load();
+    a_file_without_state_keys_loads_the_defaults_of_the_layout();
+    a_key_that_the_game_reads_and_never_writes_is_not_written_back();
+    an_unknown_key_inside_a_nested_form_fails_the_load_naming_the_key();
+}
+
 fn a_player_file_with_every_key_writes_back_as_the_same_compound() {
     let dir = temp_world_dir().unwrap();
     let written = vanilla_player();
@@ -383,7 +391,6 @@ fn a_player_file_with_every_key_writes_back_as_the_same_compound() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-#[test]
 fn a_key_that_the_layout_does_not_list_fails_the_load() {
     let dir = temp_world_dir().unwrap();
     let mut root = vanilla_player();
@@ -398,7 +405,6 @@ fn a_key_that_the_layout_does_not_list_fails_the_load() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-#[test]
 fn a_file_without_state_keys_loads_the_defaults_of_the_layout() {
     let dir = temp_world_dir().unwrap();
     let mut root = NbtCompound::new();
@@ -419,7 +425,6 @@ fn a_file_without_state_keys_loads_the_defaults_of_the_layout() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-#[test]
 fn a_key_that_the_game_reads_and_never_writes_is_not_written_back() {
     let dir = temp_world_dir().unwrap();
     let mut root = vanilla_player();
@@ -462,7 +467,6 @@ fn put_in(tag: &mut NbtTag, path: &[&str], key: &str, value: NbtTag) -> Option<(
     }
 }
 
-#[test]
 fn an_unknown_key_inside_a_nested_form_fails_the_load_naming_the_key() {
     let nested: [&[&str]; 12] = [
         &["abilities"],

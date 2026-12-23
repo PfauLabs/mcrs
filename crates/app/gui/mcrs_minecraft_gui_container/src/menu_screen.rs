@@ -399,7 +399,6 @@ mod tests {
         origins
     }
 
-    #[test]
     fn a_drag_of_ten_over_three_empty_entries_previews_three_and_caps_the_small_one() {
         let table = stacks(None, &[Place::Cursor]);
         let carried = table.carried().unwrap();
@@ -469,7 +468,6 @@ mod tests {
         );
     }
 
-    #[test]
     fn a_chest_screen_draws_the_background_labels_and_stacks_of_its_menu_type() {
         let table = stacks(
             Some(MenuType::Generic9x3),
@@ -553,5 +551,11 @@ mod tests {
             )),
             "the figure and the recipe book button are parts of the inventory screen only"
         );
+    }
+
+    #[test]
+    fn the_menu_screen_previews_a_drag_and_draws_a_chest() {
+        a_drag_of_ten_over_three_empty_entries_previews_three_and_caps_the_small_one();
+        a_chest_screen_draws_the_background_labels_and_stacks_of_its_menu_type();
     }
 }

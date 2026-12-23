@@ -42,6 +42,12 @@ fn cancel_landings(mut commands: Commands, landed: Query<Entity, With<Landed>>) 
 }
 
 #[test]
+fn a_review_that_cancels_a_start_or_a_landing_stops_it() {
+    a_start_that_its_review_cancels_leaves_the_block();
+    a_landing_that_its_review_cancels_places_nothing();
+    a_landing_at_a_cell_whose_first_landing_its_review_cancels_places_the_block();
+}
+
 fn a_start_that_its_review_cancels_leaves_the_block() {
     let mut app = app(Settings::default());
     app.add_systems(
@@ -58,7 +64,6 @@ fn a_start_that_its_review_cancels_leaves_the_block() {
     );
 }
 
-#[test]
 fn a_landing_that_its_review_cancels_places_nothing() {
     let mut app = app(Settings::default());
     app.add_systems(
@@ -94,7 +99,6 @@ fn cancel_the_first_landing(
     }
 }
 
-#[test]
 fn a_landing_at_a_cell_whose_first_landing_its_review_cancels_places_the_block() {
     let mut app = app(Settings::default());
     app.init_resource::<FirstCancelled>().add_systems(

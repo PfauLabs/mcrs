@@ -108,7 +108,6 @@ fn without_enchantments(stack: ItemStack) -> ItemStack {
     ItemStack::normalize(template, &*TABLE)
 }
 
-#[test]
 fn cases_naming_a_data_pack_entry_follow_the_links_of_the_world() {
     let sharp = enchanted(SWORD);
     let rows = [
@@ -133,7 +132,6 @@ fn cases_naming_a_data_pack_entry_follow_the_links_of_the_world() {
     }
 }
 
-#[test]
 fn an_absent_or_default_value_follows_the_prototype_and_the_removal() {
     let rows = [
         ("the prototype default matches", one(BOOK), Some(0)),
@@ -146,6 +144,12 @@ fn an_absent_or_default_value_follows_the_prototype_and_the_removal() {
     for (row, stack, expected) in rows {
         assert_eq!(select(&MODELS, "empty", &stack, true), expected, "{row}");
     }
+}
+
+#[test]
+fn a_component_select_follows_the_world_links_the_prototype_and_the_removal() {
+    cases_naming_a_data_pack_entry_follow_the_links_of_the_world();
+    an_absent_or_default_value_follows_the_prototype_and_the_removal();
 }
 
 fn item(fields: &str) -> String {

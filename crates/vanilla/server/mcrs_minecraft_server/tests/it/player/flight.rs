@@ -44,6 +44,14 @@ fn flying(server: &mut PlayServer, anchor: Entity) -> PlayerFlying {
 }
 
 #[test]
+fn a_flight_survives_a_rejoin_and_stops_on_death_or_near_the_ground() {
+    a_creative_player_that_leaves_in_flight_joins_in_flight();
+    pld_rst_002_a_creative_player_that_dies_in_flight_respawns_on_foot();
+    cmd_gm_003_a_change_to_creative_near_the_ground_stops_the_flight();
+    cmd_gm_007_each_change_in_one_tick_applies_to_the_flight();
+    cmd_gm_003_a_change_from_a_plugin_system_stops_the_flight_near_the_ground();
+}
+
 fn a_creative_player_that_leaves_in_flight_joins_in_flight() {
     for in_flight in [true, false] {
         let dir = temp_world_dir().unwrap();
@@ -96,7 +104,6 @@ fn a_creative_player_that_leaves_in_flight_joins_in_flight() {
     }
 }
 
-#[test]
 fn pld_rst_002_a_creative_player_that_dies_in_flight_respawns_on_foot() {
     let mut app = host_app::make_host_app();
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
@@ -133,7 +140,6 @@ fn pld_rst_002_a_creative_player_that_dies_in_flight_respawns_on_foot() {
     assert_eq!(flying(&mut server, anchor), PlayerFlying(false));
 }
 
-#[test]
 fn cmd_gm_003_a_change_to_creative_near_the_ground_stops_the_flight() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityPhysicsPlugin, VanillaLandedFlightPlugin));
@@ -171,7 +177,6 @@ fn cmd_gm_003_a_change_to_creative_near_the_ground_stops_the_flight() {
     }
 }
 
-#[test]
 fn cmd_gm_007_each_change_in_one_tick_applies_to_the_flight() {
     let mut server = PlayServer::start(host_app::make_host_app(), &[], 0);
     let (anchor, _) = server.join(PLAYER, "player");
@@ -222,7 +227,6 @@ fn spectators_leave(players: Query<(Entity, &PlayerGameMode)>, mut commands: Com
     }
 }
 
-#[test]
 fn cmd_gm_003_a_change_from_a_plugin_system_stops_the_flight_near_the_ground() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityPhysicsPlugin, VanillaLandedFlightPlugin));

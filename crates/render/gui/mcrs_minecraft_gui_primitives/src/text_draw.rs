@@ -154,7 +154,6 @@ mod tests {
     mod jar {
         use super::*;
 
-        #[test]
         fn a_plain_string_is_drawn_as_wide_as_it_measures() {
             let font = corpus_font();
             for text in ["§lBold§r text", "a§zb", "tail§"] {
@@ -172,7 +171,6 @@ mod tests {
             assert_eq!(font.exact_str_width("§lA"), font.advance('A', Weight::Bold));
         }
 
-        #[test]
         fn a_space_draws_nothing_and_bold_strikes_twice() {
             let mut out = Vec::new();
             draw_text(
@@ -207,7 +205,6 @@ mod tests {
             );
         }
 
-        #[test]
         fn an_italic_span_emits_italic_glyphs_without_changing_advance() {
             let font = corpus_font();
             let mut upright = Vec::new();
@@ -245,6 +242,13 @@ mod tests {
                 assert_eq!(italic.2, Slant::Italic);
                 assert_eq!((upright.0, upright.1), (italic.0, italic.1));
             }
+        }
+
+        #[test]
+        fn corpus_text_draws_as_wide_as_it_measures_with_bold_and_italic_glyphs() {
+            a_plain_string_is_drawn_as_wide_as_it_measures();
+            a_space_draws_nothing_and_bold_strikes_twice();
+            an_italic_span_emits_italic_glyphs_without_changing_advance();
         }
     }
 }

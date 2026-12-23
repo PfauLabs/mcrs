@@ -30,7 +30,7 @@ cargo test -p mcrs_minecraft_server --test it chat::
 
 Вот первая половина теста чата. Он добавляет плагин в измерения, подключает игрока, ставит в очередь строку чата и прогоняет два тика.
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/chat.rs" from="for (case, mode, message, broadcast, reply) in cases {" to=".collect();" title="Тест: подключиться, отправить строку чата, собрать пакеты" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/chat.rs" from="for (id, (case, mode, message, broadcast, reply)) in (1..).zip(cases) {" to=".collect();" title="Тест: подключиться, отправить строку чата, собрать пакеты" />
 
 Тест работает через `PlayServer`, обертку над приложением. Он использует такие вызовы:
 

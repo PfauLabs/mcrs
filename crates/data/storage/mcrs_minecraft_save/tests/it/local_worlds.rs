@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_registry_fixtures::test_registries;
-use mcrs_minecraft_save::{NewWorld, NewWorldMode, create_world, seed_from_text};
+use mcrs_minecraft_save::{NewWorld, NewWorldMode, SaveLock, create_world, seed_from_text};
 use mcrs_minecraft_world_preset::world_preset_keys::NORMAL;
 use serde::Deserialize;
 
@@ -30,7 +30,12 @@ static CAPTURE: LazyLock<Capture> =
 
 #[test]
 fn a_new_world_gets_the_folder_id_of_the_game() {
-    for row in &CAPTURE.folder_ids {
+    let blank = FolderIdRow {
+        name: "  ".to_owned(),
+        existing: vec!["New World".to_owned(), "New World (1)".to_owned()],
+        folder_id: "New World (2)".to_owned(),
+    };
+    for row in CAPTURE.folder_ids.iter().chain([&blank]) {
         let saves = std::env::temp_dir().join(format!("mcrs-folder-id-{}", uuid::Uuid::new_v4()));
         for folder in &row.existing {
             std::fs::create_dir_all(saves.join(folder)).unwrap();
@@ -43,8 +48,11 @@ fn a_new_world_gets_the_folder_id_of_the_game() {
             random_seed: 0,
         };
         let lock = create_world(&saves, &world, test_registries(), 0).unwrap();
-        assert_eq!(lock.dir(), saves.join(&row.folder_id), "{:?}", row.name);
+        let expected = saves.join(&row.folder_id);
+        assert_eq!(lock.dir(), expected, "{:?}", row.name);
+        assert!(SaveLock::is_held(lock.dir()).unwrap(), "{:?}", row.name);
         drop(lock);
+        assert!(!SaveLock::is_held(&expected).unwrap(), "{:?}", row.name);
         std::fs::remove_dir_all(saves).unwrap();
     }
 }

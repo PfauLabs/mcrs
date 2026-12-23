@@ -185,7 +185,6 @@ mod tests {
         )
     }
 
-    #[test]
     fn the_fov_slider_writes_the_options_and_its_caption_follows() {
         let mut app = options_app();
         assert_eq!(caption(&app, options_screen::FOV), "FOV: Normal");
@@ -329,7 +328,6 @@ mod tests {
         ),
     ];
 
-    #[test]
     fn each_option_widget_writes_its_option_and_shows_the_new_value() {
         for (sub_screen, clicks, change, widget, shown) in OPTION_CHANGES {
             let mut app = options_app();
@@ -344,7 +342,6 @@ mod tests {
         }
     }
 
-    #[test]
     fn improved_transparency_shows_after_the_list_scrolls_and_a_press_turns_it_on() {
         let mut app = options_app();
         open_sub_screen(&mut app, VIDEO);
@@ -361,7 +358,6 @@ mod tests {
         );
     }
 
-    #[test]
     fn the_gui_scale_values_follow_the_window_of_each_change() {
         let mut app = options_app();
         open_sub_screen(&mut app, &[VIDEO_BUTTON]);
@@ -407,7 +403,6 @@ mod tests {
         assert_eq!(gui_scale(&app), (3, "GUI Scale: 3".to_owned()));
     }
 
-    #[test]
     fn a_framebuffer_that_lowers_the_auto_scale_caps_the_shown_gui_scale() {
         let mut app = options_app();
         app.world_mut().resource_mut::<ClientOptions>().gui_scale = 3;
@@ -424,7 +419,6 @@ mod tests {
         assert_eq!(shown_choice(&app), Some(WidgetValue::Choice(2)));
     }
 
-    #[test]
     fn a_new_gui_size_moves_the_widgets_and_keeps_the_focus() {
         let mut app = options_app();
         open_sub_screen(&mut app, &[VIDEO_BUTTON]);
@@ -455,7 +449,6 @@ mod tests {
         );
     }
 
-    #[test]
     fn the_fullscreen_button_shows_a_change_from_the_key_and_inverts_the_stored_value() {
         let mut app = options_app();
         open_sub_screen(&mut app, &[VIDEO_BUTTON]);
@@ -476,7 +469,6 @@ mod tests {
         );
     }
 
-    #[test]
     fn controls_and_mouse_settings_close_to_the_screen_that_opened_them() {
         type Step = fn(&mut App);
         let open_mouse_settings: Step = |app| click(app, FIRST_ROW_BUTTON.0, FIRST_ROW_BUTTON.1);
@@ -527,5 +519,17 @@ mod tests {
                 ]
             );
         }
+    }
+
+    #[test]
+    fn the_option_screens_write_and_show_their_options_and_close_to_their_openers() {
+        the_fov_slider_writes_the_options_and_its_caption_follows();
+        each_option_widget_writes_its_option_and_shows_the_new_value();
+        improved_transparency_shows_after_the_list_scrolls_and_a_press_turns_it_on();
+        the_gui_scale_values_follow_the_window_of_each_change();
+        a_framebuffer_that_lowers_the_auto_scale_caps_the_shown_gui_scale();
+        a_new_gui_size_moves_the_widgets_and_keeps_the_focus();
+        the_fullscreen_button_shows_a_change_from_the_key_and_inverts_the_stored_value();
+        controls_and_mouse_settings_close_to_the_screen_that_opened_them();
     }
 }

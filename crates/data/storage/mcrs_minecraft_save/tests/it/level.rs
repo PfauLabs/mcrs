@@ -347,7 +347,6 @@ fn level_dat_with_only_its_required_key_reads_the_defaults() {
     );
 }
 
-#[test]
 fn an_unknown_key_fails_every_file_kind_by_name() {
     let unknown = |mut compound: NbtCompound| {
         compound.put_int("mcrs_unknown_key", 1);
@@ -494,6 +493,8 @@ fn every_saved_data_file_with_every_key_loads_and_writes_the_same_compound() {
         write_birth_clock(world, tick).unwrap();
     });
     assert_eq!(written, reread(payload));
+
+    world_gen_settings_keep_their_dimensions();
 }
 
 #[test]
@@ -687,7 +688,6 @@ fn every_file_kind_tagged(data_version: Option<NbtTag>) -> [Result<(), SaveError
     ]
 }
 
-#[test]
 fn foreign_data_version_is_rejected_by_name_on_every_file_kind() {
     let current = VERSION.world_version;
     for found in [4903, current - 1, current + 1] {
@@ -710,7 +710,6 @@ fn foreign_data_version_is_rejected_by_name_on_every_file_kind() {
     }
 }
 
-#[test]
 fn a_file_without_a_data_version_is_rejected_on_every_file_kind() {
     for (kind, result) in every_file_kind_tagged(None).into_iter().enumerate() {
         let Err(err) = result else {
@@ -722,6 +721,13 @@ fn a_file_without_a_data_version_is_rejected_on_every_file_kind() {
             "{err}"
         );
     }
+}
+
+#[test]
+fn every_file_kind_refuses_a_bad_file_by_name() {
+    an_unknown_key_fails_every_file_kind_by_name();
+    foreign_data_version_is_rejected_by_name_on_every_file_kind();
+    a_file_without_a_data_version_is_rejected_on_every_file_kind();
 }
 
 #[test]
@@ -760,7 +766,6 @@ fn world_gen_settings_without_dimensions_are_refused() {
     );
 }
 
-#[test]
 fn world_gen_settings_keep_their_dimensions() {
     let set = registries();
     let world = std::env::temp_dir().join(format!("mcrs_save_gen_{}", std::process::id()));

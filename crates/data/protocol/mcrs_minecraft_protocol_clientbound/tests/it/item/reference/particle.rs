@@ -93,7 +93,6 @@ fn particle_type_wire_ids_and_position_sources_match_the_golden() {
     assert_eq!(out, [1, 7, 0x3f, 0, 0, 0]);
 }
 
-#[test]
 fn every_golden_particle_matches_vanilla() {
     let labels: Vec<&str> = GOLDEN
         .lines()
@@ -109,7 +108,6 @@ fn every_golden_particle_matches_vanilla() {
     }
 }
 
-#[test]
 fn data_forms_validate_like_vanilla() {
     let error = |json: &str| read_json::<ParticleOptions>(json).unwrap_err().to_string();
     assert!(
@@ -157,7 +155,6 @@ fn data_forms_validate_like_vanilla() {
     );
 }
 
-#[test]
 fn level_particles_packet_matches_vanilla() {
     let bytes = hex(golden("particles_packet.wire"));
     let mut r = &bytes[..];
@@ -211,7 +208,6 @@ fn level_particles_packet_matches_vanilla() {
     }
 }
 
-#[test]
 fn block_states_read_from_data_resolve_like_vanilla() {
     let labels: Vec<&str> = GOLDEN
         .lines()
@@ -235,7 +231,6 @@ fn block_states_read_from_data_resolve_like_vanilla() {
     }
 }
 
-#[test]
 fn a_wire_value_that_names_no_known_entry_is_rejected_by_the_check() {
     use mcrs_minecraft_core::BlockStateNumber;
 
@@ -271,4 +266,13 @@ fn a_wire_value_that_names_no_known_entry_is_rejected_by_the_check() {
         let error = ParticleOptions::from_wire(decoded, &block_lookup()).unwrap_err();
         assert!(error.to_string().contains(message), "{label}: {error}");
     }
+}
+
+#[test]
+fn particle_options_read_write_and_validate_like_vanilla() {
+    every_golden_particle_matches_vanilla();
+    data_forms_validate_like_vanilla();
+    level_particles_packet_matches_vanilla();
+    block_states_read_from_data_resolve_like_vanilla();
+    a_wire_value_that_names_no_known_entry_is_rejected_by_the_check();
 }

@@ -40,39 +40,6 @@ fn state_of(block: &str) -> Option<VoxelId> {
         .map(|block| block.default_state_id.number().into())
 }
 
-#[test]
-fn water_and_leaves_land_where_the_lattice_says() {
-    let table = predicates().unwrap();
-    let water = table.get(state_of("minecraft:water").unwrap());
-    assert_eq!(
-        water,
-        HeightmapKinds::SURFACE | HeightmapKinds::MOTION | HeightmapKinds::NO_LEAVES
-    );
-
-    let leaves = table.get(state_of("minecraft:oak_leaves").unwrap());
-    assert_eq!(
-        leaves,
-        HeightmapKinds::SURFACE | HeightmapKinds::SOLID | HeightmapKinds::MOTION
-    );
-
-    assert_eq!(
-        table.get(state_of("minecraft:stone").unwrap()),
-        HeightmapKinds::all()
-    );
-    assert_eq!(
-        table.get(state_of("minecraft:glass").unwrap()),
-        HeightmapKinds::all()
-    );
-    assert_eq!(
-        table.get(state_of("minecraft:air").unwrap()),
-        HeightmapKinds::empty()
-    );
-    assert_eq!(
-        table.get(state_of("minecraft:short_grass").unwrap()),
-        HeightmapKinds::SURFACE
-    );
-}
-
 fn naive_heightmaps(
     sections: &[Option<(BlockPalette, BiomePalette)>],
     layout: ColumnLayout,
@@ -192,8 +159,37 @@ fn sample_column() -> Option<(Vec<Option<(BlockPalette, BiomePalette)>>, ColumnL
 }
 
 #[test]
-fn the_fused_pass_matches_the_naive_scan() {
+fn water_and_leaves_land_where_the_lattice_says_and_the_fused_pass_matches_the_naive_scan() {
     let table = predicates().unwrap();
+    let water = table.get(state_of("minecraft:water").unwrap());
+    assert_eq!(
+        water,
+        HeightmapKinds::SURFACE | HeightmapKinds::MOTION | HeightmapKinds::NO_LEAVES
+    );
+
+    let leaves = table.get(state_of("minecraft:oak_leaves").unwrap());
+    assert_eq!(
+        leaves,
+        HeightmapKinds::SURFACE | HeightmapKinds::SOLID | HeightmapKinds::MOTION
+    );
+
+    assert_eq!(
+        table.get(state_of("minecraft:stone").unwrap()),
+        HeightmapKinds::all()
+    );
+    assert_eq!(
+        table.get(state_of("minecraft:glass").unwrap()),
+        HeightmapKinds::all()
+    );
+    assert_eq!(
+        table.get(state_of("minecraft:air").unwrap()),
+        HeightmapKinds::empty()
+    );
+    assert_eq!(
+        table.get(state_of("minecraft:short_grass").unwrap()),
+        HeightmapKinds::SURFACE
+    );
+
     let (sections, layout) = sample_column().unwrap();
     let built = build_column_heightmaps(&sections, layout, table);
     let expected = naive_heightmaps(&sections, layout, table).unwrap();

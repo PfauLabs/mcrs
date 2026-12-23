@@ -116,11 +116,13 @@ fn every_join_into_a_dimension_sends_the_type_of_its_entry(app: &mut App) {
     );
 }
 
-fn presets_spawn_their_dimensions_with_their_entry_types(include: impl Fn(&str) -> bool) {
+fn presets_spawn_their_dimensions_with_their_entry_types(
+    failed: &mut Vec<String>,
+    include: impl Fn(&str) -> bool,
+) {
     let presets = test_registries().registry::<WorldPreset>().unwrap();
     assert!(presets.len() > 1, "the shipped presets are loaded");
 
-    let mut failed = Vec::new();
     let mut ran = false;
     for (_, name, _) in presets.iter() {
         let name = name.as_str();
@@ -131,7 +133,7 @@ fn presets_spawn_their_dimensions_with_their_entry_types(include: impl Fn(&str) 
         let dimensions = support::preset(name);
         let mut app = host_spawning(&dimensions);
         row(
-            &mut failed,
+            failed,
             &format!("{name} spawns each dimension with its entry type"),
             || {
                 every_shipped_preset_dimension_spawns_with_its_entry_type(
@@ -143,37 +145,42 @@ fn presets_spawn_their_dimensions_with_their_entry_types(include: impl Fn(&str) 
         );
         if name == "minecraft:beta" {
             row(
-                &mut failed,
+                failed,
                 "a dimension named unlike its type spawns with its entry type",
                 || a_dimension_named_unlike_its_type_spawns_with_its_entry_type(&mut app),
             );
             row(
-                &mut failed,
+                failed,
                 "every join into a dimension sends the type of its entry",
                 || every_join_into_a_dimension_sends_the_type_of_its_entry(&mut app),
             );
         }
     }
     assert!(ran, "no shipped preset was selected");
-    rows_hold(failed);
 }
 
 #[test]
-fn beta_preset_spawns_dimensions_with_entry_types_and_joins_send_them() {
-    presets_spawn_their_dimensions_with_their_entry_types(|name| name == "minecraft:beta");
+fn dimensions_take_the_types_of_their_preset() {
+    let mut failed = Vec::new();
+    presets_spawn_their_dimensions_with_their_entry_types(&mut failed, |name| {
+        name == "minecraft:beta"
+    });
+    dimensions_on_a_bare_host_have_the_sections_and_weather_of_their_type(&mut failed);
+    rows_hold(failed);
 }
 
 mod exhaustive {
     #[test]
     fn every_other_preset_spawns_its_dimensions_with_their_entry_types() {
-        super::presets_spawn_their_dimensions_with_their_entry_types(|name| {
+        let mut failed = Vec::new();
+        super::presets_spawn_their_dimensions_with_their_entry_types(&mut failed, |name| {
             name != "minecraft:beta"
         });
+        crate::support::rows_hold(failed);
     }
 }
 
-#[test]
-fn dimensions_on_a_bare_host_have_the_sections_and_weather_of_their_type() {
+fn dimensions_on_a_bare_host_have_the_sections_and_weather_of_their_type(failed: &mut Vec<String>) {
     let bounds = [
         ("minecraft:beta", 128, 0, 8, 0),
         ("minecraft:overworld", 384, -64, 24, -4),
@@ -197,12 +204,11 @@ fn dimensions_on_a_bare_host_have_the_sections_and_weather_of_their_type() {
     }
     drain_dim_spawn_queue(&mut app);
 
-    let mut failed = Vec::new();
     for (index, (dimension_type, height, min_y, sections, min_section)) in
         bounds.into_iter().enumerate()
     {
         row(
-            &mut failed,
+            failed,
             &format!("{dimension_type} gives vanilla sections"),
             || {
                 let label = host_app::label_of(&app, &format!("test:bounds_{index}"));
@@ -218,7 +224,7 @@ fn dimensions_on_a_bare_host_have_the_sections_and_weather_of_their_type() {
     }
     for (key, dimension_type, expected) in weather {
         row(
-            &mut failed,
+            failed,
             &format!("{key} of type {dimension_type} has weather"),
             || assert_has_weather(&mut app, key, dimension_type, expected),
         );
@@ -229,12 +235,11 @@ fn dimensions_on_a_bare_host_have_the_sections_and_weather_of_their_type() {
         host_app::enqueue_spawn(&mut apart, key, dimension_type);
         drain_dim_spawn_queue(&mut apart);
         row(
-            &mut failed,
+            failed,
             &format!("{key} of type {dimension_type} has weather"),
             || assert_has_weather(&mut apart, key, dimension_type, expected),
         );
     }
-    rows_hold(failed);
 }
 
 fn assert_has_weather(app: &mut App, key: &str, dimension_type: &str, expected: bool) {

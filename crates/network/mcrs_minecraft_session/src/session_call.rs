@@ -212,11 +212,11 @@ mod tests {
         let handle = thread::spawn(move || {
             let (mut stream, _) = listener.accept().unwrap();
             read_request(&mut stream);
-            thread::sleep(Duration::from_millis(600));
+            thread::sleep(Duration::from_millis(250));
             listener.set_nonblocking(true).unwrap();
             listener.accept().is_ok()
         });
-        let call = SessionCall::with_limit(Duration::from_millis(150));
+        let call = SessionCall::with_limit(Duration::from_millis(100));
         assert_eq!(
             call.join(&join_request(&url)),
             Err(JoinFailure::ServersUnavailable)

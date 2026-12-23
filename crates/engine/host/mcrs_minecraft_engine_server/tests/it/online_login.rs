@@ -138,85 +138,83 @@ async fn profile_after_login(
 const BOTH_VERSIONS: [i32; 2] = [PROTOCOL_26_3, VERSION.protocol_version];
 
 #[test]
-fn login_seq_002_an_online_login_ends_with_the_profile_of_the_session_server() {
-    for protocol_version in BOTH_VERSIONS {
-        with_server(online_server(), async |address| {
-            let profile = profile_after_login(address, protocol_version, record_join)
-                .await
-                .unwrap_or_else(|reason| panic!("{protocol_version}: {reason}"));
-            assert_eq!(profile.id, ACCOUNT_ID, "{protocol_version}");
-            assert_eq!(profile.username, NAME, "{protocol_version}");
-        });
-        let asked = ASKED.lock().unwrap();
-        let last = asked.last().expect("the server asked the session server");
-        assert_eq!(last.name, NAME, "{protocol_version}");
-        assert_eq!(
-            last.client_ip,
-            Some(Ipv4Addr::LOCALHOST.into()),
-            "{protocol_version}"
-        );
-    }
-}
-
-#[test]
-fn login_err_005_a_join_that_the_session_server_denies_ends_in_a_readable_disconnect() {
-    for protocol_version in BOTH_VERSIONS {
-        with_server(online_server(), async |address| {
-            let reason = join_as(address, protocol_version, skip_join)
-                .await
-                .err()
-                .expect("the login is refused");
-            assert!(
-                reason.contains("multiplayer.disconnect.unverified_username"),
-                "{protocol_version}: {reason}"
-            );
-        });
-    }
-}
-
-#[test]
-fn login_err_005_a_wrong_26_3_challenge_ends_in_an_encrypted_readable_disconnect() {
+fn login_seq_002_and_err_005_an_online_server_admits_a_verified_login_and_explains_a_refusal() {
     with_server(online_server(), async |address| {
-        let mut io = PacketIo::connect(address).await.unwrap();
-        io.send_packet(&ServerboundHandshake {
-            protocol_version: VarInt(PROTOCOL_26_3),
-            server_address: Bounded(&address.ip().to_string()),
-            server_port: address.port(),
-            intent: Intent::Login,
-        })
-        .await
-        .unwrap();
-        io.send_packet(&ServerboundHello {
-            username: Bounded(NAME),
-            profile_id: Uuid::nil(),
-        })
-        .await
-        .unwrap();
-        let hello = io
-            .recv_packet::<login_26_3::ClientboundHello>()
-            .await
-            .unwrap();
-        let mut challenge: [u8; 4] = hello.verify_token.try_into().unwrap();
-        challenge[0] ^= 1;
-        let secret = [5u8; 16];
-        let encrypted =
-            EncryptedKeyExchange::encrypt(hello.public_key, &mut rand::rng(), &secret, &challenge)
-                .unwrap();
-        io.send_packet(&login_26_3::ServerboundKey {
-            shared_secret: &encrypted.secret,
-            verify_token: &encrypted.challenge,
-        })
-        .await
-        .unwrap();
-        io.switch_cipher(&StreamKeyPair::shared_secret(secret));
-        let disconnect = io
-            .recv_packet::<ClientboundLoginDisconnect>()
-            .await
-            .unwrap();
-        let reason = format!("{:?}", disconnect.reason.0);
-        assert!(reason.contains("disconnect.genericReason"), "{reason}");
-        assert!(reason.contains("Internal Exception"), "{reason}");
+        for protocol_version in BOTH_VERSIONS {
+            a_verified_login_ends_with_the_profile(address, protocol_version).await;
+            a_denied_join_ends_in_a_readable_disconnect(address, protocol_version).await;
+        }
+        a_wrong_26_3_challenge_ends_in_an_encrypted_readable_disconnect(address).await;
     });
+}
+
+async fn a_verified_login_ends_with_the_profile(address: SocketAddr, protocol_version: i32) {
+    let profile = profile_after_login(address, protocol_version, record_join)
+        .await
+        .unwrap_or_else(|reason| panic!("{protocol_version}: {reason}"));
+    assert_eq!(profile.id, ACCOUNT_ID, "{protocol_version}");
+    assert_eq!(profile.username, NAME, "{protocol_version}");
+    let asked = ASKED.lock().unwrap();
+    let last = asked.last().expect("the server asked the session server");
+    assert_eq!(last.name, NAME, "{protocol_version}");
+    assert_eq!(
+        last.client_ip,
+        Some(Ipv4Addr::LOCALHOST.into()),
+        "{protocol_version}"
+    );
+}
+
+async fn a_denied_join_ends_in_a_readable_disconnect(address: SocketAddr, protocol_version: i32) {
+    let reason = join_as(address, protocol_version, skip_join)
+        .await
+        .err()
+        .expect("the login is refused");
+    assert!(
+        reason.contains("multiplayer.disconnect.unverified_username"),
+        "{protocol_version}: {reason}"
+    );
+}
+
+async fn a_wrong_26_3_challenge_ends_in_an_encrypted_readable_disconnect(address: SocketAddr) {
+    let mut io = PacketIo::connect(address).await.unwrap();
+    io.send_packet(&ServerboundHandshake {
+        protocol_version: VarInt(PROTOCOL_26_3),
+        server_address: Bounded(&address.ip().to_string()),
+        server_port: address.port(),
+        intent: Intent::Login,
+    })
+    .await
+    .unwrap();
+    io.send_packet(&ServerboundHello {
+        username: Bounded(NAME),
+        profile_id: Uuid::nil(),
+    })
+    .await
+    .unwrap();
+    let hello = io
+        .recv_packet::<login_26_3::ClientboundHello>()
+        .await
+        .unwrap();
+    let mut challenge: [u8; 4] = hello.verify_token.try_into().unwrap();
+    challenge[0] ^= 1;
+    let secret = [5u8; 16];
+    let encrypted =
+        EncryptedKeyExchange::encrypt(hello.public_key, &mut rand::rng(), &secret, &challenge)
+            .unwrap();
+    io.send_packet(&login_26_3::ServerboundKey {
+        shared_secret: &encrypted.secret,
+        verify_token: &encrypted.challenge,
+    })
+    .await
+    .unwrap();
+    io.switch_cipher(&StreamKeyPair::shared_secret(secret));
+    let disconnect = io
+        .recv_packet::<ClientboundLoginDisconnect>()
+        .await
+        .unwrap();
+    let reason = format!("{:?}", disconnect.reason.0);
+    assert!(reason.contains("disconnect.genericReason"), "{reason}");
+    assert!(reason.contains("Internal Exception"), "{reason}");
 }
 
 #[test]
@@ -262,8 +260,16 @@ fn login_cfg_002_the_owner_of_an_online_server_joins_without_an_account_and_a_gu
     });
 }
 
-fn unavailable(_session: &SessionCall, _request: &HasJoinedRequest<'_>) -> HasJoinedClass {
-    HasJoinedClass::Unavailable
+const NOT_VERIFIED_PEER: Ipv4Addr = Ipv4Addr::new(203, 0, 113, 7);
+
+fn not_verified_or_unavailable(
+    _session: &SessionCall,
+    request: &HasJoinedRequest<'_>,
+) -> HasJoinedClass {
+    match request.client_ip {
+        Some(ip) if ip != IpAddr::from(NOT_VERIFIED_PEER) => HasJoinedClass::Unavailable,
+        _ => HasJoinedClass::NotVerified,
+    }
 }
 
 #[test]
@@ -278,13 +284,17 @@ fn login_cfg_002_a_peer_behind_a_proxy_is_the_owner_only_from_a_loopback_client_
         },
         ..online_server()
     };
-    let rows: [(&str, bool, HasJoinedCall, &str, bool); 4] = [
-        ("offline", false, fake_has_joined, "203.0.113.7", false),
-        ("not verified", true, fake_has_joined, "203.0.113.7", false),
-        ("unavailable", true, unavailable, "203.0.113.7", false),
-        ("loopback client", true, unavailable, "127.0.0.1", true),
+    let offline: &[(&str, Ipv4Addr, bool)] = &[("offline", NOT_VERIFIED_PEER, false)];
+    let online: &[(&str, Ipv4Addr, bool)] = &[
+        ("not verified", NOT_VERIFIED_PEER, false),
+        ("unavailable", Ipv4Addr::new(203, 0, 113, 8), false),
+        ("loopback client", Ipv4Addr::LOCALHOST, true),
     ];
-    for (case, online_mode, has_joined_call, source, owner) in rows {
+    let servers: [(bool, HasJoinedCall, _); 2] = [
+        (false, fake_has_joined, offline),
+        (true, not_verified_or_unavailable, online),
+    ];
+    for (online_mode, has_joined_call, peers) in servers {
         with_worlds(
             DimensionWorldsPlugin {
                 host: Some(WorldHost {
@@ -295,21 +305,25 @@ fn login_cfg_002_a_peer_behind_a_proxy_is_the_owner_only_from_a_loopback_client_
             },
             owner_server(online_mode, has_joined_call),
             async |address| {
-                let mut stream = TcpStream::connect(address).await.unwrap();
-                send_proxy_header(&mut stream, source).await;
-                let joined = join(
-                    PacketIo::new(stream),
-                    request(address, VERSION.protocol_version, skip_join),
-                )
-                .await
-                .map_err(|error| format!("{error:#}"));
-                match (owner, joined) {
-                    (true, Ok(joined)) => assert_eq!(joined.profile.id, owner_id, "{case}"),
-                    (false, Err(reason)) => assert!(
-                        reason.contains("multiplayer.disconnect.unverified_username"),
-                        "{case}: {reason}"
-                    ),
-                    (owner, joined) => panic!("{case}: owner {owner}, joined {}", joined.is_ok()),
+                for &(case, source, owner) in peers {
+                    let mut stream = TcpStream::connect(address).await.unwrap();
+                    send_proxy_header(&mut stream, &source.to_string()).await;
+                    let joined = join(
+                        PacketIo::new(stream),
+                        request(address, VERSION.protocol_version, skip_join),
+                    )
+                    .await
+                    .map_err(|error| format!("{error:#}"));
+                    match (owner, joined) {
+                        (true, Ok(joined)) => assert_eq!(joined.profile.id, owner_id, "{case}"),
+                        (false, Err(reason)) => assert!(
+                            reason.contains("multiplayer.disconnect.unverified_username"),
+                            "{case}: {reason}"
+                        ),
+                        (owner, joined) => {
+                            panic!("{case}: owner {owner}, joined {}", joined.is_ok())
+                        }
+                    }
                 }
             },
         );

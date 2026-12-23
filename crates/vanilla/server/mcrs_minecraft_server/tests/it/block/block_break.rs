@@ -1,4 +1,4 @@
-use bevy_app::Last;
+use bevy_app::{App, Last};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -43,7 +43,7 @@ use mcrs_minecraft_server::{
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};
-use crate::support::{Captured, Out, capture, ticks};
+use crate::support::{Captured, Out, capture, rows_hold, run_case, ticks};
 
 const BREAKER: Uuid = Uuid::from_u128(1);
 const STONE: &str = "minecraft:stone";
@@ -62,13 +62,17 @@ struct Breaker {
     dimension: Entity,
 }
 
-fn server() -> PlayServer {
-    let mut server = PlayServer::start(host_app::make_host_app(), &[], 0);
+fn start(app: App) -> PlayServer {
+    let mut server = PlayServer::start(app, &[], 0);
     let dim = server.dim;
     let sub_app = host_app::sub_app(&mut server.app, dim);
     sub_app.init_resource::<Captured>();
     sub_app.add_systems(Last, capture);
     server
+}
+
+fn server() -> PlayServer {
+    start(host_app::make_host_app())
 }
 
 fn start_action(pos: BlockPos, sequence: i32) -> ServerboundPlayerAction {
@@ -276,33 +280,6 @@ fn break_at(server: &mut PlayServer, mode: GameMode, state: BlockStateId, pos: B
     answers(&out, &breaker, pos)
 }
 
-#[test]
-fn brk_brk_001_the_breaker_gets_the_new_state_and_then_the_ack() {
-    let mut server = server();
-    let stone = default_state(&mut server, STONE);
-
-    let answer = break_at(&mut server, GameMode::Creative, stone, NEAR);
-
-    assert_eq!(answer.breaker, ["block_update 0", "ack 5"]);
-}
-
-#[test]
-fn brk_brk_003_an_observer_gets_the_level_event_and_then_the_new_state() {
-    let mut server = server();
-    let stone = default_state(&mut server, STONE);
-
-    let answer = break_at(&mut server, GameMode::Creative, stone, NEAR);
-
-    assert_eq!(
-        answer.watcher,
-        [
-            format!("level_event 2001 {}", stone.number()),
-            "block_update 0".to_owned()
-        ]
-    );
-}
-
-#[test]
 fn brk_ref_001_adventure_and_spectator_modes_get_the_current_state_and_then_the_ack() {
     for mode in [GameMode::Adventure, GameMode::Spectator] {
         let mut server = server();
@@ -322,7 +299,6 @@ fn brk_ref_001_adventure_and_spectator_modes_get_the_current_state_and_then_the_
     }
 }
 
-#[test]
 fn brk_ord_001_reach_comes_before_the_game_mode() {
     for mode in [GameMode::Creative, GameMode::Adventure, GameMode::Spectator] {
         let mut server = server();
@@ -335,7 +311,6 @@ fn brk_ord_001_reach_comes_before_the_game_mode() {
     }
 }
 
-#[test]
 fn brk_ord_001_an_abort_out_of_reach_gets_only_the_ack() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -352,14 +327,10 @@ fn brk_ord_001_an_abort_out_of_reach_gets_only_the_ack() {
     assert_eq!(answer.watcher, Vec::<String>::new());
 }
 
-#[test]
 fn brk_srv_012_range_modifier_allows_break_beyond_base_reach() {
     let mut app = host_app::make_host_app();
     app.add_plugins(VanillaEntityAttributesPlugin);
-    let mut server = PlayServer::start(app, &[], 0);
-    let sub_app = host_app::sub_app(&mut server.app, server.dim);
-    sub_app.init_resource::<Captured>();
-    sub_app.add_systems(Last, capture);
+    let mut server = start(app);
     let stone = default_state(&mut server, STONE);
     let breaker = breaker_at(&mut server, GameMode::Creative, stone, NEAR);
     let player = server.player(breaker.anchor);
@@ -391,12 +362,51 @@ fn brk_srv_012_range_modifier_allows_break_beyond_base_reach() {
     );
 }
 
-#[test]
 fn brk_ack_002_air_gets_only_the_ack_and_an_observer_gets_a_level_event() {
     let answer = break_at(&mut server(), GameMode::Creative, BlockStateId::AIR, NEAR);
 
     assert_eq!(answer.breaker, ["ack 5"]);
     assert_eq!(answer.watcher, ["level_event 2001 0"]);
+}
+
+fn brk_brk_001_003_009_srv_002_a_block_that_breaks_at_once_gives_its_event_and_the_new_state() {
+    for (mode, block) in [
+        (GameMode::Creative, STONE),
+        (GameMode::Creative, "minecraft:fire"),
+        (GameMode::Creative, "minecraft:soul_fire"),
+        (GameMode::Survival, "minecraft:short_grass"),
+    ] {
+        let mut server = server();
+        let old = default_state(&mut server, block);
+
+        let answer = break_at(&mut server, mode, old, NEAR);
+
+        assert_eq!(answer.breaker, ["block_update 0", "ack 5"], "{block}");
+        assert_eq!(
+            answer.watcher,
+            [
+                format!("level_event 2001 {}", old.number()),
+                "block_update 0".to_owned()
+            ],
+            "{block}"
+        );
+    }
+}
+
+fn assert_break_leaves(server: &mut PlayServer, old: BlockStateId, new: BlockStateId, case: &str) {
+    let answer = break_at(server, GameMode::Creative, old, NEAR);
+
+    let update = format!("block_update {}", new.number());
+    assert_eq!(
+        answer.breaker,
+        [update.clone(), "ack 5".to_owned()],
+        "{case}"
+    );
+    assert_eq!(
+        answer.watcher,
+        [format!("level_event 2001 {}", old.number()), update],
+        "{case}"
+    );
 }
 
 fn assert_fluid_stays(server: &mut PlayServer, fluid: BlockStateId) {
@@ -410,7 +420,6 @@ fn assert_fluid_stays(server: &mut PlayServer, fluid: BlockStateId) {
     );
 }
 
-#[test]
 fn brk_ack_004_a_fluid_at_a_level_up_to_8_stays() {
     let flowing = |data: &BlockStateData| data.fluid.is_some_and(|fluid| !fluid.source);
     for block in ["minecraft:water", "minecraft:lava"] {
@@ -424,7 +433,6 @@ fn brk_ack_004_a_fluid_at_a_level_up_to_8_stays() {
     }
 }
 
-#[test]
 fn brk_ack_005_a_fluid_above_level_8_changes_to_level_8() {
     for block in ["minecraft:water", "minecraft:lava"] {
         for level in ["9", "15"] {
@@ -432,24 +440,11 @@ fn brk_ack_005_a_fluid_above_level_8_changes_to_level_8() {
             let old = part_state(&mut server, block, &[("level", level)]);
             let new = part_state(&mut server, block, &[("level", "8")]);
 
-            let answer = break_at(&mut server, GameMode::Creative, old, NEAR);
-
-            let update = format!("block_update {}", new.number());
-            assert_eq!(
-                answer.breaker,
-                [update.clone(), "ack 5".to_owned()],
-                "{block} {level}"
-            );
-            assert_eq!(
-                answer.watcher,
-                [format!("level_event 2001 {}", old.number()), update],
-                "{block} {level}"
-            );
+            assert_break_leaves(&mut server, old, new, &format!("{block} {level}"));
         }
     }
 }
 
-#[test]
 fn brk_ack_003_a_block_that_holds_water_changes_to_a_water_source() {
     for block in [
         "minecraft:oak_slab",
@@ -466,19 +461,7 @@ fn brk_ack_003_a_block_that_holds_water_changes_to_a_water_source() {
         let old = state_of(&mut server, block, holds_water);
         let water = default_state(&mut server, "minecraft:water");
 
-        let answer = break_at(&mut server, GameMode::Creative, old, NEAR);
-
-        let update = format!("block_update {}", water.number());
-        assert_eq!(
-            answer.breaker,
-            [update.clone(), "ack 5".to_owned()],
-            "{block}"
-        );
-        assert_eq!(
-            answer.watcher,
-            [format!("level_event 2001 {}", old.number()), update],
-            "{block}"
-        );
+        assert_break_leaves(&mut server, old, water, block);
     }
 }
 
@@ -490,7 +473,6 @@ fn answer_to(server: &mut PlayServer, kind: PlayerAction) -> (Breaker, Answer) {
     (breaker, answer)
 }
 
-#[test]
 fn brk_req_002_a_change_and_a_stop_get_only_the_ack() {
     for kind in [
         PlayerAction::ChangeDestroyDirection,
@@ -503,7 +485,6 @@ fn brk_req_002_a_change_and_a_stop_get_only_the_ack() {
     }
 }
 
-#[test]
 fn brk_req_002_an_abort_gets_the_ack_and_an_observer_gets_a_destruction_of_255() {
     let (breaker, answer) = answer_to(&mut server(), PlayerAction::AbortDestroyBlock);
 
@@ -515,26 +496,6 @@ fn brk_req_002_an_abort_gets_the_ack_and_an_observer_gets_a_destruction_of_255()
             player_network_id(breaker.session)
         )]
     );
-}
-
-#[test]
-fn brk_brk_009_a_start_action_breaks_fire_without_an_extinguish_event() {
-    for block in ["minecraft:fire", "minecraft:soul_fire"] {
-        let mut server = server();
-        let fire = default_state(&mut server, block);
-
-        let answer = break_at(&mut server, GameMode::Creative, fire, NEAR);
-
-        assert_eq!(answer.breaker, ["block_update 0", "ack 5"], "{block}");
-        assert_eq!(
-            answer.watcher,
-            [
-                format!("level_event 2001 {}", fire.number()),
-                "block_update 0".to_owned()
-            ],
-            "{block}"
-        );
-    }
 }
 
 fn breaker_beside(
@@ -559,7 +520,6 @@ fn below_the_world(config: &DimensionTypeConfig) -> i32 {
     config.min_y - 1
 }
 
-#[test]
 fn brk_ref_001_each_action_above_the_height_limit_gets_void_air_and_then_the_ack() {
     for kind in [
         PlayerAction::StartDestroyBlock,
@@ -589,7 +549,6 @@ fn brk_ref_001_each_action_above_the_height_limit_gets_void_air_and_then_the_ack
     }
 }
 
-#[test]
 fn brk_ord_002_below_the_height_limit_an_observer_gets_a_level_event_of_void_air() {
     let mut server = server();
     let void_air = default_state(&mut server, "minecraft:void_air");
@@ -610,7 +569,6 @@ fn brk_ord_002_below_the_height_limit_an_observer_gets_a_level_event_of_void_air
     );
 }
 
-#[test]
 fn brk_ord_001_below_the_height_limit_adventure_mode_gets_void_air() {
     let mut server = server();
     let void_air = default_state(&mut server, "minecraft:void_air");
@@ -632,7 +590,6 @@ fn brk_ord_001_below_the_height_limit_adventure_mode_gets_void_air() {
     assert_eq!(answer.watcher, Vec::<String>::new());
 }
 
-#[test]
 fn brk_seq_005_a_negative_sequence_breaks_the_block_and_closes_the_connection() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -663,7 +620,6 @@ fn brk_seq_005_a_negative_sequence_breaks_the_block_and_closes_the_connection() 
     );
 }
 
-#[test]
 fn a_stop_in_adventure_mode_does_not_send_the_block() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -678,7 +634,6 @@ fn a_stop_in_adventure_mode_does_not_send_the_block() {
     assert_eq!(answers(&out, &breaker, NEAR).breaker, ["ack 5"]);
 }
 
-#[test]
 fn brk_seq_003_a_start_a_stop_and_an_abort_in_one_tick_break_with_one_ack() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -703,7 +658,6 @@ fn brk_seq_003_a_start_a_stop_and_an_abort_in_one_tick_break_with_one_ack() {
     );
 }
 
-#[test]
 fn brk_seq_003_the_same_start_three_times_in_one_tick_breaks_the_block_once() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -727,7 +681,6 @@ fn brk_seq_003_the_same_start_three_times_in_one_tick_breaks_the_block_once() {
     );
 }
 
-#[test]
 fn brk_seq_001_requests_of_one_tick_get_one_ack_with_the_highest_sequence() {
     let mut server = server();
     let breaker = join(&mut server, GameMode::Creative);
@@ -823,7 +776,6 @@ fn upper_and_lower(server: &mut PlayServer, block: &str) -> (Part, Part) {
     )
 }
 
-#[test]
 fn brk_prt_001_breaking_either_half_of_a_tall_block_removes_both() {
     for block in [
         "minecraft:tall_grass",
@@ -839,7 +791,6 @@ fn brk_prt_001_breaking_either_half_of_a_tall_block_removes_both() {
     }
 }
 
-#[test]
 fn brk_prt_001_breaking_either_part_of_a_bed_removes_both() {
     for (facing, offset) in [
         ("south", IVec3::Z),
@@ -876,35 +827,24 @@ fn brk_prt_001_breaking_either_part_of_a_bed_removes_both() {
     }
 }
 
-#[test]
-fn brk_prt_001_a_half_alone_does_not_take_the_block_next_to_it() {
-    let mut server = server();
-    let stone = default_state(&mut server, STONE);
-    let upper = part_state(&mut server, "minecraft:tall_grass", &[("half", "upper")]);
-    let above = NEAR + IVec3::Y;
-    let breaker = breaker_at(&mut server, GameMode::Creative, stone, NEAR);
-    place(&mut server, &breaker, above, upper);
+fn brk_prt_001_a_half_alone_or_of_another_block_is_left_alone() {
+    for (block, values) in [
+        (STONE, &[][..]),
+        ("minecraft:oak_door", &[("half", "lower")]),
+    ] {
+        let mut server = server();
+        let below = part_state(&mut server, block, values);
+        let upper = part_state(&mut server, "minecraft:tall_grass", &[("half", "upper")]);
+        let above = NEAR + IVec3::Y;
+        let breaker = breaker_at(&mut server, GameMode::Creative, below, NEAR);
+        place(&mut server, &breaker, above, upper);
 
-    let out = send(&mut server, &breaker, &start_action(above, 5));
+        let out = send(&mut server, &breaker, &start_action(above, 5));
 
-    assert_eq!(answers(&out, &breaker, NEAR).breaker, ["ack 5"]);
+        assert_eq!(answers(&out, &breaker, NEAR).breaker, ["ack 5"], "{block}");
+    }
 }
 
-#[test]
-fn brk_prt_001_a_half_of_another_block_is_left_alone() {
-    let mut server = server();
-    let door = part_state(&mut server, "minecraft:oak_door", &[("half", "lower")]);
-    let grass = part_state(&mut server, "minecraft:tall_grass", &[("half", "upper")]);
-    let above = NEAR + IVec3::Y;
-    let breaker = breaker_at(&mut server, GameMode::Creative, door, NEAR);
-    place(&mut server, &breaker, above, grass);
-
-    let out = send(&mut server, &breaker, &start_action(above, 5));
-
-    assert_eq!(answers(&out, &breaker, NEAR).breaker, ["ack 5"]);
-}
-
-#[test]
 fn a_pair_across_two_sections_gets_one_block_update_for_each() {
     let upper_pos = BlockPos::new(10, 64, 8);
     let lower_pos = BlockPos::new(10, 63, 8);
@@ -930,7 +870,6 @@ fn a_pair_across_two_sections_gets_one_block_update_for_each() {
     );
 }
 
-#[test]
 fn blocks_of_one_section_that_change_to_different_states_carry_each_state() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -979,7 +918,6 @@ fn exists(server: &mut PlayServer, entity: Entity) -> bool {
     server.world().get_entity(entity).is_ok()
 }
 
-#[test]
 fn a_broken_block_takes_only_its_own_block_entity() {
     let mut server = server();
     let chest = default_state(&mut server, "minecraft:chest");
@@ -995,7 +933,6 @@ fn a_broken_block_takes_only_its_own_block_entity() {
     assert!(exists(&mut server, kept));
 }
 
-#[test]
 fn a_broken_bed_takes_the_block_entity_of_both_parts() {
     let mut server = server();
     let foot = part_state(
@@ -1020,7 +957,6 @@ fn a_broken_bed_takes_the_block_entity_of_both_parts() {
     assert!(!exists(&mut server, of_head));
 }
 
-#[test]
 fn a_new_state_of_the_same_block_keeps_the_block_entity() {
     let mut server = server();
     let north = part_state(&mut server, "minecraft:chest", &[("facing", "north")]);
@@ -1083,7 +1019,6 @@ fn cracks(out: &[Out]) -> Vec<(BlockPos, i8)> {
         .collect()
 }
 
-#[test]
 fn brk_srv_001_a_start_begins_a_dig_with_the_face_of_the_request() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -1102,24 +1037,6 @@ fn brk_srv_001_a_start_begins_a_dig_with_the_face_of_the_request() {
     );
 }
 
-#[test]
-fn brk_srv_002_a_block_with_a_hardness_of_0_breaks_at_the_start() {
-    let mut server = server();
-    let grass = default_state(&mut server, "minecraft:short_grass");
-
-    let answer = break_at(&mut server, GameMode::Survival, grass, NEAR);
-
-    assert_eq!(answer.breaker, ["block_update 0", "ack 5"]);
-    assert_eq!(
-        answer.watcher,
-        [
-            format!("level_event 2001 {}", grass.number()),
-            "block_update 0".to_owned()
-        ]
-    );
-}
-
-#[test]
 fn brk_srv_003_a_start_at_a_new_position_replaces_the_dig() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -1148,7 +1065,6 @@ fn brk_srv_003_a_start_at_a_new_position_replaces_the_dig() {
     );
 }
 
-#[test]
 fn brk_srv_004_each_tick_sends_a_hit_event_and_each_new_stage() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -1175,7 +1091,6 @@ fn brk_srv_004_each_tick_sends_a_hit_event_and_each_new_stage() {
     assert!((14..=15).contains(&first), "the stage 1 came at {first}");
 }
 
-#[test]
 fn brk_srv_005_the_stages_pass_9_and_the_hit_events_stop_above_a_progress_of_1() {
     let mut server = server();
     let dirt = default_state(&mut server, DIRT);
@@ -1203,7 +1118,6 @@ fn aborted(server: &mut PlayServer, breaker: &Breaker, at: BlockPos) -> Vec<(Blo
     cracks(&out)
 }
 
-#[test]
 fn brk_srv_006_an_abort_ends_the_dig_and_removes_the_cracks() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -1223,7 +1137,6 @@ fn brk_srv_006_an_abort_ends_the_dig_and_removes_the_cracks() {
     );
 }
 
-#[test]
 fn brk_srv_007_a_face_change_sets_the_face_of_the_dig_from_any_position() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -1246,7 +1159,6 @@ fn brk_srv_007_a_face_change_sets_the_face_of_the_dig_from_any_position() {
     assert_eq!(answer.watcher, ["level_event 2019 3", "level_event 2020 3"]);
 }
 
-#[test]
 fn brk_srv_008_a_finish_at_a_progress_of_0_7_breaks_the_block() {
     let mut server = server();
     let dirt = default_state(&mut server, DIRT);
@@ -1267,7 +1179,6 @@ fn brk_srv_008_a_finish_at_a_progress_of_0_7_breaks_the_block() {
     );
 }
 
-#[test]
 fn brk_srv_009_an_early_finish_breaks_the_block_when_the_progress_reaches_1() {
     let mut server = server();
     let dirt = default_state(&mut server, DIRT);
@@ -1292,7 +1203,6 @@ fn brk_srv_009_an_early_finish_breaks_the_block_when_the_progress_reaches_1() {
     );
 }
 
-#[test]
 fn brk_srv_009_a_new_dig_and_the_delayed_break_both_do_their_steps() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -1313,7 +1223,6 @@ fn brk_srv_009_a_new_dig_and_the_delayed_break_both_do_their_steps() {
     assert_eq!(cracks(&out), [(NEAR, 1)], "the delayed break goes on");
 }
 
-#[test]
 fn brk_srv_009_a_delayed_break_ends_when_its_block_changes() {
     let mut server = server();
     let dirt = default_state(&mut server, DIRT);
@@ -1337,7 +1246,6 @@ enum RefusedFinish {
     OutOfReach,
 }
 
-#[test]
 fn brk_srv_010_a_refused_finish_gets_only_the_ack_and_the_dig_continues() {
     for case in [
         RefusedFinish::NoDig,
@@ -1381,7 +1289,6 @@ fn brk_srv_010_a_refused_finish_gets_only_the_ack_and_the_dig_continues() {
     }
 }
 
-#[test]
 fn brk_srv_012_the_reach_is_5_5_blocks_in_survival_mode() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -1411,14 +1318,10 @@ fn brk_srv_012_the_reach_is_5_5_blocks_in_survival_mode() {
     }
 }
 
-#[test]
 fn atr_src_003_creative_mode_reaches_a_block_that_survival_mode_does_not() {
     let mut app = host_app::make_host_app();
     app.add_plugins((VanillaEntityAttributesPlugin, VanillaCreativeRangePlugin));
-    let mut server = PlayServer::start(app, &[], 0);
-    let sub_app = host_app::sub_app(&mut server.app, server.dim);
-    sub_app.init_resource::<Captured>();
-    sub_app.add_systems(Last, capture);
+    let mut server = start(app);
     let stone = default_state(&mut server, STONE);
     let breaker = digger_at(&mut server, stone, NEAR);
     let player = server.player(breaker.anchor);
@@ -1446,7 +1349,6 @@ fn atr_src_003_creative_mode_reaches_a_block_that_survival_mode_does_not() {
     assert_eq!(survival.watcher, Vec::<String>::new());
 }
 
-#[test]
 fn brk_srv_013_a_dig_ends_when_its_block_becomes_air() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -1463,7 +1365,6 @@ fn brk_srv_013_a_dig_ends_when_its_block_becomes_air() {
     assert_eq!(later.watcher, Vec::<String>::new());
 }
 
-#[test]
 fn brk_srv_013_a_dig_continues_at_the_rate_of_a_new_block() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -1480,7 +1381,6 @@ fn brk_srv_013_a_dig_continues_at_the_rate_of_a_new_block() {
     );
 }
 
-#[test]
 fn brk_srv_014_a_start_on_air_sends_the_stage_10_and_the_dig_ends() {
     let mut server = server();
     let breaker = digger_at(&mut server, BlockStateId::AIR, NEAR);
@@ -1493,7 +1393,6 @@ fn brk_srv_014_a_start_on_air_sends_the_stage_10_and_the_dig_ends() {
     assert_eq!(answer.watcher, [crack(&breaker, 10), crack(&breaker, -1)]);
 }
 
-#[test]
 fn brk_srv_015_a_start_at_the_position_of_the_dig_restarts_it() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -1518,7 +1417,6 @@ fn brk_srv_015_a_start_at_the_position_of_the_dig_restarts_it() {
     assert_eq!(answer.watcher[0], crack(&breaker, 0));
 }
 
-#[test]
 fn brk_srv_015_a_start_that_breaks_at_once_keeps_the_dig_at_another_position() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -1542,7 +1440,6 @@ fn brk_srv_015_a_start_that_breaks_at_once_keeps_the_dig_at_another_position() {
     );
 }
 
-#[test]
 fn brk_srv_016_an_abort_out_of_reach_ends_the_dig() {
     let mut server = server();
     let stone = default_state(&mut server, STONE);
@@ -1562,11 +1459,7 @@ fn looting_server() -> PlayServer {
         VanillaEntityPhysicsPlugin,
         VanillaItemEntityPlugin,
     ));
-    let mut server = PlayServer::start(app, &[], 0);
-    let sub_app = host_app::sub_app(&mut server.app, server.dim);
-    sub_app.init_resource::<Captured>();
-    sub_app.add_systems(Last, capture);
-    server
+    start(app)
 }
 
 fn item_entities(server: &mut PlayServer) -> Vec<(Kind, u8)> {
@@ -1583,7 +1476,6 @@ fn one(item: Item) -> [(Kind, u8); 1] {
     [(Kind(item.id().number()), 1)]
 }
 
-#[test]
 fn brk_loot_001_a_survival_break_drops_its_block_table_as_item_entities() {
     let mut server = looting_server();
     let dandelion = default_state(&mut server, "minecraft:dandelion");
@@ -1593,7 +1485,6 @@ fn brk_loot_001_a_survival_break_drops_its_block_table_as_item_entities() {
     assert_eq!(item_entities(&mut server), one(Item::Dandelion));
 }
 
-#[test]
 fn brk_loot_002_a_registry_reload_bakes_the_loot_again_and_a_break_still_drops() {
     let mut server = looting_server();
     let dandelion = default_state(&mut server, "minecraft:dandelion");
@@ -1610,7 +1501,6 @@ fn brk_loot_002_a_registry_reload_bakes_the_loot_again_and_a_break_still_drops()
     assert_eq!(item_entities(&mut server), one(Item::Dandelion));
 }
 
-#[test]
 fn loot_src_006_a_peony_broken_at_either_part_drops_one_peony() {
     for broken in [NEAR + IVec3::Y, NEAR] {
         let mut server = looting_server();
@@ -1625,7 +1515,6 @@ fn loot_src_006_a_peony_broken_at_either_part_drops_one_peony() {
     }
 }
 
-#[test]
 fn brk_prt_003_a_creative_break_of_the_upper_part_of_a_peony_drops_nothing() {
     let mut server = looting_server();
     let lower = part_state(&mut server, "minecraft:peony", &[("half", "lower")]);
@@ -1639,7 +1528,6 @@ fn brk_prt_003_a_creative_break_of_the_upper_part_of_a_peony_drops_nothing() {
     assert_eq!(item_entities(&mut server), []);
 }
 
-#[test]
 fn brk_drp_001_a_creative_break_drops_nothing() {
     let mut server = looting_server();
     let dandelion = default_state(&mut server, "minecraft:dandelion");
@@ -1649,7 +1537,6 @@ fn brk_drp_001_a_creative_break_drops_nothing() {
     assert_eq!(item_entities(&mut server), []);
 }
 
-#[test]
 fn loot_out_003_no_item_entity_appears_while_block_drops_is_off() {
     let mut server = looting_server();
     server
@@ -1661,4 +1548,245 @@ fn loot_out_003_no_item_entity_appears_while_block_drops_is_off() {
     break_at(&mut server, GameMode::Survival, dandelion, NEAR);
 
     assert_eq!(item_entities(&mut server), []);
+}
+
+#[test]
+fn break_packet_order() {
+    let mut failed = Vec::new();
+    run_case(
+        &mut failed,
+        brk_brk_001_003_009_srv_002_a_block_that_breaks_at_once_gives_its_event_and_the_new_state,
+    );
+    run_case(
+        &mut failed,
+        brk_ack_002_air_gets_only_the_ack_and_an_observer_gets_a_level_event,
+    );
+    rows_hold(failed);
+}
+
+#[test]
+fn refused_break_answers() {
+    let mut failed = Vec::new();
+    run_case(
+        &mut failed,
+        brk_ref_001_adventure_and_spectator_modes_get_the_current_state_and_then_the_ack,
+    );
+    run_case(
+        &mut failed,
+        brk_ref_001_each_action_above_the_height_limit_gets_void_air_and_then_the_ack,
+    );
+    run_case(&mut failed, brk_ord_001_reach_comes_before_the_game_mode);
+    run_case(
+        &mut failed,
+        brk_ord_001_an_abort_out_of_reach_gets_only_the_ack,
+    );
+    run_case(
+        &mut failed,
+        brk_ord_001_below_the_height_limit_adventure_mode_gets_void_air,
+    );
+    run_case(
+        &mut failed,
+        brk_ord_002_below_the_height_limit_an_observer_gets_a_level_event_of_void_air,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_012_range_modifier_allows_break_beyond_base_reach,
+    );
+    run_case(
+        &mut failed,
+        atr_src_003_creative_mode_reaches_a_block_that_survival_mode_does_not,
+    );
+    run_case(
+        &mut failed,
+        a_stop_in_adventure_mode_does_not_send_the_block,
+    );
+    rows_hold(failed);
+}
+
+#[test]
+fn requests_of_one_tick() {
+    let mut failed = Vec::new();
+    run_case(
+        &mut failed,
+        brk_req_002_a_change_and_a_stop_get_only_the_ack,
+    );
+    run_case(
+        &mut failed,
+        brk_req_002_an_abort_gets_the_ack_and_an_observer_gets_a_destruction_of_255,
+    );
+    run_case(
+        &mut failed,
+        brk_seq_001_requests_of_one_tick_get_one_ack_with_the_highest_sequence,
+    );
+    run_case(
+        &mut failed,
+        brk_seq_003_a_start_a_stop_and_an_abort_in_one_tick_break_with_one_ack,
+    );
+    run_case(
+        &mut failed,
+        brk_seq_003_the_same_start_three_times_in_one_tick_breaks_the_block_once,
+    );
+    run_case(
+        &mut failed,
+        brk_seq_005_a_negative_sequence_breaks_the_block_and_closes_the_connection,
+    );
+    rows_hold(failed);
+}
+
+#[test]
+fn two_part_blocks() {
+    let mut failed = Vec::new();
+    run_case(
+        &mut failed,
+        brk_prt_001_breaking_either_half_of_a_tall_block_removes_both,
+    );
+    run_case(
+        &mut failed,
+        brk_prt_001_breaking_either_part_of_a_bed_removes_both,
+    );
+    run_case(
+        &mut failed,
+        brk_prt_001_a_half_alone_or_of_another_block_is_left_alone,
+    );
+    run_case(
+        &mut failed,
+        a_pair_across_two_sections_gets_one_block_update_for_each,
+    );
+    run_case(
+        &mut failed,
+        blocks_of_one_section_that_change_to_different_states_carry_each_state,
+    );
+    rows_hold(failed);
+}
+
+#[test]
+fn block_entities_on_change() {
+    let mut failed = Vec::new();
+    run_case(&mut failed, a_broken_block_takes_only_its_own_block_entity);
+    run_case(
+        &mut failed,
+        a_broken_bed_takes_the_block_entity_of_both_parts,
+    );
+    run_case(
+        &mut failed,
+        a_new_state_of_the_same_block_keeps_the_block_entity,
+    );
+    rows_hold(failed);
+}
+
+#[test]
+fn fluids_and_water_holders() {
+    let mut failed = Vec::new();
+    run_case(
+        &mut failed,
+        brk_ack_003_a_block_that_holds_water_changes_to_a_water_source,
+    );
+    run_case(&mut failed, brk_ack_004_a_fluid_at_a_level_up_to_8_stays);
+    run_case(
+        &mut failed,
+        brk_ack_005_a_fluid_above_level_8_changes_to_level_8,
+    );
+    rows_hold(failed);
+}
+
+#[test]
+fn dig_lifecycle() {
+    let mut failed = Vec::new();
+    run_case(
+        &mut failed,
+        brk_srv_001_a_start_begins_a_dig_with_the_face_of_the_request,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_003_a_start_at_a_new_position_replaces_the_dig,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_004_each_tick_sends_a_hit_event_and_each_new_stage,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_005_the_stages_pass_9_and_the_hit_events_stop_above_a_progress_of_1,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_006_an_abort_ends_the_dig_and_removes_the_cracks,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_007_a_face_change_sets_the_face_of_the_dig_from_any_position,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_008_a_finish_at_a_progress_of_0_7_breaks_the_block,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_009_an_early_finish_breaks_the_block_when_the_progress_reaches_1,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_009_a_new_dig_and_the_delayed_break_both_do_their_steps,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_009_a_delayed_break_ends_when_its_block_changes,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_010_a_refused_finish_gets_only_the_ack_and_the_dig_continues,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_012_the_reach_is_5_5_blocks_in_survival_mode,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_013_a_dig_ends_when_its_block_becomes_air,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_013_a_dig_continues_at_the_rate_of_a_new_block,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_014_a_start_on_air_sends_the_stage_10_and_the_dig_ends,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_015_a_start_at_the_position_of_the_dig_restarts_it,
+    );
+    run_case(
+        &mut failed,
+        brk_srv_015_a_start_that_breaks_at_once_keeps_the_dig_at_another_position,
+    );
+    run_case(&mut failed, brk_srv_016_an_abort_out_of_reach_ends_the_dig);
+    rows_hold(failed);
+}
+
+#[test]
+fn break_drops() {
+    let mut failed = Vec::new();
+    run_case(
+        &mut failed,
+        brk_loot_001_a_survival_break_drops_its_block_table_as_item_entities,
+    );
+    run_case(
+        &mut failed,
+        brk_loot_002_a_registry_reload_bakes_the_loot_again_and_a_break_still_drops,
+    );
+    run_case(
+        &mut failed,
+        loot_src_006_a_peony_broken_at_either_part_drops_one_peony,
+    );
+    run_case(
+        &mut failed,
+        brk_prt_003_a_creative_break_of_the_upper_part_of_a_peony_drops_nothing,
+    );
+    run_case(&mut failed, brk_drp_001_a_creative_break_drops_nothing);
+    run_case(
+        &mut failed,
+        loot_out_003_no_item_entity_appears_while_block_drops_is_off,
+    );
+    rows_hold(failed);
 }

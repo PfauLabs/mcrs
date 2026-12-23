@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use glam::DVec3;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_client_column::Column;
@@ -41,6 +43,13 @@ fn state(name: &str) -> BlockStateId {
         .expect("the corpus has the block")
 }
 
+static TABLES: LazyLock<Tables> = LazyLock::new(|| {
+    let tags = test_registries()
+        .tags::<Block>()
+        .expect("the test registries declare block tags");
+    Tables::new(collision_table(&test_corpus().0, &tags))
+});
+
 fn client_over_a_floor() -> Client {
     let mut store = ColumnStore::default();
     store.enter(ColumnLayout::new(-4, 8).expect("a column extent"));
@@ -48,10 +57,7 @@ fn client_over_a_floor() -> Client {
     store.set_block(FLOOR, state("minecraft:stone"));
     let blocks = test_corpus().0.clone();
     let registries = CurrentRegistries::new(test_registries().clone());
-    let tags = registries
-        .tags::<Block>()
-        .expect("the test registries declare block tags");
-    let tables = ClientPhysicsTables::new(Tables::new(collision_table(&blocks, &tags)));
+    let tables = ClientPhysicsTables::new(TABLES.clone());
     let mut client = Client::new();
     client.app.insert_resource(store);
     client.app.insert_resource(blocks);
@@ -111,7 +117,6 @@ fn item_resting_on_the_floor() -> Client {
     client
 }
 
-#[test]
 fn an_item_and_a_falling_block_fall_between_updates_and_rest_on_the_floor() {
     const GRAVITY: f64 = 0.04;
     let drag = f64::from(0.98_f32);
@@ -161,6 +166,18 @@ fn an_item_and_a_falling_block_fall_between_updates_and_rest_on_the_floor() {
     }
 }
 
+#[test]
+fn the_client_steps_a_simulated_entity_as_its_type_and_the_world_say() {
+    an_item_and_a_falling_block_fall_between_updates_and_rest_on_the_floor();
+    the_client_removes_a_spent_entity_in_the_tick_that_its_type_ends_it();
+    an_item_without_gravity_stays_in_the_air_until_the_server_gives_it_back();
+    a_resting_item_falls_when_the_block_under_it_goes_away();
+    an_orb_target_moves_with_the_step_of_the_orb();
+    an_item_in_a_column_that_is_not_loaded_does_not_tick();
+    an_item_moves_into_a_column_that_is_not_loaded_as_into_air();
+    a_body_steps_once_for_each_visual_tick_and_not_in_a_run_in_which_the_world_does_not_tick();
+}
+
 struct Removal {
     name: &'static str,
     kind: EntityType,
@@ -170,7 +187,6 @@ struct Removal {
     kept_for: u32,
 }
 
-#[test]
 fn the_client_removes_a_spent_entity_in_the_tick_that_its_type_ends_it() {
     let below_world = MIN_Y - 64.0 + 0.1;
     let cases = [
@@ -247,7 +263,6 @@ fn the_client_removes_a_spent_entity_in_the_tick_that_its_type_ends_it() {
     }
 }
 
-#[test]
 fn an_item_without_gravity_stays_in_the_air_until_the_server_gives_it_back() {
     let mut client = client_over_a_floor();
     add(&mut client, ITEM, EntityType::Item, SPAWN_Y, 0);
@@ -273,7 +288,6 @@ fn an_item_without_gravity_stays_in_the_air_until_the_server_gives_it_back() {
     assert!(fallen.y < start.y - 0.1, "the item falls: {fallen}");
 }
 
-#[test]
 fn a_resting_item_falls_when_the_block_under_it_goes_away() {
     let mut client = item_resting_on_the_floor();
     assert_eq!(motion(&client, ITEM).position.y, 1.0);
@@ -294,7 +308,6 @@ fn a_resting_item_falls_when_the_block_under_it_goes_away() {
     assert!(!body.flags.on_ground);
 }
 
-#[test]
 fn an_orb_target_moves_with_the_step_of_the_orb() {
     const ORB: i32 = 3;
     const CONTROL: i32 = 4;
@@ -334,7 +347,6 @@ fn an_orb_target_moves_with_the_step_of_the_orb() {
     );
 }
 
-#[test]
 fn an_item_in_a_column_that_is_not_loaded_does_not_tick() {
     let velocity = DVec3::new(0.0, 0.2, 0.1);
     let mut client = client_over_a_floor();
@@ -360,7 +372,6 @@ fn an_item_in_a_column_that_is_not_loaded_does_not_tick() {
     );
 }
 
-#[test]
 fn an_item_moves_into_a_column_that_is_not_loaded_as_into_air() {
     const CONTROL: i32 = 3;
     let velocity = DVec3::new(0.25, 0.1, 0.0);
@@ -389,7 +400,6 @@ fn an_item_moves_into_a_column_that_is_not_loaded_as_into_air() {
     );
 }
 
-#[test]
 fn a_body_steps_once_for_each_visual_tick_and_not_in_a_run_in_which_the_world_does_not_tick() {
     let mut client = client_over_a_floor();
     add(&mut client, ITEM, EntityType::Item, SPAWN_Y, 0);

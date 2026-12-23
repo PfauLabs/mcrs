@@ -99,8 +99,17 @@ fn behind_proxy(join_limits: JoinLimits) -> ServerNetworkPlugin {
 
 const SERVER_FULL: &str = r#"{"translate":"multiplayer.disconnect.server_full"}"#;
 
+async fn join_when_free(address: SocketAddr, name: &'static str) -> Joined {
+    loop {
+        match join_from(address, name, None).await {
+            Ok(joined) => return joined,
+            Err(reason) => assert!(reason.contains(SERVER_FULL), "F-4, {name}: {reason}"),
+        }
+    }
+}
+
 #[test]
-fn lim_full_001_a_full_server_refuses_a_new_player_but_not_a_rejoin() {
+fn lim_full_001_a_full_server_admits_only_a_rejoin_until_its_player_leaves() {
     let network = limits(JoinLimits {
         max_players: 1,
         ..JoinLimits::default()
@@ -110,27 +119,12 @@ fn lim_full_001_a_full_server_refuses_a_new_player_but_not_a_rejoin() {
         in_play(&mut a).await;
         let reason = refusal(join_from(address, "b", None).await);
         assert!(reason.contains(SERVER_FULL), "F-1: {reason}");
-        join_from(address, "a", None).await.expect("F-3");
-    });
-}
-
-#[test]
-fn lim_full_001_a_slot_comes_free_when_its_player_leaves() {
-    let network = limits(JoinLimits {
-        max_players: 1,
-        ..JoinLimits::default()
-    });
-    with_server(network, async |address| {
-        let mut a = join_from(address, "a", None).await.unwrap();
-        in_play(&mut a).await;
-        drop(a);
-        loop {
-            match join_from(address, "b", None).await {
-                Ok(_) => break,
-                Err(reason) => assert!(reason.contains(SERVER_FULL), "F-4: {reason}"),
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
+        let again = join_from(address, "a", None).await.expect("F-3");
+        drop((a, again));
+        let mut c = join_when_free(address, "c").await;
+        in_play(&mut c).await;
+        drop(c);
+        join_when_free(address, "d").await;
     });
 }
 

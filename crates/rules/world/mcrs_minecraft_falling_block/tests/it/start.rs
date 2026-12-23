@@ -7,8 +7,7 @@ use mcrs_minecraft_falling_block::start;
 use crate::fixture::TABLE;
 use crate::fixture::state;
 
-#[test]
-fn fbk_spn_001_a_fall_leaves_the_fluid_and_carries_the_dry_state() {
+pub fn fbk_spn_001_a_fall_leaves_the_fluid_and_carries_the_dry_state() {
     let block = IVec3::new(3, -64, -2);
     let air = state("minecraft:air", &[]);
     let water = state("minecraft:water", &[]);

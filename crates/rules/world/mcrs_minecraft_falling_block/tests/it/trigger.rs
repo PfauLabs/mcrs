@@ -1,7 +1,7 @@
 use crate::fixture::TABLE;
 use crate::fixture::state;
+use crate::{landing, start};
 
-#[test]
 fn fbk_trg_004_a_state_is_free_when_replaceable_fire_water_or_lava() {
     let cases = [
         ("minecraft:air", &[][..], true),
@@ -27,7 +27,6 @@ fn fbk_trg_004_a_state_is_free_when_replaceable_fire_water_or_lava() {
     }
 }
 
-#[test]
 fn fbk_trg_001_the_default_gravity_blocks_fall_onto_a_free_state() {
     let air = state("minecraft:air", &[]);
     let stone = state("minecraft:stone", &[]);
@@ -50,4 +49,14 @@ fn fbk_trg_001_the_default_gravity_blocks_fall_onto_a_free_state() {
         assert_eq!(TABLE.falls(gravity, air), falls, "{block} over air");
         assert!(!TABLE.falls(gravity, stone), "{block} over stone");
     }
+}
+
+#[test]
+fn the_vanilla_blocks_start_fall_and_land_as_specified() {
+    fbk_trg_004_a_state_is_free_when_replaceable_fire_water_or_lava();
+    fbk_trg_001_the_default_gravity_blocks_fall_onto_a_free_state();
+    start::fbk_spn_001_a_fall_leaves_the_fluid_and_carries_the_dry_state();
+    landing::fbk_lnd_001_to_007_the_result_of_a_landing();
+    landing::fbk_lnd_005_006_007_the_game_rule_and_the_silence();
+    landing::fbk_lnd_005_each_block_with_the_break_flag_sends_the_break_event();
 }

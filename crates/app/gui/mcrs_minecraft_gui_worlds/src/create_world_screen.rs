@@ -577,8 +577,8 @@ pub(crate) fn lay_out_create_world(
 }
 
 #[cfg(test)]
-mod follow_create_world_tests {
-    mod jar {
+pub(crate) mod follow_create_world_tests {
+    pub(crate) mod jar {
         use mcrs_minecraft_client_local_world::{
             ReadWorldList, WorldList, WorldStoreError, WorldStoreFailed,
         };
@@ -595,8 +595,7 @@ mod follow_create_world_tests {
             caption, click, drained, tap_escape, type_text,
         };
 
-        #[test]
-        fn create_new_world_writes_the_values_of_both_tabs() {
+        pub(crate) fn create_new_world_writes_the_values_of_both_tabs() {
             let mut app = title_app();
             let version = mcrs_minecraft_core::VERSION.world_version;
             app.insert_resource(WorldList::Ready(vec![world(

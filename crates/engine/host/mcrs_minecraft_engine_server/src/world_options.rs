@@ -240,3 +240,140 @@ fn new_level(dir: &Path, game_mode: GameMode) -> LevelDat {
         ..LevelDat::default()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+    use mcrs_minecraft_nbt_serde::nbt_compress::write_gzip_compound_tag_to_bytes;
+    use mcrs_minecraft_registry_fixtures::test_registries;
+    use std::path::PathBuf;
+
+    fn open(dir: &Path) -> Result<OpenedWorld, WorldOpenError> {
+        let new_world = NewWorld {
+            dimensions: None,
+            preset: "normal",
+            seed: 42,
+            game_mode: GameMode::Creative,
+        };
+        open_world(dir, test_registries(), &new_world, None)
+    }
+
+    fn created(dir: &Path) {
+        open(dir).unwrap();
+    }
+
+    fn level_with_data(dir: &Path, data: NbtCompound) {
+        let mut root = NbtCompound::new();
+        root.put_component("Data", data);
+        std::fs::write(
+            dir.join("level.dat"),
+            write_gzip_compound_tag_to_bytes(&root).unwrap(),
+        )
+        .unwrap();
+    }
+
+    fn another_data_version(dir: &Path) {
+        created(dir);
+        let mut data = NbtCompound::new();
+        data.put_int("DataVersion", 1);
+        level_with_data(dir, data);
+    }
+
+    fn no_data_version(dir: &Path) {
+        created(dir);
+        level_with_data(dir, NbtCompound::new());
+    }
+
+    fn a_damaged_level(dir: &Path) {
+        created(dir);
+        std::fs::write(dir.join("level.dat"), b"damaged").unwrap();
+    }
+
+    fn a_backup_of_another_data_version(dir: &Path) {
+        created(dir);
+        let mut data = NbtCompound::new();
+        data.put_int("DataVersion", 1);
+        data.put_int("KeyOfAnotherVersion", 1);
+        level_with_data(dir, data);
+        std::fs::rename(dir.join("level.dat"), dir.join("level.dat_old")).unwrap();
+    }
+
+    fn a_damaged_backup(dir: &Path) {
+        std::fs::write(dir.join("level.dat_old"), b"damaged").unwrap();
+    }
+
+    fn a_level_and_no_seed(dir: &Path) {
+        write_level_dat(dir, &LevelDat::default()).unwrap();
+    }
+
+    fn files(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+        let mut found = Vec::new();
+        let mut pending = vec![dir.to_owned()];
+        while let Some(next) = pending.pop() {
+            for entry in std::fs::read_dir(next).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    pending.push(path);
+                } else {
+                    let bytes = std::fs::read(&path).unwrap();
+                    found.push((path, bytes));
+                }
+            }
+        }
+        found.sort();
+        found
+    }
+
+    #[test]
+    fn a_world_that_does_not_read_is_refused_and_keeps_its_files() {
+        let cases: [(&str, fn(&Path), fn(&WorldOpenError) -> bool); 6] = [
+            (
+                "another DataVersion",
+                another_data_version,
+                |error| matches!(error, WorldOpenError::DataVersion { found: Some(1), expected, .. } if *expected == VERSION.world_version),
+            ),
+            (
+                "a level.dat_old of another DataVersion",
+                a_backup_of_another_data_version,
+                |error| matches!(error, WorldOpenError::DataVersion { found: Some(1), .. }),
+            ),
+            ("no DataVersion", no_data_version, |error| {
+                matches!(error, WorldOpenError::DataVersion { found: None, .. })
+            }),
+            (
+                "a damaged level.dat",
+                a_damaged_level,
+                |error| matches!(error, WorldOpenError::Save(SaveError::Nbt { path, .. }) if path.ends_with("level.dat")),
+            ),
+            (
+                "a damaged level.dat_old",
+                a_damaged_backup,
+                |error| matches!(error, WorldOpenError::Save(SaveError::Nbt { path, .. }) if path.ends_with("level.dat_old")),
+            ),
+            (
+                "a level.dat and no seed",
+                a_level_and_no_seed,
+                |error| matches!(error, WorldOpenError::Save(SaveError::Missing { path }) if path.ends_with("world_gen_settings.dat")),
+            ),
+        ];
+        for (name, prepare, expected) in cases {
+            let dir = std::env::temp_dir().join(format!("mcrs-refused-world-{}", Uuid::new_v4()));
+            std::fs::create_dir_all(&dir).unwrap();
+            prepare(&dir);
+            let before = files(&dir);
+
+            let error = open(&dir)
+                .err()
+                .unwrap_or_else(|| panic!("{name}: the world opens"));
+
+            assert!(expected(&error), "{name}: {error:?}");
+            assert!(
+                error.to_string().contains(dir.to_str().unwrap()),
+                "{name}: {error}"
+            );
+            assert_eq!(files(&dir), before, "{name}");
+            std::fs::remove_dir_all(dir).unwrap();
+        }
+    }
+}

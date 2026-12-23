@@ -165,7 +165,6 @@ fn sword(f: &Fixture) -> WireStack {
     WireStack::decode(&mut frame.as_slice()).expect("the sword frame decodes")
 }
 
-#[test]
 fn clientbound_container_packets_are_the_games_bytes() {
     let f = &fixture();
     check(
@@ -244,7 +243,6 @@ fn clientbound_container_packets_are_the_games_bytes() {
     );
 }
 
-#[test]
 fn clientbound_player_inventory_packets_are_the_games_bytes() {
     let f = &fixture();
     check(
@@ -278,7 +276,6 @@ fn clientbound_player_inventory_packets_are_the_games_bytes() {
     );
 }
 
-#[test]
 fn serverbound_container_packets_are_the_games_bytes() {
     let f = &fixture();
     let items = test_item_table();
@@ -432,7 +429,6 @@ fn offers(f: &Fixture) -> Vec<MerchantOffer> {
     ]
 }
 
-#[test]
 fn merchant_offers() {
     let f = &fixture();
     let offers = offers(f);
@@ -467,7 +463,6 @@ fn merchant_offers() {
     );
 }
 
-#[test]
 fn an_offer_never_sells_an_empty_stack() {
     let f = &fixture();
     let mut offer = offers(f).remove(0);
@@ -483,7 +478,6 @@ fn an_offer_never_sells_an_empty_stack() {
     assert!(format!("{error:#}").contains("Empty ItemStack not allowed"));
 }
 
-#[test]
 fn an_item_cost_refuses_air_a_count_out_of_range_and_a_repeated_type() {
     let names = names();
     for (case, hex) in [
@@ -530,6 +524,12 @@ fn an_item_cost_refuses_air_a_count_out_of_range_and_a_repeated_type() {
 }
 
 #[test]
+fn merchant_offers_round_trip_and_refuse_empty_results_and_bad_costs() {
+    merchant_offers();
+    an_offer_never_sells_an_empty_stack();
+    an_item_cost_refuses_air_a_count_out_of_range_and_a_repeated_type();
+}
+
 fn container_click_carries_hashed_slots() {
     let f = &fixture();
     let (packet, bytes) = decode::<ServerboundContainerClick>(f, "container_click");
@@ -559,6 +559,14 @@ fn container_click_carries_hashed_slots() {
         packet.carried_item,
         hash_stack(Some(&one(f, "apple")), &names, &mut scratch).unwrap()
     );
+}
+
+#[test]
+fn the_container_and_player_inventory_packets_are_the_games_bytes() {
+    clientbound_container_packets_are_the_games_bytes();
+    clientbound_player_inventory_packets_are_the_games_bytes();
+    serverbound_container_packets_are_the_games_bytes();
+    container_click_carries_hashed_slots();
 }
 
 #[test]

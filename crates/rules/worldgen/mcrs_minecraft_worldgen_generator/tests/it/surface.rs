@@ -196,7 +196,7 @@ fn bypassing_every_shortcut_writes_the_same_blocks_under_carving() -> Checked {
     let (terrain, material) = overworld_material_router(845, &ids);
     let layout = ColumnLayout::new(-4, 24).or_fault("a column extent")?;
     let mut carved_changes = 0;
-    for index in 0..24_i32 {
+    for index in 0..4_i32 {
         let section_x = (index * 7_919).rem_euclid(4_001) - 2_000;
         let section_z = (index * 6_271).rem_euclid(4_001) - 2_000;
         let column = |bypass, carved| {

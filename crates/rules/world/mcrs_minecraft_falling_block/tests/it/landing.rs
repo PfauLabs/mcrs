@@ -33,8 +33,7 @@ fn place(placed: BlockStateId, concrete: Option<BlockStateId>) -> LandingOutcome
     LandingOutcome::Place(Placement { placed, concrete })
 }
 
-#[test]
-fn fbk_lnd_001_to_007_the_result_of_a_landing() {
+pub fn fbk_lnd_001_to_007_the_result_of_a_landing() {
     let air = state("minecraft:air", &[]);
     let stone = state("minecraft:stone", &[]);
     let water = state("minecraft:water", &[]);
@@ -136,8 +135,7 @@ fn fbk_lnd_001_to_007_the_result_of_a_landing() {
     }
 }
 
-#[test]
-fn fbk_lnd_005_006_007_the_game_rule_and_the_silence() {
+pub fn fbk_lnd_005_006_007_the_game_rule_and_the_silence() {
     let air = state("minecraft:air", &[]);
     let stone = state("minecraft:stone", &[]);
     let anvil = state("minecraft:anvil", &[]);
@@ -201,8 +199,7 @@ fn fbk_lnd_005_006_007_the_game_rule_and_the_silence() {
     }
 }
 
-#[test]
-fn fbk_lnd_005_each_block_with_the_break_flag_sends_the_break_event() {
+pub fn fbk_lnd_005_each_block_with_the_break_flag_sends_the_break_event() {
     let air = state("minecraft:air", &[]);
     let stone = state("minecraft:stone", &[]);
     let anvil = state("minecraft:anvil", &[]);

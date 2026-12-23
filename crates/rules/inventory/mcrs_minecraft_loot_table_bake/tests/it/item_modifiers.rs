@@ -42,8 +42,7 @@ fn stack(name: &str, count: u8) -> ItemStack {
     ItemStack::new(item(name), Count::new(count).expect("a count above 0"))
 }
 
-#[test]
-fn loot_mod_count_damage_enchant_modifiers_give_stacks_without_draws() {
+pub fn loot_mod_count_damage_enchant_modifiers_give_stacks_without_draws() {
     let sword = || stack("minecraft:iron_sword", 1);
     let cases: [(&str, Vec<Option<ItemStack>>); 10] = [
         (
@@ -432,7 +431,6 @@ fn roll_named<W: LootWorld<()>>(
     (stacks, random)
 }
 
-#[test]
 fn loot_mod_010_named_item_modifiers_resolve_through_the_reference_walk() {
     let mut issues: Vec<_> = NAMED
         .2
@@ -506,7 +504,6 @@ const FILTERED: &str = r#"{"pools": [
             "count": {"type": "minecraft:uniform", "min": 1, "max": 3}},
         "on_fail": {"type": "minecraft:discard"}}]}"#;
 
-#[test]
 fn loot_mod_052_filtered_applies_the_branch_of_the_test() {
     let table = named("n:filtered");
     let mut expected = stream(&NAMED.1.tables, table, 0);
@@ -547,7 +544,6 @@ fn entity_context(attacker: Option<()>) -> LootContext<'static, ()> {
     context
 }
 
-#[test]
 fn loot_mod_013_enchanted_count_increase_reads_the_attacker_equipment() {
     let looting = tool("minecraft:iron_sword", &[("minecraft:looting", 3)]);
     let plain = tool("minecraft:iron_sword", &[]);
@@ -586,7 +582,6 @@ const ATTRIBUTES: &str = r#"{"pools": [{"rolls": 1, "entries": [{"type": "minecr
         {"attribute": "minecraft:attack_damage", "id": "minecraft:base_attack_damage",
          "amount": 9, "operation": "add_multiplied_total", "slot": "mainhand"}]}]}]}]}"#;
 
-#[test]
 fn loot_mod_026_set_attributes_draws_the_slot_of_each_element() {
     let table = named("n:attributes");
     let mut expected = stream(&NAMED.1.tables, table, 0);
@@ -639,7 +634,6 @@ fn loot_mod_026_set_attributes_draws_the_slot_of_each_element() {
     assert!(exact_stacks(&stacks, &[Some(expected_sword)]), "{stacks:?}");
 }
 
-#[test]
 fn reg_fld_749_a_component_value_that_does_not_read_is_an_issue_of_its_modifier() {
     let mut issues: Vec<_> = NAMED
         .2
@@ -671,4 +665,13 @@ fn reg_fld_749_a_component_value_that_does_not_read_is_an_issue_of_its_modifier(
             bad("v:unknown_pattern", SavedError::BadShapedValue(banner)),
         ]
     );
+}
+
+#[test]
+fn the_named_pack_modifiers_resolve_apply_and_report_their_faults() {
+    loot_mod_010_named_item_modifiers_resolve_through_the_reference_walk();
+    loot_mod_052_filtered_applies_the_branch_of_the_test();
+    loot_mod_013_enchanted_count_increase_reads_the_attacker_equipment();
+    loot_mod_026_set_attributes_draws_the_slot_of_each_element();
+    reg_fld_749_a_component_value_that_does_not_read_is_an_issue_of_its_modifier();
 }

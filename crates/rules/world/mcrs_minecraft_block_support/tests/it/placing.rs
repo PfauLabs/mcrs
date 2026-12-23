@@ -83,7 +83,6 @@ fn placed(name: &str, click: Click) -> Result<BlockStateId, WriteRefusal> {
     place_into(name, click, BlockStateId::AIR)
 }
 
-#[test]
 fn plc_sta_the_placed_states_of_result_r36() {
     let west = |cursor_y| click(Direction::West, cursor_y, 0.0, 0.0);
     let pitched = |pitch| click(Direction::Up, 1.0, -90.0, pitch);
@@ -148,7 +147,6 @@ fn plc_sta_the_placed_states_of_result_r36() {
     }
 }
 
-#[test]
 fn plc_sta_005_only_a_water_source_makes_the_placed_state_hold_water() {
     let in_water =
         |level: &str| place_into("oak_slab", up(0.0), state("water", &[("level", level)]));
@@ -164,7 +162,6 @@ fn plc_sta_005_only_a_water_source_makes_the_placed_state_hold_water() {
     );
 }
 
-#[test]
 fn a_block_of_two_parts_is_not_placed_yet() {
     for name in ["oak_door", "red_bed", "tall_grass"] {
         assert_eq!(
@@ -175,7 +172,6 @@ fn a_block_of_two_parts_is_not_placed_yet() {
     }
 }
 
-#[test]
 fn plc_tgt_002_the_replaceable_blocks_of_result_r13() {
     let dirt = block("dirt");
     let cases: &[(BlockStateId, Id<Block>, Spot, bool)] = &[
@@ -206,4 +202,12 @@ fn plc_tgt_002_the_replaceable_blocks_of_result_r13() {
             "{target:?} {spot:?}"
         );
     }
+}
+
+#[test]
+fn a_click_places_the_state_and_replaces_the_blocks_the_game_does() {
+    plc_sta_the_placed_states_of_result_r36();
+    plc_sta_005_only_a_water_source_makes_the_placed_state_hold_water();
+    a_block_of_two_parts_is_not_placed_yet();
+    plc_tgt_002_the_replaceable_blocks_of_result_r13();
 }

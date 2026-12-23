@@ -369,7 +369,6 @@ mod follow_select_world_tests {
             advance, click, drained, grab_mode, press, shown_menu, tap_escape, type_text,
         };
 
-        #[test]
         fn the_screens_of_the_title_screen_close_to_it_and_escape_leaves_it_open() {
             let mut app = title_app();
             let shown = |app: &App| {
@@ -411,7 +410,6 @@ mod follow_select_world_tests {
             assert_eq!(app.should_exit(), Some(AppExit::Success));
         }
 
-        #[test]
         #[expect(
             clippy::too_many_lines,
             reason = "one flow walks the list, the search, the selection and each button"
@@ -540,6 +538,14 @@ mod follow_select_world_tests {
                     (reading, Vec::new())
                 ]
             );
+        }
+
+        #[test]
+        fn the_world_screens_follow_the_world_list_the_search_and_the_title_screen() {
+            the_screens_of_the_title_screen_close_to_it_and_escape_leaves_it_open();
+            select_world_follows_the_list_the_search_and_the_selection();
+            crate::create_world_screen::follow_create_world_tests::jar::create_new_world_writes_the_values_of_both_tabs();
+            crate::worlds_plugin::tests::jar::singleplayer_waits_for_the_answer_to_its_read();
         }
     }
 }

@@ -468,3 +468,7 @@ pub fn player_display_name(player: &str, uuid: Uuid) -> Text<Named> {
     });
     text
 }
+
+pub fn run_case<F: FnOnce()>(failed: &mut Vec<String>, check: F) {
+    row(failed, std::any::type_name::<F>(), check);
+}

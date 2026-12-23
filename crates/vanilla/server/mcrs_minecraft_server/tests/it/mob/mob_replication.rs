@@ -276,6 +276,13 @@ fn pig_rows(server: &mut PlayServer) -> Vec<DVec3> {
 }
 
 #[test]
+fn a_summoned_pig_is_shown_edited_hurt_and_killed() {
+    trk_spn_001_summoned_pig_reaches_viewer_as_one_bundle_and_falls();
+    atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once();
+    cmd_kill_summoned_pigs_are_found_hurt_killed_and_removed_after_their_death_time();
+    a_hit_in_the_cooldown_sends_the_lower_health_of_a_resting_pig();
+}
+
 fn trk_spn_001_summoned_pig_reaches_viewer_as_one_bundle_and_falls() {
     let mut server = start();
     load_stone_column(&mut server);
@@ -342,7 +349,6 @@ fn trk_spn_001_summoned_pig_reaches_viewer_as_one_bundle_and_falls() {
     );
 }
 
-#[test]
 fn atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once() {
     let mut app = host_app::make_host_app();
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
@@ -460,7 +466,6 @@ fn run(
     translated(&reply)
 }
 
-#[test]
 fn cmd_kill_summoned_pigs_are_found_hurt_killed_and_removed_after_their_death_time() {
     let mut server = start();
     load_stone_column(&mut server);
@@ -568,7 +573,6 @@ fn cmd_kill_summoned_pigs_are_found_hurt_killed_and_removed_after_their_death_ti
     assert_each_death_in_order(&viewer);
 }
 
-#[test]
 fn a_hit_in_the_cooldown_sends_the_lower_health_of_a_resting_pig() {
     let mut server = start();
     load_stone_column(&mut server);
@@ -665,6 +669,13 @@ fn assert_each_death_in_order(viewer: &Viewer) {
 }
 
 #[test]
+fn commands_select_mobs_and_players() {
+    execute_as_sorted_entities_forks_players_and_mobs_in_one_order();
+    teleport_goes_to_a_mob_and_refuses_to_move_one();
+    kill_of_players_and_mobs_counts_each_victim();
+    two_summons_with_one_uuid_in_one_tick_make_one_mob();
+}
+
 fn execute_as_sorted_entities_forks_players_and_mobs_in_one_order() {
     let mut server = start();
     load_stone_column(&mut server);
@@ -697,7 +708,6 @@ fn execute_as_sorted_entities_forks_players_and_mobs_in_one_order() {
     );
 }
 
-#[test]
 fn teleport_goes_to_a_mob_and_refuses_to_move_one() {
     let mut server = start();
     load_stone_column(&mut server);
@@ -745,6 +755,13 @@ fn teleport_goes_to_a_mob_and_refuses_to_move_one() {
 }
 
 #[test]
+fn a_player_is_hurt_dies_and_respawns() {
+    damage_and_kill_hit_the_source_player();
+    damage_sends_the_new_health_to_its_owner_once();
+    a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer();
+    a_respawn_request_restores_a_dead_player_and_shows_it_again();
+}
+
 fn damage_and_kill_hit_the_source_player() {
     let mut app = host_app::make_host_app();
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
@@ -793,7 +810,6 @@ fn damage_and_kill_hit_the_source_player() {
     assert!(player_health(&mut server).death_time.is_some());
 }
 
-#[test]
 fn damage_sends_the_new_health_to_its_owner_once() {
     let mut app = host_app::make_host_app();
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
@@ -943,7 +959,6 @@ fn run_command(
     }
 }
 
-#[test]
 fn a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer() {
     let mut app = host_app::make_host_app();
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
@@ -1180,7 +1195,6 @@ fn respawned(packets: &[PacketPayload]) -> Vec<Respawned> {
         .collect()
 }
 
-#[test]
 fn a_respawn_request_restores_a_dead_player_and_shows_it_again() {
     let mut app = host_app::make_host_app();
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
@@ -1261,7 +1275,6 @@ fn a_respawn_request_restores_a_dead_player_and_shows_it_again() {
     );
 }
 
-#[test]
 fn kill_of_players_and_mobs_counts_each_victim() {
     let mut server = start();
     load_stone_column(&mut server);
@@ -1288,7 +1301,6 @@ fn kill_of_players_and_mobs_counts_each_victim() {
     );
 }
 
-#[test]
 fn two_summons_with_one_uuid_in_one_tick_make_one_mob() {
     let mut server = start();
     load_stone_column(&mut server);

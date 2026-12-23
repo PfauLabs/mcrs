@@ -219,7 +219,6 @@ fn checked<T: FromWire<Wire: Clone>>(wire: &T::Wire, lookup: &WireLookup<'_>) ->
     T::from_wire(wire.clone(), lookup).unwrap()
 }
 
-#[test]
 fn recipe_book_add_matches_vanilla_and_resolves_every_display() {
     let (lookup, wires) = golden();
     let entries = expected_entries();
@@ -250,7 +249,6 @@ fn recipe_book_add_matches_vanilla_and_resolves_every_display() {
     );
 }
 
-#[test]
 fn update_recipes_matches_vanilla() {
     let (lookup, wires) = golden();
     let smithing_base: Vec<Id<Item>> = vec![key("iron_chestplate")];
@@ -288,6 +286,12 @@ fn update_recipes_matches_vanilla() {
         checked::<SelectableRecipe>(&packet.stonecutter_recipes[1], &lookup),
         stonecutter[1]
     );
+}
+
+#[test]
+fn the_recipe_book_and_recipe_list_packets_match_vanilla() {
+    recipe_book_add_matches_vanilla_and_resolves_every_display();
+    update_recipes_matches_vanilla();
 }
 
 #[test]

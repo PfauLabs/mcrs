@@ -45,7 +45,7 @@ The harness is in `tests/it/host_app/mod.rs`. Its function `make_host_app()` bui
 
 Here is the first half of the chat test. It adds a plugin to the dimensions, joins a player, queues a chat line and runs two ticks.
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/chat.rs" from="for (case, mode, message, broadcast, reply) in cases {" to=".collect();" title="Test: join, send a chat line, collect the packets" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/chat.rs" from="for (id, (case, mode, message, broadcast, reply)) in (1..).zip(cases) {" to=".collect();" title="Test: join, send a chat line, collect the packets" />
 
 The test works through `PlayServer`, which wraps the app. These are the calls it uses:
 

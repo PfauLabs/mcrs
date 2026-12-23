@@ -16,6 +16,7 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::grid::{Grid, smoke};
+use crate::state_order::state_entry_follows_property_names_and_order_pred_blk_007_009;
 
 const AT: DVec3 = DVec3::new(0.5, 64.5, 0.5);
 
@@ -60,7 +61,6 @@ fn stateless() -> Grid {
     }
 }
 
-#[test]
 #[expect(clippy::too_many_lines, reason = "one table of cases")]
 fn each_field_of_the_location_predicate_adds_its_test_pred_loc_002() {
     let air_state = block_state("minecraft:air", &[]);
@@ -335,7 +335,6 @@ impl<'s> RegistryInput<'s> for NoEntries {
     }
 }
 
-#[test]
 fn the_dimension_test_compares_the_id_that_the_world_answers_pred_loc_002() {
     let location = |text: &str| ResourceLocationBuf::read(text).unwrap();
     let names = vec![
@@ -361,7 +360,6 @@ fn the_dimension_test_compares_the_id_that_the_world_answers_pred_loc_002() {
     }
 }
 
-#[test]
 fn a_block_predicate_matches_a_state_and_its_block_entity_data_pred_blk_002() {
     let stone = block_state("minecraft:stone", &[]);
     let dirt = block_state("minecraft:dirt", &[]);
@@ -394,7 +392,6 @@ fn a_block_predicate_matches_a_state_and_its_block_entity_data_pred_blk_002() {
     }
 }
 
-#[test]
 fn a_test_without_its_value_fails_pred_gen_004_and_pred_gen_005() {
     let cases: [(&str, bool); 12] = [
         ("{}", true),
@@ -413,4 +410,13 @@ fn a_test_without_its_value_fails_pred_gen_004_and_pred_gen_005() {
     for (json, expected) in cases {
         assert_eq!(passes(json, &BlockHost::none()), expected, "{json}");
     }
+}
+
+#[test]
+fn a_location_or_block_predicate_tests_what_its_fields_name() {
+    each_field_of_the_location_predicate_adds_its_test_pred_loc_002();
+    the_dimension_test_compares_the_id_that_the_world_answers_pred_loc_002();
+    a_block_predicate_matches_a_state_and_its_block_entity_data_pred_blk_002();
+    a_test_without_its_value_fails_pred_gen_004_and_pred_gen_005();
+    state_entry_follows_property_names_and_order_pred_blk_007_009();
 }

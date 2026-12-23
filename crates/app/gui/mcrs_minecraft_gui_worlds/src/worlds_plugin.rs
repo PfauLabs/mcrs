@@ -157,8 +157,8 @@ fn follow_list_answer(
 }
 
 #[cfg(test)]
-mod tests {
-    mod jar {
+pub(crate) mod tests {
+    pub(crate) mod jar {
         use crate::create_world_screen::CreateWorldParent;
         use mcrs_minecraft_client_local_world::{ReadWorldList, WorldStoreError};
         use mcrs_minecraft_client_widget::WidgetKind;
@@ -173,8 +173,7 @@ mod tests {
         use mcrs_minecraft_gui_fixtures::gui_test_app::{click, shown_menu, tap_escape};
         use mcrs_minecraft_gui_screen::Backdrop;
 
-        #[test]
-        fn singleplayer_waits_for_the_answer_to_its_read() {
+        pub(crate) fn singleplayer_waits_for_the_answer_to_its_read() {
             let mut app = title_app();
             let rows = |app: &App| {
                 let menu = shown_menu(app.world()).unwrap();

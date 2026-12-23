@@ -397,7 +397,6 @@ mod tests {
             .collect()
     });
 
-    #[test]
     fn a_requested_sprite_wider_than_the_limit_is_missing_and_the_core_atlas_is_kept() {
         let font = &*FONT;
         let (_, wide) = GUI_FILES
@@ -434,7 +433,6 @@ mod tests {
         }
     }
 
-    #[test]
     fn every_sprite_id_is_stitched_and_a_sprite_the_pack_lacks_is_the_missing_sprite() {
         let font = &*FONT;
         let GuiAtlasParts { layout: atlas, .. } = build_gui_atlas(
@@ -466,7 +464,6 @@ mod tests {
         assert_ne!(atlas.sprite(GuiSpriteId::ButtonHighlighted), atlas.missing);
     }
 
-    #[test]
     fn a_defective_gui_image_changes_only_its_own_element() {
         const HOTBAR: &str = "minecraft/textures/gui/sprites/hud/hotbar.png";
         const INVENTORY: &str = "minecraft/textures/gui/container/inventory.png";
@@ -534,5 +531,12 @@ mod tests {
             }
             assert!(shown(&build(path, file)) == expected, "{path} {file:?}");
         }
+    }
+
+    #[test]
+    fn the_gui_atlas_replaces_a_missing_oversized_or_defective_image_only() {
+        a_requested_sprite_wider_than_the_limit_is_missing_and_the_core_atlas_is_kept();
+        every_sprite_id_is_stitched_and_a_sprite_the_pack_lacks_is_the_missing_sprite();
+        a_defective_gui_image_changes_only_its_own_element();
     }
 }

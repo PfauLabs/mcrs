@@ -20,6 +20,9 @@ use crate::support::chats;
 const OPERATOR: Uuid = Uuid::from_u128(1);
 const VICTIM: Uuid = Uuid::from_u128(2);
 const PIG: &str = "00000009-0000-0009-0000-000900000009";
+const LOWERED_PIG: &str = "00000008-0000-0008-0000-000800000008";
+const SECOND: Uuid = Uuid::from_u128(3);
+const THIRD: Uuid = Uuid::from_u128(4);
 
 fn start() -> PlayServer {
     let mut app = host_app::make_host_app();
@@ -30,7 +33,11 @@ fn start() -> PlayServer {
         VanillaEntityAttributesPlugin,
         VanillaRespawnPlugin::default(),
     ));
-    let mut server = PlayServer::start(app, &[(OPERATOR, 4), (VICTIM, 4)], 0);
+    let mut server = PlayServer::start(
+        app,
+        &[(OPERATOR, 4), (VICTIM, 4), (SECOND, 4), (THIRD, 4)],
+        0,
+    );
     load_stone_column(&mut server);
     server
 }
@@ -57,12 +64,20 @@ fn in_one_tick(server: &mut PlayServer, anchor: Entity, lines: &[&str]) -> Vec<(
 }
 
 #[test]
-fn each_hit_of_a_command_applies_before_the_next_command_of_the_tick() {
+fn a_command_sees_the_effects_of_the_commands_before_it_in_the_tick() {
     let mut server = start();
     let (operator, _) = server.join(OPERATOR, "op");
     server.ticks(operator, 2);
+    each_hit_applies_before_the_next_command(&mut server, operator);
+    server.ticks(operator, 25);
+    a_hit_settles_against_the_lower_maximum(&mut server, operator);
+    a_killed_player_is_not_selected(&mut server, operator);
+    a_hit_reads_the_new_game_mode(&mut server, operator);
+}
+
+fn each_hit_applies_before_the_next_command(server: &mut PlayServer, operator: Entity) {
     in_one_tick(
-        &mut server,
+        server,
         operator,
         &["summon minecraft:pig 4 64 4 {NoAI:1b,UUID:[I;9,9,9,9]}"],
     );
@@ -76,7 +91,7 @@ fn each_hit_of_a_command_applies_before_the_next_command_of_the_tick() {
         "damage @e[type=minecraft:pig,limit=1] 1 minecraft:cactus".to_owned(),
     ];
     let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let answers = in_one_tick(&mut server, operator, &lines);
+    let answers = in_one_tick(server, operator, &lines);
     let expected = [
         ("commands.damage.success", false),
         ("commands.damage.invulnerable", true),
@@ -96,15 +111,12 @@ fn each_hit_of_a_command_applies_before_the_next_command_of_the_tick() {
     assert_eq!(health, [0.0], "the fourth hit kills the pig");
 }
 
-#[test]
-fn a_player_that_a_command_kills_is_not_selected_by_the_next_command() {
-    let mut server = start();
-    let (operator, _) = server.join(OPERATOR, "op");
+fn a_killed_player_is_not_selected(server: &mut PlayServer, operator: Entity) {
     let (victim, _) = server.join(VICTIM, "Victim");
     server.ticks(operator, 5);
     let player = server.player(victim);
     let before = *server.world().get::<Transform>(player).unwrap();
-    let answers = in_one_tick(&mut server, operator, &["kill Victim", "tp Victim ~ ~10 ~"]);
+    let answers = in_one_tick(server, operator, &["kill Victim", "tp Victim ~ ~10 ~"]);
     assert_eq!(
         answers,
         [
@@ -119,33 +131,30 @@ fn a_player_that_a_command_kills_is_not_selected_by_the_next_command() {
     );
 }
 
-#[test]
-fn a_hit_reads_the_game_mode_that_an_earlier_command_of_the_tick_set() {
-    for (before, after, answer, health) in [
+fn a_hit_reads_the_new_game_mode(server: &mut PlayServer, operator: Entity) {
+    for (id, name, before, after, answer, health) in [
         (
+            SECOND,
+            "Second",
             "survival",
             "creative",
             ("commands.damage.invulnerable", true),
             20.0,
         ),
         (
+            THIRD,
+            "Third",
             "creative",
             "survival",
             ("commands.damage.success", false),
             15.0,
         ),
     ] {
-        let mut server = start();
-        let (operator, _) = server.join(OPERATOR, "op");
-        let (victim, _) = server.join(VICTIM, "Victim");
+        let (victim, _) = server.join(id, name);
         server.ticks(operator, 5);
-        in_one_tick(
-            &mut server,
-            operator,
-            &[&format!("gamemode {before} Victim")],
-        );
-        let switch = format!("gamemode {after} Victim");
-        let answers = in_one_tick(&mut server, operator, &[&switch, "damage Victim 5"]);
+        in_one_tick(server, operator, &[&format!("gamemode {before} {name}")]);
+        let switch = format!("gamemode {after} {name}");
+        let answers = in_one_tick(server, operator, &[&switch, &format!("damage {name} 5")]);
         let player = server.player(victim);
         assert_eq!(
             (
@@ -161,20 +170,16 @@ fn a_hit_reads_the_game_mode_that_an_earlier_command_of_the_tick_set() {
     }
 }
 
-#[test]
-fn a_hit_after_a_lower_max_health_in_the_same_tick_settles_against_the_new_maximum() {
-    let mut server = start();
-    let (operator, _) = server.join(OPERATOR, "op");
-    server.ticks(operator, 2);
+fn a_hit_settles_against_the_lower_maximum(server: &mut PlayServer, operator: Entity) {
     in_one_tick(
-        &mut server,
+        server,
         operator,
-        &["summon minecraft:pig 4 64 4 {NoAI:1b,UUID:[I;9,9,9,9]}"],
+        &["summon minecraft:pig 4 64 4 {NoAI:1b,UUID:[I;8,8,8,8]}"],
     );
     server.ticks(operator, 2);
-    let lower = format!("attribute {PIG} minecraft:max_health base set 2");
-    let hit = format!("damage {PIG} 2 minecraft:cactus");
-    let answers = in_one_tick(&mut server, operator, &[&lower, &hit]);
+    let lower = format!("attribute {LOWERED_PIG} minecraft:max_health base set 2");
+    let hit = format!("damage {LOWERED_PIG} 2 minecraft:cactus");
+    let answers = in_one_tick(server, operator, &[&lower, &hit]);
     assert_eq!(
         answers.last(),
         Some(&("commands.damage.success".to_owned(), false))

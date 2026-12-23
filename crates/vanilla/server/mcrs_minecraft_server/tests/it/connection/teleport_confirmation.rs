@@ -20,6 +20,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 };
 
 use crate::host_app::{self, PlayServer};
+use crate::support::{row, rows_hold};
 
 #[derive(Resource, Default)]
 struct Captured(Vec<OutboundPlayerPacket>);
@@ -126,7 +127,6 @@ impl Client {
     }
 }
 
-#[test]
 fn an_accept_of_another_id_confirms_nothing_and_keeps_the_client() {
     let mut client = Client::join();
     let destination = client.login.position;
@@ -157,7 +157,6 @@ fn an_accept_of_another_id_confirms_nothing_and_keeps_the_client() {
     assert_eq!(client.disconnect(), None, "TP-CONFIRM-ACC-002");
 }
 
-#[test]
 fn without_a_move_nothing_is_resent_and_the_client_stays() {
     let mut client = Client::join();
     client.server.ticks(client.anchor, 100);
@@ -171,7 +170,6 @@ fn without_a_move_nothing_is_resent_and_the_client_stays() {
     );
 }
 
-#[test]
 fn a_move_resends_the_pending_teleport_each_21_ticks() {
     let mut client = Client::join();
     let destination = client.login.position;
@@ -210,7 +208,6 @@ fn a_move_resends_the_pending_teleport_each_21_ticks() {
     assert_eq!(client.position(), destination, "TP-CONFIRM-MOV-001");
 }
 
-#[test]
 fn an_accept_away_from_the_destination_gets_a_correction_each_time() {
     let mut client = Client::join();
     let destination = client.login.position;
@@ -237,7 +234,6 @@ fn an_accept_away_from_the_destination_gets_a_correction_each_time() {
     assert!(client.step_applies(), "TP-CONFIRM-ACC-007");
 }
 
-#[test]
 fn an_accept_of_the_newest_id_with_nothing_pending_disconnects() {
     let mut client = Client::join();
     let destination = client.login.position;
@@ -254,7 +250,6 @@ fn an_accept_of_the_newest_id_with_nothing_pending_disconnects() {
     );
 }
 
-#[test]
 fn an_accept_of_an_id_never_sent_with_nothing_pending_keeps_the_client() {
     let mut client = Client::join();
     let destination = client.login.position;
@@ -262,4 +257,39 @@ fn an_accept_of_an_id_never_sent_with_nothing_pending_keeps_the_client() {
     client.accept(1001, destination);
     assert_eq!(client.disconnect(), None, "TP-CONFIRM-ACC-006");
     assert!(client.step_applies());
+}
+
+#[test]
+fn a_teleport_is_confirmed_resent_and_corrected_by_the_ids_the_client_accepts() {
+    let cases: [(&str, fn()); 6] = [
+        (
+            "an accept of another id confirms nothing and keeps the client",
+            an_accept_of_another_id_confirms_nothing_and_keeps_the_client,
+        ),
+        (
+            "without a move nothing is resent and the client stays",
+            without_a_move_nothing_is_resent_and_the_client_stays,
+        ),
+        (
+            "a move resends the pending teleport each 21 ticks",
+            a_move_resends_the_pending_teleport_each_21_ticks,
+        ),
+        (
+            "an accept away from the destination gets a correction each time",
+            an_accept_away_from_the_destination_gets_a_correction_each_time,
+        ),
+        (
+            "an accept of the newest id with nothing pending disconnects",
+            an_accept_of_the_newest_id_with_nothing_pending_disconnects,
+        ),
+        (
+            "an accept of an id never sent with nothing pending keeps the client",
+            an_accept_of_an_id_never_sent_with_nothing_pending_keeps_the_client,
+        ),
+    ];
+    let mut failed = Vec::new();
+    for (name, case) in cases {
+        row(&mut failed, name, case);
+    }
+    rows_hold(failed);
 }

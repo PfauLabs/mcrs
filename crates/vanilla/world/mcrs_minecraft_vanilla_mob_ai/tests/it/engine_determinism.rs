@@ -537,8 +537,47 @@ impl Run {
     }
 }
 
+fn assert_each_pig_that_starts_to_panic_moves(
+    history: &[Vec<PigSample>],
+    evaluations: &[Vec<Seen>],
+) {
+    let position = |tick: u64, pig: usize| {
+        history
+            .get(tick as usize)
+            .and_then(|samples| samples.get(pig))
+            .map_or(DVec3::ZERO, |sample| sample.position.with_y(0.0))
+    };
+    let mut starts = 0_u32;
+    let mut moved = 0_u32;
+    for (pig, seen) in evaluations.iter().enumerate() {
+        for (index, at) in seen.iter().enumerate() {
+            let has_path = seen
+                .get(index + 1)
+                .is_some_and(|next| next.tick <= HIT_TICK + 4 && next.path == Progress::Running);
+            if at.tick > HIT_TICK + 2
+                || at.in_panic
+                || at.path != Progress::Ended
+                || at.panic != Some(Panic::Panicking)
+                || !at.walk
+                || !has_path
+            {
+                continue;
+            }
+            starts += 1;
+            if position(at.tick - 1, pig) != position(at.tick, pig) {
+                moved += 1;
+            }
+        }
+    }
+    assert!(
+        starts > 300 && moved == starts,
+        "the tick that starts the panic applies its path and steers the pig, so each pig that \
+         gets its first path moves in that step; {moved} of {starts} moved"
+    );
+}
+
 #[test]
-fn a_hit_pig_panics_at_its_next_evaluation_and_calms_down_when_the_record_expires() {
+fn a_hit_pig_panics_and_moves_at_its_next_evaluation_and_calms_down_when_the_record_expires() {
     use_threads(1);
     let order: Vec<u32> = (0..1_000).collect();
     let mut run = Run::starting_at(&order, 1, watched);
@@ -549,6 +588,7 @@ fn a_hit_pig_panics_at_its_next_evaluation_and_calms_down_when_the_record_expire
         run.tick(tick);
         history.push(run.samples());
     }
+    assert_each_pig_that_starts_to_panic_moves(&history, &run.evaluations());
     let sample = |tick: u64, pig: usize| {
         history
             .get(tick as usize)
@@ -616,52 +656,6 @@ fn a_hit_pig_panics_at_its_next_evaluation_and_calms_down_when_the_record_expire
     assert!(
         calm_from <= HIT_TICK + 111,
         "every pig is calm 111 ticks after the hit; the last panics until {calm_from}"
-    );
-}
-
-#[test]
-fn a_pig_moves_in_the_tick_in_which_its_panic_starts() {
-    use_threads(1);
-    let order: Vec<u32> = (0..1_000).collect();
-    let mut run = Run::starting_at(&order, 1, watched);
-    run.all_pigs();
-    let mut history = vec![run.samples()];
-    for tick in 1..=HIT_TICK + 4 {
-        run.tick(tick);
-        history.push(run.samples());
-    }
-    let position = |tick: u64, pig: usize| {
-        history
-            .get(tick as usize)
-            .and_then(|samples| samples.get(pig))
-            .map_or(DVec3::ZERO, |sample| sample.position.with_y(0.0))
-    };
-    let mut starts = 0_u32;
-    let mut moved = 0_u32;
-    for (pig, seen) in run.evaluations().iter().enumerate() {
-        for (index, at) in seen.iter().enumerate() {
-            let has_path = seen
-                .get(index + 1)
-                .is_some_and(|next| next.path == Progress::Running);
-            if at.tick > HIT_TICK + 2
-                || at.in_panic
-                || at.path != Progress::Ended
-                || at.panic != Some(Panic::Panicking)
-                || !at.walk
-                || !has_path
-            {
-                continue;
-            }
-            starts += 1;
-            if position(at.tick - 1, pig) != position(at.tick, pig) {
-                moved += 1;
-            }
-        }
-    }
-    assert!(
-        starts > 300 && moved == starts,
-        "the tick that starts the panic applies its path and steers the pig, so each pig that \
-         gets its first path moves in that step; {moved} of {starts} moved"
     );
 }
 

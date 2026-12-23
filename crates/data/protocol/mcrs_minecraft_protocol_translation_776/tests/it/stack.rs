@@ -80,12 +80,24 @@ struct Carrier<'a> {
     counter: fn(&Counters) -> u64,
 }
 
+fn session(hop: &HopContext) -> SessionState {
+    SessionState::new(Settings::default(), hop.newer, hop.older).unwrap()
+}
+
 fn walked(
     hop: &HopContext,
     carrier: &Carrier<'_>,
     input: &[u8],
 ) -> Result<(Vec<u8>, u64), TranslateError> {
-    let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    walked_in(&mut session(hop), hop, carrier, input)
+}
+
+fn walked_in(
+    session: &mut SessionState,
+    hop: &HopContext,
+    carrier: &Carrier<'_>,
+    input: &[u8],
+) -> Result<(Vec<u8>, u64), TranslateError> {
     let creative = carrier.id == serverbound_v776::play_serverbound::SET_CREATIVE_MODE_SLOT;
     let body = [carrier.head, input, carrier.tail].concat();
     let body = if creative {
@@ -100,7 +112,7 @@ fn walked(
     };
     let translated = (carrier.entry)(
         hop,
-        &mut state,
+        session,
         &mut State::default(),
         Phase::Game,
         frame,
@@ -132,7 +144,7 @@ fn walked(
         .strip_prefix(carrier.head)
         .and_then(|rest| rest.strip_suffix(carrier.tail))
         .unwrap();
-    Ok((inner.to_vec(), (carrier.counter)(&state.counters)))
+    Ok((inner.to_vec(), (carrier.counter)(&session.counters)))
 }
 
 const CURSOR: Carrier<'static> = Carrier {
@@ -173,19 +185,6 @@ fn stonecutter_result(protocol: i32) -> (Vec<u8>, Vec<u8>) {
     ]
     .concat();
     (head, display("empty"))
-}
-
-fn template_down(hop: &HopContext, input: &[u8]) -> Result<(Vec<u8>, u64), TranslateError> {
-    let (head, tail) = stonecutter_result(777);
-    assert_eq!(stonecutter_result(776), (head.clone(), tail.clone()));
-    let carrier = Carrier {
-        entry: crate::driver::hop_down,
-        id: clientbound_v777::play_clientbound::PLACE_GHOST_RECIPE,
-        head: &head,
-        tail: &tail,
-        counter: |counters| counters.degraded,
-    };
-    walked(hop, &carrier, input)
 }
 
 fn edited(hop: &HopContext, input: &[u8]) -> Result<(Vec<u8>, u64), TranslateError> {
@@ -1335,16 +1334,18 @@ fn every_stack_of_a_26_2_session_rewrites_up_and_every_stack_of_a_26_3_session_r
     assert!(older_session.stacks.len() > 500);
     assert!(newer_session.stacks.len() > 500);
 
+    let mut session = session(&hop);
     let mut rewritten = Vec::new();
     for source in &older_session.stacks {
-        rewritten.push(walked(&hop, &CREATIVE_SLOT, source).unwrap().0);
+        let walked = walked_in(&mut session, &hop, &CREATIVE_SLOT, source);
+        rewritten.push(walked.unwrap().0);
     }
     check(&rewritten, SHAPES_777, &Layout::Stack);
 
     let mut rewritten = Vec::new();
     let mut unmapped = 0;
     for source in &newer_session.stacks {
-        match edited(&hop, source) {
+        match walked_in(&mut session, &hop, &CURSOR, source) {
             Ok((out, _)) => rewritten.push(out),
             Err(TranslateError::MissingMapping { domain, .. }) => {
                 assert_eq!(domain, hop.down.item.domain());
@@ -1355,9 +1356,18 @@ fn every_stack_of_a_26_2_session_rewrites_up_and_every_stack_of_a_26_3_session_r
     }
     check(&rewritten, SHAPES_776, &Layout::Stack);
 
+    let (head, tail) = stonecutter_result(777);
+    assert_eq!(stonecutter_result(776), (head.clone(), tail.clone()));
+    let template = Carrier {
+        entry: crate::driver::hop_down,
+        id: clientbound_v777::play_clientbound::PLACE_GHOST_RECIPE,
+        head: &head,
+        tail: &tail,
+        counter: |counters| counters.degraded,
+    };
     let mut rewritten = Vec::new();
     for source in &newer_session.templates {
-        match template_down(&hop, source) {
+        match walked_in(&mut session, &hop, &template, source) {
             Ok((out, _)) => rewritten.push(out),
             Err(TranslateError::MissingMapping { domain, .. }) => {
                 assert_eq!(domain, hop.down.item.domain());

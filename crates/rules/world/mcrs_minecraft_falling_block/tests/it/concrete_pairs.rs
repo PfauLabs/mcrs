@@ -27,7 +27,6 @@ fn concrete_of(table: &ConcreteTable, powder: &str) -> Option<String> {
     Some(DEFINITIONS.entry(block).unwrap().identifier.to_string())
 }
 
-#[test]
 fn fbk_trg_002_later_pack_overrides_and_replace_discards_earlier() {
     let base = file(
         r#"{"values": {"minecraft:sand": "minecraft:sandstone", "minecraft:gravel": "minecraft:stone"}}"#,
@@ -67,7 +66,6 @@ fn fbk_trg_002_later_pack_overrides_and_replace_discards_earlier() {
     }
 }
 
-#[test]
 fn fbk_trg_002_unknown_or_self_mapped_block_fails_the_load() {
     let cases = [
         (
@@ -93,6 +91,12 @@ fn fbk_trg_002_unknown_or_self_mapped_block_fails_the_load() {
         assert_eq!(error.identifier.as_str(), identifier, "{json}");
         assert_eq!(error.kind, kind, "{json}");
     }
+}
+
+#[test]
+fn fbk_trg_002_the_packs_merge_and_a_broken_entry_fails_the_load() {
+    fbk_trg_002_later_pack_overrides_and_replace_discards_earlier();
+    fbk_trg_002_unknown_or_self_mapped_block_fails_the_load();
 }
 
 #[test]

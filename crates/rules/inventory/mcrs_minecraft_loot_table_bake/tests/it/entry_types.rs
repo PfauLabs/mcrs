@@ -54,8 +54,7 @@ fn with_luck(luck: f32) -> LootContext<'static, ()> {
     context
 }
 
-#[test]
-fn loot_evl_010_a_nested_table_rolls_in_the_same_evaluation() {
+pub fn loot_evl_010_a_nested_table_rolls_in_the_same_evaluation() {
     let empty = (String::new(), 0);
     for (name, stacks, float_draws) in [
         ("t:tag_all", vec![snowball(1), stick(1)], 0),
@@ -78,8 +77,7 @@ fn loot_evl_010_a_nested_table_rolls_in_the_same_evaluation() {
     }
 }
 
-#[test]
-fn loot_evl_009_an_expanded_entry_gives_one_candidate_per_member() {
+pub fn loot_evl_009_an_expanded_entry_gives_one_candidate_per_member() {
     for (name, members) in [
         ("t:tag_each", [stick(1), snowball(1)]),
         ("t:nested_each", [stick(1), snowball(1)]),
@@ -94,8 +92,7 @@ fn loot_evl_009_an_expanded_entry_gives_one_candidate_per_member() {
     }
 }
 
-#[test]
-fn loot_evl_007_a_dynamic_entry_makes_the_stacks_of_the_context() {
+pub fn loot_evl_007_a_dynamic_entry_makes_the_stacks_of_the_context() {
     let enchanted = tool("minecraft:diamond_pickaxe", &[("minecraft:fortune", 3)]);
     let sticks = ItemStack::new(item("minecraft:stick"), Count::new(3).expect("a count"));
     let given = [Some(enchanted), None, Some(sticks)];
@@ -119,8 +116,7 @@ fn loot_evl_007_a_dynamic_entry_makes_the_stacks_of_the_context() {
     }
 }
 
-#[test]
-fn loot_evl_003_quality_and_luck_change_the_weights() {
+pub fn loot_evl_003_quality_and_luck_change_the_weights() {
     for (luck, total) in [(0.0, Some(4)), (-1.0, Some(5)), (2.5, None), (3.0, None)] {
         let mut expected = fresh("t:quality");
         let stack = match total {
@@ -135,8 +131,7 @@ fn loot_evl_003_quality_and_luck_change_the_weights() {
     }
 }
 
-#[test]
-fn loot_evl_002_the_luck_adds_bonus_rolls() {
+pub fn loot_evl_002_the_luck_adds_bonus_rolls() {
     for (luck, rolls) in [(0.0, 1), (2.0, 4), (0.5, 1), (-1.0, 0)] {
         let (stacks, random) = roll_in("t:luck_rolls", &with_luck(luck));
         assert_eq!(
@@ -147,8 +142,7 @@ fn loot_evl_002_the_luck_adds_bonus_rolls() {
     }
 }
 
-#[test]
-fn loot_ctx_016_entry_faults_are_issues_with_their_path() {
+pub fn loot_ctx_016_entry_faults_are_issues_with_their_path() {
     let mut issues: Vec<_> = ADDED
         .2
         .iter()
@@ -227,8 +221,7 @@ fn loot_ctx_016_entry_faults_are_issues_with_their_path() {
     assert_eq!(roll_with_stream("f:a"), (vec![], fresh("f:a")));
 }
 
-#[test]
-fn loot_ctx_017_a_chain_of_nested_tables_past_the_limit_is_an_issue_at_each_place() {
+pub fn loot_ctx_017_a_chain_of_nested_tables_past_the_limit_is_an_issue_at_each_place() {
     let issues: Vec<_> = ADDED
         .2
         .iter()

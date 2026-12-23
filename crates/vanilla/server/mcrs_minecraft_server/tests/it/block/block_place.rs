@@ -34,8 +34,8 @@ use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};
 use crate::support::{
-    Captured, Out, add_placing_plugins, capture, chats, placing_app_with, stone_items, ticks,
-    write_block,
+    Captured, Out, add_placing_plugins, capture, chats, placing_app_with, rows_hold, run_case,
+    stone_items, ticks, write_block,
 };
 
 const PLACER: Uuid = Uuid::from_u128(1);
@@ -229,7 +229,10 @@ pub(super) fn on_the_ground(_: &DimensionTypeConfig) -> BlockPos {
     BlockPos::new(10, 64, 8)
 }
 
-#[test]
+fn at_the_top(config: &DimensionTypeConfig) -> BlockPos {
+    BlockPos::new(10, config.min_y + config.height as i32 - 1, 8)
+}
+
 fn plc_pla_001_a_creative_placer_gets_the_refresh_the_new_state_and_then_the_ack() {
     let (mut server, placer, ground) = placer_beside(on_the_ground);
     let stone = stone(&mut server).number();
@@ -248,12 +251,8 @@ fn plc_pla_001_a_creative_placer_gets_the_refresh_the_new_state_and_then_the_ack
     assert_eq!(answer.watcher, [format!("block_update 65 {stone}")]);
 }
 
-#[test]
 fn plc_hgt_001_a_click_above_the_height_limit_gets_the_message_and_then_the_ack() {
-    let top = |config: &DimensionTypeConfig| {
-        BlockPos::new(10, config.min_y + config.height as i32 - 1, 8)
-    };
-    let (mut server, placer, ground) = placer_beside(top);
+    let (mut server, placer, ground) = placer_beside(at_the_top);
     let above = ground + IVec3::Y;
 
     let answer = send(&mut server, &placer, &use_on(above, Direction::Up, 3));
@@ -265,12 +264,8 @@ fn plc_hgt_001_a_click_above_the_height_limit_gets_the_message_and_then_the_ack(
     assert_eq!(answer.watcher, Vec::<String>::new());
 }
 
-#[test]
 fn plc_hgt_002_stone_at_the_top_refreshes_with_void_air_above_it() {
-    let top = |config: &DimensionTypeConfig| {
-        BlockPos::new(10, config.min_y + config.height as i32 - 1, 8)
-    };
-    let (mut server, placer, ground) = placer_beside(top);
+    let (mut server, placer, ground) = placer_beside(at_the_top);
     let stone = stone(&mut server).number();
     let void_air = server
         .world()
@@ -305,7 +300,6 @@ fn assert_refused_with_a_refresh(answer: &Answer, stone: u16, sequence: i32) {
     assert_eq!(answer.watcher, Vec::<String>::new());
 }
 
-#[test]
 fn plc_ent_002_the_placer_blocks_a_block_in_its_own_box() {
     let (mut server, placer, ground) = placer_beside(on_the_ground);
     let stone = stone(&mut server).number();
@@ -320,7 +314,6 @@ fn plc_ent_002_the_placer_blocks_a_block_in_its_own_box() {
     assert_refused_with_a_refresh(&answer, stone, 9);
 }
 
-#[test]
 fn plc_tel_001_an_open_teleport_refuses_with_a_refresh() {
     let (mut server, placer, ground) = placer_beside(on_the_ground);
     let stone = stone(&mut server).number();
@@ -336,7 +329,6 @@ fn plc_tel_001_an_open_teleport_refuses_with_a_refresh() {
     assert_refused_with_a_refresh(&answer, stone, 11);
 }
 
-#[test]
 fn plc_tck_005_a_place_that_no_block_rules_write_is_answered_as_refused() {
     let (mut server, placer, ground) = placer_beside(on_the_ground);
     let stone = stone(&mut server).number();
@@ -349,7 +341,6 @@ fn plc_tck_005_a_place_that_no_block_rules_write_is_answered_as_refused() {
     assert_refused_with_a_refresh(&answer, stone, 5);
 }
 
-#[test]
 fn plc_inv_006_a_survival_placer_spends_its_last_block_once() {
     let (mut server, placer, ground) = placer_beside(on_the_ground);
     let stone = stone(&mut server).number();
@@ -373,7 +364,6 @@ fn plc_inv_006_a_survival_placer_spends_its_last_block_once() {
     );
 }
 
-#[test]
 fn plc_tck_007_two_placements_refused_at_their_turn_return_both_items_to_the_hand_slot() {
     let (mut server, placer, ground) = placer_beside(on_the_ground);
     server.set_game_mode(placer.player, GameMode::Survival);
@@ -398,7 +388,6 @@ fn plc_tck_007_two_placements_refused_at_their_turn_return_both_items_to_the_han
     assert_eq!(world.get::<Count>(held).copied(), Count::new(2));
 }
 
-#[test]
 fn plc_sup_001_a_poppy_is_placed_only_where_it_can_stay() {
     let (mut server, placer, ground) =
         placer_in(placing_app_with(test_item_table()), on_the_ground);
@@ -428,7 +417,6 @@ fn plc_sup_001_a_poppy_is_placed_only_where_it_can_stay() {
     assert_eq!(placed.watcher, [format!("block_update 65 {poppy}")]);
 }
 
-#[test]
 fn plc_rep_001_a_server_without_the_placement_plugin_places_nothing() {
     let mut app = host_app::make_host_app();
     app.insert_resource(stone_items());
@@ -446,4 +434,50 @@ fn plc_rep_001_a_server_without_the_placement_plugin_places_nothing() {
     assert!(answer.watcher.is_empty());
     let air = super::block_support::block_at(&mut server, dimension, above);
     assert_eq!(air, BlockStateId::AIR);
+}
+
+#[test]
+fn placement_answers() {
+    let mut failed = Vec::new();
+    run_case(
+        &mut failed,
+        plc_pla_001_a_creative_placer_gets_the_refresh_the_new_state_and_then_the_ack,
+    );
+    run_case(
+        &mut failed,
+        plc_hgt_001_a_click_above_the_height_limit_gets_the_message_and_then_the_ack,
+    );
+    run_case(
+        &mut failed,
+        plc_hgt_002_stone_at_the_top_refreshes_with_void_air_above_it,
+    );
+    run_case(
+        &mut failed,
+        plc_ent_002_the_placer_blocks_a_block_in_its_own_box,
+    );
+    run_case(
+        &mut failed,
+        plc_tel_001_an_open_teleport_refuses_with_a_refresh,
+    );
+    run_case(
+        &mut failed,
+        plc_tck_005_a_place_that_no_block_rules_write_is_answered_as_refused,
+    );
+    run_case(
+        &mut failed,
+        plc_inv_006_a_survival_placer_spends_its_last_block_once,
+    );
+    run_case(
+        &mut failed,
+        plc_tck_007_two_placements_refused_at_their_turn_return_both_items_to_the_hand_slot,
+    );
+    run_case(
+        &mut failed,
+        plc_sup_001_a_poppy_is_placed_only_where_it_can_stay,
+    );
+    run_case(
+        &mut failed,
+        plc_rep_001_a_server_without_the_placement_plugin_places_nothing,
+    );
+    rows_hold(failed);
 }

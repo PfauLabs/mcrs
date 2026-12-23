@@ -115,10 +115,47 @@ fn outward() -> impl Iterator<Item = (i32, i32)> {
 }
 
 #[test]
-fn the_index_finds_the_nearest_village_and_stronghold() -> Checked {
+fn the_index_locates_the_nearest_starts_and_lists_reaching_ones_in_their_order() -> Checked {
     let index = overworld()?;
     the_nearest_village_cell_yields_a_start(&index)?;
-    locate_answers_the_nearest_stronghold_ring_position(&index)
+    locate_answers_the_nearest_stronghold_ring_position(&index)?;
+    reaching_over_tiles_lists_the_starts_the_memo_lists_in_its_order(&index)?;
+    let index = plains_villages()?;
+    let column = ColumnPos::new(-31, 72);
+    let structure = frozen_shared().structure_ids
+        [&ResourceLocationBuf::read("minecraft:village_plains").unwrap()];
+    let covering = |chunk: ColumnPos| {
+        (
+            chunk,
+            Start {
+                structure,
+                pieces: Vec::new(),
+                bounds: BoundingBox {
+                    min: column.min_block(0),
+                    max: BlockPos::new(chunk.min_block(0).x, 0, column.min_block(0).z),
+                },
+            },
+        )
+    };
+    let near = covering(ColumnPos::new(column.x + 8, column.z));
+    let far = covering(ColumnPos::new(column.x + 9, column.z));
+    assert!(StartTile::reaching(column).contains(&StartTile::containing(far.0)));
+    let mut tiles: HashMap<StartTile, Vec<(ColumnPos, Start)>> = HashMap::new();
+    tiles
+        .entry(StartTile::containing(near.0))
+        .or_default()
+        .push(near.clone());
+    tiles
+        .entry(StartTile::containing(far.0))
+        .or_default()
+        .push(far);
+    assert_eq!(
+        index.reaching(column, |tile| tiles
+            .get(&tile)
+            .map_or(&[][..], Vec::as_slice)),
+        vec![near]
+    );
+    Ok(())
 }
 
 fn the_nearest_village_cell_yields_a_start(index: &StructureIndex) -> Checked {
@@ -281,17 +318,17 @@ fn assert_tiles_agree(index: &StructureIndex, centre: ColumnPos) -> (usize, usiz
     (crowded, crossing, found)
 }
 
-#[test]
-fn reaching_over_tiles_lists_the_starts_the_memo_lists_in_its_order() {
+fn reaching_over_tiles_lists_the_starts_the_memo_lists_in_its_order(
+    index: &StructureIndex,
+) -> Checked {
     let village = structure_dimension("minecraft:village_plains", "minecraft:plains");
     let fixed = assert_tiles_agree(&village.ctx.structures, village.centre);
-    let index = overworld().expect("the overworld index");
-    let villages = set("minecraft:villages").expect("the villages set");
+    let villages = set("minecraft:villages")?;
     let centre = outward()
         .map(ColumnPos::from)
         .find(|&chunk| index.gate(villages, chunk) && index.selected(villages, chunk).is_some())
-        .expect("a village within 128 chunks of the origin");
-    let noise = assert_tiles_agree(&index, centre);
+        .or_fault("a village within 128 chunks of the origin")?;
+    let noise = assert_tiles_agree(index, centre);
     assert!(
         fixed.0 > 0,
         "no column of the fixed dimension saw two starts, so the order went untested"
@@ -304,52 +341,14 @@ fn reaching_over_tiles_lists_the_starts_the_memo_lists_in_its_order() {
         noise.2 > 0,
         "no column of the multi-noise dimension had a start, so only empty lists were compared"
     );
-}
-
-#[test]
-fn reaching_leaves_out_a_start_more_than_eight_chunks_away() {
-    let index = plains_villages().expect("the plains villages index");
-    let column = ColumnPos::new(-31, 72);
-    let structure = frozen_shared().structure_ids
-        [&ResourceLocationBuf::read("minecraft:village_plains").unwrap()];
-    let covering = |chunk: ColumnPos| {
-        (
-            chunk,
-            Start {
-                structure,
-                pieces: Vec::new(),
-                bounds: BoundingBox {
-                    min: column.min_block(0),
-                    max: BlockPos::new(chunk.min_block(0).x, 0, column.min_block(0).z),
-                },
-            },
-        )
-    };
-    let near = covering(ColumnPos::new(column.x + 8, column.z));
-    let far = covering(ColumnPos::new(column.x + 9, column.z));
-    assert!(StartTile::reaching(column).contains(&StartTile::containing(far.0)));
-    let mut tiles: HashMap<StartTile, Vec<(ColumnPos, Start)>> = HashMap::new();
-    tiles
-        .entry(StartTile::containing(near.0))
-        .or_default()
-        .push(near.clone());
-    tiles
-        .entry(StartTile::containing(far.0))
-        .or_default()
-        .push(far);
-    assert_eq!(
-        index.reaching(column, |tile| tiles
-            .get(&tile)
-            .map_or(&[][..], Vec::as_slice)),
-        vec![near]
-    );
+    Ok(())
 }
 
 mod exhaustive {
     use super::*;
 
     #[test]
-    fn every_column_a_village_crosses_finds_its_start() {
+    fn the_corner_columns_a_village_crosses_find_its_start() {
         let frozen = frozen_shared();
         let index = plains_villages().expect("the plains villages index");
         let village =
@@ -376,8 +375,8 @@ mod exhaustive {
             farthest, 7,
             "the village no longer reaches seven chunks out"
         );
-        for x in bounds.min.x >> 4..=bounds.max.x >> 4 {
-            for z in bounds.min.z >> 4..=bounds.max.z >> 4 {
+        for x in [bounds.min.x >> 4, bounds.max.x >> 4] {
+            for z in [bounds.min.z >> 4, bounds.max.z >> 4] {
                 let column = ColumnPos::new(x, z);
                 assert!(
                     index

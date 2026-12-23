@@ -389,6 +389,11 @@ fn a_dying_player_drops_what_the_rules_select() {
 }
 
 #[test]
+fn a_double_respawn_or_an_open_menu_drops_each_stack_once() {
+    two_respawn_packets_of_one_tick_respawn_once_and_drop_the_cursor_once();
+    a_death_closes_the_open_menu_before_the_kill_and_drops_its_cursor_stack();
+}
+
 fn two_respawn_packets_of_one_tick_respawn_once_and_drop_the_cursor_once() {
     let case = CASES
         .iter()
@@ -470,7 +475,6 @@ fn open_chest(server: &mut PlayServer, player: Entity) {
     world.flush();
 }
 
-#[test]
 fn a_death_closes_the_open_menu_before_the_kill_and_drops_its_cursor_stack() {
     for case in &MENU_CASES {
         let (mut server, anchor, player) = start(case);

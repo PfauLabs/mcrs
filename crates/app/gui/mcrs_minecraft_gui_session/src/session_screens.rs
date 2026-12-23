@@ -351,7 +351,6 @@ mod tests {
             assert!(!reason.contains("loginFailedInfo"), "{reason}");
         }
 
-        #[test]
         fn the_screens_follow_the_session_into_a_world_and_out_of_it() {
             let mut app = session_app();
             let player = app
@@ -414,7 +413,6 @@ mod tests {
             assert_disconnect_screens(&mut app);
         }
 
-        #[test]
         fn a_local_server_that_stops_during_play_leaves_the_end_of_the_connection_to_decide() {
             let mut app = session_app();
             let session = join(&mut app);
@@ -435,7 +433,6 @@ mod tests {
             );
         }
 
-        #[test]
         fn a_packet_error_shows_the_protocol_error_reason() {
             let mut app = session_app();
             let session = join(&mut app);
@@ -456,7 +453,6 @@ mod tests {
             );
         }
 
-        #[test]
         fn leaving_a_remote_world_closes_its_screens_and_shows_the_title() {
             let mut app = session_app();
             let session = join(&mut app);
@@ -467,6 +463,16 @@ mod tests {
             end(&mut app, session, ConnectionEnd::Left);
             app.update();
             assert_eq!(stacked(&app), [Stacked::Title]);
+        }
+
+        #[test]
+        fn the_session_screens_follow_the_session_and_the_title_screen_fades_and_takes_clicks() {
+            the_screens_follow_the_session_into_a_world_and_out_of_it();
+            a_local_server_that_stops_during_play_leaves_the_end_of_the_connection_to_decide();
+            a_packet_error_shows_the_protocol_error_reason();
+            leaving_a_remote_world_closes_its_screens_and_shows_the_title();
+            crate::title_draw::tests::jar::only_the_first_title_screen_of_a_run_fades_in_once_its_assets_load();
+            crate::title_plugin::tests::a_click_in_a_resize_frame_hits_the_new_layout();
         }
     }
 }
