@@ -7,7 +7,7 @@ use mcrs_minecraft_engine_server::BoundAddress;
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_network_server::{BungeeCordTrust, Forwarding, GuardTokens};
+use mcrs_minecraft_network_server::{BungeeCordTrust, Forwarding, GuardTokens, LoginMode};
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::frame::TransformSelector;
 use mcrs_minecraft_protocol::handshake::{Intent, ServerboundHandshake};
@@ -83,9 +83,9 @@ fn report_logins(server: &mut App, accepted: Sender<(GameProfile, Peer)>) {
 fn fwd_use_001_a_client_of_each_admitted_version_logs_in_under_its_bungeecord_identity() {
     let mut plugins = MinecraftServerPlugins::embedded();
     plugins.network.announce_on_lan = false;
-    plugins.network.forwarding = Some(Forwarding::BungeeCord(BungeeCordTrust::Tokens(
-        GuardTokens::new([TOKEN]).unwrap(),
-    )));
+    plugins.network.login_mode = LoginMode::Forwarded(Forwarding::BungeeCord(
+        BungeeCordTrust::Tokens(GuardTokens::new([TOKEN]).unwrap()),
+    ));
     let mut server = App::new();
     server.add_plugins(
         plugins

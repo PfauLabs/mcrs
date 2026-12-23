@@ -311,9 +311,10 @@ it uses the real endpoints for UNKNOWN and LOCAL). Kind: semantic. Confidence: h
 ### PXP-USE-002: Per-IP accept limit
 
 This rule applies only when the per-IP accept limit is on. The limit and its bucket are as
-mcrs has them without this feature. The limit is off when Velocity forwarding is on (LIM-RATE-002
-of `connection-limits.md`). A header can then give the address of the Velocity proxy and not of the
-player, for example when a load balancer is between them. A charge would throttle all players.
+mcrs has them without this feature. The limit is off when proxy forwarding is on, in each
+mode (LIM-RATE-002 of `connection-limits.md`). A header can then give the address of the proxy that
+forwards and not of the player, for example when a load balancer is between them. A charge would
+throttle all players.
 
 - **Behavior:** a connection from an upstream gets no charge when the server accepts it. This also
   applies to an upstream that sends no header.
@@ -341,8 +342,8 @@ health check marks the server as down. Kind: semantic. Confidence: high.
   - the loopback join (`loopback-operators.md`, LOOP-ADDR-001);
   - the login as the host of an embedded world, which needs a loopback address;
   - the field `ip` of the session request (`login.md`).
-- **Behavior:** after a successful Velocity check, the client address is known. It is the forwarded
-  address (FWD-USE-002 of `proxy-forwarding.md`).
+- **Behavior:** after a successful check of proxy forwarding, in each mode, the client address is
+  known. It is the forwarded address (FWD-USE-002 of `proxy-forwarding.md`).
 
 Provenance: `design`. The address of a proxy says nothing about the player. Kind: semantic.
 Confidence: high.

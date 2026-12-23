@@ -17,6 +17,7 @@ use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn};
+use mcrs_minecraft_network_server::LoginMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 
 fn build_join_host_app() -> App {
@@ -30,7 +31,8 @@ fn build_join_host_app() -> App {
     app.add_message::<InboundPlayerSpawn>();
 
     app.add_systems(Update, (bridge_outbound, dispatch_encode).chain());
-    app.add_plugins(LoginPlugin::offline());
+    app.insert_resource(LoginMode::Offline);
+    app.add_plugins(LoginPlugin::default());
     app.add_plugins(ConfigurationStatePlugin);
 
     app

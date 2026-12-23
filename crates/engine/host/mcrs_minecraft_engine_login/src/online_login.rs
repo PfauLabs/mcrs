@@ -21,7 +21,6 @@ use mcrs_minecraft_key_exchange::{
     X25519Exchange, X25519LoginError,
 };
 use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError, RsaServerKey};
-use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_protocol::login::{ClientboundApplyOptions, ClientboundKey, OptionFlags};
 use mcrs_minecraft_protocol::login::{ServerboundKey, ServerboundOptionsApplied};
 use mcrs_minecraft_protocol::login_26_3;
@@ -36,7 +35,7 @@ use crate::admission_request::request_auth;
 use crate::has_joined_stage::{HasJoinedAnswer, HasJoinedInput, HasJoinedJob, HasJoinedStage};
 use crate::login_clock::elapsed;
 use crate::login_settings::LoginSettings;
-use crate::singleplayer_profile::{claims_host, hello_profile, unverified_reason};
+use crate::singleplayer_profile::{hello_profile, unverified_reason};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_tick::BirthClock;
 
@@ -155,10 +154,6 @@ pub(crate) struct OnlineStart<'w> {
 }
 
 impl OnlineStart<'_> {
-    pub(crate) fn required(&self, owner: Option<&WorldHost>, name: &str, peer: Peer) -> bool {
-        self.settings.online_mode && !owner.is_some_and(|owner| claims_host(owner, name, peer))
-    }
-
     pub(crate) fn begin(
         &mut self,
         con: &mut ServerSideConnection,

@@ -1,92 +1,37 @@
+use crate::support::{answer, refusal, server, supported_range};
 use bevy_app::App;
-use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_connection::{BoundAddress, NetworkPlugin};
-use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network_server::{
-    BungeeCordTrust, Forwarding, GuardTokens, WebTransportEndpoint,
+    BungeeCordTrust, Forwarding, GuardTokens, LoginMode, WebTransportEndpoint,
 };
-use mcrs_minecraft_protocol::frame::TransformSelector;
-use mcrs_minecraft_protocol::handshake::{Intent, ServerboundHandshake};
+use mcrs_minecraft_protocol::Packet;
+use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
-use mcrs_minecraft_protocol::status::{StatusRequest, StatusResponse};
-use mcrs_minecraft_protocol::{Bounded, Decode, Encode, EndpointProfile, Packet, VarInt};
+use mcrs_minecraft_protocol::status::StatusResponse;
 use mcrs_minecraft_protocol_translation::Selector;
 use mcrs_minecraft_text::Text;
-use std::net::{Ipv4Addr, SocketAddr, TcpListener, UdpSocket};
-use std::time::Duration;
+use std::net::{Ipv4Addr, TcpListener, UdpSocket};
 
 const TOKEN: &str = "example-token";
 const CLIENT: &str = "\x00203.0.113.7\x0011111111222243338444555555555555";
 
-fn bungeecord() -> Forwarding {
-    Forwarding::BungeeCord(BungeeCordTrust::Tokens(GuardTokens::new([TOKEN]).unwrap()))
-}
-
-fn handshake_frame(protocol_version: i32, host: &str, intent: Intent) -> Vec<u8> {
-    let mut packet = Vec::new();
-    VarInt(ServerboundHandshake::ID)
-        .encode(&mut packet)
-        .unwrap();
-    VarInt(protocol_version).encode(&mut packet).unwrap();
-    Bounded::<&str, 32767>(host).encode(&mut packet).unwrap();
-    25565_u16.encode(&mut packet).unwrap();
-    intent.encode(&mut packet).unwrap();
-    let mut frame = Vec::new();
-    VarInt(i32::try_from(packet.len()).unwrap())
-        .encode(&mut frame)
-        .unwrap();
-    frame.extend_from_slice(&packet);
-    frame
-}
-
-fn answer(
-    address: SocketAddr,
-    protocol_version: i32,
-    host: &str,
-    intent: Intent,
-) -> Option<(i32, Bytes)> {
-    tokio::runtime::Runtime::new().unwrap().block_on(async {
-        let exchange = async {
-            let mut io = PacketIo::connect(address).await.unwrap();
-            io.send_encoded(&handshake_frame(protocol_version, host, intent))
-                .await
-                .unwrap();
-            if intent == Intent::Status {
-                io.send_packet(&StatusRequest).await.ok();
-            }
-            io.recv_frame().await.ok()
-        };
-        tokio::time::timeout(Duration::from_secs(10), exchange)
-            .await
-            .unwrap()
-    })
-}
-
-fn refusal(address: SocketAddr, protocol_version: i32, host: &str, intent: Intent) -> Text {
-    let (id, body) = answer(address, protocol_version, host, intent).unwrap();
-    assert_eq!(id, ClientboundLoginDisconnect::ID);
-    let packet = ClientboundLoginDisconnect::decode(&mut &body[..]).unwrap();
-    serde_json::from_str(packet.reason.0).unwrap()
+fn bungeecord() -> LoginMode {
+    LoginMode::Forwarded(Forwarding::BungeeCord(BungeeCordTrust::Tokens(
+        GuardTokens::new([TOKEN]).unwrap(),
+    )))
 }
 
 #[test]
 fn fwd_bc_004_each_failed_check_of_a_login_or_a_transfer_gives_its_text() {
-    let (_app, address) = crate::support::server(NetworkPlugin {
+    let (_app, address) = server(NetworkPlugin {
         accepts_transfers: true,
-        forwarding: Some(bungeecord()),
+        login_mode: bungeecord(),
         ..Default::default()
     });
     let wrong = r#"[{"name":"bungeeguard-token","value":"example-tokem"}]"#;
     let right = r#"[{"name":"bungeeguard-token","value":"example-token"}]"#;
     let native = VERSION.protocol_version;
-    let oldest = Selector::default().oldest().first_release();
-    let last = EndpointProfile::NATIVE.last_release();
-    let range = if oldest == last {
-        last.to_owned()
-    } else {
-        format!("{oldest} to {last}")
-    };
     let cases = [
         (
             native,
@@ -113,7 +58,7 @@ fn fwd_bc_004_each_failed_check_of_a_login_or_a_transfer_gives_its_text() {
             "mc.example.com".to_owned(),
             Text::translate(
                 "multiplayer.disconnect.incompatible",
-                vec![Text::text(range)],
+                vec![Text::text(supported_range(&Selector::default()))],
             ),
         ),
     ];
@@ -130,8 +75,8 @@ fn fwd_bc_004_each_failed_check_of_a_login_or_a_transfer_gives_its_text() {
 
 #[test]
 fn fwd_bc_004_a_transfer_that_is_off_is_refused_before_the_forwarded_data() {
-    let (_app, address) = crate::support::server(NetworkPlugin {
-        forwarding: Some(bungeecord()),
+    let (_app, address) = server(NetworkPlugin {
+        login_mode: bungeecord(),
         ..Default::default()
     });
     assert_eq!(
@@ -151,7 +96,7 @@ fn fwd_bc_001_004_a_status_ignores_the_forwarded_data_and_the_mode_sets_the_host
     let refused = Some(ClientboundLoginDisconnect::ID);
     let modes = [
         (
-            Some(bungeecord()),
+            bungeecord(),
             vec![
                 ("mc.example.com".to_owned(), Intent::Status, status),
                 (
@@ -166,7 +111,7 @@ fn fwd_bc_001_004_a_status_ignores_the_forwarded_data_and_the_mode_sets_the_host
             ],
         ),
         (
-            None,
+            LoginMode::Online,
             vec![
                 ("h".repeat(1024), Intent::Status, status),
                 ("h".repeat(1025), Intent::Status, None),
@@ -174,10 +119,10 @@ fn fwd_bc_001_004_a_status_ignores_the_forwarded_data_and_the_mode_sets_the_host
             ],
         ),
     ];
-    for (forwarding, cases) in modes {
-        let mode = format!("{forwarding:?}");
-        let (_app, address) = crate::support::server(NetworkPlugin {
-            forwarding,
+    for (login_mode, cases) in modes {
+        let mode = format!("{login_mode:?}");
+        let (_app, address) = server(NetworkPlugin {
+            login_mode,
             ..Default::default()
         });
         for (host, intent, expected) in cases {
@@ -197,7 +142,7 @@ fn fwd_cfg_003_the_bungeecord_mode_leaves_the_udp_port_free() {
     app.add_plugins(NetworkPlugin {
         address,
         announce_on_lan: false,
-        forwarding: Some(bungeecord()),
+        login_mode: bungeecord(),
         ..Default::default()
     });
     assert_eq!(app.world().resource::<BoundAddress>().0, address);

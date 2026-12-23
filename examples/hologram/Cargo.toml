@@ -34,6 +34,7 @@ mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_motion_state.workspace = true
+mcrs_minecraft_network_server.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_registries.workspace = true

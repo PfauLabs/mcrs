@@ -46,6 +46,7 @@ pub(crate) mod tests {
     use mcrs_minecraft_engine_session::PlayerSessionCounter;
     use mcrs_minecraft_engine_shared::PlayerOpLevel;
     use mcrs_minecraft_network::RawConnection;
+    use mcrs_minecraft_network_server::LoginMode;
     use mcrs_minecraft_profile::offline_player_uuid;
     use mcrs_minecraft_protocol::ConnectionState;
     use mcrs_minecraft_protocol::login::ServerboundHello;
@@ -58,7 +59,8 @@ pub(crate) mod tests {
 
     pub(crate) fn server(profile: Option<ServerProfile>) -> App {
         let mut app = App::new();
-        app.add_plugins(LoginPlugin::offline());
+        app.insert_resource(LoginMode::Offline);
+        app.add_plugins(LoginPlugin::default());
         app.init_resource::<PlayerSessionCounter>();
         if let Some(profile) = profile {
             app.insert_resource(profile);

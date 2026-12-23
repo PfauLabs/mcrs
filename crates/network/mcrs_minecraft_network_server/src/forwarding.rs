@@ -8,7 +8,6 @@ use crate::bungeecord::BungeeCordTrust;
 use crate::velocity::ForwardingSecret;
 
 #[derive(Clone, Debug)]
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub enum Forwarding {
     Velocity(ForwardingSecret),
     BungeeCord(BungeeCordTrust),

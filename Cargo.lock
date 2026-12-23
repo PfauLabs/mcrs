@@ -8866,6 +8866,7 @@ dependencies = [
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_motion_state",
+ "mcrs_minecraft_network_server",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_registries",

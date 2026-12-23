@@ -5708,11 +5708,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_login::login::LoginPlugin::offline",
-      "fingerprint": "77f8c52ba40dc00f"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_packet_events::dispatcher::PacketDispatcher::counts",
       "fingerprint": "770c0630ba6dcc68"
     },

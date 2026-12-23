@@ -132,6 +132,8 @@ format forge a login. Kind: semantic. Confidence: high.
   key data of `login.md`, LOGIN-SEQ-005 or LOGIN-KEY-001, and it never calls the session server.
 - **Behavior:** a configuration that turns on both forwarding and online mode is a
   configuration error. The server does not start.
+- **Behavior:** the library has no form for forwarding together with online mode. A server that reads
+  text settings refuses the two settings together, and the error names the online mode.
 - **Reason:** the proxy, not the backend, authenticates the player when it runs in online
   mode. When a backend sends key data, a Velocity proxy ends the connection to the backend. The
   player cannot join. The documentation of BungeeCord also requires a backend without online mode.

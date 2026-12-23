@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_connection::{
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network_server::{
-    ForwardedIdentity, Forwarding, ForwardingRefusal, forwarding_query,
+    ForwardedIdentity, Forwarding, ForwardingRefusal, LoginMode, forwarding_query,
 };
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::login::{
@@ -37,7 +37,7 @@ use crate::online_login::{
     handle_key_packet, handle_key_packet_26_3, handle_options_applied,
 };
 use crate::session_state::{LoginState, SessionsById};
-use crate::singleplayer_profile::hello_profile;
+use crate::singleplayer_profile::{claims_host, hello_profile};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_tick::BirthClock;
 
@@ -50,21 +50,10 @@ pub struct LoginPlugin {
     pub settings: LoginSettings,
 }
 
-impl LoginPlugin {
-    #[must_use]
-    pub fn offline() -> Self {
-        Self {
-            settings: LoginSettings {
-                online_mode: false,
-                ..LoginSettings::default()
-            },
-        }
-    }
-}
-
 impl bevy_app::Plugin for LoginPlugin {
     fn build(&self, app: &mut bevy_app::App) {
         app.insert_resource(self.settings.clone());
+        app.init_resource::<LoginMode>();
         app.insert_resource(ChatSessionId(uuid::Uuid::new_v4()));
         app.init_resource::<BirthClock>();
         app.init_resource::<OpList>();
@@ -73,18 +62,6 @@ impl bevy_app::Plugin for LoginPlugin {
         app.init_resource::<JoinLimits>();
         app.init_resource::<JoinBuckets>();
         add_pre_game_pass(app);
-        if self.settings.online_mode {
-            let wake = app
-                .world_mut()
-                .get_resource_or_init::<TickWake>()
-                .pre_game_waker();
-            app.insert_resource(OnlineKeys::generate());
-            app.insert_resource(HasJoinedLink::new(
-                self.settings.max_session_calls,
-                SessionCall::new(),
-                wake,
-            ));
-        }
         app.add_observer(start_login_clock);
         app.add_observer(handle_hello_packet);
         app.add_observer(handle_custom_query_answer);
@@ -117,11 +94,17 @@ impl bevy_app::Plugin for LoginPlugin {
     }
 
     fn finish(&self, app: &mut bevy_app::App) {
-        let forwarding_on = app.world().contains_resource::<Forwarding>();
-        if let Err(error) = self.settings.check_forwarding(forwarding_on) {
-            tracing::error!("{error}");
-            app.world_mut()
-                .write_message(bevy_app::AppExit::from_code(2));
+        if matches!(app.world().resource::<LoginMode>(), LoginMode::Online) {
+            let wake = app
+                .world_mut()
+                .get_resource_or_init::<TickWake>()
+                .pre_game_waker();
+            app.insert_resource(OnlineKeys::generate());
+            app.insert_resource(HasJoinedLink::new(
+                self.settings.max_session_calls,
+                SessionCall::new(),
+                wake,
+            ));
         }
     }
 }
@@ -160,7 +143,7 @@ pub(crate) fn handle_hello_packet(
             Without<OnlineLogin>,
         ),
     >,
-    forwarding: Option<Res<Forwarding>>,
+    mode: Res<LoginMode>,
     mut online: OnlineStart,
     host: Option<Res<WorldHost>>,
     mut commands: Commands,
@@ -185,15 +168,18 @@ pub(crate) fn handle_hello_packet(
         request_auth(commands, event.entity, profile);
         return;
     }
-    match forwarding.as_deref() {
-        Some(Forwarding::Velocity(_)) => {
+    let host = host.as_deref();
+    let peer = con.peer();
+    match &*mode {
+        LoginMode::Forwarded(Forwarding::Velocity(_)) => {
             con.raw
                 .writer(&mut ConnectionBuffers::default())
                 .write_packet(&forwarding_query());
+            con.raw.send_written();
             commands.entity(event.entity).try_insert(AwaitingForwarding);
             return;
         }
-        Some(Forwarding::BungeeCord(_)) => {
+        LoginMode::Forwarded(Forwarding::BungeeCord(_)) => {
             let refusal = ForwardingRefusal::NoForwardedData;
             tracing::info!(?refusal, "login refused: no forwarded identity");
             con.kick(
@@ -203,24 +189,20 @@ pub(crate) fn handle_hello_packet(
             );
             return;
         }
-        None => {}
-    }
-    let host = host.as_deref();
-    let peer = con.peer();
-    if online.required(host, &pkt.username, peer) {
-        match online.begin(&mut con, &pkt.username) {
-            Ok(started) => {
-                commands.entity(event.entity).try_insert(started);
-            }
-            Err(reason) => {
-                con.kick(
+        LoginMode::Online if !host.is_some_and(|owner| claims_host(owner, &pkt.username, peer)) => {
+            match online.begin(&mut con, &pkt.username) {
+                Ok(started) => {
+                    commands.entity(event.entity).try_insert(started);
+                }
+                Err(reason) => con.kick(
                     commands.entity(event.entity),
                     DisconnectCause::Internal,
                     reason,
-                );
+                ),
             }
+            return;
         }
-        return;
+        LoginMode::Online | LoginMode::Offline => {}
     }
     match hello_profile(&pkt.username, host, peer) {
         Ok(profile) => request_auth(commands, event.entity, profile),
@@ -237,15 +219,17 @@ pub(crate) fn handle_hello_packet(
 pub(crate) fn handle_custom_query_answer(
     event: On<Received<ServerboundCustomQueryAnswer<'static>>>,
     mut query: Query<(&mut ServerSideConnection, Has<AwaitingForwarding>)>,
-    forwarding: Option<Res<Forwarding>>,
+    mode: Res<LoginMode>,
     mut commands: Commands,
 ) {
     let connection = event.entity;
     let Ok((mut con, awaiting)) = query.get_mut(connection) else {
         return;
     };
-    let checked = match (awaiting, forwarding.as_deref(), event.packet()) {
-        (true, Some(Forwarding::Velocity(secret)), Some(answer)) => secret.check(&answer),
+    let checked = match (awaiting, &*mode, event.packet()) {
+        (true, LoginMode::Forwarded(Forwarding::Velocity(secret)), Some(answer)) => {
+            secret.check(&answer)
+        }
         _ => Err(ForwardingRefusal::UnexpectedAnswer),
     };
     let player = match checked {
@@ -411,20 +395,7 @@ pub(crate) fn on_login_accepted(
 
 #[cfg(test)]
 mod tests {
-    use super::{LoginPlugin, LoginSettings, is_valid_player_name};
-    use crate::login_settings::LoginConfigError;
-
-    #[test]
-    fn forwarding_and_online_mode_exclude_each_other() {
-        let online = LoginSettings::default();
-        let offline = LoginPlugin::offline().settings;
-        assert_eq!(
-            online.check_forwarding(true),
-            Err(LoginConfigError::ForwardingWithOnlineMode)
-        );
-        assert_eq!(online.check_forwarding(false), Ok(()));
-        assert_eq!(offline.check_forwarding(true), Ok(()));
-    }
+    use super::is_valid_player_name;
 
     #[test]
     fn a_player_name_is_printable_ascii_other_than_space() {

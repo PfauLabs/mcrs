@@ -31,7 +31,7 @@ use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_network_server::{
-    BungeeCordTrust, ForwardedIdentity, Forwarding, ForwardingSecret,
+    BungeeCordTrust, ForwardedIdentity, Forwarding, ForwardingSecret, LoginMode,
 };
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
@@ -77,7 +77,8 @@ const GUEST: Uuid = uuid!("404198aa-cc64-3021-9fdf-8766c0d0096c");
 
 fn server(host: Option<WorldHost>) -> App {
     let mut app = App::new();
-    app.add_plugins(LoginPlugin::offline());
+    app.insert_resource(LoginMode::Offline);
+    app.add_plugins(LoginPlugin::default());
     app.add_plugins(AccessPlugin::default());
     app.init_resource::<mcrs_minecraft_engine_connection::BridgeTelemetry>();
     app.init_resource::<mcrs_minecraft_engine_session::PlayerSessionCounter>();
@@ -1299,15 +1300,17 @@ fn owner_server() -> App {
 
 fn forwarding_server() -> App {
     let mut app = owner_server();
-    app.insert_resource(Forwarding::Velocity(
+    app.insert_resource(LoginMode::Forwarded(Forwarding::Velocity(
         ForwardingSecret::new(crate::connection::proxy_forwarding::SECRET).unwrap(),
-    ));
+    )));
     app
 }
 
 fn bungeecord_server() -> App {
     let mut app = owner_server();
-    app.insert_resource(Forwarding::BungeeCord(BungeeCordTrust::Unverified));
+    app.insert_resource(LoginMode::Forwarded(Forwarding::BungeeCord(
+        BungeeCordTrust::Unverified,
+    )));
     app
 }
 

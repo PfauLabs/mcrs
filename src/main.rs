@@ -29,12 +29,12 @@ use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, Serv
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_network_server::{
-    BungeeCordTrust, Forwarding, ForwardingSecret, GuardTokens, Upstream,
+    BungeeCordTrust, Forwarding, ForwardingSecret, GuardTokens, LoginMode, Upstream,
 };
 use mcrs_minecraft_protocol_translation::Selector;
 use mcrs_minecraft_random::zoom::obfuscate_seed;
 use mcrs_minecraft_server::MinecraftServerPlugins;
-use mcrs_minecraft_server_settings::{ForwardingSetting, ServerSettings};
+use mcrs_minecraft_server_settings::{LoginModeSetting, ServerSettings, SettingOutcome};
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
@@ -96,24 +96,18 @@ fn serve() -> AppExit {
             return AppExit::error();
         }
     };
-    let mut unreadable_proxy_setting = None;
+    let mut refused = false;
     let settings = ServerSettings::read(
         |name| std::env::var(format!("MCRS_{name}")).ok(),
-        |error| {
-            if matches!(error.name, "FORWARDING" | "PROXY_UPSTREAMS") {
-                unreadable_proxy_setting.get_or_insert(error);
-            } else {
-                bevy_log::warn!("{error}");
+        |error| match error.outcome {
+            SettingOutcome::KeepsDefault => bevy_log::warn!("{error}"),
+            SettingOutcome::StopsStart => {
+                bevy_log::error!("{error}");
+                refused = true;
             }
         },
     );
-    if let Some(error) = unreadable_proxy_setting {
-        bevy_log::error!(
-            "MCRS_{}={:?} is not {}; the server does not start",
-            error.name,
-            error.value,
-            error.expected
-        );
+    if refused {
         return AppExit::error();
     }
     let world = world_folder();
@@ -240,30 +234,29 @@ impl Plugin for LogInsteadOfPanicPlugin {
 
 fn login_settings(settings: &ServerSettings) -> LoginSettings {
     LoginSettings {
-        online_mode: settings.online_mode,
         prevent_proxy_connections: settings.prevent_proxy_connections,
         key_rotation_period: Duration::from_secs(u64::from(settings.key_rotation_period_seconds)),
         ..LoginSettings::default()
     }
 }
 
-fn forwarding(setting: &ForwardingSetting) -> Result<Option<Forwarding>, String> {
-    Ok(match setting {
-        ForwardingSetting::Off => None,
-        ForwardingSetting::Velocity(secret) => Some(Forwarding::Velocity(
+fn login_mode(setting: &LoginModeSetting) -> Result<LoginMode, String> {
+    let forwarding = match setting {
+        LoginModeSetting::Online => return Ok(LoginMode::Online),
+        LoginModeSetting::Offline => return Ok(LoginMode::Offline),
+        LoginModeSetting::Velocity(secret) => Forwarding::Velocity(
             ForwardingSecret::new(&secret.0)
                 .map_err(|error| format!("MCRS_FORWARDING_SECRET: {error}"))?,
+        ),
+        LoginModeSetting::BungeeCord(tokens) => Forwarding::BungeeCord(BungeeCordTrust::Tokens(
+            GuardTokens::new(tokens.iter().map(|token| &token.0))
+                .map_err(|error| format!("MCRS_FORWARDING_TOKENS: {error}"))?,
         )),
-        ForwardingSetting::BungeeCord(tokens) => {
-            Some(Forwarding::BungeeCord(BungeeCordTrust::Tokens(
-                GuardTokens::new(tokens.iter().map(|token| &token.0))
-                    .map_err(|error| format!("MCRS_FORWARDING_TOKENS: {error}"))?,
-            )))
+        LoginModeSetting::BungeeCordUnverified => {
+            Forwarding::BungeeCord(BungeeCordTrust::Unverified)
         }
-        ForwardingSetting::BungeeCordUnverified => {
-            Some(Forwarding::BungeeCord(BungeeCordTrust::Unverified))
-        }
-    })
+    };
+    Ok(LoginMode::Forwarded(forwarding))
 }
 
 fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetworkPlugin, String> {
@@ -282,8 +275,8 @@ fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetw
         accepts_transfers: settings.accept_transfers,
         hide_online_players: settings.hide_online_players,
         enable_status: settings.enable_status,
+        login_mode: login_mode(&settings.login_mode)?,
         login: login_settings(settings),
-        forwarding: forwarding(&settings.forwarding)?,
         upstreams: settings
             .proxy_upstreams
             .iter()

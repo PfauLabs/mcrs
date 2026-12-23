@@ -4,7 +4,7 @@ use bevy_app::{App, AppExit};
 use bevy_log::LogPlugin;
 use mcrs_minecraft_engine_server::run_server_loop;
 use mcrs_minecraft_network::{CompressedFrame, FrameBody};
-use mcrs_minecraft_network_server::Upstream;
+use mcrs_minecraft_network_server::{LoginMode, Upstream};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 
 // A frame that is not compressed starts with 0, so the proxy can tell the two apart.
@@ -37,7 +37,7 @@ fn main() -> AppExit {
     let _entered = runtime.enter();
 
     let mut server = MinecraftServerPlugins::default();
-    server.network.login.online_mode = false;
+    server.network.login_mode = LoginMode::Offline;
     // The header gives the address of the player. Without it, the limits for one address do not
     // apply to the players of the proxy.
     server.network.upstreams = vec![proxy.with_proxy_header().with_frame_hook(id_in_front)];

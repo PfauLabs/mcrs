@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::KeepAliveSource;
 use mcrs_minecraft_network_server::{
-    AcceptOutcomes, AcceptedConnection, DisconnectTexts, Forwarding, ListenError, ListenSettings,
+    AcceptOutcomes, AcceptedConnection, DisconnectTexts, ListenError, ListenSettings, LoginMode,
     Upstream, default_favicon, listen,
 };
 use mcrs_minecraft_protocol::ConnectionState;
@@ -31,7 +31,7 @@ pub struct NetworkPlugin {
     pub enable_status: bool,
     pub rate_limit: InboundRateLimit,
     pub nbt_budget: NbtBudget,
-    pub forwarding: Option<Forwarding>,
+    pub login_mode: LoginMode,
     pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
     pub selector: Selector,
@@ -50,7 +50,7 @@ impl Default for NetworkPlugin {
             enable_status: true,
             rate_limit: InboundRateLimit::default(),
             nbt_budget: NbtBudget::default(),
-            forwarding: None,
+            login_mode: LoginMode::default(),
             upstreams: Vec::new(),
             disconnect: DisconnectTexts::default(),
             selector: Selector::default(),
@@ -108,7 +108,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             accepts_transfers: plugin.accepts_transfers,
             hide_online_players: plugin.hide_online_players,
             enable_status: plugin.enable_status,
-            forwarding: plugin.forwarding.clone(),
+            forwarding: plugin.login_mode.forwarding().cloned(),
             upstreams: plugin.upstreams.clone(),
             disconnect: plugin.disconnect.clone(),
             keep_alive: KeepAliveSource::Connection,
@@ -122,9 +122,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
     app.insert_resource(BoundAddress(listening.address));
     app.insert_resource(Accepting(listening.outcomes));
     app.insert_resource(plugin.rate_limit);
-    if let Some(forwarding) = plugin.forwarding.clone() {
-        app.insert_resource(forwarding);
-    }
+    app.insert_resource(plugin.login_mode.clone());
     insert_status(app, listening.status);
     app.add_systems(
         Update,

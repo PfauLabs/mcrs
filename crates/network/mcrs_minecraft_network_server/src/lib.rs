@@ -6,6 +6,7 @@ mod intent;
 mod lan;
 mod listen;
 mod listen_error;
+mod login_mode;
 mod play_pings;
 mod proxy_header;
 mod session_error;
@@ -23,6 +24,7 @@ pub use crate::forwarding::{ForwardedIdentity, ForwardedPlayer, Forwarding, Forw
 pub use crate::intent::{AcceptedConnection, DisconnectTexts};
 pub use crate::listen::{ListenSettings, Listening, PendingAccept, listen};
 pub use crate::listen_error::{EncodeError, ListenError};
+pub use crate::login_mode::LoginMode;
 pub use crate::play_pings::{PingLimits, PlayPings};
 pub use crate::status::{StatusFrames, StatusPlayers, default_favicon};
 pub use crate::upstream::Upstream;
