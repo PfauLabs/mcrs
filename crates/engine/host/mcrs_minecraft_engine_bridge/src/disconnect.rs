@@ -5,7 +5,6 @@ use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::{Commands, Query, ResMut};
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_bus::server_side_connection_event::Leave;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::{
@@ -67,18 +66,24 @@ pub fn process_disconnect(
         return;
     };
 
-    let releasing = despawn_from_dim(session.0, placement.place(), dim_channels);
-    if placement.place().in_world()
+    let place = placement.place();
+    let releasing = despawn_from_dim(session.0, place, dim_channels);
+    if place.in_world()
         && let Some(profile) = profile
-        && let Some(dim) = releasing
+        && let Some(dim) = place.dim()
     {
-        commands.spawn((
-            profile.clone(),
-            Departing {
-                dim,
-                session: session.0,
-            },
-        ));
+        let departing = commands
+            .spawn((
+                profile.clone(),
+                Departing {
+                    dim,
+                    session: session.0,
+                },
+            ))
+            .id();
+        if !releasing {
+            commands.queue(move |world: &mut World| release_departing(world, departing));
+        }
     }
     placement.set(Place::Unplaced);
 
@@ -97,8 +102,8 @@ pub fn despawn_from_dim(
     session: PlayerSession,
     place: Place,
     dim_channels: &mut DimInputs,
-) -> Option<Entity> {
-    place.dim().filter(|&dim| {
+) -> bool {
+    place.dim().is_some_and(|dim| {
         dim_channels.send_control(dim, ToDim::Despawn(InboundPlayerDespawn { session }))
     })
 }
@@ -117,7 +122,6 @@ pub struct DisconnectProtocolPlugin;
 impl Plugin for DisconnectProtocolPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SessionAnchors>();
-        app.add_message::<OutboundPlayerPacket>();
         app.add_observer(on_player_disconnect);
     }
 }

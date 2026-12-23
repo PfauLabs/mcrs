@@ -81,7 +81,10 @@ pub(crate) fn admit_login(
         return;
     };
     match refusal {
-        Some(reason) => refuse_login(admission.commands, connection, &mut con, reason),
+        Some(reason) => {
+            tracing::info!(name = %profile.username, "login refused: {reason:?}");
+            refuse_login(admission.commands, connection, &mut con, reason);
+        }
         None => admission.admit(connection, &mut con, profile),
     }
 }
@@ -112,7 +115,9 @@ pub(crate) fn refuse_login(
     reason: Text,
 ) {
     con.kick(reason);
-    commands.entity(connection).remove::<ServerSideConnection>();
+    commands
+        .entity(connection)
+        .remove::<(ServerSideConnection, GameProfile)>();
 }
 
 #[derive(SystemParam)]

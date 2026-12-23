@@ -74,6 +74,7 @@ fn server(host: Option<WorldHost>) -> App {
     app.init_resource::<mcrs_minecraft_engine_connection::BridgeTelemetry>();
     app.init_resource::<mcrs_minecraft_engine_session::PlayerSessionCounter>();
     app.add_message::<InboundPlayerDespawn>();
+    app.add_message::<OutboundPlayerPacket>();
     app.init_resource::<DimInputs>();
     app.add_plugins(DisconnectProtocolPlugin);
     if let Some(host) = host {

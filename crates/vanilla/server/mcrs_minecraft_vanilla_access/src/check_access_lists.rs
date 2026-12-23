@@ -55,11 +55,9 @@ impl JoinCheck<'_> {
     fn refusal_of(&self, connection: Entity, profiles: Query<&GameProfile>) -> Option<Text> {
         let profile = profiles.get(connection).ok()?;
         if let Some(ban) = self.ban(&profile.id) {
-            tracing::info!(name = %profile.username, "login refused: banned");
             return Some(banned_reason(ban));
         }
         if !self.allows(&profile.id) {
-            tracing::info!(name = %profile.username, "login refused: not whitelisted");
             return Some(not_whitelisted_reason());
         }
         None

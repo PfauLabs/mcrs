@@ -166,8 +166,8 @@ The module `server_side_connection_event` of `mcrs_minecraft_engine_bus` holds f
 |---|---|---|
 | `Auth` | the profile is known, before the server accepts the login | `refusal`: `Some(text)` refuses the player with this text |
 | `Login` | the configuration is finished, before the player enters the world | `refusal`, as in `Auth` |
-| `Join` | a dimension world took the player | nothing, it reports a fact |
-| `Leave` | the dimension world let the player go | nothing, it reports a fact |
+| `Join` | the server has sent the player to a dimension world, which creates the player entity on a later tick | nothing, it reports a fact |
+| `Leave` | the dimension world let the player go, or it is closed, or the server stopped waiting for its save | nothing, it reports a fact |
 
 Each event carries an entity. Read the `GameProfile` of that entity to know the player. In `Leave` the connection is already gone, so the entity is a record of the departure, and it exists only until the observers ran.
 
@@ -177,7 +177,7 @@ The engine writes no chat line itself. `JoinAnnouncerPlugin` and `LeaveAnnouncer
 
 <Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/join_announcer.rs" from={"#[derive(EntityEvent, Clone, Debug)]\npub struct JoinAnnouncement"} title="JoinAnnouncement" />
 
-`message` holds the vanilla line. Set it to `None` and nobody gets a line, the server console included. An `audience` other than `AllPlayers` also keeps the line out of the console. To turn off all join lines, disable the plugin with `disable::<JoinAnnouncerPlugin>()` on the plugin group, as [Remove and replace vanilla parts](/docs/en/plugins/customize-server/) shows.
+`message` holds the vanilla line. Set it to `None` and nobody gets a line, the server console included. An `audience` other than `AllPlayers` also keeps the line out of the console. No `audience` delivers the join line to the joining player, because that player is not in the world yet. To turn off all join lines, disable the plugin with `disable::<JoinAnnouncerPlugin>()` on the plugin group, as [Remove and replace vanilla parts](/docs/en/plugins/customize-server/) shows.
 
 A local world of the mcrs client hides the lines of its owner this way, and guests keep theirs:
 

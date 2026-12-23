@@ -15,6 +15,7 @@ pub(crate) fn request_auth(mut commands: Commands, connection: Entity, profile: 
             refusal: None,
         };
         world.trigger_ref(&mut auth);
+        world.flush();
         if let Err(error) = world.run_system_cached_with(admit_login, auth) {
             tracing::error!(%error, "a login was not decided");
         }
@@ -28,6 +29,7 @@ pub(crate) fn request_entry(mut commands: Commands, connection: Entity) {
             refusal: None,
         };
         world.trigger_ref(&mut login);
+        world.flush();
         if let Err(error) = world.run_system_cached_with(enter_world, login) {
             tracing::error!(%error, "an entry to the world was not decided");
         }

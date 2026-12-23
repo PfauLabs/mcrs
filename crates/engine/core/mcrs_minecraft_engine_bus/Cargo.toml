@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_bus"
-description = "The messages that a dimension writes for the edge: the outbound packets and their payload, the column changes and requests, the player views, the block action acknowledgements and the game time"
+description = "The messages that a dimension writes for the edge: the outbound packets and their payload, the column changes and requests, the player views, the block action acknowledgements and the game time; and the events of a login, a join and a leave"
 version.workspace = true
 edition.workspace = true
 
