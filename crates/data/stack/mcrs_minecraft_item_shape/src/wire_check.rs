@@ -43,6 +43,21 @@ pub trait WireSink<'a> {
 
     fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError>;
 
+    fn predicate(
+        &mut self,
+        id: i32,
+        _start: &'a [u8],
+        token: Token<'a>,
+    ) -> Result<Patch, ShapeError> {
+        self.entry(
+            NameTable::DataComponentPredicateType,
+            id,
+            IdForm::Plain,
+            token,
+        )
+        .map(Patch::Keep)
+    }
+
     fn takes(&self, _component: ComponentType) -> bool {
         false
     }
@@ -618,13 +633,10 @@ impl<'t> WireCheck<'t> {
         let at = *input;
         let id = i32::try_from(self.count(input)?).map_err(|_| self.bad())?;
         let (patch, registry) = if typed {
-            let id = sink.entry(
-                NameTable::DataComponentPredicateType,
-                id,
-                IdForm::Plain,
-                token(at, input),
-            )?;
-            (Patch::Keep(id), self.predicates.len())
+            (
+                sink.predicate(id, start, token(at, input))?,
+                self.predicates.len(),
+            )
         } else {
             (sink.component(id, token(at, input))?, self.components.len())
         };

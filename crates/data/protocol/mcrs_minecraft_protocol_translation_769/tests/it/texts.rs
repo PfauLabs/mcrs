@@ -122,7 +122,22 @@ fn a_text_of_a_creative_stack_gets_the_newer_events() {
     let page =
         |page: i32| r#"{"action": "change_page", "page": $}"#.replace('$', &page.to_string());
     let older_page = |page: &str| r#"{"action": "change_page", "value": "$"}"#.replace('$', page);
+    let removed = |action: &str, value: &str| Case {
+        newer: r#"{"text": "t"}"#.to_string(),
+        older: format!(
+            r#"{{"text": "t", "clickEvent": {{"action": "{action}", "value": "{value}"}}}}"#
+        ),
+        lost: 1,
+    };
     rows.extend([
+        click(
+            r#"{"action": "open_url", "url": "HTTPS://a.b"}"#,
+            r#"{"action": "open_url", "value": "HTTPS://a.b"}"#,
+        ),
+        removed("open_url", "http://a b"),
+        removed("suggest_command", "a§b"),
+        removed("open_url", "file:/a"),
+        removed("open_file", "/a"),
         click(&page(1), &older_page("0")),
         click(&page(1), &older_page("x")),
         case(
@@ -135,18 +150,6 @@ fn a_text_of_a_creative_stack_gets_the_newer_events() {
                 "id": "00000000-0000-0001-0000-000000000002"
             }}}"#,
         ),
-        Case {
-            newer: r#"{"text": "t"}"#.to_string(),
-            older: r#"{"text": "t", "clickEvent": {"action": "open_url", "value": "file:/a"}}"#
-                .to_string(),
-            lost: 1,
-        },
-        Case {
-            newer: r#"{"text": "t"}"#.to_string(),
-            older: r#"{"text": "t", "clickEvent": {"action": "open_file", "value": "/a"}}"#
-                .to_string(),
-            lost: 1,
-        },
     ]);
     for row in rows {
         let text = encoded(tag(&row.older));

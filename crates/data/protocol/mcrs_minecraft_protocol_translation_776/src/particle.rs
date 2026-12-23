@@ -16,7 +16,7 @@ use crate::body::POPLAR_LEAVES;
 use crate::stack;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
-use mcrs_minecraft_protocol_translation_rules::{OptionsLoss, map_particle};
+use mcrs_minecraft_protocol_translation_rules::map_particle;
 
 const BURST_LIMIT: usize = 64;
 const MODE_RANDOM_SPEED: i32 = 2;
@@ -166,7 +166,7 @@ pub(crate) fn particle(
         .iter()
         .find(|leaves| key == Some(leaves.particle))
     else {
-        return map_particle(stacks, e, stack::down, OptionsLoss::Counted);
+        return map_particle(stacks, e, stack::down);
     };
     let tinted = older
         .id(ParticleType::TintedLeaves)

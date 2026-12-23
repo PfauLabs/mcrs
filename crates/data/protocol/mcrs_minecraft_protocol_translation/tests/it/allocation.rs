@@ -1,3 +1,4 @@
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::frame::PacketFrame;
 use mcrs_minecraft_protocol::table::row_of;
@@ -5,13 +6,15 @@ use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound_ids;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
+use mcrs_minecraft_protocol_field::EntityDataKind;
+use mcrs_minecraft_protocol_layout::layouts;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::{Hop, up};
 use mcrs_minecraft_protocol_translation_core::{Phase, Settings};
 use mcrs_test_alloc::allocations;
 
-use crate::pipeline::{Pipeline, ZOMBIE, packet, registry_id, var_int};
+use crate::pipeline::{Pipeline, ZOMBIE, packet, registry_id, spawn, var_int};
 
 const UNKNOWN: i32 = 99;
 
@@ -87,7 +90,7 @@ fn award_stats() -> Vec<u8> {
     )
 }
 
-const HOPS: [Hop; 7] = [
+const HOPS: [Hop; 9] = [
     Hop::V777,
     Hop::V776,
     Hop::V775,
@@ -95,6 +98,8 @@ const HOPS: [Hop; 7] = [
     Hop::V773,
     Hop::V772,
     Hop::V771,
+    Hop::V770,
+    Hop::V769,
 ];
 
 fn target(hop: Hop, name: &str) -> i32 {
@@ -106,6 +111,8 @@ fn target(hop: Hop, name: &str) -> i32 {
         773 => clientbound_ids::PACKET_NAMES_773,
         772 => clientbound_ids::PACKET_NAMES_772,
         771 => clientbound_ids::PACKET_NAMES_771,
+        770 => clientbound_ids::PACKET_NAMES_770,
+        769 => clientbound_ids::PACKET_NAMES_769,
         protocol => panic!("no packet names for protocol {protocol}"),
     };
     let play = names
@@ -288,6 +295,7 @@ fn level_configuration() -> Vec<Vec<u8>> {
             &[("minecraft:overworld", dimension)],
         ),
         registry_data("minecraft:worldgen/biome", &biomes),
+        registry_data("minecraft:cat_variant", &[("minecraft:black", vec![10, 0])]),
     ]
 }
 
@@ -314,12 +322,13 @@ fn mixed_biomes() -> Vec<u8> {
 
 fn mixed_biome_chunk() -> Vec<u8> {
     let section = [vec![0, 0, 0, 0, 0], var_int(0), mixed_biomes()].concat();
+    let heightmaps = [var_int(1), var_int(1), var_int(1), vec![0; 8]].concat();
     packet(
         clientbound_v778::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         &[
             0i32.to_be_bytes().to_vec(),
             0i32.to_be_bytes().to_vec(),
-            var_int(0),
+            heightmaps,
             var_int(i32::try_from(section.len()).unwrap()),
             section,
             var_int(0),
@@ -380,6 +389,54 @@ fn a_warm_chunk_with_a_biome_resample_translates_without_allocating() {
         assert_eq!(allocated, 0, "{name}");
         let ids: Vec<_> = pipeline.sent().iter().map(|(id, _)| *id).collect();
         assert_eq!(ids, [target], "{name}");
+    }
+}
+
+const CAT: i32 = 11;
+const CAT_VARIANT: u8 = 20;
+
+#[test]
+fn a_warm_chunk_and_a_warm_cat_variant_reach_each_hop_without_allocating() {
+    let serializer = layouts(778)
+        .and_then(|layouts| layouts.entity_data.id(EntityDataKind::CatVariant))
+        .unwrap();
+    let variant = [
+        var_int(CAT),
+        vec![CAT_VARIANT],
+        var_int(serializer),
+        var_int(0),
+        vec![0xFF],
+    ]
+    .concat();
+    let cases = [
+        ("level_chunk_with_light", mixed_biome_chunk()),
+        (
+            "set_entity_data",
+            packet(
+                clientbound_v778::play_clientbound::SET_ENTITY_DATA,
+                &variant,
+            ),
+        ),
+    ];
+    for hop in HOPS {
+        let session = hop.session(Settings::default()).unwrap();
+        let mut pipeline = Pipeline::configured(hop.route(), session, &level_configuration());
+        pipeline.pump(&packet(
+            clientbound_v778::play_clientbound::ADD_ENTITY,
+            &spawn(CAT, EntityType::Cat),
+        ));
+        for (name, packet) in &cases {
+            pipeline.pump(packet);
+            pipeline.pump(packet);
+
+            let before = allocations();
+            pipeline.pump(packet);
+            let allocated = allocations() - before;
+
+            assert_eq!(allocated, 0, "{hop:?} {name}");
+            let ids: Vec<_> = pipeline.sent().iter().map(|(id, _)| *id).collect();
+            assert_eq!(ids, [target(hop, name)], "{hop:?} {name}");
+        }
     }
 }
 

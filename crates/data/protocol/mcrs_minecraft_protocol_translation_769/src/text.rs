@@ -9,6 +9,7 @@ use mcrs_minecraft_text::field_name::{
     ACTION, CLICK_EVENT, COMPONENTS, EXTRA, HOVER_EVENT, ID, NAME, SEPARATOR, SHOW_ENTITY,
     SHOW_ITEM, SHOW_TEXT, TYPE, UUID, VALUE, WITH,
 };
+use mcrs_minecraft_text::{is_allowed_chat_character, is_web_uri};
 
 use crate::data::KEY_RENAMES;
 
@@ -25,7 +26,6 @@ const URL: &str = "url";
 const COMMAND: &str = "command";
 const PAGE: &str = "page";
 const FIRST_PAGE: i32 = 1;
-const SCHEMES: [&str; 2] = ["http", "https"];
 
 pub(crate) type ItemUp = fn(&mut NbtCompound) -> HoverItem;
 
@@ -151,14 +151,8 @@ fn click_up(click: &mut NbtCompound) -> Option<NbtCompound> {
     let action = action(click)?;
     let value = click.get_string(VALUE)?.to_string();
     let field = match action.as_str() {
-        OPEN_URL => {
-            let (scheme, _) = value.split_once(':')?;
-            if !SCHEMES.contains(&scheme) {
-                return None;
-            }
-            URL
-        }
-        RUN_COMMAND | SUGGEST_COMMAND => COMMAND,
+        OPEN_URL if is_web_uri(&value) => URL,
+        RUN_COMMAND | SUGGEST_COMMAND if value.chars().all(is_allowed_chat_character) => COMMAND,
         CHANGE_PAGE => {
             let page = value.parse().ok().filter(|page| *page >= FIRST_PAGE);
             return Some(event(action, PAGE, NbtTag::Int(page.unwrap_or(FIRST_PAGE))));

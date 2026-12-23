@@ -1,5 +1,4 @@
 use alloc::collections::BTreeMap;
-use alloc::vec::Vec;
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
@@ -8,12 +7,11 @@ use mcrs_minecraft_protocol_field::EntityDataKind;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_layout::registry_ids::v769::{cat_variant, frog_variant};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, EntityHead, Frame, HolderId, HopContext, MALFORMED, Part, TranslateError,
-    removed_entities,
+    Editor, EntityHead, Frame, HopContext, MALFORMED, Part, TranslateError, removed_entities,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, DataEnd, DataEntry, DataPacket, Handled, OptionsLoss, Stacks, Walks, entity_ref,
-    filter_entity_data, insert_packet, map_added_entity, map_entity_value, map_particle,
+    Ctx, DataEnd, DataEntry, DataPacket, Handled, Stacks, Walks, entity_ref, filter_entity_data,
+    insert_packet, map_added_entity, map_entity_value, map_particle,
 };
 
 use crate::configuration::{CAT_VARIANT, FROG_VARIANT};
@@ -43,16 +41,40 @@ const MORE_EQUIPMENT: u8 = 0x80;
 const DEFAULT_ORB_VALUE: i16 = 1;
 const MOOSHROOMS: [&str; 2] = ["red", "brown"];
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Saddle {
+    Boolean { index: u8 },
+    HorseFlag,
+}
+
+const SADDLE_MOBS: [(EntityType, Saddle); 8] = [
+    (
+        EntityType::Pig,
+        Saddle::Boolean {
+            index: PIG_SADDLE_INDEX,
+        },
+    ),
+    (
+        EntityType::Strider,
+        Saddle::Boolean {
+            index: STRIDER_SADDLE_INDEX,
+        },
+    ),
+    (EntityType::Horse, Saddle::HorseFlag),
+    (EntityType::Donkey, Saddle::HorseFlag),
+    (EntityType::Mule, Saddle::HorseFlag),
+    (EntityType::SkeletonHorse, Saddle::HorseFlag),
+    (EntityType::ZombieHorse, Saddle::HorseFlag),
+    (EntityType::Camel, Saddle::HorseFlag),
+];
+
+pub(crate) fn saddle_of(mob: impl Fn(EntityType) -> bool) -> Option<Saddle> {
+    let row = SADDLE_MOBS.iter().find(|(kind, _)| mob(*kind));
+    row.map(|(_, saddle)| *saddle)
+}
+
 fn is_horse(kind: EntityType) -> bool {
-    matches!(
-        kind,
-        EntityType::Horse
-            | EntityType::Donkey
-            | EntityType::Mule
-            | EntityType::SkeletonHorse
-            | EntityType::ZombieHorse
-            | EntityType::Camel
-    )
+    saddle_of(|mob| mob == kind) == Some(Saddle::HorseFlag)
 }
 
 fn is_minecart(kind: EntityType) -> bool {
@@ -89,7 +111,6 @@ fn shifted(kind: EntityType, index: u8) -> u8 {
 
 struct Row<'r, 'a> {
     hop: &'r HopContext,
-    holders: &'r [HolderId],
     entity: i32,
     kind: EntityType,
     index: u8,
@@ -100,7 +121,7 @@ pub(crate) fn entity_data(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let found = entity_ref(c.session, frame.body)?;
+    let found = entity_ref(c.hop, c.session, frame.body)?;
     let orb_held = c.state.orb.is_some_and(|orb| orb.entity == found.entity);
     if !orb_held {
         release_orb(c, None)?;
@@ -109,10 +130,6 @@ pub(crate) fn entity_data(
         Some(EntityType::ExperienceOrb)
     } else {
         found.kind
-    };
-    let holders: Vec<HolderId> = match kind {
-        Some(EntityType::Cat | EntityType::Frog) => c.session.writer_facts.get().holder_ids.clone(),
-        _ => Vec::new(),
     };
     let hop = c.hop;
     let packet = DataPacket {
@@ -154,7 +171,6 @@ pub(crate) fn entity_data(
             }
             let row = Row {
                 hop,
-                holders: &holders,
                 entity: found.entity,
                 kind,
                 index: at,
@@ -215,11 +231,11 @@ fn row_value<'a>(
         }
         (EntityType::Cat, 19, Some(EntityDataKind::CatVariant)) => {
             let keys = &cat_variant::KEYS;
-            variant(stacks, e, row.holders, CAT_VARIANT, keys, DEFAULT_CAT)?;
+            variant(stacks, e, CAT_VARIANT, keys, DEFAULT_CAT)?;
         }
         (EntityType::Frog, 17, Some(EntityDataKind::FrogVariant)) => {
             let keys = &frog_variant::KEYS;
-            variant(stacks, e, row.holders, FROG_VARIANT, keys, DEFAULT_FROG)?;
+            variant(stacks, e, FROG_VARIANT, keys, DEFAULT_FROG)?;
         }
         (EntityType::Wolf, 22, Some(EntityDataKind::WolfVariant)) => {
             let id = e.read::<VarInt>()?;
@@ -319,7 +335,6 @@ fn cart_block<'a>(
 fn variant(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
-    holders: &[HolderId],
     registry: &str,
     older: &[&str],
     default: &str,
@@ -328,10 +343,7 @@ fn variant(
     let mut input = field.bytes();
     let id = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     let id = u32::try_from(id).map_err(|_| MALFORMED)?;
-    let key = holders
-        .iter()
-        .find(|holder| holder.registry == registry && holder.id == id)
-        .map(|holder| holder.key.as_str());
+    let key = stacks.holder_key(registry, id);
     let place = |key: &str| older.iter().position(|known| *known == key);
     let mapped = if let Some(known) = key.and_then(place) {
         known
@@ -373,9 +385,7 @@ fn map_value(
         &HOVERS,
         Walks {
             stack: |stacks, e| RULES.down(stacks, e),
-            particle: |stacks, e| {
-                map_particle(stacks, e, |s, e| RULES.down(s, e), OptionsLoss::Counted)
-            },
+            particle: |stacks, e| map_particle(stacks, e, |s, e| RULES.down(s, e)),
         },
     )?;
     stacks.count(lost);
@@ -393,10 +403,8 @@ pub(crate) fn set_equipment(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     release_orb(c, None)?;
-    let found = entity_ref(c.session, frame.body)?;
-    let mount = found
-        .kind
-        .filter(|kind| matches!(kind, EntityType::Pig | EntityType::Strider) || is_horse(*kind));
+    let found = entity_ref(c.hop, c.session, frame.body)?;
+    let mount = found.kind.and_then(|kind| saddle_of(|mob| mob == kind));
     let target = c.target()?;
     let hop = c.hop;
     let start = c.out.buf.len();
@@ -444,7 +452,7 @@ pub(crate) fn set_equipment(
     let Some(saddled) = seen.saddle else {
         return Ok(Handled::Done);
     };
-    let Some(kind) = mount else {
+    let Some(saddle) = mount else {
         if seen.kept == 0 {
             c.session.count_drop();
         } else {
@@ -454,10 +462,9 @@ pub(crate) fn set_equipment(
     };
     let held = c.state.mounts.entry(found.entity).or_default();
     held.saddled = saddled;
-    let (index, serializer, value) = match kind {
-        EntityType::Pig => (PIG_SADDLE_INDEX, BOOLEAN_SERIALIZER, u8::from(saddled)),
-        EntityType::Strider => (STRIDER_SADDLE_INDEX, BOOLEAN_SERIALIZER, u8::from(saddled)),
-        _ => (
+    let (index, serializer, value) = match saddle {
+        Saddle::Boolean { index } => (index, BOOLEAN_SERIALIZER, u8::from(saddled)),
+        Saddle::HorseFlag => (
             HORSE_FLAGS_INDEX,
             BYTE_SERIALIZER,
             if saddled {

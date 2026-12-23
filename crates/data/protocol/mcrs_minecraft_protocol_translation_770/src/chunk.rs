@@ -1,5 +1,3 @@
-use alloc::vec::Vec;
-
 use mcrs_minecraft_chunk::NON_AIR_COUNT_BYTES;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState, TranslateError};
@@ -16,6 +14,7 @@ pub(crate) fn level_chunk(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let types = block_entity_types(hop)?;
+    let scratch = &mut session.scratch;
     let degraded = &mut session.counters.degraded;
     out.edit_changed(
         &mut session.edits,
@@ -24,7 +23,7 @@ pub(crate) fn level_chunk(
         |e| {
             map_chunk_sections(
                 e,
-                &mut Vec::new(),
+                scratch,
                 &hop.down.block_state,
                 SectionCounts {
                     read: NON_AIR_COUNT_BYTES,

@@ -20,7 +20,6 @@ use mcrs_minecraft_item_table::DefaultHistory;
 use mcrs_minecraft_item_table::DefaultPatch;
 use mcrs_minecraft_item_table::DefaultPatches;
 use mcrs_minecraft_item_table::DefaultValue;
-use mcrs_minecraft_nbt::split_wire;
 use mcrs_minecraft_nbt::split_wire_below;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
@@ -254,6 +253,14 @@ impl<'s> Stacks<'s> {
         self.remaps
     }
 
+    #[must_use]
+    pub fn holder_key(&self, registry: &str, id: u32) -> Option<&'s str> {
+        self.holders
+            .iter()
+            .find(|holder| holder.registry == registry && holder.id == id)
+            .map(|holder| holder.key.as_str())
+    }
+
     pub fn count(&mut self, count: u64) {
         *self.counter = self.counter.saturating_add(count);
     }
@@ -376,7 +383,7 @@ fn splice_required(
     let input = scratch.as_slice();
     editor.replace_source(&listed, input, |source| {
         let mut rest = input;
-        let mut core = StackSplice::new(rules, stacks, source, input);
+        let mut core = StackSplice::new(rules, stacks, source);
         core.item = Some(item);
         let walked = (rules.patch)(&mut core, &mut rest, STACK_COMPONENTS_LEVEL)
             .and_then(|()| core.settled());
@@ -460,7 +467,6 @@ pub struct StackSplice<'c, 'a, 'e> {
     keys: &'c [RegistryKeys],
     counter: &'c mut u64,
     defaults_source: Option<&'static DefaultPatches>,
-    source: &'a [u8],
     item: Option<u32>,
     defaults: Defaults<'a>,
     removal: Option<&'a [u8]>,
@@ -475,7 +481,6 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         rules: &'c StackRules,
         stacks: &'c mut Stacks<'_>,
         editor: &'c mut Editor<'a, 'e>,
-        source: &'a [u8],
     ) -> Self {
         Self {
             editor,
@@ -485,7 +490,6 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             keys: stacks.keys,
             counter: &mut *stacks.counter,
             defaults_source: stacks.defaults,
-            source,
             item: None,
             defaults: Defaults::default(),
             removal: None,
@@ -699,22 +703,6 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         Ok(())
     }
 
-    pub fn discard_predicate(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        let source = self.source();
-        let from = source
-            .len()
-            .checked_sub(token.at.len())
-            .and_then(|offset| offset.checked_sub(1))
-            .and_then(|offset| source.get(offset..));
-        let Some(from) = from else {
-            return Err(self.fail(TranslateError::Internal));
-        };
-        let mut after = token.rest;
-        split_wire(&mut after)
-            .map_err(|_| self.fail(TranslateError::Malformed(Malformed::Stack)))?;
-        self.discard(from, after)
-    }
-
     pub fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Component, ShapeError> {
         let Ok(source) = u32::try_from(raw) else {
             return Ok(Component::Skip(Patch::Keep(raw)));
@@ -895,11 +883,6 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         }
     }
 
-    #[must_use]
-    pub fn source(&self) -> &'a [u8] {
-        self.source
-    }
-
     pub fn nested(
         &mut self,
         form: StackForm,
@@ -915,7 +898,6 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             keys: self.keys,
             counter: &mut *self.counter,
             defaults_source: self.defaults_source,
-            source: input,
             item: None,
             defaults: Defaults::default(),
             removal: None,
@@ -1140,7 +1122,7 @@ impl StackRules {
         editor: &mut Editor<'_, '_>,
     ) -> Result<(), TranslateError> {
         let mut rest = editor.rest();
-        let mut core = StackSplice::new(self, stacks, editor, rest);
+        let mut core = StackSplice::new(self, stacks, editor);
         splice_stack(&mut core, form, &mut rest, |core, input| {
             (self.patch)(core, input, STACK_COMPONENTS_LEVEL).and_then(|()| core.settled())
         })?;

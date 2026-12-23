@@ -28,3 +28,12 @@ all hops share, live once.
 - **A rewrite that changes nothing passes the frame.** Replace a field only when its bytes
   change, and return `Handled::edited`. It passes the frame when the editor made no edit.
   `Handled::Pass` means that the engine continues with the next step.
+- **A hop knows only its two protocols.** A kind, a key or an id that a hop compares is the one of
+  its source version. State that all hops share holds the native value. The accessor maps it, as
+  `entity_type(hop, session, entity)` does. A hop never compares a native value.
+- **The walker owns the bounds of an entry.** A sink that removes an entry returns `Patch::Drop`.
+  A hop never computes the start of an entry from the offset of a field in it.
+- **An up hop writes only what the newer decoder accepts.** It calls the check of the crate that
+  owns the decoder, for example `is_web_uri` of the text crate. It holds no copy of that check.
+- **A new hop joins the allocation test.** Add it to `HOPS` in `tests/it/allocation.rs` of the top
+  crate.

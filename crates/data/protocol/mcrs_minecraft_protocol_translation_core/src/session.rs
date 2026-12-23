@@ -14,8 +14,8 @@ use crate::editor::Edits;
 use crate::facts::{ReaderFacts, Tracked, WriterFacts};
 use crate::head::{EntityHead, removed_entities};
 use crate::plan::Plan;
-use crate::remap::Remaps;
-use crate::schema::Schema;
+use crate::remap::{Remap, Remaps};
+use crate::schema::{Domain, Registry, Schema};
 use crate::spawn_info::{SpawnInfo, split_login};
 use crate::translate_error::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::{
@@ -156,6 +156,7 @@ pub struct HopContext {
     pub down: Remaps,
     pub up: Remaps,
     pub plans: Plans,
+    pub spawned_type: Remap,
 }
 
 impl HopContext {
@@ -167,6 +168,12 @@ impl HopContext {
             down: Remaps::new(newer, older)?,
             up: Remaps::new(older, newer)?,
             plans: Plans::new(newer, older)?,
+            spawned_type: Remap::new(
+                Schema::native(),
+                newer,
+                Domain::Registry(Registry::named("minecraft:entity_type")?),
+            )
+            .ok()?,
         })
     }
 

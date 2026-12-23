@@ -18,8 +18,7 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
-    DataEntry, DataPacket, OptionsLoss, Walks, entity_ref, map_entity_data_with, map_entity_value,
-    map_particle,
+    DataEntry, DataPacket, Walks, entity_ref, map_entity_data_with, map_entity_value, map_particle,
 };
 
 use crate::profile;
@@ -155,7 +154,7 @@ pub(crate) fn entity_data(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<NpcData, TranslateError> {
-    let kind = match entity_ref(session, body)?.kind {
+    let kind = match entity_ref(hop, session, body)?.kind {
         Some(EntityType::Mannequin) if subject == Subject::Entity => None,
         kind => kind,
     };
@@ -302,5 +301,5 @@ pub(crate) fn particle(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    map_particle(stacks, e, stack::down, OptionsLoss::Counted)
+    map_particle(stacks, e, stack::down)
 }

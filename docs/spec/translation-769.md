@@ -191,6 +191,7 @@ map. Kind: wire. Confidence: high.
 | each variant or sound variant value that the hop removes from entity data | `degraded` | TR769-ENT-003 |
 | each cat or frog variant with no 1.21.4 key | `degraded` | TR769-ENT-004 |
 | a saddle on another mob, in a packet with more entries | `degraded` | TR769-ENT-006 |
+| a saddle on another mob in the entity of a spawner | `degraded` | TR769-NBT-002 |
 | each `minecraft:smithing_trim` outside a smithing recipe | `degraded` | TR769-PLAY-005 |
 | each new value of an orb after its spawn | `degraded` | TR769-PLAY-007 |
 | each added value of a source-only component type | `degraded` | TR769-ITEM-005 |
@@ -504,8 +505,8 @@ Kind: semantic. Confidence: high.
 
 - **Observer:** the 1.21.4 client and a player.
 - **Behavior:** `minecraft:tinted_leaves` maps to `minecraft:pale_oak_leaves`. The hop reads and
-  removes its option, an Int colour. `minecraft:firefly` maps to `minecraft:end_rod`. Neither
-  substitute has options.
+  removes its option, an Int colour. The option goes with the key, so it adds to no counter.
+  `minecraft:firefly` maps to `minecraft:end_rod`. Neither substitute has options.
 - **Places:** `level_particles`, `explode`, and the particle values of entity data.
 - **Other options:** each other particle has the same options in both versions. A block state in
   them maps by TR769-SUB-001, and an item stack by section 8.
@@ -950,7 +951,11 @@ player sees and uses the saddle only by this value. Kind: wire. Confidence: high
 - **Unknown action:** the down hop removes an event with another action, and adds 1 to `degraded`.
 - **Up hop:** the up hop applies the inverse map to each text in a creative stack. A `change_page`
   with a String that is not a positive number has the page 1. An unknown action goes away, and adds
-  1 to `pruned`. An `open_url` with a scheme that is not `http` or `https` also goes away.
+  1 to `pruned`.
+- **Up hop, values that 1.21.5 refuses:** an `open_url` goes away when its String is not a URI
+  with the scheme `http` or `https`. The case of the scheme has no effect. A `run_command` or a
+  `suggest_command` goes away when its String has a character that a chat message cannot have.
+  Each removed event adds 1 to `pruned`.
 - **Experiment, value capture:** each server sends each event with the names of the table.
 - **Experiment, client injection, page:** the 1.21.4 client shows a text with `change_page` and a
   String. It closes the session on the same text with an Int.
@@ -1287,6 +1292,7 @@ Confidence: high.
 | `saddle` of the horse family | `SaddleItem`, the stack |
 
 - **Empty place:** an absent stack of a list is an empty compound. A list with no stack is absent.
+- **Saddle of another mob:** it has no place in 1.21.4. It goes away, and adds 1 to `degraded`.
 - **Other values:** each other value stays, and it adds to no counter.
 - **Experiment, value capture:** a spawner with a saddled pig has `equipment` in 1.21.5 and
   `Saddle` in 1.21.4.

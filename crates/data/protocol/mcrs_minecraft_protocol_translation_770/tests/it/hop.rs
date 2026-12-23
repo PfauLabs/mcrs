@@ -483,3 +483,47 @@ fn a_component_in_entity_data_ends_where_its_value_ends() {
         );
     }
 }
+
+#[test]
+fn a_predicate_that_names_a_new_attribute_is_removed_from_its_map() {
+    let predicate = |attribute: &str| {
+        let mut modifier = NbtCompound::new();
+        modifier.put_string("attribute", format!("minecraft:{attribute}"));
+        let mut contains = NbtCompound::new();
+        contains.put_list("contains", vec![NbtTag::Compound(modifier)]);
+        let mut value = NbtCompound::new();
+        value.put("modifiers", NbtTag::Compound(contains));
+        let registry = "data_component_predicate_type";
+        [
+            var(id(NEWER, registry, "attribute_modifiers")),
+            encoded(NbtTag::Compound(value)),
+        ]
+        .concat()
+    };
+    let body = |protocol, predicates: &[&str]| {
+        let predicates: Vec<Vec<u8>> = predicates.iter().map(|key| predicate(key)).collect();
+        [
+            [var(1), item(protocol, "stick"), var(1), var(0)].concat(),
+            component(protocol, "can_break"),
+            var(1),
+            vec![0, 0, 0],
+            var(0),
+            var(i32::try_from(predicates.len()).unwrap()),
+            predicates.concat(),
+        ]
+        .concat()
+    };
+    for (sent, kept) in [
+        (&["camera_distance"][..], &[][..]),
+        (&["camera_distance", "armor"], &["armor"]),
+        (&["armor", "waypoint_transmit_range"], &["armor"]),
+    ] {
+        let mut run = Run::new();
+        assert_eq!(
+            run.send(false, source::SET_CURSOR_ITEM, &body(NEWER, sent)),
+            body(OLDER, kept),
+            "{sent:?}"
+        );
+        assert_eq!(run.session.counters.degraded, 1, "{sent:?}");
+    }
+}

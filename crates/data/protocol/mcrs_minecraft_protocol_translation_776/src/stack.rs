@@ -556,7 +556,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         self.core.remove(at, input)
     }
 
-    fn potion_predicate(&mut self, id: i32, token: Token<'a>) -> Result<i32, ShapeError> {
+    fn potion_predicate(&mut self, id: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
         let mut after = token.rest;
         let span =
             mcrs_minecraft_nbt::split_wire(&mut after).map_err(|_| self.core.fail(malformed()))?;
@@ -574,7 +574,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                 END_ID,
             );
             self.core.replace(token.rest, after, &compound)?;
-            return Ok(id);
+            return Ok(Patch::Keep(id));
         }
         match potions(span) {
             Err(()) => return Err(self.core.fail(malformed())),
@@ -588,20 +588,9 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                     self.core.count(1);
                 }
             }
-            Ok(PotionPredicate { potions: None, .. }) => {
-                let source = self.core.source();
-                let from = source
-                    .len()
-                    .checked_sub(token.at.len())
-                    .and_then(|offset| offset.checked_sub(1))
-                    .and_then(|offset| source.get(offset..));
-                let Some(from) = from else {
-                    return Err(self.core.fail(TranslateError::Internal));
-                };
-                self.core.discard(from, after)?;
-            }
+            Ok(PotionPredicate { potions: None, .. }) => return Ok(Patch::Drop(id)),
         }
-        Ok(id)
+        Ok(Patch::Keep(id))
     }
 
     fn floor_use_duration(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
@@ -629,12 +618,19 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         form: IdForm,
         token: Token<'a>,
     ) -> Result<i32, ShapeError> {
-        let potion_contents =
-            self.core.predicate_key(id) == Some(DataComponentPredicateType::PotionContents);
-        if table == NameTable::DataComponentPredicateType && potion_contents {
+        self.core.entry(table, id, form, token)
+    }
+
+    fn predicate(
+        &mut self,
+        id: i32,
+        start: &'a [u8],
+        token: Token<'a>,
+    ) -> Result<Patch, ShapeError> {
+        if self.core.predicate_key(id) == Some(DataComponentPredicateType::PotionContents) {
             return self.potion_predicate(id, token);
         }
-        self.core.entry(table, id, form, token)
+        self.core.predicate(id, start, token)
     }
 
     fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {

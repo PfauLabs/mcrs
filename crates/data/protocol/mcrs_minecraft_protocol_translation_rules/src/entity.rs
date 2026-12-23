@@ -90,6 +90,7 @@ pub fn map_added_entity(
 }
 
 pub fn entity_type(
+    hop: &HopContext,
     session: &SessionState,
     entity: i32,
 ) -> Result<Option<EntityType>, TranslateError> {
@@ -99,10 +100,14 @@ pub fn entity_type(
     let Some(kind) = session.entities.get(&entity) else {
         return Ok(None);
     };
-    let native = u16::try_from(*kind).map_err(|_| TranslateError::Internal)?;
-    EntityType::from_protocol_id(native)
-        .map(Some)
-        .ok_or(TranslateError::Internal)
+    let source = hop.spawned_type.map(*kind)?;
+    let key = match hop.down.from.entity_types {
+        Some(order) => order.key(source),
+        None => u16::try_from(source)
+            .ok()
+            .and_then(EntityType::from_protocol_id),
+    };
+    key.map(Some).ok_or(TranslateError::Internal)
 }
 
 pub struct EntityRef {
@@ -110,12 +115,16 @@ pub struct EntityRef {
     pub kind: Option<EntityType>,
 }
 
-pub fn entity_ref(session: &SessionState, body: &[u8]) -> Result<EntityRef, TranslateError> {
+pub fn entity_ref(
+    hop: &HopContext,
+    session: &SessionState,
+    body: &[u8],
+) -> Result<EntityRef, TranslateError> {
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     Ok(EntityRef {
         entity,
-        kind: entity_type(session, entity)?,
+        kind: entity_type(hop, session, entity)?,
     })
 }
 

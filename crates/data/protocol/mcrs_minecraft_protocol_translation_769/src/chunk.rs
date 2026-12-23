@@ -2,8 +2,8 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_chunk::section::Blocks;
 use mcrs_minecraft_chunk::{DirectWidth, WireContainer};
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_nbt::{COMPOUND_ID, END_ID, LONG_ARRAY_ID};
+use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v769::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Frame, MALFORMED, Remap, SessionState, TranslateError,
@@ -36,7 +36,7 @@ pub(crate) fn level_chunk(
         frame.body,
         |e| {
             e.bytes(POSITION_BYTES)?;
-            heightmaps(e)?;
+            heightmaps(e, &mut scratch)?;
             section_data(e, &mut scratch, |input, out| {
                 for _ in 0..sections {
                     let (count, rest) =
@@ -92,23 +92,30 @@ fn sections(session: &SessionState) -> Result<usize, TranslateError> {
     usize::try_from(height >> 4).map_err(|_| TranslateError::Internal)
 }
 
-fn heightmaps(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+fn heightmaps(e: &mut Editor<'_, '_>, scratch: &mut Vec<u8>) -> Result<(), TranslateError> {
+    scratch.clear();
+    scratch.push(COMPOUND_ID);
     let maps = e.span(|e| {
-        let mut maps = NbtCompound::new();
         for _ in 0..*e.length()?.value() {
-            let kind = e.read::<VarInt>()?;
-            let kind = kind.value().0;
+            let kind = e.read::<VarInt>()?.value().0;
             let count = *e.length()?.value();
             let longs = e.bytes(count.checked_mul(size_of::<i64>()).ok_or(MALFORMED)?)?;
             if let Some((_, name)) = HEIGHTMAPS.iter().find(|(id, _)| *id == kind) {
-                let (longs, _) = longs.value().as_chunks();
-                let longs: Vec<i64> = longs.iter().map(|long| i64::from_be_bytes(*long)).collect();
-                maps.put(name, NbtTag::LongArray(longs));
+                let name_len = u16::try_from(name.len()).map_err(|_| TranslateError::Internal)?;
+                let count = i32::try_from(count).map_err(|_| MALFORMED)?;
+                let map = (
+                    (LONG_ARRAY_ID, name_len, RawBytes(name.as_bytes())),
+                    count,
+                    RawBytes(longs.value()),
+                );
+                map.encode(&mut *scratch)
+                    .map_err(|_| TranslateError::Internal)?;
             }
         }
-        Ok(maps)
+        Ok(())
     })?;
-    e.replace(&maps, maps.value())
+    scratch.push(END_ID);
+    e.replace(&maps, &RawBytes(scratch))
 }
 
 fn section_data(
@@ -124,10 +131,7 @@ fn section_data(
     let mut input: &[u8] = data.value();
     write(&mut input, scratch)?;
     let len = i32::try_from(scratch.len()).map_err(|_| MALFORMED)?;
-    e.replace(
-        &data,
-        &(VarInt(len), mcrs_minecraft_protocol::RawBytes(scratch)),
-    )
+    e.replace(&data, &(VarInt(len), RawBytes(scratch)))
 }
 
 fn block_states(
@@ -164,7 +168,8 @@ fn count_longs(out: &mut Vec<u8>, start: usize, indirect_bits: u8) -> Result<(),
     let header = written.len().saturating_sub(rest.len());
     let longs = i32::try_from(rest.len() / size_of::<i64>()).map_err(|_| MALFORMED)?;
     let end = out.len();
-    mcrs_minecraft_protocol::Encode::encode(&VarInt(longs), &mut *out)
+    VarInt(longs)
+        .encode(&mut *out)
         .map_err(|_| TranslateError::Internal)?;
     let count = out.len() - end;
     let at = start + header;

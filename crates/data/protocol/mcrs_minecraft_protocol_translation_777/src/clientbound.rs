@@ -18,8 +18,8 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, DataEntry, DataPacket, OptionsLoss, Walks, WindowEnd, add_entity, entity_ref,
-    hidden_window, map_entity_data, map_entity_value, map_particle, map_sound,
+    Ctx, DataEntry, DataPacket, Walks, WindowEnd, add_entity, entity_ref, hidden_window,
+    map_entity_data, map_entity_value, map_particle, map_sound,
 };
 
 use crate::configuration::HOVERS;
@@ -246,7 +246,7 @@ pub(crate) fn particle(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    map_particle(stacks, e, stack::down, OptionsLoss::Silent)
+    map_particle(stacks, e, stack::down)
 }
 
 pub(crate) fn open_screen(
@@ -283,7 +283,7 @@ pub(crate) fn entity_data(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
-    let kind = entity_ref(session, body)?.kind;
+    let kind = entity_ref(hop, session, body)?.kind;
     let zombie = kind.is_some_and(|kind| ZOMBIE_FAMILY.contains(&kind));
     let packet = DataPacket {
         target: target::SET_ENTITY_DATA,

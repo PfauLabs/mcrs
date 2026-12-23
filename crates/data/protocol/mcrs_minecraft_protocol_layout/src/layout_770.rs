@@ -5,10 +5,8 @@ use mcrs_minecraft_item_shape::SHAPES_770;
 use mcrs_minecraft_item_table::DEFAULT_PATCHES_770;
 use mcrs_minecraft_protocol_field::ENTITY_DATA_772;
 
-use crate::layout::IdKind;
 use crate::layout::Layout;
 use crate::layout::Layouts;
-use crate::layout::POSITION;
 use crate::layout::PacketIndex;
 use crate::layout::PacketLayout;
 use crate::layout::PacketTable;
@@ -22,13 +20,10 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::PACKET_NAMES_770 as SERVERB
 
 const NAMES: [&[PacketNames]; 2] = [CLIENTBOUND_NAMES, SERVERBOUND_NAMES];
 
-const PLAY_CLIENTBOUND: &[PacketLayout] = &[
-    PacketLayout::new(
-        "block_update",
-        Layout::Record(&[POSITION, Layout::Id(IdKind::BlockState)]),
-    ),
-    PacketLayout::new("server_data", Layout::Record(&[TEXT, Layout::Rest])),
-];
+const PLAY_CLIENTBOUND: &[PacketLayout] = &[PacketLayout::new(
+    "server_data",
+    Layout::Record(&[TEXT, Layout::Rest]),
+)];
 
 const TABLES: &[PacketTable] = &[PacketTable {
     state: ConnectionState::Game,

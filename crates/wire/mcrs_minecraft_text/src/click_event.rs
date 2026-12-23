@@ -153,18 +153,23 @@ fn chat_string<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
 
 fn untrusted_uri<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     let value = String::deserialize(d)?;
-    let scheme = uri_scheme(&value).map_err(de::Error::custom)?;
-    let Some(scheme) = scheme else {
-        return Err(de::Error::custom(format_args!(
-            "Missing protocol in URI: {value}: {value}"
-        )));
+    check_web_uri(&value).map_err(de::Error::custom)?;
+    Ok(value)
+}
+
+fn check_web_uri(value: &str) -> Result<(), String> {
+    let Some(scheme) = uri_scheme(value)? else {
+        return Err(format!("Missing protocol in URI: {value}: {value}"));
     };
     if !matches!(scheme.to_ascii_lowercase().as_str(), "http" | "https") {
-        return Err(de::Error::custom(format_args!(
-            "Unsupported protocol in URI: {value}: {value}"
-        )));
+        return Err(format!("Unsupported protocol in URI: {value}: {value}"));
     }
-    Ok(value)
+    Ok(())
+}
+
+#[must_use]
+pub fn is_web_uri(value: &str) -> bool {
+    check_web_uri(value).is_ok()
 }
 
 fn unreserved(c: char) -> bool {

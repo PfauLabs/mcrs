@@ -6,6 +6,7 @@ use mcrs_minecraft_protocol_translation_rules::{KeySubstitute, child_mut, full_k
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID};
 
 use crate::data::KEY_SUBSTITUTES;
+use crate::entity::{Saddle, saddle_of};
 use crate::saved::{self, HOVERS};
 use crate::text::{Conversion, take};
 
@@ -17,15 +18,6 @@ const PATCHED_ITEM: &str = "minecraft:stone";
 
 const ENTITY_TYPE: &str = "minecraft:entity_type";
 const TEXT_DISPLAY: &str = "minecraft:text_display";
-const HORSE_FAMILY: [&str; 6] = [
-    "minecraft:horse",
-    "minecraft:donkey",
-    "minecraft:mule",
-    "minecraft:skeleton_horse",
-    "minecraft:zombie_horse",
-    "minecraft:camel",
-];
-const BOOLEAN_SADDLED: [&str; 2] = ["minecraft:pig", "minecraft:strider"];
 const HANDS: [&str; 2] = ["mainhand", "offhand"];
 const ARMOR: [&str; 4] = ["feet", "legs", "chest", "head"];
 const SPAWN_DATA: [&str; 2] = ["SpawnData", "spawn_data"];
@@ -137,13 +129,12 @@ fn spawned(entity: &mut NbtCompound) -> u64 {
             }
         }
     }
-    equip(entity, id.as_deref());
-    lost
+    lost.saturating_add(equip(entity, id.as_deref()))
 }
 
-fn equip(entity: &mut NbtCompound, id: Option<&str>) {
+fn equip(entity: &mut NbtCompound, id: Option<&str>) -> u64 {
     let Some(NbtTag::Compound(equipment)) = take(entity, "equipment") else {
-        return;
+        return 0;
     };
     for (list, slots) in [("HandItems", &HANDS[..]), ("ArmorItems", &ARMOR[..])] {
         if slots.iter().any(|slot| equipment.get(slot).is_some()) {
@@ -162,13 +153,13 @@ fn equip(entity: &mut NbtCompound, id: Option<&str>) {
     if let Some(body) = equipment.get("body") {
         entity.put("body_armor_item", body.clone());
     }
-    let (Some(saddle), Some(id)) = (equipment.get("saddle"), id) else {
-        return;
+    let Some(stack) = equipment.get("saddle") else {
+        return 0;
     };
-    let saddled = |known: &[&str]| known.iter().any(|known| same_key(known, id));
-    if saddled(&BOOLEAN_SADDLED) {
-        entity.put_byte("Saddle", 1);
-    } else if saddled(&HORSE_FAMILY) {
-        entity.put("SaddleItem", saddle.clone());
+    match id.and_then(|id| saddle_of(|mob| same_key(mob.as_static_str(), id))) {
+        Some(Saddle::Boolean { .. }) => entity.put_byte("Saddle", 1),
+        Some(Saddle::HorseFlag) => entity.put("SaddleItem", stack.clone()),
+        None => return 1,
     }
+    0
 }

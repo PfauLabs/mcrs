@@ -4,9 +4,9 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as s
 use mcrs_minecraft_protocol_serverbound::packet_ids::v774::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, LevelEvents, OptionsLoss, PhaseHook, award_stats_merged,
-    block_entity_data_counted, commands, container_click, creative_slot_packet, dropped, explode,
-    level_event, level_particles, map_particle, registry_data, section_blocks_update, update_tags,
+    HookRow, Hooks, Hop, LevelEvents, PhaseHook, award_stats_merged, block_entity_data_counted,
+    commands, container_click, creative_slot_packet, dropped, explode, level_event,
+    level_particles, map_particle, registry_data, section_blocks_update, update_tags,
 };
 
 use crate::body::{self, HOVERS};
@@ -70,7 +70,7 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::SET_ENTITY_DATA, entity::entity_data),
     HookRow::play(source::LEVEL_PARTICLES, |c, f| {
         level_particles(c, f, |stacks, e| {
-            map_particle(stacks, e, stack::template_down, OptionsLoss::Counted)
+            map_particle(stacks, e, stack::template_down)
         })
     }),
 ];

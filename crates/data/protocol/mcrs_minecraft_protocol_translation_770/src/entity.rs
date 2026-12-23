@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Editor, EntityHead, Frame, HopContext, MALFORMED, Part, TranslateError, removed_entities,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, DataEnd, DataEntry, DataPacket, Handled, OptionsLoss, Stacks, Walks, filter_entity_data,
+    Ctx, DataEnd, DataEntry, DataPacket, Handled, Stacks, Walks, filter_entity_data,
     map_added_entity, map_entity_value, map_particle,
 };
 
@@ -77,7 +77,7 @@ fn value(
         &HOVERS,
         Walks {
             stack: stack::down,
-            particle: |stacks, e| map_particle(stacks, e, stack::down, OptionsLoss::Counted),
+            particle: |stacks, e| map_particle(stacks, e, stack::down),
         },
     )?;
     stacks.count(lost);
@@ -173,13 +173,7 @@ fn scale(
         .down
         .from
         .attributes
-        .and_then(|order| {
-            order
-                .names()
-                .iter()
-                .position(|name| *name == Attribute::Scale.as_static_str())
-        })
-        .and_then(|at| u32::try_from(at).ok())
+        .and_then(|order| order.id(Attribute::Scale))
         .ok_or(TranslateError::Internal)?;
     let attribute =
         VarInt(i32::try_from(attributes.map(source)?).map_err(|_| TranslateError::Internal)?);

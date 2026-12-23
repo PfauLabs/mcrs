@@ -27,7 +27,7 @@ pub(crate) fn entity_data(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let (hop, session, out, body) = (c.hop, &mut *c.session, &mut c.out, frame.body);
-    let kind = entity_ref(session, body)?.kind;
+    let kind = entity_ref(hop, session, body)?.kind;
     let cube = kind.is_some_and(|kind| CUBE_MOBS.contains(&kind));
     let packet = DataPacket {
         target: target::SET_ENTITY_DATA,
@@ -71,7 +71,7 @@ pub(crate) fn entity_event(
     if *event != TNT_MINECART_FUSE {
         return Ok(Handled::Pass);
     }
-    match entity_type(session, i32::from_be_bytes([*a, *b, *c, *d]))? {
+    match entity_type(ctx.hop, session, i32::from_be_bytes([*a, *b, *c, *d]))? {
         None => session.count_drop(),
         Some(EntityType::TntMinecart) => {
             out.edit(&mut session.edits, target::ENTITY_EVENT, body, |e| {

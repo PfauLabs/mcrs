@@ -1,3 +1,4 @@
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v769::play_clientbound as older;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
@@ -135,6 +136,14 @@ fn a_saddle_in_the_equipment_becomes_entity_data() {
         run.play(newer::SET_ENTITY_DATA, &byte(0x08)),
         [(older::SET_ENTITY_DATA, byte(0x0C))]
     );
+
+    let mut run = Run::new();
+    let husk = u32::from(EntityType::CamelHusk.id().number());
+    run.session.entities.insert(ENTITY, husk);
+    assert_eq!(
+        run.play(newer::SET_EQUIPMENT, &equipment(NEWER)),
+        [(older::SET_ENTITY_DATA, byte(0x04))]
+    );
 }
 
 #[test]
@@ -188,6 +197,30 @@ fn a_variant_of_a_cat_a_frog_and_a_wolf_gets_the_older_id() {
         );
         assert_eq!(run.session.counters.degraded, degraded, "{kind} {sent}");
     }
+}
+
+#[test]
+fn a_leaf_particle_loses_its_colour_with_its_key() {
+    let particle = |protocol, key: &str, options: &[u8]| {
+        [
+            vec![0; 46],
+            var(id(protocol, "particle_type", key)),
+            options.to_vec(),
+        ]
+        .concat()
+    };
+    let mut run = Run::new();
+    assert_eq!(
+        run.play(
+            newer::LEVEL_PARTICLES,
+            &particle(NEWER, "tinted_leaves", &[1, 2, 3, 4])
+        ),
+        [(
+            older::LEVEL_PARTICLES,
+            particle(OLDER, "pale_oak_leaves", &[])
+        )]
+    );
+    assert_eq!(run.session.counters.degraded, 0);
 }
 
 #[test]

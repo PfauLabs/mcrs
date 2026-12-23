@@ -12,12 +12,6 @@ use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, Part, SoundHolder, TranslateError, sound_holder,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum OptionsLoss {
-    Counted,
-    Silent,
-}
-
 fn key_of(layouts: &Layouts, id: u32) -> Option<ParticleType> {
     match layouts.particle_types {
         Some(order) => order.key(id),
@@ -34,10 +28,20 @@ fn id_of(layouts: &Layouts, key: ParticleType) -> Option<u32> {
     }
 }
 
-fn options_lost(from: &Layouts, to: &Layouts, id: u32) -> Result<bool, TranslateError> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OptionsFate {
+    Kept,
+    Lost,
+    GoWithKey,
+}
+
+fn options_fate(from: &Layouts, to: &Layouts, id: u32) -> Result<OptionsFate, TranslateError> {
     let table = to.particles.ok_or(TranslateError::Internal)?;
-    let target = key_of(from, id).and_then(|key| id_of(to, key));
-    Ok(target.is_none_or(|target| table.form(target).is_none()))
+    Ok(match key_of(from, id).and_then(|key| id_of(to, key)) {
+        None => OptionsFate::GoWithKey,
+        Some(target) if table.form(target).is_none() => OptionsFate::Lost,
+        Some(_) => OptionsFate::Kept,
+    })
 }
 
 pub(crate) fn particle_options(
@@ -45,7 +49,6 @@ pub(crate) fn particle_options(
     e: &mut Editor<'_, '_>,
     id: u32,
     stack: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
-    loss: OptionsLoss,
 ) -> Result<(), TranslateError> {
     let remaps = stacks.remaps();
     let (from, to) = (remaps.from, remaps.to);
@@ -53,12 +56,13 @@ pub(crate) fn particle_options(
     let Some(form) = table.form(id) else {
         return Ok(());
     };
-    if !options_lost(from, to, id)? {
+    let fate = options_fate(from, to, id)?;
+    if fate == OptionsFate::Kept {
         return read_options(stacks, e, form, stack);
     }
     let options = e.span(|e| read_options(stacks, e, form, stack))?;
     e.remove(&options)?;
-    if loss == OptionsLoss::Counted {
+    if fate == OptionsFate::Lost {
         stacks.count(1);
     }
     Ok(())
@@ -86,10 +90,9 @@ pub fn map_particle(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
     stack: impl FnOnce(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
-    loss: OptionsLoss,
 ) -> Result<(), TranslateError> {
     map_particle_with(stacks, e, |stacks, e, id| {
-        particle_options(stacks, e, id, stack, loss)
+        particle_options(stacks, e, id, stack)
     })
 }
 
@@ -215,7 +218,7 @@ pub fn explosion_tail(
     if *e.read::<u8>()?.value() != 0 {
         e.bytes(KNOCKBACK_BYTES)?;
     }
-    map_particle(stacks, e, walk, OptionsLoss::Counted)?;
+    map_particle(stacks, e, walk)?;
     sound_holder_field(hop, table, e)?;
     if !e.rest().is_empty() {
         return Err(MALFORMED);

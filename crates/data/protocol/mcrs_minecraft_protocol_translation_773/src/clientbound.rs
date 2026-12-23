@@ -4,7 +4,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as t
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::map_explosion;
 use mcrs_minecraft_protocol_translation_rules::map_particle;
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, OptionsLoss, Stacks};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks};
 
 use crate::stack;
 use crate::state::State;
@@ -94,7 +94,5 @@ pub(crate) fn explosion(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    map_explosion(stacks, e, |stacks, e| {
-        map_particle(stacks, e, stack::down, OptionsLoss::Counted)
-    })
+    map_explosion(stacks, e, |stacks, e| map_particle(stacks, e, stack::down))
 }

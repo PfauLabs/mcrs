@@ -115,7 +115,6 @@ pub use item_packets::item_packet;
 pub use item_packets::item_route;
 pub use json_text::json_to_text;
 pub use json_text::text_to_json;
-pub use particles::OptionsLoss;
 pub use particles::explosion_tail;
 pub use particles::map_explosion;
 pub use particles::map_particle;

@@ -201,10 +201,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             else {
                 return Err(self.core.fail(TranslateError::Internal));
             };
-            let gone = usize::try_from(id)
-                .ok()
-                .and_then(|id| newer.names().get(id))
-                .is_some_and(|key| !older.names().iter().any(|known| same_key(known, key)));
+            let gone = newer.key(id).is_some_and(|key| older.id(key).is_none());
             if gone {
                 return Ok(None);
             }
@@ -302,12 +299,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     fn custom_data_predicate(&self, node: NodeId) -> bool {
         let from = self.core.remaps().from;
         from.data_component_predicate_types
-            .and_then(|order| {
-                order.names().iter().position(|key| {
-                    same_key(key, DataComponentPredicateType::CustomData.as_static_str())
-                })
-            })
-            .and_then(|at| u16::try_from(at).ok())
+            .and_then(|order| order.id_u16(DataComponentPredicateType::CustomData))
             .is_some_and(|at| from.stacks.predicate_root(at) == Some(node))
     }
 
@@ -347,15 +339,22 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         form: IdForm,
         token: Token<'a>,
     ) -> Result<i32, ShapeError> {
+        self.core.entry(table, id, form, token)
+    }
+
+    fn predicate(
+        &mut self,
+        id: i32,
+        start: &'a [u8],
+        token: Token<'a>,
+    ) -> Result<Patch, ShapeError> {
         if self.core.direction() == Direction::Down
-            && table == NameTable::DataComponentPredicateType
             && self.core.predicate_key(id) == Some(DataComponentPredicateType::AttributeModifiers)
             && self.source_only_attribute_named(token.rest)?
         {
-            self.core.discard_predicate(token)?;
-            return Ok(id);
+            return Ok(Patch::Drop(id));
         }
-        self.core.entry(table, id, form, token)
+        self.core.predicate(id, start, token)
     }
 
     fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {

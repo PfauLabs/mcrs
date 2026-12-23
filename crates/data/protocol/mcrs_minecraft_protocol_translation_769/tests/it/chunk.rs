@@ -163,6 +163,19 @@ fn a_chunk_gets_the_older_containers_heightmaps_and_block_entities() {
 }
 
 #[test]
+fn a_saddle_in_a_spawner_is_lost_on_a_mob_with_no_saddle_form() {
+    let mut run = Run::new();
+    let nbt = tag(r#"{ "SpawnData": { "entity": {
+        "id": "minecraft:zombie",
+        "equipment": { "saddle": { "id": "minecraft:saddle", "count": 1 } }
+    } } }"#);
+    let kind = var(id(NEWER, "block_entity_type", "mob_spawner"));
+    let packet = [vec![0; 8], kind, encoded(nbt)].concat();
+    run.play(newer::BLOCK_ENTITY_DATA, &packet);
+    assert_eq!(run.session.counters.degraded, 1);
+}
+
+#[test]
 fn a_block_entity_update_gets_the_json_texts() {
     let packet = |protocol, kind: &str, nbt: NbtTag| {
         [

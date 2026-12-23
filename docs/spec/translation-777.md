@@ -332,6 +332,7 @@ not help the user. Kind: semantic. Confidence: high.
 | 777 | TR777-CFG-004 item 3 | an environment attribute of 26.4 only in an attribute map | `pruned` | each attribute |
 | 777 | TR777-CFG-005 | the tags of a registry that 26.3 does not have | `pruned` | each registry |
 | 777 | TR777-CFG-005 | a tag entry with a source-only key | `pruned` | each entry |
+| 777 | TR777-SUB-006 | the Float of a `minecraft:bubble_column_up` or a `minecraft:current_down` particle on the wire | `degraded` | each particle |
 | 777 | TR777-SUB-009, TR777-CFG-006, TR777-SUB-011 | a value of `minecraft:dispense_behavior`: in a patch, a compound `components` or a hover | `degraded` | each value |
 | 777 | TR777-SUB-009, TR777-CFG-006, TR777-SUB-011 | the removed type `!minecraft:dispense_behavior` | `degraded` | each key; each 26.4 item has a default of this type |
 | 777 | TR777-SUB-009 item 2 | `split_lines` of `minecraft:tooltip_display` | `degraded` | each value `false` |
@@ -772,7 +773,7 @@ substitute is the sound of the substitute block or entity. Kind: semantic. Confi
   state, item stack and other id by section 3.
 - **Changed options:** `minecraft:bubble_column_up` and `minecraft:current_down` have one Float
   option in 26.4: a chance and a radius. They have no option in 26.3. The down hop removes the
-  Float.
+  Float. Each removed Float adds 1 to `degraded` (TR777-GEN-004, step 6).
   - On the wire, the option is 4 bytes, one big-endian Float, directly after the particle type id.
     The particle has no other option byte. The down hop removes these 4 bytes.
   - In NBT, the options are the fields `pop_chance` (optional, from 0 to 1) and `radius`

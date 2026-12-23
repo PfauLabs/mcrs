@@ -441,14 +441,21 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         form: IdForm,
         token: Token<'a>,
     ) -> Result<i32, ShapeError> {
+        self.core.entry(table, id, form, token)
+    }
+
+    fn predicate(
+        &mut self,
+        id: i32,
+        start: &'a [u8],
+        token: Token<'a>,
+    ) -> Result<Patch, ShapeError> {
         if self.hop() == Direction::Down
-            && table == NameTable::DataComponentPredicateType
             && self.core.predicate_key(id) == Some(DataComponentPredicateType::VillagerVariant)
         {
-            self.core.discard_predicate(token)?;
-            return Ok(id);
+            return Ok(Patch::Drop(id));
         }
-        self.core.entry(table, id, form, token)
+        self.core.predicate(id, start, token)
     }
 
     fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {

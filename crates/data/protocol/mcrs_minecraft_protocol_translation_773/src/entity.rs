@@ -12,9 +12,8 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, DataEnd, DataEntry, DataPacket, EntityRef, Handled, OptionsLoss, Walks, WindowEnd,
-    add_entity, entity_ref, entity_type, hidden_window, map_entity_data, map_entity_value,
-    map_particle,
+    Ctx, DataEnd, DataEntry, DataPacket, EntityRef, Handled, Walks, WindowEnd, add_entity,
+    entity_ref, entity_type, hidden_window, map_entity_data, map_entity_value, map_particle,
 };
 
 use crate::saved::HOVERS;
@@ -164,7 +163,7 @@ pub(crate) fn entity_data(
         &mut c.out,
         frame.body,
     );
-    let EntityRef { entity, kind } = entity_ref(session, body)?;
+    let EntityRef { entity, kind } = entity_ref(hop, session, body)?;
     let game_time = state.game_time;
     let mut angers = [None::<Anger>; 2];
     let packet = DataPacket {
@@ -250,7 +249,7 @@ fn mapped_value(
         &HOVERS,
         Walks {
             stack: stack::down,
-            particle: |stacks, e| map_particle(stacks, e, stack::down, OptionsLoss::Counted),
+            particle: |stacks, e| map_particle(stacks, e, stack::down),
         },
     )
 }
@@ -290,7 +289,7 @@ pub(crate) fn mount_screen_open(
     else {
         return Err(TranslateError::Internal);
     };
-    let mount = entity_type(c.session, entity)?
+    let mount = entity_type(c.hop, c.session, entity)?
         .and_then(|key| newer.id(key))
         .and_then(|kind| c.hop.down.entity_type.get(kind))
         .and_then(|kind| older.key(kind));
