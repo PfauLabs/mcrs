@@ -1,5 +1,4 @@
 use std::borrow::Cow;
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::marker::PhantomData;
@@ -42,7 +41,7 @@ impl PaletteId for u8 {
 }
 
 pub struct PaletteNames<V> {
-    names: RefCell<Names>,
+    names: Names,
     id: PhantomData<V>,
 }
 
@@ -56,7 +55,7 @@ struct Names {
 impl<V> Default for PaletteNames<V> {
     fn default() -> Self {
         Self {
-            names: RefCell::default(),
+            names: Names::default(),
             id: PhantomData,
         }
     }
@@ -68,11 +67,11 @@ impl<V: PaletteId> PaletteNames<V> {
     }
 
     pub fn intern<'p>(
-        &self,
+        &mut self,
         name: &str,
         properties: impl IntoIterator<Item = (&'p str, &'p str)>,
     ) -> Option<V> {
-        let names = &mut *self.names.borrow_mut();
+        let names = &mut self.names;
         let properties: Vec<(&str, &str)> = properties.into_iter().collect();
         names.key.clear();
         for text in std::iter::once(name).chain(properties.iter().flat_map(|&(k, v)| [k, v])) {
@@ -92,20 +91,22 @@ impl<V: PaletteId> PaletteNames<V> {
     }
 
     pub fn entry(&self, id: V) -> Option<(String, Vec<(String, String)>)> {
-        let names = self.names.borrow();
-        names.entries.get(id.index()).map(|(name, properties)| {
-            (
-                name.to_string(),
-                properties
-                    .iter()
-                    .map(|(k, v)| (k.to_string(), v.to_string()))
-                    .collect(),
-            )
-        })
+        self.names
+            .entries
+            .get(id.index())
+            .map(|(name, properties)| {
+                (
+                    name.to_string(),
+                    properties
+                        .iter()
+                        .map(|(k, v)| (k.to_string(), v.to_string()))
+                        .collect(),
+                )
+            })
     }
 
     pub fn len(&self) -> usize {
-        self.names.borrow().entries.len()
+        self.names.entries.len()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -113,10 +114,9 @@ impl<V: PaletteId> PaletteNames<V> {
     }
 
     fn list(&self, ids: impl IntoIterator<Item = V>) -> Result<BlockStateList, V> {
-        let names = self.names.borrow();
         let mut list = BlockStateList::default();
         for id in ids {
-            let Some((name, properties)) = names.entries.get(id.index()) else {
+            let Some((name, properties)) = self.names.entries.get(id.index()) else {
                 return Err(id);
             };
             list.push(name, properties.iter());
@@ -126,7 +126,7 @@ impl<V: PaletteId> PaletteNames<V> {
 }
 
 impl<V: PaletteId> PaletteLookup<V> for PaletteNames<V> {
-    fn resolve(&self, name: &str, properties: Properties<'_>) -> Option<V> {
+    fn resolve(&mut self, name: &str, properties: Properties<'_>) -> Option<V> {
         self.intern(name, properties.iter())
     }
 }

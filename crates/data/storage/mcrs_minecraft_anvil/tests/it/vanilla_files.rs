@@ -8,7 +8,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_voxel::ColumnPos;
 
 use crate::write::{Named, assert_same_chunk, root};
-use mcrs_minecraft_anvil::{PaletteNames, RetroGen, parse_chunk, write_chunk};
+use mcrs_minecraft_anvil::{Chunk, PaletteNames, RetroGen, parse_chunk, write_chunk};
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 
 static FULL: LazyLock<Vec<u8>> =
@@ -24,8 +24,8 @@ static RETROGEN_MINIMAL: LazyLock<Vec<u8>> = LazyLock::new(|| {
 });
 
 fn load(bytes: &[u8]) -> Named {
-    let (blocks, biomes) = (PaletteNames::new(), PaletteNames::new());
-    let chunk = parse_chunk(bytes, &blocks, &biomes, |_| true).unwrap();
+    let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
+    let chunk = parse_chunk(bytes, &mut blocks, &mut biomes, |_| true).unwrap();
     Named {
         chunk,
         blocks,
@@ -33,12 +33,12 @@ fn load(bytes: &[u8]) -> Named {
     }
 }
 
-fn biome(loaded: &Named, name: &str) -> u8 {
-    loaded.biomes.intern(name, std::iter::empty()).unwrap()
+fn biome(names: &mut PaletteNames<u8>, name: &str) -> u8 {
+    names.intern(name, std::iter::empty()).unwrap()
 }
 
-fn section(loaded: &Named, y: i8) -> &mcrs_minecraft_anvil::Section {
-    loaded.chunk.sections.iter().find(|s| s.y == y).unwrap()
+fn section(chunk: &Chunk, y: i8) -> &mcrs_minecraft_anvil::Section {
+    chunk.sections.iter().find(|s| s.y == y).unwrap()
 }
 
 fn cells(side: usize) -> impl Iterator<Item = (usize, usize, usize)> {
@@ -47,7 +47,7 @@ fn cells(side: usize) -> impl Iterator<Item = (usize, usize, usize)> {
 
 #[test]
 fn a_full_chunk_written_by_the_game_loads() {
-    let loaded = load(&FULL);
+    let mut loaded = load(&FULL);
     let chunk = &loaded.chunk;
     assert_eq!(chunk.pos, ColumnPos::new(3, -2));
     assert_eq!(chunk.sections.len(), 24);
@@ -57,11 +57,11 @@ fn a_full_chunk_written_by_the_game_loads() {
     assert!(chunk.is_light_on);
     assert!(chunk.sections.iter().all(|s| s.noise_biomes.is_none()));
 
-    let plains = biome(&loaded, "minecraft:plains");
-    let forest = biome(&loaded, "minecraft:forest");
-    let desert = biome(&loaded, "minecraft:desert");
+    let plains = biome(&mut loaded.biomes, "minecraft:plains");
+    let forest = biome(&mut loaded.biomes, "minecraft:forest");
+    let desert = biome(&mut loaded.biomes, "minecraft:desert");
 
-    let ground = section(&loaded, 0);
+    let ground = section(&loaded.chunk, 0);
     let states = ground.block_states.as_ref().unwrap();
     let log = loaded
         .blocks
@@ -92,7 +92,7 @@ fn a_full_chunk_written_by_the_game_loads() {
         assert_eq!(biomes.get(x, y, z), Some(plains), "{x} {y} {z}");
     }
 
-    let layered = section(&loaded, 1).biomes.as_ref().unwrap();
+    let layered = section(&loaded.chunk, 1).biomes.as_ref().unwrap();
     for (y, expected) in [
         (0, plains),
         (4, plains),
@@ -107,11 +107,11 @@ fn a_full_chunk_written_by_the_game_loads() {
 
 #[test]
 fn a_terrain_proto_chunk_keeps_its_noise_biomes() {
-    let loaded = load(&TERRAIN);
+    let mut loaded = load(&TERRAIN);
     assert_eq!(loaded.chunk.status, ChunkStatus::Terrain);
-    let plains = biome(&loaded, "minecraft:plains");
-    let forest = biome(&loaded, "minecraft:forest");
-    let desert = biome(&loaded, "minecraft:desert");
+    let plains = biome(&mut loaded.biomes, "minecraft:plains");
+    let forest = biome(&mut loaded.biomes, "minecraft:forest");
+    let desert = biome(&mut loaded.biomes, "minecraft:desert");
 
     for section in &loaded.chunk.sections {
         let noise = section
@@ -229,10 +229,10 @@ fn every_chunk_written_by_the_game_round_trips_over_what_the_shape_models() {
         ("chunk_retrogen", RETROGEN.as_slice()),
         ("chunk_retrogen_minimal", RETROGEN_MINIMAL.as_slice()),
     ] {
-        let original = load(bytes);
+        let mut original = load(bytes);
         let written = write_chunk(&original.chunk, -4, &original.blocks, &original.biomes).unwrap();
         let read = load(&written);
-        assert_same_chunk(&read, &original, name);
+        assert_same_chunk(&read, &mut original, name);
 
         let game = root(bytes);
         let mcrs = root(&written);

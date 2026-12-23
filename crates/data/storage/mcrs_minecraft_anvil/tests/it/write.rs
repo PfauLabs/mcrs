@@ -8,7 +8,7 @@ use crate::fixture::{
     quart_biomes, retrogen_record, section, section_with_noise_biomes, single_slot,
 };
 use mcrs_minecraft_anvil::{
-    Chunk, PaletteId, PaletteNames, Section, parse_chunk_in_slot, write_chunk,
+    Chunk, ChunkError, PaletteId, PaletteNames, Section, parse_chunk_in_slot, write_chunk,
 };
 use mcrs_minecraft_chunk::PalettedContainer;
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
@@ -29,19 +29,19 @@ pub(crate) struct Named {
 }
 
 fn read_named(region: &RegionFile, pos: ColumnPos) -> Named {
-    let (blocks, biomes) = (PaletteNames::new(), PaletteNames::new());
-    let chunk = region
+    region
         .read_record(pos, |nbt| {
-            parse_chunk_in_slot(pos, nbt, &blocks, &biomes, |_| true)
+            let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
+            let chunk = parse_chunk_in_slot(pos, nbt, &mut blocks, &mut biomes, |_| true)?;
+            Ok::<_, ChunkError>(chunk.map(|chunk| Named {
+                chunk,
+                blocks,
+                biomes,
+            }))
         })
         .unwrap()
         .unwrap()
-        .value;
-    Named {
-        chunk,
-        blocks,
-        biomes,
-    }
+        .value
 }
 
 fn fixture_region(fixture: &Fixture, chunks: usize) -> RegionFile {
@@ -68,7 +68,7 @@ pub(crate) fn root(nbt: &[u8]) -> NbtCompound {
         .root_tag
 }
 
-fn translation<V: PaletteId>(from: &PaletteNames<V>, into: &PaletteNames<V>) -> Vec<V> {
+fn translation<V: PaletteId>(from: &PaletteNames<V>, into: &mut PaletteNames<V>) -> Vec<V> {
     (0..from.len())
         .map(|index| {
             let (name, properties) = from.entry(V::from_index(index).unwrap()).unwrap();
@@ -101,9 +101,9 @@ fn biome_cells_of(
     })
 }
 
-pub(crate) fn assert_same_chunk(read: &Named, original: &Named, what: &str) {
-    let blocks = translation(&read.blocks, &original.blocks);
-    let biomes = translation(&read.biomes, &original.biomes);
+pub(crate) fn assert_same_chunk(read: &Named, original: &mut Named, what: &str) {
+    let blocks = translation(&read.blocks, &mut original.blocks);
+    let biomes = translation(&read.biomes, &mut original.biomes);
     let (a, b) = (&read.chunk, &original.chunk);
     assert_eq!(
         (a.pos, &a.status, a.is_light_on),
@@ -213,7 +213,7 @@ fn reads_equal_after_a_round_trip(name: &str, chunks: usize) {
     let src = Fixture::new(&format!("{name}_src"));
     let dst = Fixture::new(&format!("{name}_dst"));
     let mut region = fixture_region(&src, chunks);
-    let originals: Vec<(ColumnPos, Named)> = region
+    let mut originals: Vec<(ColumnPos, Named)> = region
         .present()
         .map(|pos| (pos, read_named(&region, pos)))
         .collect();
@@ -256,7 +256,7 @@ fn reads_equal_after_a_round_trip(name: &str, chunks: usize) {
     assert!(arrays > 0, "no packed data or light was written");
 
     let written = rewrite(&mut region, &replaced, &dst.dir);
-    for (pos, original) in &originals {
+    for (pos, original) in &mut originals {
         let entries_before = (original.blocks.len(), original.biomes.len());
         let read = read_named(&written, *pos);
         assert_same_chunk(&read, original, &format!("chunk {pos:?}"));
@@ -277,10 +277,10 @@ fn written_retrogen(record: NbtCompound, dir: &Fixture, name: &str) -> NbtCompou
     ))
     .unwrap();
     let pos = ColumnPos::new(0, 0);
-    let original = read_named(&region, pos);
+    let mut original = read_named(&region, pos);
     let nbt = write_chunk(&original.chunk, -4, &original.blocks, &original.biomes).unwrap();
     let read = read_named(&rewrite(&mut region, &[(pos, nbt.clone())], &dir.dir), pos);
-    assert_same_chunk(&read, &original, name);
+    assert_same_chunk(&read, &mut original, name);
     root(&nbt).get_compound("retrogen").unwrap().clone()
 }
 
@@ -317,7 +317,7 @@ fn noise_biomes_are_written_back_only_when_held() {
     );
     let mut region = RegionFile::open(src.region(0, 0, &single_slot(ZLIB, &root_in))).unwrap();
     let pos = ColumnPos::new(0, 0);
-    let original = read_named(&region, pos);
+    let mut original = read_named(&region, pos);
     assert!(original.chunk.sections[0].noise_biomes.is_some());
     assert!(original.chunk.sections[1].noise_biomes.is_none());
 
@@ -334,7 +334,7 @@ fn noise_biomes_are_written_back_only_when_held() {
     assert!(!has_key(1));
 
     let read = read_named(&rewrite(&mut region, &[(pos, nbt)], &dst.dir), pos);
-    assert_same_chunk(&read, &original, "noise biomes");
+    assert_same_chunk(&read, &mut original, "noise biomes");
 }
 
 #[test]
@@ -343,7 +343,7 @@ fn a_block_set_by_name_reads_back() {
     let mut region = fixture_region(&src, 1);
     let pos = ColumnPos::new(0, 0);
     let mut original = read_named(&region, pos);
-    let untouched = read_named(&region, pos);
+    let mut untouched = read_named(&region, pos);
     let torch = original
         .blocks
         .intern("minecraft:torch", std::iter::empty())
@@ -365,7 +365,7 @@ fn a_block_set_by_name_reads_back() {
         Some(("minecraft:torch".to_string(), vec![]))
     );
 
-    let table = translation(&read.blocks, &untouched.blocks);
+    let table = translation(&read.blocks, &mut untouched.blocks);
     let torch_in_untouched = untouched
         .blocks
         .intern("minecraft:torch", std::iter::empty())
@@ -494,7 +494,7 @@ fn a_chunk_needing_256_sectors_goes_to_an_external_file() {
     assert!(dst.dir.join("c.33.2.mcc").is_file());
 
     let read = read_named(&written, pos);
-    assert_same_chunk(&read, &original, "external chunk");
+    assert_same_chunk(&read, &mut original, "external chunk");
 }
 
 #[test]
@@ -503,8 +503,8 @@ fn writing_onto_the_file_it_was_read_from_keeps_the_other_chunks() {
     let mut region = fixture_region(&fixture, 2);
     let first = ColumnPos::new(0, 0);
     let second = ColumnPos::new(1, 0);
-    let before_first = read_named(&region, first);
-    let before_second = read_named(&region, second);
+    let mut before_first = read_named(&region, first);
+    let mut before_second = read_named(&region, second);
     let replaced = [(
         first,
         write_chunk(
@@ -525,12 +525,12 @@ fn writing_onto_the_file_it_was_read_from_keeps_the_other_chunks() {
     let reopened = RegionFile::open(region.path()).unwrap();
     assert_same_chunk(
         &read_named(&reopened, first),
-        &before_first,
+        &mut before_first,
         "the replaced chunk",
     );
     assert_same_chunk(
         &read_named(&reopened, second),
-        &before_second,
+        &mut before_second,
         "the untouched neighbour",
     );
 }

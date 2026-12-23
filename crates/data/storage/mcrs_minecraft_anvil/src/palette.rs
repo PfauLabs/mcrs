@@ -95,7 +95,7 @@ impl<'a> Properties<'a> {
 }
 
 pub trait PaletteLookup<V> {
-    fn resolve(&self, name: &str, properties: Properties<'_>) -> Option<V>;
+    fn resolve(&mut self, name: &str, properties: Properties<'_>) -> Option<V>;
 }
 
 impl<'de> Deserialize<'de> for BlockStateList {

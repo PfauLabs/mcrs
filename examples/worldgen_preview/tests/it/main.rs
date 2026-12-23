@@ -114,8 +114,8 @@ fn the_world_flag_writes_the_area_as_a_region_file() {
             parse_chunk_in_slot(
                 ColumnPos::new(0, 0),
                 nbt,
-                &PaletteNames::<VoxelId>::new(),
-                &PaletteNames::<u8>::new(),
+                &mut PaletteNames::<VoxelId>::new(),
+                &mut PaletteNames::<u8>::new(),
                 |_| true,
             )
         })

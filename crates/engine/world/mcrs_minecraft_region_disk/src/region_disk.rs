@@ -190,8 +190,6 @@ impl DiskStore for RegionDisk {
             .unwrap_or_default();
         let read = {
             let region = self.open.get(&at).ok_or(RegionDiskError::NoRegion(at))?;
-            let blocks = CorpusBlockStates(&self.blocks);
-            let biomes = RegistryBiomes(biomes);
             let registries = &self.registries;
             let is_structure = |id: ResourceLocation<'_>| {
                 registries
@@ -199,7 +197,9 @@ impl DiskStore for RegionDisk {
                     .is_some()
             };
             region.read_record(key, |nbt| {
-                parse_chunk_in_slot(key, nbt, &blocks, &biomes, is_structure)
+                let mut blocks = CorpusBlockStates(&self.blocks);
+                let mut biomes = RegistryBiomes(biomes);
+                parse_chunk_in_slot(key, nbt, &mut blocks, &mut biomes, is_structure)
             })
         };
         match read {
@@ -504,7 +504,7 @@ impl fmt::Debug for RegionDisk {
 pub struct CorpusBlockStates<'a>(pub &'a BlockDefinitions);
 
 impl PaletteLookup<VoxelId> for CorpusBlockStates<'_> {
-    fn resolve(&self, name: &str, properties: Properties<'_>) -> Option<VoxelId> {
+    fn resolve(&mut self, name: &str, properties: Properties<'_>) -> Option<VoxelId> {
         let block = self.0.block(name)?;
         let mut id = block.default_state_id;
         for (property, text) in properties.iter() {
@@ -517,7 +517,7 @@ impl PaletteLookup<VoxelId> for CorpusBlockStates<'_> {
 pub struct RegistryBiomes<'a>(pub &'a Registry<BiomeFile>);
 
 impl PaletteLookup<u8> for RegistryBiomes<'_> {
-    fn resolve(&self, name: &str, _properties: Properties<'_>) -> Option<u8> {
+    fn resolve(&mut self, name: &str, _properties: Properties<'_>) -> Option<u8> {
         let name = ResourceLocationBuf::read(name).ok()?;
         self.0.by_name(&name).and_then(|id| id.narrow::<u8>().ok())
     }
@@ -936,8 +936,8 @@ mod tests {
         root.put_component("Heightmaps", heightmaps);
         let mut bytes = Vec::new();
         mcrs_minecraft_nbt_serde::to_bytes(&root, &mut bytes).unwrap();
-        let (blocks, biomes) = (PaletteNames::new(), PaletteNames::new());
-        mcrs_minecraft_anvil::parse_chunk(&bytes, &blocks, &biomes, |_| true).unwrap()
+        let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
+        mcrs_minecraft_anvil::parse_chunk(&bytes, &mut blocks, &mut biomes, |_| true).unwrap()
     }
 
     #[test]
@@ -1665,13 +1665,13 @@ mod tests {
     fn a_saved_column_fills_each_row_of_its_dimension_and_keeps_each_section_at_its_y() {
         let blocks = test_corpus().0.clone();
         let registries = test_registries().clone();
-        let block_names = PaletteNames::<VoxelId>::new();
-        let biome_names = PaletteNames::<u8>::new();
-        let section_at = |block: Block, y: i8| {
+        let mut block_names = PaletteNames::<VoxelId>::new();
+        let mut biome_names = PaletteNames::<u8>::new();
+        let mut section_at = |block: Block, y: i8| {
             let column = column(block, test_biome(), ChunkStatus::Full);
             let (mut block_map, mut biome_map) = (FxHashMap::default(), FxHashMap::default());
-            intern_blocks(&column, &blocks, &block_names, &mut block_map).unwrap();
-            intern_biomes(&column, &registries, &biome_names, &mut biome_map).unwrap();
+            intern_blocks(&column, &blocks, &mut block_names, &mut block_map).unwrap();
+            intern_biomes(&column, &registries, &mut biome_names, &mut biome_map).unwrap();
             let mut chunk =
                 chunk_of(ColumnPos::new(0, 0), &column, &block_map, &biome_map).unwrap();
             let mut section = chunk.sections.remove(0);

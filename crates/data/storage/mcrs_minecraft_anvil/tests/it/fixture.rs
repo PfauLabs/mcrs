@@ -246,8 +246,8 @@ pub(crate) fn numbered(index: u16) -> VoxelId {
     VoxelId(1000 + index)
 }
 
-impl PaletteLookup<VoxelId> for TestRegistry {
-    fn resolve(&self, name: &str, properties: Properties<'_>) -> Option<VoxelId> {
+impl PaletteLookup<VoxelId> for &TestRegistry {
+    fn resolve(&mut self, name: &str, properties: Properties<'_>) -> Option<VoxelId> {
         self.asked.set(self.asked.get() + 1);
         match name {
             "minecraft:air" => Some(AIR),
@@ -265,8 +265,8 @@ impl PaletteLookup<VoxelId> for TestRegistry {
     }
 }
 
-impl PaletteLookup<u8> for TestRegistry {
-    fn resolve(&self, name: &str, _properties: Properties<'_>) -> Option<u8> {
+impl PaletteLookup<u8> for &TestRegistry {
+    fn resolve(&mut self, name: &str, _properties: Properties<'_>) -> Option<u8> {
         match name {
             "minecraft:plains" => Some(PLAINS),
             "minecraft:desert" => Some(DESERT),
@@ -304,5 +304,8 @@ pub(crate) fn chunk_parser(
     slot: ColumnPos,
     registry: &TestRegistry,
 ) -> impl Fn(&[u8]) -> Result<Option<Chunk>, ChunkError> + '_ {
-    move |nbt| parse_chunk_in_slot(slot, nbt, registry, registry, |_| true)
+    move |nbt| {
+        let (mut blocks, mut biomes) = (registry, registry);
+        parse_chunk_in_slot(slot, nbt, &mut blocks, &mut biomes, |_| true)
+    }
 }

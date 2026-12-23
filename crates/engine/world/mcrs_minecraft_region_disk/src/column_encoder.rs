@@ -32,12 +32,12 @@ impl ColumnEncoder {
         key: ColumnPos,
         column: &StoredColumn,
     ) -> Result<RecordPayload, RegionDiskError> {
-        let block_names = PaletteNames::<VoxelId>::new();
-        let biome_names = PaletteNames::<u8>::new();
+        let mut block_names = PaletteNames::<VoxelId>::new();
+        let mut biome_names = PaletteNames::<u8>::new();
         let mut block_map = FxHashMap::default();
         let mut biome_map = FxHashMap::default();
-        intern_blocks(column, &self.blocks, &block_names, &mut block_map)?;
-        intern_biomes(column, &self.registries, &biome_names, &mut biome_map)?;
+        intern_blocks(column, &self.blocks, &mut block_names, &mut block_map)?;
+        intern_biomes(column, &self.registries, &mut biome_names, &mut biome_map)?;
         let nbt = write_chunk(
             &chunk_of(key, column, &block_map, &biome_map)?,
             column.min_section_y,
@@ -51,7 +51,7 @@ impl ColumnEncoder {
 pub(crate) fn intern_blocks(
     column: &StoredColumn,
     definitions: &BlockDefinitions,
-    names: &PaletteNames<VoxelId>,
+    names: &mut PaletteNames<VoxelId>,
     map: &mut FxHashMap<u16, VoxelId>,
 ) -> Result<(), RegionDiskError> {
     for section in &column.sections {
@@ -85,7 +85,7 @@ pub(crate) fn intern_blocks(
 pub(crate) fn intern_biomes(
     column: &StoredColumn,
     registries: &Registries,
-    names: &PaletteNames<u8>,
+    names: &mut PaletteNames<u8>,
     map: &mut FxHashMap<u8, u8>,
 ) -> Result<(), RegionDiskError> {
     let biomes = registries

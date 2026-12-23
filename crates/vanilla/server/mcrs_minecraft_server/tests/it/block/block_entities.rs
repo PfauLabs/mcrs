@@ -71,7 +71,7 @@ fn every_kind() -> Vec<(GeneratedBlockEntity, u16)> {
 struct NoPalette;
 
 impl<V> PaletteLookup<V> for NoPalette {
-    fn resolve(&self, _name: &str, _properties: Properties<'_>) -> Option<V> {
+    fn resolve(&mut self, _name: &str, _properties: Properties<'_>) -> Option<V> {
         None
     }
 }
@@ -93,7 +93,7 @@ fn try_saved_column(
             .collect::<Vec<_>>(),
     );
     let bytes = Nbt::new(String::new(), root).write().unwrap();
-    parse_chunk(&bytes, &NoPalette, &NoPalette, |_| true)
+    parse_chunk(&bytes, &mut NoPalette, &mut NoPalette, |_| true)
 }
 
 fn saved_column(block_entities: Vec<NbtCompound>) -> mcrs_minecraft_anvil::Chunk {

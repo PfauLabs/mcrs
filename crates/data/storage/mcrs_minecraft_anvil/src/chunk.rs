@@ -210,8 +210,8 @@ fn wrong_version(nbt: &[u8]) -> Option<ChunkError> {
 
 pub fn parse(
     nbt: &[u8],
-    blocks: &impl PaletteLookup<VoxelId>,
-    biomes: &impl PaletteLookup<u8>,
+    blocks: &mut impl PaletteLookup<VoxelId>,
+    biomes: &mut impl PaletteLookup<u8>,
     is_structure: impl Fn(ResourceLocation<'_>) -> bool,
 ) -> Result<Chunk, ChunkError> {
     parse_column(nbt, blocks, biomes, is_structure)?.ok_or(ChunkError::MissingStatus)
@@ -220,8 +220,8 @@ pub fn parse(
 pub fn parse_in_slot(
     slot: ColumnPos,
     nbt: &[u8],
-    blocks: &impl PaletteLookup<VoxelId>,
-    biomes: &impl PaletteLookup<u8>,
+    blocks: &mut impl PaletteLookup<VoxelId>,
+    biomes: &mut impl PaletteLookup<u8>,
     is_structure: impl Fn(ResourceLocation<'_>) -> bool,
 ) -> Result<Option<Chunk>, ChunkError> {
     match parse_column(nbt, blocks, biomes, is_structure)? {
@@ -237,8 +237,8 @@ pub fn parse_in_slot(
 
 fn parse_column(
     nbt: &[u8],
-    blocks: &impl PaletteLookup<VoxelId>,
-    biomes: &impl PaletteLookup<u8>,
+    blocks: &mut impl PaletteLookup<VoxelId>,
+    biomes: &mut impl PaletteLookup<u8>,
     is_structure: impl Fn(ResourceLocation<'_>) -> bool,
 ) -> Result<Option<Chunk>, ChunkError> {
     let raw: RawChunk<'static> = match mcrs_minecraft_nbt_serde::from_bytes(Cursor::new(nbt)) {
@@ -301,8 +301,8 @@ fn check_block_entity(entry: &NbtCompound) -> Result<(), ChunkError> {
 fn parse_section(
     raw: RawSection,
     keeps_noise_biomes: bool,
-    blocks: &impl PaletteLookup<VoxelId>,
-    biomes: &impl PaletteLookup<u8>,
+    blocks: &mut impl PaletteLookup<VoxelId>,
+    biomes: &mut impl PaletteLookup<u8>,
 ) -> Result<Section, ChunkError> {
     let y = raw.y;
     Ok(Section {
@@ -333,7 +333,7 @@ fn parse_section(
 
 fn unpack<K: SectionKind, V: Hash + Eq + Copy + Default, const DIM: usize>(
     raw: RawPalettedContainer,
-    lookup: &impl PaletteLookup<V>,
+    lookup: &mut impl PaletteLookup<V>,
     y: i8,
     field: &'static str,
 ) -> Result<PalettedContainer<V, DIM>, ChunkError> {
@@ -391,7 +391,7 @@ fn unpack<K: SectionKind, V: Hash + Eq + Copy + Default, const DIM: usize>(
 
 fn resolve<V>(
     palette: &BlockStateList,
-    lookup: &impl PaletteLookup<V>,
+    lookup: &mut impl PaletteLookup<V>,
     index: usize,
 ) -> Result<V, ChunkError> {
     let (name, properties) = palette

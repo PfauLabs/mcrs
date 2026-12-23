@@ -286,8 +286,8 @@ fn chunk_with_every_key() -> NbtCompound {
 #[test]
 fn a_column_record_with_every_key_loads_and_writes_the_same_compound() {
     let root = chunk_with_every_key();
-    let (blocks, biomes) = (PaletteNames::new(), PaletteNames::new());
-    let chunk = parse_chunk(&nbt_bytes(&root), &blocks, &biomes, |_| true).unwrap();
+    let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
+    let chunk = parse_chunk(&nbt_bytes(&root), &mut blocks, &mut biomes, |_| true).unwrap();
     assert!(chunk.decode_report.is_clean());
     let written = write_chunk(&chunk, -4, &blocks, &biomes).unwrap();
     let written = write::root(&written);
@@ -295,8 +295,8 @@ fn a_column_record_with_every_key_loads_and_writes_the_same_compound() {
 }
 
 fn parse_error(root: &NbtCompound) -> String {
-    let (blocks, biomes) = (PaletteNames::new(), PaletteNames::new());
-    parse_chunk(&nbt_bytes(root), &blocks, &biomes, |_| true)
+    let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
+    parse_chunk(&nbt_bytes(root), &mut blocks, &mut biomes, |_| true)
         .unwrap_err()
         .to_string()
 }
@@ -382,8 +382,9 @@ fn edited_tick(z: i32, edit: impl FnOnce(&mut NbtCompound)) -> NbtTag {
 fn read_ticks(list: &str, ticks: Vec<NbtTag>) -> Result<Chunk, String> {
     let mut root = chunk_nbt(0, 0, Vec::new());
     root.put_list(list, ticks);
-    let (blocks, biomes) = (PaletteNames::new(), PaletteNames::new());
-    parse_chunk(&nbt_bytes(&root), &blocks, &biomes, |_| true).map_err(|error| error.to_string())
+    let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
+    parse_chunk(&nbt_bytes(&root), &mut blocks, &mut biomes, |_| true)
+        .map_err(|error| error.to_string())
 }
 
 #[test]

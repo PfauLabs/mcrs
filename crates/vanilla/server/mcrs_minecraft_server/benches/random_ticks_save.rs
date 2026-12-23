@@ -268,7 +268,7 @@ impl BlockBehaviour<Bench> for Reads<'_> {
 struct AnyBiome;
 
 impl PaletteLookup<u8> for AnyBiome {
-    fn resolve(&self, _: &str, _: Properties<'_>) -> Option<u8> {
+    fn resolve(&mut self, _: &str, _: Properties<'_>) -> Option<u8> {
         Some(0)
     }
 }
@@ -348,7 +348,6 @@ fn load(
     definitions: &BlockDefinitions,
     table: &RandomTickTable,
 ) -> Loaded {
-    let lookup = CorpusBlockStates(definitions);
     let state_count = definitions.state_count();
     let mut ecs = World::new();
     let dimension = ecs.spawn_empty().id();
@@ -373,7 +372,8 @@ fn load(
                 continue;
             }
             match region.read_record(pos, |nbt| {
-                parse_chunk_in_slot(pos, nbt, &lookup, &AnyBiome, |_| true)
+                let mut blocks = CorpusBlockStates(definitions);
+                parse_chunk_in_slot(pos, nbt, &mut blocks, &mut AnyBiome, |_| true)
             }) {
                 Ok(Some(read)) if blocks_complete(&read.value) => {
                     columns += 1;

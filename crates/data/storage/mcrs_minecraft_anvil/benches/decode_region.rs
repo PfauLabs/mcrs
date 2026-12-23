@@ -22,13 +22,13 @@ impl Names {
 }
 
 impl PaletteLookup<VoxelId> for Names {
-    fn resolve(&self, name: &str, properties: Properties<'_>) -> Option<VoxelId> {
+    fn resolve(&mut self, name: &str, properties: Properties<'_>) -> Option<VoxelId> {
         Some(VoxelId(Self::id(name, properties) as u16))
     }
 }
 
 impl PaletteLookup<u8> for Names {
-    fn resolve(&self, name: &str, properties: Properties<'_>) -> Option<u8> {
+    fn resolve(&mut self, name: &str, properties: Properties<'_>) -> Option<u8> {
         Some(Self::id(name, properties) as u8)
     }
 }
@@ -50,7 +50,9 @@ fn bench_decode(c: &mut Criterion) {
     group.bench_function("parse_region", |b| {
         b.iter(|| {
             for nbt in &chunks {
-                black_box(parse_chunk(nbt, &Names, &Names, |_| true).expect("fixture parses"));
+                black_box(
+                    parse_chunk(nbt, &mut Names, &mut Names, |_| true).expect("fixture parses"),
+                );
             }
         });
     });
