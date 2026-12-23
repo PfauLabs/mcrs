@@ -15,7 +15,7 @@ use crate::state::State;
 
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_protocol_layout::LayoutPair;
-use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState, next_raw};
+use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState, next_raw, put_raw};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::decode_registry_data;
@@ -196,10 +196,7 @@ pub(crate) fn registry_data(c: &mut Ctx<'_, State>, body: &[u8]) -> Result<(), T
         c.out.raw(&bytes)?;
         return release(&mut c.state.held, Some(pair.variant), &mut c.out);
     }
-    Records {
-        buf: &mut c.state.held,
-    }
-    .raw(&bytes)
+    put_raw(&mut c.state.held, &bytes)
 }
 
 fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), TranslateError> {
@@ -227,7 +224,7 @@ fn release(
         if only.is_none_or(|name| held_registry(packet) == Some(name)) {
             out.raw(packet)?;
         } else {
-            Records { buf: pending }.raw(packet)?;
+            put_raw(pending, packet)?;
         }
     }
     Ok(())
@@ -299,7 +296,7 @@ pub(crate) fn transfer(
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
     let mut entries = 0;
-    out.edit(&mut session.edits, id, body, |e| {
+    out.edit(id, body, |e| {
         e.read::<&[u8]>()?;
         e.read::<VarInt>()?;
         entries = VarInt::decode(&mut e.rest()).map_err(|_| MALFORMED)?.0;

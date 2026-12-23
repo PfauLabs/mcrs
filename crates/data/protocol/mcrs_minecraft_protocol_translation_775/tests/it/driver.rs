@@ -14,7 +14,16 @@ pub fn down(
 ) -> Result<Translated, TranslateError> {
     rules::down(
         &HOP,
-        &mut Ctx::new(hop, session, &mut (), Records { buf: &mut *out.buf }),
+        &mut Ctx::new(
+            hop,
+            session,
+            &mut (),
+            Records {
+                buf: &mut *out.buf,
+                edits: &mut *out.edits,
+            },
+            &mut Vec::new(),
+        ),
         phase,
         frame,
     )
@@ -29,7 +38,16 @@ pub fn up(
 ) -> Result<Translated, TranslateError> {
     rules::up(
         &HOP,
-        &mut Ctx::new(hop, session, &mut (), Records { buf: &mut *out.buf }),
+        &mut Ctx::new(
+            hop,
+            session,
+            &mut (),
+            Records {
+                buf: &mut *out.buf,
+                edits: &mut *out.edits,
+            },
+            &mut Vec::new(),
+        ),
         phase,
         frame,
     )

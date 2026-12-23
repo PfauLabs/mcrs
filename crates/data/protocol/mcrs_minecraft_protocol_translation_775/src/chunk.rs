@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use mcrs_minecraft_chunk::{BLOCK_EVENT_HEAD, POSITION_BYTES, SECTION_COUNTS_BYTES};
 use mcrs_minecraft_protocol::VarInt;
 
@@ -5,7 +7,7 @@ use mcrs_minecraft_protocol::{Decode, VarLong};
 use mcrs_voxel::{SectionPos, SectionUpdate};
 
 use mcrs_minecraft_protocol_translation_core::{
-    Edits, Frame, HopContext, MALFORMED, Records, SessionState, TranslateError,
+    Frame, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, block_entities, block_entity_types};
 use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_chunk_sections};
@@ -23,6 +25,7 @@ const SECTIONS: SectionCounts = SectionCounts {
 pub(crate) fn level_chunk(
     hop: &HopContext,
     session: &mut SessionState,
+    rebuilt: &mut Vec<u8>,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
@@ -32,14 +35,12 @@ pub(crate) fn level_chunk(
         .ok_or(TranslateError::Internal)?;
     let types = block_entity_types(hop)?;
     let bed = block_entity::bed_type(hop)?;
-    let scratch = &mut session.scratch;
     let degraded = &mut session.counters.degraded;
     out.edit(
-        &mut session.edits,
         clientbound_target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         body,
         |e| {
-            let sections = map_chunk_sections(e, scratch, &hop.down.block_state, SECTIONS)?;
+            let sections = map_chunk_sections(e, rebuilt, &hop.down.block_state, SECTIONS)?;
             block_entities(
                 e,
                 &types,
@@ -53,7 +54,6 @@ pub(crate) fn level_chunk(
 
 pub(crate) fn block_update(
     hop: &HopContext,
-    edits: &mut Edits,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
@@ -61,7 +61,6 @@ pub(crate) fn block_update(
     let state = u32::try_from(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0)
         .map_err(|_| MALFORMED)?;
     out.edit(
-        edits,
         clientbound_target::play_clientbound::BLOCK_UPDATE,
         body,
         |e| {
@@ -71,7 +70,7 @@ pub(crate) fn block_update(
     )?;
     if block_entity::is_bed(state) {
         let position = mcrs_voxel::BlockPos::decode(&mut head).map_err(|_| MALFORMED)?;
-        block_entity::bed_data(block_entity::bed_type(hop)?, edits, out, position)?;
+        block_entity::bed_data(block_entity::bed_type(hop)?, out, position)?;
     }
     Ok(())
 }
@@ -85,7 +84,7 @@ pub(crate) fn section_blocks_update(
     if handled == Handled::Unchanged {
         c.out.copy(c.target()?, frame.body)?;
     }
-    let (edits, out) = (&mut c.session.edits, &mut c.out);
+    let out = &mut c.out;
     let mut beds = false;
     let mut input = frame.body;
     let bed = block_entity::bed_type(c.hop)?;
@@ -98,7 +97,7 @@ pub(crate) fn section_blocks_update(
         if !block_entity::is_bed(update.state) {
             continue;
         }
-        block_entity::bed_data(bed, edits, out, section.block_at(update.local))?;
+        block_entity::bed_data(bed, out, section.block_at(update.local))?;
         beds = true;
     }
     if handled == Handled::Unchanged && !beds {
@@ -121,7 +120,6 @@ pub(crate) fn block_event(
         return Ok(Handled::Done);
     }
     out.edit(
-        &mut session.edits,
         clientbound_target::play_clientbound::BLOCK_EVENT,
         body,
         |e| {

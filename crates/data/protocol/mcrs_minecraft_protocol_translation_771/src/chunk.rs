@@ -13,13 +13,8 @@ pub(crate) fn level_chunk(
 ) -> Result<bool, TranslateError> {
     let types = block_entity_types(hop)?;
     let degraded = &mut session.counters.degraded;
-    out.edit_changed(
-        &mut session.edits,
-        target::LEVEL_CHUNK_WITH_LIGHT,
-        body,
-        |e| {
-            chunk_sections(e)?;
-            block_entities(e, &types, body::keys, |_, _| Ok(0), degraded)
-        },
-    )
+    out.edit_changed(target::LEVEL_CHUNK_WITH_LIGHT, body, |e| {
+        chunk_sections(e)?;
+        block_entities(e, &types, body::keys, |_, _| Ok(0), degraded)
+    })
 }

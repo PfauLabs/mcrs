@@ -12,8 +12,8 @@ use mcrs_minecraft_engine_bridge::{HostAnchorRef, OutboundQueue, QueuedPacket, S
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::{Place, PlayerSession, PlayerSessionCounter, SessionPlacement};
-use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::RawConnection;
+use mcrs_minecraft_network::{FrameBuffers, OutboundReceiver};
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::PacketFrame;
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
@@ -201,7 +201,11 @@ pub fn bring_client_to(
         raw.login_acknowledged();
     }
     if state == ConnectionState::Game {
-        raw.append(&ClientboundFinishConfiguration).unwrap();
+        raw.append(
+            &ClientboundFinishConfiguration,
+            &mut FrameBuffers::default(),
+        )
+        .unwrap();
     }
     raw.flush().unwrap();
     while outgoing.try_recv().is_ok() {}

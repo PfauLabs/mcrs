@@ -291,15 +291,15 @@ pub fn block_entities_counted(
 
 pub fn map_chunk_sections<'a>(
     e: &mut Editor<'a, '_>,
-    scratch: &mut Vec<u8>,
+    rebuilt: &mut Vec<u8>,
     states: &Remap,
     counts: SectionCounts,
 ) -> Result<&'a [u8], TranslateError> {
     let data = chunk_sections(e)?;
-    scratch.clear();
-    map_sections(data.value(), scratch, states, counts)?;
-    let len = i32::try_from(scratch.len()).map_err(|_| MALFORMED)?;
-    e.replace_changed(&data, &(VarInt(len), RawBytes(scratch)))?;
+    rebuilt.clear();
+    map_sections(data.value(), rebuilt, states, counts)?;
+    let len = i32::try_from(rebuilt.len()).map_err(|_| MALFORMED)?;
+    e.replace_changed(&data, &(VarInt(len), RawBytes(rebuilt)))?;
     Ok(*data.value())
 }
 

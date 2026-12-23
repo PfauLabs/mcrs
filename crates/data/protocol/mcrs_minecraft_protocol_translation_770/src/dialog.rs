@@ -30,11 +30,10 @@ pub(crate) fn show(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, 
         name == ID && matches!(value, NbtTag::String(id) if id == CODE_OF_CONDUCT)
     });
     let text = NbtTag::String(if conduct { RULES } else { QUESTION }.to_string());
-    c.out
-        .edit(&mut c.session.edits, target::DISCONNECT, &[], |e| {
-            let here = e.here();
-            e.insert(&here, &text)
-        })?;
+    c.out.edit(target::DISCONNECT, &[], |e| {
+        let here = e.here();
+        e.insert(&here, &text)
+    })?;
     Ok(Handled::Done)
 }
 

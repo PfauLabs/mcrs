@@ -7,7 +7,6 @@ use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol::wire::MAX_NESTING;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::Editor;
-use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Plans;
 use mcrs_minecraft_protocol_translation_core::Records;
@@ -67,13 +66,12 @@ pub fn item_packet(
     rules: &StackRules,
     route: ItemRoute,
     stacks: &mut Stacks<'_>,
-    edits: &mut Edits,
-    scratch: &mut Vec<u8>,
+    rebuilt: &mut Vec<u8>,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    out.edit(edits, route.target, body, |e| match route.packet {
-        ItemPacket::MerchantOffers => merchant_offers(rules, stacks, e, scratch),
+    out.edit(route.target, body, |e| match route.packet {
+        ItemPacket::MerchantOffers => merchant_offers(rules, stacks, e, rebuilt),
         ItemPacket::Walk(walk) => walk(rules, stacks, e),
     })
 }
@@ -103,21 +101,20 @@ pub(crate) struct CreativeSlot<'a> {
 pub(crate) fn creative_slot(
     rules: &StackRules,
     stacks: &mut Stacks<'_>,
-    edits: &mut Edits,
-    scratch: &mut Vec<u8>,
+    rebuilt: &mut Vec<u8>,
     sent: &CreativeSlot<'_>,
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let (slot, stack) = sent.body.split_at_checked(SLOT_LEN).ok_or(MALFORMED)?;
-    scratch.clear();
-    scratch.extend_from_slice(slot);
+    rebuilt.clear();
+    rebuilt.extend_from_slice(slot);
     let remaps = stacks.remaps();
     match sent.form {
-        ClientStack::WithLengths => strip_lengths(&remaps.from.stacks, stack, scratch)?,
-        ClientStack::Bare => scratch.extend_from_slice(stack),
+        ClientStack::WithLengths => strip_lengths(&remaps.from.stacks, stack, rebuilt)?,
+        ClientStack::Bare => rebuilt.extend_from_slice(stack),
     }
     let start = out.buf.len();
-    out.edit(edits, sent.packet, scratch, |e| {
+    out.edit(sent.packet, rebuilt, |e| {
         e.bytes(SLOT_LEN)?;
         rules.up(stacks, e)?;
         if e.rest().is_empty() {
@@ -126,7 +123,7 @@ pub(crate) fn creative_slot(
             Err(MALFORMED)
         }
     })?;
-    out.rewrite(start, scratch, |bare, out| {
+    out.rewrite(start, rebuilt, |bare, out| {
         let (slot, stack) = bare.split_at_checked(SLOT_LEN).ok_or(MALFORMED)?;
         out.extend_from_slice(slot);
         add_lengths(&remaps.to.stacks, stack, out).map_err(TranslateError::from)
@@ -268,15 +265,15 @@ pub fn merchant_offers(
     rules: &StackRules,
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
-    scratch: &mut Vec<u8>,
+    rebuilt: &mut Vec<u8>,
 ) -> Result<(), TranslateError> {
     e.read::<VarInt>()?;
     let offers = e.read::<VarInt>()?.value().0;
     for _ in 0..offers {
-        cost(rules, stacks, e, scratch)?;
+        cost(rules, stacks, e, rebuilt)?;
         rules.down(stacks, e)?;
         if *e.read::<u8>()?.value() != 0 {
-            cost(rules, stacks, e, scratch)?;
+            cost(rules, stacks, e, rebuilt)?;
         }
         e.bytes(MERCHANT_OFFER_TAIL)?;
     }
@@ -287,13 +284,13 @@ fn cost(
     rules: &StackRules,
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
-    scratch: &mut Vec<u8>,
+    rebuilt: &mut Vec<u8>,
 ) -> Result<(), TranslateError> {
     let field = e.read::<VarInt>()?;
     let item = u32::try_from(field.value().0).map_err(|_| MALFORMED)?;
     e.replace_var_int(&field, stacks.remaps().item.wire(item)?)?;
     e.read::<VarInt>()?;
-    rules.required(stacks, e, scratch, item)
+    rules.required(stacks, e, rebuilt, item)
 }
 
 pub fn recipes(

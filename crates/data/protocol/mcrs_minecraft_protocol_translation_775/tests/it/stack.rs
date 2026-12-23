@@ -19,6 +19,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_layout::{FlagWidth, Layout, Walker, When};
 use mcrs_minecraft_protocol_serverbound::packet_ids::v775 as serverbound_v775;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
+use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
@@ -192,7 +193,10 @@ fn run(
         &mut state,
         Phase::Game,
         frame,
-        &mut Records { buf: &mut buf },
+        &mut Records {
+            buf: &mut buf,
+            edits: &mut Edits::default(),
+        },
     );
     let written = translated.map(|translated| {
         let body = match translated {
@@ -616,7 +620,10 @@ fn every_stack_of_a_26_2_session_goes_down_and_every_stack_of_a_26_1_session_goe
             &mut state,
             Phase::Game,
             frame,
-            &mut Records { buf: &mut buf },
+            &mut Records {
+                buf: &mut buf,
+                edits: &mut Edits::default(),
+            },
         )
         .unwrap();
         assert!(matches!(translated, Translated::Written), "packet {id}");
@@ -676,7 +683,18 @@ fn translate(
 ) -> Vec<(i32, Vec<u8>)> {
     let mut buf = Vec::new();
     let frame = Frame { id, body };
-    match down(hop, state, phase, frame, &mut Records { buf: &mut buf }).unwrap() {
+    match down(
+        hop,
+        state,
+        phase,
+        frame,
+        &mut Records {
+            buf: &mut buf,
+            edits: &mut Edits::default(),
+        },
+    )
+    .unwrap()
+    {
         Translated::Unchanged => vec![(id, body.to_vec())],
         Translated::Written => packets(&buf),
     }
@@ -932,7 +950,10 @@ fn a_creative_slot_carries_its_stack_up() {
         &mut state,
         Phase::Game,
         frame,
-        &mut Records { buf: &mut buf },
+        &mut Records {
+            buf: &mut buf,
+            edits: &mut Edits::default(),
+        },
     )
     .unwrap();
     assert!(matches!(translated, Translated::Written));

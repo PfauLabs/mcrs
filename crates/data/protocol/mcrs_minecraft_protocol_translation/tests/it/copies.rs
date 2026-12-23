@@ -32,6 +32,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_clientbound::{MapArea, MapDecoration, MapRegion};
 use mcrs_minecraft_protocol_serverbound::packet_ids::v774 as serverbound_v774;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
+use mcrs_minecraft_protocol_translation::TranslationBuffers;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_sound::{Sound, SoundCategory, SoundPosition};
@@ -54,6 +55,7 @@ struct Copies {
     writer: Transform,
     reader: Transform,
     received: Vec<Packet>,
+    buffers: TranslationBuffers,
 }
 
 impl Copies {
@@ -66,6 +68,7 @@ impl Copies {
             writer: transform.clone(),
             reader: transform,
             received: Vec::new(),
+            buffers: TranslationBuffers::default(),
         };
         let join = CAPTURE.iter().filter(|record| record.clientbound);
         for record in join.clone().filter(|record| record.state == LOGIN) {
@@ -98,7 +101,11 @@ impl Copies {
 
     fn send(&mut self, packet: &[u8]) -> Vec<Packet> {
         let mut queued = BytesMut::new();
-        let records = match self.queue.outbound(packet, &mut queued).unwrap() {
+        let records = match self
+            .queue
+            .outbound(packet, &mut queued, &mut self.buffers)
+            .unwrap()
+        {
             Translated::Unchanged => vec![packet.to_vec()],
             Translated::Written => records_of(&queued)
                 .into_iter()
@@ -111,7 +118,11 @@ impl Copies {
         let mut wire = Vec::new();
         for record in records {
             let mut sent = BytesMut::new();
-            match self.writer.frame(&record, &mut sent).unwrap() {
+            match self
+                .writer
+                .frame(&record, &mut sent, &mut self.buffers)
+                .unwrap()
+            {
                 Translated::Unchanged => wire.push(owned(&record)),
                 Translated::Written => wire.extend(records_of(&sent).into_iter().map(owned)),
             }
@@ -130,13 +141,15 @@ impl Copies {
             body: Bytes::copy_from_slice(body),
         };
         let mut out = Vec::new();
-        Ok(match self.reader.inbound(&frame, &mut out)? {
-            Translated::Unchanged => vec![(id, body.to_vec())],
-            Translated::Written => out
-                .into_iter()
-                .map(|frame| (frame.id, frame.body.to_vec()))
-                .collect(),
-        })
+        Ok(
+            match self.reader.inbound(&frame, &mut out, &mut self.buffers)? {
+                Translated::Unchanged => vec![(id, body.to_vec())],
+                Translated::Written => out
+                    .into_iter()
+                    .map(|frame| (frame.id, frame.body.to_vec()))
+                    .collect(),
+            },
+        )
     }
 
     fn sent_key(&self, protocol: i32, registry: &str, key: &str) -> i32 {

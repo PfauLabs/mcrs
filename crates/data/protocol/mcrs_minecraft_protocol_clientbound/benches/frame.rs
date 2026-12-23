@@ -6,6 +6,7 @@ use criterion::{BatchSize, Criterion};
 use mcrs_minecraft_chunk::direct_bits;
 use mcrs_minecraft_chunk::section::{Biomes, Blocks};
 use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId};
+use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::{CompressionThreshold, PacketDecoder, PacketEncoder, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::{LightChunk, encode_section};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -109,7 +110,7 @@ macro_rules! frame_cells {
             let wire = {
                 let mut encoder = PacketEncoder::new();
                 encoder.append_packet(&packet, threshold)?;
-                encoder.take()
+                BytesMut::from(encoder.framed())
             };
             let mut decoder = PacketDecoder::new();
             decoder.queue_bytes(wire.clone());

@@ -6,6 +6,7 @@ use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_translation_773::{HOP, State};
+use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Domain, Frame, HopContext, Phase, Records, Registry, Remap, Schema, SessionState,
     Settings, TranslateError,
@@ -18,6 +19,8 @@ pub struct Session {
     pub hop: HopContext,
     pub state: SessionState,
     pub hop_state: State,
+    edits: Edits,
+    rebuilt: Vec<u8>,
 }
 
 fn schema(protocol: i32) -> Schema {
@@ -30,6 +33,8 @@ impl Session {
             hop: HopContext::new(schema(774), schema(773)).unwrap(),
             state: SessionState::new(Settings::default(), schema(774), schema(773)).unwrap(),
             hop_state: State::default(),
+            edits: Edits::default(),
+            rebuilt: Vec::new(),
         }
     }
 
@@ -45,7 +50,11 @@ impl Session {
                 &self.hop,
                 &mut self.state,
                 &mut self.hop_state,
-                Records { buf },
+                Records {
+                    buf,
+                    edits: &mut self.edits,
+                },
+                &mut self.rebuilt,
             ),
             phase,
             frame,
@@ -64,7 +73,11 @@ impl Session {
                 &self.hop,
                 &mut self.state,
                 &mut self.hop_state,
-                Records { buf },
+                Records {
+                    buf,
+                    edits: &mut self.edits,
+                },
+                &mut self.rebuilt,
             ),
             phase,
             frame,

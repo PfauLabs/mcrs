@@ -3,7 +3,7 @@ use std::time::Duration;
 use mcrs_minecraft_engine_server::{InboundRateLimit, ServerNetworkPlugin};
 use mcrs_minecraft_network::RawConnection;
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
-use mcrs_minecraft_protocol::{Decode, Encode, Packet};
+use mcrs_minecraft_protocol::{Decode, Encode, Packet, WritePacket};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundClientTickEnd, ServerboundMovePlayerPos,
 };
@@ -17,7 +17,7 @@ async fn send_until_disconnected<P: Encode + Packet>(
     interval: Duration,
 ) -> String {
     loop {
-        connection.append(packet).unwrap();
+        connection.write_packet_fallible(packet).unwrap();
         connection.flush().unwrap();
         while let Some(received) = connection.try_recv().unwrap() {
             if received.id == ClientboundDisconnect::ID {

@@ -48,10 +48,10 @@ pub fn run_pending_flush(world: &mut World) {
     }
 }
 
-use bytes::{BufMut, Bytes, BytesMut};
+use bytes::Bytes;
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
+use mcrs_minecraft_engine_connection::{ConnectionBuffers, NetworkRuntime, ServerSideConnection};
 use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
-use mcrs_minecraft_engine_connection::{NetworkRuntime, ServerSideConnection};
 use mcrs_minecraft_engine_packet_events::{Malformed, PacketDispatcher};
 use mcrs_minecraft_network::{
     EndReason, Instant, RawConnection, SendError, SharedAppend, SharedFrames, WriterWakes,
@@ -257,20 +257,18 @@ fn encode_once(
     }
     let kind = payload_kind(&payload);
     let changes_prediction = payload_changes_prediction(&payload);
-    if let Err(error) = write_payload(buffer, payload) {
-        buffer.0.clear();
-        return Err(error);
-    }
+    buffer.0.clear();
+    write_payload(buffer, payload)?;
     telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
     Ok(QueuedPacket::Encoded(EncodedPacket {
         kind,
         changes_prediction,
-        packet: buffer.0.split().freeze(),
+        packet: Bytes::copy_from_slice(&buffer.0),
     }))
 }
 
 #[derive(Default)]
-struct PacketBuffer(BytesMut);
+struct PacketBuffer(Vec<u8>);
 
 impl WritePacket for PacketBuffer {
     type Error = mcrs_minecraft_protocol::Error;
@@ -279,7 +277,7 @@ impl WritePacket for PacketBuffer {
     where
         P: Encode + Packet,
     {
-        packet.encode_with_id((&mut self.0).writer())
+        packet.encode_with_id(&mut self.0)
     }
 }
 
@@ -336,7 +334,7 @@ const MAX_UNSENT_BYTES: usize = 256 * 1024 * 1024;
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "allocates only for the disconnect text of a timed out connection: the translated text"
+        reason = "allocates for the disconnect text of a timed out connection, for a frame that several connections share, and for a batch above the size of a reused block"
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
@@ -348,6 +346,7 @@ pub fn dispatch_encode(
     mut pending: ResMut<PendingConnections>,
     mut every: Local<Vec<Entity>>,
     mut frames: Local<SharedFrames>,
+    mut buffers: Local<ConnectionBuffers>,
     mut wakes: Local<Option<WriterWakes>>,
     runtime: Option<Res<NetworkRuntime>>,
 ) {
@@ -361,6 +360,7 @@ pub fn dispatch_encode(
         commands.reborrow(),
         &mut telemetry,
         &mut frames,
+        &mut buffers,
         wakes.get_or_insert_with(|| writer_wakes(runtime.as_deref())),
         Flush::EndOfTick,
     );
@@ -374,6 +374,7 @@ pub fn dispatch_pending(
     mut telemetry: ResMut<BridgeTelemetry>,
     mut pending: ResMut<PendingConnections>,
     mut frames: Local<SharedFrames>,
+    mut buffers: Local<ConnectionBuffers>,
     mut wakes: Local<Option<WriterWakes>>,
     runtime: Option<Res<NetworkRuntime>>,
 ) {
@@ -392,6 +393,7 @@ pub fn dispatch_pending(
         commands.reborrow(),
         &mut telemetry,
         &mut frames,
+        &mut buffers,
         wakes.get_or_insert_with(|| writer_wakes(runtime.as_deref())),
         Flush::BetweenTicks,
     );
@@ -413,6 +415,7 @@ fn dispatch_listed(
     mut commands: Commands<'_, '_>,
     telemetry: &mut BridgeTelemetry,
     frames: &mut SharedFrames,
+    buffers: &mut ConnectionBuffers,
     wakes: &mut WriterWakes,
     flush: Flush,
 ) {
@@ -456,6 +459,7 @@ fn dispatch_listed(
             &mut conn.raw,
             telemetry,
             frames,
+            buffers,
             layer_one,
         );
         conn.raw.send_written_deferred(wakes);
@@ -517,18 +521,21 @@ struct LayerOne<'a> {
     flush: Flush,
 }
 
+const PACKETS_KEPT_WHILE_IDLE: usize = 32;
+
 fn write_queue(
     entity: Entity,
     queue: &mut OutboundQueue,
     raw: &mut RawConnection<Transform>,
     telemetry: &mut BridgeTelemetry,
     frames: &mut SharedFrames,
+    buffers: &mut ConnectionBuffers,
     mut layer_one: Option<LayerOne<'_>>,
 ) {
     if let Some(LayerOne { probes, at, .. }) = layer_one.as_mut()
         && queue.total_len() > 0
     {
-        write_ping(raw, probes.ping_before_writes(*at));
+        write_ping(raw, buffers, probes.ping_before_writes(*at));
     }
     let OutboundQueue {
         packets,
@@ -551,7 +558,7 @@ fn write_queue(
                         index: chat_index.next(),
                         body: &body,
                     };
-                    if append_packet(entity, raw, &packet, telemetry) {
+                    if append_packet(entity, raw, buffers, &packet, telemetry) {
                         chat_index.advance();
                     }
                 }
@@ -561,13 +568,13 @@ fn write_queue(
                         global_index: chat_index.next(),
                         body: chat.body(),
                     };
-                    if append_packet(entity, raw, &packet, telemetry) {
+                    if append_packet(entity, raw, buffers, &packet, telemetry) {
                         chat_index.advance();
                     }
                 }
                 QueuedPacket::Payload(PacketPayload::OwnEntityState(packet)) => {
                     telemetry.packets.count(PacketKind::Other);
-                    append_encoded(entity, raw, packet, telemetry, frames);
+                    append_encoded(entity, raw, packet, telemetry, frames, buffers);
                 }
                 QueuedPacket::Payload(payload) => {
                     if matches!(
@@ -582,7 +589,7 @@ fn write_queue(
                         chat_index.start_play();
                     }
                     telemetry.packets.count(payload_kind(&payload));
-                    if let Err(error) = write_payload(raw, payload) {
+                    if let Err(error) = write_payload(&mut raw.writer(buffers), payload) {
                         warn!(conn = ?entity, "an outbound packet did not encode: {error:#}");
                     } else {
                         telemetry.encode_calls_total =
@@ -591,14 +598,14 @@ fn write_queue(
                 }
                 QueuedPacket::Encoded(encoded) => {
                     telemetry.packets.count(encoded.kind);
-                    append_encoded(entity, raw, encoded.packet, telemetry, frames);
+                    append_encoded(entity, raw, encoded.packet, telemetry, frames, buffers);
                 }
                 QueuedPacket::Records(chunks) => {
                     for records in chunks {
                         telemetry.replication_bytes_total = telemetry
                             .replication_bytes_total
                             .saturating_add(records.len() as u64);
-                        let Ok(packets) = raw.append_deferred(records) else {
+                        let Ok(packets) = raw.append_deferred(records, buffers) else {
                             break;
                         };
                         telemetry
@@ -609,20 +616,22 @@ fn write_queue(
             }
         }
     }
+    packets.shrink_to(PACKETS_KEPT_WHILE_IDLE);
     if let Some(LayerOne { probes, at, flush }) = layer_one
         && flush == Flush::EndOfTick
     {
-        write_ping(raw, probes.end_tick(at));
+        write_ping(raw, buffers, probes.end_tick(at));
     }
 }
 
 fn append_packet<P: Encode + Packet>(
     entity: Entity,
     raw: &mut RawConnection<Transform>,
+    buffers: &mut ConnectionBuffers,
     packet: &P,
     telemetry: &mut BridgeTelemetry,
 ) -> bool {
-    if let Err(error) = raw.append(packet) {
+    if let Err(error) = raw.append(packet, buffers) {
         warn!(conn = ?entity, "an outbound packet did not encode: {error:#}");
         false
     } else {
@@ -631,9 +640,13 @@ fn append_packet<P: Encode + Packet>(
     }
 }
 
-fn write_ping(raw: &mut RawConnection<Transform>, ping: Option<i32>) {
+fn write_ping(
+    raw: &mut RawConnection<Transform>,
+    buffers: &mut ConnectionBuffers,
+    ping: Option<i32>,
+) {
     if let Some(id) = ping
-        && let Err(error) = raw.append(&ClientboundPing { id })
+        && let Err(error) = raw.append(&ClientboundPing { id }, buffers)
     {
         warn!("a ping did not encode: {error:#}");
     }
@@ -645,9 +658,10 @@ fn append_encoded(
     packet: Bytes,
     telemetry: &mut BridgeTelemetry,
     frames: &mut SharedFrames,
+    buffers: &mut ConnectionBuffers,
 ) {
     let bytes = packet.len() as u64;
-    let append = match raw.append_shared(packet.clone(), frames) {
+    let append = match raw.append_shared(packet.clone(), frames, buffers) {
         Ok(append) => append,
         Err(SendError::Encode(_)) => {
             telemetry.shared_frame_failures_total =

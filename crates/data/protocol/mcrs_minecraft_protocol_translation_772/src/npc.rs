@@ -43,13 +43,21 @@ pub(crate) fn session_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    session_down(c.hop, c.session, &mut c.state.npcs, frame, &mut c.out)?;
+    session_down(
+        c.hop,
+        c.session,
+        c.rebuilt,
+        &mut c.state.npcs,
+        frame,
+        &mut c.out,
+    )?;
     Ok(Handled::Done)
 }
 
 fn session_down(
     hop: &HopContext,
     state: &mut SessionState,
+    rebuilt: &mut Vec<u8>,
     npcs: &mut Npcs,
     frame: Frame<'_>,
     out: &mut Records<'_>,
@@ -58,11 +66,11 @@ fn session_down(
         release(hop, state, npcs, out)?;
     }
     if npcs.hold.is_none() {
-        return handle(hop, state, npcs, frame, out);
+        return handle(hop, state, rebuilt, npcs, frame, out);
     }
     let start = out.buf.len();
     let ends = ends_hold(npcs, frame)?;
-    handle(hop, state, npcs, frame, out)?;
+    handle(hop, state, rebuilt, npcs, frame, out)?;
     let hold = npcs.hold.as_mut().ok_or(TranslateError::Internal)?;
     let written = out.buf.get(start..).ok_or(TranslateError::Internal)?;
     hold.records.extend_from_slice(written);
@@ -78,7 +86,7 @@ pub fn level_end(c: &mut Ctx<'_, State>) -> Result<(), TranslateError> {
     if uuids.is_empty() {
         return Ok(());
     }
-    info_remove(c.session, &uuids, &mut c.out)
+    info_remove(&uuids, &mut c.out)
 }
 
 fn first_entity(body: &[u8]) -> Result<i32, TranslateError> {
@@ -127,25 +135,26 @@ fn ends_hold(npcs: &Npcs, frame: Frame<'_>) -> Result<bool, TranslateError> {
 fn handle(
     hop: &HopContext,
     state: &mut SessionState,
+    rebuilt: &mut Vec<u8>,
     npcs: &mut Npcs,
     frame: Frame<'_>,
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     match frame.id {
         source::ADD_ENTITY => add_entity(hop, state, npcs, frame.body, out),
-        source::REMOVE_ENTITIES => remove_entities(hop, state, npcs, frame, out),
-        source::SET_ENTITY_DATA => entity_data(hop, state, npcs, frame.body, out),
+        source::REMOVE_ENTITIES => remove_entities(hop, state, rebuilt, npcs, frame, out),
+        source::SET_ENTITY_DATA => entity_data(hop, state, rebuilt, npcs, frame.body, out),
         source::SET_EQUIPMENT => {
             store_equipment(hop, npcs, frame.body)?;
-            entity_down(hop, state, frame, out)
+            entity_down(hop, state, rebuilt, frame, out)
         }
         source::BUNDLE_DELIMITER => {
             npcs.bundle_open = !npcs.bundle_open;
-            entity_down(hop, state, frame, out)
+            entity_down(hop, state, rebuilt, frame, out)
         }
         _ => {
             move_pose(npcs, frame)?;
-            entity_down(hop, state, frame, out)
+            entity_down(hop, state, rebuilt, frame, out)
         }
     }
 }
@@ -159,10 +168,10 @@ fn add_entity(
 ) -> Result<(), TranslateError> {
     let spawn = entity::spawn(body)?;
     if let Some(old) = npcs.forget(spawn.entity) {
-        remove(state, &[old], out)?;
+        remove(&[old], out)?;
     }
     if !is_mannequin(hop, spawn.kind)? {
-        return entity::add_entity(hop, state, body, out);
+        return entity::add_entity(hop, body, out);
     }
     if !state.entities.contains_key(&spawn.entity) {
         state.count_drop();
@@ -173,7 +182,7 @@ fn add_entity(
         .extract_if(.., |npc| npc.uuid == spawn.uuid)
         .next();
     if let Some(old) = same_uuid {
-        remove(state, &[old], out)?;
+        remove(&[old], out)?;
     }
     npcs.list.push(npc(&spawn));
     if npcs.bundle_open {
@@ -208,23 +217,25 @@ fn npc(spawn: &Spawn) -> Npc {
 fn remove_entities(
     hop: &HopContext,
     state: &mut SessionState,
+    rebuilt: &mut Vec<u8>,
     npcs: &mut Npcs,
     frame: Frame<'_>,
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    entity_down(hop, state, frame, out)?;
+    entity_down(hop, state, rebuilt, frame, out)?;
     let mut removed = Vec::new();
     for entity in removed_entities(frame.body)? {
         if let Some(npc) = npcs.forget(entity) {
             removed.push(npc);
         }
     }
-    remove(state, &removed, out)
+    remove(&removed, out)
 }
 
 fn entity_data(
     hop: &HopContext,
     state: &mut SessionState,
+    rebuilt: &mut Vec<u8>,
     npcs: &mut Npcs,
     body: &[u8],
     out: &mut Records<'_>,
@@ -257,12 +268,13 @@ fn entity_data(
         return Ok(());
     }
     out.buf.truncate(start);
-    respawn(hop, state, npcs, entity, out)
+    respawn(hop, state, rebuilt, npcs, entity, out)
 }
 
 fn respawn(
     hop: &HopContext,
     state: &mut SessionState,
+    rebuilt: &mut Vec<u8>,
     npcs: &mut Npcs,
     entity: i32,
     out: &mut Records<'_>,
@@ -293,11 +305,11 @@ fn respawn(
     }
     let has_values = !npc.values.is_empty();
     let has_equipment = !npc.equipment.is_empty();
-    out.edit(&mut state.edits, target::REMOVE_ENTITIES, &[], |e| {
+    out.edit(target::REMOVE_ENTITIES, &[], |e| {
         let here = e.here();
         e.insert(&here, &(ONE, VarInt(entity)))
     })?;
-    info_remove(state, &[uuid], out)?;
+    info_remove(&[uuid], out)?;
     spawn_npc(hop, state, npcs, entity, out)?;
     let counters = state.counters;
     if has_values {
@@ -307,6 +319,7 @@ fn respawn(
         entity_down(
             hop,
             state,
+            rebuilt,
             Frame {
                 id: source::SET_EQUIPMENT,
                 body: &equipment,
@@ -356,7 +369,7 @@ fn spawn_npc(
     } else {
         &npc.properties
     };
-    out.edit(&mut state.edits, target::PLAYER_INFO_UPDATE, &[], |e| {
+    out.edit(target::PLAYER_INFO_UPDATE, &[], |e| {
         let here = e.here();
         e.insert(
             &here,
@@ -369,12 +382,12 @@ fn spawn_npc(
         )
     })?;
     if npcs.team_sent {
-        team_names(state, TEAM_JOIN, &[name.as_str()], out)?;
+        team_names(TEAM_JOIN, &[name.as_str()], out)?;
     } else {
         npcs.team_sent = true;
         let display = NbtTag::String(String::from(TEAM));
         let empty = NbtTag::String(String::new());
-        out.edit(&mut state.edits, target::SET_PLAYER_TEAM, &[], |e| {
+        out.edit(target::SET_PLAYER_TEAM, &[], |e| {
             let here = e.here();
             e.insert(
                 &here,
@@ -394,7 +407,7 @@ fn spawn_npc(
         .entity_types
         .and_then(|types| types.id(EntityType::Player))
         .ok_or(TranslateError::Internal)?;
-    out.edit(&mut state.edits, target::ADD_ENTITY, &[], |e| {
+    out.edit(target::ADD_ENTITY, &[], |e| {
         let here = e.here();
         e.insert(
             &here,
@@ -410,40 +423,27 @@ fn spawn_npc(
     Ok(())
 }
 
-fn remove(
-    state: &mut SessionState,
-    gone: &[Npc],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
+fn remove(gone: &[Npc], out: &mut Records<'_>) -> Result<(), TranslateError> {
     let spawned: Vec<&Npc> = gone.iter().filter(|npc| npc.spawned).collect();
     if spawned.is_empty() {
         return Ok(());
     }
     let uuids: Vec<u128> = spawned.iter().map(|npc| npc.uuid).collect();
-    info_remove(state, &uuids, out)?;
+    info_remove(&uuids, out)?;
     let names: Vec<String> = spawned.iter().map(|npc| name(npc.entity)).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    team_names(state, TEAM_LEAVE, &names, out)
+    team_names(TEAM_LEAVE, &names, out)
 }
 
-fn info_remove(
-    state: &mut SessionState,
-    uuids: &[u128],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    out.edit(&mut state.edits, target::PLAYER_INFO_REMOVE, &[], |e| {
+fn info_remove(uuids: &[u128], out: &mut Records<'_>) -> Result<(), TranslateError> {
+    out.edit(target::PLAYER_INFO_REMOVE, &[], |e| {
         let here = e.here();
         e.insert(&here, &uuids)
     })
 }
 
-fn team_names(
-    state: &mut SessionState,
-    method: u8,
-    names: &[&str],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    out.edit(&mut state.edits, target::SET_PLAYER_TEAM, &[], |e| {
+fn team_names(method: u8, names: &[&str], out: &mut Records<'_>) -> Result<(), TranslateError> {
+    out.edit(target::SET_PLAYER_TEAM, &[], |e| {
         let here = e.here();
         e.insert(&here, &(TEAM, method, names))
     })
@@ -559,11 +559,12 @@ fn turned(kept: u8, value: f32, relatives: PositionFlags, flag: PositionFlag) ->
 fn entity_down(
     hop: &HopContext,
     state: &mut SessionState,
+    rebuilt: &mut Vec<u8>,
     frame: Frame<'_>,
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let Frame { id, body } = frame;
-    if stack::item_packets(hop, state, id, body, out)? {
+    if stack::item_packets(hop, state, rebuilt, id, body, out)? {
         return Ok(());
     }
     if drop_unmapped(state, hop.plans.down(Phase::Game), id) == Translated::Unchanged {

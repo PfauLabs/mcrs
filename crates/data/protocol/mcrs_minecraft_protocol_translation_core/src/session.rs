@@ -4,13 +4,11 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 
-use crate::editor::Edits;
 use crate::facts::{ReaderFacts, Tracked, WriterFacts};
 use crate::head::{EntityHead, removed_entities};
 use crate::plan::Plan;
@@ -330,11 +328,8 @@ pub struct SessionState {
     pub level: Option<String>,
     pub entities: HashMap<i32, u32>,
     pub reader_facts: Tracked<ReaderFacts>,
-    pub scratch: Vec<u8>,
     pub writer_facts: Tracked<WriterFacts>,
     pub synced_registries: HashMap<i32, HashSet<String>>,
-    pub edits: Edits,
-    pub inbound_bodies: BytesMut,
     pub counters: Counters,
 }
 
@@ -353,11 +348,8 @@ impl SessionState {
             level: None,
             entities: HashMap::new(),
             reader_facts: Tracked::default(),
-            scratch: Vec::new(),
             writer_facts: Tracked::default(),
             synced_registries: HashMap::new(),
-            edits: Edits::default(),
-            inbound_bodies: BytesMut::new(),
             counters: Counters::default(),
         })
     }

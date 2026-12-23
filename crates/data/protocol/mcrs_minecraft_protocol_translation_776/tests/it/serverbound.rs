@@ -10,6 +10,7 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_translation::Hop;
 use mcrs_minecraft_protocol_translation_776::State;
+use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Malformed, Phase, Records, SessionState, Settings, TranslateError,
 };
@@ -70,7 +71,11 @@ impl Inbound {
             &mut self.local,
             Phase::Game,
             Frame { id, body },
-            Records { buf: &mut buf },
+            Records {
+                buf: &mut buf,
+                edits: &mut Edits::default(),
+            },
+            &mut Vec::new(),
         )?;
         if translated == Translated::Unchanged {
             let renumbered = hop.plans.up(Phase::Game).unwrap().renumber(id)?;

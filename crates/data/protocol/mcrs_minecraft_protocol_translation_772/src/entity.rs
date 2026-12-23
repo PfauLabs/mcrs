@@ -82,13 +82,12 @@ pub(crate) fn spawn(body: &[u8]) -> Result<Spawn, TranslateError> {
 
 pub(crate) fn add_entity(
     hop: &HopContext,
-    session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let down = &hop.down;
     let falling_block = down.entity_type.from().falling_block();
-    out.edit(&mut session.edits, target::ADD_ENTITY, body, |e| {
+    out.edit(target::ADD_ENTITY, body, |e| {
         e.read::<VarInt>()?;
         e.bytes(UUID_BYTES)?;
         let source = e.read::<VarInt>()?;

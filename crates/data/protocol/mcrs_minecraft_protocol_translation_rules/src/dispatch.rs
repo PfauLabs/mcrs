@@ -11,8 +11,8 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState,
-    TranslateError, drop_unmapped, renumber,
+    Editor, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState, TranslateError,
+    drop_unmapped, renumber,
 };
 
 use crate::chunk::{
@@ -38,13 +38,13 @@ pub struct Ctx<'c, S> {
     pub session: &'c mut SessionState,
     pub state: &'c mut S,
     pub out: Records<'c>,
+    pub rebuilt: &'c mut Vec<u8>,
     target: Result<i32, TranslateError>,
 }
 
 pub(crate) struct DownWalk<'a, 'c> {
     pub stacks: Stacks<'a>,
-    pub edits: &'a mut Edits,
-    pub scratch: &'a mut Vec<u8>,
+    pub rebuilt: &'a mut Vec<u8>,
     pub out: &'a mut Records<'c>,
 }
 
@@ -55,12 +55,15 @@ impl<'c, S> Ctx<'c, S> {
         session: &'c mut SessionState,
         state: &'c mut S,
         out: Records<'c>,
+        rebuilt: &'c mut Vec<u8>,
     ) -> Self {
+        rebuilt.clear();
         Self {
             hop,
             session,
             state,
             out,
+            rebuilt,
             target: Err(TranslateError::Internal),
         }
     }
@@ -77,8 +80,7 @@ impl<'c, S> Ctx<'c, S> {
                 &session.writer_facts.get().holder_ids,
                 &mut session.counters.degraded,
             ),
-            edits: &mut session.edits,
-            scratch: &mut session.scratch,
+            rebuilt: &mut *self.rebuilt,
             out: &mut self.out,
         }
     }
@@ -144,13 +146,10 @@ pub fn command_tree_with<S>(
 ) -> Result<Handled, TranslateError> {
     let target = c.target()?;
     let hop = c.hop;
-    let session = &mut *c.session;
-    let mut edits = core::mem::take(&mut session.edits);
-    let state = &*session;
-    let written = c.out.edit_changed(&mut edits, target, frame.body, |e| {
+    let state = &*c.session;
+    let written = c.out.edit_changed(target, frame.body, |e| {
         command_nodes(e, checks, |e| parser(hop, state, e), suggestions, finish)
     });
-    session.edits = edits;
     written.map(Handled::edited)
 }
 
@@ -161,9 +160,7 @@ pub fn section_blocks_update<S>(
     let target = c.target()?;
     let states = &c.hop.down.block_state;
     c.out
-        .edit_changed(&mut c.session.edits, target, frame.body, |e| {
-            map_section_updates(e, states)
-        })
+        .edit_changed(target, frame.body, |e| map_section_updates(e, states))
         .map(Handled::edited)
 }
 
@@ -181,9 +178,7 @@ pub fn level_event<S>(
     }
     let states = &c.hop.down.block_state;
     c.out
-        .edit_changed(&mut c.session.edits, target, frame.body, |e| {
-            events.edit(e, states)
-        })
+        .edit_changed(target, frame.body, |e| events.edit(e, states))
         .map(Handled::edited)
 }
 
@@ -194,17 +189,14 @@ pub fn level_particles<S>(
 ) -> Result<Handled, TranslateError> {
     let target = c.target()?;
     let DownWalk {
-        mut stacks,
-        edits,
-        out,
-        ..
+        mut stacks, out, ..
     } = c.down_walk();
     let head = stacks
         .remaps()
         .from
         .level_particles_head
         .ok_or(TranslateError::Internal)?;
-    out.edit_changed(edits, target, frame.body, |e| {
+    out.edit_changed(target, frame.body, |e| {
         e.bytes(head)?;
         particle(&mut stacks, e)?;
         if !e.rest().is_empty() {
@@ -227,11 +219,10 @@ pub fn level_chunk<S>(
     let target = c.target()?;
     let types = block_entity_types(c.hop)?;
     let states = &c.hop.down.block_state;
-    let scratch = &mut c.session.scratch;
     let degraded = &mut c.session.counters.degraded;
     c.out
-        .edit_changed(&mut c.session.edits, target, frame.body, |e| {
-            map_chunk_sections(e, scratch, states, COUNTS)?;
+        .edit_changed(target, frame.body, |e| {
+            map_chunk_sections(e, c.rebuilt, states, COUNTS)?;
             block_entities(e, &types, keys, |_, _| Ok(0), degraded)
         })
         .map(Handled::edited)
@@ -244,12 +235,9 @@ pub fn explode<S>(
 ) -> Result<Handled, TranslateError> {
     let target = c.target()?;
     let DownWalk {
-        mut stacks,
-        edits,
-        out,
-        ..
+        mut stacks, out, ..
     } = c.down_walk();
-    out.edit_changed(edits, target, frame.body, |e| explosion(&mut stacks, e))
+    out.edit_changed(target, frame.body, |e| explosion(&mut stacks, e))
         .map(Handled::edited)
 }
 
@@ -285,8 +273,7 @@ fn creative_stack<S>(
     creative_slot(
         rules,
         &mut stacks,
-        &mut session.edits,
-        &mut session.scratch,
+        c.rebuilt,
         &CreativeSlot {
             packet: target,
             form,
@@ -305,12 +292,9 @@ pub fn advancements_packet<S>(
 ) -> Result<Handled, TranslateError> {
     let target = c.target()?;
     let DownWalk {
-        mut stacks,
-        edits,
-        out,
-        ..
+        mut stacks, out, ..
     } = c.down_walk();
-    out.edit_changed(edits, target, frame.body, |e| {
+    out.edit_changed(target, frame.body, |e| {
         advancements(rules, &mut stacks, e)?;
         tail(&mut stacks, e)
     })
@@ -325,12 +309,9 @@ pub fn sound<S>(
 ) -> Result<Handled, TranslateError> {
     let target = c.target()?;
     let DownWalk {
-        mut stacks,
-        edits,
-        out,
-        ..
+        mut stacks, out, ..
     } = c.down_walk();
-    out.edit_changed(edits, target, frame.body, |e| {
+    out.edit_changed(target, frame.body, |e| {
         map_sound(&mut stacks, table, e)?;
         sound_source_field(e, source)
     })
@@ -345,7 +326,7 @@ pub fn stop_sound<S>(
 ) -> Result<Handled, TranslateError> {
     let target = c.target()?;
     c.out
-        .edit_changed(&mut c.session.edits, target, frame.body, |e| {
+        .edit_changed(target, frame.body, |e| {
             let flags = *e.read::<u8>()?.value();
             if flags & STOPS_SOURCE != 0 {
                 sound_source_field(e, source)?;
@@ -372,7 +353,7 @@ pub fn item_cooldown<S>(
     else {
         return Ok(Handled::Pass);
     };
-    c.out.edit(&mut c.session.edits, target, frame.body, |e| {
+    c.out.edit(target, frame.body, |e| {
         let field = e.read::<&str>()?;
         e.replace(&field, &row.substitute)?;
         e.read::<VarInt>().map(drop)
@@ -397,7 +378,7 @@ pub fn block_entity_data(
         return Ok(Handled::Done);
     }
     let degraded = &mut session.counters.degraded;
-    out.edit_changed(&mut session.edits, target, body, |e| {
+    out.edit_changed(target, body, |e| {
         e.bytes(POSITION_BYTES)?;
         e.map_var_int(&types)?;
         *degraded = degraded.saturating_add(block_entity_nbt(e, keys)?);
@@ -415,7 +396,7 @@ pub fn block_entity_data_counted<S>(
     let session = &mut *c.session;
     let degraded = &mut session.counters.degraded;
     c.out
-        .edit_changed(&mut session.edits, target, frame.body, |e| {
+        .edit_changed(target, frame.body, |e| {
             e.bytes(POSITION_BYTES)?;
             e.read::<VarInt>()?;
             block_entity_counted(e, degraded, keys)
@@ -433,7 +414,7 @@ pub fn no_known_packs<S>(c: &mut Ctx<'_, S>, frame: Frame<'_>) -> Result<Handled
     if !input.is_empty() || answer.known_packs.len() > MAX_KNOWN_PACKS {
         return Err(MALFORMED);
     }
-    out.edit(&mut session.edits, target, &[], |e| {
+    out.edit(target, &[], |e| {
         let here = e.here();
         e.insert(&here, &VarInt(0))
     })?;
@@ -613,19 +594,10 @@ fn items<S>(
     };
     let DownWalk {
         mut stacks,
-        edits,
-        scratch,
+        rebuilt,
         out,
     } = ctx.down_walk();
-    item_packet(
-        hop.stacks,
-        route,
-        &mut stacks,
-        edits,
-        scratch,
-        frame.body,
-        out,
-    )?;
+    item_packet(hop.stacks, route, &mut stacks, rebuilt, frame.body, out)?;
     Ok(Handled::Done)
 }
 
@@ -644,11 +616,9 @@ pub fn walk_after_leading_var_int<S>(
         return Err(TranslateError::Internal);
     };
     let tail = Layout::Record(tail);
-    let DownWalk {
-        stacks, edits, out, ..
-    } = c.down_walk();
+    let DownWalk { stacks, out, .. } = c.down_walk();
     let mut degraded = 0;
-    out.edit(edits, target, frame.body, |e| {
+    out.edit(target, frame.body, |e| {
         let leading = e.read::<VarInt>()?;
         e.remove(&leading)?;
         degraded = walk(layouts, &tail, hovers, rules, stacks, e)?;
@@ -680,11 +650,9 @@ fn leaves<S>(
     let Ok(target) = renumber(plan, frame.id) else {
         return Ok(Handled::Pass);
     };
-    let DownWalk {
-        stacks, edits, out, ..
-    } = ctx.down_walk();
+    let DownWalk { stacks, out, .. } = ctx.down_walk();
     let mut degraded = 0;
-    let changed = out.edit_changed(edits, target, frame.body, |e| {
+    let changed = out.edit_changed(target, frame.body, |e| {
         degraded = walk(layouts, &packet.layout, hop.hovers, hop.stacks, stacks, e)?;
         Ok(())
     })?;

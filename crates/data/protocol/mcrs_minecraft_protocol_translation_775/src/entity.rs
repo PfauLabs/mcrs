@@ -74,7 +74,7 @@ pub(crate) fn entity_event(
     match entity_type(ctx.hop, session, i32::from_be_bytes([*a, *b, *c, *d]))? {
         None => session.count_drop(),
         Some(EntityType::TntMinecart) => {
-            out.edit(&mut session.edits, target::ENTITY_EVENT, body, |e| {
+            out.edit(target::ENTITY_EVENT, body, |e| {
                 e.bytes(4)?;
                 let event = e.read::<u8>()?;
                 e.replace(&event, &MINECART_FUSE)

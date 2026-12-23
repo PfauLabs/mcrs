@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_field::EntityDataKind;
 use mcrs_minecraft_protocol_translation_core::{
-    Edits, HopContext, MALFORMED, Records, Remaps, SessionState, TranslateError,
+    HopContext, MALFORMED, Records, Remaps, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{
     DataEntry, DataPacket, Walks, map_entity_data, map_entity_value,
@@ -62,7 +62,7 @@ pub(crate) fn position_sync(
     if !input.is_empty() {
         return Err(MALFORMED);
     }
-    out.edit(&mut session.edits, target::ENTITY_POSITION_SYNC, &[], |e| {
+    out.edit(target::ENTITY_POSITION_SYNC, &[], |e| {
         let here = e.here();
         let moved = [0u8; POSITION_BYTES];
         e.insert(&here, &(VarInt(entity), position, moved, RawBytes(tail)))
@@ -71,7 +71,6 @@ pub(crate) fn position_sync(
 }
 
 pub(crate) fn relative_move(
-    edits: &mut Edits,
     kind: Move,
     body: &[u8],
     out: &mut Records<'_>,
@@ -82,7 +81,7 @@ pub(crate) fn relative_move(
         Move::Rot => {
             let on_ground = u8::decode(&mut input).map_err(|_| MALFORMED)?;
             let angles = <[u8; 2]>::decode(&mut input).map_err(|_| MALFORMED)?;
-            out.edit(edits, target::MOVE_ENTITY_ROT, &[], |e| {
+            out.edit(target::MOVE_ENTITY_ROT, &[], |e| {
                 let here = e.here();
                 e.insert(&here, &(VarInt(entity), angles, on_ground))
             })?;
@@ -111,14 +110,14 @@ pub(crate) fn relative_move(
                     *axis += i32::from(change);
                 }
                 if pending && next.iter().any(|value| i16::try_from(*value).is_err()) {
-                    shift(out, edits, entity, sum, None, 0)?;
+                    shift(out, entity, sum, None, 0)?;
                     sum = delta.map(i32::from);
                 } else {
                     sum = next;
                 }
                 pending = true;
             }
-            shift(out, edits, entity, sum, angles, on_ground)?;
+            shift(out, entity, sum, angles, on_ground)?;
         }
     }
     Ok(Handled::Done)
@@ -136,7 +135,6 @@ fn step(input: &mut &[u8], steps: u32) -> Result<[i16; 3], TranslateError> {
 
 fn shift(
     out: &mut Records<'_>,
-    edits: &mut Edits,
     entity: i32,
     sum: [i32; 3],
     angles: Option<[u8; 2]>,
@@ -151,7 +149,7 @@ fn shift(
     for (axis, value) in delta.iter_mut().zip(sum) {
         *axis = i16::try_from(value).map_err(|_| TranslateError::Internal)?;
     }
-    out.edit(edits, id, &[], |e| {
+    out.edit(id, &[], |e| {
         let here = e.here();
         e.insert(&here, &(VarInt(entity), delta))?;
         if let Some(angles) = angles {
@@ -163,7 +161,6 @@ fn shift(
 
 pub(crate) fn add_entity(
     down: &Remaps,
-    edits: &mut Edits,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
@@ -175,14 +172,13 @@ pub(crate) fn add_entity(
         .and_then(|id| i32::try_from(id).ok());
     let added = mcrs_minecraft_protocol_translation_rules::add_entity(
         down,
-        edits,
         target::ADD_ENTITY,
         |kind| interaction.filter(|_| newer.key(kind) == Some(EntityType::Cushion)),
         body,
         out,
     )?;
     if newer.key(added.kind) == Some(EntityType::Cushion) {
-        out.edit(edits, target::SET_ENTITY_DATA, &[], |e| {
+        out.edit(target::SET_ENTITY_DATA, &[], |e| {
             let here = e.here();
             let width = cushion_value(down, CUSHION_WIDTH_INDEX, EntityDataKind::Float)?;
             let height = cushion_value(down, CUSHION_HEIGHT_INDEX, EntityDataKind::Float)?;

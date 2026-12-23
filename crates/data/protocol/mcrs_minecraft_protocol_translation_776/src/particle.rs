@@ -1,5 +1,4 @@
 use alloc::vec::Vec;
-use core::mem;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
@@ -7,7 +6,7 @@ use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
+    Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
@@ -30,13 +29,9 @@ pub(crate) struct Burst {
     pub count: i32,
 }
 
-pub(crate) fn burst(
-    out: &mut Records<'_>,
-    edits: &mut Edits,
-    burst: Burst,
-) -> Result<(), TranslateError> {
+pub(crate) fn burst(out: &mut Records<'_>, burst: Burst) -> Result<(), TranslateError> {
     let particle = i32::try_from(burst.particle).map_err(|_| TranslateError::Internal)?;
-    out.edit(edits, target::LEVEL_PARTICLES, &[], |e| {
+    out.edit(target::LEVEL_PARTICLES, &[], |e| {
         let here = e.here();
         let flags = [0u8; 2];
         let tail = (burst.speed, burst.count, VarInt(particle));
@@ -47,18 +42,16 @@ pub(crate) fn burst(
 pub(crate) fn level_particles(
     hop: &HopContext,
     session: &mut SessionState,
+    rebuilt: &mut Vec<u8>,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
-    let mut scratch = mem::take(&mut session.scratch);
-    scratch.clear();
+    rebuilt.clear();
     let start = out.buf.len();
     let mut excess = 0usize;
     let mut degraded = 0u64;
     let mut stacks = Stacks::new(&hop.down, &[], &mut degraded);
-    let edits = &mut session.edits;
-    let result = burst_packets(&mut stacks, body, &mut scratch, edits, out, &mut excess);
-    session.scratch = scratch;
+    let result = burst_packets(&mut stacks, body, rebuilt, out, &mut excess);
     if let Err(error) = result {
         out.buf.truncate(start);
         return Err(error);
@@ -71,11 +64,10 @@ fn burst_packets(
     stacks: &mut Stacks<'_>,
     body: &[u8],
     particle_bytes: &mut Vec<u8>,
-    edits: &mut Edits,
     out: &mut Records<'_>,
     excess: &mut usize,
 ) -> Result<(), TranslateError> {
-    let mut input = edits.apply(body, particle_bytes, |e| {
+    let mut input = out.edits.apply(body, particle_bytes, |e| {
         particle(stacks, e)?;
         let tail = e.read_to(&[])?;
         e.remove(&tail)?;
@@ -103,13 +95,13 @@ fn burst_packets(
         return Err(MALFORMED);
     }
     let particle_bytes = particle_bytes.as_slice();
-    let mut packet = |out: &mut Records<'_>,
-                      at: [f64; 3],
-                      spread: [f32; 3],
-                      speed: f32,
-                      count: i32|
+    let packet = |out: &mut Records<'_>,
+                  at: [f64; 3],
+                  spread: [f32; 3],
+                  speed: f32,
+                  count: i32|
      -> Result<(), TranslateError> {
-        out.edit(edits, target::LEVEL_PARTICLES, &[], |e| {
+        out.edit(target::LEVEL_PARTICLES, &[], |e| {
             let here = e.here();
             let tail = (speed, count, RawBytes(particle_bytes));
             e.insert(&here, &([limiter, always], at, spread, tail))

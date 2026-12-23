@@ -15,7 +15,7 @@ use bevy_ecs::system::{Commands, Res, ResMut, SystemParam};
 use bevy_tasks::futures::check_ready;
 use bevy_tasks::{AsyncComputeTaskPool, Task};
 use mcrs_engine_link::{Link, Placement};
-use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_shared::{GameProfile, WorldHost};
 use mcrs_minecraft_key_exchange::{
@@ -184,12 +184,14 @@ impl OnlineStart<'_> {
                     name,
                 );
                 let data = exchange.key_data();
-                con.write_packet(&ClientboundKey {
-                    salt: data.salt,
-                    server_id: Bounded(X25519_SERVER_ID),
-                    server_key: Bounded(&data.server_key),
-                    authenticate: true,
-                });
+                con.raw
+                    .writer(&mut ConnectionBuffers::default())
+                    .write_packet(&ClientboundKey {
+                        salt: data.salt,
+                        server_id: Bounded(X25519_SERVER_ID),
+                        server_key: Bounded(&data.server_key),
+                        authenticate: true,
+                    });
                 KeyExchange::X25519(exchange)
             }
             KeyForm::Rsa => {
@@ -198,12 +200,14 @@ impl OnlineStart<'_> {
                 };
                 let exchange = RsaExchange::begin(&mut rng);
                 let data = exchange.key_data();
-                con.write_packet(&login_26_3::ClientboundHello {
-                    server_id: Bounded(RSA_SERVER_ID),
-                    public_key: rsa.public_der(),
-                    verify_token: &data.challenge,
-                    authenticate: true,
-                });
+                con.raw
+                    .writer(&mut ConnectionBuffers::default())
+                    .write_packet(&login_26_3::ClientboundHello {
+                        server_id: Bounded(RSA_SERVER_ID),
+                        public_key: rsa.public_der(),
+                        verify_token: &data.challenge,
+                        authenticate: true,
+                    });
                 con.raw.hold_inbound_after(login_26_3::ServerboundKey::ID);
                 KeyExchange::Rsa(exchange)
             }
@@ -467,9 +471,11 @@ pub(crate) fn complete_has_joined_call(
         request_admission(commands.reborrow(), connection, profile);
         return;
     };
-    con.write_packet(&ClientboundApplyOptions {
-        options: OptionFlags::new().with_cipher(true),
-    });
+    con.raw
+        .writer(&mut ConnectionBuffers::default())
+        .write_packet(&ClientboundApplyOptions {
+            options: OptionFlags::new().with_cipher(true),
+        });
     con.raw
         .switch_cipher_inbound_after(ServerboundOptionsApplied::ID, keys.inbound.clone());
     commands

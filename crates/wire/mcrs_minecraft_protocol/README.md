@@ -8,7 +8,12 @@ The `Encode` and `Decode` traits, the variable-length integers and the codecs fo
 
 ```rust
 use mcrs_minecraft_protocol::login::LoginCompression;
-use mcrs_minecraft_protocol::{Decode, Packet, PacketDecoder, PacketEncoder, VarInt};
+use mcrs_minecraft_protocol::bytes::BytesMut;
+use mcrs_minecraft_protocol::{
+    CompressionThreshold, Decode, Packet, PacketDecoder, PacketEncoder, VarInt,
+};
+
+let uncompressed = CompressionThreshold::default();
 
 let mut encoder = PacketEncoder::new();
 
@@ -16,17 +21,15 @@ let packet = LoginCompression {
     threshold: VarInt(256),
 };
 
-encoder.append_packet(&packet).unwrap();
-
-let bytes = encoder.take();
+encoder.append_packet(&packet, uncompressed).unwrap();
 
 let mut decoder = PacketDecoder::new();
 
-decoder.queue_bytes(bytes);
+decoder.queue_bytes(BytesMut::from(encoder.framed()));
 
 // Get the next packet "frame" from the decoder. A frame holds the packet's id and the
 // bytes after it, so it can be thought of as a type-erased packet.
-let frame = decoder.try_next_packet().unwrap().unwrap();
+let frame = decoder.try_next_packet(uncompressed).unwrap().unwrap();
 assert_eq!(frame.id, LoginCompression::ID);
 
 let decoded = LoginCompression::decode(&mut &frame.body[..]).unwrap();

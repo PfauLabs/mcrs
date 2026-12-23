@@ -8,6 +8,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
+use mcrs_minecraft_protocol_translation::TranslationBuffers;
 use mcrs_minecraft_protocol_translation::{Hop, Session, down, session_down, up};
 use mcrs_minecraft_protocol_translation_core::{Counters, Schema, Settings, TranslateError};
 
@@ -71,6 +72,7 @@ pub fn login_body(entity: i32) -> Vec<u8> {
 pub struct Driver {
     queue: Session,
     writer: Session,
+    buffers: TranslationBuffers,
 }
 
 impl Driver {
@@ -79,6 +81,7 @@ impl Driver {
         Self {
             queue: session(),
             writer: session(),
+            buffers: TranslationBuffers::default(),
         }
     }
 
@@ -130,14 +133,26 @@ impl Driver {
     pub fn send(&mut self, packet: &[u8]) -> Result<Vec<Packet>, TranslateError> {
         let route = Hop::V777.route();
         let mut queued = BytesMut::new();
-        let packets = match down(route, &mut self.queue, packet, &mut queued)? {
+        let packets = match down(
+            route,
+            &mut self.queue,
+            packet,
+            &mut queued,
+            &mut self.buffers,
+        )? {
             Translated::Unchanged => vec![packet.to_vec()],
             Translated::Written => split_records(&queued),
         };
         let mut sent = Vec::new();
         for packet in packets {
             let mut records = BytesMut::new();
-            match session_down(route, &mut self.writer, &packet, &mut records)? {
+            match session_down(
+                route,
+                &mut self.writer,
+                &packet,
+                &mut records,
+                &mut self.buffers,
+            )? {
                 Translated::Unchanged => sent.push(split(&packet)),
                 Translated::Written => {
                     sent.extend(split_records(&records).iter().map(|packet| split(packet)));
@@ -163,7 +178,13 @@ impl Driver {
             body: Bytes::from(sent.clone()),
         };
         let mut out = Vec::new();
-        let translated = up(Hop::V777.route(), &mut self.queue, &frame, &mut out)?;
+        let translated = up(
+            Hop::V777.route(),
+            &mut self.queue,
+            &frame,
+            &mut out,
+            &mut self.buffers,
+        )?;
         let restored = |id: i32, body: &[u8]| {
             if creative && id == serverbound_v778::play_serverbound::SET_CREATIVE_MODE_SLOT {
                 unlengthed(body)

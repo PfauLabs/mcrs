@@ -7,6 +7,7 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
+use mcrs_minecraft_protocol_translation::TranslationBuffers;
 use mcrs_minecraft_protocol_translation::{Hop, Session, down, session_down};
 use mcrs_minecraft_protocol_translation_776::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
@@ -23,8 +24,14 @@ pub fn hop_down(
     phase: Phase,
     frame: Frame<'_>,
     out: Records<'_>,
+    rebuilt: &mut Vec<u8>,
 ) -> Result<Translated, TranslateError> {
-    rules::down(&HOP, &mut Ctx::new(hop, session, state, out), phase, frame)
+    rules::down(
+        &HOP,
+        &mut Ctx::new(hop, session, state, out, rebuilt),
+        phase,
+        frame,
+    )
 }
 
 pub fn hop_up(
@@ -34,8 +41,14 @@ pub fn hop_up(
     phase: Phase,
     frame: Frame<'_>,
     out: Records<'_>,
+    rebuilt: &mut Vec<u8>,
 ) -> Result<Translated, TranslateError> {
-    rules::up(&HOP, &mut Ctx::new(hop, session, state, out), phase, frame)
+    rules::up(
+        &HOP,
+        &mut Ctx::new(hop, session, state, out, rebuilt),
+        phase,
+        frame,
+    )
 }
 
 pub fn id(protocol: i32, registry: &str, key: &str) -> i32 {
@@ -65,6 +78,7 @@ pub fn bare(id: i32) -> Vec<u8> {
 pub struct Driver {
     queue: Session,
     writer: Session,
+    buffers: TranslationBuffers,
 }
 
 impl Driver {
@@ -73,6 +87,7 @@ impl Driver {
         let mut driver = Self {
             queue: session(),
             writer: session(),
+            buffers: TranslationBuffers::default(),
         };
         driver
             .send(&bare(clientbound_v777::login_clientbound::LOGIN_FINISHED))
@@ -97,14 +112,26 @@ impl Driver {
     pub fn send(&mut self, packet: &[u8]) -> Result<Vec<Packet>, TranslateError> {
         let route = Hop::V776.route();
         let mut queued = BytesMut::new();
-        let packets = match down(route, &mut self.queue, packet, &mut queued)? {
+        let packets = match down(
+            route,
+            &mut self.queue,
+            packet,
+            &mut queued,
+            &mut self.buffers,
+        )? {
             Translated::Unchanged => vec![packet.to_vec()],
             Translated::Written => split_records(&queued),
         };
         let mut sent = Vec::new();
         for packet in packets {
             let mut records = BytesMut::new();
-            match session_down(route, &mut self.writer, &packet, &mut records)? {
+            match session_down(
+                route,
+                &mut self.writer,
+                &packet,
+                &mut records,
+                &mut self.buffers,
+            )? {
                 Translated::Unchanged => sent.push(split(&packet)),
                 Translated::Written => {
                     sent.extend(split_records(&records).iter().map(|packet| split(packet)));

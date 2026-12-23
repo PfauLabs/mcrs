@@ -1,6 +1,6 @@
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_translation_core::{Edits, Frame, MALFORMED, Records, TranslateError};
+use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, Records, TranslateError};
 
 use crate::{Ctx, Handled};
 
@@ -44,7 +44,8 @@ pub fn award_stats_round_trip<S>(
     let custom_up = up.custom_stat.ok_or(TranslateError::Internal)?;
     let mut input = frame.body;
     let entries = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    session.scratch.clear();
+    let rebuilt = &mut *c.rebuilt;
+    rebuilt.clear();
     let mut removed = 0u64;
     for _ in 0..entries {
         let (
@@ -69,16 +70,13 @@ pub fn award_stats_round_trip<S>(
             removed = removed.saturating_add(1);
             continue;
         };
-        session
-            .scratch
-            .extend_from_slice(&Stat { kind, id, amount }.to_bytes());
+        rebuilt.extend_from_slice(&Stat { kind, id, amount }.to_bytes());
     }
     if !input.is_empty() {
         return Err(MALFORMED);
     }
-    let (records, _) = session.scratch.as_chunks::<STAT_BYTES>();
+    let (records, _) = rebuilt.as_chunks::<STAT_BYTES>();
     write_stats(
-        &mut session.edits,
         target,
         records.len(),
         records.iter().map(Stat::from_bytes),
@@ -104,11 +102,11 @@ pub fn award_stats_merged_with<S>(
     let target = c.target()?;
     let down = &c.hop.down;
     let session = &mut *c.session;
-    let (edits, scratch) = (&mut session.edits, &mut session.scratch);
+    let rebuilt = &mut *c.rebuilt;
     let out = &mut c.out;
     let mut input = frame.body;
     let entries = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    scratch.clear();
+    rebuilt.clear();
     let mut removed = 0u64;
     for _ in 0..entries {
         let (
@@ -133,7 +131,7 @@ pub fn award_stats_merged_with<S>(
             removed = removed.saturating_add(1);
             continue;
         };
-        let (records, _) = scratch.as_chunks_mut::<STAT_BYTES>();
+        let (records, _) = rebuilt.as_chunks_mut::<STAT_BYTES>();
         match records.iter_mut().find(|record| {
             let stat = Stat::from_bytes(record);
             stat.kind == kind && stat.id == id
@@ -143,15 +141,14 @@ pub fn award_stats_merged_with<S>(
                 stat.amount = stat.amount.saturating_add(amount);
                 *record = stat.to_bytes();
             }
-            None => scratch.extend_from_slice(&Stat { kind, id, amount }.to_bytes()),
+            None => rebuilt.extend_from_slice(&Stat { kind, id, amount }.to_bytes()),
         }
     }
     if !input.is_empty() {
         return Err(MALFORMED);
     }
-    let (records, _) = scratch.as_chunks::<STAT_BYTES>();
+    let (records, _) = rebuilt.as_chunks::<STAT_BYTES>();
     write_stats(
-        edits,
         target,
         records.len(),
         records.iter().map(Stat::from_bytes),
@@ -174,13 +171,12 @@ fn next_stat(input: &mut &[u8]) -> Result<(StatType, Stat), TranslateError> {
 }
 
 fn write_stats(
-    edits: &mut Edits,
     target: i32,
     count: usize,
     kept: impl Iterator<Item = Stat>,
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    out.edit(edits, target, &[], |e| {
+    out.edit(target, &[], |e| {
         let here = e.here();
         let entries = i32::try_from(count).map_err(|_| TranslateError::Internal)?;
         e.insert(&here, &VarInt(entries))?;

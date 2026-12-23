@@ -282,7 +282,7 @@ impl MobTrackers {
             if scratch.is_empty() {
                 continue;
             }
-            let update = scratch.split().freeze();
+            let update = Bytes::copy_from_slice(scratch);
             for &viewer in holders {
                 let misses = behind.contains(&viewer)
                     || missed
@@ -358,7 +358,7 @@ fn resend_missed(
             }
         }
         if !scratch.is_empty() {
-            delivery.owe(*viewer, scratch.split().freeze());
+            delivery.owe(*viewer, Bytes::copy_from_slice(scratch));
         }
     }
     missed.retain(|_, subjects| !subjects.is_empty());

@@ -13,7 +13,7 @@ use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_field::entity_data_index::ZOMBIE_FROSTBITE_CONVERSION_777;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, Frame, HopContext, LoginParts, Part, Records, SessionState, split_login,
+    Editor, Frame, HopContext, LoginParts, Part, Records, SessionState, split_login,
 };
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Stacks;
@@ -45,9 +45,7 @@ pub(crate) fn lossy(
     let session = &mut *c.session;
     let mut stacks = Stacks::new(&c.hop.down, &[], &mut session.counters.degraded);
     c.out
-        .edit(&mut session.edits, target, frame.body, |e| {
-            rule(&mut stacks, e)
-        })
+        .edit(target, frame.body, |e| rule(&mut stacks, e))
         .map(|()| Handled::Done)
 }
 
@@ -57,10 +55,8 @@ pub(crate) fn respawn(
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
     let seed = session.hashed_seed.unwrap_or(0);
-    out.edit(&mut session.edits, target::RESPAWN, body, |e| {
-        spawn_info(seed, e)
-    })
-    .map(|()| Handled::Done)
+    out.edit(target::RESPAWN, body, |e| spawn_info(seed, e))
+        .map(|()| Handled::Done)
 }
 
 pub(crate) fn add_entity_packet(
@@ -69,7 +65,6 @@ pub(crate) fn add_entity_packet(
 ) -> Result<Handled, TranslateError> {
     add_entity(
         &c.hop.down,
-        &mut c.session.edits,
         target::ADD_ENTITY,
         |_| None,
         frame.body,
@@ -85,7 +80,7 @@ pub(crate) fn login(
 ) -> Result<Handled, TranslateError> {
     let seed = session.hashed_seed.unwrap_or(0);
     let LoginParts { head, .. } = split_login(body)?;
-    out.edit(&mut session.edits, target::LOGIN, body, |e| {
+    out.edit(target::LOGIN, body, |e| {
         e.bytes(head.len())?;
         spawn_info(seed, e)
     })
@@ -100,14 +95,10 @@ fn spawn_info(seed: i64, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     e.insert(&modes, &0u8)
 }
 
-pub(crate) fn position_sync(
-    edits: &mut Edits,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<Handled, TranslateError> {
+pub(crate) fn position_sync(body: &[u8], out: &mut Records<'_>) -> Result<Handled, TranslateError> {
     let mut entity = 0;
     let mut head_yaw = 0.0;
-    out.edit(edits, target::ENTITY_POSITION_SYNC, body, |e| {
+    out.edit(target::ENTITY_POSITION_SYNC, body, |e| {
         entity = e.read::<VarInt>()?.value().0;
         match e.read::<VarInt>()?.value().0 {
             0 => {
@@ -129,7 +120,7 @@ pub(crate) fn position_sync(
         head_yaw = *yaw.value();
         e.remove(&yaw)
     })?;
-    out.edit(edits, target::ROTATE_HEAD, &[], |e| {
+    out.edit(target::ROTATE_HEAD, &[], |e| {
         e.insert(
             &e.here(),
             &(VarInt(entity), ByteAngle::from_degrees(head_yaw).0),
@@ -139,7 +130,6 @@ pub(crate) fn position_sync(
 }
 
 pub(crate) fn relative_move(
-    edits: &mut Edits,
     id: i32,
     body: &[u8],
     out: &mut Records<'_>,
@@ -150,7 +140,7 @@ pub(crate) fn relative_move(
     if (properties as u32 >> 1) as i32 <= 0 {
         return Ok(Handled::Pass);
     }
-    out.edit(edits, id, body, |e| {
+    out.edit(id, body, |e| {
         e.read::<VarInt>()?;
         e.read::<VarInt>()?;
         let flags = e.bytes(1)?;
@@ -210,7 +200,7 @@ pub(crate) fn knockback(
         .0
         .to_array();
     let down = hop.down;
-    out.edit(&mut session.edits, target::EXPLODE, &[], |e| {
+    out.edit(target::EXPLODE, &[], |e| {
         let at = e.here();
         e.insert(&at, &(KNOCKBACK_CENTER, 0.0f32, 0i32, 1u8))?;
         e.insert(&at, &knockback)?;

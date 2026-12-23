@@ -40,6 +40,18 @@ impl Edits {
         editor.finish(out)?;
         Ok(value)
     }
+
+    #[must_use]
+    pub fn capacity(&self) -> usize {
+        let Self {
+            list,
+            bytes,
+            checks,
+        } = self;
+        (list.capacity() * size_of::<Edit>())
+            .saturating_add(bytes.capacity())
+            .saturating_add(checks.capacity() * size_of::<Check>())
+    }
 }
 
 #[derive(Clone, Copy, Debug)]

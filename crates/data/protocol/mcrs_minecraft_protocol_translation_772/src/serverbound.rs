@@ -15,7 +15,6 @@ pub(crate) fn debug_sample(
 ) -> Result<Handled, TranslateError> {
     let tick_time = VarInt(DEDICATED_SERVER_TICK_TIME.cast_signed());
     c.out.edit(
-        &mut c.session.edits,
         serverbound_v773::play_serverbound::DEBUG_SUBSCRIPTION_REQUEST,
         &[],
         |e| {

@@ -7,9 +7,7 @@ use mcrs_minecraft_protocol_serverbound::action_id::{
 };
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
-use mcrs_minecraft_protocol_translation_core::{
-    Edits, Frame, MALFORMED, Records, Remaps, TranslateError,
-};
+use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, Records, Remaps, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{container_click_with, entry_count};
@@ -35,7 +33,7 @@ pub(crate) fn pending_teleport(
     if frame.id != serverbound_v776::play_serverbound::MOVE_PLAYER_POS_ROT {
         return Err(TranslateError::Internal);
     }
-    accept_teleportation(&mut c.session.edits, teleport, frame.body, &mut c.out)?;
+    accept_teleportation(teleport, frame.body, &mut c.out)?;
     Ok(Handled::Done)
 }
 
@@ -69,11 +67,10 @@ pub(crate) fn sign_update_packet(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    sign_update(&mut c.session.edits, frame.body, &mut c.out).map(|()| Handled::Done)
+    sign_update(frame.body, &mut c.out).map(|()| Handled::Done)
 }
 
 fn accept_teleportation(
-    edits: &mut Edits,
     teleport: i32,
     body: &[u8],
     out: &mut Records<'_>,
@@ -83,7 +80,6 @@ fn accept_teleportation(
     }
     let placement = body.get(..MOVE_BODY_LEN - 1).ok_or(MALFORMED)?;
     out.edit(
-        edits,
         serverbound_v777::play_serverbound::ACCEPT_TELEPORTATION,
         &[],
         |e| {
@@ -94,19 +90,14 @@ fn accept_teleportation(
 }
 
 pub(crate) fn swing(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    let (session, out) = (&mut *c.session, &mut c.out);
+    let out = &mut c.out;
     let mut input = frame.body;
     let hand = Hand::decode(&mut input).map_err(|_| MALFORMED)?;
     if !input.is_empty() {
         return Err(MALFORMED);
     }
     if hand == Hand::Main && c.state.inbound.ticks_since_use >= SWING_WINDOW_TICKS {
-        out.edit(
-            &mut session.edits,
-            serverbound_v777::play_serverbound::PUNCH,
-            &[],
-            |_| Ok(()),
-        )?;
+        out.edit(serverbound_v777::play_serverbound::PUNCH, &[], |_| Ok(()))?;
     }
     Ok(Handled::Done)
 }
@@ -115,7 +106,7 @@ pub(crate) fn player_action(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let (session, out, body) = (&mut *c.session, &mut c.out, frame.body);
+    let (out, body) = (&mut c.out, frame.body);
     let mut input = body;
     let action = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     if !(0..=LAST_ACTION_776).contains(&action) {
@@ -128,7 +119,6 @@ pub(crate) fn player_action(
         return Ok(Handled::Pass);
     }
     out.edit(
-        &mut session.edits,
         serverbound_v777::play_serverbound::PLAYER_ACTION,
         body,
         |e| {
@@ -139,34 +129,25 @@ pub(crate) fn player_action(
     Ok(Handled::Done)
 }
 
-fn sign_update(
-    edits: &mut Edits,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    out.edit(
-        edits,
-        serverbound_v777::play_serverbound::SIGN_UPDATE,
-        body,
-        |e| {
-            e.bytes(POSITION_LEN)?;
-            let side = e.read::<u8>()?;
-            let front = match *side.value() {
-                0 => SIGN_BACK_776,
-                1 => SIGN_FRONT_776,
-                _ => return Err(MALFORMED),
-            };
-            e.remove(&side)?;
-            for _ in 0..SIGN_LINES {
-                e.read::<&[u8]>()?;
-            }
-            if !e.rest().is_empty() {
-                return Err(MALFORMED);
-            }
-            let end = e.here();
-            e.insert(&end, &VarInt(front))
-        },
-    )
+fn sign_update(body: &[u8], out: &mut Records<'_>) -> Result<(), TranslateError> {
+    out.edit(serverbound_v777::play_serverbound::SIGN_UPDATE, body, |e| {
+        e.bytes(POSITION_LEN)?;
+        let side = e.read::<u8>()?;
+        let front = match *side.value() {
+            0 => SIGN_BACK_776,
+            1 => SIGN_FRONT_776,
+            _ => return Err(MALFORMED),
+        };
+        e.remove(&side)?;
+        for _ in 0..SIGN_LINES {
+            e.read::<&[u8]>()?;
+        }
+        if !e.rest().is_empty() {
+            return Err(MALFORMED);
+        }
+        let end = e.here();
+        e.insert(&end, &VarInt(front))
+    })
 }
 
 pub(crate) fn container_click(

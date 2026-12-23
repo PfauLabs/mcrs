@@ -46,7 +46,6 @@ pub(crate) fn add_entity_packet(
 ) -> Result<Handled, TranslateError> {
     add_entity(
         &c.hop.down,
-        &mut c.session.edits,
         target::ADD_ENTITY,
         |_| None,
         frame.body,
@@ -82,13 +81,7 @@ pub(crate) fn set_time(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let (down, session, state, out, body) = (
-        &c.hop.down,
-        &mut *c.session,
-        &mut *c.state,
-        &mut c.out,
-        frame.body,
-    );
+    let (down, state, out, body) = (&c.hop.down, &mut *c.state, &mut c.out, frame.body);
     let mut input = body;
     state.game_time = i64::decode(&mut input).map_err(|_| MALFORMED)?;
     let game_time = state.game_time;
@@ -100,7 +93,7 @@ pub(crate) fn set_time(
         if anger.end > game_time || written.is_err() {
             return true;
         }
-        written = out.edit(&mut session.edits, target::SET_ENTITY_DATA, &[], |e| {
+        written = out.edit(target::SET_ENTITY_DATA, &[], |e| {
             let here = e.here();
             let int = down
                 .to

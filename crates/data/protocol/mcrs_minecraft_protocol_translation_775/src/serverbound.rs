@@ -15,7 +15,6 @@ pub(crate) fn spectate(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled,
     }
     match entity.checked_add(1).filter(|_| entity >= 0) {
         Some(action) => out.edit(
-            &mut session.edits,
             serverbound_v776::play_serverbound::SPECTATOR_ACTION,
             &[],
             |e| {
@@ -32,7 +31,7 @@ pub(crate) fn debug_subscriptions(
     c: &mut Ctx<'_, ()>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    let (edits, out) = (&mut c.session.edits, &mut c.out);
+    let out = &mut c.out;
     let mut input = frame.body;
     let count = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     if count < 0 {
@@ -59,7 +58,6 @@ pub(crate) fn debug_subscriptions(
     }
     let ids = kept.get(..len).ok_or(TranslateError::Internal)?;
     out.edit(
-        edits,
         serverbound_v776::play_serverbound::DEBUG_SUBSCRIPTION_REQUEST,
         &[],
         |e| {

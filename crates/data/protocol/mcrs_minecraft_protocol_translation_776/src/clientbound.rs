@@ -7,8 +7,7 @@ use mcrs_voxel::BlockPos;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::Frame;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, HopContext, LoginParts, MALFORMED, Records, SessionState, TranslateError,
-    split_login,
+    Editor, HopContext, LoginParts, MALFORMED, Records, SessionState, TranslateError, split_login,
 };
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, LevelEvents, level_event as rules_level_event,
@@ -55,7 +54,7 @@ const ANIMATIONS: [Animation; 3] = [
 pub(crate) fn login(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
     let LoginParts { head, .. } = split_login(frame.body)?;
     c.out
-        .edit(&mut c.session.edits, target::LOGIN, frame.body, |e| {
+        .edit(target::LOGIN, frame.body, |e| {
             e.bytes(head.len())?;
             spawn_info(e)
         })
@@ -64,12 +63,7 @@ pub(crate) fn login(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled,
 
 pub(crate) fn respawn(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
     c.out
-        .edit(
-            &mut c.session.edits,
-            target::RESPAWN,
-            frame.body,
-            spawn_info,
-        )
+        .edit(target::RESPAWN, frame.body, spawn_info)
         .map(|()| Handled::Done)
 }
 
@@ -79,7 +73,7 @@ pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handle
     let session = &mut *c.session;
     let mut stacks = Stacks::new(&hop.down, &[], &mut session.counters.degraded);
     c.out
-        .edit(&mut session.edits, target::EXPLODE, body, |e| {
+        .edit(target::EXPLODE, body, |e| {
             explosion(hop, &mut stacks, *play_sound, e)
         })
         .map(|()| Handled::Done)
@@ -116,7 +110,7 @@ pub(crate) fn swing(
             return Ok(Handled::Done);
         }
     };
-    animation(out, &mut session.edits, entity, action).map(|()| Handled::Done)
+    animation(out, entity, action).map(|()| Handled::Done)
 }
 
 pub(crate) fn animate(
@@ -134,16 +128,11 @@ pub(crate) fn animate(
         session.count_drop();
         return Ok(Handled::Done);
     };
-    animation(out, &mut session.edits, entity, row.target).map(|()| Handled::Done)
+    animation(out, entity, row.target).map(|()| Handled::Done)
 }
 
-fn animation(
-    out: &mut Records<'_>,
-    edits: &mut Edits,
-    entity: i32,
-    action: u8,
-) -> Result<(), TranslateError> {
-    out.edit(edits, target::ANIMATE, &[], |e| {
+fn animation(out: &mut Records<'_>, entity: i32, action: u8) -> Result<(), TranslateError> {
+    out.edit(target::ANIMATE, &[], |e| {
         let here = e.here();
         e.insert(&here, &(VarInt(entity), action))
     })
@@ -168,7 +157,6 @@ pub(crate) fn level_event(
     let at = BlockPos::decode(&mut input).map_err(|_| MALFORMED)?;
     particle::burst(
         &mut c.out,
-        &mut c.session.edits,
         particle::Burst {
             particle: c
                 .hop
@@ -222,7 +210,7 @@ pub(crate) fn player_chat(
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
     let mut degraded = 0u64;
-    out.edit(&mut session.edits, target::PLAYER_CHAT, body, |e| {
+    out.edit(target::PLAYER_CHAT, body, |e| {
         degraded = HOVERS.player_chat(e, bit_set)?;
         Ok(())
     })?;
@@ -260,7 +248,7 @@ pub(crate) fn map_item_data(
         .map_decoration_type
         .ok_or(TranslateError::Internal)?;
     let mut degraded = 0u64;
-    out.edit(&mut session.edits, target::MAP_ITEM_DATA, body, |e| {
+    out.edit(target::MAP_ITEM_DATA, body, |e| {
         degraded = HOVERS.map_item_data(e, |e| e.map_var_int(&decoration).map(drop))?;
         Ok(())
     })?;

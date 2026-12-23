@@ -13,18 +13,18 @@ const LENGTH: usize = 4;
 
 pub struct Records<'a> {
     pub buf: &'a mut Vec<u8>,
+    pub edits: &'a mut Edits,
 }
 
 impl Records<'_> {
     pub fn edit(
         &mut self,
-        edits: &mut Edits,
         id: i32,
         body: &[u8],
         rule: impl FnOnce(&mut Editor<'_, '_>) -> Result<(), TranslateError>,
     ) -> Result<(), TranslateError> {
         let start = self.buf.len();
-        let written = self.edited(start, edits, id, body, rule);
+        let written = self.edited(start, id, body, rule);
         if written.is_err() {
             self.buf.truncate(start);
         }
@@ -33,14 +33,13 @@ impl Records<'_> {
 
     pub fn edit_changed(
         &mut self,
-        edits: &mut Edits,
         id: i32,
         body: &[u8],
         rule: impl FnOnce(&mut Editor<'_, '_>) -> Result<(), TranslateError>,
     ) -> Result<bool, TranslateError> {
         let start = self.buf.len();
         let mut changed = false;
-        self.edit(edits, id, body, |e| {
+        self.edit(id, body, |e| {
             rule(e)?;
             changed = e.changed();
             Ok(())
@@ -54,7 +53,6 @@ impl Records<'_> {
     fn edited(
         &mut self,
         start: usize,
-        edits: &mut Edits,
         id: i32,
         body: &[u8],
         rule: impl FnOnce(&mut Editor<'_, '_>) -> Result<(), TranslateError>,
@@ -63,7 +61,7 @@ impl Records<'_> {
         VarInt(id)
             .encode(&mut *self.buf)
             .map_err(|_| TranslateError::Internal)?;
-        let mut editor = Editor::new(body, edits);
+        let mut editor = Editor::new(body, self.edits);
         rule(&mut editor)?;
         editor.finish(self.buf)?;
         self.seal(start)
@@ -72,10 +70,10 @@ impl Records<'_> {
     pub fn rewrite(
         &mut self,
         start: usize,
-        scratch: &mut Vec<u8>,
+        rebuilt: &mut Vec<u8>,
         rule: impl FnOnce(&[u8], &mut Vec<u8>) -> Result<(), TranslateError>,
     ) -> Result<(), TranslateError> {
-        let rewritten = self.rewritten(start, scratch, rule);
+        let rewritten = self.rewritten(start, rebuilt, rule);
         if rewritten.is_err() {
             self.buf.truncate(start);
         }
@@ -85,7 +83,7 @@ impl Records<'_> {
     fn rewritten(
         &mut self,
         start: usize,
-        scratch: &mut Vec<u8>,
+        rebuilt: &mut Vec<u8>,
         rule: impl FnOnce(&[u8], &mut Vec<u8>) -> Result<(), TranslateError>,
     ) -> Result<(), TranslateError> {
         let record = self.buf.get(start..).ok_or(TranslateError::Internal)?;
@@ -93,10 +91,10 @@ impl Records<'_> {
         let before = packet.len();
         VarInt::decode(&mut packet).map_err(|_| TranslateError::Internal)?;
         let header = LENGTH + before - packet.len();
-        scratch.clear();
-        scratch.extend_from_slice(packet);
+        rebuilt.clear();
+        rebuilt.extend_from_slice(packet);
         self.buf.truncate(start + header);
-        rule(scratch, self.buf)?;
+        rule(rebuilt, self.buf)?;
         self.seal(start)
     }
 
@@ -105,10 +103,7 @@ impl Records<'_> {
     }
 
     pub fn raw(&mut self, packet: &[u8]) -> Result<(), TranslateError> {
-        let length = u32::try_from(packet.len()).map_err(|_| TranslateError::Internal)?;
-        self.buf.extend_from_slice(&length.to_be_bytes());
-        self.buf.extend_from_slice(packet);
-        Ok(())
+        put_raw(self.buf, packet)
     }
 
     fn seal(&mut self, start: usize) -> Result<(), TranslateError> {
@@ -122,6 +117,13 @@ pub(crate) fn seal(record: &mut [u8]) -> Result<(), TranslateError> {
         .ok_or(TranslateError::Internal)?;
     let packet = u32::try_from(packet.len()).map_err(|_| TranslateError::Internal)?;
     *length = packet.to_be_bytes();
+    Ok(())
+}
+
+pub fn put_raw(buf: &mut Vec<u8>, packet: &[u8]) -> Result<(), TranslateError> {
+    let length = u32::try_from(packet.len()).map_err(|_| TranslateError::Internal)?;
+    buf.extend_from_slice(&length.to_be_bytes());
+    buf.extend_from_slice(packet);
     Ok(())
 }
 

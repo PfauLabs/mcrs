@@ -114,5 +114,5 @@ pub(crate) fn status_frame(
         &StatusResponse { json: &json },
         CompressionThreshold::default(),
     )?;
-    Ok(encoder.take().freeze())
+    Ok(encoder.take().into())
 }

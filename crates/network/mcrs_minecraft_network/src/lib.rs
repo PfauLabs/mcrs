@@ -21,10 +21,11 @@ pub use web_time::Instant;
 
 pub use crate::certificate_hash_error::CertificateHashError;
 pub use crate::join_error::JoinError;
+pub use crate::outbound::FrameBuffers;
 pub use crate::outbound::MAX_QUEUED_BYTES_PER_SOCKET;
 #[cfg(not(target_family = "wasm"))]
 pub use crate::outbound::OutboundReceiver;
-pub use crate::packet_io::{Inbound, RawConnection};
+pub use crate::packet_io::{ConnectionWriter, Inbound, RawConnection};
 pub use crate::packet_io_error::PacketIoError;
 pub use crate::session_end::{
     ConnectionPackets, DisconnectBodies, EndReason, KeepAliveSource, SendError,

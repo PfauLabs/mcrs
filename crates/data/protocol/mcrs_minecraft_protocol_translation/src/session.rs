@@ -1,13 +1,42 @@
 use alloc::vec::Vec;
 
-use mcrs_minecraft_protocol_translation_core::{HopContext, Passage, SessionState};
+use mcrs_minecraft_protocol::bytes::BytesMut;
+use mcrs_minecraft_protocol_translation_core::{Edits, HopContext, Passage, SessionState};
+
+#[derive(Debug, Default)]
+pub struct TranslationBuffers {
+    pub(crate) hop_output: [Vec<u8>; 2],
+    pub(crate) edits: Edits,
+    pub(crate) rebuilt: Vec<u8>,
+    pub(crate) inbound_bodies: BytesMut,
+}
+
+impl TranslationBuffers {
+    #[must_use]
+    pub fn capacity(&self) -> usize {
+        let Self {
+            hop_output: [first, second],
+            edits,
+            rebuilt,
+            inbound_bodies,
+        } = self;
+        [
+            first.capacity(),
+            second.capacity(),
+            edits.capacity(),
+            rebuilt.capacity(),
+            inbound_bodies.capacity(),
+        ]
+        .into_iter()
+        .fold(0, usize::saturating_add)
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct Session {
     pub shared: SessionState,
     pub states: HopStates,
     pub hops: Vec<HopContext>,
-    pub chain: [Vec<u8>; 2],
 }
 
 #[derive(Clone, Debug, Default)]
@@ -54,7 +83,6 @@ impl Session {
             shared,
             states: HopStates::default(),
             hops,
-            chain: [Vec::new(), Vec::new()],
         }
     }
 

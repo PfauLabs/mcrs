@@ -44,7 +44,7 @@ pub(crate) fn add_entity(
     if kind == Some(EntityType::HappyGhast) {
         c.state.ghasts.insert(entity, Ghast::default());
     }
-    map_added_entity(hop, c.session, &mut c.out, target, frame.body)
+    map_added_entity(hop, &mut c.out, target, frame.body)
 }
 
 pub(crate) fn remove_entities(
@@ -161,18 +161,17 @@ fn scale(
         .ok_or(TranslateError::Internal)?;
     let attribute =
         VarInt(i32::try_from(attributes.map(source)?).map_err(|_| TranslateError::Internal)?);
-    c.out
-        .edit(&mut c.session.edits, target::UPDATE_ATTRIBUTES, &[], |e| {
-            let here = e.here();
-            e.insert(
-                &here,
-                &(
-                    VarInt(entity),
-                    VarInt(1),
-                    (attribute, shown, RawBytes(modifiers)),
-                ),
-            )
-        })
+    c.out.edit(target::UPDATE_ATTRIBUTES, &[], |e| {
+        let here = e.here();
+        e.insert(
+            &here,
+            &(
+                VarInt(entity),
+                VarInt(1),
+                (attribute, shown, RawBytes(modifiers)),
+            ),
+        )
+    })
 }
 
 pub(crate) fn update_attributes(

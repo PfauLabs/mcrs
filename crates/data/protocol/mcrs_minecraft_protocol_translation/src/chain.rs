@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-use mcrs_minecraft_protocol::bytes::BytesMut;
+use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
 use mcrs_minecraft_protocol::{ConnectionState, Encode, EndpointProfile, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_core::{
     put_record, renumber, split_id,
 };
 
-use crate::session::{HopStates, Session};
+use crate::session::{HopStates, Session, TranslationBuffers};
 
 const BODY_ARENA: usize = 4096;
 
@@ -19,10 +19,16 @@ pub type Stage = fn(
     Phase,
     Frame<'_>,
     Records<'_>,
+    &mut Vec<u8>,
 ) -> Result<Translated, TranslateError>;
 
-pub type LevelEnd =
-    fn(&HopContext, &mut SessionState, &mut HopStates, Records<'_>) -> Result<(), TranslateError>;
+pub type LevelEnd = fn(
+    &HopContext,
+    &mut SessionState,
+    &mut HopStates,
+    Records<'_>,
+    &mut Vec<u8>,
+) -> Result<(), TranslateError>;
 
 #[derive(Clone, Copy, Debug)]
 pub struct HopRules {
@@ -68,6 +74,7 @@ pub fn down(
     session: &mut Session,
     packet: &[u8],
     records: &mut BytesMut,
+    buffers: &mut TranslationBuffers,
 ) -> Result<Translated, TranslateError> {
     let Frame { id, body } = split_id(packet)?;
     let phase = session.shared.phase;
@@ -88,14 +95,21 @@ pub fn down(
             .and_then(|mark| put_record(records, mark, body))
             .map(|()| Translated::Written)
     } else {
-        let ran = chain(route, session, Pass::Down, phase, Frame { id, body });
+        let ran = chain(
+            route,
+            session,
+            buffers,
+            Pass::Down,
+            phase,
+            Frame { id, body },
+        );
         ran.and_then(|ran| match ran {
             Ran::Frame(Frame { id: target, .. }) if target == id => Ok(Translated::Unchanged),
             Ran::Frame(Frame { id: target, .. }) => {
                 put_record(records, target, body).map(|()| Translated::Written)
             }
             Ran::Records(side) => {
-                records.extend_from_slice(buffer(&session.chain, side));
+                records.extend_from_slice(buffer(&buffers.hop_output, side));
                 Ok(Translated::Written)
             }
         })
@@ -134,6 +148,7 @@ pub fn session_down(
     session: &mut Session,
     packet: &[u8],
     records: &mut BytesMut,
+    buffers: &mut TranslationBuffers,
 ) -> Result<Translated, TranslateError> {
     let Frame { id, body } = split_id(packet)?;
     if id == FACT_RECORD {
@@ -147,7 +162,7 @@ pub fn session_down(
             .passage(session.shared.target_down, id, body)?;
         let start = records.len();
         let ended = if passage.ends_level() {
-            end_level(route, session, records)
+            end_level(route, session, records, buffers)
         } else {
             Ok(false)
         };
@@ -177,6 +192,7 @@ pub fn session_down(
     let ran = chain(
         route,
         session,
+        buffers,
         Pass::SessionDown,
         phase,
         Frame { id: source, body },
@@ -184,7 +200,7 @@ pub fn session_down(
     let written = ran.and_then(|ran| match ran {
         Ran::Frame(Frame { id: target, .. }) => put_record(records, target, body),
         Ran::Records(side) => {
-            records.extend_from_slice(buffer(&session.chain, side));
+            records.extend_from_slice(buffer(&buffers.hop_output, side));
             Ok(())
         }
     });
@@ -198,6 +214,7 @@ fn end_level(
     route: &[HopRules],
     session: &mut Session,
     records: &mut BytesMut,
+    buffers: &mut TranslationBuffers,
 ) -> Result<bool, TranslateError> {
     if route.len() != session.hops.len() {
         return Err(TranslateError::Internal);
@@ -206,16 +223,20 @@ fn end_level(
         shared,
         states,
         hops,
-        chain,
     } = session;
     let mut written = false;
     for (index, (rules, hop)) in route.iter().zip(&*hops).enumerate() {
         let Some(level_end) = rules.level_end else {
             continue;
         };
-        let [out, _] = &mut *chain;
+        let TranslationBuffers {
+            hop_output: [out, _],
+            edits,
+            rebuilt,
+            ..
+        } = &mut *buffers;
         out.clear();
-        level_end(hop, shared, states, Records { buf: out })?;
+        level_end(hop, shared, states, Records { buf: out, edits }, rebuilt)?;
         if out.is_empty() {
             continue;
         }
@@ -229,12 +250,12 @@ fn end_level(
             states,
             lane,
             Ran::Records(Side::First),
-            chain,
+            buffers,
         )?;
         let Ran::Records(side) = ran else {
             return Err(TranslateError::Internal);
         };
-        let ended = buffer(chain, side);
+        let ended = buffer(&buffers.hop_output, side);
         written |= !ended.is_empty();
         records.extend_from_slice(ended);
     }
@@ -246,6 +267,7 @@ pub fn up(
     session: &mut Session,
     frame: &PacketFrame,
     out: &mut Vec<PacketFrame>,
+    buffers: &mut TranslationBuffers,
 ) -> Result<Translated, TranslateError> {
     let phase = session.shared.phase;
     let passage = session
@@ -256,7 +278,7 @@ pub fn up(
         id: frame.id,
         body: &frame.body,
     };
-    match chain(route, session, Pass::Up, phase, body)? {
+    match chain(route, session, buffers, Pass::Up, phase, body)? {
         Ran::Frame(Frame { id: target, .. }) if target == frame.id => Ok(Translated::Unchanged),
         Ran::Frame(Frame { id: target, .. }) => {
             out.push(PacketFrame {
@@ -266,15 +288,21 @@ pub fn up(
             Ok(Translated::Written)
         }
         Ran::Records(side) => {
-            let state = &mut session.shared;
-            let mut rest = buffer(&session.chain, side);
+            let mut rest = buffer(&buffers.hop_output, side);
             while let Some(record) = next_record(&mut rest)? {
-                let bodies = &mut state.inbound_bodies;
-                bodies.reserve(record.body.len().max(BODY_ARENA));
-                bodies.extend_from_slice(record.body);
+                let body = if record.body.len() > BODY_ARENA {
+                    Bytes::copy_from_slice(record.body)
+                } else {
+                    let bodies = &mut buffers.inbound_bodies;
+                    if bodies.capacity() < record.body.len() {
+                        bodies.reserve(BODY_ARENA);
+                    }
+                    bodies.extend_from_slice(record.body);
+                    bodies.split().freeze()
+                };
                 out.push(PacketFrame {
                     id: record.id,
-                    body: bodies.split().freeze(),
+                    body,
                 });
             }
             Ok(Translated::Written)
@@ -283,7 +311,7 @@ pub fn up(
 }
 
 pub(crate) fn connection_packet<'a>(
-    state: &'a mut SessionState,
+    rebuilt: &'a mut Vec<u8>,
     hops: &[HopContext],
     connection: ConnectionState,
     native: &'a [u8],
@@ -302,12 +330,12 @@ pub(crate) fn connection_packet<'a>(
     let Ok(target) = target else {
         return native;
     };
-    state.scratch.clear();
-    if VarInt(target).encode(&mut state.scratch).is_err() {
+    rebuilt.clear();
+    if VarInt(target).encode(&mut *rebuilt).is_err() {
         return native;
     }
-    state.scratch.extend_from_slice(body);
-    &state.scratch
+    rebuilt.extend_from_slice(body);
+    rebuilt
 }
 
 fn session_scope(route: &[HopRules], hops: &[HopContext], phase: Phase, id: i32) -> bool {
@@ -327,6 +355,7 @@ fn session_scope(route: &[HopRules], hops: &[HopContext], phase: Phase, id: i32)
 fn chain<'f>(
     route: &[HopRules],
     session: &mut Session,
+    buffers: &mut TranslationBuffers,
     pass: Pass,
     phase: Phase,
     frame: Frame<'f>,
@@ -338,15 +367,14 @@ fn chain<'f>(
         shared,
         states,
         hops,
-        chain,
     } = session;
     let steps = route.iter().zip(&*hops);
     let start = Ran::Frame(frame);
     let lane = Lane { pass, phase };
     if pass == Pass::Up {
-        run(steps.rev(), shared, states, lane, start, chain)
+        run(steps.rev(), shared, states, lane, start, buffers)
     } else {
-        run(steps, shared, states, lane, start, chain)
+        run(steps, shared, states, lane, start, buffers)
     }
 }
 
@@ -356,26 +384,35 @@ fn run<'a, 'f>(
     states: &mut HopStates,
     lane: Lane,
     start: Ran<'f>,
-    buffers: &mut [Vec<u8>; 2],
+    buffers: &mut TranslationBuffers,
 ) -> Result<Ran<'f>, TranslateError> {
+    let TranslationBuffers {
+        hop_output,
+        edits,
+        rebuilt,
+        ..
+    } = buffers;
     let mut held = start;
     for (rules, hop) in steps {
+        let leg = Leg { rules, hop, lane };
         held = match held {
             Ran::Frame(frame) => {
-                let [out, _] = &mut *buffers;
+                let [out, _] = &mut *hop_output;
                 out.clear();
-                match step(rules, hop, shared, states, lane, frame, out)? {
+                let out = Records { buf: out, edits };
+                match leg.step(shared, states, frame, out, rebuilt)? {
                     Step::Renumbered(id) => Ran::Frame(Frame { id, ..frame }),
                     Step::Written => Ran::Records(Side::First),
                 }
             }
             Ran::Records(side) => {
-                let (input, out) = split(buffers, side);
+                let (input, out) = split(hop_output, side);
                 out.clear();
                 let mut rest = input.as_slice();
                 while let Some(record) = next_record(&mut rest)? {
-                    match step(rules, hop, shared, states, lane, record, out)? {
-                        Step::Renumbered(id) => Records { buf: out }.copy(id, record.body)?,
+                    let records = Records { buf: out, edits };
+                    match leg.step(shared, states, record, records, rebuilt)? {
+                        Step::Renumbered(id) => put_record(out, id, record.body)?,
                         Step::Written => {}
                     }
                 }
@@ -386,30 +423,43 @@ fn run<'a, 'f>(
     Ok(held)
 }
 
-fn step(
-    rules: &HopRules,
-    hop: &HopContext,
-    shared: &mut SessionState,
-    states: &mut HopStates,
+#[derive(Clone, Copy)]
+struct Leg<'a> {
+    rules: &'a HopRules,
+    hop: &'a HopContext,
     lane: Lane,
-    frame: Frame<'_>,
-    out: &mut Vec<u8>,
-) -> Result<Step, TranslateError> {
-    let Lane { pass, phase } = lane;
-    let (stage, plan) = match pass {
-        Pass::Down if (rules.session_scope)(phase, frame.id) => {
-            return Err(TranslateError::Internal);
-        }
-        Pass::Down => (rules.down, hop.plans.down(phase)),
-        Pass::SessionDown => (rules.down, hop.plans.down(phase)),
-        Pass::Up => (rules.up, hop.plans.up(phase)),
-    };
-    let start = out.len();
-    match stage(hop, shared, states, phase, frame, Records { buf: out })? {
-        Translated::Written => Ok(Step::Written),
-        Translated::Unchanged => {
-            out.truncate(start);
-            renumber(plan, frame.id).map(Step::Renumbered)
+}
+
+impl Leg<'_> {
+    fn step(
+        self,
+        shared: &mut SessionState,
+        states: &mut HopStates,
+        frame: Frame<'_>,
+        out: Records<'_>,
+        rebuilt: &mut Vec<u8>,
+    ) -> Result<Step, TranslateError> {
+        let Self {
+            rules,
+            hop,
+            lane: Lane { pass, phase },
+        } = self;
+        let (stage, plan) = match pass {
+            Pass::Down if (rules.session_scope)(phase, frame.id) => {
+                return Err(TranslateError::Internal);
+            }
+            Pass::Down | Pass::SessionDown => (rules.down, hop.plans.down(phase)),
+            Pass::Up => (rules.up, hop.plans.up(phase)),
+        };
+        let Records { buf, edits } = out;
+        let start = buf.len();
+        let records = Records { buf, edits };
+        match stage(hop, shared, states, phase, frame, records, rebuilt)? {
+            Translated::Written => Ok(Step::Written),
+            Translated::Unchanged => {
+                buf.truncate(start);
+                renumber(plan, frame.id).map(Step::Renumbered)
+            }
         }
     }
 }

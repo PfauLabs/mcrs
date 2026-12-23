@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, HopContext, MALFORMED, Part, Records, TranslateError,
+    Editor, HopContext, MALFORMED, Part, Records, TranslateError,
 };
 
 use crate::data::BED_STATES;
@@ -82,12 +82,10 @@ pub(crate) fn bed_entries<'a>(
 
 pub(crate) fn bed_data(
     bed: VarInt,
-    edits: &mut Edits,
     out: &mut Records<'_>,
     position: BlockPos,
 ) -> Result<(), TranslateError> {
     out.edit(
-        edits,
         clientbound_v775::play_clientbound::BLOCK_ENTITY_DATA,
         &[],
         |e| {

@@ -7,8 +7,8 @@ use mcrs_minecraft_engine_access::{
 };
 use mcrs_minecraft_engine_bridge::{DimInputs, DisconnectProtocolPlugin, HostAnchorRef};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, ShutdownRequest, ToDim};
-use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::run_event_loop;
+use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
 use mcrs_minecraft_engine_edge::forget_departures;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
@@ -157,6 +157,8 @@ fn enter_play(app: &mut App, client: &mut Client) {
     connection
         .get_mut::<ServerSideConnection>()
         .expect("the client is connected")
+        .raw
+        .writer(&mut ConnectionBuffers::default())
         .write_packet(&configuration::ClientboundFinishConfiguration);
     connection.insert(ConnectionState::Game);
     assert_eq!(
@@ -297,7 +299,9 @@ fn an_acknowledged_switch_login_compresses_only_after_the_acknowledgement() {
         .world_mut()
         .get_mut::<ServerSideConnection>(client.connection)
         .unwrap();
-    con.write_packet(&large);
+    con.raw
+        .writer(&mut ConnectionBuffers::default())
+        .write_packet(&large);
     con.raw.flush().unwrap();
     let mut wire = BytesMut::from(&client.outgoing.try_recv().unwrap()[..]);
     let frame = mcrs_minecraft_protocol::frame::split_frame(&mut wire).unwrap();

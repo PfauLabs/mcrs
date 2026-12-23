@@ -1,15 +1,17 @@
 use crate::InboundPacketRate;
 use bevy_ecs::prelude::Component;
 use mcrs_minecraft_engine_packet_events::Malformed;
-use mcrs_minecraft_network::{RawConnection, SendError};
+use mcrs_minecraft_network::{FrameBuffers, RawConnection};
+use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
-use mcrs_minecraft_protocol::{Bounded, Encode, Packet, WritePacket};
 use mcrs_minecraft_protocol::{configuration, game};
 use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::Text;
 use std::net::SocketAddr;
 use tracing::warn;
+
+pub type ConnectionBuffers = FrameBuffers<Transform>;
 
 #[derive(Component)]
 #[require(InboundPacketRate)]
@@ -26,22 +28,28 @@ impl ServerSideConnection {
         let Some(state) = self.raw.client_state() else {
             return;
         };
+        let mut buffers = ConnectionBuffers::default();
         let written = match state {
             ConnectionState::Login => match serde_json::to_string(&reason) {
-                Ok(reason) => self.raw.append(&ClientboundLoginDisconnect {
-                    reason: Bounded(&reason),
-                }),
+                Ok(reason) => self.raw.append(
+                    &ClientboundLoginDisconnect {
+                        reason: Bounded(&reason),
+                    },
+                    &mut buffers,
+                ),
                 Err(error) => {
                     warn!("a disconnect reason has no JSON form: {error}");
                     return;
                 }
             },
-            ConnectionState::Configuration => self
-                .raw
-                .append(&configuration::ClientboundDisconnect { reason }),
+            ConnectionState::Configuration => self.raw.append(
+                &configuration::ClientboundDisconnect { reason },
+                &mut buffers,
+            ),
             ConnectionState::Game => {
                 self.raw.fence();
-                self.raw.append(&game::ClientboundDisconnect { reason })
+                self.raw
+                    .append(&game::ClientboundDisconnect { reason }, &mut buffers)
             }
             ConnectionState::Handshaking | ConnectionState::Status => return,
         };
@@ -58,16 +66,5 @@ impl ServerSideConnection {
             warn!("{line}");
         }
         self.kick(malformed.reason());
-    }
-}
-
-impl WritePacket for ServerSideConnection {
-    type Error = SendError;
-
-    fn write_packet_fallible<P>(&mut self, packet: &P) -> Result<(), SendError>
-    where
-        P: Encode + Packet,
-    {
-        self.raw.write_packet_fallible(packet)
     }
 }

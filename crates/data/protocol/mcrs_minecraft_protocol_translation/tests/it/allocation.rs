@@ -10,6 +10,7 @@ use mcrs_minecraft_protocol_field::EntityDataKind;
 use mcrs_minecraft_protocol_layout::layouts;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
+use mcrs_minecraft_protocol_translation::TranslationBuffers;
 use mcrs_minecraft_protocol_translation::{Hop, up};
 use mcrs_minecraft_protocol_translation_core::{Phase, Settings};
 use mcrs_test_alloc::allocations;
@@ -473,19 +474,32 @@ fn a_warm_inbound_packet_translates_without_allocating() {
             id,
             body: Bytes::from(body),
         };
+        let mut buffers = TranslationBuffers::default();
         let mut out = Vec::new();
         for _ in 0..2 {
             out.clear();
-            up(route, &mut session, &frame, &mut out).unwrap();
+            up(route, &mut session, &frame, &mut out, &mut buffers).unwrap();
         }
 
         out.clear();
         let before = allocations();
-        up(route, &mut session, &frame, &mut out).unwrap();
+        up(route, &mut session, &frame, &mut out, &mut buffers).unwrap();
         let allocated = allocations() - before;
 
         assert_eq!(allocated, 0, "{name}");
         let ids: Vec<_> = out.iter().map(|frame| frame.id).collect();
         assert_eq!(ids, [target], "{name}");
     }
+}
+
+#[test]
+fn the_buffers_state_the_memory_that_a_chunk_takes() {
+    assert_eq!(TranslationBuffers::default().capacity(), 0);
+    let session = Hop::V777.session(Settings::default()).unwrap();
+    let mut pipeline = Pipeline::configured(Hop::V777.route(), session, &level_configuration());
+    pipeline.pump(&mixed_biome_chunk());
+    let [(_, chunk)] = &pipeline.sent()[..] else {
+        panic!("one chunk");
+    };
+    assert!(pipeline.buffers.capacity() >= chunk.len());
 }

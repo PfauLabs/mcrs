@@ -36,7 +36,11 @@ fn edited(
     rule: impl FnOnce(&mut Editor<'_, '_>) -> Result<(), TranslateError>,
 ) -> Result<Vec<u8>, TranslateError> {
     let mut buf = Vec::new();
-    Records { buf: &mut buf }.edit(&mut Edits::default(), 0, input, rule)?;
+    Records {
+        buf: &mut buf,
+        edits: &mut Edits::default(),
+    }
+    .edit(0, input, rule)?;
     Ok(buf.split_off(5))
 }
 

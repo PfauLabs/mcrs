@@ -31,7 +31,7 @@ pub(crate) fn player_team(
         return Ok(Handled::Pass);
     }
     let mut degraded = 0u64;
-    c.out.edit(&mut c.session.edits, target, frame.body, |e| {
+    c.out.edit(target, frame.body, |e| {
         e.read::<&str>()?;
         e.read::<u8>()?;
         degraded = degraded.saturating_add(text(e)?);

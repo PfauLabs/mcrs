@@ -4,6 +4,7 @@ use mcrs_minecraft_protocol::{Decode, Encode, VarInt, VarLong};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_translation_776::State;
+use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, SessionState, Settings,
 };
@@ -50,7 +51,11 @@ fn translate_on(
         &mut State::default(),
         phase,
         Frame { id: hop_id, body },
-        Records { buf: &mut buf },
+        Records {
+            buf: &mut buf,
+            edits: &mut Edits::default(),
+        },
+        &mut Vec::new(),
     )
     .unwrap();
     let mut records = Vec::new();

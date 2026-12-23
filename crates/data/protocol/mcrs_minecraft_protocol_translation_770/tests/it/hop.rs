@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as s
 use mcrs_minecraft_protocol_serverbound::packet_ids::v770::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_770::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
-    Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
+    Edits, Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
 
@@ -78,12 +78,17 @@ impl Run {
 
     fn send(&mut self, up: bool, packet: i32, body: &[u8]) -> Vec<u8> {
         let mut buf = Vec::new();
+        let (mut edits, mut rebuilt) = (Edits::default(), Vec::new());
         let mut transform = State::default();
         let mut ctx = Ctx::new(
             &self.hop,
             &mut self.session,
             &mut transform,
-            Records { buf: &mut buf },
+            Records {
+                buf: &mut buf,
+                edits: &mut edits,
+            },
+            &mut rebuilt,
         );
         let frame = Frame { id: packet, body };
         let translated = if up {

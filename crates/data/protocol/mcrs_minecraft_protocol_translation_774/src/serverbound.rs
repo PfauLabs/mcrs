@@ -50,7 +50,7 @@ fn interact(
             } else {
                 serverbound_v775::play_serverbound::ATTACK
             };
-            return out.edit(&mut session.edits, id, &[], |e| {
+            return out.edit(id, &[], |e| {
                 let here = e.here();
                 e.insert(&here, &VarInt(entity))
             });
@@ -77,16 +77,11 @@ fn interact(
     if !input.is_empty() {
         return Err(MALFORMED);
     }
-    out.edit(
-        &mut session.edits,
-        serverbound_v775::play_serverbound::INTERACT,
-        &[],
-        |e| {
-            let here = e.here();
-            e.insert(
-                &here,
-                &(VarInt(entity), VarInt(hand), LpVec3(location), sneaking),
-            )
-        },
-    )
+    out.edit(serverbound_v775::play_serverbound::INTERACT, &[], |e| {
+        let here = e.here();
+        e.insert(
+            &here,
+            &(VarInt(entity), VarInt(hand), LpVec3(location), sneaking),
+        )
+    })
 }

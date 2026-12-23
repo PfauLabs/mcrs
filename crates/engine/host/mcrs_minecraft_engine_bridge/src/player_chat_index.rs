@@ -1,4 +1,4 @@
-use bytes::{BufMut, Bytes, BytesMut};
+use bytes::Bytes;
 use mcrs_minecraft_engine_bus::UnsignedPlayerChat;
 use mcrs_minecraft_protocol::{Encode, Packet, Result, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerChat;
@@ -22,13 +22,10 @@ impl PlayerChatIndex {
     }
 }
 
-pub(crate) fn encode_body(chat: &UnsignedPlayerChat, out: &mut BytesMut) -> Result<Bytes> {
+pub(crate) fn encode_body(chat: &UnsignedPlayerChat, out: &mut Vec<u8>) -> Result<Bytes> {
     out.clear();
-    if let Err(error) = chat.body().encode(out.writer()) {
-        out.clear();
-        return Err(error);
-    }
-    Ok(out.split().freeze())
+    chat.body().encode(&mut *out)?;
+    Ok(Bytes::copy_from_slice(out))
 }
 
 #[derive(Debug)]

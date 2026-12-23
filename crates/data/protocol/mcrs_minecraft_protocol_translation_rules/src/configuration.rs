@@ -65,7 +65,7 @@ pub fn insert_packet<S>(
     target: i32,
     packet: &impl Encode,
 ) -> Result<(), TranslateError> {
-    c.out.edit(&mut c.session.edits, target, &[], |e| {
+    c.out.edit(target, &[], |e| {
         let here = e.here();
         e.insert(&here, packet)
     })

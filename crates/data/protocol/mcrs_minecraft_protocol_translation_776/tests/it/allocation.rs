@@ -3,6 +3,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_translation_776::State;
+use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, SessionState, Settings,
 };
@@ -150,6 +151,7 @@ fn a_warm_packet_translates_without_allocating() {
     for (name, (id, body, expected)) in table {
         let hop = HopContext::new(schema(777), schema(776)).unwrap();
         let mut state = SessionState::new(Settings::default(), schema(777), schema(776)).unwrap();
+        let (mut edits, mut rebuilt) = (Edits::default(), Vec::new());
         let mut buf = Vec::new();
         let mut run = |buf: &mut Vec<u8>| {
             buf.clear();
@@ -159,7 +161,11 @@ fn a_warm_packet_translates_without_allocating() {
                 &mut State::default(),
                 Phase::Game,
                 Frame { id, body: &body },
-                Records { buf },
+                Records {
+                    buf,
+                    edits: &mut edits,
+                },
+                &mut rebuilt,
             )
             .unwrap();
             assert_eq!(translated, expected, "{name}");

@@ -10,6 +10,7 @@ use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773 as clientbound_v773;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
 use mcrs_minecraft_protocol_translation::Hop;
+use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
@@ -56,6 +57,7 @@ fn newer_configuration() -> Packets {
     .unwrap();
     let mut states = mcrs_minecraft_protocol_translation::HopStates::default();
     let stage = Hop::V774.route().last().unwrap().down;
+    let (mut edits, mut rebuilt) = (Edits::default(), Vec::new());
     let mut packets = Vec::new();
     while let Some((header, tail)) = rest.split_first_chunk::<HEADER>() {
         let length = usize::try_from(u32::from_be_bytes(*header[14..].first_chunk().unwrap()));
@@ -72,7 +74,11 @@ fn newer_configuration() -> Packets {
             &mut states,
             Phase::Configuration,
             Frame { id, body: &body },
-            Records { buf: &mut buf },
+            Records {
+                buf: &mut buf,
+                edits: &mut edits,
+            },
+            &mut rebuilt,
         )
         .unwrap();
         if translated == Translated::Unchanged {

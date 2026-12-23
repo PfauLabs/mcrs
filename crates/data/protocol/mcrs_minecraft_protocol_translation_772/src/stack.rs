@@ -50,6 +50,7 @@ pub(crate) static RULES: StackRules = StackRules {
 pub(crate) fn item_packets(
     hop: &HopContext,
     session: &mut SessionState,
+    rebuilt: &mut Vec<u8>,
     id: i32,
     body: &[u8],
     out: &mut Records<'_>,
@@ -62,8 +63,7 @@ pub(crate) fn item_packets(
         &session.writer_facts.get().holder_ids,
         &mut session.counters.degraded,
     );
-    let (edits, scratch) = (&mut session.edits, &mut session.scratch);
-    item_packet(&RULES, route, &mut stacks, edits, scratch, body, out).map(|()| true)
+    item_packet(&RULES, route, &mut stacks, rebuilt, body, out).map(|()| true)
 }
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {

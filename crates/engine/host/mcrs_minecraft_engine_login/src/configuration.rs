@@ -9,13 +9,13 @@ use bevy_ecs::prelude::{
     Changed, Commands, Entity, Mut, On, Query, Resource, Without, on_message, resource_exists,
 };
 use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleConfigs};
-use bevy_ecs::system::Res;
 use bevy_ecs::system::ScheduleSystem;
+use bevy_ecs::system::{Local, Res};
 use bevy_state::prelude::in_state;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionConnection};
 use mcrs_minecraft_engine_channel::JoinPrepared;
-use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_registries::{EnabledFeatures, KnownPacks, SyncedRegistries};
@@ -103,6 +103,7 @@ fn on_configuration_enter(
     offer: Option<Res<KnownPackOffer>>,
     known: Res<KnownPacks>,
     features: Res<EnabledFeatures>,
+    mut buffers: Local<ConnectionBuffers>,
     mut commands: Commands,
 ) {
     for (entity, mut con, conn_state) in query.iter_mut() {
@@ -110,12 +111,13 @@ fn on_configuration_enter(
             continue;
         }
 
-        con.write_packet(&ClientboundCustomPayload(ClientboundPayload::Brand(
+        let mut writer = con.raw.writer(&mut buffers);
+        writer.write_packet(&ClientboundCustomPayload(ClientboundPayload::Brand(
             Brand {
                 brand: identity::BRAND,
             },
         )));
-        con.write_packet(&ClientboundUpdateEnabledFeatures {
+        writer.write_packet(&ClientboundUpdateEnabledFeatures {
             features: features
                 .0
                 .iter()
@@ -124,7 +126,7 @@ fn on_configuration_enter(
         });
         let offer = offer.as_deref().is_none_or(|offer| offer.0);
         let offered = known_pack_offer(offer, &known);
-        con.write_packet(&ClientboundSelectKnownPacks {
+        writer.write_packet(&ClientboundSelectKnownPacks {
             known_packs: offered.iter().map(offered_pack).collect(),
         });
         commands
@@ -142,6 +144,7 @@ pub fn on_known_packs_response(
     )>,
     placements: Query<&SessionPlacement>,
     synced: Res<SyncedRegistries>,
+    mut buffers: Local<ConnectionBuffers>,
     mut commands: Commands,
 ) {
     let Ok((mut con, step, anchor)) = connections.get_mut(event.entity) else {
@@ -166,23 +169,30 @@ pub fn on_known_packs_response(
 
     let network = &synced.0;
     let known = negotiated(offered, &packs_response.known_packs);
+    let mut writer = con.raw.writer(&mut buffers);
     for body in network.registry_data(known) {
-        con.write_packet(&EncodedBody::<ClientboundRegistryData>::new(body));
+        writer.write_packet(&EncodedBody::<ClientboundRegistryData>::new(body));
     }
-    con.write_packet(&EncodedBody::<ClientboundUpdateTags>::new(network.tags()));
+    writer.write_packet(&EncodedBody::<ClientboundUpdateTags>::new(network.tags()));
 
     let in_world = anchor
         .and_then(|&HostAnchorRef(anchor)| placements.get(anchor).ok())
         .is_some_and(|placement| placement.place().in_world());
     if in_world {
-        finish(&mut con, step);
+        finish(&mut con, &mut buffers, step);
     } else {
         step.set_if_neq(ConfigurationStep::Preparing);
     }
 }
 
-fn finish(con: &mut ServerSideConnection, mut step: Mut<ConfigurationStep>) {
-    con.write_packet(&ClientboundFinishConfiguration);
+fn finish(
+    con: &mut ServerSideConnection,
+    buffers: &mut ConnectionBuffers,
+    mut step: Mut<ConfigurationStep>,
+) {
+    con.raw
+        .writer(buffers)
+        .write_packet(&ClientboundFinishConfiguration);
     con.raw.check_play_moves();
     step.set_if_neq(ConfigurationStep::Finishing);
 }
@@ -192,6 +202,7 @@ fn finish_prepared_joins(
     anchors: Res<SessionAnchors>,
     sessions: Query<(&SessionPlacement, &SessionConnection)>,
     mut connections: Query<(&mut ServerSideConnection, &mut ConfigurationStep)>,
+    mut buffers: Local<ConnectionBuffers>,
     mut commands: Commands,
 ) {
     for message in prepared.read() {
@@ -210,7 +221,7 @@ fn finish_prepared_joins(
         if let Ok((mut con, step)) = connections.get_mut(connection)
             && *step == ConfigurationStep::Preparing
         {
-            finish(&mut con, step);
+            finish(&mut con, &mut buffers, step);
         }
         commands.trigger(EntryDue { connection });
     }

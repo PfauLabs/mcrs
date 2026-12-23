@@ -14,7 +14,7 @@ pub(crate) fn player_command(
     let target = c.target()?;
     let mut sent = true;
     let start = c.out.buf.len();
-    c.out.edit(&mut c.session.edits, target, frame.body, |e| {
+    c.out.edit(target, frame.body, |e| {
         e.read::<VarInt>()?;
         let action = e.read::<VarInt>()?;
         e.read::<VarInt>()?;

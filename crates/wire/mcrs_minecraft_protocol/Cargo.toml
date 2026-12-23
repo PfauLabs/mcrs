@@ -30,4 +30,5 @@ flate2.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_fixtures.workspace = true
+mcrs_test_alloc.workspace = true
 rand.workspace = true

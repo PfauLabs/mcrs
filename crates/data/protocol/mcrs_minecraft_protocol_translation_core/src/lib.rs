@@ -46,6 +46,7 @@ pub use plan::renumber;
 pub use records::Records;
 pub use records::next_raw;
 pub use records::next_record;
+pub use records::put_raw;
 pub use records::put_record;
 pub use records::split_id;
 pub use remap::PlanError;

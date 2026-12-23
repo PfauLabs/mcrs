@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use crate::state::State;
 use mcrs_minecraft_protocol_translation_core::Remaps;
-use mcrs_minecraft_protocol_translation_core::{Edits, Frame, Records};
+use mcrs_minecraft_protocol_translation_core::{Frame, Records};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_protocol_translation_rules::{container_click_with, entry_count};
@@ -23,7 +23,7 @@ pub(crate) fn player_action(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    swap_action(&mut c.session.edits, frame.body, &mut c.out)
+    swap_action(frame.body, &mut c.out)
 }
 
 pub(crate) fn container_click_packet(
@@ -35,11 +35,7 @@ pub(crate) fn container_click_packet(
     })
 }
 
-fn swap_action(
-    edits: &mut Edits,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<Handled, TranslateError> {
+fn swap_action(body: &[u8], out: &mut Records<'_>) -> Result<Handled, TranslateError> {
     let action = match VarInt::decode(&mut &*body).map_err(|_| MALFORMED)?.0 {
         0..SWAP_ITEM_WITH_OFFHAND_777 => return Ok(Handled::Pass),
         SWAP_ITEM_WITH_OFFHAND_777 => SWAP_ITEM_WITH_OFFHAND_778,
@@ -47,7 +43,6 @@ fn swap_action(
         _ => return Err(MALFORMED),
     };
     out.edit(
-        edits,
         serverbound_v778::play_serverbound::PLAYER_ACTION,
         body,
         |e| {

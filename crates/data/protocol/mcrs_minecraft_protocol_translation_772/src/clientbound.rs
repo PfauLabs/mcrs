@@ -53,19 +53,15 @@ pub(crate) fn default_spawn_position(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let session = &mut *c.session;
-    c.out.edit(
-        &mut session.edits,
-        target::SET_DEFAULT_SPAWN_POSITION,
-        frame.body,
-        |e| {
+    c.out
+        .edit(target::SET_DEFAULT_SPAWN_POSITION, frame.body, |e| {
             let dimension = e.read::<&str>()?;
             e.remove(&dimension)?;
             e.read::<i64>()?;
             e.read::<f32>()?;
             let pitch = e.read::<f32>()?;
             e.remove(&pitch)
-        },
-    )?;
+        })?;
     session.count_degraded(1);
     Ok(Handled::Done)
 }
@@ -75,21 +71,16 @@ pub(crate) fn entity_motion(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     c.out
-        .edit(
-            &mut c.session.edits,
-            target::SET_ENTITY_MOTION,
-            frame.body,
-            |e| {
-                e.read::<VarInt>()?;
-                let motion = e.read::<LpVec3>()?;
-                e.replace(&motion, &motion.value().legacy_velocity())?;
-                if e.rest().is_empty() {
-                    Ok(())
-                } else {
-                    Err(MALFORMED)
-                }
-            },
-        )
+        .edit(target::SET_ENTITY_MOTION, frame.body, |e| {
+            e.read::<VarInt>()?;
+            let motion = e.read::<LpVec3>()?;
+            e.replace(&motion, &motion.value().legacy_velocity())?;
+            if e.rest().is_empty() {
+                Ok(())
+            } else {
+                Err(MALFORMED)
+            }
+        })
         .map(|()| Handled::Done)
 }
 
@@ -169,7 +160,7 @@ fn player_rotation(
     rotation.yaw = turned(rotation.yaw, yaw, relatives, PositionFlag::YRot);
     rotation.pitch = turned(rotation.pitch, pitch, relatives, PositionFlag::XRot);
     let written = (rotation.yaw, rotation.pitch);
-    out.edit(&mut session.edits, target::PLAYER_ROTATION, &[], |e| {
+    out.edit(target::PLAYER_ROTATION, &[], |e| {
         let here = e.here();
         e.insert(&here, &written)
     })?;

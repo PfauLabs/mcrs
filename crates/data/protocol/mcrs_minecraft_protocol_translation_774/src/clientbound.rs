@@ -60,7 +60,6 @@ pub(crate) fn add_entity_packet(
 ) -> Result<Handled, TranslateError> {
     add_entity(
         &c.hop.down,
-        &mut c.session.edits,
         target::ADD_ENTITY,
         |_| None,
         frame.body,
@@ -120,7 +119,7 @@ pub(crate) fn set_time(
     };
     clock.day_time = day_time;
     c.out
-        .edit(&mut session.edits, target::SET_TIME, &[], |e| {
+        .edit(target::SET_TIME, &[], |e| {
             let here = e.here();
             e.insert(&here, &(game_time, day_time, advances))
         })
@@ -160,7 +159,7 @@ pub(crate) fn low_disk_space(
             part(TRANSLATE, LOW_DISK_SPACE_DESCRIPTION),
         ],
     );
-    out.edit(&mut session.edits, target::SYSTEM_CHAT, &[], |e| {
+    out.edit(target::SYSTEM_CHAT, &[], |e| {
         let here = e.here();
         e.insert(&here, &(NbtTag::Compound(content), false))
     })?;

@@ -8,6 +8,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_translation_776::State;
 
 use crate::driver::hop_down;
+use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Frame, HopContext, Phase, Records, Remap, Schema, SessionState, Settings,
 };
@@ -30,7 +31,11 @@ fn translate(id: i32, body: &[u8]) -> (i32, Vec<u8>) {
         &mut State::default(),
         Phase::Game,
         Frame { id, body },
-        Records { buf: &mut buf },
+        Records {
+            buf: &mut buf,
+            edits: &mut Edits::default(),
+        },
+        &mut Vec::new(),
     )
     .unwrap();
     let length = u32::from_be_bytes(buf[..4].try_into().unwrap()) as usize;

@@ -94,7 +94,7 @@ pub fn container_click_with<S>(
     let session = &mut *c.session;
     let resynced = &mut session.counters.resynced;
     c.out
-        .edit(&mut session.edits, target, frame.body, |e| {
+        .edit(target, frame.body, |e| {
             e.read::<VarInt>()?;
             e.read::<VarInt>()?;
             e.bytes(CLICK_SLOT_LEN)?;

@@ -296,22 +296,22 @@ mode, so the reader copy cannot derive its facts either.
 
 The fact record never reaches the socket:
 
-1. `FrameWriter::append` encodes the records that `frame` writes. For a fact record, `frame`
-   writes no record. `session_down` returns `Unchanged` only for an id that is not negative, so the
+1. `FrameWriter::append` encodes the records that `FrameTransform::frame` writes. For a fact
+   record, `FrameTransform::frame` writes no record. `session_down` returns `Unchanged` only for an id that is not negative, so the
    writer never encodes the input record.
 2. A part with a frame of the shared cache exists only for the variant `Native`. That variant writes
    no fact.
 3. A close encodes only the native disconnect body, renumbered by `disconnect`. No record goes
-   through the close path. The writer task frames each batch only through `frame_into`, and it
+   through the close path. The writer task frames each batch only through `FrameWriter::frame`, and it
    drops the batches that are left after a stop.
-4. A broadcast packet goes through `translate_shared` of each connection. The fact record is in the
+4. A broadcast packet goes through `append_translation` of each connection. The fact record is in the
    translated records of one connection, and that connection appends them to its own queue.
    `append_unframed` carries a native packet, and only after a failure of the shared cache. Only the
    variant `Native` uses that cache.
 5. A fact that a deferred record changes reaches the writer copy at the next fence, in order with
    that record.
 
-`append_translated` and `append_deferred` count the records that they append. The fact record adds
+`append_records` and `append_deferred` count the records that they append. The fact record adds
 one to that count. The only reader of the count is the packet telemetry of the engine bridge, so
 this design accepts the difference.
 

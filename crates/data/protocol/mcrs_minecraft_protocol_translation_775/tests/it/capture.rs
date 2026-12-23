@@ -7,6 +7,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
+use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
@@ -86,7 +87,10 @@ fn translated() -> Vec<Record> {
             &mut state,
             phase,
             frame,
-            &mut Records { buf: &mut buf },
+            &mut Records {
+                buf: &mut buf,
+                edits: &mut Edits::default(),
+            },
         )
         .unwrap()
         {

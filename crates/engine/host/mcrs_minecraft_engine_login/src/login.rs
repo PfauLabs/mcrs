@@ -8,7 +8,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Commands, Res, ResMut, SystemParam};
-use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network_server::{
     ForwardingRefusal, ForwardingSecret, TokenBucket, forwarding_query,
@@ -406,7 +406,9 @@ pub(crate) fn handle_hello_packet(
         return;
     }
     if forwarding.is_some() {
-        con.write_packet(&forwarding_query());
+        con.raw
+            .writer(&mut ConnectionBuffers::default())
+            .write_packet(&forwarding_query());
         admission.await_forwarding(event.entity);
         return;
     }

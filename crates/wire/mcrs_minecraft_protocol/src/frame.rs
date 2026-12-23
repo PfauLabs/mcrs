@@ -1,4 +1,4 @@
-use bytes::{Buf, BufMut, Bytes, BytesMut};
+use bytes::{Buf, Bytes, BytesMut};
 use derive_more::{From, Into};
 use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
 use thiserror::Error;
@@ -68,54 +68,13 @@ impl FrameError {
     }
 }
 
-pub(crate) struct Deflate {
-    compress: Compress,
-    scratch: Vec<u8>,
-}
-
-impl Deflate {
-    fn new() -> Self {
-        Self {
-            compress: Compress::new(Compression::new(COMPRESSION_LEVEL), true),
-            scratch: Vec::new(),
-        }
+fn deflate(compress: &mut Compress, packet: &[u8], out: &mut Vec<u8>) -> Result<(), FrameError> {
+    if compress.total_in() > 0 {
+        compress.reset();
     }
-
-    fn deflate(&mut self, packet: &[u8]) -> Result<(), FrameError> {
-        self.scratch.clear();
-        let result = deflate_stream(&mut self.compress, packet, &mut self.scratch);
-        self.compress.reset();
-        result
-    }
-
-    fn frame_compressed(
-        &mut self,
-        buf: &mut BytesMut,
-        start: usize,
-        len: usize,
-    ) -> Result<(), FrameError> {
-        self.deflate(buf.get(start..).unwrap_or_default())?;
-        let body = VarInt(len as i32).written_size() + self.scratch.len();
-        check_body(body)?;
-        buf.truncate(start);
-        let (prefix, width) = body_prefix(body, Some(len));
-        buf.extend_from_slice(prefix.get(..width).unwrap_or_default());
-        buf.extend_from_slice(&self.scratch);
-        Ok(())
-    }
-}
-
-fn deflate_stream(
-    compress: &mut Compress,
-    packet: &[u8],
-    out: &mut Vec<u8>,
-) -> Result<(), FrameError> {
-    let start_in = compress.total_in();
     loop {
-        if out.capacity() - out.len() < MIN_DEFLATE_STEP {
-            out.reserve(out.len().max(MIN_DEFLATE_STEP));
-        }
-        let read = (compress.total_in() - start_in) as usize;
+        out.reserve(MIN_DEFLATE_STEP);
+        let read = compress.total_in() as usize;
         let out_before = compress.total_out();
         let status = compress
             .compress_vec(
@@ -127,56 +86,61 @@ fn deflate_stream(
         if status == Status::StreamEnd {
             return Ok(());
         }
-        let progressed =
-            compress.total_out() != out_before || (compress.total_in() - start_in) as usize != read;
+        let progressed = compress.total_out() != out_before || compress.total_in() as usize != read;
         if !progressed {
             return Err(FrameError::CompressionFailed);
         }
     }
 }
 
-pub(crate) fn encode_frame(
-    buf: &mut BytesMut,
-    start: usize,
+pub(crate) fn append_frame(
+    out: &mut Vec<u8>,
+    packet: &[u8],
     threshold: CompressionThreshold,
-    deflate: &mut Option<Deflate>,
+    compress: &mut Option<Compress>,
 ) -> Result<(), FrameError> {
-    let result = frame_in_place(buf, start, threshold, deflate);
+    let start = out.len();
+    let result = append_frame_at(out, start, packet, threshold, compress);
     if result.is_err() {
-        buf.truncate(start);
+        out.truncate(start);
     }
     result
 }
 
-fn frame_in_place(
-    buf: &mut BytesMut,
+fn append_frame_at(
+    out: &mut Vec<u8>,
     start: usize,
+    packet: &[u8],
     threshold: CompressionThreshold,
-    deflate: &mut Option<Deflate>,
+    compress: &mut Option<Compress>,
 ) -> Result<(), FrameError> {
-    let len = buf.len() - start;
+    let len = packet.len();
     if len == 0 {
         return Err(FrameError::EmptyPacket);
     }
 
-    let Ok(threshold) = usize::try_from(threshold.0) else {
-        check_body(len)?;
-        insert_before_packet(buf, start, body_prefix(len, None));
-        return Ok(());
-    };
-
-    if len < threshold {
-        check_body(len + 1)?;
-        insert_before_packet(buf, start, body_prefix(len + 1, Some(0)));
+    let compressed = usize::try_from(threshold.0).map(|threshold| len >= threshold);
+    if compressed != Ok(true) {
+        let data_length = compressed.ok().map(|_| 0);
+        let body = len + data_length.map_or(0, |_| 1);
+        check_body(body)?;
+        let (prefix, width) = body_prefix(body, data_length);
+        out.reserve(width + len);
+        out.extend_from_slice(prefix.get(..width).unwrap_or_default());
+        out.extend_from_slice(packet);
         return Ok(());
     }
 
     if len > MAX_UNCOMPRESSED_PACKET {
         return Err(FrameError::PacketTooLarge { len });
     }
-    deflate
-        .get_or_insert_with(Deflate::new)
-        .frame_compressed(buf, start, len)
+    let compress =
+        compress.get_or_insert_with(|| Compress::new(Compression::new(COMPRESSION_LEVEL), true));
+    deflate(compress, packet, out)?;
+    let body = VarInt(len as i32).written_size() + out.len() - start;
+    check_body(body)?;
+    insert_before_packet(out, start, body_prefix(body, Some(len)));
+    Ok(())
 }
 
 fn check_body(len: usize) -> Result<(), FrameError> {
@@ -212,9 +176,9 @@ fn put_var_int(dst: &mut [u8], mut at: usize, mut value: usize) -> usize {
     }
 }
 
-fn insert_before_packet(buf: &mut BytesMut, start: usize, (prefix, width): Prefix) {
+fn insert_before_packet(buf: &mut Vec<u8>, start: usize, (prefix, width): Prefix) {
     let end = buf.len();
-    buf.put_bytes(0, width);
+    buf.resize(end + width, 0);
     buf.copy_within(start..end, start + width);
     if let (Some(slot), Some(prefix)) = (buf.get_mut(start..start + width), prefix.get(..width)) {
         slot.copy_from_slice(prefix);
@@ -419,22 +383,29 @@ pub enum Budget {
 }
 
 pub trait FrameTransform: Clone + 'static {
+    type Buffers: Default + Send;
+
+    fn capacity(buffers: &Self::Buffers) -> usize;
+
     fn inbound(
         &mut self,
         frame: &PacketFrame,
         out: &mut Vec<PacketFrame>,
+        buffers: &mut Self::Buffers,
     ) -> Result<Translated, TransformFault>;
 
     fn outbound(
         &mut self,
         packet: &[u8],
         records: &mut BytesMut,
+        buffers: &mut Self::Buffers,
     ) -> Result<Translated, TransformFault>;
 
     fn frame(
         &mut self,
         packet: &[u8],
         records: &mut BytesMut,
+        buffers: &mut Self::Buffers,
     ) -> Result<Translated, TransformFault>;
 
     fn frames_unchanged(&self) -> bool {
@@ -449,18 +420,31 @@ pub trait FrameTransform: Clone + 'static {
         Ok(())
     }
 
-    fn connection_packet<'a>(&'a mut self, state: ConnectionState, native: &'a [u8]) -> &'a [u8];
+    fn connection_packet<'a>(
+        &'a mut self,
+        state: ConnectionState,
+        native: &'a [u8],
+        buffers: &'a mut Self::Buffers,
+    ) -> &'a [u8];
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
 pub struct Identity;
 
 impl FrameTransform for Identity {
+    type Buffers = ();
+
+    #[inline]
+    fn capacity((): &()) -> usize {
+        0
+    }
+
     #[inline]
     fn inbound(
         &mut self,
         _frame: &PacketFrame,
         _out: &mut Vec<PacketFrame>,
+        (): &mut (),
     ) -> Result<Translated, TransformFault> {
         Ok(Translated::Unchanged)
     }
@@ -470,6 +454,7 @@ impl FrameTransform for Identity {
         &mut self,
         _packet: &[u8],
         _records: &mut BytesMut,
+        (): &mut (),
     ) -> Result<Translated, TransformFault> {
         Ok(Translated::Unchanged)
     }
@@ -479,6 +464,7 @@ impl FrameTransform for Identity {
         &mut self,
         _packet: &[u8],
         _records: &mut BytesMut,
+        (): &mut (),
     ) -> Result<Translated, TransformFault> {
         Ok(Translated::Unchanged)
     }
@@ -489,7 +475,12 @@ impl FrameTransform for Identity {
     }
 
     #[inline]
-    fn connection_packet<'a>(&'a mut self, _state: ConnectionState, native: &'a [u8]) -> &'a [u8] {
+    fn connection_packet<'a>(
+        &'a mut self,
+        _state: ConnectionState,
+        native: &'a [u8],
+        (): &'a mut (),
+    ) -> &'a [u8] {
         native
     }
 }
@@ -508,6 +499,7 @@ mod tests {
 
     use flate2::Compression;
     use flate2::write::ZlibEncoder;
+    use mcrs_test_alloc::{CountingAllocator, allocations};
     use rand::rngs::StdRng;
     use rand::{RngExt, SeedableRng};
 
@@ -515,7 +507,10 @@ mod tests {
     use crate::Encode;
     use crate::VarInt;
 
-    fn deflate(data: &[u8]) -> Vec<u8> {
+    #[global_allocator]
+    static GLOBAL: CountingAllocator = CountingAllocator;
+
+    fn zlib(data: &[u8]) -> Vec<u8> {
         let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
         encoder.write_all(data).unwrap();
         encoder.finish().unwrap()
@@ -600,14 +595,14 @@ mod tests {
     fn a_declared_size_at_the_maximum_is_accepted_and_one_past_it_refused() {
         let threshold = CompressionThreshold(256);
         let two_megabytes = vec![0u8; 2_097_152];
-        let frame = compressed_frame(2_097_152, &deflate(&two_megabytes));
+        let frame = compressed_frame(2_097_152, &zlib(&two_megabytes));
         assert_eq!(
             decompress(frame, threshold, &mut None),
             Ok(Bytes::from(two_megabytes))
         );
 
         let mut inflater = None;
-        let frame = compressed_frame(MAX_UNCOMPRESSED_PACKET as i32 + 1, &deflate(&[0; 16]));
+        let frame = compressed_frame(MAX_UNCOMPRESSED_PACKET as i32 + 1, &zlib(&[0; 16]));
         assert_eq!(
             decompress(frame, threshold, &mut inflater),
             Err(FrameError::AboveMaximum {
@@ -619,7 +614,7 @@ mod tests {
 
     #[test]
     fn a_malformed_or_oversized_declared_size_is_refused_before_inflating() {
-        let stream = deflate(&[0; 16]);
+        let stream = zlib(&[0; 16]);
         let cases = [
             (
                 compressed_frame(-1, &stream),
@@ -663,7 +658,7 @@ mod tests {
 
         let data = pattern(10);
         let mut frame = vec![0x8A, 0x00];
-        frame.extend_from_slice(&deflate(&data));
+        frame.extend_from_slice(&zlib(&data));
         assert_eq!(
             decompress(Bytes::from(frame), threshold, &mut inflater),
             Ok(Bytes::from(data))
@@ -673,13 +668,13 @@ mod tests {
     #[test]
     fn the_inflater_is_usable_after_a_refused_frame() {
         let threshold = CompressionThreshold(1);
-        let mut truncated = deflate(&pattern(10));
+        let mut truncated = zlib(&pattern(10));
         truncated.truncate(truncated.len() - 2);
-        let mut trailing = deflate(&pattern(10));
+        let mut trailing = zlib(&pattern(10));
         trailing.push(0);
         let refused = [
-            compressed_frame(20, &deflate(&pattern(10))),
-            compressed_frame(10, &deflate(&pattern(20))),
+            compressed_frame(20, &zlib(&pattern(10))),
+            compressed_frame(10, &zlib(&pattern(20))),
             compressed_frame(10, &trailing),
             compressed_frame(10, &[0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x01]),
             compressed_frame(10, &truncated),
@@ -689,7 +684,7 @@ mod tests {
         for frame in refused {
             assert!(decompress(frame, threshold, &mut inflater).is_err());
             let data = pattern(300);
-            let valid = compressed_frame(300, &deflate(&data));
+            let valid = compressed_frame(300, &zlib(&data));
             assert_eq!(
                 decompress(valid, threshold, &mut inflater),
                 Ok(Bytes::from(data))
@@ -700,7 +695,7 @@ mod tests {
 
     #[test]
     fn a_small_frame_declaring_the_maximum_does_not_reserve_it() {
-        let input = deflate(&pattern(10));
+        let input = zlib(&pattern(10));
         let mut inflater = Decompress::new(true);
         let mut out = Vec::new();
         assert_eq!(
@@ -714,9 +709,28 @@ mod tests {
     }
 
     fn written(packet: &[u8], threshold: i32) -> BytesMut {
-        let mut buf = BytesMut::from(packet);
-        encode_frame(&mut buf, 0, CompressionThreshold(threshold), &mut None).unwrap();
-        buf
+        let mut framed = Vec::new();
+        append_frame(
+            &mut framed,
+            packet,
+            CompressionThreshold(threshold),
+            &mut None,
+        )
+        .unwrap();
+        BytesMut::from(&framed[..])
+    }
+
+    fn refused(packet: &[u8], threshold: i32) -> FrameError {
+        let mut framed = b"kept".to_vec();
+        let error = append_frame(
+            &mut framed,
+            packet,
+            CompressionThreshold(threshold),
+            &mut None,
+        )
+        .unwrap_err();
+        assert_eq!(framed, b"kept");
+        error
     }
 
     fn read_back(buf: &mut BytesMut, threshold: i32) -> Result<Bytes, FrameError> {
@@ -803,11 +817,7 @@ mod tests {
             let packet = pattern(size);
             match (direction, outcome) {
                 (Write, Refused(error)) => {
-                    let mut buf = BytesMut::from(&packet[..]);
-                    let result =
-                        encode_frame(&mut buf, 0, CompressionThreshold(threshold), &mut None);
-                    assert_eq!(result, Err(error), "{context}");
-                    assert!(buf.is_empty(), "{context}");
+                    assert_eq!(refused(&packet, threshold), error, "{context}");
                 }
                 (Write, Uncompressed | Compressed) => {
                     let mut buf = written(&packet, threshold);
@@ -830,7 +840,7 @@ mod tests {
                     assert!(buf.is_empty(), "{context}");
                 }
                 (ReadCompressed, _) => {
-                    let stream = deflate(&packet);
+                    let stream = zlib(&packet);
                     let frame = compressed_frame(size as i32, &stream);
                     let expected = match outcome {
                         Accepted => Ok(Bytes::from(packet)),
@@ -870,12 +880,11 @@ mod tests {
         assert_eq!(&buf[..3], &[0xFF, 0xFF, 0x7F]);
         assert_eq!(read_back(&mut buf, off), Ok(Bytes::from(largest_body)));
 
-        let mut buf = BytesMut::from(&vec![0xA5; MAX_FRAME_BODY + 1][..]);
         assert_eq!(
-            encode_frame(&mut buf, 0, CompressionThreshold(off), &mut None),
-            Err(FrameError::FrameTooLarge {
+            refused(&vec![0xA5; MAX_FRAME_BODY + 1], off),
+            FrameError::FrameTooLarge {
                 len: MAX_FRAME_BODY + 1
-            })
+            }
         );
 
         let on = 256;
@@ -885,12 +894,11 @@ mod tests {
         assert_eq!(inflated.len(), MAX_UNCOMPRESSED_PACKET);
         assert!(inflated.iter().all(|&byte| byte == 0));
 
-        let mut buf = BytesMut::from(&vec![0u8; MAX_UNCOMPRESSED_PACKET + 1][..]);
         assert_eq!(
-            encode_frame(&mut buf, 0, CompressionThreshold(on), &mut None),
-            Err(FrameError::PacketTooLarge {
+            refused(&vec![0u8; MAX_UNCOMPRESSED_PACKET + 1], on),
+            FrameError::PacketTooLarge {
                 len: MAX_UNCOMPRESSED_PACKET + 1
-            })
+            }
         );
 
         let above_every_packet = 3_000_000;
@@ -902,48 +910,45 @@ mod tests {
         );
 
         let too_long_by_the_data_length = vec![0xA5; MAX_FRAME_BODY];
-        let mut buf = BytesMut::from(&too_long_by_the_data_length[..]);
         assert_eq!(
-            encode_frame(
-                &mut buf,
-                0,
-                CompressionThreshold(above_every_packet),
-                &mut None
-            ),
-            Err(FrameError::FrameTooLarge {
+            refused(&too_long_by_the_data_length, above_every_packet),
+            FrameError::FrameTooLarge {
                 len: MAX_FRAME_BODY + 1
-            })
+            }
         );
 
-        let mut buf = BytesMut::from(&incompressible(MAX_FRAME_BODY + 1)[..]);
         assert!(matches!(
-            encode_frame(&mut buf, 0, CompressionThreshold(on), &mut None),
-            Err(FrameError::FrameTooLarge { len }) if len > MAX_FRAME_BODY
+            refused(&incompressible(MAX_FRAME_BODY + 1), on),
+            FrameError::FrameTooLarge { len } if len > MAX_FRAME_BODY
         ));
     }
 
     #[test]
     fn the_compressor_is_created_on_first_use_and_reused() {
-        let mut deflate = None;
+        let mut compress = None;
+        let mut framed = Vec::new();
         for (threshold, size) in [(-1, 300), (256, 255)] {
-            let mut buf = BytesMut::from(&pattern(size)[..]);
-            encode_frame(&mut buf, 0, CompressionThreshold(threshold), &mut deflate).unwrap();
-            assert!(deflate.is_none(), "threshold {threshold}, size {size}");
+            let threshold = CompressionThreshold(threshold);
+            append_frame(&mut framed, &pattern(size), threshold, &mut compress).unwrap();
+            assert!(compress.is_none(), "{threshold:?}, size {size}");
         }
 
-        let first = incompressible(20_000);
-        let mut buf = BytesMut::from(&first[..]);
-        encode_frame(&mut buf, 0, CompressionThreshold(256), &mut deflate).unwrap();
-        let capacity = deflate.as_ref().unwrap().scratch.capacity();
-        assert!(capacity > MIN_DEFLATE_STEP);
-        assert_eq!(read_back(&mut buf, 256), Ok(Bytes::from(first)));
-
-        let second = pattern(700);
-        let mut reused = BytesMut::from(&second[..]);
-        encode_frame(&mut reused, 0, CompressionThreshold(256), &mut deflate).unwrap();
-        assert_eq!(deflate.as_ref().unwrap().scratch.capacity(), capacity);
-        assert_eq!(reused, written(&second, 256));
-        assert_eq!(read_back(&mut reused, 256), Ok(Bytes::from(second)));
+        for packet in [incompressible(20_000), pattern(700)] {
+            framed.clear();
+            let first = compress.is_none();
+            let before = allocations();
+            append_frame(
+                &mut framed,
+                &packet,
+                CompressionThreshold(256),
+                &mut compress,
+            )
+            .unwrap();
+            assert_eq!(allocations() > before, first, "size {}", packet.len());
+            let mut framed = BytesMut::from(&framed[..]);
+            assert_eq!(framed, written(&packet, 256));
+            assert_eq!(read_back(&mut framed, 256), Ok(Bytes::from(packet)));
+        }
     }
 
     fn prefix_width(frame: &[u8]) -> usize {
@@ -982,24 +987,22 @@ mod tests {
 
     fn five_frame_stream() -> (Vec<u8>, Vec<Bytes>) {
         let sizes_and_thresholds = [(20, -1), (60, -1), (100, 256), (400, 256), (1000, 256)];
-        let mut stream = BytesMut::new();
-        let mut deflate = None;
+        let mut stream = Vec::new();
+        let mut compress = None;
         let mut packets = Vec::new();
         for (index, (size, threshold)) in sizes_and_thresholds.into_iter().enumerate() {
             let mut packet = pattern(size);
             packet[0] = index as u8;
-            let start = stream.len();
-            stream.extend_from_slice(&packet);
-            encode_frame(
+            append_frame(
                 &mut stream,
-                start,
+                &packet,
                 CompressionThreshold(threshold),
-                &mut deflate,
+                &mut compress,
             )
             .unwrap();
             packets.push(Bytes::from(packet));
         }
-        (stream.to_vec(), packets)
+        (stream, packets)
     }
 
     fn cut<'a>(stream: &'a [u8], offsets: &[usize]) -> Vec<&'a [u8]> {

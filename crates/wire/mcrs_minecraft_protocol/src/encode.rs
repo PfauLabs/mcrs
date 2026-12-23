@@ -1,18 +1,19 @@
 use bytes::{BufMut, BytesMut};
+use flate2::Compress;
 use tracing::warn;
 
 use std::fmt::Display;
 use std::mem;
+use std::ops::Range;
 
-use crate::frame::{Deflate, FrameError, encode_frame};
+use crate::frame::{FrameError, append_frame};
 use crate::{CompressionThreshold, Encode, ErrorKind, Packet, PacketError, Result};
-
-const KEPT_CAPACITY: usize = 64 * 1024;
 
 #[derive(Default)]
 pub struct PacketEncoder {
-    buf: BytesMut,
-    deflate: Option<Deflate>,
+    framed: Vec<u8>,
+    sealed: usize,
+    compress: Option<Compress>,
 }
 
 impl PacketEncoder {
@@ -28,14 +29,9 @@ impl PacketEncoder {
     where
         P: Packet + Encode,
     {
-        let start = self.buf.len();
-
-        if let Err(error) = pkt.encode_with_id((&mut self.buf).writer()) {
-            self.buf.truncate(start);
-            return Err(error.into());
-        }
-
-        encode_frame(&mut self.buf, start, threshold, &mut self.deflate)?;
+        let mut packet = Vec::new();
+        pkt.encode_with_id(&mut packet)?;
+        self.append_encoded(&packet, threshold)?;
         Ok(())
     }
 
@@ -44,17 +40,40 @@ impl PacketEncoder {
         packet: &[u8],
         threshold: CompressionThreshold,
     ) -> Result<(), FrameError> {
-        let start = self.buf.len();
-        self.buf.extend_from_slice(packet);
-        encode_frame(&mut self.buf, start, threshold, &mut self.deflate)
+        append_frame(&mut self.framed, packet, threshold, &mut self.compress)
     }
 
-    pub fn take(&mut self) -> BytesMut {
-        if self.buf.capacity() > KEPT_CAPACITY {
-            mem::take(&mut self.buf)
-        } else {
-            self.buf.split()
-        }
+    pub fn framed(&self) -> &[u8] {
+        &self.framed
+    }
+
+    pub fn seal(&mut self, encrypt: impl FnOnce(&mut [u8])) -> Range<usize> {
+        let range = self.sealed..self.framed.len();
+        encrypt(self.framed.get_mut(range.clone()).unwrap_or_default());
+        self.sealed = range.end;
+        range
+    }
+
+    pub fn append_framed(&mut self, frame: &[u8]) {
+        self.framed.extend_from_slice(frame);
+    }
+
+    pub fn clear(&mut self) {
+        self.framed.clear();
+        self.sealed = 0;
+    }
+
+    pub fn release_compressor(&mut self) {
+        self.compress = None;
+    }
+
+    pub fn capacity(&self) -> usize {
+        self.framed.capacity()
+    }
+
+    pub fn take(&mut self) -> Vec<u8> {
+        self.sealed = 0;
+        mem::take(&mut self.framed)
     }
 }
 
@@ -154,7 +173,8 @@ mod tests {
 
     fn read_all(encoder: &mut PacketEncoder, threshold: CompressionThreshold) -> Vec<(i32, Bytes)> {
         let mut decoder = PacketDecoder::new();
-        decoder.queue_bytes(encoder.take());
+        decoder.queue_bytes(BytesMut::from(encoder.framed()));
+        encoder.clear();
         let mut frames = Vec::new();
         while let Some(frame) = decoder.try_next_packet(threshold).unwrap() {
             frames.push((frame.id, frame.body));
@@ -190,10 +210,10 @@ mod tests {
             let first = packet_of(300);
             let last = packet_of(40);
             encoder.append_packet(&first, at).unwrap();
-            let before = encoder.buf.clone();
+            let before = encoder.framed.clone();
 
             assert!(encoder.append_packet(&Failing, at).is_err());
-            assert_eq!(encoder.buf, before, "threshold {threshold}");
+            assert_eq!(encoder.framed, before, "threshold {threshold}");
 
             let refused = encoder
                 .append_packet(&packet_of(encoded_len), at)
@@ -202,7 +222,7 @@ mod tests {
                 matches!(&refused, PacketError::Frame(frame) if *frame == error),
                 "threshold {threshold}: {refused:?}"
             );
-            assert_eq!(encoder.buf, before, "threshold {threshold}");
+            assert_eq!(encoder.framed, before, "threshold {threshold}");
 
             encoder.append_packet(&last, at).unwrap();
             assert_eq!(
@@ -211,48 +231,5 @@ mod tests {
                 "threshold {threshold}"
             );
         }
-    }
-
-    #[test]
-    fn a_large_batch_does_not_stay_in_the_buffer() {
-        let mut encoder = PacketEncoder::new();
-        for packets in [3, 1] {
-            for _ in 0..packets {
-                encoder
-                    .append_encoded(&[0; KEPT_CAPACITY / 2], CompressionThreshold(-1))
-                    .unwrap();
-            }
-            drop(encoder.take());
-        }
-        encoder.buf.reserve(1);
-        assert!(encoder.buf.capacity() <= KEPT_CAPACITY);
-    }
-
-    #[test]
-    fn a_large_compressed_packet_does_not_stay_in_the_buffer() {
-        let mut encoder = PacketEncoder::new();
-        encoder
-            .append_encoded(&[0; KEPT_CAPACITY * 2], CompressionThreshold(256))
-            .unwrap();
-        assert!(encoder.buf.len() <= KEPT_CAPACITY);
-        assert!(encoder.buf.capacity() > KEPT_CAPACITY);
-        drop(encoder.take());
-        encoder.buf.reserve(1);
-        assert!(encoder.buf.capacity() <= KEPT_CAPACITY);
-    }
-
-    #[test]
-    fn a_small_batch_reuses_the_buffer() {
-        let mut encoder = PacketEncoder::new();
-        let mut pointers = Vec::new();
-        for _ in 0..3 {
-            encoder
-                .append_encoded(&[0; 1024], CompressionThreshold(-1))
-                .unwrap();
-            let batch = encoder.take();
-            assert!(encoder.buf.capacity() > 0);
-            pointers.push(batch.as_ptr());
-        }
-        assert_eq!(pointers[1], pointers[2]);
     }
 }

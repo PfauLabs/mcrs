@@ -1,7 +1,9 @@
 use std::collections::VecDeque;
-use std::{iter, mem};
+use std::io::IoSlice;
+use std::ops::Range;
+use std::{io, iter, mem};
 
-use bytes::{Bytes, BytesMut};
+use bytes::{Buf, Bytes, BytesMut};
 use mcrs_minecraft_cipher::{StreamEncryptor, StreamKey};
 use mcrs_minecraft_protocol::common::KeepAlive;
 use mcrs_minecraft_protocol::frame::{
@@ -11,6 +13,7 @@ use mcrs_minecraft_protocol::{
     CompressionThreshold, ConnectionState, Decode, Encode, EndpointProfile, Packet, PacketEncoder,
     RECORD_LENGTH_BYTES, SwitchMode, VarInt, configuration, game, login, login_26_3, write_record,
 };
+use tokio::io::{AsyncWrite, AsyncWriteExt};
 use tracing::warn;
 
 use crate::session_end::{DisconnectBodies, EndReason};
@@ -58,10 +61,42 @@ impl OutboundBatch {
 
 const DEFERRED_BATCH_BYTES: usize = 64 * 1024;
 
+const SHARED_BLOCK_BATCH_BYTES: usize = 16 * 1024;
+
+pub(crate) const KEPT_WHILE_IDLE: usize = 16 * 1024;
+
+const PARTS_KEPT_WHILE_IDLE: usize = 16;
+
 #[derive(Debug)]
 pub(crate) enum AppendError {
     Encode(mcrs_minecraft_protocol::Error),
     Transform(TransformFault),
+}
+
+pub struct FrameBuffers<T: FrameTransform> {
+    translated: BytesMut,
+    translation: T::Buffers,
+}
+
+impl<T: FrameTransform> Default for FrameBuffers<T> {
+    fn default() -> Self {
+        Self {
+            translated: BytesMut::new(),
+            translation: T::Buffers::default(),
+        }
+    }
+}
+
+impl<T: FrameTransform> FrameBuffers<T> {
+    fn capacity(&self) -> usize {
+        let Self {
+            translated,
+            translation,
+        } = self;
+        translated
+            .capacity()
+            .saturating_add(T::capacity(translation))
+    }
 }
 
 #[derive(Default)]
@@ -73,7 +108,6 @@ pub(crate) struct WriterQueue<T = Identity> {
     deferred_bytes: usize,
     compression: CompressionThreshold,
     transform: T,
-    scratch: BytesMut,
 }
 
 impl<T: FrameTransform> WriterQueue<T> {
@@ -86,7 +120,6 @@ impl<T: FrameTransform> WriterQueue<T> {
             deferred_bytes: 0,
             compression,
             transform,
-            scratch: BytesMut::new(),
         }
     }
 
@@ -94,40 +127,57 @@ impl<T: FrameTransform> WriterQueue<T> {
         self.compression
     }
 
-    pub(crate) fn append<P: Packet + Encode>(&mut self, packet: &P) -> Result<(), AppendError> {
+    pub(crate) fn append<P: Packet + Encode>(
+        &mut self,
+        packet: &P,
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<(), AppendError> {
+        let FrameBuffers {
+            translated,
+            translation,
+        } = buffers;
         let start = self.records.len();
         write_record(&mut self.records, packet).map_err(AppendError::Encode)?;
-        self.scratch.clear();
+        translated.clear();
         let encoded = self
             .records
             .get(start + RECORD_LENGTH_BYTES..)
             .unwrap_or_default();
-        match self.transform.outbound(encoded, &mut self.scratch) {
+        match self.transform.outbound(encoded, translated, translation) {
             Ok(Translated::Unchanged) => {}
             Ok(Translated::Written) => {
                 self.records.truncate(start);
-                self.records.extend_from_slice(&self.scratch);
+                self.records.extend_from_slice(translated);
             }
             Err(fault) => {
                 self.records.truncate(start);
                 return Err(AppendError::Transform(fault));
             }
         }
-        if self.records.len() >= MAX_QUEUED_BYTES_PER_SOCKET {
-            self.close_records();
-        }
+        self.bound_records();
         Ok(())
     }
 
-    pub(crate) fn translate_shared(
+    fn bound_records(&mut self) {
+        if self.records.len() >= MAX_QUEUED_BYTES_PER_SOCKET {
+            self.close_records();
+        }
+    }
+
+    pub(crate) fn append_translation(
         &mut self,
         packet: &[u8],
-    ) -> Result<Option<Bytes>, TransformFault> {
-        self.scratch.clear();
-        Ok(match self.transform.outbound(packet, &mut self.scratch)? {
-            Translated::Unchanged => None,
-            Translated::Written => Some(self.scratch.split().freeze()),
-        })
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<Translated, TransformFault> {
+        let start = self.records.len();
+        let translated =
+            self.transform
+                .outbound(packet, &mut self.records, &mut buffers.translation);
+        if translated != Ok(Translated::Written) {
+            self.records.truncate(start);
+        }
+        self.bound_records();
+        translated
     }
 
     pub(crate) fn frames_unchanged(&self) -> bool {
@@ -143,19 +193,19 @@ impl<T: FrameTransform> WriterQueue<T> {
         self.transform.take_inbound_fact()
     }
 
-    pub(crate) fn append_records(&mut self, records: Bytes) -> Result<usize, TransformFault> {
-        let records = self.translate(records)?;
-        Ok(self.append_translated(records))
-    }
-
-    pub(crate) fn append_translated(&mut self, records: Bytes) -> usize {
+    pub(crate) fn append_records(
+        &mut self,
+        records: Bytes,
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<usize, TransformFault> {
+        let records = self.translate(records, buffers)?;
         if records.is_empty() {
-            return 0;
+            return Ok(0);
         }
         let count = packets(&records).count();
         self.close_records();
         self.push(OutboundPart::Packets(records));
-        count
+        Ok(count)
     }
 
     pub(crate) fn append_framed(&mut self, frame: Bytes, packet: Bytes) {
@@ -163,8 +213,12 @@ impl<T: FrameTransform> WriterQueue<T> {
         self.push(OutboundPart::Framed { frame, packet });
     }
 
-    pub(crate) fn append_deferred(&mut self, records: Bytes) -> Result<usize, TransformFault> {
-        let records = self.translate(records)?;
+    pub(crate) fn append_deferred(
+        &mut self,
+        records: Bytes,
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<usize, TransformFault> {
+        let records = self.translate(records, buffers)?;
         if records.is_empty() {
             return Ok(0);
         }
@@ -180,13 +234,21 @@ impl<T: FrameTransform> WriterQueue<T> {
         self.close();
     }
 
-    fn translate(&mut self, records: Bytes) -> Result<Bytes, TransformFault> {
+    fn translate(
+        &mut self,
+        records: Bytes,
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<Bytes, TransformFault> {
+        let FrameBuffers {
+            translated,
+            translation,
+        } = buffers;
         let mut rebuilt: Option<BytesMut> = None;
         let mut offset = 0;
         for record in record_slices(&records) {
-            self.scratch.clear();
+            translated.clear();
             let encoded = record.get(RECORD_LENGTH_BYTES..).unwrap_or_default();
-            match self.transform.outbound(encoded, &mut self.scratch)? {
+            match self.transform.outbound(encoded, translated, translation)? {
                 Translated::Unchanged => {
                     if let Some(rebuilt) = &mut rebuilt {
                         rebuilt.extend_from_slice(record);
@@ -196,7 +258,7 @@ impl<T: FrameTransform> WriterQueue<T> {
                     .get_or_insert_with(|| {
                         BytesMut::from(records.get(..offset).unwrap_or_default())
                     })
-                    .extend_from_slice(&self.scratch),
+                    .extend_from_slice(translated),
             }
             offset = offset.saturating_add(record.len());
         }
@@ -211,6 +273,7 @@ impl<T> WriterQueue<T> {
             self.push(part);
         }
         self.deferred_bytes = 0;
+        self.deferred.shrink_to(PARTS_KEPT_WHILE_IDLE);
     }
 
     pub(crate) fn switch_compression(&mut self, threshold: CompressionThreshold) {
@@ -251,6 +314,9 @@ impl<T> WriterQueue<T> {
             self.deferred_bytes = self.deferred_bytes.saturating_sub(part.len());
             batch.push(part);
         }
+        if self.deferred.is_empty() {
+            self.deferred.shrink_to(PARTS_KEPT_WHILE_IDLE);
+        }
         (!batch.parts.is_empty()).then_some(batch)
     }
 
@@ -278,7 +344,11 @@ impl<T> WriterQueue<T> {
 
     fn close_records(&mut self) {
         if !self.records.is_empty() {
-            let records = self.records.split().freeze();
+            let records = if self.records.len() > SHARED_BLOCK_BATCH_BYTES {
+                Bytes::copy_from_slice(&mem::take(&mut self.records))
+            } else {
+                self.records.split().freeze()
+            };
             self.push(OutboundPart::Packets(records));
         }
     }
@@ -389,12 +459,74 @@ pub(crate) enum Stop {
     Ended(EndReason),
 }
 
-pub(crate) struct FrameWriter<T = Identity> {
+enum WireChunk {
+    Framed(Range<usize>),
+    Shared(Bytes),
+}
+
+struct Unsent<'a> {
+    framed: &'a [u8],
+    chunks: &'a mut VecDeque<WireChunk>,
+}
+
+impl WireChunk {
+    fn bytes<'a>(&'a self, framed: &'a [u8]) -> &'a [u8] {
+        match self {
+            Self::Framed(range) => framed.get(range.clone()).unwrap_or_default(),
+            Self::Shared(frame) => frame,
+        }
+    }
+}
+
+impl Buf for Unsent<'_> {
+    fn remaining(&self) -> usize {
+        self.chunks
+            .iter()
+            .map(|chunk| chunk.bytes(self.framed).len())
+            .sum()
+    }
+
+    fn has_remaining(&self) -> bool {
+        !self.chunks.is_empty()
+    }
+
+    fn chunk(&self) -> &[u8] {
+        self.chunks
+            .front()
+            .map_or(&[], |chunk| chunk.bytes(self.framed))
+    }
+
+    fn chunks_vectored<'a>(&'a self, slices: &mut [IoSlice<'a>]) -> usize {
+        slices
+            .iter_mut()
+            .zip(self.chunks.iter())
+            .map(|(slice, chunk)| *slice = IoSlice::new(chunk.bytes(self.framed)))
+            .count()
+    }
+
+    fn advance(&mut self, mut written: usize) {
+        while let Some(chunk) = self.chunks.front_mut() {
+            let len = chunk.bytes(self.framed).len();
+            if written < len {
+                match chunk {
+                    WireChunk::Framed(range) => range.start = range.start.saturating_add(written),
+                    WireChunk::Shared(frame) => frame.advance(written),
+                }
+                return;
+            }
+            written = written.saturating_sub(len);
+            self.chunks.pop_front();
+        }
+    }
+}
+
+pub(crate) struct FrameWriter<T: FrameTransform = Identity> {
     encoder: PacketEncoder,
     compression: CompressionThreshold,
     cipher: Option<StreamEncryptor>,
     transform: T,
-    scratch: BytesMut,
+    buffers: FrameBuffers<T>,
+    chunks: VecDeque<WireChunk>,
     closer: Option<Closer>,
 }
 
@@ -409,7 +541,8 @@ impl<T: FrameTransform> FrameWriter<T> {
             compression,
             cipher: None,
             transform,
-            scratch: BytesMut::new(),
+            buffers: FrameBuffers::default(),
+            chunks: VecDeque::new(),
             closer: None,
         }
     }
@@ -436,11 +569,55 @@ impl<T: FrameTransform> FrameWriter<T> {
         self.closer.as_ref().map(|closer| closer.phase)
     }
 
-    pub(crate) fn frame_into(
+    pub(crate) fn chunks(&self) -> impl Iterator<Item = &[u8]> {
+        let framed = self.encoder.framed();
+        self.chunks.iter().map(move |chunk| chunk.bytes(framed))
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.chunks.clear();
+        self.encoder.clear();
+    }
+
+    pub(crate) async fn write_to<W: AsyncWrite + Unpin>(
         &mut self,
-        batch: OutboundBatch,
-        chunks: &mut Vec<Bytes>,
-    ) -> Option<Stop> {
+        writer: &mut W,
+    ) -> io::Result<()> {
+        let mut unsent = Unsent {
+            framed: self.encoder.framed(),
+            chunks: &mut self.chunks,
+        };
+        writer.write_all_buf(&mut unsent).await?;
+        self.encoder.clear();
+        Ok(())
+    }
+
+    fn capacity(&self) -> usize {
+        self.encoder
+            .capacity()
+            .saturating_add(self.buffers.capacity())
+    }
+
+    pub(crate) fn release_large_buffers(&mut self) {
+        if self.capacity() > KEPT_WHILE_IDLE {
+            drop(self.encoder.take());
+            self.buffers = FrameBuffers::default();
+        }
+        self.chunks.shrink_to(PARTS_KEPT_WHILE_IDLE);
+    }
+
+    pub(crate) fn frame(&mut self, batch: OutboundBatch) -> Option<Stop> {
+        let stop = self.frame_parts(batch);
+        self.end_batch();
+        stop
+    }
+
+    fn end_batch(&mut self) {
+        self.close_framed();
+        self.encoder.release_compressor();
+    }
+
+    fn frame_parts(&mut self, batch: OutboundBatch) -> Option<Stop> {
         for part in batch.parts {
             let stop = match part {
                 OutboundPart::Packets(records) => {
@@ -448,8 +625,7 @@ impl<T: FrameTransform> FrameWriter<T> {
                 }
                 OutboundPart::Shared(packet) => self.append(&packet),
                 OutboundPart::Framed { frame, packet } => {
-                    self.take_into(chunks);
-                    self.push_chunk(frame, chunks);
+                    self.push_shared(frame);
                     self.observe(&packet);
                     None
                 }
@@ -458,7 +634,7 @@ impl<T: FrameTransform> FrameWriter<T> {
                     None
                 }
                 OutboundPart::Cipher(key) => {
-                    self.take_into(chunks);
+                    self.close_framed();
                     if self.cipher.is_none() {
                         self.cipher = Some(StreamEncryptor::new(&key));
                     }
@@ -478,34 +654,33 @@ impl<T: FrameTransform> FrameWriter<T> {
                 }
             };
             if stop.is_some() {
-                self.take_into(chunks);
                 return stop;
             }
         }
-        self.take_into(chunks);
         None
     }
 
-    pub(crate) fn challenge(&mut self, payload: i64, chunks: &mut Vec<Bytes>) -> Option<Stop> {
+    pub(crate) fn challenge(&mut self, payload: i64) -> Option<Stop> {
         let state = self.phase()?.state()?;
         let keep_alive = KeepAlive { payload };
-        self.scratch.clear();
+        let FrameBuffers {
+            translated: record,
+            translation,
+        } = &mut self.buffers;
+        record.clear();
         let encoded = match state {
-            ConnectionState::Configuration => write_record(
-                &mut self.scratch,
-                &configuration::ClientboundKeepAlive(keep_alive),
-            ),
-            ConnectionState::Game => {
-                write_record(&mut self.scratch, &game::ClientboundKeepAlive(keep_alive))
+            ConnectionState::Configuration => {
+                write_record(record, &configuration::ClientboundKeepAlive(keep_alive))
             }
+            ConnectionState::Game => write_record(record, &game::ClientboundKeepAlive(keep_alive)),
             _ => return None,
         };
         if let Err(error) = encoded {
             warn!("the keep-alive could not be encoded: {error:#}");
             return None;
         }
-        let native = self.scratch.get(RECORD_LENGTH_BYTES..).unwrap_or_default();
-        let packet = self.transform.connection_packet(state, native);
+        let native = record.get(RECORD_LENGTH_BYTES..).unwrap_or_default();
+        let packet = self.transform.connection_packet(state, native, translation);
         let stop = match self.encoder.append_encoded(packet, self.compression) {
             Ok(()) => None,
             Err(error) => Some(self.end(
@@ -513,19 +688,23 @@ impl<T: FrameTransform> FrameWriter<T> {
                 CloseClass::Internal,
             )),
         };
-        self.take_into(chunks);
+        self.end_batch();
         stop
     }
 
     fn append(&mut self, packet: &[u8]) -> Option<Stop> {
-        self.scratch.clear();
-        match self.transform.frame(packet, &mut self.scratch) {
+        self.buffers.translated.clear();
+        match self.transform.frame(
+            packet,
+            &mut self.buffers.translated,
+            &mut self.buffers.translation,
+        ) {
             Ok(Translated::Unchanged) => self.encode(packet, CloseClass::Protocol),
             Ok(Translated::Written) => {
-                let written = mem::take(&mut self.scratch);
+                let written = mem::take(&mut self.buffers.translated);
                 let stop =
                     packets(&written).find_map(|packet| self.encode(packet, CloseClass::Internal));
-                self.scratch = written;
+                self.buffers.translated = written;
                 stop
             }
             Err(fault) => Some(self.end(EndReason::Transform(fault), CloseClass::Internal)),
@@ -556,9 +735,9 @@ impl<T: FrameTransform> FrameWriter<T> {
         Stop::Ended(reason)
     }
 
-    pub(crate) fn time_out(&mut self, chunks: &mut Vec<Bytes>) -> Stop {
+    pub(crate) fn time_out(&mut self) -> Stop {
         let stop = self.end(EndReason::Timeout, CloseClass::Timeout);
-        self.take_into(chunks);
+        self.end_batch();
         stop
     }
 
@@ -572,36 +751,35 @@ impl<T: FrameTransform> FrameWriter<T> {
         let Some(native) = closer.bodies.body(state, class) else {
             return;
         };
-        let body = self.transform.connection_packet(state, native);
+        let body = self
+            .transform
+            .connection_packet(state, native, &mut self.buffers.translation);
         if let Err(error) = self.encoder.append_encoded(body, self.compression) {
             warn!("the disconnect could not be framed: {error:#}");
         }
     }
 }
 
-impl<T> FrameWriter<T> {
-    fn take_into(&mut self, chunks: &mut Vec<Bytes>) {
-        let framed = self.encoder.take();
-        if framed.is_empty() {
-            return;
+impl<T: FrameTransform> FrameWriter<T> {
+    fn close_framed(&mut self) {
+        let cipher = &mut self.cipher;
+        let range = self.encoder.seal(|bytes| {
+            if let Some(cipher) = cipher {
+                cipher.encrypt(bytes);
+            }
+        });
+        if !range.is_empty() {
+            self.chunks.push_back(WireChunk::Framed(range));
         }
-        let Some(cipher) = &mut self.cipher else {
-            chunks.push(framed.freeze());
-            return;
-        };
-        let mut sealed = framed;
-        cipher.encrypt(&mut sealed);
-        chunks.push(sealed.freeze());
     }
 
-    fn push_chunk(&mut self, chunk: Bytes, chunks: &mut Vec<Bytes>) {
-        let Some(cipher) = &mut self.cipher else {
-            chunks.push(chunk);
-            return;
-        };
-        let mut sealed = BytesMut::from(&chunk[..]);
-        cipher.encrypt(&mut sealed);
-        chunks.push(sealed.freeze());
+    fn push_shared(&mut self, frame: Bytes) {
+        if self.cipher.is_some() {
+            self.encoder.append_framed(&frame);
+        } else {
+            self.close_framed();
+            self.chunks.push_back(WireChunk::Shared(frame));
+        }
     }
 }
 
@@ -609,7 +787,6 @@ impl<T> FrameWriter<T> {
 pub struct OutboundReceiver {
     batches: tokio::sync::mpsc::Receiver<OutboundBatch>,
     frames: FrameWriter,
-    chunks: Vec<Bytes>,
     _end: tokio::sync::watch::Sender<Option<EndReason>>,
 }
 
@@ -626,7 +803,6 @@ impl OutboundReceiver {
                 CompressionThreshold::default(),
                 Identity,
             ),
-            chunks: Vec::new(),
             _end: end,
         }
     }
@@ -634,9 +810,11 @@ impl OutboundReceiver {
     pub fn try_recv(&mut self) -> Result<Bytes, tokio::sync::mpsc::error::TryRecvError> {
         loop {
             let batch = self.batches.try_recv()?;
-            self.frames.frame_into(batch, &mut self.chunks);
-            if !self.chunks.is_empty() {
-                return Ok(self.chunks.drain(..).flatten().collect());
+            self.frames.frame(batch);
+            let wire: Vec<u8> = self.frames.chunks().flatten().copied().collect();
+            self.frames.clear();
+            if !wire.is_empty() {
+                return Ok(wire.into());
             }
         }
     }
@@ -670,10 +848,17 @@ mod tests {
     }
 
     impl FrameTransform for Twice {
+        type Buffers = ();
+
+        fn capacity((): &()) -> usize {
+            0
+        }
+
         fn inbound(
             &mut self,
             _frame: &PacketFrame,
             _out: &mut Vec<PacketFrame>,
+            (): &mut (),
         ) -> Result<Translated, TransformFault> {
             Ok(Translated::Unchanged)
         }
@@ -682,6 +867,7 @@ mod tests {
             &mut self,
             packet: &[u8],
             records: &mut BytesMut,
+            (): &mut (),
         ) -> Result<Translated, TransformFault> {
             Self::double(packet, records)
         }
@@ -690,6 +876,7 @@ mod tests {
             &mut self,
             packet: &[u8],
             records: &mut BytesMut,
+            (): &mut (),
         ) -> Result<Translated, TransformFault> {
             Self::double(packet, records)
         }
@@ -698,6 +885,7 @@ mod tests {
             &'a mut self,
             _state: ConnectionState,
             native: &'a [u8],
+            (): &'a mut (),
         ) -> &'a [u8] {
             native
         }
@@ -751,11 +939,10 @@ mod tests {
 
         let mut writer = FrameWriter::new(PacketEncoder::new(), CompressionThreshold(-1), Identity)
             .with_disconnect(Some(bodies), EndpointProfile::NATIVE);
-        let mut chunks = Vec::new();
         while let Some(batch) = queue.pop() {
-            writer.frame_into(batch, &mut chunks);
+            writer.frame(batch);
         }
-        chunks.iter().flatten().copied().collect()
+        writer.chunks().flatten().copied().collect()
     }
 
     fn login_finished() -> Vec<u8> {
@@ -784,9 +971,13 @@ mod tests {
     fn a_cipher_switch_encrypts_from_the_next_frame_and_no_earlier() {
         let key = StreamKey::new([7; 16], [9; 16]);
         let mut queue = WriterQueue::<Identity>::default();
-        queue.append(&keep_alive(1)).unwrap();
+        queue
+            .append(&keep_alive(1), &mut FrameBuffers::default())
+            .unwrap();
         queue.switch_cipher(key.clone());
-        queue.append(&keep_alive(2)).unwrap();
+        queue
+            .append(&keep_alive(2), &mut FrameBuffers::default())
+            .unwrap();
         queue.append_framed(
             Bytes::from_static(&[3, 0xAA, 0xBB, 0xCC]),
             Bytes::from_static(&[0xAA, 0xBB, 0xCC]),
@@ -794,11 +985,10 @@ mod tests {
         queue.close();
 
         let mut writer = FrameWriter::new(PacketEncoder::new(), CompressionThreshold(-1), Identity);
-        let mut chunks = Vec::new();
         while let Some(batch) = queue.pop() {
-            writer.frame_into(batch, &mut chunks);
+            writer.frame(batch);
         }
-        let wire: Vec<u8> = chunks.iter().flatten().copied().collect();
+        let wire: Vec<u8> = writer.chunks().flatten().copied().collect();
 
         let mut plain = PacketEncoder::new();
         plain
@@ -808,7 +998,7 @@ mod tests {
         plain
             .append_packet(&keep_alive(2), CompressionThreshold(-1))
             .unwrap();
-        let mut sealed = plain.take().to_vec();
+        let mut sealed = plain.take();
         sealed.extend_from_slice(&[3, 0xAA, 0xBB, 0xCC]);
 
         let (head, tail) = wire.split_at(first.len());
@@ -822,8 +1012,12 @@ mod tests {
     fn a_packet_written_after_deferred_entity_bytes_reaches_the_writer_first() {
         let mut queue = WriterQueue::<Identity>::default();
         let entities = entity_records(0, 1000);
-        queue.append_deferred(entities.clone()).unwrap();
-        queue.append(&keep_alive(-1)).unwrap();
+        queue
+            .append_deferred(entities.clone(), &mut FrameBuffers::default())
+            .unwrap();
+        queue
+            .append(&keep_alive(-1), &mut FrameBuffers::default())
+            .unwrap();
         queue.close();
 
         assert_eq!(contents(&queue.pop().unwrap()), vec![ordered_record(-1)]);
@@ -836,7 +1030,9 @@ mod tests {
         let mut queue = WriterQueue::<Identity>::default();
         let records = entity_records(0, 2000);
         for _ in 0..64 {
-            queue.append_deferred(records.clone()).unwrap();
+            queue
+                .append_deferred(records.clone(), &mut FrameBuffers::default())
+                .unwrap();
         }
         let first = queue.pop().unwrap();
         assert!(
@@ -849,9 +1045,13 @@ mod tests {
     fn a_fence_keeps_the_deferred_bytes_before_the_next_packet() {
         let mut queue = WriterQueue::<Identity>::default();
         let entities = entity_records(0, 10);
-        queue.append_deferred(entities.clone()).unwrap();
+        queue
+            .append_deferred(entities.clone(), &mut FrameBuffers::default())
+            .unwrap();
         queue.fence();
-        queue.append(&keep_alive(-1)).unwrap();
+        queue
+            .append(&keep_alive(-1), &mut FrameBuffers::default())
+            .unwrap();
         queue.close();
 
         assert_eq!(
@@ -864,22 +1064,37 @@ mod tests {
     #[test]
     fn a_translating_transform_rewrites_each_packet_at_both_stages() {
         let mut queue = WriterQueue::new(CompressionThreshold(-1), Twice);
-        assert!(queue.append(&keep_alive(1)).is_ok());
-        assert_eq!(queue.append_records(entity_records(2, 2)).unwrap(), 4);
-        assert_eq!(queue.append_deferred(entity_records(4, 1)).unwrap(), 2);
-        let shared = queue
-            .translate_shared(ordered_record(5).get(RECORD_LENGTH_BYTES..).unwrap())
-            .unwrap()
-            .unwrap();
-        assert_eq!(queue.append_translated(shared), 2);
+        assert!(
+            queue
+                .append(&keep_alive(1), &mut FrameBuffers::default())
+                .is_ok()
+        );
+        assert_eq!(
+            queue
+                .append_records(entity_records(2, 2), &mut FrameBuffers::default())
+                .unwrap(),
+            4
+        );
+        assert_eq!(
+            queue
+                .append_deferred(entity_records(4, 1), &mut FrameBuffers::default())
+                .unwrap(),
+            2
+        );
+        assert_eq!(
+            queue.append_translation(
+                ordered_record(5).get(RECORD_LENGTH_BYTES..).unwrap(),
+                &mut FrameBuffers::default()
+            ),
+            Ok(Translated::Written)
+        );
         queue.close();
 
         let mut writer = FrameWriter::new(PacketEncoder::new(), CompressionThreshold(-1), Twice);
-        let mut chunks = Vec::new();
         while let Some(batch) = queue.pop() {
-            assert_eq!(writer.frame_into(batch, &mut chunks), None);
+            assert_eq!(writer.frame(batch), None);
         }
-        let wire: Vec<u8> = chunks.iter().flatten().copied().collect();
+        let wire: Vec<u8> = writer.chunks().flatten().copied().collect();
 
         let mut expected = PacketEncoder::new();
         for payload in [1, 2, 3, 5, 4] {
@@ -899,19 +1114,143 @@ mod tests {
         let records = entity_records(1, 3);
         let record = ordered_record(9);
         let packet = record.get(RECORD_LENGTH_BYTES..).unwrap();
-        assert!(queue.append(&keep_alive(0)).is_ok());
+        assert!(
+            queue
+                .append(&keep_alive(0), &mut FrameBuffers::default())
+                .is_ok()
+        );
         for _ in 0..4 {
             assert_eq!(writer.append(packet), None);
         }
-        writer.take_into(&mut Vec::with_capacity(1));
+        writer.close_framed();
+        writer.clear();
+        let mut buffers = FrameBuffers::default();
 
         let before = allocations();
-        let translated = queue.translate(records.clone()).unwrap();
-        let shared = queue.translate_shared(packet).unwrap();
+        let translated = queue.translate(records.clone(), &mut buffers).unwrap();
+        let shared = queue.append_translation(packet, &mut buffers).unwrap();
         let framed = writer.append(packet);
         assert_eq!(allocations() - before, 0);
         assert_eq!(translated.as_ptr(), records.as_ptr());
-        assert_eq!(shared, None);
+        assert_eq!(shared, Translated::Unchanged);
         assert_eq!(framed, None);
+    }
+
+    #[test]
+    fn a_small_batch_reuses_its_block_and_a_large_batch_takes_an_exact_one() {
+        let mut queue = WriterQueue::new(CompressionThreshold(-1), Twice);
+        let mut buffers = FrameBuffers::default();
+        let mut batch_of = |queue: &mut WriterQueue<Twice>, len: usize| {
+            queue
+                .append_translation(&vec![1; len], &mut buffers)
+                .unwrap();
+            queue.close();
+            let Some(OutboundPart::Packets(records)) = queue.pop().unwrap().parts.pop() else {
+                panic!("translated records are packets");
+            };
+            records
+        };
+
+        let block = batch_of(&mut queue, 100).as_ptr();
+        for _ in 0..3 {
+            assert_eq!(batch_of(&mut queue, 100).as_ptr(), block);
+        }
+
+        let large = batch_of(&mut queue, SHARED_BLOCK_BATCH_BYTES + 1);
+        assert_eq!(queue.records.capacity(), 0);
+        let large = large.try_into_mut().unwrap();
+        assert_eq!(large.capacity(), large.len());
+    }
+
+    #[test]
+    fn a_write_that_stops_anywhere_continues_at_the_next_byte() {
+        let framed: Vec<u8> = (0..10).collect();
+        let shared = Bytes::from_static(&[100, 101, 102]);
+        let expected = [&framed[..4], &shared, &framed[4..], &shared].concat();
+        for step in 1..=expected.len() {
+            let mut chunks = VecDeque::from([
+                WireChunk::Framed(0..4),
+                WireChunk::Shared(shared.clone()),
+                WireChunk::Framed(4..10),
+                WireChunk::Shared(shared.clone()),
+            ]);
+            let mut unsent = Unsent {
+                framed: &framed,
+                chunks: &mut chunks,
+            };
+            let mut sent = Vec::new();
+            while unsent.has_remaining() {
+                let mut slices = [IoSlice::new(&[]); 3];
+                let filled = unsent.chunks_vectored(&mut slices);
+                let ready: Vec<u8> = slices[..filled]
+                    .iter()
+                    .flat_map(|slice| slice.iter())
+                    .copied()
+                    .collect();
+                let written = step.min(ready.len());
+                sent.extend_from_slice(&ready[..written]);
+                unsent.advance(written);
+            }
+            assert_eq!(sent, expected, "step {step}");
+        }
+    }
+
+    fn capacity_after_an_idle_writer<T: FrameTransform>(
+        transform: T,
+        compression: CompressionThreshold,
+        body: &[u8],
+    ) -> (usize, usize) {
+        let mut queue = WriterQueue::<Identity>::default();
+        queue.append_shared(Bytes::copy_from_slice(body));
+        queue.close();
+        let mut writer = FrameWriter::new(PacketEncoder::new(), compression, transform);
+        assert_eq!(writer.frame(queue.pop().unwrap()), None);
+        writer.clear();
+        let busy = writer.capacity();
+        writer.release_large_buffers();
+        (busy, writer.capacity())
+    }
+
+    #[test]
+    fn an_idle_writer_keeps_small_buffers_and_gives_up_large_ones() {
+        let off = CompressionThreshold(-1);
+        let small = vec![1; 1024];
+        let large = vec![1; KEPT_WHILE_IDLE + 1];
+        let mut noise = 1u32;
+        let incompressible: Vec<u8> = large
+            .iter()
+            .map(|_| {
+                noise = noise.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                noise.to_be_bytes()[0]
+            })
+            .collect();
+        let rows = [
+            (
+                "small",
+                capacity_after_an_idle_writer(Identity, off, &small),
+            ),
+            (
+                "small translated",
+                capacity_after_an_idle_writer(Twice, off, &small),
+            ),
+            (
+                "large",
+                capacity_after_an_idle_writer(Identity, off, &large),
+            ),
+            (
+                "large compressed",
+                capacity_after_an_idle_writer(Identity, CompressionThreshold(256), &incompressible),
+            ),
+            (
+                "large translated",
+                capacity_after_an_idle_writer(Twice, off, &large),
+            ),
+        ];
+        for (name, (busy, idle)) in rows {
+            assert!(busy > 0, "{name}");
+            let kept = if busy > KEPT_WHILE_IDLE { 0 } else { busy };
+            assert_eq!(idle, kept, "{name}");
+            assert_eq!(busy > KEPT_WHILE_IDLE, name.starts_with("large"), "{name}");
+        }
     }
 }

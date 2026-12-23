@@ -53,7 +53,7 @@ fn code_of_conduct(
         return Err(MALFORMED);
     }
     let dialog = rules_dialog(text);
-    out.edit(&mut session.edits, target::SHOW_DIALOG, &[], |e| {
+    out.edit(target::SHOW_DIALOG, &[], |e| {
         let here = e.here();
         e.insert(&here, &dialog)
     })?;

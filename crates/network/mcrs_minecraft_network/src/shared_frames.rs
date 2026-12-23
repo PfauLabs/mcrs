@@ -87,7 +87,8 @@ impl SharedFrames {
             }));
         }
         self.encoder.append_encoded(packet, compression)?;
-        let frame = self.encoder.take().freeze();
+        let frame = Bytes::copy_from_slice(self.encoder.framed());
+        self.encoder.clear();
         entry.frames.push(ThresholdFrame {
             compression,
             frame: frame.clone(),
@@ -96,5 +97,25 @@ impl SharedFrames {
             frame,
             append: SharedAppend::FrameMade,
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_compressed_frame_holds_no_more_memory_than_its_bytes() {
+        let packet = Bytes::from(vec![7; 100_000]);
+        let mut frames = SharedFrames::default();
+        frames.add_recipient(&packet);
+        frames.add_recipient(&packet);
+        let found = frames
+            .frame(&packet, CompressionThreshold(256))
+            .unwrap()
+            .unwrap();
+        frames.clear();
+        let frame = found.frame.try_into_mut().unwrap();
+        assert_eq!(frame.capacity(), frame.len());
     }
 }

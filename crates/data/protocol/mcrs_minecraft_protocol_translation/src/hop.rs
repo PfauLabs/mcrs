@@ -73,18 +73,18 @@ const COMPILED: &[Hop] = &[
 #[cfg(feature = "oldest-777")]
 const RULES_777: HopRules = HopRules {
     profile: || EndpointProfile::of(hop777::HOP.protocol),
-    down: |hop, shared, states, phase, frame, out| {
+    down: |hop, shared, states, phase, frame, out, rebuilt| {
         rules::down(
             &hop777::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v777, out),
+            &mut Ctx::new(hop, shared, &mut states.v777, out, rebuilt),
             phase,
             frame,
         )
     },
-    up: |hop, shared, states, phase, frame, out| {
+    up: |hop, shared, states, phase, frame, out, rebuilt| {
         rules::up(
             &hop777::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v777, out),
+            &mut Ctx::new(hop, shared, &mut states.v777, out, rebuilt),
             phase,
             frame,
         )
@@ -96,18 +96,18 @@ const RULES_777: HopRules = HopRules {
 #[cfg(feature = "oldest-776")]
 const RULES_776: HopRules = HopRules {
     profile: || EndpointProfile::of(hop776::HOP.protocol),
-    down: |hop, shared, states, phase, frame, out| {
+    down: |hop, shared, states, phase, frame, out, rebuilt| {
         rules::down(
             &hop776::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v776, out),
+            &mut Ctx::new(hop, shared, &mut states.v776, out, rebuilt),
             phase,
             frame,
         )
     },
-    up: |hop, shared, states, phase, frame, out| {
+    up: |hop, shared, states, phase, frame, out, rebuilt| {
         rules::up(
             &hop776::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v776, out),
+            &mut Ctx::new(hop, shared, &mut states.v776, out, rebuilt),
             phase,
             frame,
         )
@@ -119,18 +119,18 @@ const RULES_776: HopRules = HopRules {
 #[cfg(feature = "oldest-775")]
 const RULES_775: HopRules = HopRules {
     profile: || EndpointProfile::of(hop775::HOP.protocol),
-    down: |hop, shared, _, phase, frame, out| {
+    down: |hop, shared, _, phase, frame, out, rebuilt| {
         rules::down(
             &hop775::HOP,
-            &mut Ctx::new(hop, shared, &mut (), out),
+            &mut Ctx::new(hop, shared, &mut (), out, rebuilt),
             phase,
             frame,
         )
     },
-    up: |hop, shared, _, phase, frame, out| {
+    up: |hop, shared, _, phase, frame, out, rebuilt| {
         rules::up(
             &hop775::HOP,
-            &mut Ctx::new(hop, shared, &mut (), out),
+            &mut Ctx::new(hop, shared, &mut (), out, rebuilt),
             phase,
             frame,
         )
@@ -142,18 +142,18 @@ const RULES_775: HopRules = HopRules {
 #[cfg(feature = "oldest-774")]
 const RULES_774: HopRules = HopRules {
     profile: || EndpointProfile::of(hop774::HOP.protocol),
-    down: |hop, shared, states, phase, frame, out| {
+    down: |hop, shared, states, phase, frame, out, rebuilt| {
         rules::down(
             &hop774::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v774, out),
+            &mut Ctx::new(hop, shared, &mut states.v774, out, rebuilt),
             phase,
             frame,
         )
     },
-    up: |hop, shared, states, phase, frame, out| {
+    up: |hop, shared, states, phase, frame, out, rebuilt| {
         rules::up(
             &hop774::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v774, out),
+            &mut Ctx::new(hop, shared, &mut states.v774, out, rebuilt),
             phase,
             frame,
         )
@@ -165,24 +165,24 @@ const RULES_774: HopRules = HopRules {
 #[cfg(feature = "oldest-773")]
 const RULES_773: HopRules = HopRules {
     profile: || EndpointProfile::of(hop773::HOP.protocol),
-    down: |hop, shared, states, phase, frame, out| {
+    down: |hop, shared, states, phase, frame, out, rebuilt| {
         rules::down(
             &hop773::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v773, out),
+            &mut Ctx::new(hop, shared, &mut states.v773, out, rebuilt),
             phase,
             frame,
         )
     },
-    up: |hop, shared, states, phase, frame, out| {
+    up: |hop, shared, states, phase, frame, out, rebuilt| {
         rules::up(
             &hop773::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v773, out),
+            &mut Ctx::new(hop, shared, &mut states.v773, out, rebuilt),
             phase,
             frame,
         )
     },
     session_scope: |phase, id| hop773::HOP.is_session(phase, id),
-    level_end: Some(|_, _, states, _| {
+    level_end: Some(|_, _, states, _, _| {
         states.v773.level_end();
         Ok(())
     }),
@@ -191,43 +191,43 @@ const RULES_773: HopRules = HopRules {
 #[cfg(feature = "oldest-772")]
 const RULES_772: HopRules = HopRules {
     profile: || EndpointProfile::of(hop772::HOP.protocol),
-    down: |hop, shared, states, phase, frame, out| {
+    down: |hop, shared, states, phase, frame, out, rebuilt| {
         rules::down(
             &hop772::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v772, out),
+            &mut Ctx::new(hop, shared, &mut states.v772, out, rebuilt),
             phase,
             frame,
         )
     },
-    up: |hop, shared, states, phase, frame, out| {
+    up: |hop, shared, states, phase, frame, out, rebuilt| {
         rules::up(
             &hop772::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v772, out),
+            &mut Ctx::new(hop, shared, &mut states.v772, out, rebuilt),
             phase,
             frame,
         )
     },
     session_scope: |phase, id| hop772::HOP.is_session(phase, id),
-    level_end: Some(|hop, shared, states, out| {
-        hop772::level_end(&mut Ctx::new(hop, shared, &mut states.v772, out))
+    level_end: Some(|hop, shared, states, out, rebuilt| {
+        hop772::level_end(&mut Ctx::new(hop, shared, &mut states.v772, out, rebuilt))
     }),
 };
 
 #[cfg(feature = "oldest-771")]
 const RULES_771: HopRules = HopRules {
     profile: || EndpointProfile::of(hop771::HOP.protocol),
-    down: |hop, shared, _, phase, frame, out| {
+    down: |hop, shared, _, phase, frame, out, rebuilt| {
         rules::down(
             &hop771::HOP,
-            &mut Ctx::new(hop, shared, &mut (), out),
+            &mut Ctx::new(hop, shared, &mut (), out, rebuilt),
             phase,
             frame,
         )
     },
-    up: |hop, shared, _, phase, frame, out| {
+    up: |hop, shared, _, phase, frame, out, rebuilt| {
         rules::up(
             &hop771::HOP,
-            &mut Ctx::new(hop, shared, &mut (), out),
+            &mut Ctx::new(hop, shared, &mut (), out, rebuilt),
             phase,
             frame,
         )
@@ -239,24 +239,24 @@ const RULES_771: HopRules = HopRules {
 #[cfg(feature = "oldest-770")]
 const RULES_770: HopRules = HopRules {
     profile: || EndpointProfile::of(hop770::HOP.protocol),
-    down: |hop, shared, states, phase, frame, out| {
+    down: |hop, shared, states, phase, frame, out, rebuilt| {
         rules::down(
             &hop770::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v770, out),
+            &mut Ctx::new(hop, shared, &mut states.v770, out, rebuilt),
             phase,
             frame,
         )
     },
-    up: |hop, shared, states, phase, frame, out| {
+    up: |hop, shared, states, phase, frame, out, rebuilt| {
         rules::up(
             &hop770::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v770, out),
+            &mut Ctx::new(hop, shared, &mut states.v770, out, rebuilt),
             phase,
             frame,
         )
     },
     session_scope: |phase, id| hop770::HOP.is_session(phase, id),
-    level_end: Some(|_, _, states, _| {
+    level_end: Some(|_, _, states, _, _| {
         states.v770.forget_entities();
         Ok(())
     }),
@@ -265,24 +265,24 @@ const RULES_770: HopRules = HopRules {
 #[cfg(feature = "oldest-769")]
 const RULES_769: HopRules = HopRules {
     profile: || EndpointProfile::of(hop769::HOP.protocol),
-    down: |hop, shared, states, phase, frame, out| {
+    down: |hop, shared, states, phase, frame, out, rebuilt| {
         rules::down(
             &hop769::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v769, out),
+            &mut Ctx::new(hop, shared, &mut states.v769, out, rebuilt),
             phase,
             frame,
         )
     },
-    up: |hop, shared, states, phase, frame, out| {
+    up: |hop, shared, states, phase, frame, out, rebuilt| {
         rules::up(
             &hop769::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v769, out),
+            &mut Ctx::new(hop, shared, &mut states.v769, out, rebuilt),
             phase,
             frame,
         )
     },
     session_scope: |phase, id| hop769::HOP.is_session(phase, id),
-    level_end: Some(|_, _, states, _| {
+    level_end: Some(|_, _, states, _, _| {
         states.v769.forget_entities();
         Ok(())
     }),

@@ -338,7 +338,10 @@ impl Connection {
         self.next_probe = self.next_probe.wrapping_add(1);
         self.encoder
             .append_packet(&ClientboundPing { id }, self.server.threshold)?;
-        self.client.outgoing.extend_from_slice(&self.encoder.take());
+        self.client
+            .outgoing
+            .extend_from_slice(self.encoder.framed());
+        self.encoder.clear();
         self.probes.push_back(Probe {
             id,
             events: mem::take(&mut self.unprobed),
@@ -393,7 +396,9 @@ fn reframe(
     encoder: &mut PacketEncoder,
 ) -> anyhow::Result<Bytes> {
     encoder.append_encoded(packet, threshold)?;
-    Ok(split_frame(&mut encoder.take())?)
+    let mut framed = BytesMut::from(encoder.framed());
+    encoder.clear();
+    Ok(split_frame(&mut framed)?)
 }
 
 pub(crate) fn send_frame(outgoing: &mut Vec<u8>, frame: &[u8]) -> anyhow::Result<()> {

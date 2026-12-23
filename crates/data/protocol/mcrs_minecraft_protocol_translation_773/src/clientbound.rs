@@ -20,19 +20,14 @@ pub(crate) fn initialize_border(
 ) -> Result<Handled, TranslateError> {
     let session = &mut *c.session;
     let mut degraded = false;
-    c.out.edit(
-        &mut session.edits,
-        target::INITIALIZE_BORDER,
-        frame.body,
-        |e| {
-            e.bytes(BORDER_HEAD)?;
-            lerp_time(e)?;
-            e.read::<VarInt>()?;
-            e.read::<VarInt>()?;
-            degraded = warning_time(e)?;
-            Ok(())
-        },
-    )?;
+    c.out.edit(target::INITIALIZE_BORDER, frame.body, |e| {
+        e.bytes(BORDER_HEAD)?;
+        lerp_time(e)?;
+        e.read::<VarInt>()?;
+        e.read::<VarInt>()?;
+        degraded = warning_time(e)?;
+        Ok(())
+    })?;
     session.count_degraded(u64::from(degraded));
     Ok(Handled::Done)
 }
@@ -42,15 +37,10 @@ pub(crate) fn border_lerp_size(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     c.out
-        .edit(
-            &mut c.session.edits,
-            target::SET_BORDER_LERP_SIZE,
-            frame.body,
-            |e| {
-                e.bytes(BORDER_SIZES)?;
-                lerp_time(e)
-            },
-        )
+        .edit(target::SET_BORDER_LERP_SIZE, frame.body, |e| {
+            e.bytes(BORDER_SIZES)?;
+            lerp_time(e)
+        })
         .map(|()| Handled::Done)
 }
 
@@ -60,15 +50,11 @@ pub(crate) fn border_warning_delay(
 ) -> Result<Handled, TranslateError> {
     let session = &mut *c.session;
     let mut degraded = false;
-    c.out.edit(
-        &mut session.edits,
-        target::SET_BORDER_WARNING_DELAY,
-        frame.body,
-        |e| {
+    c.out
+        .edit(target::SET_BORDER_WARNING_DELAY, frame.body, |e| {
             degraded = warning_time(e)?;
             Ok(())
-        },
-    )?;
+        })?;
     session.count_degraded(u64::from(degraded));
     Ok(Handled::Done)
 }

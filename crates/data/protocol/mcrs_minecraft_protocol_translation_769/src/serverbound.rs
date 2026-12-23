@@ -26,7 +26,7 @@ pub(crate) fn signed_chat(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let target = c.target()?;
-    c.out.edit(&mut c.session.edits, target, frame.body, |e| {
+    c.out.edit(target, frame.body, |e| {
         let rest = e.rest();
         e.bytes(rest.len())?;
         let end = e.here();
@@ -44,7 +44,7 @@ pub(crate) fn container_click(
     let resynced = &mut c.session.counters.resynced;
     let state = &mut *c.state;
     c.out
-        .edit(&mut c.session.edits, target, frame.body, |e| {
+        .edit(target, frame.body, |e| {
             let container = e.read::<VarInt>()?.value().0;
             e.read::<VarInt>()?;
             e.bytes(CLICK_SLOT_LEN)?;

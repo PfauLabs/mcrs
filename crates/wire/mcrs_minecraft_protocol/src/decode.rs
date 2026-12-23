@@ -53,7 +53,7 @@ impl PacketDecoder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frame::encode_frame;
+    use crate::frame::append_frame;
 
     const PACKET_ID: u8 = 0x2A;
 
@@ -64,9 +64,15 @@ mod tests {
     }
 
     fn frame_of(packet: &[u8], threshold: i32) -> BytesMut {
-        let mut buf = BytesMut::from(packet);
-        encode_frame(&mut buf, 0, CompressionThreshold(threshold), &mut None).unwrap();
-        buf
+        let mut framed = Vec::new();
+        append_frame(
+            &mut framed,
+            packet,
+            CompressionThreshold(threshold),
+            &mut None,
+        )
+        .unwrap();
+        BytesMut::from(&framed[..])
     }
 
     const OFF: CompressionThreshold = CompressionThreshold(-1);

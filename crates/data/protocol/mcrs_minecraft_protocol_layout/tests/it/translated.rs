@@ -5,6 +5,7 @@ use mcrs_minecraft_item_shape::SHAPES_776;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol_layout::{FlagWidth, Layout, LayoutError, Walker, When, layouts};
 use mcrs_minecraft_protocol_translation_776::{HOP, State};
+use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
@@ -186,7 +187,12 @@ fn every_stack_carrying_packet_of_a_26_3_session_decodes_by_the_26_2_layout() {
         }
         let mut buf = Vec::new();
         let frame = Frame { id, body: packet };
-        let ctx = &mut Ctx::new(&hop, &mut state, &mut hop_state, Records { buf: &mut buf });
+        let (mut edits, mut rebuilt) = (Edits::default(), Vec::new());
+        let out = Records {
+            buf: &mut buf,
+            edits: &mut edits,
+        };
+        let ctx = &mut Ctx::new(&hop, &mut state, &mut hop_state, out, &mut rebuilt);
         let result = rules::down(&HOP, ctx, Phase::Game, frame);
         assert!(matches!(result, Ok(Translated::Written)), "{name}");
         assert_eq!(state.counters.dropped, 0, "{name}");

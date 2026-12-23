@@ -14,7 +14,6 @@ pub(crate) fn level_chunk(
     let degraded = &mut session.counters.degraded;
     c.out
         .edit_changed(
-            &mut session.edits,
             clientbound_target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
             frame.body,
             |e| {

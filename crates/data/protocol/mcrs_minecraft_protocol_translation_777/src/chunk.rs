@@ -41,9 +41,8 @@ pub(crate) fn level_chunk_packet(
 ) -> Result<Handled, TranslateError> {
     let states = c.hop.down.block_state;
     let biomes = BiomeContext::of(c.session)?;
-    let (sections, cache) = (&mut c.session.scratch, &mut c.state.fiddles);
+    let (sections, cache) = (&mut *c.rebuilt, &mut c.state.fiddles);
     c.out.edit(
-        &mut c.session.edits,
         clientbound_v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         frame.body,
         |e| level_chunk(e, &states, biomes, sections, cache),
@@ -62,9 +61,8 @@ pub(crate) fn chunks_biomes_packet(
         .level_height
         .ok_or(TranslateError::Internal)?;
     let sections = usize::try_from(height >> 4).map_err(|_| TranslateError::Internal)?;
-    let (containers, cache) = (&mut c.session.scratch, &mut c.state.fiddles);
+    let (containers, cache) = (&mut *c.rebuilt, &mut c.state.fiddles);
     c.out.edit(
-        &mut c.session.edits,
         clientbound_v777::play_clientbound::CHUNKS_BIOMES,
         frame.body,
         |e| chunks_biomes(e, biomes, sections, containers, cache),

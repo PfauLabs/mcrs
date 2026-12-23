@@ -54,27 +54,22 @@ const DOWN: &[HookRow<State>] = &[
         entity::position_sync(c.session, f.body, &mut c.out)
     }),
     HookRow::play(source::MOVE_ENTITY_POS, |c, f| {
-        entity::relative_move(&mut c.session.edits, entity::Move::Pos, f.body, &mut c.out)
+        entity::relative_move(entity::Move::Pos, f.body, &mut c.out)
     }),
     HookRow::play(source::MOVE_ENTITY_POS_ROT, |c, f| {
-        entity::relative_move(
-            &mut c.session.edits,
-            entity::Move::PosRot,
-            f.body,
-            &mut c.out,
-        )
+        entity::relative_move(entity::Move::PosRot, f.body, &mut c.out)
     }),
     HookRow::play(source::MOVE_ENTITY_ROT, |c, f| {
-        entity::relative_move(&mut c.session.edits, entity::Move::Rot, f.body, &mut c.out)
+        entity::relative_move(entity::Move::Rot, f.body, &mut c.out)
     }),
     HookRow::play(source::ADD_ENTITY, |c, f| {
-        entity::add_entity(&c.hop.down, &mut c.session.edits, f.body, &mut c.out)
+        entity::add_entity(&c.hop.down, f.body, &mut c.out)
     }),
     HookRow::play(source::SET_ENTITY_DATA, |c, f| {
         entity::entity_data(c.hop, c.session, f.body, &mut c.out)
     }),
     HookRow::play(source::LEVEL_PARTICLES, |c, f| {
-        particle::level_particles(c.hop, c.session, f.body, &mut c.out)
+        particle::level_particles(c.hop, c.session, c.rebuilt, f.body, &mut c.out)
     }),
     HookRow::play(source::EXPLODE, clientbound::explode),
     HookRow::play(source::SWING_ANIMATION, |c, f| {

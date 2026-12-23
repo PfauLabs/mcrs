@@ -17,6 +17,7 @@ use mcrs_minecraft_protocol_field::{EntityDataValue, IdValue};
 use mcrs_minecraft_protocol_layout::{FlagWidth, Layout, Walker};
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_translation_776::State;
+use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
@@ -68,6 +69,7 @@ type Entry = fn(
     Phase,
     Frame<'_>,
     Records<'_>,
+    &mut Vec<u8>,
 ) -> Result<Translated, TranslateError>;
 
 struct Carrier<'a> {
@@ -102,7 +104,11 @@ fn walked(
         &mut State::default(),
         Phase::Game,
         frame,
-        Records { buf: &mut buf },
+        Records {
+            buf: &mut buf,
+            edits: &mut Edits::default(),
+        },
+        &mut Vec::new(),
     );
     if translated.is_err() {
         assert!(buf.is_empty());

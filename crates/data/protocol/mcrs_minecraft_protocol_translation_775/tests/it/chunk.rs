@@ -5,6 +5,7 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Domain, Frame, HopContext, Phase, Records, Registry, Remap, Schema, SessionState,
     Settings,
@@ -49,7 +50,10 @@ impl Session {
             &mut self.state,
             phase,
             Frame { id, body },
-            &mut Records { buf: &mut buf },
+            &mut Records {
+                buf: &mut buf,
+                edits: &mut Edits::default(),
+            },
         )
         .unwrap();
         match translated {

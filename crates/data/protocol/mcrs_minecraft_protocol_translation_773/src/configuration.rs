@@ -9,7 +9,7 @@ use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::configuration_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::{Frame, Records, next_raw};
+use mcrs_minecraft_protocol_translation_core::{Frame, next_raw, put_raw};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Outcome, RegistryEntry};
 use mcrs_minecraft_protocol_translation_rules::{decode_registry_data, decode_tags};
 use mcrs_minecraft_protocol_translation_rules::{drop_source_only_effects, translate_registry};
@@ -40,10 +40,7 @@ pub(crate) fn registry_data(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    Records {
-        buf: &mut c.state.held_registry_data,
-    }
-    .raw(frame.body)?;
+    put_raw(&mut c.state.held_registry_data, frame.body)?;
     Ok(Handled::Done)
 }
 

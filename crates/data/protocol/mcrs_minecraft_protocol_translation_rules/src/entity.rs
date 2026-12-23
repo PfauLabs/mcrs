@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol_field::{EntityDataTable, EntityDataValue, IdValue};
 use mcrs_minecraft_protocol_translation_core::{POSITION_BYTES, UUID_BYTES};
 
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, Frame, HopContext, MALFORMED, Part, Records, Remap, Remaps, SessionState,
+    Editor, Frame, HopContext, MALFORMED, Part, Records, Remap, Remaps, SessionState,
     TranslateError,
 };
 
@@ -24,7 +24,6 @@ pub struct AddedEntity {
 
 pub fn add_entity(
     down: &Remaps,
-    edits: &mut Edits,
     target: i32,
     substitute: impl FnOnce(u32) -> Option<i32>,
     body: &[u8],
@@ -32,7 +31,7 @@ pub fn add_entity(
 ) -> Result<AddedEntity, TranslateError> {
     let falling_block = down.entity_type.from().falling_block();
     let mut added = AddedEntity { entity: 0, kind: 0 };
-    out.edit(edits, target, body, |e| {
+    out.edit(target, body, |e| {
         added.entity = e.read::<VarInt>()?.value().0;
         e.bytes(UUID_BYTES)?;
         let source = e.read::<VarInt>()?;
@@ -65,13 +64,12 @@ const ENTITY_VELOCITY_BYTES: usize = 6;
 
 pub fn map_added_entity(
     hop: &HopContext,
-    session: &mut SessionState,
     out: &mut Records<'_>,
     target: i32,
     body: &[u8],
 ) -> Result<Handled, TranslateError> {
     let falling_block = hop.down.entity_type.from().falling_block();
-    out.edit_changed(&mut session.edits, target, body, |e| {
+    out.edit_changed(target, body, |e| {
         e.read::<VarInt>()?;
         e.bytes(UUID_BYTES)?;
         let field = e.read::<VarInt>()?;
@@ -202,7 +200,7 @@ pub fn filter_entity_data(
     let mut untyped_high = false;
     let mut seen = 0usize;
     let mut kept = 0usize;
-    out.edit(&mut session.edits, packet.target, packet.body, |e| {
+    out.edit(packet.target, packet.body, |e| {
         e.read::<VarInt>()?;
         loop {
             let span = e.span(|e| {
@@ -365,8 +363,7 @@ pub fn update_attributes<S>(
     let start = c.out.buf.len();
     let mut removed = 0u64;
     let mut kept = 0u32;
-    let edits = &mut c.session.edits;
-    let changed = c.out.edit_changed(edits, target, frame.body, |e| {
+    let changed = c.out.edit_changed(target, frame.body, |e| {
         let entity = e.read::<VarInt>()?.value().0;
         let count = e.length()?;
         for _ in 0..*count.value() {

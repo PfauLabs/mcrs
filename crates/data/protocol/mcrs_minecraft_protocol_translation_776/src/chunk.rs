@@ -32,16 +32,13 @@ pub(crate) fn level_chunk_packet(
     let hop = c.hop;
     let session = &mut *c.session;
     let width = state_width(hop)?;
-    let mut sections = core::mem::take(&mut session.scratch);
+    let sections = &mut *c.rebuilt;
     let degraded = &mut session.counters.degraded;
-    let written = c.out.edit(
-        &mut session.edits,
+    c.out.edit(
         clientbound_v776::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         frame.body,
-        |e| level_chunk(e, &mut sections, &hop.down.block_state, width, degraded),
-    );
-    session.scratch = sections;
-    written?;
+        |e| level_chunk(e, sections, &hop.down.block_state, width, degraded),
+    )?;
     Ok(Handled::Done)
 }
 
@@ -50,7 +47,6 @@ pub(crate) fn light_update(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     c.out.edit(
-        &mut c.session.edits,
         clientbound_v776::play_clientbound::LIGHT_UPDATE,
         frame.body,
         |e| {
@@ -70,7 +66,6 @@ pub(crate) fn block_entity_data(
     let degraded = &mut session.counters.degraded;
     c.out
         .edit_changed(
-            &mut session.edits,
             clientbound_v776::play_clientbound::BLOCK_ENTITY_DATA,
             frame.body,
             |e| {

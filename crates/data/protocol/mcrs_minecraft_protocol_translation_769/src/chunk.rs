@@ -26,16 +26,12 @@ pub(crate) fn level_chunk(
     let types = block_entity_types(c.hop)?;
     let states = c.hop.down.block_state;
     let sections = sections(c.session)?;
-    let mut scratch = core::mem::take(&mut c.session.scratch);
     let degraded = &mut c.session.counters.degraded;
-    let edited = c.out.edit(
-        &mut c.session.edits,
-        target::LEVEL_CHUNK_WITH_LIGHT,
-        frame.body,
-        |e| {
+    c.out
+        .edit(target::LEVEL_CHUNK_WITH_LIGHT, frame.body, |e| {
             e.bytes(POSITION_BYTES)?;
-            heightmaps(e, &mut scratch)?;
-            section_data(e, &mut scratch, |input, out| {
+            heightmaps(e, c.rebuilt)?;
+            section_data(e, c.rebuilt, |input, out| {
                 for _ in 0..sections {
                     let (count, rest) =
                         input.split_at_checked(BLOCK_COUNT_BYTES).ok_or(MALFORMED)?;
@@ -47,10 +43,7 @@ pub(crate) fn level_chunk(
                 Ok(())
             })?;
             block_entities(e, &types, block_entity::down, |_, _| Ok(0), degraded)
-        },
-    );
-    c.session.scratch = scratch;
-    edited?;
+        })?;
     Ok(Handled::Done)
 }
 
@@ -59,26 +52,18 @@ pub(crate) fn chunks_biomes(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let sections = sections(c.session)?;
-    let mut scratch = core::mem::take(&mut c.session.scratch);
-    let edited = c.out.edit(
-        &mut c.session.edits,
-        target::CHUNKS_BIOMES,
-        frame.body,
-        |e| {
-            for _ in 0..*e.length()?.value() {
-                e.bytes(POSITION_BYTES)?;
-                section_data(e, &mut scratch, |input, out| {
-                    for _ in 0..sections {
-                        biomes(input, out)?;
-                    }
-                    Ok(())
-                })?;
-            }
-            Ok(())
-        },
-    );
-    c.session.scratch = scratch;
-    edited?;
+    c.out.edit(target::CHUNKS_BIOMES, frame.body, |e| {
+        for _ in 0..*e.length()?.value() {
+            e.bytes(POSITION_BYTES)?;
+            section_data(e, c.rebuilt, |input, out| {
+                for _ in 0..sections {
+                    biomes(input, out)?;
+                }
+                Ok(())
+            })?;
+        }
+        Ok(())
+    })?;
     Ok(Handled::Done)
 }
 
@@ -90,9 +75,9 @@ fn sections(session: &SessionState) -> Result<usize, TranslateError> {
     usize::try_from(height >> 4).map_err(|_| TranslateError::Internal)
 }
 
-fn heightmaps(e: &mut Editor<'_, '_>, scratch: &mut Vec<u8>) -> Result<(), TranslateError> {
-    scratch.clear();
-    scratch.push(COMPOUND_ID);
+fn heightmaps(e: &mut Editor<'_, '_>, rebuilt: &mut Vec<u8>) -> Result<(), TranslateError> {
+    rebuilt.clear();
+    rebuilt.push(COMPOUND_ID);
     let maps = e.span(|e| {
         for _ in 0..*e.length()?.value() {
             let kind = e.read::<VarInt>()?.value().0;
@@ -106,30 +91,30 @@ fn heightmaps(e: &mut Editor<'_, '_>, scratch: &mut Vec<u8>) -> Result<(), Trans
                     count,
                     RawBytes(longs.value()),
                 );
-                map.encode(&mut *scratch)
+                map.encode(&mut *rebuilt)
                     .map_err(|_| TranslateError::Internal)?;
             }
         }
         Ok(())
     })?;
-    scratch.push(END_ID);
-    e.replace(&maps, &RawBytes(scratch))
+    rebuilt.push(END_ID);
+    e.replace(&maps, &RawBytes(rebuilt))
 }
 
 fn section_data(
     e: &mut Editor<'_, '_>,
-    scratch: &mut Vec<u8>,
+    rebuilt: &mut Vec<u8>,
     write: impl FnOnce(&mut &[u8], &mut Vec<u8>) -> Result<(), TranslateError>,
 ) -> Result<(), TranslateError> {
     let data = e.span(|e| {
         let len = *e.length()?.value();
         e.bytes(len).map(|data| *data.value())
     })?;
-    scratch.clear();
+    rebuilt.clear();
     let mut input: &[u8] = data.value();
-    write(&mut input, scratch)?;
-    let len = i32::try_from(scratch.len()).map_err(|_| MALFORMED)?;
-    e.replace(&data, &(VarInt(len), RawBytes(scratch)))
+    write(&mut input, rebuilt)?;
+    let len = i32::try_from(rebuilt.len()).map_err(|_| MALFORMED)?;
+    e.replace(&data, &(VarInt(len), RawBytes(rebuilt)))
 }
 
 fn block_states(

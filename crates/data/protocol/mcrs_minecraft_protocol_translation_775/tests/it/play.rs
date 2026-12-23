@@ -7,6 +7,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
+use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
@@ -81,7 +82,10 @@ fn run(state: &mut SessionState, hop: &HopContext, phase: Phase, id: i32, body: 
         state,
         phase,
         Frame { id, body },
-        &mut Records { buf: &mut buf },
+        &mut Records {
+            buf: &mut buf,
+            edits: &mut Edits::default(),
+        },
     )
     .unwrap();
     let mut records = Vec::new();

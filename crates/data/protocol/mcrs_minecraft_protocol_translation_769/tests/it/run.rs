@@ -11,8 +11,8 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound::SYS
 use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound::SET_CREATIVE_MODE_SLOT;
 use mcrs_minecraft_protocol_translation_769::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, Frame, HopContext, Phase, Records, Registry, Remap, Schema, SessionState, Settings,
-    TranslateError, next_record,
+    Domain, Edits, Frame, HopContext, Phase, Records, Registry, Remap, Schema, SessionState,
+    Settings, TranslateError, next_record,
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
 use mcrs_minecraft_resource::ResourceLocation;
@@ -168,11 +168,16 @@ impl Run {
         body: &[u8],
     ) -> Result<Vec<(i32, Vec<u8>)>, TranslateError> {
         let mut buf = Vec::new();
+        let (mut edits, mut rebuilt) = (Edits::default(), Vec::new());
         let mut ctx = Ctx::new(
             &self.hop,
             &mut self.session,
             &mut self.state,
-            Records { buf: &mut buf },
+            Records {
+                buf: &mut buf,
+                edits: &mut edits,
+            },
+            &mut rebuilt,
         );
         let frame = Frame { id: packet, body };
         let translated = if up {

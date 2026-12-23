@@ -5,7 +5,8 @@ use crate::keep_alive::{Answer, AnswerCheck, Beat, Heartbeat, heartbeat};
 #[cfg(not(target_family = "wasm"))]
 use crate::outbound::OutboundReceiver;
 use crate::outbound::{
-    AppendError, FrameWriter, OutboundBatch, PhaseIds, Stop, WirePhase, WriterQueue,
+    AppendError, FrameBuffers, FrameWriter, KEPT_WHILE_IDLE, OutboundBatch, PhaseIds, Stop,
+    WirePhase, WriterQueue,
 };
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
@@ -41,7 +42,7 @@ use std::net::SocketAddr;
 use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::mpsc::error::{TryRecvError, TrySendError};
 use tokio::sync::{Notify, mpsc, oneshot, watch};
 use tracing::warn;
@@ -92,6 +93,8 @@ pub struct PacketIo<S> {
 }
 
 const READ_BUF_SIZE: usize = 4096;
+
+const MIN_READ_SIZE: usize = READ_BUF_SIZE / 4;
 
 pub(crate) const OUTBOUND_CHANNEL_CAPACITY: usize = 4;
 
@@ -251,11 +254,11 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
     }
 
     pub async fn flush(&mut self) -> io::Result<()> {
-        let mut bytes = self.enc.take();
+        let mut framed = self.enc.take();
         if let Some(cipher) = &mut self.outbound_cipher {
-            cipher.encrypt(&mut bytes);
+            cipher.encrypt(&mut framed);
         }
-        self.stream.write_all(&bytes).await
+        self.stream.write_all(&framed).await
     }
 
     pub async fn recv_packet<'a, P>(&'a mut self) -> Result<P, PacketIoError>
@@ -316,7 +319,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
                 left: None,
             },
             writer: PacedWriter {
-                sink: BufWriter::with_capacity(64 * 1024, writer),
+                sink: writer,
                 stall: (from_client && HAS_TIMER).then_some(STALLED_WRITE),
             },
             frames: FrameWriter::new(self.enc, self.outbound, transform.clone())
@@ -471,6 +474,7 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
     let mut state = InboundState::new(compression, client_state);
     let mut last: Option<Instant> = None;
     let mut translated = Vec::new();
+    let mut buffers = T::Buffers::default();
     let mut sources = 0u32;
     loop {
         if let Err(reason) = state.sync(&mut switches, &mut raw, &mut transform).await {
@@ -483,7 +487,12 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
                     dec.queue_bytes(raw.split_to(end));
                     continue;
                 }
-                raw.reserve(READ_BUF_SIZE);
+                if T::capacity(&buffers) > KEPT_WHILE_IDLE {
+                    buffers = T::Buffers::default();
+                }
+                if raw.capacity() - raw.len() < MIN_READ_SIZE {
+                    raw.reserve(READ_BUF_SIZE);
+                }
                 let start = raw.len();
                 match reader.read_buf(&mut raw).await {
                     Ok(0) => return EndReason::PeerClosed,
@@ -495,7 +504,7 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
             Err(error) => return EndReason::Frame(error),
         };
         sources = sources.saturating_add(1);
-        match transform.inbound(&frame, &mut translated) {
+        match transform.inbound(&frame, &mut translated, &mut buffers) {
             Ok(Translated::Unchanged) => translated.push(frame),
             Ok(Translated::Written) if translated.is_empty() => {
                 if sources > MAX_SOURCES_WITHOUT_OUTPUT {
@@ -678,7 +687,7 @@ impl Batches {
     }
 }
 
-struct WriterTask<W, T> {
+struct WriterTask<W, T: FrameTransform> {
     batches: Batches,
     writer: PacedWriter<W>,
     frames: FrameWriter<T>,
@@ -736,7 +745,6 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
     mut heartbeat: Option<Heartbeat>,
     end: &watch::Sender<Option<EndReason>>,
 ) -> Result<(), EndReason> {
-    let mut chunks = Vec::new();
     let mut idle = false;
     loop {
         if let (Some(heartbeat), Some(phase)) = (&mut heartbeat, frames.phase()) {
@@ -748,24 +756,27 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
         {
             writer.flush().await?;
             let stop = if beat == Beat::Challenge {
-                frames.challenge(heartbeat.challenge(), &mut chunks)
+                frames.challenge(heartbeat.challenge())
             } else {
-                Some(frames.time_out(&mut chunks))
+                Some(frames.time_out())
             };
-            writer.deliver(&mut chunks, stop, end).await?;
+            writer.deliver(&mut frames, stop, end).await?;
             writer.flush().await?;
         }
         let next = batches.next();
         idle = matches!(next, Err(TryRecvError::Empty));
         match next {
             Ok(batch) => {
-                let stop = frames.frame_into(batch, &mut chunks);
-                writer.deliver(&mut chunks, stop, end).await?;
+                let stop = frames.frame(batch);
+                writer.deliver(&mut frames, stop, end).await?;
                 if stop.is_some() {
                     return Ok(());
                 }
             }
-            Err(TryRecvError::Empty) => writer.flush().await?,
+            Err(TryRecvError::Empty) => {
+                frames.release_large_buffers();
+                writer.flush().await?;
+            }
             Err(TryRecvError::Disconnected) => return Ok(()),
         }
     }
@@ -789,34 +800,30 @@ async fn next_beat(heartbeat: Option<&mut Heartbeat>, signal: &Notify, idle: boo
 }
 
 struct PacedWriter<W> {
-    sink: BufWriter<W>,
+    sink: W,
     stall: Option<Duration>,
 }
 
 impl<W: AsyncWrite + Unpin> PacedWriter<W> {
-    async fn deliver(
+    async fn deliver<T: FrameTransform>(
         &mut self,
-        chunks: &mut Vec<Bytes>,
+        frames: &mut FrameWriter<T>,
         stop: Option<Stop>,
         end: &watch::Sender<Option<EndReason>>,
     ) -> Result<(), EndReason> {
         let Some(Stop::Ended(reason)) = stop else {
-            return self.write(chunks).await;
+            return self.write(frames).await;
         };
         end.send_replace(Some(reason));
-        let _ = self.write(chunks).await;
+        let _ = self.write(frames).await;
         Err(reason)
     }
 
-    async fn write(&mut self, chunks: &mut Vec<Bytes>) -> Result<(), EndReason> {
-        let Self { sink, stall } = self;
-        in_time(*stall, async {
-            for mut chunk in chunks.drain(..) {
-                sink.write_all_buf(&mut chunk).await?;
-            }
-            Ok(())
-        })
-        .await
+    async fn write<T: FrameTransform>(
+        &mut self,
+        frames: &mut FrameWriter<T>,
+    ) -> Result<(), EndReason> {
+        in_time(self.stall, frames.write_to(&mut self.sink)).await
     }
 
     async fn flush(&mut self) -> Result<(), EndReason> {
@@ -1015,9 +1022,10 @@ impl<T: FrameTransform> RawConnection<T> {
         if self.profile.switch_mode() == SwitchMode::Immediate {
             let _ = switches.send(InboundSwitch::Now(threshold));
         }
-        self.write_packet(&LoginCompression {
-            threshold: VarInt(threshold.0),
-        });
+        self.writer(&mut FrameBuffers::default())
+            .write_packet(&LoginCompression {
+                threshold: VarInt(threshold.0),
+            });
         self.announced_compression = Some(threshold);
         if self.profile.switch_mode() == SwitchMode::Immediate {
             self.queue.switch_compression(threshold);
@@ -1053,18 +1061,22 @@ impl<T: FrameTransform> RawConnection<T> {
         self.play_switch = switches.clone();
         match self.profile.switch_mode() {
             SwitchMode::Immediate => {
-                self.write_packet(&login_26_3::ClientboundLoginFinished {
-                    profile,
-                    session_id,
-                });
+                self.writer(&mut FrameBuffers::default()).write_packet(
+                    &login_26_3::ClientboundLoginFinished {
+                        profile,
+                        session_id,
+                    },
+                );
             }
             SwitchMode::Acknowledged => {
-                self.write_packet(&ClientboundLoginFinished {
-                    profile,
-                    session_id,
-                    options: OptionFlags::new()
-                        .with_compression(self.announced_compression.is_some()),
-                });
+                let options =
+                    OptionFlags::new().with_compression(self.announced_compression.is_some());
+                self.writer(&mut FrameBuffers::default())
+                    .write_packet(&ClientboundLoginFinished {
+                        profile,
+                        session_id,
+                        options,
+                    });
                 if let Some(threshold) = self.announced_compression {
                     self.queue.switch_compression(threshold);
                     if let Some(switches) = switches {
@@ -1165,9 +1177,20 @@ impl<T: FrameTransform> RawConnection<T> {
         }
     }
 
-    pub fn append<P: Encode + Packet>(&mut self, pkt: &P) -> Result<(), SendError> {
+    pub fn writer<'a>(&'a mut self, buffers: &'a mut FrameBuffers<T>) -> ConnectionWriter<'a, T> {
+        ConnectionWriter {
+            connection: self,
+            buffers,
+        }
+    }
+
+    pub fn append<P: Encode + Packet>(
+        &mut self,
+        pkt: &P,
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<(), SendError> {
         self.open()?;
-        let appended = self.queue.append(pkt);
+        let appended = self.queue.append(pkt, buffers);
         self.forward_inbound_fact();
         match appended {
             Ok(()) => {
@@ -1182,16 +1205,24 @@ impl<T: FrameTransform> RawConnection<T> {
         }
     }
 
-    pub fn append_records(&mut self, records: Bytes) -> Result<usize, SendError> {
+    pub fn append_records(
+        &mut self,
+        records: Bytes,
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<usize, SendError> {
         self.open()?;
-        let appended = self.queue.append_records(records);
+        let appended = self.queue.append_records(records, buffers);
         self.forward_inbound_fact();
         appended.map_err(|fault| self.end_by_transform(fault))
     }
 
-    pub fn append_deferred(&mut self, records: Bytes) -> Result<usize, SendError> {
+    pub fn append_deferred(
+        &mut self,
+        records: Bytes,
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<usize, SendError> {
         self.open()?;
-        let appended = self.queue.append_deferred(records);
+        let appended = self.queue.append_deferred(records, buffers);
         self.forward_inbound_fact();
         appended.map_err(|fault| self.end_by_transform(fault))
     }
@@ -1204,16 +1235,14 @@ impl<T: FrameTransform> RawConnection<T> {
         &mut self,
         packet: Bytes,
         frames: &mut SharedFrames,
+        buffers: &mut FrameBuffers<T>,
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
-        let translated = self.queue.translate_shared(&packet);
+        let translated = self.queue.append_translation(&packet, buffers);
         self.forward_inbound_fact();
         match translated {
-            Ok(None) => {}
-            Ok(Some(records)) => {
-                self.queue.append_translated(records);
-                return Ok(SharedAppend::Unframed);
-            }
+            Ok(Translated::Unchanged) => {}
+            Ok(Translated::Written) => return Ok(SharedAppend::Unframed),
             Err(fault) => return Err(self.end_by_transform(fault)),
         }
         if !self.queue.frames_unchanged() {
@@ -1267,14 +1296,30 @@ impl<T: FrameTransform> RawConnection<T> {
     }
 }
 
-impl<T: FrameTransform> WritePacket for RawConnection<T> {
+impl WritePacket for RawConnection {
     type Error = SendError;
 
     fn write_packet_fallible<P>(&mut self, packet: &P) -> Result<(), SendError>
     where
         P: Encode + Packet,
     {
-        self.append(packet)
+        self.append(packet, &mut FrameBuffers::default())
+    }
+}
+
+pub struct ConnectionWriter<'a, T: FrameTransform> {
+    connection: &'a mut RawConnection<T>,
+    buffers: &'a mut FrameBuffers<T>,
+}
+
+impl<T: FrameTransform> WritePacket for ConnectionWriter<'_, T> {
+    type Error = SendError;
+
+    fn write_packet_fallible<P>(&mut self, packet: &P) -> Result<(), SendError>
+    where
+        P: Encode + Packet,
+    {
+        self.connection.append(packet, self.buffers)
     }
 }
 
@@ -1301,10 +1346,17 @@ mod tests {
     struct FrameStage;
 
     impl FrameTransform for FrameStage {
+        type Buffers = ();
+
+        fn capacity((): &()) -> usize {
+            0
+        }
+
         fn inbound(
             &mut self,
             _frame: &PacketFrame,
             _out: &mut Vec<PacketFrame>,
+            (): &mut (),
         ) -> Result<Translated, TransformFault> {
             Ok(Translated::Unchanged)
         }
@@ -1313,6 +1365,7 @@ mod tests {
             &mut self,
             _packet: &[u8],
             _records: &mut BytesMut,
+            (): &mut (),
         ) -> Result<Translated, TransformFault> {
             Ok(Translated::Unchanged)
         }
@@ -1321,6 +1374,7 @@ mod tests {
             &mut self,
             _packet: &[u8],
             _records: &mut BytesMut,
+            (): &mut (),
         ) -> Result<Translated, TransformFault> {
             Ok(Translated::Unchanged)
         }
@@ -1329,6 +1383,7 @@ mod tests {
             &'a mut self,
             _state: ConnectionState,
             native: &'a [u8],
+            (): &'a mut (),
         ) -> &'a [u8] {
             native
         }
@@ -1340,7 +1395,8 @@ mod tests {
         let mut frames = SharedFrames::default();
         frames.add_recipient(&packet);
         frames.add_recipient(&packet);
-        raw.append_shared(packet, &mut frames).unwrap()
+        raw.append_shared(packet, &mut frames, &mut FrameBuffers::default())
+            .unwrap()
     }
 
     #[test]
@@ -1633,7 +1689,7 @@ mod tests {
                     connection.finish_login(steve(), Uuid::nil());
                 }
                 connection
-                    .append_records(record_of(MAX_FRAME_BODY + 1))
+                    .append_records(record_of(MAX_FRAME_BODY + 1), &mut FrameBuffers::default())
                     .unwrap();
                 connection.flush().unwrap();
 
@@ -1655,7 +1711,8 @@ mod tests {
         assert!(raw.flush().is_err());
 
         let (mut raw, outbound, _inbound) = RawConnection::<Identity>::new_for_test_full(4);
-        raw.append(&PingRequest { payload: 1 }).unwrap();
+        raw.write_packet_fallible(&PingRequest { payload: 1 })
+            .unwrap();
         drop(outbound);
         assert!(raw.flush().is_err());
     }
@@ -1668,7 +1725,10 @@ mod tests {
             drop(peer);
             let reason = tokio::time::timeout(Duration::from_secs(10), async {
                 loop {
-                    if connection.append(&PingRequest { payload: 7 }).is_ok() {
+                    if connection
+                        .write_packet_fallible(&PingRequest { payload: 7 })
+                        .is_ok()
+                    {
                         let _ = connection.flush();
                     }
                     if let Some(reason) = connection.end() {
@@ -1816,7 +1876,9 @@ mod tests {
             paused_runtime().block_on(async {
                 let (mut connection, mut peer) = beating(64);
                 for _ in 0..3 {
-                    connection.append_records(record_of(BATCH)).unwrap();
+                    connection
+                        .append_records(record_of(BATCH), &mut FrameBuffers::default())
+                        .unwrap();
                     connection.flush().unwrap();
                 }
                 let mut taken = vec![0; bytes_each_second];
@@ -1836,7 +1898,9 @@ mod tests {
     fn a_dropped_connection_releases_a_socket_that_takes_no_bytes() {
         paused_runtime().block_on(async {
             let (mut connection, mut peer) = beating(64);
-            connection.append_records(record_of(256 * 1024)).unwrap();
+            connection
+                .append_records(record_of(256 * 1024), &mut FrameBuffers::default())
+                .unwrap();
             connection.flush().unwrap();
             tokio::time::sleep(Duration::from_secs(1)).await;
             drop(connection);
@@ -1853,11 +1917,15 @@ mod tests {
         paused_runtime().block_on(async {
             let (mut connection, mut peer) = beating(64);
             for _ in 0..3 * OUTBOUND_CHANNEL_CAPACITY {
-                connection.append_records(record_of(1024)).unwrap();
+                connection
+                    .append_records(record_of(1024), &mut FrameBuffers::default())
+                    .unwrap();
                 connection.flush().unwrap();
             }
             assert!(connection.unsent_bytes() > 0, "the writer has no room");
-            connection.append(&PingRequest { payload: 7 }).unwrap();
+            connection
+                .append(&PingRequest { payload: 7 }, &mut FrameBuffers::default())
+                .unwrap();
             drop(connection);
 
             let frames = frames_until_eof(&mut peer).await;
@@ -1887,8 +1955,10 @@ mod tests {
             let json = "a".repeat(1000);
             let status = StatusResponse { json: &json };
             connection.announce_compression(CompressionThreshold(256));
-            connection.append(&PingRequest { payload: 7 }).unwrap();
-            connection.append(&status).unwrap();
+            connection
+                .write_packet_fallible(&PingRequest { payload: 7 })
+                .unwrap();
+            connection.write_packet_fallible(&status).unwrap();
             connection.flush().unwrap();
 
             let mut wire = BytesMut::new();
@@ -1910,7 +1980,9 @@ mod tests {
         let mut wakes = WriterWakes::on_runtime(runtime.handle().clone());
         let (mut connection, mut peer) = runtime.block_on(loopback(v26_3()));
         let ping = PingRequest { payload: 7 };
-        connection.append(&ping).unwrap();
+        connection
+            .append(&ping, &mut FrameBuffers::default())
+            .unwrap();
         connection.send_written_deferred(&mut wakes);
         wakes.wake_all();
         let mut expected = PacketEncoder::new();
@@ -1939,7 +2011,9 @@ mod tests {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
             let (mut connection, mut peer) = loopback(v26_3()).await;
-            connection.append(&PingRequest { payload: 7 }).unwrap();
+            connection
+                .write_packet_fallible(&PingRequest { payload: 7 })
+                .unwrap();
             connection.flush().unwrap();
             drop(connection);
             tokio::time::sleep(Duration::from_millis(100)).await;
@@ -1997,7 +2071,9 @@ mod tests {
             let (mut connection, mut peer) = loopback(EndpointProfile::NATIVE).await;
             connection.announce_compression(CompressionThreshold(256));
             connection.finish_login(steve(), Uuid::nil());
-            connection.append(&PingRequest { payload: 7 }).unwrap();
+            connection
+                .append(&PingRequest { payload: 7 }, &mut FrameBuffers::default())
+                .unwrap();
             connection.flush().unwrap();
 
             let mut wire = BytesMut::new();

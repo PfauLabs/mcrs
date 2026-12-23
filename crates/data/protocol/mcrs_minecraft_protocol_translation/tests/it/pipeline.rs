@@ -3,6 +3,7 @@ use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
+use mcrs_minecraft_protocol_translation::TranslationBuffers;
 use mcrs_minecraft_protocol_translation::{HopRules, Session, down, session_down};
 
 pub const PLAYER: i32 = 7;
@@ -71,6 +72,7 @@ pub struct Pipeline<'a> {
     route: &'a [HopRules],
     queue: Session,
     writer: Session,
+    pub buffers: TranslationBuffers,
     queued: BytesMut,
     sent: BytesMut,
 }
@@ -85,6 +87,7 @@ impl<'a> Pipeline<'a> {
             route,
             queue: state.clone(),
             writer: state,
+            buffers: TranslationBuffers::default(),
             queued: BytesMut::new(),
             sent: BytesMut::new(),
         };
@@ -116,17 +119,18 @@ impl<'a> Pipeline<'a> {
             route,
             queue,
             writer,
+            buffers,
             queued,
             sent,
         } = self;
         queued.clear();
         sent.clear();
-        match down(route, queue, packet, queued).unwrap() {
-            Translated::Unchanged => stage_two(route, writer, packet, sent),
+        match down(route, queue, packet, queued, buffers).unwrap() {
+            Translated::Unchanged => stage_two(route, writer, packet, sent, buffers),
             Translated::Written => {
                 let mut rest = &queued[..];
                 while let Some(packet) = next(&mut rest) {
-                    stage_two(route, writer, packet, sent);
+                    stage_two(route, writer, packet, sent, buffers);
                 }
             }
         }
@@ -145,8 +149,14 @@ impl<'a> Pipeline<'a> {
     }
 }
 
-fn stage_two(route: &[HopRules], writer: &mut Session, packet: &[u8], sent: &mut BytesMut) {
-    if session_down(route, writer, packet, sent).unwrap() == Translated::Unchanged {
+fn stage_two(
+    route: &[HopRules],
+    writer: &mut Session,
+    packet: &[u8],
+    sent: &mut BytesMut,
+    buffers: &mut TranslationBuffers,
+) {
+    if session_down(route, writer, packet, sent, buffers).unwrap() == Translated::Unchanged {
         sent.extend_from_slice(&u32::try_from(packet.len()).unwrap().to_be_bytes());
         sent.extend_from_slice(packet);
     }

@@ -411,7 +411,7 @@ pub(crate) fn set_equipment(
     let mut degraded = 0u64;
     let session = &mut *c.session;
     let holders = &session.writer_facts.get().holder_ids;
-    c.out.edit(&mut session.edits, target, frame.body, |e| {
+    c.out.edit(target, frame.body, |e| {
         e.read::<VarInt>()?;
         let mut last_kept = None;
         loop {
@@ -520,7 +520,7 @@ pub(crate) fn add_entity(
         return Ok(Handled::Done);
     }
     let (hop, target) = (c.hop, c.target()?);
-    map_added_entity(hop, c.session, &mut c.out, target, frame.body)
+    map_added_entity(hop, &mut c.out, target, frame.body)
 }
 
 pub(crate) fn remove_entities(

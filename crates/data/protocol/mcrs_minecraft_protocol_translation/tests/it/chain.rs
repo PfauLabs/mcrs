@@ -3,6 +3,7 @@ use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
+use mcrs_minecraft_protocol_translation::TranslationBuffers;
 use mcrs_minecraft_protocol_translation::{Hop, HopRules, HopStates, down};
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
@@ -17,6 +18,7 @@ fn split(
     phase: Phase,
     frame: Frame<'_>,
     mut out: Records<'_>,
+    _: &mut Vec<u8>,
 ) -> Result<Translated, TranslateError> {
     if phase != Phase::Game
         || ![
@@ -47,6 +49,7 @@ fn emulate(
     _: Phase,
     _: Frame<'_>,
     _: Records<'_>,
+    _: &mut Vec<u8>,
 ) -> Result<Translated, TranslateError> {
     shared.count_emulation();
     Ok(Translated::Unchanged)
@@ -111,6 +114,7 @@ fn a_packet_that_a_later_hop_holds_for_stage_two_runs_no_earlier_hop_in_stage_on
         &mut state,
         &packet(clientbound_v778::play_clientbound::KEEP_ALIVE, &body),
         &mut records,
+        &mut TranslationBuffers::default(),
     );
 
     let mark = packet(-1 - clientbound_v778::play_clientbound::KEEP_ALIVE, &body);
