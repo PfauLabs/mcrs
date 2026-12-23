@@ -30,7 +30,7 @@ use mcrs_minecraft_heightmap::{
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_region_file::{
     HeldHeader, MethodRecovery, RecordCompression, RecordPayload, RegionError, RegionErrorKind,
-    RegionFile, RegionRecord, SynchronousWrites,
+    RegionFile, RegionRecord, SynchronousWrites, external_file_name,
 };
 use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, ResourceLocationBuf, rl};
@@ -99,13 +99,7 @@ enum ForceTarget {
 #[derive(Debug)]
 enum QuarantineCopy {
     Made,
-    Failed(FailedCopy),
-}
-
-#[derive(Debug)]
-struct FailedCopy {
-    at: Instant,
-    cause: CopyFailure,
+    Failed { at: Instant, cause: CopyFailure },
 }
 
 struct SavedRecord {
@@ -427,11 +421,14 @@ impl RegionDisk {
         }
         let copied = match (self.copies.get(&at), self.quarantine.as_deref()) {
             (Some(QuarantineCopy::Made), _) => return Ok(damage),
-            (Some(QuarantineCopy::Failed(failed)), _) if failed.at.elapsed() < COPY_RETRY => {
-                return Err(RegionDiskError::CopyPaused {
-                    region: at,
-                    cause: failed.cause,
-                });
+            (
+                Some(&QuarantineCopy::Failed {
+                    at: failed_at,
+                    cause,
+                }),
+                _,
+            ) if failed_at.elapsed() < COPY_RETRY => {
+                return Err(RegionDiskError::CopyPaused { region: at, cause });
             }
             (_, Some(root)) => {
                 quarantine::quarantine_region(root, region, &damage).map_err(CopyFailure::from)
@@ -449,11 +446,13 @@ impl RegionDisk {
                 Ok(damage)
             }
             Err(cause) => {
-                let failed = FailedCopy {
-                    at: Instant::now(),
-                    cause,
-                };
-                self.copies.insert(at, QuarantineCopy::Failed(failed));
+                self.copies.insert(
+                    at,
+                    QuarantineCopy::Failed {
+                        at: Instant::now(),
+                        cause,
+                    },
+                );
                 Err(RegionDiskError::Quarantine {
                     region: at,
                     damage,
@@ -552,7 +551,7 @@ impl RegionDisk {
     fn target_path(&self, target: ForceTarget) -> PathBuf {
         match target {
             ForceTarget::Region(at) => self.path(at),
-            ForceTarget::External(key) => self.dir.join(format!("c.{}.{}.mcc", key.x, key.z)),
+            ForceTarget::External(key) => self.dir.join(external_file_name(key)),
             ForceTarget::Directory => self.dir.clone(),
         }
     }

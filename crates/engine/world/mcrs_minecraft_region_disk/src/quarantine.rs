@@ -1,7 +1,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use mcrs_minecraft_region_file::RegionFile;
+use mcrs_minecraft_region_file::{RegionFile, external_file_name};
 use mcrs_voxel::RegionPos;
 
 use crate::column_damage::RegionDamage;
@@ -67,7 +67,7 @@ fn fill_attempt(attempt: &Path, region: &RegionFile, damage: &RegionDamage) -> i
     let RegionPos { x, z } = region.pos();
     copy_durably(region.path(), &attempt.join(format!("r.{x}.{z}.mca")))?;
     for pos in region.external_columns()? {
-        let name = format!("c.{}.{}.mcc", pos.x, pos.z);
+        let name = external_file_name(pos);
         match copy_durably(&region.path().with_file_name(&name), &attempt.join(&name)) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             copied => copied?,

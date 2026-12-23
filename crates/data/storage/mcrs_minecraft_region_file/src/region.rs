@@ -19,6 +19,7 @@ use crate::region_layout::BySector;
 use crate::region_layout::PlacedRecord;
 use crate::region_layout::Record;
 use crate::region_layout::Stored;
+use crate::region_layout::external_file_name;
 use crate::region_layout::{
     CHUNK_HEADER_BYTES, EXTERNAL_STREAM_FLAG, HEADER_BYTES, HEADER_SECTORS, SECTOR_BYTES,
 };
@@ -152,7 +153,8 @@ impl RegionFile {
     }
 
     fn file_sectors(&self) -> u64 {
-        self.len.div_ceil(SECTOR_BYTES as u64)
+        let sector_bytes = SECTOR_BYTES as u64;
+        self.len / sector_bytes + u64::from(!self.len.is_multiple_of(sector_bytes))
     }
 
     pub fn external_columns(&self) -> io::Result<Vec<ColumnPos>> {
@@ -312,7 +314,7 @@ impl RegionFile {
         };
 
         if version & EXTERNAL_STREAM_FLAG != 0 {
-            let name = format!("c.{x}.{z}.mcc");
+            let name = external_file_name(ColumnPos::new(x, z));
             let external = self.path.with_file_name(&name);
             let bytes = fs::read(&external).map_err(|source| {
                 let source = absence_or(source, &external);
@@ -531,7 +533,7 @@ impl RegionFile {
     }
 
     fn external_path(&self, pos: ColumnPos) -> PathBuf {
-        self.directory().join(format!("c.{}.{}.mcc", pos.x, pos.z))
+        self.directory().join(external_file_name(pos))
     }
 
     fn directory(&self) -> &Path {

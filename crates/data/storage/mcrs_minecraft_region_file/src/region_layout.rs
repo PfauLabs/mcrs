@@ -6,6 +6,11 @@ use mcrs_voxel::ColumnPos;
 
 pub const SECTOR_BYTES: usize = 4096;
 
+#[must_use]
+pub fn external_file_name(pos: ColumnPos) -> String {
+    format!("c.{}.{}.mcc", pos.x, pos.z)
+}
+
 pub(crate) const HEADER_SECTORS: u32 = 2;
 pub(crate) const HEADER_BYTES: usize = HEADER_SECTORS as usize * SECTOR_BYTES;
 pub(crate) const CHUNK_HEADER_BYTES: usize = 5;

@@ -14,5 +14,5 @@ pub use record_read::RecordRead;
 pub use record_write::{RegionRecord, SynchronousWrites, WrittenBatch};
 pub use region::{HeldHeader, REGION_SIDE, RegionFile};
 pub use region_error::{RegionError, RegionErrorKind};
-pub use region_layout::SECTOR_BYTES;
+pub use region_layout::{SECTOR_BYTES, external_file_name};
 pub use unforced::Unforced;
