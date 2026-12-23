@@ -221,6 +221,16 @@ fn an_accepted_teleport_stays_pending_while_other_packets_pass() {
             vec![0, 0, 0, 7],
         ),
         (
+            serverbound_v776::play_serverbound::CHUNK_BATCH_RECEIVED,
+            serverbound_v777::play_serverbound::CHUNK_BATCH_RECEIVED,
+            20.0f32.to_be_bytes().to_vec(),
+        ),
+        (
+            serverbound_v776::play_serverbound::KEEP_ALIVE,
+            serverbound_v777::play_serverbound::KEEP_ALIVE,
+            vec![5; 8],
+        ),
+        (
             serverbound_v776::play_serverbound::CLIENT_TICK_END,
             serverbound_v777::play_serverbound::CLIENT_TICK_END,
             vec![],
@@ -265,6 +275,7 @@ fn an_accepted_teleport_stays_pending_while_other_packets_pass() {
         )]),
         "the newest accept takes the position"
     );
+    assert_eq!(inbound.dropped(), 1, "the replaced accept");
 }
 
 #[test]

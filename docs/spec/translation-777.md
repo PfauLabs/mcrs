@@ -327,6 +327,8 @@ not help the user. Kind: semantic. Confidence: high.
 | 776 | TR776-PLAY-012 | `debug/block_value`, `debug/chunk_value`, `debug/entity_value` and `debug/event` | `dropped` | each packet |
 | 776 | TR776-ENT-002 | `set_entity_data` with no value after the removal of the serializer 43 | `dropped` | each packet |
 | 776 | TR776-SB-001 | a `swing` of the main hand after a use or a drop, and a `swing` of the off hand | none | the 26.3 server swings the arm itself |
+| 776 | TR776-SB-002 | an `accept_teleportation` that a second one replaces before `move_player_pos_rot` | `dropped` | each replaced packet, also with an equal id |
+| 776 | TR776-SB-002 | an `accept_teleportation` that waits when the client acknowledges a new configuration | none | the teleport ends with the game state |
 | 776 | TR776-SB-005 | `minecraft:map_color` in a stack from the client | `pruned` | each value and each removed type |
 | 777 | TR777-CFG-002 | the registry data of `minecraft:block_sound_set` and `minecraft:dispense_behavior` | `pruned` | each registry |
 | 777 | TR777-CFG-004 item 3 | an environment attribute of 26.4 only in an attribute map | `pruned` | each attribute |

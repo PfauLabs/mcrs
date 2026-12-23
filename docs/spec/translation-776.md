@@ -1845,17 +1845,23 @@ medium.
 - **Behavior:** the up hop keeps the id of the `accept_teleportation` of 26.2. It writes one 26.3
   `accept_teleportation` from the id and from the position and the rotation of the next
   `move_player_pos_rot`. It drops that move.
-- **Packets between:** each other packet that comes before that move goes through as usual, and the
-  id stays. This includes the other move packets. The teleport is still pending on the server, so
+- **Packets between:** each other packet that comes before that `move_player_pos_rot` goes through
+  as usual, and the id stays. This includes the other move packets. The teleport is still pending on the server, so
   the server does not apply their position (`teleport-confirmation.md`, TP-CONFIRM-MOV-001).
-- **Second accept:** the up hop keeps one id. A second `accept_teleportation` before the move
-  replaces the id. The up hop writes nothing for the first one. The next move gives its position to
-  the last id, also when that move answers the first accept.
+- **Second accept:** the up hop keeps one id. A second `accept_teleportation` before the
+  `move_player_pos_rot` replaces the id. The up hop writes nothing for the first one, and adds 1 to
+  `dropped` (TR777-GEN-005). The next `move_player_pos_rot` gives its position to the last id, also
+  when it answers the first accept.
+- **Two accepts and then two moves:** when the first `move_player_pos_rot` does not have the
+  position of the last teleport, the accept does not match (`movement-checks.md`, MVC-LAT-008). The
+  server sends a correction. The second `move_player_pos_rot` goes through as a usual move. When
+  the client sends one more position in the same client tick, the server disconnects the client
+  with the translation key `multiplayer.disconnect.invalid_player_movement`.
 - **No confirmation:** the teleport stays pending when the client never sends
   `move_player_pos_rot`, or when the last accept does not have the newest id. The server sends the
   teleport again as TP-CONFIRM-RES-006 states.
 - **End of the game state:** the up hop forgets the id when the client acknowledges a new
-  configuration. A later move does not answer a teleport of the old game state.
+  configuration. A later `move_player_pos_rot` does not answer a teleport of the old game state.
 - **Respawn:** the up hop keeps the id at a respawn. The server sends a teleport with a new id after
   each respawn (`player-death.md`, PLD-NET-001; `dimension-change.md`, DIM-CHG-003). Thus the old id
   has no effect (TP-CONFIRM-ACC-010).
@@ -1867,7 +1873,7 @@ medium.
 
 Provenance: `black_box_confirmed` (client capture) for the layouts and the order in the capture,
 `design` for the other statements. Reason: the 26.3 layout needs a position, and the 26.2 client
-sends it only in the move. The protocol lets a client send other packets between the two. A client
+sends it only in `move_player_pos_rot`. The protocol lets a client send other packets between the two. A client
 accepts the teleports in the order in which it gets them. Thus the last accept is the one that can
 have the newest id. Kind: wire. Confidence: high.
 

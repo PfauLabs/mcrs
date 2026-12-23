@@ -811,93 +811,39 @@ fn each_sound_packet_reaches_a_1_21_6_client() {
     ]);
 }
 
-struct PendingTeleport {
-    protocol: i32,
-    accept: i32,
-    answer: i32,
-    acknowledge: i32,
-    between: [i32; 5],
-}
-
 #[test]
-fn an_accepted_teleport_waits_for_its_position_until_the_client_leaves_the_game() {
+fn a_new_configuration_forgets_an_accepted_teleport() {
     let cases = [
-        PendingTeleport {
-            protocol: PROTOCOL_1_21_4,
-            accept: serverbound_v769::play_serverbound::ACCEPT_TELEPORTATION,
-            answer: serverbound_v769::play_serverbound::MOVE_PLAYER_POS_ROT,
-            acknowledge: serverbound_v769::play_serverbound::CONFIGURATION_ACKNOWLEDGED,
-            between: [
-                serverbound_v769::play_serverbound::PONG,
-                serverbound_v769::play_serverbound::CHUNK_BATCH_RECEIVED,
-                serverbound_v769::play_serverbound::CLIENT_TICK_END,
-                serverbound_v769::play_serverbound::KEEP_ALIVE,
-                serverbound_v769::play_serverbound::MOVE_PLAYER_POS,
-            ],
-        },
-        PendingTeleport {
-            protocol: PROTOCOL_1_21_11,
-            accept: serverbound_v774::play_serverbound::ACCEPT_TELEPORTATION,
-            answer: serverbound_v774::play_serverbound::MOVE_PLAYER_POS_ROT,
-            acknowledge: serverbound_v774::play_serverbound::CONFIGURATION_ACKNOWLEDGED,
-            between: [
-                serverbound_v774::play_serverbound::PONG,
-                serverbound_v774::play_serverbound::CHUNK_BATCH_RECEIVED,
-                serverbound_v774::play_serverbound::CLIENT_TICK_END,
-                serverbound_v774::play_serverbound::KEEP_ALIVE,
-                serverbound_v774::play_serverbound::MOVE_PLAYER_POS,
-            ],
-        },
-    ];
-    let passed = [
-        (serverbound_v778::play_serverbound::PONG, vec![0, 0, 0, 7]),
         (
-            serverbound_v778::play_serverbound::CHUNK_BATCH_RECEIVED,
-            20.0f32.to_be_bytes().to_vec(),
+            PROTOCOL_1_21_4,
+            serverbound_v769::play_serverbound::ACCEPT_TELEPORTATION,
+            serverbound_v769::play_serverbound::MOVE_PLAYER_POS_ROT,
+            serverbound_v769::play_serverbound::CONFIGURATION_ACKNOWLEDGED,
         ),
-        (serverbound_v778::play_serverbound::CLIENT_TICK_END, vec![]),
-        (serverbound_v778::play_serverbound::KEEP_ALIVE, vec![5; 8]),
         (
-            serverbound_v778::play_serverbound::MOVE_PLAYER_POS,
-            vec![1; 25],
+            PROTOCOL_1_21_11,
+            serverbound_v774::play_serverbound::ACCEPT_TELEPORTATION,
+            serverbound_v774::play_serverbound::MOVE_PLAYER_POS_ROT,
+            serverbound_v774::play_serverbound::CONFIGURATION_ACKNOWLEDGED,
         ),
     ];
-    let placement = vec![2; 32];
-    let answer = [placement.clone(), vec![1]].concat();
-    for case in cases {
-        let protocol = case.protocol;
+    let position = [vec![2; 32], vec![1]].concat();
+    for (protocol, accept, move_pos_rot, acknowledge) in cases {
         let mut copies = Copies::joined(protocol, <[u8]>::to_vec);
-        assert_eq!(copies.receive(case.accept, &var(1)), Ok(vec![]));
-        for (id, packet) in case.between.into_iter().zip(&passed) {
-            assert_eq!(
-                copies.receive(id, &packet.1),
-                Ok(vec![packet.clone()]),
-                "packet {id} of {protocol}"
-            );
-        }
-        assert_eq!(
-            copies.receive(case.answer, &answer),
-            Ok(vec![(
-                serverbound_v778::play_serverbound::ACCEPT_TELEPORTATION,
-                [var(1), placement.clone()].concat()
-            )]),
-            "{protocol}"
-        );
-
-        assert_eq!(copies.receive(case.accept, &var(2)), Ok(vec![]));
+        assert_eq!(copies.receive(accept, &var(1)), Ok(vec![]), "{protocol}");
         copies.send(&packet(
             clientbound_v778::play_clientbound::START_CONFIGURATION,
             &[],
         ));
-        copies.receive(case.acknowledge, &[]).unwrap();
+        copies.receive(acknowledge, &[]).unwrap();
         copies.configure(<[u8]>::to_vec);
         assert_eq!(
-            copies.receive(case.answer, &answer),
+            copies.receive(move_pos_rot, &position),
             Ok(vec![(
                 serverbound_v778::play_serverbound::MOVE_PLAYER_POS_ROT,
-                answer.clone()
+                position.clone()
             )]),
-            "{protocol}: a move after a new configuration answers no older teleport"
+            "{protocol}"
         );
     }
 }

@@ -42,7 +42,9 @@ pub(crate) fn accept_teleportation_packet(
     if !input.is_empty() {
         return Err(MALFORMED);
     }
-    c.state.inbound.pending_teleport = Some(teleport);
+    if c.state.inbound.pending_teleport.replace(teleport).is_some() {
+        c.session.count_drop();
+    }
     Ok(Handled::Done)
 }
 
