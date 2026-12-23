@@ -496,12 +496,16 @@ fn replace_definitions(
 
 fn status(root: &Path) -> Result<String, UpdateError> {
     let definitions = DEFINITIONS.map(|name| format!("{DEFINITIONS_ROOT}/{name}"));
+    let mut args = vec!["-C", fixtures::utf8(root)?, "status", "--porcelain", "--"];
+    args.extend([VERSION_FILE, REPORTS]);
+    args.extend(definitions.iter().map(String::as_str));
+    args.extend([DESCRIPTOR, FONT_HINT, INDEX_OBJECTS]);
+    String::from_utf8(git(&args)?).map_err(UpdateError::GitOutput)
+}
+
+fn git(args: &[&str]) -> Result<Vec<u8>, UpdateError> {
     let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(["status", "--porcelain", "--", VERSION_FILE, REPORTS])
-        .args(definitions)
-        .args([DESCRIPTOR, FONT_HINT, INDEX_OBJECTS])
+        .args(args)
         .output()
         .map_err(UpdateError::GitSpawn)?;
     if !output.status.success() {
@@ -509,7 +513,7 @@ fn status(root: &Path) -> Result<String, UpdateError> {
             stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
         });
     }
-    String::from_utf8(output.stdout).map_err(UpdateError::GitOutput)
+    Ok(output.stdout)
 }
 
 fn write(path: &Path, text: &str) -> Result<(), UpdateError> {

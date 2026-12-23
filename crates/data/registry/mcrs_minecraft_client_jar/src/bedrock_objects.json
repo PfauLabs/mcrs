@@ -152,11 +152,6 @@
       "size": 1970
     },
     {
-      "path": "bedrock/textures/entity/alex.png",
-      "sha1": "6dfed5bb0777f1d781ba80461cec4aa89c689b8c",
-      "size": 2134
-    },
-    {
       "path": "bedrock/textures/entity/cape_invisible.png",
       "sha1": "4c85dce4b86b775c99fd9647b563af42f772b334",
       "size": 172

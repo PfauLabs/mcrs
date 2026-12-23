@@ -1,15 +1,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 
 use mcrs_minecraft_client_jar::{AssetObject, sha1_hex};
-use mcrs_minecraft_pack_file::strict_text;
+use mcrs_minecraft_pack_file::{ClientEntityFile, strict_text};
 use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Serialize};
 
 use crate::error::UpdateError;
-use crate::{fixtures, release};
+use crate::{fixtures, git, release};
 
 const REPOSITORY: &str = "https://github.com/Mojang/bedrock-samples";
 const LIST: &str = "crates/data/registry/mcrs_minecraft_client_jar/src/bedrock_objects.json";
@@ -20,7 +19,6 @@ const ENTITIES: [&str; 4] = [
     "minecraft:warden",
 ];
 const SLIM_GEOMETRY: &str = "geometry.humanoid.customSlim";
-const SLIM_TEXTURE: &str = "textures/entity/alex";
 const DEFINITION_FOLDERS: [&str; 4] = [
     "animations",
     "animation_controllers",
@@ -30,38 +28,20 @@ const DEFINITION_FOLDERS: [&str; 4] = [
 const CHECKED_OUT: [&str; 2] = ["entity", "textures"];
 
 #[derive(Deserialize)]
-struct EntityFile {
+struct EntityVersions {
     format_version: String,
     #[serde(rename = "minecraft:client_entity")]
-    client_entity: Option<ClientEntity>,
+    client_entity: Option<VersionedEntity>,
 }
 
 #[derive(Deserialize)]
-struct ClientEntity {
-    description: Description,
+struct VersionedEntity {
+    description: VersionedDescription,
 }
 
 #[derive(Deserialize)]
-struct Description {
-    identifier: String,
+struct VersionedDescription {
     min_engine_version: Option<String>,
-    #[serde(default)]
-    textures: BTreeMap<String, String>,
-    #[serde(default)]
-    geometry: BTreeMap<String, String>,
-    #[serde(default)]
-    animations: BTreeMap<String, String>,
-    #[serde(default)]
-    animation_controllers: Vec<BTreeMap<String, String>>,
-    #[serde(default)]
-    render_controllers: Vec<RenderController>,
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum RenderController {
-    Always(String),
-    When(BTreeMap<String, IgnoredAny>),
 }
 
 #[derive(Deserialize)]
@@ -132,46 +112,27 @@ fn check_out(tag: &str, into: &Path) -> Result<(), UpdateError> {
         .collect();
     let mut args = vec!["-C", into, "sparse-checkout", "set"];
     args.extend(folders.iter().map(String::as_str));
-    git(&args)
-}
-
-fn git(args: &[&str]) -> Result<(), UpdateError> {
-    let output = Command::new("git")
-        .args(args)
-        .output()
-        .map_err(UpdateError::GitSpawn)?;
-    if output.status.success() {
-        Ok(())
-    } else {
-        Err(UpdateError::GitFailed {
-            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
-        })
-    }
+    git(&args)?;
+    Ok(())
 }
 
 fn list(pack: &Path, tag: &str) -> Result<String, UpdateError> {
     let index = definitions(pack)?;
     let mut files = BTreeSet::new();
     let mut names = vec![SLIM_GEOMETRY.to_owned()];
-    let mut textures = vec![SLIM_TEXTURE.to_owned()];
+    let mut textures = Vec::new();
     for identifier in ENTITIES {
         let (file, entity) = entity(pack, identifier)?;
         files.insert(file);
-        textures.extend(entity.textures.into_values());
-        names.extend(entity.geometry.into_values());
-        names.extend(entity.animations.into_values());
+        textures.extend(entity.textures.into_iter().map(|(_, texture)| texture));
+        names.extend(entity.geometries.into_iter().map(|(_, geometry)| geometry));
+        names.extend(entity.animations.into_iter().map(|name| name.identifier));
         names.extend(
             entity
-                .animation_controllers
+                .render_controllers
                 .into_iter()
-                .flat_map(BTreeMap::into_values),
+                .map(|controller| controller.identifier),
         );
-        for controller in entity.render_controllers {
-            match controller {
-                RenderController::Always(name) => names.push(name),
-                RenderController::When(when) => names.extend(when.into_keys()),
-            }
-        }
     }
 
     let mut seen = BTreeSet::new();
@@ -222,14 +183,17 @@ fn list(pack: &Path, tag: &str) -> Result<String, UpdateError> {
     })
 }
 
-fn entity(pack: &Path, identifier: &str) -> Result<(String, Description), UpdateError> {
-    let mut newest: Option<((Vec<u32>, Vec<u32>), String, Description)> = None;
+fn entity(pack: &Path, identifier: &str) -> Result<(String, ClientEntityFile), UpdateError> {
+    let mut newest: Option<((Vec<u32>, Vec<u32>), String, ClientEntityFile)> = None;
     for file in json_files(pack, "entity")? {
-        let entity: EntityFile = read(pack, &file)?;
-        let Some(ClientEntity { description }) = entity.client_entity else {
+        let text = text(pack, &file)?;
+        let versions: EntityVersions = json(&file, &text)?;
+        let Some(VersionedEntity { description }) = versions.client_entity else {
             continue;
         };
-        if description.identifier != identifier {
+        let entity = ClientEntityFile::parse(&text)
+            .map_err(|error| UpdateError::Invalid(format!("{file}: {error}")))?;
+        if entity.identifier != identifier {
             continue;
         }
         let age = (
@@ -239,14 +203,14 @@ fn entity(pack: &Path, identifier: &str) -> Result<(String, Description), Update
                     .as_deref()
                     .unwrap_or_default(),
             ),
-            numbers(&entity.format_version),
+            numbers(&versions.format_version),
         );
         if newest.as_ref().is_none_or(|(held, ..)| *held < age) {
-            newest = Some((age, file, description));
+            newest = Some((age, file, entity));
         }
     }
     newest
-        .map(|(_, file, description)| (file, description))
+        .map(|(_, file, entity)| (file, entity))
         .ok_or_else(|| UpdateError::Invalid(format!("no client entity {identifier}")))
 }
 
@@ -311,8 +275,15 @@ fn json_files(pack: &Path, folder: &str) -> Result<Vec<String>, UpdateError> {
 }
 
 fn read<T: DeserializeOwned>(pack: &Path, file: &str) -> Result<T, UpdateError> {
+    json(file, &text(pack, file)?)
+}
+
+fn text(pack: &Path, file: &str) -> Result<String, UpdateError> {
     let path = pack.join(file);
     let text = fs::read_to_string(&path).map_err(|error| UpdateError::io(&path, error))?;
-    serde_json::from_str(&strict_text(text.trim_start_matches('\u{feff}')))
-        .map_err(|error| UpdateError::json(file, error))
+    Ok(text.trim_start_matches('\u{feff}').to_owned())
+}
+
+fn json<T: DeserializeOwned>(file: &str, text: &str) -> Result<T, UpdateError> {
+    serde_json::from_str(&strict_text(text)).map_err(|error| UpdateError::json(file, error))
 }

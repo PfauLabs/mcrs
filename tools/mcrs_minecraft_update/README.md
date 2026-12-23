@@ -206,7 +206,7 @@ frog, the pig, the player and the warden. It takes the newest file of each entit
 - each file that defines a geometry, a legacy geometry parent, an animation, an animation
   controller or a render controller that the entity names;
 - each PNG texture that the entity names;
-- the slim player geometry `geometry.humanoid.customSlim` and the texture `textures/entity/alex`.
+- the slim player geometry `geometry.humanoid.customSlim`.
 
 The command prints each name that the pack does not define. The player entity of the pack names some
 such animations and controllers.

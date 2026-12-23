@@ -74,9 +74,9 @@ pub enum UpdateError {
     KeysFailed(ExitStatus),
     #[error("git: {0}")]
     GitSpawn(std::io::Error),
-    #[error("git status failed: {stderr}")]
+    #[error("git failed: {stderr}")]
     GitFailed { stderr: String },
-    #[error("git status: {0}")]
+    #[error("git: {0}")]
     GitOutput(std::string::FromUtf8Error),
     #[error("the system names no home for the launcher directory")]
     NoLauncherDir,
