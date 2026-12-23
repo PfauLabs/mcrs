@@ -487,6 +487,7 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
                     dec.queue_bytes(raw.split_to(end));
                     continue;
                 }
+                dec.release_decompressor();
                 if T::capacity(&buffers) > KEPT_WHILE_IDLE {
                     buffers = T::Buffers::default();
                 }

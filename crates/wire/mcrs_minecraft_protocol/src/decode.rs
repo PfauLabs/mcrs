@@ -48,6 +48,10 @@ impl PacketDecoder {
     pub fn reserve(&mut self, additional: usize) {
         self.buf.reserve(additional);
     }
+
+    pub fn release_decompressor(&mut self) {
+        self.inflater = None;
+    }
 }
 
 #[cfg(test)]

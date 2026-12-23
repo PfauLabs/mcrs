@@ -21,6 +21,8 @@ use mcrs_minecraft_engine_bus::{
     PacketPayload, PacketTarget, PlayerView, ViewerPosition, to,
 };
 
+const COLUMNS_KEPT_WHILE_EMPTY: usize = 32;
+
 const MAX_BATCH_BYTES: usize = 4 * mcrs_minecraft_network::MAX_QUEUED_BYTES_PER_SOCKET;
 
 #[derive(Default)]
@@ -86,10 +88,10 @@ impl PlayerColumns {
         };
         match previous {
             Some(ColumnState::Queued) => {
-                self.queued.remove(&column);
+                take_out(&mut self.queued, column);
             }
             Some(ColumnState::Wanted) => {
-                self.wanted.remove(&column);
+                take_out(&mut self.wanted, column);
             }
             Some(ColumnState::Sent) | None => {}
         }
@@ -117,6 +119,13 @@ impl PlayerColumns {
             .saturating_add(1);
         let rows = usize::try_from(rows).unwrap_or(1).max(1);
         (MAX_SPAWNS_PER_TICK / rows).max(1)
+    }
+}
+
+fn take_out(columns: &mut FxHashSet<ColumnPos>, column: ColumnPos) {
+    columns.remove(&column);
+    if columns.is_empty() {
+        columns.shrink_to(COLUMNS_KEPT_WHILE_EMPTY);
     }
 }
 
