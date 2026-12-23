@@ -19,14 +19,14 @@ use mcrs_minecraft_mob_effect::{ActiveEffects, Effect, EffectDuration, EffectFla
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
-use mcrs_minecraft_replication::{PlayerData, ReplicationData, SwingRecipients};
+use mcrs_minecraft_replication::{PlayerData, Recipients, ReplicationData};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct EmittedSwing {
     hand: Hand,
     animation: SwingAnimationKind,
     duration: i32,
-    recipients: SwingRecipients,
+    recipients: Recipients,
 }
 
 fn test_app() -> (App, Entity) {
@@ -95,7 +95,7 @@ fn apply_player_swings_dedups_same_tick_and_scales_cooldown_with_unscaled_wire()
             hand: Hand::Off,
             animation: SwingAnimationKind::Stab,
             duration: 10,
-            recipients: SwingRecipients::Observers,
+            recipients: Recipients::Observers,
         }],
         "SWG-STA-004: at most one swing per player per tick"
     );
@@ -129,7 +129,7 @@ fn apply_player_swings_dedups_same_tick_and_scales_cooldown_with_unscaled_wire()
             hand: Hand::Main,
             animation: SwingAnimationKind::Whack,
             duration: 6,
-            recipients: SwingRecipients::Observers,
+            recipients: Recipients::Observers,
         }],
         "SWG-CMP-003: wire duration remains unscaled under mining fatigue"
     );
@@ -151,7 +151,7 @@ fn apply_player_swings_dedups_same_tick_and_scales_cooldown_with_unscaled_wire()
             hand: Hand::Main,
             animation: SwingAnimationKind::Whack,
             duration: 6,
-            recipients: SwingRecipients::Observers,
+            recipients: Recipients::Observers,
         }],
         "SWG-STA-002/005: D=10 unlocks at T+6"
     );
@@ -194,7 +194,7 @@ fn player_order_swing_wires_into_player_swing_pipeline_and_shares_cooldown() {
             hand: Hand::Off,
             animation: SwingAnimationKind::Stab,
             duration: 8,
-            recipients: SwingRecipients::SelfAndObservers,
+            recipients: Recipients::SelfAndObservers,
         }],
         "CMD-SWG-006: PlayerOrder::Swing publishes self-included swing for spectators"
     );

@@ -211,6 +211,10 @@ impl Viewer {
         old.unwrap_or_default()
     }
 
+    pub(crate) fn holds(&self, subject: EntityId) -> bool {
+        self.held.contains(&subject)
+    }
+
     pub(crate) fn settle_hold(
         &mut self,
         subject: EntityId,

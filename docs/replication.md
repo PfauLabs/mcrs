@@ -173,8 +173,9 @@ pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, L
   The cell still publishes its moves and its tile crossings, because a hidden player is also a
   viewer.
 - `Respawn` starts a new body with the same id. The subject keeps its rank. Each holder gets the
-  removal and then the spawn bundle in the same tick. A signal before the `Respawn` belongs to the
-  old body and goes only to its holders. `HiddenPlayer` means that a player has no body.
+  removal and then the spawn bundle in the same tick. A signal or a swing before the
+  `Respawn` belongs to the old body, and one after it belongs to the new body. Each goes only to the
+  holders of its body. `HiddenPlayer` means that a player has no body.
 - `count` is the number of subjects in the tile that are not hidden. The Muxer uses it for the cap and the track
   radius, and does not read the events for that.
 - One batch holds a maximum of one life of an id. An id does not despawn and spawn again in the

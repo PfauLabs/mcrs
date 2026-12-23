@@ -11,6 +11,7 @@ use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 
 use crate::encode::record;
+use crate::player_data::Recipients;
 use crate::wire_id::wire_id;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -38,15 +39,20 @@ pub enum MobSignal {
 
 impl MobSignal {
     #[must_use]
-    pub const fn reaches_subject(self) -> bool {
+    pub const fn recipients(self) -> Recipients {
         match self {
-            Self::Hurt { .. } | Self::Drown => true,
+            Self::Hurt { .. } | Self::Drown => Recipients::SelfAndObservers,
             Self::Died
             | Self::Removed
             | Self::Taken { .. }
             | Self::Swing { .. }
-            | Self::Motion { .. } => false,
+            | Self::Motion { .. } => Recipients::Observers,
         }
+    }
+
+    #[must_use]
+    pub const fn precedes_removal(self) -> bool {
+        !matches!(self, Self::Swing { .. })
     }
 
     pub fn encode(self, subject: EntityId) -> Result<Option<Bytes>> {

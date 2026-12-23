@@ -21,18 +21,15 @@ use mcrs_minecraft_protocol::game::ClientboundBundleDelimiter;
 use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundRemoveEntities, ClientboundSetEntityData,
-    ClientboundSwingAnimation,
 };
-use mcrs_minecraft_protocol_field::SwingAnimationKind;
+use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_field::entity::Metadata;
-use mcrs_minecraft_protocol_field::{Hand, LpVec3};
 use mcrs_minecraft_replication::{
-    MobReport, MobSignal, PlayerData, PlayerEntries, PlayerSpawn, ReplicationData, SwingRecipients,
+    MobReport, MobSignal, PlayerData, PlayerEntries, PlayerSpawn, Recipients, ReplicationData,
     record, wire_id,
 };
 use std::collections::BTreeMap;
 use std::mem;
-use std::ops::RangeInclusive;
 use uuid::Uuid;
 
 #[derive(Debug, Default)]
@@ -50,8 +47,8 @@ pub struct EntityCodec {
     mobs: MobTrackers,
     attributed: Vec<EntityId>,
     posed: Vec<EntityId>,
-    swings: Vec<PendingSwing>,
     signals: BTreeMap<SignalKey, PendingSignal>,
+    respawns: BTreeMap<EntityId, usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -60,26 +57,11 @@ struct SignalKey {
     order: usize,
 }
 
-impl SignalKey {
-    const fn all_of(subject: EntityId) -> RangeInclusive<Self> {
-        Self { subject, order: 0 }..=Self {
-            subject,
-            order: usize::MAX,
-        }
-    }
-}
-
 #[derive(Debug)]
 struct PendingSignal {
     signal: MobSignal,
     packet: Option<Bytes>,
-    audience: Audience,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Audience {
-    Holders,
-    FormerHolders,
+    recipients: Recipients,
 }
 
 impl PendingSignal {
@@ -92,15 +74,6 @@ impl PendingSignal {
         }
         self.packet.clone()
     }
-}
-
-#[derive(Clone, Copy, Debug)]
-struct PendingSwing {
-    subject: EntityId,
-    hand: Hand,
-    animation: SwingAnimationKind,
-    duration: i32,
-    recipients: SwingRecipients,
 }
 
 #[derive(Debug)]
@@ -219,9 +192,7 @@ impl EntityCodec {
                 EntityEvent::Leave { .. } | EntityEvent::Hide => {}
                 EntityEvent::Show => self.restart_motion(subject),
                 EntityEvent::Respawn => {
-                    for (_, pending) in self.signals.range_mut(SignalKey::all_of(subject)) {
-                        pending.audience = Audience::FormerHolders;
-                    }
+                    self.respawns.entry(subject).or_insert(self.signals.len());
                     self.restart_motion(subject);
                 }
                 EntityEvent::Despawn if self.mobs.contains(subject) => self.mobs.despawn(subject),
@@ -260,14 +231,15 @@ impl EntityCodec {
                 animation,
                 duration,
                 recipients,
-            } => self.swings.push(PendingSwing {
-                subject,
-                hand: *hand,
-                animation: *animation,
-                duration: *duration,
-                recipients: *recipients,
-            }),
-            PlayerData::Signal(signal) => self.signal(subject, *signal),
+            } => {
+                let swing = MobSignal::Swing {
+                    hand: *hand,
+                    animation: *animation,
+                    duration: *duration,
+                };
+                self.signal(subject, swing, *recipients);
+            }
+            PlayerData::Signal(signal) => self.signal(subject, *signal, signal.recipients()),
         }
         Ok(())
     }
@@ -279,14 +251,12 @@ impl EntityCodec {
             MobReport::Stack(stack) => self.mobs.record_stack(subject, stack),
             MobReport::Entries(entries) => self.mobs.record_entries(subject, entries),
             MobReport::Attribute(attribute) => self.mobs.record_attribute(subject, attribute),
-            MobReport::Signal(MobSignal::Swing {
-                hand,
-                animation,
-                duration,
-            }) => self.mobs.swing(subject, *hand, *animation, *duration),
+            MobReport::Signal(signal @ MobSignal::Swing { .. }) => {
+                self.signal(subject, *signal, signal.recipients());
+            }
             MobReport::Signal(signal) => {
                 if !self.holds.holders(subject).is_empty() {
-                    self.signal(subject, *signal);
+                    self.signal(subject, *signal, signal.recipients());
                 }
             }
             _ => tracing::warn!("the codec does not know a kind of mob report"),
@@ -299,83 +269,39 @@ impl EntityCodec {
         }
     }
 
-    fn signal(&mut self, subject: EntityId, signal: MobSignal) {
+    fn signal(&mut self, subject: EntityId, signal: MobSignal, recipients: Recipients) {
         let key = SignalKey {
             subject,
             order: self.signals.len(),
         };
         let pending = PendingSignal {
             signal,
+            recipients,
             packet: None,
-            audience: Audience::Holders,
         };
         self.signals.insert(key, pending);
     }
 
     fn send_signals(&mut self) {
-        let Self {
-            subjects,
-            holds,
-            delivery,
-            signals,
-            ..
-        } = self;
-        for (SignalKey { subject, .. }, mut pending) in mem::take(signals) {
-            let owner = subjects.get(&subject).map(|state| state.viewer);
-            let holders = match pending.audience {
-                Audience::Holders => holds.holders(subject),
-                Audience::FormerHolders => &[],
+        let respawns = mem::take(&mut self.respawns);
+        for (SignalKey { subject, order }, mut pending) in mem::take(&mut self.signals) {
+            let owner = self.subjects.get(&subject).map(|state| state.viewer);
+            let of_last_body = respawns.get(&subject).is_some_and(|&start| order < start);
+            let holders = if of_last_body {
+                &[]
+            } else {
+                self.holds.holders(subject)
             };
             let observers = holders
                 .iter()
                 .copied()
                 .filter(|&viewer| Some(viewer) != owner);
-            let informed = owner.filter(|_| pending.signal.reaches_subject());
+            let informed = owner.filter(|_| pending.recipients == Recipients::SelfAndObservers);
             for viewer in observers.chain(informed) {
                 let Some(packet) = pending.packet(subject) else {
                     break;
                 };
-                delivery.owe(viewer, packet);
-            }
-        }
-    }
-
-    fn send_swings(&mut self) {
-        let Self {
-            subjects,
-            holds,
-            delivery,
-            swings,
-            ..
-        } = self;
-        for swing in swings.drain(..) {
-            let Some(owner) = subjects.get(&swing.subject).map(|state| state.viewer) else {
-                continue;
-            };
-            let observers = holds.holders(swing.subject);
-            let include_self = swing.recipients == SwingRecipients::SelfAndObservers;
-            if !include_self && !observers.iter().any(|&viewer| viewer != owner) {
-                continue;
-            }
-            let packet = match record(&ClientboundSwingAnimation {
-                entity_id: wire_id(swing.subject),
-                hand: swing.hand,
-                animation: swing.animation,
-                duration: VarInt(swing.duration),
-            }) {
-                Ok(packet) => packet,
-                Err(error) => {
-                    tracing::warn!("a player swing did not encode: {error:#}");
-                    continue;
-                }
-            };
-            for &viewer in observers {
-                if viewer != owner {
-                    delivery.owe(viewer, packet.clone());
-                }
-            }
-            if include_self {
-                delivery.owe(owner, packet);
+                self.delivery.owe(viewer, packet);
             }
         }
     }
@@ -410,8 +336,17 @@ impl EntityCodec {
         let own = self.owners.get(&viewer).copied();
         for &subject in subjects {
             if self.holds.remove(viewer, subject) {
-                let last = self.signals.range_mut(SignalKey::all_of(subject));
-                chunks.extend(last.filter_map(|(_, pending)| pending.packet(subject)));
+                let end = self.respawns.get(&subject).copied().unwrap_or(usize::MAX);
+                let last = self.signals.range_mut(
+                    SignalKey { subject, order: 0 }..SignalKey {
+                        subject,
+                        order: end,
+                    },
+                );
+                chunks.extend(
+                    last.filter(|(_, pending)| pending.signal.precedes_removal())
+                        .filter_map(|(_, pending)| pending.packet(subject)),
+                );
             }
             if self.mobs.lose(viewer, subject) {
                 continue;
@@ -675,7 +610,6 @@ impl ReplicationCodec for EntityCodec {
         self.send_signals();
         self.send_attributes();
         self.send_entries();
-        self.send_swings();
         self.mobs.finish_tick(tick, &self.holds, &mut self.delivery);
         if let Err(error) = self.update_list() {
             tracing::warn!("the player list did not encode: {error:#}");
@@ -713,10 +647,10 @@ mod tests {
     use mcrs_minecraft_entity_key::TileKey;
     use mcrs_minecraft_item_stack_wire::WireStack;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
-        ClientboundSetEntityData, ClientboundTakeItemEntity,
+        ClientboundSetEntityData, ClientboundSwingAnimation, ClientboundTakeItemEntity,
     };
-    use mcrs_minecraft_protocol_field::ByteAngle;
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+    use mcrs_minecraft_protocol_field::{ByteAngle, Hand, SwingAnimationKind};
     use mcrs_minecraft_wire::Decode;
 
     use super::*;
@@ -893,7 +827,7 @@ mod tests {
         hand: Hand,
         animation: SwingAnimationKind,
         duration: i32,
-        recipients: SwingRecipients,
+        recipients: Recipients,
     ) -> SubjectEvent<ReplicationData> {
         SubjectEvent {
             subject: PLAYER,
@@ -920,7 +854,7 @@ mod tests {
                     Hand::Off,
                     SwingAnimationKind::Stab,
                     9,
-                    SwingRecipients::Observers,
+                    Recipients::Observers,
                 )],
             },
         );
@@ -973,7 +907,7 @@ mod tests {
                     Hand::Main,
                     SwingAnimationKind::Whack,
                     6,
-                    SwingRecipients::SelfAndObservers,
+                    Recipients::SelfAndObservers,
                 )],
             },
         );
@@ -1015,7 +949,7 @@ mod tests {
                     Hand::Off,
                     SwingAnimationKind::Stab,
                     12,
-                    SwingRecipients::SelfAndObservers,
+                    Recipients::SelfAndObservers,
                 )],
             },
         );
@@ -1144,7 +1078,9 @@ mod tests {
             },
         );
         let mut farewell = Vec::new();
-        codec.hold(OBSERVER_A, Hold::Lose { subjects: &[pig] }, &mut farewell);
+        for viewer in [OBSERVER_A, OBSERVER_B, LATE_VIEWER] {
+            codec.hold(viewer, Hold::Lose { subjects: &[pig] }, &mut farewell);
+        }
         let whack = record(&ClientboundSwingAnimation {
             entity_id: wire_id(pig),
             hand: Hand::Main,
@@ -1184,7 +1120,7 @@ mod tests {
                     Hand::Off,
                     SwingAnimationKind::Stab,
                     9,
-                    SwingRecipients::Observers,
+                    Recipients::Observers,
                 )],
             },
         );
@@ -1216,7 +1152,7 @@ mod tests {
                         Hand::Main,
                         SwingAnimationKind::Whack,
                         6,
-                        SwingRecipients::SelfAndObservers,
+                        Recipients::SelfAndObservers,
                     ),
                     SubjectEvent {
                         subject: PLAYER,
@@ -1232,7 +1168,19 @@ mod tests {
             duration: VarInt(6),
         })
         .unwrap();
+        let mut left = Vec::new();
+        codec.hold(
+            OBSERVER_B,
+            Hold::Lose {
+                subjects: &[PLAYER],
+            },
+            &mut left,
+        );
         let after_despawn = finish_by_viewer(&mut codec, 2);
+        assert!(
+            !left.contains(&whack),
+            "a swing does not precede the removal"
+        );
         assert!(
             after_despawn
                 .values()
@@ -1306,7 +1254,7 @@ mod tests {
     }
 
     #[test]
-    fn a_viewer_gets_the_signals_of_the_last_life_once_at_a_respawn() {
+    fn a_signal_reaches_only_the_holders_of_the_body_that_sent_it() {
         let mut codec = setup_swing_codec();
         codec.apply(
             1,
@@ -1314,7 +1262,15 @@ mod tests {
                 tile: TileKey::new(0, 0, 0),
                 events: [
                     EntityEvent::Data(PlayerData::Signal(MobSignal::Died).into()),
+                    swing_event(
+                        Hand::Main,
+                        SwingAnimationKind::Whack,
+                        6,
+                        Recipients::Observers,
+                    )
+                    .event,
                     EntityEvent::Respawn,
+                    EntityEvent::Data(PlayerData::Signal(MobSignal::Removed).into()),
                 ]
                 .map(|event| SubjectEvent {
                     subject: PLAYER,
@@ -1336,8 +1292,13 @@ mod tests {
             codec.hold(OBSERVER_A, change, &mut renewed);
         }
         let died = MobSignal::Died.encode(PLAYER).unwrap().unwrap();
+        let removed = MobSignal::Removed.encode(PLAYER).unwrap().unwrap();
         assert_eq!(renewed.first(), Some(&died));
-        assert_eq!(finish_by_viewer(&mut codec, 1).get(&OBSERVER_A), None);
+        assert!(!renewed.contains(&removed));
+        assert_eq!(
+            finish_by_viewer(&mut codec, 1).get(&OBSERVER_A),
+            Some(&vec![removed])
+        );
     }
 
     #[test]

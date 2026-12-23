@@ -134,9 +134,7 @@ mod tests {
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
     use mcrs_minecraft_protocol_field::Hand;
     use mcrs_minecraft_protocol_field::SwingAnimationKind;
-    use mcrs_minecraft_replication::{
-        PlayerData, PlayerEntries, PlayerSpawn, Pose, SwingRecipients,
-    };
+    use mcrs_minecraft_replication::{PlayerData, PlayerEntries, PlayerSpawn, Pose, Recipients};
     use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
     use mcrs_minecraft_engine_bus::{
@@ -273,7 +271,7 @@ mod tests {
                                 hand: Hand::Main,
                                 animation: SwingAnimationKind::Whack,
                                 duration: 6,
-                                recipients: SwingRecipients::Observers,
+                                recipients: Recipients::Observers,
                             }
                             .into(),
                         ),
