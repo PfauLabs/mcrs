@@ -244,7 +244,7 @@ Confidence: high.
     `player_info_remove` with the UUID of the player.
   - A receiver gets `remove_entities` for the player only when it tracks the player entity. A
     receiver in another dimension gets only the leave message and `player_info_remove`.
-  - On each connection, `remove_entities` comes before `player_info_remove`.
+  - PLIST-DEP-002 states the order of `remove_entities` and `player_info_remove`.
   - At a duplicate login, the departure of the old connection comes before the join of the new
     connection. Each receiver gets `player_info_remove` for the UUID, then the join message and
     the new entry for the same UUID.
@@ -252,6 +252,40 @@ Confidence: high.
 Provenance: `source_suggested_black_box_confirmed` (experiment PLIST-E1: the quit of `Tmp` and the
 stop of the server; `command-kick.md`, experiments KICK-E1 and KICK-E2; `command-stop.md`,
 experiment STOP-E1; experiment PLIST-E5: the duplicate login). Kind: semantic. Confidence: high.
+
+### PLIST-DEP-002: The order of the two removals
+
+- **Behavior:** at a departure, the server can send `remove_entities` and `player_info_remove` in
+  either order. The vanilla server sends `remove_entities` first.
+- **Postconditions:**
+  - The server sends both packets at most 20 ticks after the departure, while the connection
+    accepts data. Thus no client shows a player for more than one second after its departure.
+  - On each connection, every `player_chat` of the player comes before `player_info_remove`. After
+    it, the client shows `chat.validation_error` in place of the message (`client-chat.md`,
+    CHAT-RECV-002, step 2).
+  - When the same UUID joins again, `player_info_remove` comes before the new entry on each
+    connection. In the other order, the client removes the new entry.
+  - When the same UUID joins again, `remove_entities` of the old player entity comes before
+    `add_entity` of the new player entity. In the other order, the client does not add the new
+    entity, and the player does not appear.
+- **Edge cases:** these cases occur only when `player_info_remove` comes first.
+  - The client keeps the player entity until `remove_entities`. The entity keeps its skin, its
+    name plate, its vehicle and its passengers, and the packets for its id still have their
+    effect. A client whose camera or vehicle is this entity keeps its view.
+  - When `add_entity` comes after `player_info_remove`, the client adds no entity
+    (PLIST-JOIN-004). It ignores the other packets of the spawn bundle and the later
+    `remove_entities`.
+  - When `add_entity` of the old player entity comes after the new entry of the same UUID, the
+    client adds the old entity. The later `remove_entities` removes it.
+  - When `player_info_remove` comes before the client draws the entity for the first time, the
+    entity has a default skin until `remove_entities`.
+
+Provenance: `source_suggested_black_box_confirmed` (`command-stop.md`, experiment STOP-E1: the
+order of the vanilla server; experiment PLIST-E6: the order against a new `add_entity`, and the
+edge cases). The rule for `player_chat` keeps the provenance of CHAT-RECV-002. The bound of 20 ticks
+is `design`. Kind: client agreement for the order against `player_chat`, the new entry and the new
+`add_entity`; unspecified for the order of the two packets and for the tick inside the bound.
+Confidence: high.
 
 ---
 
@@ -267,6 +301,7 @@ offline mode, with the inputs of `tools/vanilla-server/experiments/player-list/`
 | PLIST-E3 | Run the vanilla client through the injector with `inject-entry.txt`. Inject `add_entity` of a player with an unknown UUID. Then inject an entry and `add_entity` for a second UUID. Then inject a game mode update for a third, unknown UUID. | The client logs a warning for the first `add_entity` and for the update. It logs no warning for the second `add_entity`. | PLIST-JOIN-004 |
 | PLIST-E4 | Run `run.sh OUT renamed`. The profile cache holds `OldBot` for the UUID of `Bot`, and `TMP` for the UUID of `Tmp`. `Obs` joins, then `Bot`, then `Tmp`. | `Obs` gets `multiplayer.player.joined.renamed` for `Bot` and `multiplayer.player.joined` for `Tmp`, in yellow. | PLIST-JOIN-003 |
 | PLIST-E5 | Run `run.sh OUT duplicate`. `Obs` waits in the Nether. `Bot` joins. 3 seconds later, a second bot with the name `Bot` joins. | `Obs` gets the leave message and `player_info_remove` for the first `Bot`, then the join message and a new entry with the same UUID. No capture of PLIST-E2, PLIST-E4 and PLIST-E5 has `tab_list`. | PLIST-SCP-003, PLIST-DEP-001 |
+| PLIST-E6 | Run the vanilla client through the injector with `inject-departure.txt`. Inject the entry and the entity of a player with a skin. Inject `player_info_remove`, and 3 seconds later `remove_entities`. Do this for a player that rides a pig, a player that carries a pig, a player that is the camera of the client, and a player that carries the client. Inject the spawn bundle of a player with no entry, then `remove_entities` for its id. Inject the entry and the entity of a UUID again after a removal. Do this with `remove_entities` before the new `add_entity`, with an old `add_entity` after the new entry, and with the new `add_entity` before the old `remove_entities`. | The connection stays open. Between the two removals, the player on the pig keeps its skin, its name plate and its vehicle, and its head turns with `rotate_head`. The player that carries the pig keeps its skin and its passenger. The view of the client does not change while the camera or the vehicle of the client has no entry. The client logs no warning for these packets. Each player entity goes at `remove_entities`. For the player with no entry, the client logs warnings for `add_entity` and `set_passengers`, and none for `remove_entities`. After each join of the same UUID with the old `remove_entities` first, the client shows one player with its skin. With the new `add_entity` first, the client logs a warning for the UUID, and no player shows after the old `remove_entities`. A player whose spawn and `player_info_remove` come together has a default skin. | PLIST-DEP-002, PLIST-JOIN-004 |
 
 ---
 
