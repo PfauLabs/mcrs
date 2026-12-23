@@ -121,7 +121,7 @@ impl EntityPack {
         let mut animation_controllers = ControllerLibrary::new();
         let mut controllers = RenderControllerLibrary::new();
         let mut read = GeometrySources::default();
-        let mut entities: Vec<(&str, &str)> = Vec::new();
+        let mut parsed = Vec::new();
         for (path, text) in files {
             let added = if path.starts_with("animations/") {
                 clips.add_file(text)
@@ -133,24 +133,13 @@ impl EntityPack {
                 read.add_file(path, text, &mut pack.diagnostics);
                 Ok(())
             } else if path.starts_with("entity/") {
-                entities.push((path, text));
-                Ok(())
+                ClientEntityFile::parse(text).map(|resources| parsed.push((path, resources)))
             } else {
                 Ok(())
             };
             if let Err(error) = added {
                 let problem = FileProblem::PackFile(error);
                 pack.diagnostics.push(EntityDiagnostic::file(path, problem));
-            }
-        }
-        let mut parsed = Vec::with_capacity(entities.len());
-        for (path, text) in entities {
-            match ClientEntityFile::parse(text) {
-                Ok(resources) => parsed.push((path, resources)),
-                Err(error) => {
-                    let problem = FileProblem::PackFile(error);
-                    pack.diagnostics.push(EntityDiagnostic::file(path, problem));
-                }
             }
         }
         let used = parsed.iter().flat_map(|(_, resources)| {
