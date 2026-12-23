@@ -8,8 +8,6 @@ use mcrs_minecraft_protocol::frame::{FrameError, MAX_FRAME_BODY};
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, Encode, PacketEncoder, VarInt};
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 
-use crate::outbound::packet_id;
-
 pub type FrameHook = fn(frame: &CompressedFrame<'_>, body: &mut FrameBody);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,6 +28,11 @@ impl<'a> CompressedFrame<'a> {
             stream,
         })
     }
+}
+
+pub(crate) fn packet_id(packet: &[u8]) -> Option<i32> {
+    let mut r = packet;
+    VarInt::decode(&mut r).ok().map(|id| id.0)
 }
 
 #[derive(Debug, Default)]

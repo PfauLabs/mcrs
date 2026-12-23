@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::frame::{
 };
 use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
 
-use crate::outbound::packet_id;
+use crate::frame_output::packet_id;
 
 const LONE_BYTES_PER_DISPATCH: usize = 512 * 1024;
 const KEPT_CHECKS_PER_DISPATCH: usize = 64;

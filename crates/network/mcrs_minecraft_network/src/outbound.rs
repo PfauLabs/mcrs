@@ -8,14 +8,14 @@ use mcrs_minecraft_protocol::frame::{
     Budget, CloseClass, FrameError, FrameTransform, Identity, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::{
-    CompressionThreshold, ConnectionState, Decode, Encode, EndpointProfile, Packet, PacketEncoder,
-    RECORD_LENGTH_BYTES, SwitchMode, VarInt, configuration, game, login, login_26_3,
-    record_packets, translate_records, write_record,
+    CompressionThreshold, ConnectionState, Encode, EndpointProfile, Packet, PacketEncoder,
+    RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login, login_26_3, record_packets,
+    translate_records, write_record,
 };
 use tokio::io::AsyncWrite;
 use tracing::warn;
 
-use crate::frame_output::{FrameChunks, FrameOutput, Untouched};
+use crate::frame_output::{FrameChunks, FrameOutput, Untouched, packet_id};
 use crate::session_end::{DisconnectBodies, EndReason};
 
 pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
@@ -379,11 +379,6 @@ pub(crate) fn only_record(records: &[u8]) -> Option<&[u8]> {
     let mut packets = record_packets(records);
     let packet = packets.next()?.ok()?;
     packets.next().is_none().then_some(packet)
-}
-
-pub(crate) fn packet_id(packet: &[u8]) -> Option<i32> {
-    let mut r = packet;
-    VarInt::decode(&mut r).ok().map(|id| id.0)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
