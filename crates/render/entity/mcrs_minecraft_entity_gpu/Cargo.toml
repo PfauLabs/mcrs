@@ -29,6 +29,7 @@ mcrs_minecraft_resource_set = { workspace = true, features = ["test-support"] }
 futures-lite = "2"
 half = "2"
 mcrs_minecraft_entity_animation.workspace = true
+mcrs_minecraft_entity_library = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_entity_view.workspace = true
 mcrs_minecraft_entity_visual.workspace = true

@@ -1,12 +1,13 @@
 use glam::{Affine3A, Vec3};
 use mcrs_minecraft_entity_animation::{
-    EntityAnimation, EntityQuery, Pose, PoseBinding, PropertyDeclarations, QuerySource, Rig,
+    EntityAnimation, EntityQuery, Pose, PoseBinding, QuerySource, Rig,
 };
 use mcrs_minecraft_entity_geometry::GeometryFile;
 use mcrs_minecraft_entity_model::BakedGeometry;
-use mcrs_minecraft_pack_file::ClientEntityFile;
 use mcrs_molang::Value;
 use mcrs_molang_vm::ScalarVm;
+
+use crate::rules::Fixture;
 
 const GEOMETRY: &str = r#"{"format_version": "1.16.0", "minecraft:geometry": [{
     "description": {"identifier": "geometry.test", "texture_width": 16, "texture_height": 16},
@@ -40,29 +41,15 @@ fn posed(rig: &Rig, geometry: &BakedGeometry) -> (PoseBinding, Pose) {
 }
 
 fn moved_root(channels: &str) -> Rig {
-    let definition = ClientEntityFile::parse(
-        r#"{"format_version": "1.10.0", "minecraft:client_entity": {"description": {
-            "identifier": "test", "animations": {"a": "animation.test.a"},
-            "scripts": {"animate": ["a"]}}}}"#,
-    )
-    .unwrap();
-    let mut library = mcrs_minecraft_entity_animation::ClipLibrary::new();
-    library
-        .add_file(&format!(
-            r#"{{"format_version": "1.8.0", "animations": {{"animation.test.a":
-                {{"loop": true, "bones": {{"root": {{{channels}}}}}}}}}}}"#
-        ))
-        .unwrap();
-    let mut diagnostics = Vec::new();
-    let rig = Rig::compile(
-        &definition,
-        &library,
-        &mcrs_minecraft_entity_animation::ControllerLibrary::new(),
-        &PropertyDeclarations::default(),
-        &mut diagnostics,
+    let fixture = Fixture::with_controllers(
+        r#"{"animate": ["a"]}"#,
+        &format!(
+            r#"{{"animation.test.a": {{"loop": true, "bones": {{"root": {{{channels}}}}}}}}}"#
+        ),
+        "{}",
     );
-    assert!(diagnostics.is_empty(), "{diagnostics:#?}");
-    rig
+    assert!(fixture.diagnostics.is_empty(), "{:#?}", fixture.diagnostics);
+    fixture.rig
 }
 
 #[test]

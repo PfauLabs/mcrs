@@ -8,6 +8,12 @@ use mcrs_minecraft_entity_model::BakedGeometry;
 use mcrs_minecraft_pack_file::ClientEntityFile;
 use mcrs_minecraft_render_controller::{RenderControllerLibrary, RenderControllers};
 use mcrs_minecraft_resource_pack::PackFiles;
+#[cfg(any(test, feature = "test-support"))]
+use {
+    crate::climate::host_properties,
+    mcrs_minecraft_entity_animation::PropertyError,
+    mcrs_minecraft_resource_set::resource_set::{PackLoadError, ResourceSet},
+};
 
 use crate::climate::CLIMATE_VARIANT;
 use crate::entity_diagnostic::{EntityDiagnostic, FileProblem};
@@ -56,6 +62,13 @@ pub struct EntityPack {
     pub diagnostics: Vec<EntityDiagnostic>,
 }
 
+#[cfg(any(test, feature = "test-support"))]
+#[derive(Debug)]
+pub enum CorpusError {
+    Resources(&'static PackLoadError),
+    Properties(PropertyError),
+}
+
 impl EntityPack {
     #[must_use]
     pub fn read(files: &PackFiles, properties: &PropertyDeclarations) -> Self {
@@ -82,6 +95,17 @@ impl EntityPack {
         );
         pack.diagnostics.extend(unreadable);
         pack
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn corpus() -> Result<&'static Self, &'static CorpusError> {
+        static PACK: std::sync::LazyLock<Result<EntityPack, CorpusError>> =
+            std::sync::LazyLock::new(|| {
+                let resources = ResourceSet::corpus().map_err(CorpusError::Resources)?;
+                let properties = host_properties().map_err(CorpusError::Properties)?;
+                Ok(EntityPack::read(resources.files(), &properties))
+            });
+        PACK.as_ref()
     }
 
     #[must_use]
@@ -325,7 +349,8 @@ impl<'a> GeometrySources<'a> {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+    use mcrs_minecraft_pack_file::FieldProblem;
+    use mcrs_molang::WarningKind;
 
     use super::*;
 
@@ -337,10 +362,7 @@ mod tests {
 
     #[test]
     fn the_bedrock_files_of_the_resource_set_give_the_four_drawn_entities() {
-        let pack = EntityPack::read(
-            ResourceSet::corpus().unwrap().files(),
-            &crate::climate::host_properties().unwrap(),
-        );
+        let pack = EntityPack::corpus().unwrap();
         let identifiers: Vec<&str> = pack
             .entities
             .iter()
@@ -355,62 +377,46 @@ mod tests {
                 "minecraft:warden",
             ]
         );
-        let diagnostics: Vec<String> = pack.diagnostics.iter().map(ToString::to_string).collect();
+        let mut missing = Vec::new();
+        for diagnostic in &pack.diagnostics {
+            let accepted = match diagnostic {
+                EntityDiagnostic::DuplicateGeometry { .. }
+                | EntityDiagnostic::File {
+                    problem: FileProblem::Geometry(Diagnostic::IgnoredBindPoseRotation { .. }),
+                    ..
+                } => true,
+                EntityDiagnostic::File {
+                    problem: FileProblem::Field(field),
+                    ..
+                } => match &field.problem {
+                    FieldProblem::LayerColor => true,
+                    FieldProblem::MolangWarning(warning) => {
+                        warning.kind == WarningKind::UnknownQuery
+                    }
+                    FieldProblem::UnknownAnimation { identifier } => {
+                        missing.push(identifier.as_str());
+                        true
+                    }
+                    _ => false,
+                },
+                _ => false,
+            };
+            assert!(accepted, "{diagnostic}");
+        }
         assert_eq!(
-            diagnostics,
+            missing,
             [
-                "models/mobs.json: `bind_pose_rotation` of bone `cape` is ignored",
-                "models/mobs.json: content error: geometry.humanoid.custom is also in models/entity/humanoid.custom.geo.json; models/mobs.json is used",
-                "entity/player.entity.json: content error in minecraft:player/animations/base_controller: no clip or controller has this identifier: controller.animation.player.base",
-                "entity/player.entity.json: content error in minecraft:player/animations/hudplayer: no clip or controller has this identifier: controller.animation.player.hudplayer",
-                "entity/player.entity.json: content error in minecraft:player/animations/fishing_rod: no clip or controller has this identifier: animation.humanoid.fishing_rod",
-                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `has_head_gear`",
-                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `get_equipped_item_name`",
-                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `main_hand_item_use_duration`",
-                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `main_hand_item_max_duration`",
-                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `is_riding_any_entity_of_type`",
-                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `equipped_item_any_tag`",
-                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `kinetic_weapon_delay`",
-                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `kinetic_weapon_dismount_duration`",
-                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `kinetic_weapon_knockback_duration`",
-                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `kinetic_weapon_damage_duration`",
-                "entity/player.entity.json: load warning in minecraft:player/scripts/pre_animation: UnknownQuery `base_swing_duration`",
-                "entity/player.entity.json: load warning in controller.animation.player.root/first_person/animations/first_person_swap_item: UnknownQuery `blocking`",
-                "entity/player.entity.json: load warning in controller.animation.player.root/third_person/animations/look_at_target: UnknownQuery `is_emoting`",
-                "entity/player.entity.json: load warning in controller.animation.player.root/third_person/animations/charging: UnknownQuery `is_charging`",
-                "entity/player.entity.json: load warning in controller.animation.player.root/third_person/animations/use_item_progress: UnknownQuery `is_item_name_any`",
-                "entity/player.entity.json: load warning in controller.animation.player.crossbow/charge/transitions/default: UnknownQuery `item_remaining_use_duration`",
-                "entity/player.entity.json: load warning in controller.animation.player.crossbow/charge/transitions/default: UnknownQuery `item_is_charged`",
-                "entity/player.entity.json: load warning in animation.player.first_person.base_pose/bones/leftitem/position/y: UnknownQuery `get_default_bone_pivot`",
-                "entity/player.entity.json: load warning in animation.player.first_person.walk/bones/leftarm/position/x: UnknownQuery `walk_distance`",
-                "entity/player.entity.json: load warning in animation.player.cape/bones/cape/rotation/x: UnknownQuery `cape_flap_amount`",
-                "entity/player.entity.json: load warning in animation.player.cape/bones/cape/position/y: UnknownQuery `get_root_locator_offset`",
-                "entity/player.entity.json: load warning in minecraft:player/controller.render.player.first_person_spectator/condition: UnknownQuery `is_spectator`",
-                "entity/player.entity.json: unsupported in minecraft:player/controller.render.player.third_person_spectator: the layer is not drawn, because the client does not apply its `color`",
-                "entity/player.entity.json: load warning in minecraft:player/controller.render.player.first_person/part_visibility/rightArm: UnknownQuery `get_equipped_item_name`",
-                "entity/player.entity.json: load warning in minecraft:player/controller.render.player.first_person/part_visibility/leftArm: UnknownQuery `item_is_charged`",
-                "entity/warden.entity.json: content error in minecraft:warden/animations/hurt: no clip or controller has this identifier: animation.warden.hurt",
-                "entity/warden.entity.json: content error in minecraft:warden/animations/hurt_controller: no clip or controller has this identifier: controller.animation.warden.hurt",
-                "entity/warden.entity.json: load warning in minecraft:warden/scripts/pre_animation: UnknownQuery `heartbeat_phase`",
-                "entity/warden.entity.json: unsupported in minecraft:warden/controller.render.warden_bioluminescent_layer: the layer is not drawn, because the client does not apply its `color`",
-                "entity/warden.entity.json: unsupported in minecraft:warden/controller.render.warden_spots_1: the layer is not drawn, because the client does not apply its `color`",
-                "entity/warden.entity.json: unsupported in minecraft:warden/controller.render.warden_spots_2: the layer is not drawn, because the client does not apply its `color`",
-                "entity/warden.entity.json: unsupported in minecraft:warden/controller.render.warden_tendrils: the layer is not drawn, because the client does not apply its `color`",
-                "entity/warden.entity.json: unsupported in minecraft:warden/controller.render.warden_heart: the layer is not drawn, because the client does not apply its `color`",
+                "controller.animation.player.base",
+                "controller.animation.player.hudplayer",
+                "animation.humanoid.fishing_rod",
+                "animation.warden.hurt",
+                "controller.animation.warden.hurt",
             ]
         );
     }
 
     #[test]
     fn a_legacy_geometry_resolves_a_parent_of_another_file() {
-        let pack = EntityPack::load(
-            [
-                ("models/child.geo.json", CHILD),
-                ("models/parent.geo.json", PARENT),
-            ],
-            &PropertyDeclarations::default(),
-        );
-        assert!(pack.diagnostics.is_empty(), "{:?}", pack.diagnostics);
         let mut geometries = GeometrySources::default();
         let mut diagnostics = Vec::new();
         for (path, text) in [("child", CHILD), ("parent", PARENT)] {

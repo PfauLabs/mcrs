@@ -9,6 +9,7 @@ license.workspace = true
 doctest = false
 
 [dev-dependencies]
+mcrs_minecraft_entity_library = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_variant_file.workspace = true
 

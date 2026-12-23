@@ -1,7 +1,7 @@
 use crate::support;
 use mcrs_minecraft_entity_gpu::{EntityFrameCounts, FrameUniform, RigBuffer};
 use mcrs_minecraft_entity_library::{
-    CULL_VALID, Capacities, CullRecord, EntityLibrary, StateRecord, TickRecord, f16_up,
+    CULL_VALID, Capacities, CullRecord, EntityLibrary, EntityPack, StateRecord, TickRecord, f16_up,
 };
 use mcrs_minecraft_entity_view::{EntityViews, Freshness, SlotArena};
 use wgpu::CommandEncoderDescriptor;
@@ -14,7 +14,7 @@ fn a_view_draws_only_the_slots_whose_view_set_holds_its_bit() {
         eprintln!("skipped: no adapter, the view mask test needs a GPU");
         return;
     };
-    let pack = support::pack();
+    let pack = EntityPack::corpus().unwrap();
     let library = EntityLibrary::build(&pack.sources(), &[support::white_texture()], 2048);
     let (definition, _) = pack.entity("minecraft:pig").unwrap();
     let model = library

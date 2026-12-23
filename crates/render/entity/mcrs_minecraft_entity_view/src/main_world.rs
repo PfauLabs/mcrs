@@ -769,30 +769,10 @@ mod tests {
     use mcrs_minecraft_entity_library::CULL_VIEWS_SHIFT;
     use mcrs_minecraft_entity_library::{EntityPack, TextureImage};
     use mcrs_minecraft_pose::Pose;
-    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
     #[test]
     fn the_cull_record_holds_the_views_and_a_frame_posed_entity_writes_fresh_ticks() {
-        let mut assets = EntityAssets::default();
-        let white = TextureImage {
-            identifier: "test:white".into(),
-            width: std::num::NonZero::new(16).unwrap(),
-            height: 16,
-            rgba: vec![255; 16 * 16 * 4],
-        };
-        assets.add_pack(
-            EntityPack::read(
-                ResourceSet::corpus().unwrap().files(),
-                &PropertyDeclarations::default(),
-            ),
-            vec![white],
-            2048,
-        );
-        let mut app = App::new();
-        app.add_plugins((MinimalPlugins, EntityViewPlugin))
-            .insert_resource(assets);
-        app.finish();
-        app.insert_resource(EntityPasses(true));
+        let mut app = test_app(EntityPack::corpus().unwrap().clone());
         let world = app.world_mut().spawn(living_entity(EntityType::Pig)).id();
         let figure = app
             .world_mut()
@@ -857,32 +837,47 @@ mod tests {
         app
     }
 
-    fn spinner_pack(rotation: &str) -> EntityPack {
-        const ENTITY: &str = r#"{"minecraft:client_entity": {"description": {"identifier": "minecraft:pig",
-            "geometry": {"default": "geometry.spinner"}, "textures": {"default": "spinner"},
-            "animations": {"spin": "animation.spinner.spin"},
-            "scripts": {"initialize": ["v.speed = 90;"], "animate": ["spin"]},
-            "render_controllers": ["controller.render.spinner"]}}}"#;
+    fn pig_pack(
+        animations: &str,
+        texture: &str,
+        files: &[(&str, &str)],
+        properties: &PropertyDeclarations,
+    ) -> EntityPack {
         const GEOMETRY: &str = r#"{"format_version": "1.12.0", "minecraft:geometry": [{
-            "description": {"identifier": "geometry.spinner", "texture_width": 16, "texture_height": 16},
-            "bones": [{"name": "body", "pivot": [0, 0, 0]}]}]}"#;
-        const CONTROLLERS: &str = r#"{"render_controllers": {"controller.render.spinner": {
-            "geometry": "Geometry.default", "textures": ["Texture.default"]}}}"#;
+            "description": {"identifier": "geometry.test", "texture_width": 16, "texture_height": 16},
+            "bones": [{"name": "body", "pivot": [0, 0, 0],
+                "cubes": [{"origin": [0, 0, 0], "size": [1, 1, 1], "uv": [0, 0]}]}]}]}"#;
+        let entity = format!(
+            r#"{{"minecraft:client_entity": {{"description": {{"identifier": "minecraft:pig",
+            "geometry": {{"default": "geometry.test"}}, "textures": {{"default": "test"}}, {animations}
+            "render_controllers": ["controller.render.test"]}}}}}}"#
+        );
+        let render = format!(
+            r#"{{"render_controllers": {{"controller.render.test": {{
+            "geometry": "Geometry.default", "textures": ["{texture}"]}}}}}}"#
+        );
+        let shared = [
+            ("entity/pig.entity.json", entity.as_str()),
+            ("models/test.json", GEOMETRY),
+            ("render_controllers/test.json", render.as_str()),
+        ];
+        let pack = EntityPack::load(shared.into_iter().chain(files.iter().copied()), properties);
+        assert!(pack.diagnostics.is_empty(), "{:?}", pack.diagnostics);
+        pack
+    }
+
+    fn spinner_pack(rotation: &str) -> EntityPack {
         let animations = format!(
             r#"{{"format_version": "1.8.0", "animations": {{"animation.spinner.spin": {{
             "loop": true, "bones": {{"body": {{"rotation": ["{rotation}", 0, 0]}}}}}}}}}}"#
         );
-        let pack = EntityPack::load(
-            [
-                ("entity/pig.entity.json", ENTITY),
-                ("models/spinner.json", GEOMETRY),
-                ("render_controllers/spinner.json", CONTROLLERS),
-                ("animations/spinner.json", animations.as_str()),
-            ],
+        pig_pack(
+            r#""animations": {"spin": "animation.spinner.spin"},
+            "scripts": {"initialize": ["v.speed = 90;"], "animate": ["spin"]},"#,
+            "Texture.default",
+            &[("animations/spinner.json", &animations)],
             &PropertyDeclarations::default(),
-        );
-        assert!(pack.diagnostics.is_empty(), "{:?}", pack.diagnostics);
-        pack
+        )
     }
 
     fn uploaded_inputs(app: &mut App) -> Vec<f32> {
@@ -905,10 +900,7 @@ mod tests {
 
     #[test]
     fn stopped_frame_animated_entity_evaluates_only_on_change() {
-        let mut app = test_app(EntityPack::read(
-            ResourceSet::corpus().unwrap().files(),
-            &PropertyDeclarations::default(),
-        ));
+        let mut app = test_app(EntityPack::corpus().unwrap().clone());
         let entity = app
             .world_mut()
             .spawn((living_entity(EntityType::Frog), TickRun::Stopped))
@@ -938,10 +930,7 @@ mod tests {
             (Pose::UsingTongue, &["tongue"]),
             (Pose::LongJumping, &["jump"]),
         ];
-        let mut app = test_app(EntityPack::read(
-            ResourceSet::corpus().unwrap().files(),
-            &PropertyDeclarations::default(),
-        ));
+        let mut app = test_app(EntityPack::corpus().unwrap().clone());
         for (pose, clips) in cases {
             let entity = app
                 .world_mut()
@@ -971,16 +960,6 @@ mod tests {
 
     #[test]
     fn a_stopped_entity_runs_a_chain_of_transitions_and_then_settles() {
-        const ENTITY: &str = r#"{"minecraft:client_entity": {"description": {"identifier": "minecraft:pig",
-            "geometry": {"default": "geometry.chain"}, "textures": {"default": "chain"},
-            "animations": {"a": "animation.chain.a", "main": "controller.animation.chain"},
-            "scripts": {"animate": ["main"]},
-            "render_controllers": ["controller.render.chain"]}}}"#;
-        const GEOMETRY: &str = r#"{"format_version": "1.12.0", "minecraft:geometry": [{
-            "description": {"identifier": "geometry.chain", "texture_width": 16, "texture_height": 16},
-            "bones": [{"name": "body", "pivot": [0, 0, 0]}]}]}"#;
-        const RENDER: &str = r#"{"render_controllers": {"controller.render.chain": {
-            "geometry": "Geometry.default", "textures": ["Texture.default"]}}}"#;
         const ANIMATIONS: &str = r#"{"format_version": "1.8.0", "animations": {"animation.chain.a": {
             "loop": true, "bones": {"body": {"rotation": ["q.life_time", 0, 0]}}}}}"#;
         const CONTROLLERS: &str = r#"{"format_version": "1.10.0", "animation_controllers": {
@@ -988,17 +967,16 @@ mod tests {
                 "default": {"animations": ["a"], "transitions": [{"second": "q.all_animations_finished"}]},
                 "second": {"transitions": [{"third": "q.all_animations_finished"}]},
                 "third": {}}}}}"#;
-        let pack = EntityPack::load(
-            [
-                ("entity/pig.entity.json", ENTITY),
-                ("models/chain.json", GEOMETRY),
-                ("render_controllers/chain.json", RENDER),
+        let pack = pig_pack(
+            r#""animations": {"a": "animation.chain.a", "main": "controller.animation.chain"},
+            "scripts": {"animate": ["main"]},"#,
+            "Texture.default",
+            &[
                 ("animations/chain.json", ANIMATIONS),
                 ("animation_controllers/chain.json", CONTROLLERS),
             ],
             &PropertyDeclarations::default(),
         );
-        assert!(pack.diagnostics.is_empty(), "{:?}", pack.diagnostics);
         let mut app = test_app(pack);
         let entity = app
             .world_mut()
@@ -1015,31 +993,18 @@ mod tests {
 
     #[test]
     fn the_layers_follow_the_value_of_the_tick_of_each_property_that_they_read() {
-        const ENTITY: &str = r#"{"minecraft:client_entity": {"description": {"identifier": "minecraft:pig",
-            "geometry": {"default": "geometry.read"}, "textures": {"default": "read"},
-            "render_controllers": ["controller.render.read"]}}}"#;
-        const GEOMETRY: &str = r#"{"format_version": "1.12.0", "minecraft:geometry": [{
-            "description": {"identifier": "geometry.read", "texture_width": 16, "texture_height": 16},
-            "bones": [{"name": "body", "pivot": [0, 0, 0],
-                "cubes": [{"origin": [0, 0, 0], "size": [1, 1, 1], "uv": [0, 0]}]}]}]}"#;
-        const RENDER: &str = r#"{"render_controllers": {"controller.render.read": {
-            "geometry": "Geometry.default",
-            "textures": ["q.property('test:read') > 0 ? Texture.default : Texture.default"]}}}"#;
         let mut declarations = PropertyDeclarations::default();
         let [read, unread] = ["test:read", "test:unread"].map(|name| {
             declarations
                 .declare(name, PropertyKind::SteppedNumber)
                 .unwrap()
         });
-        let pack = EntityPack::load(
-            [
-                ("entity/pig.entity.json", ENTITY),
-                ("models/read.json", GEOMETRY),
-                ("render_controllers/read.json", RENDER),
-            ],
+        let pack = pig_pack(
+            "",
+            "q.property('test:read') > 0 ? Texture.default : Texture.default",
+            &[],
             &declarations,
         );
-        assert!(pack.diagnostics.is_empty(), "{:?}", pack.diagnostics);
         let mut app = test_app(pack);
         let entity = app
             .world_mut()

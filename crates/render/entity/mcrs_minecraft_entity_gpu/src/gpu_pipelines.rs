@@ -541,7 +541,6 @@ mod tests {
     use mcrs_minecraft_entity_model::{BONE_NEVER_RENDER, BoneRecord, ModelRecord, NO_PARENT};
     use mcrs_minecraft_entity_visual::HURT_TICKS;
     use mcrs_minecraft_mesh_format::face_shade;
-    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
     use naga::{Literal, Module, TypeInner};
 
     use super::*;
@@ -553,7 +552,7 @@ mod tests {
     use mcrs_minecraft_entity_library::{
         CULL_FULL_RIG_ONLY, CULL_VALID, CULL_VIEWS_SHIFT, CullRecord, EntityPack, NO_PALETTE,
         STATE_BABY, STATE_DYING, ScatterEntry, StateRecord, TextureImage, TickRecord,
-        VariantRecord, host_properties,
+        VariantRecord,
     };
     use mcrs_minecraft_entity_view::SCATTER_FRESH;
 
@@ -700,10 +699,7 @@ mod tests {
 
     #[test]
     fn each_pass_binds_what_its_shader_uses_within_the_limits_of_webgpu() {
-        let pack = EntityPack::read(
-            ResourceSet::corpus().unwrap().files(),
-            &host_properties().unwrap(),
-        );
+        let pack = EntityPack::corpus().unwrap();
         let white = TextureImage {
             identifier: "test:white".into(),
             width: std::num::NonZero::new(16).unwrap(),

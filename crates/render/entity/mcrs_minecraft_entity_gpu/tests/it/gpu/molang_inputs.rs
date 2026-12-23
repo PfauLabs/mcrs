@@ -5,17 +5,15 @@ use mcrs_minecraft_entity_animation::{
     ChannelSampling, EntityAnimation, EntityQuery, Pose, PoseBinding, PropertyDeclarations,
     QuerySource,
 };
-use mcrs_minecraft_entity_gpu::FrameUniform;
-use mcrs_minecraft_entity_library::{
-    CULL_VALID, Capacities, CullRecord, EntityLibrary, EntityPack, InputFrame, MAX_LAYERS,
-    StateRecord, TickRecord, f16_up, input_record,
-};
-use mcrs_minecraft_entity_view::{EntityViews, Freshness, SlotArena};
+use mcrs_minecraft_entity_library::{Capacities, EntityLibrary, EntityPack};
+use mcrs_minecraft_entity_view::SlotArena;
 use mcrs_molang::Value;
 use mcrs_molang_vm::ScalarVm;
-use wgpu::CommandEncoderDescriptor;
 
-use super::pose_parity::{CaseQueries, DrawnLayer, Inputs, PoseCase, Slot, TICK, compare_with_cpu};
+use super::pose_parity::{
+    CaseQueries, CaseSpec, DrawnLayer, Inputs, PoseCase, Slot, compare_with_cpu, run_pose_pass,
+    write_case,
+};
 use crate::support;
 
 struct MolangInputCase {
@@ -254,7 +252,6 @@ struct TickInput<'a> {
     entity: &'a mcrs_minecraft_entity_library::PackEntity,
     inputs: Inputs,
     layers: Vec<DrawnLayer>,
-    age_tick: f32,
 }
 
 struct MolangQueries<'a>(CaseQueries<'a>);
@@ -355,7 +352,6 @@ fn assert_molang_input_case(gpu: &support::Gpu, case: &MolangInputCase) {
             entity,
             inputs,
             layers,
-            age_tick,
         };
         assert_case_tick(
             gpu,
@@ -376,81 +372,22 @@ fn assert_case_tick(
     animation: &mut EntityAnimation,
     tick: TickInput<'_>,
 ) {
-    let tables = &library.definitions[0];
     let mut arena = SlotArena::new();
     arena.set_input_values(library.input_values());
-    let slot = arena.allocate();
-    let program = tables.program.as_ref().unwrap();
-    let uses_input = program.inputs.is_used();
-    let mut layers = [[0; 2]; MAX_LAYERS];
-    for (layer, &geometry) in layers.iter_mut().zip(tick.case.drawn_geometries) {
-        *layer = [tables.models[geometry].unwrap(), 0];
-    }
-    let state = StateRecord {
-        definition: 0,
-        layer_mask: (1 << tick.case.drawn_geometries.len()) - 1,
-        layers,
-        hurt_start: -1e9,
-        scale: f16_up(1.0),
-        clock_offset: TICK as i32 - tick.age_tick as i32,
-        input: if uses_input { slot } else { u32::MAX },
-        ..StateRecord::default()
-    };
-    if uses_input {
-        let mut record = Vec::new();
-        input_record(
-            InputFrame {
-                layout: &program.inputs,
-                rig: &tick.entity.rig,
-                state: &state,
-                clock: tick.age_tick,
-            },
-            animation,
-            &mut ScalarVm::new(),
-            &mut Pose::new(&tick.entity.rig),
-            &mut record,
-        );
-        arena.write_input(slot, &record);
-    }
-    arena.write_state(slot, state);
-    arena.write_tick(
-        slot,
-        TICK,
-        TickRecord {
-            block: [0, 64, 0],
-            fraction: [0; 3],
-            body_yaw: 0,
-            head_yaw: 0,
-            pitch: 0,
-            walk_position: 0,
-            walk_speed: tick.case.walk_speed.to_bits(),
+    let slot = write_case(
+        &mut arena,
+        &CaseSpec {
+            tables: &library.definitions[0],
+            definition: 0,
+            geometries: tick.case.drawn_geometries,
+            entity: tick.entity,
+            inputs: &tick.inputs,
         },
-        Freshness::Fresh,
+        animation,
+        &mut ScalarVm::new(),
+        &mut Pose::new(&tick.entity.rig),
     );
-    arena.write_cull(
-        slot,
-        CullRecord {
-            block: [0, 64, 0],
-            radius: f16_up(2.0),
-            flags: CULL_VALID | EntityViews::WORLD.cull_flags(),
-        },
-    );
-    let upload = arena.take_upload();
-    let mut encoder = gpu
-        .device
-        .create_command_encoder(&CommandEncoderDescriptor::default());
-    entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, upload.records());
-    let frame = FrameUniform {
-        frustum: [[0.0, 0.0, 0.0, 1.0]; 5],
-        tick: TICK,
-        partial_tick: 0.0,
-        viewport: [854.0, 480.0],
-        view: EntityViews::WORLD.frame_bit(),
-        ..FrameUniform::default()
-    };
-    entity_gpu.write_frame(&gpu.queue, &frame, upload.slot_count);
-    entity_gpu.encode_compute(&mut encoder, None, None);
-    gpu.queue.submit([encoder.finish()]);
+    run_pose_pass(gpu, entity_gpu, &mut arena);
 
     let pose_case = PoseCase {
         model: tick.case.name.to_owned(),
@@ -467,5 +404,9 @@ fn assert_case_tick(
         },
     );
     let (seen, _, _) = compare_with_cpu(gpu, entity_gpu, library, capacities, &slots);
-    assert_eq!(seen, 1, "{} tick {}", tick.case.name, tick.age_tick);
+    assert_eq!(
+        seen, 1,
+        "{} tick {}",
+        tick.case.name, pose_case.inputs.age_ticks
+    );
 }

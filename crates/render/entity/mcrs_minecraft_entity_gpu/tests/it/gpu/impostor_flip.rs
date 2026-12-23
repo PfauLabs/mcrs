@@ -500,7 +500,7 @@ fn an_impostor_looks_like_the_full_rig_below_twelve_pixels() {
         panic!("no adapter");
     };
     let textures = bedrock_textures();
-    let pack = support::pack();
+    let pack = EntityPack::corpus().unwrap();
     let library = EntityLibrary::build(&pack.sources(), &textures, 2048);
     let mut entity_gpu =
         gpu.entity_gpu(&library, Capacities::for_cap(library.largest_rig(), 64), 64);
@@ -512,7 +512,7 @@ fn an_impostor_looks_like_the_full_rig_below_twelve_pixels() {
     );
     let mut worst = 0.0f32;
     for case in &CASES {
-        let placed = place(case, &pack, &library);
+        let placed = place(case, pack, &library);
         for camera_view in CAMERA_VIEWS {
             let mut row = format!(
                 "{:<20} {:>9} {:>11}",
@@ -588,7 +588,7 @@ fn the_two_layers_of_a_saddled_pig_draw_in_place_and_the_saddle_wins() {
         panic!("no adapter");
     };
     let textures = bedrock_textures();
-    let pack = support::pack();
+    let pack = EntityPack::corpus().unwrap();
     let library = EntityLibrary::build(&pack.sources(), &textures, 2048);
     let mut entity_gpu =
         gpu.entity_gpu(&library, Capacities::for_cap(library.largest_rig(), 64), 64);
@@ -602,7 +602,7 @@ fn the_two_layers_of_a_saddled_pig_draw_in_place_and_the_saddle_wins() {
         ],
         baby: false,
     };
-    let placed = place(&case, &pack, &library);
+    let placed = place(&case, pack, &library);
     let alone = |mask: u8| StateRecord {
         layer_mask: mask,
         ..placed.state

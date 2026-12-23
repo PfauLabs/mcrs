@@ -493,7 +493,6 @@ fn has_cutout(image: &TextureImage, uvs: [glam::Vec2; 4]) -> bool {
 mod tests {
     use mcrs_minecraft_entity_animation::{EntityAnimation, EntityQuery, PropertyDeclarations};
     use mcrs_minecraft_render_controller::RenderQuery;
-    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
     use mcrs_molang::Value;
     use mcrs_molang_vm::ScalarVm;
 
@@ -543,10 +542,7 @@ mod tests {
 
     #[test]
     fn the_shipped_pig_animates_on_the_gpu_alone() {
-        let pack = EntityPack::read(
-            ResourceSet::corpus().unwrap().files(),
-            &crate::climate::host_properties().unwrap(),
-        );
+        let pack = EntityPack::corpus().unwrap();
         let library = EntityLibrary::build(&pack.sources(), &[], 1);
         let (definition, _) = pack.entity("minecraft:pig").unwrap();
         assert_eq!(library.definitions[definition].pace, ScopeRate::Change);

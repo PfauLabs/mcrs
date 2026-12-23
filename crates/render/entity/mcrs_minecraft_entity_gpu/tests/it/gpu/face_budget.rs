@@ -4,7 +4,7 @@ use std::num::NonZero;
 use crate::support;
 use mcrs_minecraft_entity_gpu::{EntityFrameCounts, EntityGpu, FrameUniform, RigBuffer};
 use mcrs_minecraft_entity_library::{
-    CULL_FULL_RIG_ONLY, CULL_VALID, Capacities, CullRecord, EntityLibrary, StateRecord,
+    CULL_FULL_RIG_ONLY, CULL_VALID, Capacities, CullRecord, EntityLibrary, EntityPack, StateRecord,
     TextureImage, TickRecord, f16_up,
 };
 use mcrs_minecraft_entity_view::{EntityViews, Freshness, SlotArena};
@@ -152,7 +152,7 @@ fn a_rig_without_room_for_its_faces_is_no_full_rig_and_the_others_keep_all_faces
         eprintln!("skipped: no adapter, the face budget test needs a GPU");
         return;
     };
-    let pack = support::pack();
+    let pack = EntityPack::corpus().unwrap();
     for (second_side, second_array, flags, impostors, dropped) in [
         (16, 0, CULL_FULL_RIG_ONLY, 0, REFUSED),
         (16, 0, 0, REFUSED, 0),

@@ -157,9 +157,7 @@ mod tests {
     use crate::entity_assets::DEFAULT_SKINS;
     use crate::test_entity::living_entity;
     use crate::{EntityPasses, EntitySlot, EntityViewPlugin, SlotArena};
-    use mcrs_minecraft_entity_animation::PropertyDeclarations;
     use mcrs_minecraft_entity_library::EntityPack;
-    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
     #[test]
     fn a_player_draws_its_skin_layer_and_the_default_skin_of_its_model_without_a_skin() {
@@ -171,10 +169,7 @@ mod tests {
             rgba: vec![255; (SKIN_SIDE * SKIN_SIDE * 4) as usize],
         });
         assets.add_pack(
-            EntityPack::read(
-                ResourceSet::corpus().unwrap().files(),
-                &PropertyDeclarations::default(),
-            ),
+            EntityPack::corpus().unwrap().clone(),
             defaults.to_vec(),
             2048,
         );

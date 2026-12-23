@@ -142,7 +142,7 @@ fn the_gpu_pose_agrees_with_the_cpu_at_the_start_and_in_the_middle_of_each_contr
             &CaseSpec {
                 tables,
                 definition: 0,
-                geometry: 0,
+                geometries: &[0],
                 entity,
                 inputs,
             },

@@ -31,9 +31,16 @@ mcrs_minecraft_render_controller.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_resource_pack.workspace = true
+mcrs_minecraft_resource_set = { workspace = true, optional = true }
 mcrs_molang.workspace = true
 mcrs_molang_gpu.workspace = true
 mcrs_molang_vm.workspace = true
+
+[features]
+test-support = [
+    "dep:mcrs_minecraft_resource_set",
+    "mcrs_minecraft_resource_set/test-support",
+]
 
 [dev-dependencies]
 criterion = { workspace = true }
