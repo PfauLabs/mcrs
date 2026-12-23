@@ -21,12 +21,9 @@ impl Records<'_> {
         body: &[u8],
         rule: impl FnOnce(&mut Editor<'_, '_>) -> Result<(), TranslateError>,
     ) -> Result<(), TranslateError> {
-        let start = self.buf.len();
-        let written = self.edited(start, id, body, rule);
-        if written.is_err() {
-            self.buf.truncate(start);
-        }
-        written
+        let mut editor = Editor::new(body, self.edits);
+        rule(&mut editor)?;
+        put_edited(self.buf, id, editor)
     }
 
     pub fn edit_changed(
@@ -35,34 +32,14 @@ impl Records<'_> {
         body: &[u8],
         rule: impl FnOnce(&mut Editor<'_, '_>) -> Result<(), TranslateError>,
     ) -> Result<bool, TranslateError> {
-        let start = self.buf.len();
-        let mut changed = false;
-        self.edit(id, body, |e| {
-            rule(e)?;
-            changed = e.changed();
-            Ok(())
-        })?;
-        if !changed {
-            self.buf.truncate(start);
-        }
-        Ok(changed)
-    }
-
-    fn edited(
-        &mut self,
-        start: usize,
-        id: i32,
-        body: &[u8],
-        rule: impl FnOnce(&mut Editor<'_, '_>) -> Result<(), TranslateError>,
-    ) -> Result<(), TranslateError> {
-        self.buf.extend_from_slice(&[0; RECORD_LENGTH_BYTES]);
-        VarInt(id)
-            .encode(&mut *self.buf)
-            .map_err(|_| TranslateError::Internal)?;
         let mut editor = Editor::new(body, self.edits);
         rule(&mut editor)?;
-        editor.finish(self.buf)?;
-        self.seal(start)
+        if !editor.changed() {
+            editor.check_unchanged()?;
+            return Ok(false);
+        }
+        put_edited(self.buf, id, editor)?;
+        Ok(true)
     }
 
     pub fn rewrite(
@@ -109,6 +86,29 @@ impl Records<'_> {
     fn seal(&mut self, start: usize) -> Result<(), TranslateError> {
         seal(self.buf.get_mut(start..).ok_or(TranslateError::Internal)?)
     }
+}
+
+fn put_edited(buf: &mut Vec<u8>, id: i32, editor: Editor<'_, '_>) -> Result<(), TranslateError> {
+    let start = buf.len();
+    let written = append_edited(buf, start, id, editor);
+    if written.is_err() {
+        buf.truncate(start);
+    }
+    written
+}
+
+fn append_edited(
+    buf: &mut Vec<u8>,
+    start: usize,
+    id: i32,
+    editor: Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    buf.extend_from_slice(&[0; RECORD_LENGTH_BYTES]);
+    VarInt(id)
+        .encode(&mut *buf)
+        .map_err(|_| TranslateError::Internal)?;
+    editor.finish(buf)?;
+    seal(buf.get_mut(start..).ok_or(TranslateError::Internal)?)
 }
 
 pub(crate) fn seal(record: &mut [u8]) -> Result<(), TranslateError> {

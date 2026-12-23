@@ -436,12 +436,18 @@ impl<'a, 'e> Editor<'a, 'e> {
                 .zip(start.checked_add(to))
                 .ok_or(TranslateError::Internal)?;
             let written = out.get(range.0..range.1).ok_or(TranslateError::Internal)?;
-            let mut rest = written;
-            scan_wire(check.shapes, &mut rest, &mut |_, _| {}, &mut |_| {})
-                .map_err(TranslateError::from)?;
-            if !rest.is_empty() {
-                return Err(TranslateError::Malformed(Malformed::Stack));
-            }
+            scan_stack(check.shapes, written)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn check_unchanged(self) -> Result<(), TranslateError> {
+        for check in &self.edits.checks {
+            let kept = self
+                .input
+                .get(check.start..check.end)
+                .ok_or(TranslateError::Internal)?;
+            scan_stack(check.shapes, kept)?;
         }
         Ok(())
     }
@@ -503,6 +509,15 @@ impl<'a, 'e> Editor<'a, 'e> {
             absorbed: false,
         });
     }
+}
+
+fn scan_stack(shapes: &ShapeTable<'_>, written: &[u8]) -> Result<(), TranslateError> {
+    let mut rest = written;
+    scan_wire(shapes, &mut rest, &mut |_, _| {}, &mut |_| {}).map_err(TranslateError::from)?;
+    if !rest.is_empty() {
+        return Err(TranslateError::Malformed(Malformed::Stack));
+    }
+    Ok(())
 }
 
 fn write_piece(bytes: &mut Vec<u8>, piece: Piece<'_>) -> Result<(), TranslateError> {
