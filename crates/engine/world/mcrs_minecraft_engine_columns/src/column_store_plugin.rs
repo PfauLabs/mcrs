@@ -81,13 +81,13 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
         app.add_systems(
             FixedUpdate,
             (
-                land_stored_columns
+                (
+                    land_stored_columns,
+                    retry_unreadable_columns.run_if(read_retry_due),
+                )
+                    .chain()
                     .in_set(TickSet::DomainInput)
                     .in_set(StoredColumnLandSet),
-                retry_unreadable_columns
-                    .run_if(read_retry_due)
-                    .in_set(TickSet::DomainInput)
-                    .after(StoredColumnLandSet),
                 (
                     mark_changed_sections.run_if(on_message::<BlockPlaced>),
                     report_cold_columns.run_if(on_message::<ColumnCoverage>),
