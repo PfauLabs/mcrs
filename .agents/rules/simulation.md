@@ -52,8 +52,9 @@ detection set to error.
 
 - **A reply that crosses the dimension boundary names the request that it answers.** The two sides
   run apart, so a reply to an older request can arrive after a newer request.
-- **A cache gets the lifetime of an entry from the sender.** It does not infer it from a reference
-  count, because another slice of the same buffer also counts as an owner.
+- **A cache gets the lifetime of an entry from the sender.** A reference count can end an entry only
+  when the sender states that the packet owns its whole buffer. Another slice of the same buffer
+  also counts as an owner.
 
 ## Packets and hits
 

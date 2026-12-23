@@ -10,7 +10,9 @@ use crate::outbound::{
 };
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
-use crate::shared_frames::{FrameTarget, PacketLife, SharedAppend, SharedFrames, SharedOutput};
+use crate::shared_frames::{
+    FrameTarget, PacketLife, SharedAppend, SharedFrame, SharedFrames, SharedOutput,
+};
 #[cfg(not(target_family = "wasm"))]
 use crate::writer_wakes::WriterWakes;
 use crate::{Instant, ReceivedPacket};
@@ -1240,7 +1242,7 @@ impl<T: FrameTransform> RawConnection<T> {
         self.queue.fence();
     }
 
-    fn frame_target(&self, packet: &[u8]) -> Option<FrameTarget<T>> {
+    fn frame_target(&self, packet: &[u8]) -> Option<FrameTarget<T::SharedForm>> {
         Some(FrameTarget {
             form: self.queue.shared_form(packet)?,
             compression: self.queue.compression(),
@@ -1265,15 +1267,18 @@ impl<T: FrameTransform> RawConnection<T> {
         buffers: &mut FrameBuffers<T>,
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
-        let target = self.frame_target(&packet);
-        if let Some(found) = target
-            .as_ref()
-            .and_then(|target| frames.find(&packet, target))
-        {
-            self.queue.add_tally(&found.change);
-            self.forward_inbound_fact();
-            self.queue.append_framed(found.frame, found.id);
-            return Ok(SharedAppend::FrameReused);
+        let mut wanted = None;
+        if let Some(target) = self.frame_target(&packet) {
+            match frames.find(&packet, &target) {
+                Some(SharedFrame::Made(found)) => {
+                    self.queue.add_tally(&found.change);
+                    self.forward_inbound_fact();
+                    self.queue.append_framed(found.frame, found.id);
+                    return Ok(SharedAppend::FrameReused);
+                }
+                Some(SharedFrame::Wanted) => wanted = Some(target),
+                None => {}
+            }
         }
         let before = self.queue.tally();
         let translation = self.queue.translate_shared(&packet, buffers);
@@ -1283,7 +1288,7 @@ impl<T: FrameTransform> RawConnection<T> {
             Translated::Unchanged => Some(output),
             Translated::Written => only_record(output),
         };
-        let made = match target.zip(only) {
+        let made = match wanted.zip(only) {
             Some((target, only)) => frames.make(
                 &packet,
                 &target,

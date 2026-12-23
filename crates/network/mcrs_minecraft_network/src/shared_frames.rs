@@ -55,21 +55,16 @@ struct SharedPacket<T: FrameTransform> {
 }
 
 struct FormFrame<T: FrameTransform> {
-    target: FrameTarget<T>,
+    target: FrameTarget<T::SharedForm>,
     recipients: u32,
     recipients_in_dispatch: u32,
     made: Option<FoundFrame<T::Tally>>,
 }
 
-pub(crate) struct FrameTarget<T: FrameTransform> {
-    pub(crate) form: T::SharedForm,
+#[derive(PartialEq)]
+pub(crate) struct FrameTarget<Form> {
+    pub(crate) form: Form,
     pub(crate) compression: CompressionThreshold,
-}
-
-impl<T: FrameTransform> PartialEq for FrameTarget<T> {
-    fn eq(&self, other: &Self) -> bool {
-        self.compression == other.compression && self.form == other.form
-    }
 }
 
 #[derive(Clone)]
@@ -77,6 +72,11 @@ pub(crate) struct FoundFrame<Tally> {
     pub(crate) frame: Bytes,
     pub(crate) id: i32,
     pub(crate) change: Tally,
+}
+
+pub(crate) enum SharedFrame<Tally> {
+    Made(FoundFrame<Tally>),
+    Wanted,
 }
 
 pub(crate) struct SharedOutput<'a, T: FrameTransform> {
@@ -102,7 +102,7 @@ impl<T: FrameTransform> SharedFrames<T> {
         &mut self,
         packet: &Bytes,
         life: PacketLife,
-        target: FrameTarget<T>,
+        target: FrameTarget<T::SharedForm>,
     ) {
         let key = PacketKey::of(packet);
         let entry = self.packets.entry(key).or_insert_with(|| SharedPacket {
@@ -111,9 +111,6 @@ impl<T: FrameTransform> SharedFrames<T> {
             kept: false,
             forms: Vec::new(),
         });
-        if life == PacketLife::Held {
-            entry.life = PacketLife::Held;
-        }
         if entry
             .forms
             .iter()
@@ -188,28 +185,30 @@ impl<T: FrameTransform> SharedFrames<T> {
     pub(crate) fn find(
         &self,
         packet: &Bytes,
-        target: &FrameTarget<T>,
-    ) -> Option<FoundFrame<T::Tally>> {
-        self.packets
+        target: &FrameTarget<T::SharedForm>,
+    ) -> Option<SharedFrame<T::Tally>> {
+        let form = self
+            .packets
             .get(&PacketKey::of(packet))?
             .forms
             .iter()
-            .find(|form| form.target == *target)?
-            .made
-            .clone()
+            .find(|form| form.target == *target)?;
+        match &form.made {
+            Some(found) => Some(SharedFrame::Made(found.clone())),
+            None => (form.recipients > 1).then_some(SharedFrame::Wanted),
+        }
     }
 
     pub(crate) fn make(
         &mut self,
         packet: &Bytes,
-        target: &FrameTarget<T>,
+        target: &FrameTarget<T::SharedForm>,
         output: SharedOutput<'_, T>,
     ) -> Result<Option<FoundFrame<T::Tally>>, FrameError> {
         let Some(form) = self
             .packets
             .get_mut(&PacketKey::of(packet))
             .and_then(|entry| entry.forms.iter_mut().find(|form| form.target == *target))
-            .filter(|form| form.recipients > 1)
         else {
             return Ok(None);
         };
@@ -241,12 +240,12 @@ impl<T: FrameTransform> SharedFrames<T> {
 mod tests {
     use super::*;
 
-    const COMPRESSED: FrameTarget<Identity> = FrameTarget {
+    const COMPRESSED: FrameTarget<()> = FrameTarget {
         form: (),
         compression: CompressionThreshold(256),
     };
 
-    const PLAIN: FrameTarget<Identity> = FrameTarget {
+    const PLAIN: FrameTarget<()> = FrameTarget {
         form: (),
         compression: CompressionThreshold(-1),
     };
@@ -266,13 +265,8 @@ mod tests {
         for target in [PLAIN, COMPRESSED, COMPRESSED] {
             frames.add_recipient(&packet, PacketLife::Dispatch, target);
         }
-        let made = [PLAIN, COMPRESSED].map(|target| {
-            frames
-                .make(&packet, &target, unchanged(&packet))
-                .unwrap()
-                .is_some()
-        });
-        assert_eq!(made, [false, true]);
+        let shared = [PLAIN, COMPRESSED].map(|target| frames.find(&packet, &target).is_some());
+        assert_eq!(shared, [false, true]);
     }
 
     #[test]
@@ -301,7 +295,10 @@ mod tests {
                 .is_some()
         );
         frames.end_dispatch();
-        assert!(frames.find(&packet, &COMPRESSED).is_some());
+        assert!(matches!(
+            frames.find(&packet, &COMPRESSED),
+            Some(SharedFrame::Made(_))
+        ));
 
         drop(packet);
         frames.end_dispatch();
