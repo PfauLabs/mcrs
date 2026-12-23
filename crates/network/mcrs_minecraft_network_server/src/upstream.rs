@@ -4,8 +4,8 @@ use std::net::IpAddr;
 #[derive(Clone, Copy, Debug)]
 pub struct Upstream {
     address: IpAddr,
-    proxy_header: bool,
-    frame_hook: Option<FrameHook>,
+    pub(crate) proxy_header: bool,
+    pub(crate) frame_hook: Option<FrameHook>,
 }
 
 impl Upstream {
@@ -29,24 +29,10 @@ impl Upstream {
         self.frame_hook = Some(hook);
         self
     }
-}
 
-#[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct UpstreamRules {
-    pub(crate) proxy_header: bool,
-    pub(crate) frame_hook: Option<FrameHook>,
-}
-
-impl UpstreamRules {
-    pub(crate) fn of(peer: IpAddr, upstreams: &[Upstream]) -> Self {
+    pub(crate) fn of(peer: IpAddr, upstreams: &[Self]) -> Option<&Self> {
         let peer = peer.to_canonical();
-        upstreams
-            .iter()
-            .filter(|upstream| upstream.address == peer)
-            .fold(Self::default(), |rules, upstream| Self {
-                proxy_header: rules.proxy_header || upstream.proxy_header,
-                frame_hook: rules.frame_hook.or(upstream.frame_hook),
-            })
+        upstreams.iter().find(|upstream| upstream.address == peer)
     }
 }
 
@@ -56,18 +42,22 @@ mod tests {
     use std::net::Ipv4Addr;
 
     #[test]
-    fn pxp_cfg_001_a_peer_gets_the_rules_of_each_entry_with_its_address() {
-        let proxy = IpAddr::from(Ipv4Addr::new(192, 0, 2, 1));
-        let upstreams = [
-            Upstream::new(proxy).with_proxy_header(),
-            Upstream::new(proxy).with_frame_hook(|_, body| body.stream()),
+    fn pxp_cfg_001_a_peer_gets_the_first_entry_with_its_address() {
+        let address = |last| Ipv4Addr::new(192, 0, 2, last);
+        let upstreams = [2, 1, 1].map(|last| Upstream::new(address(last).into()));
+        let cases = [
+            (IpAddr::from(address(1)), Some(1)),
+            (IpAddr::from(address(1).to_ipv6_mapped()), Some(1)),
+            (IpAddr::from(address(2)), Some(0)),
+            (IpAddr::from(address(3)), None),
         ];
-        let mapped = IpAddr::from(Ipv4Addr::new(192, 0, 2, 1).to_ipv6_mapped());
-        let direct = IpAddr::from(Ipv4Addr::new(192, 0, 2, 2));
-        let rules = [proxy, mapped, direct].map(|peer| {
-            let rules = UpstreamRules::of(peer, &upstreams);
-            (rules.proxy_header, rules.frame_hook.is_some())
-        });
-        assert_eq!(rules, [(true, true), (true, true), (false, false)]);
+        for (peer, entry) in cases {
+            let found = Upstream::of(peer, &upstreams).and_then(|found| {
+                upstreams
+                    .iter()
+                    .position(|entry| std::ptr::eq(entry, found))
+            });
+            assert_eq!(found, entry, "{peer}");
+        }
     }
 }

@@ -116,13 +116,17 @@ Some proxies use their own layout of a compressed frame toward a server. `Upstre
   the tick do not know it.
 - The hook places the zlib stream and does not get a buffer to copy it to. A shared frame thus stays
   one allocation for all recipients. With a cipher, each connection has its own copy, as before.
+- `into_raw_connection` takes the hook. `PacketIo` does not hold it, because the packets that
+  `PacketIo` sends itself do not go through the writer task.
 - The connection selects the writer once, when it starts the task. The writer without a hook has no
   check for it on a frame.
 - mcrs holds no layout of a named proxy.
 
-These options were not chosen: a header function in the encoder and in the key of the shared frames,
-because the tick then runs it; a generic parameter of the connection, because it reaches the engine;
-a chain of `dyn` handlers, because a handler could break the framing.
+These options were not chosen:
+
+- A header function in the encoder and in the key of the shared frames. The tick then runs it.
+- A generic parameter of the connection. It reaches the engine.
+- A chain of `dyn` handlers. A handler can break the framing.
 
 ### Inbound queue
 

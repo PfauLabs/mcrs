@@ -73,8 +73,8 @@ Out of scope:
   connection.
 - **Behavior:** the server compares the IP address of the socket address with the list. The port
   of the socket address has no effect.
-- **Behavior:** when more than one entry has the address, the connection gets the header rule of
-  each entry, and the first frame hook.
+- **Behavior:** when more than one entry has the address, the first entry applies. The server
+  ignores the other entries.
 
 Provenance: `documentation` for the access filter (PP 2, PP 5: accept the header only from known
 sources). `design` for exact addresses: a deployment has few upstreams, and a list of exact
@@ -105,10 +105,12 @@ one ban match for each client. Kind: semantic. Confidence: high.
 - **Behavior:** a header from such a connection is not a valid handshake frame. The server
   closes the connection as for each other malformed handshake. The client address stays the
   socket address.
-- **Behavior:** the per-IP accept limit charges the socket address when the server accepts the
-  connection. This is the behaviour without this feature.
+- **Behavior:** when no entry of PXP-CFG-001 has the socket address, the per-IP accept limit
+  charges the socket address at the accept. This is the behaviour without this feature.
+- **Behavior:** a connection from an upstream that sends no header gets no charge.
 
 Provenance: `documentation` (PP 2: the receiver must not guess whether a header is present).
+`design` for the charge, for the reason in PXP-USE-002.
 Kind: semantic. Confidence: high.
 
 ### PXP-CON-002: Connection from a trusted upstream
@@ -307,7 +309,8 @@ it uses the real endpoints for UNKNOWN and LOCAL). Kind: semantic. Confidence: h
 This rule applies only when the per-IP accept limit is on. The limit and its bucket are as
 mcrs has them without this feature.
 
-- **Behavior:** a connection from a trusted upstream gets no charge when the server accepts it.
+- **Behavior:** a connection from an upstream gets no charge when the server accepts it. This also
+  applies to an upstream that sends no header.
 - **Behavior:** after a header that gives a source address, the limit charges the IP address of
   the client address. When the bucket of that address refuses, the server closes the
   connection before it reads the handshake.

@@ -7,7 +7,11 @@ packet id in front of the zlib stream and does not inflate the packet.
 cargo run -p mcrs_minecraft_proxy_frames -- 192.0.2.1
 ```
 
-The argument is the IP address of the proxy. A compressed frame to that address has this body:
+The argument is the IP address of the proxy. The proxy starts each connection with a PROXY
+protocol header, so the server knows the address of the player. The login limits then apply to
+each player and not to the proxy.
+
+A compressed frame to the address of the proxy has this body:
 
 | Field | Type |
 |---|---|

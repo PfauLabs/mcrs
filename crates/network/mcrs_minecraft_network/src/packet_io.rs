@@ -92,7 +92,6 @@ pub struct PacketIo<S> {
     announced: CompressionThreshold,
     inbound_cipher: Option<StreamDecryptor>,
     outbound_cipher: Option<StreamEncryptor>,
-    frame_hook: Option<FrameHook>,
 }
 
 const READ_BUF_SIZE: usize = 4096;
@@ -144,14 +143,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             announced: CompressionThreshold(0),
             inbound_cipher: None,
             outbound_cipher: None,
-            frame_hook: None,
         }
-    }
-
-    #[must_use]
-    pub fn with_frame_hook(mut self, hook: Option<FrameHook>) -> Self {
-        self.frame_hook = hook;
-        self
     }
 
     pub fn switch_cipher_inbound(&mut self, key: &StreamKey) {
@@ -294,6 +286,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         inbound: Inbound,
         transform: T,
         own: Option<ConnectionPackets>,
+        frame_hook: Option<FrameHook>,
     ) -> RawConnection<T>
     where
         S: ByteStream,
@@ -365,7 +358,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
                 end_sender,
             ));
         }
-        match self.frame_hook {
+        match frame_hook {
             None => spawn_writer(writer, writer_end_sender),
             Some(hook) => spawn_writer(writer.with_output(Hooked::new(hook)), writer_end_sender),
         }
@@ -1656,6 +1649,7 @@ mod tests {
                 Inbound::FromClient,
                 Identity,
                 own,
+                None,
             ),
             peer,
         )
@@ -1770,7 +1764,8 @@ mod tests {
     fn a_dead_socket_ends_the_session_by_io_and_not_by_budget() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, peer) = loopback_with(v26_3(), Some(login_disconnect(CloseClass::Protocol))).await;
+            let (mut connection, peer) =
+                loopback_with(v26_3(), Some(login_disconnect(CloseClass::Protocol))).await;
             drop(peer);
             let reason = tokio::time::timeout(Duration::from_secs(10), async {
                 loop {
@@ -1796,7 +1791,8 @@ mod tests {
     fn a_malformed_inbound_frame_gets_the_disconnect_text_before_the_close() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, mut peer) = loopback_with(v26_3(), Some(login_disconnect(CloseClass::Protocol))).await;
+            let (mut connection, mut peer) =
+                loopback_with(v26_3(), Some(login_disconnect(CloseClass::Protocol))).await;
             peer.write_all(&[0xFF; 6]).await.unwrap();
 
             assert!(matches!(ended(&mut connection).await, EndReason::Frame(_)));
@@ -1859,6 +1855,7 @@ mod tests {
             Inbound::FromClient,
             Identity,
             Some(own),
+            None,
         );
         (connection, peer)
     }

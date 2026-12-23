@@ -33,7 +33,13 @@ fn main() -> AppExit {
 
     let mut server = MinecraftServerPlugins::default();
     server.network.login.online_mode = false;
-    server.network.upstreams = vec![Upstream::new(proxy).with_frame_hook(id_in_front)];
+    // The header gives the address of the player. Without it, the login limits count all players
+    // of the proxy as one address.
+    server.network.upstreams = vec![
+        Upstream::new(proxy)
+            .with_proxy_header()
+            .with_frame_hook(id_in_front),
+    ];
     "flat".clone_into(&mut server.worlds.preset);
 
     let mut app = App::new();

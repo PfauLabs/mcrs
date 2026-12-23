@@ -172,7 +172,7 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 |---|---|---|---|
 | Velocity `ProxyServer`, `@Subscribe` | A proxy library without Bevy: routing, online mode, modern forwarding, backend switch | <Status issue={296} /> | Not in the code yet |
 | Paper `proxies.velocity`, modern forwarding | The `forwarding` field of `ServerNetworkPlugin` with a `ForwardingSecret`. The binary reads `MCRS_FORWARDING` and `MCRS_FORWARDING_SECRET` | <Status pr={855} state="works" /> | [Connections, proxies and operators](/docs/en/server/connections/#put-the-server-behind-velocity) says what the player gets and when the binary does not start |
-| Paper `proxies.proxy-protocol` | The `upstreams` field of `ServerNetworkPlugin`. The binary reads `MCRS_PROXY_UPSTREAMS`, IP addresses separated by commas | <Status pr={927} state="works" /> | [Connections, proxies and operators](/docs/en/server/connections/#read-the-player-address-from-a-proxy-header) says which connections must send a header and what the server takes from it |
+| Paper `proxies.proxy-protocol` | The `upstreams` field of `ServerNetworkPlugin` with `Upstream::new(address).with_proxy_header()`. The binary reads `MCRS_PROXY_UPSTREAMS`, IP addresses separated by commas | <Status pr={927} state="works" /> | [Connections, proxies and operators](/docs/en/server/connections/#read-the-player-address-from-a-proxy-header) says which connections must send a header and what the server takes from it |
 | Online mode, Mojang authentication | None. The server is offline only | <Status issue={82} /> | Do not expose the port |
 | ViaVersion | Protocol translation at the network edge, down to 1.21.4 | <Status issue={539} /> | Built in, on by default |
 

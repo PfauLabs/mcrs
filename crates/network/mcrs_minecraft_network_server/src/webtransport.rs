@@ -128,5 +128,5 @@ async fn handle_session<X: TransformSelector>(
     let session = incoming.await?.accept().await?;
     let stream = BiStream::join(session.accept_bi().await?);
     let io = PacketIo::new(SessionStream { stream, session });
-    handle_intent(intent, io, remote_addr).await
+    handle_intent(intent, io, remote_addr, None).await
 }

@@ -2,7 +2,7 @@ use crate::listen_error::EncodeError;
 use crate::session_error::SessionError;
 use bytes::Bytes;
 use mcrs_minecraft_network::packet_io::{ByteStream, Inbound, PacketIo};
-use mcrs_minecraft_network::{ConnectionPackets, DisconnectBodies, RawConnection};
+use mcrs_minecraft_network::{ConnectionPackets, DisconnectBodies, FrameHook, RawConnection};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::frame::{CloseClass, TransformSelector};
 use mcrs_minecraft_protocol::handshake::Intent;
@@ -129,6 +129,7 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
     settings: IntentSettings<X>,
     mut io: PacketIo<S>,
     remote_addr: std::net::SocketAddr,
+    frame_hook: Option<FrameHook>,
 ) -> Result<(), SessionError> {
     debug!("Handling intent from {}", remote_addr);
     let handshake = io.recv_packet::<ServerboundHandshake>().await?;
@@ -173,6 +174,7 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
                 Inbound::FromClient,
                 transform,
                 Some(settings.own),
+                frame_hook,
             );
             settings
                 .connections

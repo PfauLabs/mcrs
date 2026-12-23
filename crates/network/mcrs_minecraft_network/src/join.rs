@@ -182,6 +182,7 @@ pub async fn configure<S: ByteStream>(
             Inbound::FromServer,
             Identity,
             None,
+            None,
         ),
         profile,
         configuration,
