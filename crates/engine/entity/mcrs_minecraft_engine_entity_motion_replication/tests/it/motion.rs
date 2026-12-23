@@ -125,6 +125,7 @@ fn tick(app: &mut App) -> Vec<&'static str> {
                 EntityEvent::Leave { .. } => "leave",
                 EntityEvent::Hide => "hide",
                 EntityEvent::Show => "show",
+                EntityEvent::Respawn => "respawn",
                 EntityEvent::Despawn => "despawn",
             });
         }

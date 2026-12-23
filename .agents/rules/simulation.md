@@ -47,6 +47,8 @@ detection set to error.
   `GameModeChanged` runs.
 - **A fact that a packet states has no second message.** The code that routes the packet updates
   the state, so the order of the queue is the order of the facts.
+- **Only the Muxer ends the hold of a viewer that stays.** The codec changes its holders on `Hold`,
+  never on an event of the subject. The state of one subject in the Muxer is one record.
 
 ## Replies and caches
 

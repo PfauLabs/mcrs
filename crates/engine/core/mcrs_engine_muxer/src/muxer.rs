@@ -37,6 +37,7 @@ pub struct Muxer<C> {
     touches: Vec<TileTouch>,
     spare_touches: Vec<TileTouch>,
     departed: Vec<EntityId>,
+    renewed: BTreeSet<EntityId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,6 +75,7 @@ struct TileTier {
 enum Passage {
     Appears,
     Vanishes,
+    Renews,
     Stays,
     Unseen,
 }
@@ -123,6 +125,7 @@ impl<C: ReplicationCodec> Muxer<C> {
             touches: Vec::new(),
             spare_touches: Vec::new(),
             departed: Vec::new(),
+            renewed: BTreeSet::new(),
         }
     }
 
@@ -150,6 +153,7 @@ impl<C: ReplicationCodec> Muxer<C> {
             memberships.extend(self.take_in(delta));
         }
         let mut settled = Settled::default();
+        self.release_renewed(&memberships, &mut settled);
         for membership in &memberships {
             self.settle(membership, &mut settled);
         }
@@ -273,7 +277,7 @@ impl<C: ReplicationCodec> Muxer<C> {
                 Passage::Vanishes => stream
                     .range_of(subject)
                     .or_else(|| self.ranges.get(&subject).copied()),
-                Passage::Stays => stream.range_of(subject),
+                Passage::Renews | Passage::Stays => stream.range_of(subject),
             };
             if let Some(range) = range {
                 match passage {
@@ -299,6 +303,10 @@ impl<C: ReplicationCodec> Muxer<C> {
                         }
                         touch.crossed.push(subject);
                     }
+                    Passage::Renews => {
+                        self.renewed.insert(subject);
+                        touch.crossed.push(subject);
+                    }
                     Passage::Stays if matches!(event, EntityEvent::Move(_)) => {
                         touch.moved.push(subject);
                     }
@@ -315,6 +323,10 @@ impl<C: ReplicationCodec> Muxer<C> {
                 Passage::Vanishes => {
                     before.get_or_insert_with(|| stream.subjects.to_vec());
                     stream.remove(subject);
+                }
+                Passage::Renews => {
+                    before.get_or_insert_with(|| stream.subjects.to_vec());
+                    self.renewed.insert(subject);
                 }
                 Passage::Stays | Passage::Unseen => continue,
             }
@@ -336,6 +348,36 @@ impl<C: ReplicationCodec> Muxer<C> {
             before: before?,
             crossed,
         })
+    }
+
+    fn release_renewed(&mut self, memberships: &[Membership], settled: &mut Settled) {
+        if self.renewed.is_empty() {
+            return;
+        }
+        let crossed = memberships
+            .iter()
+            .map(|membership| (membership.tile, &membership.crossed))
+            .chain(
+                self.touches
+                    .iter()
+                    .map(|touch| (touch.tile, &touch.crossed)),
+            );
+        for (tile, crossed) in crossed {
+            let Some(stream) = self.tiles.get(&tile) else {
+                continue;
+            };
+            for &subject in crossed {
+                if !self.renewed.contains(&subject) {
+                    continue;
+                }
+                for &viewer in stream.viewers.iter().chain(&stream.watchers) {
+                    if let Some(state) = self.viewers.get_mut(&viewer) {
+                        settled.record(viewer, state.settle_hold(subject, None));
+                    }
+                }
+            }
+        }
+        self.renewed.clear();
     }
 
     fn track(&mut self, retrack: Retrack) {
@@ -546,6 +588,9 @@ impl<C: ReplicationCodec> Muxer<C> {
     }
 
     fn send_settled(&mut self, settled: Settled) {
+        for (viewer, subjects) in settled.lost {
+            self.send_removal(viewer, &subjects);
+        }
         for (viewer, gains) in settled.gained {
             let Some(state) = self.viewers.get_mut(&viewer) else {
                 continue;
@@ -553,9 +598,6 @@ impl<C: ReplicationCodec> Muxer<C> {
             for Gain { subject, tier } in gains {
                 state.hold(&mut self.codec, viewer, Hold::Gain { subject, tier });
             }
-        }
-        for (viewer, subjects) in settled.lost {
-            self.send_removal(viewer, &subjects);
         }
     }
 
@@ -696,6 +738,10 @@ fn passage<D>(
                 home.hidden = false;
                 Passage::Appears
             }
+            _ => Passage::Unseen,
+        },
+        EntityEvent::Respawn => match home {
+            Some(home) if home.tile == tile && !home.hidden => Passage::Renews,
             _ => Passage::Unseen,
         },
         EntityEvent::Move(_) | EntityEvent::Data(_) => {
@@ -1086,6 +1132,83 @@ mod tests {
             text(&mut muxer),
             BTreeMap::new(),
             "a subject that did not spawn takes no place"
+        );
+    }
+
+    #[test]
+    fn a_respawn_past_the_cap_renews_one_subject_and_moves_no_rank() {
+        const NEXT: TileKey = TileKey::new(1, 0, 0);
+        let mut muxer = muxer();
+        muxer.subscribe(ViewerId(1), view(ORIGIN, None));
+        let spawns = (1..=300)
+            .map(|subject| event(subject, EntityEvent::Spawn(())))
+            .collect();
+        publish(&mut muxer, 0, at(ORIGIN, spawns));
+        text(&mut muxer);
+
+        publish(
+            &mut muxer,
+            2,
+            at(ORIGIN, vec![event(10, EntityEvent::Respawn)]),
+        );
+        let renewed = BTreeMap::from([(1, "remove 10;bundle 10;".into())]);
+        assert_eq!(text(&mut muxer), renewed);
+
+        publish(
+            &mut muxer,
+            4,
+            at(ORIGIN, vec![event(200, EntityEvent::Respawn)]),
+        );
+        assert_eq!(
+            text(&mut muxer),
+            BTreeMap::new(),
+            "a subject past the cap stays past it"
+        );
+
+        publish(
+            &mut muxer,
+            6,
+            at(NEXT, vec![event(900, EntityEvent::Spawn(()))]),
+        );
+        text(&mut muxer);
+        let crossing = vec![
+            TileDelta {
+                tile: ORIGIN,
+                events: vec![
+                    event(900, EntityEvent::Enter { from: NEXT }),
+                    event(900, EntityEvent::Respawn),
+                ],
+            },
+            TileDelta {
+                tile: NEXT,
+                events: vec![event(900, EntityEvent::Leave { to: ORIGIN })],
+            },
+        ];
+        publish(&mut muxer, 8, crossing);
+        assert_eq!(
+            text(&mut muxer),
+            BTreeMap::from([(1, "remove 900;".into())]),
+            "a respawn into a full tile leaves the view once"
+        );
+    }
+
+    #[test]
+    fn a_ranged_subject_that_respawns_is_removed_and_then_spawned() {
+        let mut muxer = muxer();
+        let spawn = spawn_ranged(&mut muxer, 1000, 4.5, 4.5);
+        let tile = spawn.tile;
+        muxer.subscribe(ViewerId(1), view(ORIGIN, None));
+        publish(&mut muxer, 0, vec![spawn]);
+        text(&mut muxer);
+
+        publish(
+            &mut muxer,
+            2,
+            at(tile, vec![event(1000, EntityEvent::Respawn)]),
+        );
+        assert_eq!(
+            text(&mut muxer),
+            BTreeMap::from([(1, "remove 1000;bundle 1000;".into())])
         );
     }
 

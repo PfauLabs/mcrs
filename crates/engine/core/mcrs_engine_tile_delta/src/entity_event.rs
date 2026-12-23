@@ -10,6 +10,7 @@ pub enum EntityEvent<D> {
     Leave { to: TileKey },
     Hide,
     Show,
+    Respawn,
     Despawn,
 }
 

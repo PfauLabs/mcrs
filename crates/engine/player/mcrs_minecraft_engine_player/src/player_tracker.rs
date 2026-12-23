@@ -5,6 +5,7 @@ use bevy_ecs::system::{Query, Res, ResMut};
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
 
+use crate::player_respawned::{PlayerRespawned, publish_player_respawns};
 use crate::player_signal::{PlayerSignal, publish_player_signals};
 use crate::publish_player_tiles::{publish_player_despawn, publish_player_tiles};
 use mcrs_minecraft_engine_player_swing::PendingPlayerSwings;
@@ -19,6 +20,7 @@ impl Plugin for PlayerTrackerPlugin {
         app.init_resource::<TileEvents>();
         app.init_resource::<PendingPlayerSwings>();
         app.add_message::<PlayerSignal>();
+        app.add_message::<PlayerRespawned>();
         app.add_observer(publish_player_despawn);
         app.add_systems(
             FixedPreUpdate,
@@ -36,6 +38,9 @@ impl Plugin for PlayerTrackerPlugin {
                 publish_player_signals
                     .run_if(on_message::<PlayerSignal>)
                     .after(publish_player_swings),
+                publish_player_respawns
+                    .run_if(on_message::<PlayerRespawned>)
+                    .after(publish_player_signals),
             ),
         );
     }

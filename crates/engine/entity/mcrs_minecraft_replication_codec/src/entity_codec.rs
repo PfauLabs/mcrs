@@ -73,6 +73,13 @@ impl SignalKey {
 struct PendingSignal {
     signal: MobSignal,
     packet: Option<Bytes>,
+    audience: Audience,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Audience {
+    Holders,
+    FormerHolders,
 }
 
 impl PendingSignal {
@@ -198,95 +205,98 @@ impl EntityCodec {
         for SubjectEvent { subject, event } in &delta.events {
             let subject = *subject;
             match event {
-                EntityEvent::Spawn(ReplicationData::Player(PlayerData::Spawn(spawn))) => {
-                    self.join(subject, spawn);
-                }
-                EntityEvent::Spawn(ReplicationData::Mob(MobReport::Spawn(spawn))) => {
-                    self.mobs.spawn(subject, spawn, self.tick);
-                }
-                EntityEvent::Data(ReplicationData::Mob(MobReport::Signal(signal))) => {
-                    if let MobSignal::Swing {
-                        hand,
-                        animation,
-                        duration,
-                    } = *signal
-                    {
-                        self.mobs.swing(subject, hand, animation, duration);
-                    } else if !self.holds.holders(subject).is_empty() {
-                        self.signal(subject, *signal);
+                EntityEvent::Spawn(data) | EntityEvent::Move(data) | EntityEvent::Data(data) => {
+                    match data {
+                        ReplicationData::Player(data) => self.apply_player(subject, data)?,
+                        ReplicationData::Mob(report) => self.apply_mob(subject, report),
                     }
                 }
-                EntityEvent::Move(ReplicationData::Mob(MobReport::Move(state))) => {
-                    self.mobs.record(subject, *state);
-                }
-                EntityEvent::Data(ReplicationData::Mob(MobReport::Stack(stack))) => {
-                    self.mobs.record_stack(subject, stack);
-                }
-                EntityEvent::Data(ReplicationData::Mob(MobReport::Entries(entries))) => {
-                    self.mobs.record_entries(subject, entries);
-                }
-                EntityEvent::Data(ReplicationData::Mob(MobReport::Attribute(attribute))) => {
-                    self.mobs.record_attribute(subject, attribute);
-                }
-                EntityEvent::Enter { .. } | EntityEvent::Despawn if self.mobs.contains(subject) => {
-                    if matches!(event, EntityEvent::Despawn) {
-                        self.mobs.despawn(subject);
-                    }
-                }
-                EntityEvent::Move(ReplicationData::Player(PlayerData::Pose(pose))) => {
-                    if let Some(state) = self.subjects.get_mut(&subject) {
-                        state.motion.record(self.tick, pose);
-                    }
-                }
-                EntityEvent::Data(ReplicationData::Player(PlayerData::GameMode(game_mode))) => {
-                    self.change_game_mode(subject, *game_mode)?;
-                }
-                EntityEvent::Data(ReplicationData::Player(PlayerData::Attribute(attribute))) => {
-                    if let Some(state) = self.subjects.get_mut(&subject) {
-                        state.attributes.record(attribute);
-                        self.attributed.push(subject);
-                    }
-                }
-                EntityEvent::Data(ReplicationData::Player(PlayerData::Entries(entries))) => {
-                    if let Some(state) = self.subjects.get_mut(&subject) {
-                        state.entries = *entries;
-                        self.posed.push(subject);
-                    }
-                }
-                EntityEvent::Data(ReplicationData::Player(PlayerData::Swing {
-                    hand,
-                    animation,
-                    duration,
-                    recipients,
-                })) => {
-                    self.swings.push(PendingSwing {
-                        subject,
-                        hand: *hand,
-                        animation: *animation,
-                        duration: *duration,
-                        recipients: *recipients,
-                    });
-                }
-                EntityEvent::Data(ReplicationData::Player(PlayerData::Signal(signal))) => {
-                    self.signal(subject, *signal);
-                }
-                EntityEvent::Show => {
-                    if let Some(state) = self.subjects.get_mut(&subject) {
-                        state.motion.restart(self.tick);
-                    }
-                }
+                EntityEvent::Enter { .. } if self.mobs.contains(subject) => {}
                 EntityEvent::Enter { .. } => {
                     self.generation = self.generation.wrapping_add(1);
                     entered.push(subject);
                 }
+                EntityEvent::Leave { .. } | EntityEvent::Hide => {}
+                EntityEvent::Show => self.restart_motion(subject),
+                EntityEvent::Respawn => {
+                    for (_, pending) in self.signals.range_mut(SignalKey::all_of(subject)) {
+                        pending.audience = Audience::FormerHolders;
+                    }
+                    self.restart_motion(subject);
+                }
+                EntityEvent::Despawn if self.mobs.contains(subject) => self.mobs.despawn(subject),
                 EntityEvent::Despawn => self.despawn(subject)?,
-                _ => {}
             }
         }
         for subject in entered {
             self.refresh(subject);
         }
         Ok(())
+    }
+
+    fn apply_player(&mut self, subject: EntityId, data: &PlayerData) -> Result<()> {
+        match data {
+            PlayerData::Spawn(spawn) => self.join(subject, spawn),
+            PlayerData::Pose(pose) => {
+                if let Some(state) = self.subjects.get_mut(&subject) {
+                    state.motion.record(self.tick, pose);
+                }
+            }
+            PlayerData::GameMode(game_mode) => self.change_game_mode(subject, *game_mode)?,
+            PlayerData::Attribute(attribute) => {
+                if let Some(state) = self.subjects.get_mut(&subject) {
+                    state.attributes.record(attribute);
+                    self.attributed.push(subject);
+                }
+            }
+            PlayerData::Entries(entries) => {
+                if let Some(state) = self.subjects.get_mut(&subject) {
+                    state.entries = *entries;
+                    self.posed.push(subject);
+                }
+            }
+            PlayerData::Swing {
+                hand,
+                animation,
+                duration,
+                recipients,
+            } => self.swings.push(PendingSwing {
+                subject,
+                hand: *hand,
+                animation: *animation,
+                duration: *duration,
+                recipients: *recipients,
+            }),
+            PlayerData::Signal(signal) => self.signal(subject, *signal),
+        }
+        Ok(())
+    }
+
+    fn apply_mob(&mut self, subject: EntityId, report: &MobReport) {
+        match report {
+            MobReport::Spawn(spawn) => self.mobs.spawn(subject, spawn, self.tick),
+            MobReport::Move(state) => self.mobs.record(subject, *state),
+            MobReport::Stack(stack) => self.mobs.record_stack(subject, stack),
+            MobReport::Entries(entries) => self.mobs.record_entries(subject, entries),
+            MobReport::Attribute(attribute) => self.mobs.record_attribute(subject, attribute),
+            MobReport::Signal(MobSignal::Swing {
+                hand,
+                animation,
+                duration,
+            }) => self.mobs.swing(subject, *hand, *animation, *duration),
+            MobReport::Signal(signal) => {
+                if !self.holds.holders(subject).is_empty() {
+                    self.signal(subject, *signal);
+                }
+            }
+            _ => tracing::warn!("the codec does not know a kind of mob report"),
+        }
+    }
+
+    fn restart_motion(&mut self, subject: EntityId) {
+        if let Some(state) = self.subjects.get_mut(&subject) {
+            state.motion.restart(self.tick);
+        }
     }
 
     fn signal(&mut self, subject: EntityId, signal: MobSignal) {
@@ -297,6 +307,7 @@ impl EntityCodec {
         let pending = PendingSignal {
             signal,
             packet: None,
+            audience: Audience::Holders,
         };
         self.signals.insert(key, pending);
     }
@@ -311,8 +322,11 @@ impl EntityCodec {
         } = self;
         for (SignalKey { subject, .. }, mut pending) in mem::take(signals) {
             let owner = subjects.get(&subject).map(|state| state.viewer);
-            let observers = holds
-                .holders(subject)
+            let holders = match pending.audience {
+                Audience::Holders => holds.holders(subject),
+                Audience::FormerHolders => &[],
+            };
+            let observers = holders
                 .iter()
                 .copied()
                 .filter(|&viewer| Some(viewer) != owner);
@@ -1289,6 +1303,41 @@ mod tests {
             [smoke, removal],
             "a player that leaves the dimension sends its last signal first"
         );
+    }
+
+    #[test]
+    fn a_viewer_gets_the_signals_of_the_last_life_once_at_a_respawn() {
+        let mut codec = setup_swing_codec();
+        codec.apply(
+            1,
+            &TileDelta {
+                tile: TileKey::new(0, 0, 0),
+                events: [
+                    EntityEvent::Data(PlayerData::Signal(MobSignal::Died).into()),
+                    EntityEvent::Respawn,
+                ]
+                .map(|event| SubjectEvent {
+                    subject: PLAYER,
+                    event,
+                })
+                .into(),
+            },
+        );
+        let mut renewed = Vec::new();
+        for change in [
+            Hold::Lose {
+                subjects: &[PLAYER],
+            },
+            Hold::Gain {
+                subject: PLAYER,
+                tier: Tier::NEAREST,
+            },
+        ] {
+            codec.hold(OBSERVER_A, change, &mut renewed);
+        }
+        let died = MobSignal::Died.encode(PLAYER).unwrap().unwrap();
+        assert_eq!(renewed.first(), Some(&died));
+        assert_eq!(finish_by_viewer(&mut codec, 1).get(&OBSERVER_A), None);
     }
 
     #[test]
