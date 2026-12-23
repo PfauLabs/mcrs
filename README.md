@@ -125,7 +125,8 @@ cargo run --release -p mcrs_minecraft_client -- "<path to a world folder>"
 
 The client reads textures and models from the official game jar; the
 repository ships no Mojang art. A vanilla client of the same snapshot can also
-join the server in offline mode.
+join the server. The server checks its account with Mojang, unless you set
+`MCRS_ONLINE_MODE=off`.
 
 Look at block models without a world:
 
