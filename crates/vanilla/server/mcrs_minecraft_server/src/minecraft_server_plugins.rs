@@ -53,8 +53,8 @@ impl Default for MinecraftServerPlugins {
                 ..Default::default()
             },
             worlds: DimensionWorldsPlugin::default(),
-            world_gen: WorldGenPlugin::default(),
-            lighting: LightingPlugin::default(),
+            world_gen: WorldGenPlugin,
+            lighting: LightingPlugin,
             respawn: VanillaRespawnPlugin::default(),
             network: ServerNetworkPlugin::default(),
         }
