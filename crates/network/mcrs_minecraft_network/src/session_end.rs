@@ -1,5 +1,6 @@
 use std::{fmt, io};
 
+use crate::Instant;
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{Budget, CloseClass, FrameError, TransformFault};
 use mcrs_minecraft_protocol::{
@@ -59,6 +60,7 @@ pub struct WriterReport {
     pub translated: u64,
     pub held: usize,
     pub last_out: Option<i32>,
+    pub busy_since: Option<Instant>,
     pub end: Option<EndReason>,
 }
 

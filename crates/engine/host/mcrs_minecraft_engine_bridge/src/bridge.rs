@@ -507,7 +507,7 @@ fn ready_to_write(
     let unsent = conn.raw.unsent_bytes();
     let stalled = !has_room
         && unsent > STALLED_WRITER_BYTES
-        && conn.raw.since_handover() > STALLED_WRITER_TIME;
+        && conn.raw.writer_busy_for() > STALLED_WRITER_TIME;
     if stalled || unsent > MAX_UNSENT_BYTES {
         warn!(
             conn = ?entity,
@@ -865,13 +865,6 @@ pub fn forward_pending_inbound(
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(20))]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "reads the wall clock through the connection disconnect and reject calls; see issue #1180"
-    )
-)]
 pub fn bridge_inbound(
     mut conns: Populated<(
         Entity,

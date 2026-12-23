@@ -341,7 +341,6 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             reader_end,
             end: None,
             closes: inbound == Inbound::FromClient,
-            handed_at: Instant::now(),
             inbound_switch: Some(inbound_switch),
             play_switch: None,
             queue,
@@ -671,6 +670,9 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
                 if let Err(error) = writer.flush().await {
                     break Some(EndReason::Io(error.kind()));
                 }
+                if frames.became_idle() {
+                    report.send_replace(frames.report(0));
+                }
                 if closed {
                     break None;
                 }
@@ -714,7 +716,6 @@ pub struct RawConnection<T = Identity> {
     announced_compression: Option<CompressionThreshold>,
     client_phase: WirePhase,
     queue: WriterQueue<T>,
-    handed_at: Instant,
     signal: Arc<WriterSignal>,
     report: watch::Receiver<WriterReport>,
     reader_end: oneshot::Receiver<EndReason>,
@@ -796,7 +797,6 @@ impl<T: FrameTransform + Default> RawConnection<T> {
             reader_end: oneshot::channel().1,
             end: None,
             closes: false,
-            handed_at: Instant::now(),
             inbound_switch: Some(mpsc::unbounded_channel().0),
             play_switch: None,
             queue: WriterQueue::default(),
@@ -842,11 +842,7 @@ impl<T: FrameTransform> RawConnection<T> {
 
     fn send_unsent(&mut self) -> HandOver {
         self.observe_writer();
-        let handed = self.hand_over();
-        if handed.sent {
-            self.handed_at = Instant::now();
-        }
-        handed
+        self.hand_over()
     }
 
     fn hand_over(&mut self) -> HandOver {
@@ -868,8 +864,12 @@ impl<T: FrameTransform> RawConnection<T> {
         self.queue.closed_bytes()
     }
 
-    pub fn since_handover(&self) -> std::time::Duration {
-        self.handed_at.elapsed()
+    #[must_use]
+    pub fn writer_busy_for(&self) -> Duration {
+        self.report
+            .borrow()
+            .busy_since
+            .map_or(Duration::ZERO, |since| since.elapsed())
     }
 
     pub fn announce_compression(&mut self, threshold: CompressionThreshold) {

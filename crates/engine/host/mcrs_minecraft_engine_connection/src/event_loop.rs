@@ -16,13 +16,6 @@ pub const PRE_GAME_FRAMES_PER_PASS: usize = 16;
 #[cfg_attr(
     mcrs_lint,
     expect(
-        mcrs::blocking_in_system,
-        reason = "the hand-off stamp measures wall-clock time for the stalled-writer check, which must not depend on the game clock"
-    )
-)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
         mcrs::alloc_in_tick,
         reason = "the sites build the disconnect text of a malformed packet, so a tick allocates only when a peer sends one and then drops its connection"
     )

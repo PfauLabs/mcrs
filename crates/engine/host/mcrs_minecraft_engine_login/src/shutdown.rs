@@ -81,13 +81,6 @@ fn shutdown_requested(requests: MessageReader<ShutdownRequest>, mut seen: Local<
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the disconnect of a connection stamps the wall clock of the packet handover"
-    )
-)]
 pub(crate) fn shutdown_system(
     requests: MessageReader<ShutdownRequest>,
     mut phase: Local<ShutdownPhase>,
