@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_metrics"
-description = "The metrics of a running server: the endpoint that Prometheus reads, the schedule that fills its page, and one removable collector plugin for the tick, the connections, the packets and the dimensions"
+description = "The metrics of a running server: the endpoint that Prometheus reads, the system set that fills its page, and one removable collector plugin for the tick, the connections, the packets and the dimensions"
 version.workspace = true
 edition.workspace = true
 

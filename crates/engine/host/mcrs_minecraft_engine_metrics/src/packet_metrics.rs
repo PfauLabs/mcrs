@@ -1,4 +1,6 @@
-use bevy_app::{App, Plugin};
+use bevy_app::{App, Last, Plugin};
+use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Query, Res, ResMut};
 use mcrs_metrics::Page;
 use mcrs_minecraft_engine_bridge::{BridgeFrames, OutboundQueue};
@@ -12,13 +14,15 @@ pub struct PacketMetricsPlugin;
 impl Plugin for PacketMetricsPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
-            CollectMetrics,
+            Last,
             (
                 write_telemetry,
                 write_frame_cache,
                 write_queues,
                 write_columns,
-            ),
+            )
+                .in_set(CollectMetrics)
+                .run_if(resource_exists::<Page>),
         );
     }
 }

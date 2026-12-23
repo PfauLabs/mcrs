@@ -1,4 +1,6 @@
-use bevy_app::{App, Plugin};
+use bevy_app::{App, Last, Plugin};
+use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Query, Res, ResMut};
 use mcrs_metrics::Page;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
@@ -12,7 +14,12 @@ pub struct DimensionMetricsPlugin;
 impl Plugin for DimensionMetricsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<DimensionStats>();
-        app.add_systems(CollectMetrics, write_dimensions);
+        app.add_systems(
+            Last,
+            write_dimensions
+                .in_set(CollectMetrics)
+                .run_if(resource_exists::<Page>),
+        );
     }
 }
 

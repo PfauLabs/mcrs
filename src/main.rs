@@ -3,10 +3,11 @@
     reason = "the server binary reads its settings from the environment"
 )]
 
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use bevy_app::{App, AppExit, Plugin, PluginGroup, Update};
+use bevy_app::{App, AppExit, Last, Plugin, PluginGroup, Update};
 use bevy_ecs::error::{BevyError, ErrorContext, FallbackErrorHandler, Severity};
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::resource::Resource;
@@ -149,18 +150,23 @@ fn serve() -> AppExit {
             answers: ConsoleAnswers::Log(english()),
         },
     ));
-    if let Some(address) = settings.metrics_address {
-        app.add_plugins((
-            MetricsExporterPlugin { address },
-            TickMetricsPlugin,
-            ConnectionMetricsPlugin,
-            PacketMetricsPlugin,
-            DimensionMetricsPlugin,
-        ));
-        app.add_systems(CollectMetrics, write_build);
-    }
+    export_metrics(&mut app, settings.metrics_address);
     forward_shutdown_signal(&mut app);
     mcrs_minecraft_engine_server::run_server_loop_with(app, log_console_answers)
+}
+
+fn export_metrics(app: &mut App, address: Option<SocketAddr>) {
+    let Some(address) = address else {
+        return;
+    };
+    app.add_plugins((
+        MetricsExporterPlugin { address },
+        TickMetricsPlugin,
+        ConnectionMetricsPlugin,
+        PacketMetricsPlugin,
+        DimensionMetricsPlugin,
+    ));
+    app.add_systems(Last, write_build.in_set(CollectMetrics));
 }
 
 fn write_build(mut page: ResMut<Page>) {

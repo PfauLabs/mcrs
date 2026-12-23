@@ -2,9 +2,9 @@ use std::net::SocketAddr;
 
 use bevy_app::{App, AppExit, Last, Plugin};
 use bevy_ecs::resource::Resource;
-use bevy_ecs::schedule::{IntoScheduleConfigs, Schedule, ScheduleLabel, SingleThreadedExecutor};
-use bevy_ecs::system::Local;
-use bevy_ecs::world::{Mut, World};
+use bevy_ecs::schedule::common_conditions::resource_exists;
+use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
+use bevy_ecs::system::{Local, Res, ResMut};
 use mcrs_metrics::Page;
 use tokio::sync::watch;
 
@@ -12,8 +12,11 @@ use crate::endpoint;
 
 const UPDATES_PER_SNAPSHOT: u32 = 20;
 
-#[derive(ScheduleLabel, Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CollectMetrics;
+
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct SnapshotSet;
 
 #[derive(Resource)]
 struct Snapshots(watch::Sender<String>);
@@ -25,10 +28,15 @@ pub struct MetricsExporterPlugin {
 impl Plugin for MetricsExporterPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Page>();
-        app.edit_schedule(CollectMetrics, |schedule: &mut Schedule| {
-            schedule.set_executor(SingleThreadedExecutor::new());
-        });
-        app.add_systems(Last, collect_metrics.run_if(snapshot_due));
+        app.configure_sets(Last, SnapshotSet.run_if(snapshot_due));
+        app.configure_sets(Last, CollectMetrics.in_set(SnapshotSet));
+        app.add_systems(
+            Last,
+            publish_snapshot
+                .run_if(resource_exists::<Snapshots>)
+                .in_set(SnapshotSet)
+                .after(CollectMetrics),
+        );
     }
 
     fn finish(&self, app: &mut App) {
@@ -55,18 +63,6 @@ fn snapshot_due(mut updates: Local<u32>) -> bool {
     due
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::exclusive_system,
-        reason = "runs the schedule of the collectors, which needs the whole world"
-    )
-)]
-fn collect_metrics(world: &mut World) {
-    world.run_schedule(CollectMetrics);
-    world.try_resource_scope(|world, mut page: Mut<Page>| {
-        if let Some(snapshots) = world.get_resource::<Snapshots>() {
-            snapshots.0.send_modify(|text| page.finish_into(text));
-        }
-    });
+fn publish_snapshot(snapshots: Res<Snapshots>, mut page: ResMut<Page>) {
+    snapshots.0.send_modify(|text| page.finish_into(text));
 }

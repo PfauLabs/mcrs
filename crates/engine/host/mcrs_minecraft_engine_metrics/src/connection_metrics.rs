@@ -7,7 +7,7 @@ use bevy_ecs::observer::On;
 use bevy_ecs::query::Changed;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::common_conditions::any_match_filter;
+use bevy_ecs::schedule::common_conditions::{any_match_filter, resource_exists};
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
 use mcrs_metrics::{Histogram, Page};
 use mcrs_minecraft_engine_bridge::{Latency, OutboundQueue, SessionConnection};
@@ -31,8 +31,10 @@ impl Plugin for ConnectionMetricsPlugin {
             record_joins.run_if(any_match_filter::<Changed<SessionPlacement>>),
         );
         app.add_systems(
-            CollectMetrics,
-            (write_connections, write_sessions, write_latency, write_ends),
+            Last,
+            (write_connections, write_sessions, write_latency, write_ends)
+                .in_set(CollectMetrics)
+                .run_if(resource_exists::<Page>),
         );
     }
 }
@@ -166,7 +168,7 @@ fn write_connections(
         "mcrs_connections",
         "Open connections by the newest release of the protocol and by state.",
     );
-    for row in versions.iter() {
+    for row in &*versions {
         for (state, count) in [
             ("login", row.login),
             ("configuration", row.configuration),
@@ -176,18 +178,18 @@ fn write_connections(
         }
     }
     let mut sent = page.counter("mcrs_sent_bytes_total", "Bytes written to the sockets.");
-    for row in versions.iter() {
+    for row in &*versions {
         sent.sample(&[("version", row.version)], row.totals.sent_bytes);
     }
     let mut received = page.counter("mcrs_received_bytes_total", "Bytes read from the sockets.");
-    for row in versions.iter() {
+    for row in &*versions {
         received.sample(&[("version", row.version)], row.totals.received_bytes);
     }
     let mut writing = page.counter(
         "mcrs_packet_write_seconds_total",
         "Time of the server loop to encode and translate the packets of the connections.",
     );
-    for row in versions.iter() {
+    for row in &*versions {
         writing.sample(
             &[("version", row.version)],
             row.totals.writing.as_secs_f64(),
@@ -197,7 +199,7 @@ fn write_connections(
         "mcrs_framing_seconds_total",
         "Time of the network tasks to translate, compress and encrypt the packets of the connections.",
     );
-    for row in versions.iter() {
+    for row in &*versions {
         framing.sample(
             &[("version", row.version)],
             row.totals.framing.as_secs_f64(),

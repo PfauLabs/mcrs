@@ -33,8 +33,8 @@ problem before a player reported it.
    samples of the dimensions and the measurement of the columns exist only when a collector asks for
    them. The counters of the packets and of the connections are always on, because the cost is one
    addition, or one read of the clock for each batch.
-4. **An application adds its metrics in the same way.** It adds a system to the schedule
-   `CollectMetrics`, and the system writes to the resource `Page`. The engine does not know these
+4. **An application adds its metrics in the same way.** It adds a system to the set
+   `CollectMetrics` of `Last`, and the system writes to the resource `Page`. The engine does not know these
    metrics.
 5. **The endpoint has its own thread.** A server loop that hangs still answers, and
    `mcrs_snapshot_age_seconds` then grows. The page is a copy that the server loop makes every 20
