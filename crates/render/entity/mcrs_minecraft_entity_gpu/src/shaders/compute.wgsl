@@ -80,6 +80,15 @@ var<workgroup> group_visible_base: array<u32, 16>;
 var<workgroup> group_impostors: atomic<u32>;
 var<workgroup> group_impostors_base: u32;
 
+fn layer_bone_counts(state: StateRecord) -> vec4<u32> {
+    return vec4<u32>(
+        models[layer_model(state, 0u)].bone_count,
+        models[layer_model(state, 1u)].bone_count,
+        models[layer_model(state, 2u)].bone_count,
+        models[layer_model(state, 3u)].bone_count,
+    );
+}
+
 fn impostor_ready(state: StateRecord) -> bool {
     let mask = layer_mask(state);
     for (var layer = 0u; layer < 4u; layer = layer + 1u) {
@@ -161,10 +170,9 @@ fn cull(
                 if (keep) {
                     let state = states[slot];
                     definition = state_definition(state);
-                    let mask = layer_mask(state);
                     for (var layer = 0u; layer < 4u; layer = layer + 1u) {
-                        if ((mask & (1u << layer)) != 0u) {
-                            bone_count = bone_count + models[layer_word(state, layer) & 0xffffu].bone_count;
+                        if (writes_bones(state, layer)) {
+                            bone_count = bone_count + models[layer_model(state, layer)].bone_count;
                         }
                     }
                     keep = definition < DEFINITIONS && bone_count != 0u;

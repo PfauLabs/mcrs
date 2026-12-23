@@ -1,8 +1,9 @@
 use mcrs_minecraft_entity_animation::{EntityAnimation, EntityQuery, PropertyDeclarations, Rig};
 use mcrs_minecraft_pack_file::{ClientEntityFile, DiagnosticKind, FieldCompiler, PackDiagnostic};
 use mcrs_molang::{
-    Arguments, Expression, LiteralKey, Milestone, QueryDeclaration, QueryRegistry, QueryScope,
-    QuerySlot, Rate, ResourceKind, ResourceSet, Value, ValueType, VariableSlot, string_hash,
+    Arguments, Expression, Instr, LiteralKey, Milestone, QueryDeclaration, QueryRegistry,
+    QueryScope, QuerySlot, Rate, Resource, ResourceKind, ResourceSet, Value, ValueType,
+    VariableSlot, string_hash,
 };
 use mcrs_molang_vm::{QueryValues, ScalarVm};
 
@@ -114,6 +115,21 @@ impl RenderControllers {
     }
 
     #[must_use]
+    pub fn geometries(&self) -> Vec<usize> {
+        let mut geometries = Vec::new();
+        for layer in &self.layers {
+            resources_of(&layer.geometry, |resource| {
+                if resource.kind == ResourceKind::Geometry
+                    && !geometries.contains(&(resource.id as usize))
+                {
+                    geometries.push(resource.id as usize);
+                }
+            });
+        }
+        geometries
+    }
+
+    #[must_use]
     pub fn hides_bone(&self, bone: &str) -> bool {
         self.layers.iter().any(|layer| layer.hides_bone(bone))
     }
@@ -194,6 +210,30 @@ impl RenderControllers {
             });
         }
         choices
+    }
+}
+
+fn resources_of(expression: &Expression, mut found: impl FnMut(Resource)) {
+    let program = match expression {
+        Expression::Constant(Value::Resource(resource)) => return found(*resource),
+        Expression::Constant(_) => return,
+        Expression::Program(program) => program,
+    };
+    for instruction in program.code() {
+        match *instruction {
+            Instr::LoadKBits { value, .. } => {
+                Resource::from_bits(value).into_iter().for_each(&mut found);
+            }
+            Instr::TableBits { table, .. } => {
+                let values = program.tables().get(usize::from(table));
+                values
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|value| Resource::from_bits(*value))
+                    .for_each(&mut found);
+            }
+            _ => {}
+        }
     }
 }
 

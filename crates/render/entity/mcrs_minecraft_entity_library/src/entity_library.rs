@@ -210,12 +210,13 @@ impl EntityLibrary {
         let mut models = Vec::with_capacity(source.geometries.len());
         let mut drawn_bones = Vec::with_capacity(source.geometries.len());
         let mut largest_cuboids = 0;
-        let mut largest_bones = 0;
+        let mut model_bones = Vec::with_capacity(source.geometries.len());
         let mut rest_points = Vec::new();
         let first_frames = self.impostor_frames.len();
         for geometry in source.geometries {
             let Some(geometry) = geometry else {
                 models.push(None);
+                model_bones.push(0);
                 drawn_bones.push(DrawnBones::default());
                 continue;
             };
@@ -225,7 +226,7 @@ impl EntityLibrary {
                     models.push(Some(model));
                     baked.push(geometry);
                     largest_cuboids = largest_cuboids.max(geometry.cubes.len() as u32);
-                    largest_bones = largest_bones.max(geometry.bones.len() as u32);
+                    model_bones.push(geometry.bones.len() as u32);
                     let points: Vec<Vec3> = rest_corners(geometry).collect();
                     self.impostor_frames
                         .push(ImpostorFrames::enclosing(&points));
@@ -237,10 +238,19 @@ impl EntityLibrary {
                         rig.identifier, geometry.identifier
                     ));
                     models.push(None);
+                    model_bones.push(0);
                 }
             }
         }
         let layers = source.controllers.layer_count().min(MAX_LAYERS) as u32;
+        let mut selectable_bones: Vec<u32> = source
+            .controllers
+            .geometries()
+            .into_iter()
+            .filter_map(|geometry| model_bones.get(geometry).copied())
+            .collect();
+        selectable_bones.sort_unstable_by(|a, b| b.cmp(a));
+        let max_bones: u32 = selectable_bones.iter().take(layers as usize).sum();
         let drawable: Vec<(u16, &BakedGeometry)> = models
             .iter()
             .copied()
@@ -266,7 +276,7 @@ impl EntityLibrary {
             part_masks: source.controllers.part_masks(&palette, HIDEABLE_ENTRIES),
             palette,
             expand_lanes: (layers * largest_cuboids).max(1),
-            max_bones: (layers * largest_bones).max(1),
+            max_bones: max_bones.max(1),
             death_flip: source.death_flip,
             program,
             box_height,
@@ -530,6 +540,50 @@ mod tests {
                     }))
                 });
             assert_eq!(tables.hidden_mask(&choices[0]), hidden, "baby {baby}");
+        }
+    }
+
+    #[test]
+    fn layers_count_the_bones_of_a_model_one_time() {
+        const TWO_LAYERS: &str = r#"{"minecraft:client_entity": {"description": {"identifier": "test:mob",
+            "geometry": {"default": "geometry.mob", "other": "geometry.other"}, "textures": {"default": "mob"},
+            "render_controllers": ["controller.render.first", "controller.render.second"]}}}"#;
+        const OTHER: &str = r#"{"format_version": "1.12.0", "minecraft:geometry": [{
+            "description": {"identifier": "geometry.other", "texture_width": 16, "texture_height": 16},
+            "bones": [{"name": "body", "pivot": [0, 0, 0], "cubes": [{"origin": [0, 0, 0], "size": [1, 1, 1], "uv": [0, 0]}]},
+                {"name": "a", "pivot": [0, 0, 0]}, {"name": "b", "pivot": [0, 0, 0]}]}]}"#;
+        for (first, second, max_bones) in [
+            ("Geometry.default", "Geometry.default", 2),
+            ("Geometry.other", "Geometry.other", 3),
+            ("Geometry.default", "Geometry.other", 5),
+            (
+                "q.is_baby ? Geometry.other : Geometry.default",
+                "Geometry.default",
+                5,
+            ),
+            ("Array.all[q.is_baby]", "Geometry.default", 5),
+        ] {
+            let controllers = format!(
+                r#"{{"render_controllers": {{
+                    "controller.render.first": {{"arrays": {{"geometries": {{"Array.all": ["Geometry.default", "Geometry.other"]}}}},
+                        "geometry": "{first}", "textures": ["Texture.default"]}},
+                    "controller.render.second": {{"geometry": "{second}", "textures": ["Texture.default"]}}}}}}"#
+            );
+            let pack = EntityPack::load(
+                [
+                    ("entity/mob.entity.json", TWO_LAYERS),
+                    ("models/mob.json", GEOMETRY),
+                    ("models/other.json", OTHER),
+                    ("render_controllers/mob.json", &controllers),
+                ],
+                &PropertyDeclarations::default(),
+            );
+            assert!(pack.diagnostics.is_empty(), "{:?}", pack.diagnostics);
+            let library = EntityLibrary::build(&pack.sources(), &[], 1);
+            assert_eq!(
+                library.definitions[0].max_bones, max_bones,
+                "{first} and {second}"
+            );
         }
     }
 }

@@ -159,6 +159,35 @@ fn layer_mask(state: StateRecord) -> u32 {
     return (state.definition_mask >> 16u) & 0xffu;
 }
 
+fn layer_model(state: StateRecord, layer: u32) -> u32 {
+    return layer_word(state, layer) & 0xffffu;
+}
+
+fn bone_layer(state: StateRecord, layer: u32) -> u32 {
+    let mask = layer_mask(state);
+    for (var first = 0u; first < layer; first = first + 1u) {
+        if ((mask & (1u << first)) != 0u && layer_model(state, first) == layer_model(state, layer)) {
+            return first;
+        }
+    }
+    return layer;
+}
+
+fn writes_bones(state: StateRecord, layer: u32) -> bool {
+    return (layer_mask(state) & (1u << layer)) != 0u && bone_layer(state, layer) == layer;
+}
+
+fn layer_bone_offset(state: StateRecord, bone_counts: vec4<u32>, layer: u32) -> u32 {
+    let writer = bone_layer(state, layer);
+    var offset = 0u;
+    for (var before = 0u; before < writer; before = before + 1u) {
+        if (writes_bones(state, before)) {
+            offset = offset + bone_counts[before];
+        }
+    }
+    return offset;
+}
+
 fn state_definition(state: StateRecord) -> u32 {
     return state.definition_mask & 0xffffu;
 }

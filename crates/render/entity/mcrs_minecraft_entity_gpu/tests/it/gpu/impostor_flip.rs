@@ -582,7 +582,7 @@ fn an_impostor_looks_like_the_full_rig_below_twelve_pixels() {
 }
 
 #[test]
-fn an_earlier_layer_wins_on_the_surface_of_a_later_one() {
+fn the_two_layers_of_a_saddled_pig_draw_in_place_and_the_saddle_wins() {
     let Some(gpu) = support::Gpu::new() else {
         panic!("no adapter");
     };
@@ -615,6 +615,20 @@ fn an_earlier_layer_wins_on_the_surface_of_a_later_one() {
             |state: &StateRecord| render(&gpu, &mut entity_gpu, &mut frame, state, yaw, &view, 0.0);
         let saddle = draw(&alone(0b01));
         let body = draw(&alone(0b10));
+        let both = draw(&alone(0b11));
+        let nearest: Vec<f32> = saddle
+            .depth
+            .iter()
+            .zip(&body.depth)
+            .map(|(a, b)| a.max(*b))
+            .collect();
+        let misplaced = both
+            .depth
+            .iter()
+            .zip(&nearest)
+            .filter(|(a, b)| a != b)
+            .count();
+        assert_eq!(misplaced, 0, "both layers at the yaw {yaw}");
         for (index, (near, far)) in saddle.depth.iter().zip(&body.depth).enumerate() {
             if saddle.albedo[index * 4 + 3] == 0 || body.albedo[index * 4 + 3] == 0 {
                 continue;

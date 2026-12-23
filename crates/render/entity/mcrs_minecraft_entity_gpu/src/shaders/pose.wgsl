@@ -174,12 +174,11 @@ fn pose(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     pose_offsets(ctx);
 
-    var first = entry.y;
+    let bone_counts = layer_bone_counts(state);
     for (var layer = 0u; layer < 4u; layer = layer + 1u) {
-        if ((mask & (1u << layer)) != 0u) {
-            let model = models[layer_word(state, layer) & 0xffffu];
-            write_model_bones(model, first);
-            first = first + model.bone_count;
+        if (writes_bones(state, layer)) {
+            let first = entry.y + layer_bone_offset(state, bone_counts, layer);
+            write_model_bones(models[layer_model(state, layer)], first);
         }
     }
 

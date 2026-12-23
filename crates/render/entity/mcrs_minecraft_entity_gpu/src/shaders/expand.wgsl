@@ -19,7 +19,6 @@ fn find_cuboid(state: StateRecord, first_bone: u32, lane: u32) -> Found {
     var result: Found;
     result.found = false;
     var rest = lane;
-    var bone = first_bone;
     let mask = layer_mask(state);
     for (var layer = 0u; layer < 4u; layer = layer + 1u) {
         if ((mask & (1u << layer)) == 0u) {
@@ -33,11 +32,10 @@ fn find_cuboid(state: StateRecord, first_bone: u32, lane: u32) -> Found {
             result.cuboid = rest;
             result.model = model;
             result.variant = word >> 16u;
-            result.first_bone = bone;
+            result.first_bone = first_bone + layer_bone_offset(state, layer_bone_counts(state), layer);
             return result;
         }
         rest = rest - model.cuboid_count;
-        bone = bone + model.bone_count;
     }
     return result;
 }
