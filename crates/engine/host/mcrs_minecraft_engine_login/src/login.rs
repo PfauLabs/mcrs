@@ -7,7 +7,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::resource_exists;
-use bevy_ecs::system::{Commands, Res, ResMut, SystemParam};
+use bevy_ecs::system::{Commands, Res, ResMut};
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
 use mcrs_minecraft_engine_packet_events::Received;
@@ -19,7 +19,7 @@ use mcrs_minecraft_protocol::login::{
 use mcrs_minecraft_protocol::{WritePacket, uuid};
 use mcrs_minecraft_session::SessionCall;
 use mcrs_minecraft_text::Text;
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 
 use crate::admission::{ChatSessionId, JoinBuckets, LoginReplies, refuse_login};
 pub use crate::admission::{JoinLimits, JoinRate, NetworkCompressionThreshold};
@@ -122,70 +122,6 @@ pub struct ProxyForwarding(pub ForwardingSecret);
 #[derive(Component, Debug)]
 pub struct AwaitingForwarding;
 
-#[derive(SystemParam)]
-pub(crate) struct LoginRequests<'w, 's> {
-    decided: Query<'w, 's, &'static mut ServerSideConnection, With<LoginState>>,
-    host: Option<Res<'w, WorldHost>>,
-    commands: Commands<'w, 's>,
-}
-
-impl LoginRequests<'_, '_> {
-    fn end_connection(&mut self, connection: Entity) {
-        self.commands
-            .entity(connection)
-            .remove::<ServerSideConnection>();
-    }
-
-    fn refuse(&mut self, connection: Entity, con: &mut ServerSideConnection, reason: Text) {
-        refuse_login(self.commands.reborrow(), connection, con, reason);
-    }
-
-    fn await_forwarding(&mut self, connection: Entity) {
-        self.commands.entity(connection).insert(AwaitingForwarding);
-    }
-
-    fn finish_forwarding(&mut self, connection: Entity) {
-        self.commands
-            .entity(connection)
-            .remove::<AwaitingForwarding>();
-    }
-
-    fn hello_profile(&self, username: &str, peer: IpAddr) -> Result<GameProfile, Text> {
-        hello_profile(username, self.host.as_deref(), peer)
-    }
-
-    fn begin_online(
-        &mut self,
-        online: &mut OnlineStart,
-        connection: Entity,
-        con: &mut ServerSideConnection,
-        username: &str,
-    ) -> bool {
-        if !online.required(self.host.as_deref(), username, con.remote_addr().ip()) {
-            return false;
-        }
-        match online.begin(con, username) {
-            Ok(started) => {
-                self.commands.entity(connection).insert(started);
-            }
-            Err(reason) => self.refuse(connection, con, reason),
-        }
-        true
-    }
-
-    fn request_auth(&mut self, connection: Entity, profile: GameProfile) {
-        request_auth(self.commands.reborrow(), connection, profile);
-    }
-
-    fn refuse_unexpected_answer(&mut self, connection: Entity) {
-        let Ok(mut con) = self.decided.get_mut(connection) else {
-            return;
-        };
-        con.kick(ForwardingRefusal::UnexpectedAnswer.reason());
-        self.end_connection(connection);
-    }
-}
-
 pub(crate) fn handle_hello_packet(
     event: On<Received<ServerboundHello<'static>>>,
     mut query: Query<
@@ -198,43 +134,65 @@ pub(crate) fn handle_hello_packet(
     >,
     forwarding: Option<Res<ProxyForwarding>>,
     mut online: OnlineStart,
-    mut requests: LoginRequests,
+    host: Option<Res<WorldHost>>,
+    mut commands: Commands,
 ) {
     let (Ok(mut con), Some(pkt)) = (query.get_mut(event.entity), event.packet()) else {
         return;
     };
     if !is_valid_player_name(&pkt.username) {
         tracing::info!(name = ?pkt.username.0, "login refused: invalid characters in username");
-        requests.refuse(event.entity, &mut con, invalid_player_name_reason());
+        refuse_login(
+            commands,
+            event.entity,
+            &mut con,
+            invalid_player_name_reason(),
+        );
         return;
     }
     if forwarding.is_some() {
         con.raw
             .writer(&mut ConnectionBuffers::default())
             .write_packet(&forwarding_query());
-        requests.await_forwarding(event.entity);
+        commands.entity(event.entity).insert(AwaitingForwarding);
         return;
     }
-    if requests.begin_online(&mut online, event.entity, &mut con, &pkt.username) {
+    let host = host.as_deref();
+    let peer = con.remote_addr().ip();
+    if online.required(host, &pkt.username, peer) {
+        match online.begin(&mut con, &pkt.username) {
+            Ok(started) => {
+                commands.entity(event.entity).insert(started);
+            }
+            Err(reason) => refuse_login(commands, event.entity, &mut con, reason),
+        }
         return;
     }
-    match requests.hello_profile(&pkt.username, con.remote_addr().ip()) {
-        Ok(profile) => requests.request_auth(event.entity, profile),
-        Err(reason) => requests.refuse(event.entity, &mut con, reason),
+    match hello_profile(&pkt.username, host, peer) {
+        Ok(profile) => request_auth(commands, event.entity, profile),
+        Err(reason) => refuse_login(commands, event.entity, &mut con, reason),
     }
 }
 
 pub(crate) fn handle_custom_query_answer(
     event: On<Received<ServerboundCustomQueryAnswer<'static>>>,
-    mut query: Query<(&mut ServerSideConnection, Has<AwaitingForwarding>), Without<LoginState>>,
+    mut query: Query<(
+        &mut ServerSideConnection,
+        Has<AwaitingForwarding>,
+        Has<LoginState>,
+    )>,
     forwarding: Option<Res<ProxyForwarding>>,
-    mut requests: LoginRequests,
+    mut commands: Commands,
 ) {
     let connection = event.entity;
-    let Ok((mut con, awaiting)) = query.get_mut(connection) else {
-        requests.refuse_unexpected_answer(connection);
+    let Ok((mut con, awaiting, decided)) = query.get_mut(connection) else {
         return;
     };
+    if decided {
+        con.kick(ForwardingRefusal::UnexpectedAnswer.reason());
+        commands.entity(connection).remove::<ServerSideConnection>();
+        return;
+    }
     let checked = match (awaiting, forwarding, event.packet()) {
         (true, Some(forwarding), Some(answer)) => forwarding.0.check(&answer),
         _ => Err(ForwardingRefusal::UnexpectedAnswer),
@@ -243,7 +201,7 @@ pub(crate) fn handle_custom_query_answer(
         Ok(player) => player,
         Err(refusal) => {
             tracing::info!(?refusal, "login refused: forwarding answer");
-            requests.refuse(connection, &mut con, refusal.reason());
+            refuse_login(commands, connection, &mut con, refusal.reason());
             return;
         }
     };
@@ -252,13 +210,13 @@ pub(crate) fn handle_custom_query_answer(
     if con.raw.remote_addr != forwarded {
         con.raw.remote_addr = forwarded;
     }
-    requests.finish_forwarding(connection);
+    commands.entity(connection).remove::<AwaitingForwarding>();
     let profile = GameProfile {
         id: player.id,
         username: player.name,
         properties: player.properties,
     };
-    requests.request_auth(connection, profile);
+    request_auth(commands, connection, profile);
 }
 
 fn slow_login_reason() -> Text {

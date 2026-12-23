@@ -23,7 +23,7 @@ pub fn announce_to(audience: PacketTarget, content: &Text) -> Option<OutboundPla
     Some(outbound::to_target(audience, system_chat(content)))
 }
 
-pub fn system_chat(content: RawText<'static>) -> PacketPayload {
+fn system_chat(content: RawText<'static>) -> PacketPayload {
     PacketPayload::SystemChat(ClientboundSystemChatPacket {
         content,
         overlay: false,

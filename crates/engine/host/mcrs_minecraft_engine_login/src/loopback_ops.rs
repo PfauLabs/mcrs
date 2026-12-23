@@ -1,10 +1,9 @@
 use bevy_ecs::lifecycle::Insert;
 use bevy_ecs::prelude::{On, Query, Res, ResMut, Resource};
+use mcrs_minecraft_engine_bridge::HostAnchorRef;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_shared::{GameProfile, OpList, OpListEntry};
 use std::net::IpAddr;
-
-use crate::session_state::LoginState;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ServerProfile {
@@ -18,18 +17,18 @@ pub(crate) fn is_loopback(address: IpAddr) -> bool {
 }
 
 pub(crate) fn grant_loopback_ops(
-    login: On<Insert<LoginState>>,
+    accepted: On<Insert<HostAnchorRef>>,
     profile_setting: Res<ServerProfile>,
-    connections: Query<(&ServerSideConnection, &GameProfile, &LoginState)>,
+    connections: Query<(&ServerSideConnection, &GameProfile)>,
     mut ops: ResMut<OpList>,
 ) {
     if *profile_setting != ServerProfile::Local {
         return;
     }
-    let Ok((connection, profile, state)) = connections.get(login.event().entity) else {
+    let Ok((connection, profile)) = connections.get(accepted.event().entity) else {
         return;
     };
-    if *state != LoginState::Accepted || !is_loopback(connection.remote_addr().ip()) {
+    if !is_loopback(connection.remote_addr().ip()) {
         return;
     }
     if ops.grant_loopback(OpListEntry::owner(profile.id, profile.username.clone())) {

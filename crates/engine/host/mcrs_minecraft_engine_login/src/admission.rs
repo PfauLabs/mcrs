@@ -80,13 +80,13 @@ pub(crate) fn admit_login(
     let Ok((mut con, profile)) = logins.get_mut(connection) else {
         return;
     };
-    match refusal {
-        Some(reason) => {
-            tracing::info!(name = %profile.username, "login refused: {reason:?}");
-            refuse_login(admission.commands, connection, &mut con, reason);
-        }
-        None => admission.admit(connection, &mut con, profile),
+    let refusal = refusal.or_else(|| admission.limit_refusal(con.remote_addr().ip(), profile.id));
+    if let Some(reason) = refusal {
+        tracing::info!(name = %profile.username, "login refused: {reason:?}");
+        refuse_login(admission.commands, connection, &mut con, reason);
+        return;
     }
+    admission.admit(connection, &mut con, profile);
 }
 
 #[derive(SystemParam)]
@@ -179,11 +179,6 @@ impl Admission<'_, '_> {
     }
 
     fn admit(&mut self, connection: Entity, con: &mut ServerSideConnection, profile: &GameProfile) {
-        if let Some(reason) = self.limit_refusal(con.remote_addr().ip(), profile.id) {
-            tracing::info!(name = %profile.username, "login refused: {reason:?}");
-            refuse_login(self.commands.reborrow(), connection, con, reason);
-            return;
-        }
         tracing::debug!(?profile, "login hello");
         self.replies.announce_compression(con);
         let mut must_wait = self.sessions.saving(profile.id);

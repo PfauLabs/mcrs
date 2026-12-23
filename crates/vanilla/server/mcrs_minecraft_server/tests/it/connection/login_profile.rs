@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_access::{
     BanEntry, BanList, EditBans, EditWhitelist, Whitelist, WhitelistEntry,
 };
 use mcrs_minecraft_engine_bridge::{DimInputs, DisconnectProtocolPlugin, HostAnchorRef};
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, ShutdownRequest, ToDim};
 use mcrs_minecraft_engine_connection::run_event_loop;
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
@@ -22,9 +22,10 @@ use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
 use mcrs_minecraft_engine_session::{Place, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{
-    GameProfile, InboundPlayerDespawn, OpList, OpListEntry, WorldHost, player_display_name,
+    GameProfile, InboundPlayerDespawn, OpList, OpListEntry, WorldHost,
 };
 use mcrs_minecraft_engine_tick::BirthClock;
+use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_network_server::ForwardingSecret;
@@ -52,15 +53,18 @@ use mcrs_minecraft_protocol::{
     Bounded, CompressionThreshold, Decode, Encode, Packet, RawBytes, VarInt, WritePacket,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3, SwitchMode};
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::{Color, IntoText, ItemHover, Text};
 use mcrs_minecraft_vanilla_access::AccessPlugin;
 use mcrs_minecraft_vanilla_chat::{
     JoinAnnouncement, JoinAnnouncerPlugin, LeaveAnnouncement, LeaveAnnouncerPlugin,
 };
 use smallvec::SmallVec;
+use std::slice;
 
+use crate::host_app::session_of;
 use crate::mock_connection;
-use crate::support::dimension_list_with_extra;
+use crate::support::{self, chats, dimension_list_with_extra};
 
 const OPERATOR: Uuid = Uuid::from_u128(0x0bad_cafe_0000_4000_8000_0000_0000_0001);
 
@@ -443,7 +447,7 @@ fn second_login_ends_first_session_and_plays_once_player_is_saved() {
         [LoginCompression::ID, ClientboundLoginFinished::ID]
     );
     let first_anchor = anchor(&app, &first);
-    let first_session = app.world().get::<Session>(first_anchor).unwrap().0;
+    let first_session = session_of(&app, first_anchor).unwrap();
     enter_play(&mut app, &mut first);
     app.world_mut()
         .entity_mut(first_anchor)
@@ -489,15 +493,13 @@ fn second_login_ends_first_session_and_plays_once_player_is_saved() {
     assert_eq!(sessions_under(&mut app, STEVE), [anchor(&app, &second)]);
 }
 
-fn announced(app: &mut App) -> Vec<(PacketTarget, Text)> {
+fn announced(app: &mut App) -> Vec<(PacketTarget, Text<ItemValue<Named>>)> {
     app.world_mut()
         .resource_mut::<Messages<OutboundPlayerPacket>>()
         .drain()
-        .filter_map(|packet| match packet.data {
-            PacketPayload::SystemChat(chat) => {
-                Some((packet.target, chat.content.to_text().unwrap()))
-            }
-            _ => None,
+        .filter_map(|packet| {
+            let line = chats(slice::from_ref(&packet.data)).pop()?;
+            Some((packet.target, line))
         })
         .collect()
 }
@@ -534,7 +536,8 @@ fn an_observer_changes_or_removes_the_join_and_leave_messages() {
     let dim = dimension(&mut app);
     let alex = Uuid::from_u128(7);
     let line = |key, name: &str, id| {
-        let text = Text::translate(key, vec![player_display_name(name, id)]).color(Color::YELLOW);
+        let text =
+            Text::translate(key, vec![support::player_display_name(name, id)]).color(Color::YELLOW);
         (PacketTarget::AllPlayers, text)
     };
     for (name, id, joined, left) in [
@@ -720,7 +723,7 @@ fn finish_configuration(app: &mut App, dim: Entity, username: &str, id: Uuid) ->
         .get_mut::<SessionPlacement>(anchor)
         .unwrap()
         .set(Place::Preparing(dim));
-    let session = app.world().get::<Session>(anchor).unwrap().0;
+    let session = session_of(app, anchor).unwrap();
     app.world_mut().write_message(JoinPrepared {
         dim,
         session,
