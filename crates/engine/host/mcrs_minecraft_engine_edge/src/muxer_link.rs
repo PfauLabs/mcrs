@@ -19,7 +19,7 @@ use crate::column_views::{DimColumns, DimRequests};
 use crate::entity_replication::EntityReplication;
 use crate::muxer_stage::{MuxerCall, MuxerOutput, MuxerStage};
 use crate::packet_delivery;
-use crate::tick_wake::TickWake;
+use mcrs_minecraft_engine_connection::TickWake;
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MuxerPlacement(pub Placement);
@@ -53,7 +53,7 @@ impl FromWorld for MuxerLink {
         let placement = world
             .get_resource::<MuxerPlacement>()
             .map_or(Placement::Inline, |placement| placement.0);
-        let wake = world.get_resource_or_init::<TickWake>().waker();
+        let wake = world.get_resource_or_init::<TickWake>().muxer_waker();
         Self {
             link: Link::new_with_wake(MuxerStage::default(), placement, wake),
             view_dims: FxHashMap::default(),

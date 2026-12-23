@@ -186,7 +186,8 @@ fn run_timed(mut app: App, stop: &AtomicBool, counts: &Counts) -> (Vec<TickTimes
         runner::between_ticks(&mut app);
         let between_ticks = between.elapsed();
         let tick = start.elapsed();
-        // `runner::drain_until`, without the time spent waiting.
+        // The first step of `runner::drain_until`, timed alone. The waiting and the passes of
+        // `PreGamePass` that follow it in `drain_until` are not timed.
         let drained = Instant::now();
         runner::drain(&mut app);
         let drain = drained.elapsed();

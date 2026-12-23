@@ -23,6 +23,7 @@ rand.workspace = true
 thiserror.workspace = true
 bevy_ecs = { workspace = true, optional = true }
 bytes.workspace = true
+flume.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_move_validate.workspace = true

@@ -9,6 +9,7 @@ use crate::muxer_link::{self, Answers};
 use crate::packet_delivery;
 use mcrs_minecraft_engine_bridge::{Departing, DimInputs};
 use mcrs_minecraft_engine_channel::{ClientOutput, DimDelivered, ToDim};
+use mcrs_minecraft_engine_connection::TickWake;
 use mcrs_minecraft_engine_player_flow::OrderedPlayer;
 
 pub fn receive_dim_outputs(world: &mut World) {
@@ -113,7 +114,11 @@ pub fn forget_departures(world: &mut World, matches: impl Fn(&Departing) -> bool
         .filter(|(_, departing)| matches(departing))
         .map(|(entity, _)| entity)
         .collect();
+    if released.is_empty() {
+        return;
+    }
     for entity in released {
         world.despawn(entity);
     }
+    world.get_resource_or_init::<TickWake>().wake_pre_game();
 }

@@ -1,5 +1,5 @@
 use crate::admission_request::request_entry;
-use crate::join_sources::{PreparedJoin, place_joins, request_joins};
+use crate::join_sources::{EntrySnapshot, PreparedJoin, place_joins, request_joins, send_entries};
 use crate::login::NetworkCompressionThreshold;
 use crate::registry_records::RegistryRecords;
 use crate::session_state::{ConfigurationStep, SessionsById, duplicate_login_reason};
@@ -8,8 +8,8 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::event::EntityEvent;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{
-    Changed, Commands, Entity, Mut, On, Query, ResMut, Resource, Without, on_message,
-    resource_exists,
+    Changed, Commands, Entity, Mut, On, Query, ResMut, Resource, With, Without, any_with_component,
+    on_message, resource_exists,
 };
 use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleConfigs};
 use bevy_ecs::system::ScheduleSystem;
@@ -19,7 +19,9 @@ use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionConnection};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_channel::JoinPrepared;
-use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
+use mcrs_minecraft_engine_connection::{
+    ConnectionBuffers, NetworkSet, PreGame, PreGamePass, ServerSideConnection, add_pre_game_pass,
+};
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_registries::{EnabledFeatures, KnownPacks};
@@ -49,12 +51,13 @@ pub struct ConfigurationStatePlugin;
 impl Plugin for ConfigurationStatePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<NetworkCompressionThreshold>();
+        add_pre_game_pass(app);
         app.add_systems(
-            Update,
-            start_configuration()
-                .after(mcrs_minecraft_engine_connection::run_event_loop)
-                .after(crate::login::finish_awaiting_logins)
-                .before(crate::join_sources::request_joins),
+            PreGamePass,
+            (
+                start_configuration().in_set(NetworkSet::StartConfiguration),
+                prepare_joins().in_set(NetworkSet::PrepareJoins),
+            ),
         );
         app.add_observer(on_known_packs_response);
         app.add_observer(on_configuration_ack);
@@ -63,7 +66,10 @@ impl Plugin for ConfigurationStatePlugin {
         app.add_message::<JoinPrepared>();
         app.add_systems(
             Update,
-            prepare_joins().before(crate::shutdown::shutdown_system),
+            send_entries
+                .run_if(resource_exists::<DimensionList>)
+                .run_if(any_with_component::<EntrySnapshot>)
+                .after(crate::shutdown::shutdown_system),
         );
     }
 
@@ -127,7 +133,11 @@ pub fn negotiated(
 fn on_configuration_enter(
     mut query: Query<
         (Entity, &mut ServerSideConnection, &ConnectionState),
-        (Changed<ConnectionState>, Without<ConfigurationStep>),
+        (
+            With<PreGame>,
+            Changed<ConnectionState>,
+            Without<ConfigurationStep>,
+        ),
     >,
     offer: Option<Res<KnownPackOffer>>,
     known: Res<KnownPacks>,

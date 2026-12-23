@@ -8,7 +8,9 @@ use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::InboundRateLimit;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_connection::{PRE_GAME_FRAMES_PER_PASS, run_event_loop};
+use mcrs_minecraft_engine_connection::{
+    PRE_GAME_FRAMES_PER_TICK, PassMoment, TickWake, Woken, run_event_loop,
+};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::{Instant, RawConnection, ReceivedPacket};
@@ -134,7 +136,7 @@ fn a_pass_reads_its_budget_and_leaves_the_rest_queued_in_order() {
     world.init_resource::<KeepAlives>();
     world.add_observer(record_keep_alives);
     let (connection, tx) = spawn_connection(&mut world, ConnectionState::Configuration);
-    let queued = 3 * PRE_GAME_FRAMES_PER_PASS as i64;
+    let queued = 3 * PRE_GAME_FRAMES_PER_TICK as i64;
     let now = Instant::now();
     for payload in 0..queued {
         tx.try_send(keep_alive(payload, now)).unwrap();
@@ -142,7 +144,7 @@ fn a_pass_reads_its_budget_and_leaves_the_rest_queued_in_order() {
 
     for pass in 1..=3 {
         run(&mut world);
-        let read = pass * PRE_GAME_FRAMES_PER_PASS as i64;
+        let read = pass * PRE_GAME_FRAMES_PER_TICK as i64;
         assert_eq!(
             world.resource::<KeepAlives>().0,
             (0..read).collect::<Vec<_>>(),
@@ -159,6 +161,77 @@ fn a_pass_reads_its_budget_and_leaves_the_rest_queued_in_order() {
         0
     );
     assert_eq!(counted_faults(&world), Vec::<String>::new());
+}
+
+#[test]
+fn a_pass_between_ticks_serves_every_connection_without_a_tick() {
+    let mut world = server_world();
+    world.init_resource::<KeepAlives>();
+    world.init_resource::<TickWake>();
+    world.insert_resource(PassMoment::BetweenTicks);
+    world.add_observer(record_keep_alives);
+    let connections = 3 * PRE_GAME_FRAMES_PER_TICK as i64 + 1;
+    let now = Instant::now();
+    let senders: Vec<_> = (0..connections)
+        .map(|payload| {
+            let (_, tx) = spawn_connection(&mut world, ConnectionState::Configuration);
+            tx.try_send(keep_alive(payload, now)).unwrap();
+            tx
+        })
+        .collect();
+
+    run(&mut world);
+    assert_eq!(
+        world.resource::<KeepAlives>().0.len(),
+        PRE_GAME_FRAMES_PER_TICK,
+        "a pass serves at most 16 connections"
+    );
+
+    let mut passes = 1;
+    loop {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(30);
+        if world.resource::<TickWake>().wait(deadline) != Some(Woken::PreGame) {
+            break;
+        }
+        run(&mut world);
+        passes += 1;
+    }
+
+    let mut served = world.resource::<KeepAlives>().0.clone();
+    served.sort_unstable();
+    assert_eq!(served, (0..connections).collect::<Vec<_>>());
+    assert_eq!(passes, 4);
+    drop(senders);
+}
+
+#[test]
+fn a_connection_between_ticks_gets_its_budget_until_the_next_tick() {
+    let mut world = server_world();
+    world.init_resource::<KeepAlives>();
+    world.insert_resource(PassMoment::BetweenTicks);
+    world.add_observer(record_keep_alives);
+    let (connection, tx) = spawn_connection(&mut world, ConnectionState::Configuration);
+    let budget = PRE_GAME_FRAMES_PER_TICK as i64;
+    let now = Instant::now();
+    for payload in 0..3 * budget {
+        tx.try_send(keep_alive(payload, now)).unwrap();
+    }
+
+    for _ in 0..3 {
+        run(&mut world);
+        assert_eq!(
+            world.resource::<KeepAlives>().0,
+            (0..budget).collect::<Vec<_>>()
+        );
+    }
+
+    world.insert_resource(PassMoment::InTick);
+    run(&mut world);
+    assert_eq!(
+        world.resource::<KeepAlives>().0,
+        (0..2 * budget).collect::<Vec<_>>()
+    );
+    assert!(world.entity(connection).contains::<ServerSideConnection>());
 }
 
 #[test]

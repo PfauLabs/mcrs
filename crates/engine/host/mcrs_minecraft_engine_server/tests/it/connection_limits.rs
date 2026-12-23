@@ -61,7 +61,7 @@ async fn in_play(joined: &mut Joined) {
     }
 }
 
-fn limits(limits: JoinLimits) -> ServerNetworkPlugin {
+pub(crate) fn limits(limits: JoinLimits) -> ServerNetworkPlugin {
     ServerNetworkPlugin {
         join_limits: limits,
         ..ServerNetworkPlugin::embedded()
@@ -98,7 +98,7 @@ fn behind_proxy(join_limits: JoinLimits) -> ServerNetworkPlugin {
     }
 }
 
-const SERVER_FULL: &str = r#"{"translate":"multiplayer.disconnect.server_full"}"#;
+pub(crate) const SERVER_FULL: &str = r#"{"translate":"multiplayer.disconnect.server_full"}"#;
 
 async fn join_when_free(address: SocketAddr, name: &'static str) -> Joined {
     loop {

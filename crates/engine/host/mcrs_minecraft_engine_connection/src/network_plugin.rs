@@ -1,8 +1,9 @@
 use crate::status_publisher::{insert_status, refresh_status, status_due};
-use crate::{BridgeTelemetry, InboundRateLimit, ServerSideConnection, run_event_loop};
-use bevy_app::{App, AppExit, FixedPreUpdate, Plugin, PostStartup, Update};
+use crate::{BridgeTelemetry, InboundRateLimit, ServerSideConnection, TickWake, run_event_loop};
+use crate::{NetworkSet, PreGamePass, add_pre_game_pass};
+use bevy_app::{App, AppExit, Plugin, PostStartup, Update};
 use bevy_ecs::resource::Resource;
-use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
+use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
@@ -17,12 +18,6 @@ use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::mpsc::Receiver;
 use tokio::sync::watch;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, SystemSet)]
-pub enum NetworkSet {
-    SpawnConnections,
-    RefreshStatus,
-}
 
 pub struct NetworkPlugin {
     pub address: SocketAddr,
@@ -108,6 +103,12 @@ impl Plugin for NetworkPlugin {
 
 fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError> {
     let runtime = Runtime::new()?;
+    add_pre_game_pass(app);
+    let wake = Some(
+        app.world_mut()
+            .get_resource_or_init::<TickWake>()
+            .pre_game_waker(),
+    );
     let listening = listen(
         ListenSettings {
             address: plugin.address,
@@ -123,6 +124,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             disconnect: plugin.disconnect.clone(),
             keep_alive: KeepAliveSource::Connection,
             selector: plugin.selector,
+            wake,
         },
         runtime.handle(),
     )?;
@@ -155,7 +157,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
         .get_resource_or_insert_with(PacketDispatcher::serverbound)
         .set_nbt_budget(plugin.nbt_budget);
     app.init_resource::<BridgeTelemetry>();
-    app.add_systems(Update, run_event_loop);
+    app.add_systems(PreGamePass, run_event_loop.in_set(NetworkSet::ReadPackets));
 
     Ok(())
 }
@@ -168,9 +170,8 @@ fn add_connection_spawner(
     new_sessions_recv: Receiver<Box<RawConnection<Transform>>>,
 ) {
     app.insert_resource(NewConnections(new_sessions_recv));
-    app.configure_sets(FixedPreUpdate, NetworkSet::SpawnConnections);
     app.add_systems(
-        FixedPreUpdate,
+        PreGamePass,
         spawn_new_raw_connections
             .run_if(connections_pending)
             .in_set(NetworkSet::SpawnConnections),
@@ -185,7 +186,7 @@ fn connections_pending(new: Res<NewConnections>) -> bool {
     mcrs_lint,
     expect(
         mcrs::exclusive_system,
-        reason = "spawns the accepted connections at once, so the systems later in `FixedPreUpdate` see them in the same tick"
+        reason = "spawns the accepted connections at once, so the systems later in `PreGamePass` see them in the same pass"
     )
 )]
 fn spawn_new_raw_connections(world: &mut World) {

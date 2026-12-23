@@ -46,6 +46,7 @@ bevy_ecs.workspace = true
 bevy_math.workspace = true
 bevy_tasks.workspace = true
 bevy_state.workspace = true
+flume.workspace = true
 rand.workspace = true
 tokio = { version = "1.48.0", default-features = false, features = ["sync"] }
 tracing.workspace = true

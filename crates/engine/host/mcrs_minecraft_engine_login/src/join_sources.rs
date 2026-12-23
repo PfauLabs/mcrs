@@ -5,7 +5,7 @@ use bevy_ecs::query::{With, Without};
 use bevy_ecs::system::{Commands, In, Query, Res, ResMut, SystemParam};
 use bevy_math::DVec3;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef};
+use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, SessionConnection};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
@@ -23,6 +23,7 @@ use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{RespawnData, player_dat_path, read_player_dat};
 use mcrs_minecraft_text::Text;
+use std::mem;
 use std::sync::Arc;
 
 use crate::session_state::ConfigurationStep;
@@ -110,13 +111,18 @@ impl PreparedJoin {
     pub(crate) fn is_for(&self, place: Place) -> bool {
         place == Place::Preparing(self.dim)
     }
+}
 
-    fn write_pose(&self, snapshot: &mut PersistedSnapshot) {
-        match self.pose {
-            JoinPose::At(transform) => snapshot.insert_transform(transform),
+#[derive(Component, Debug)]
+pub(crate) struct EntrySnapshot(PersistedSnapshot);
+
+impl EntrySnapshot {
+    pub(crate) fn write_pose(&mut self, join: &PreparedJoin) {
+        match join.pose {
+            JoinPose::At(transform) => self.0.insert_transform(transform),
             JoinPose::Facing(rotation) => {
-                snapshot.remove("Pos");
-                snapshot.insert_rotation(rotation);
+                self.0.remove("Pos");
+                self.0.insert_rotation(rotation);
             }
         }
     }
@@ -197,6 +203,13 @@ pub(crate) fn place_joins(
     }
 }
 
+fn invalid_player_data() -> LoginRefusal {
+    LoginRefusal {
+        cause: DisconnectCause::InvalidPlayerData,
+        reason: Text::translate("multiplayer.disconnect.invalid_player_data", Vec::new()),
+    }
+}
+
 pub(crate) fn enter_world(
     In(Login {
         entity: connection,
@@ -212,9 +225,7 @@ pub(crate) fn enter_world(
         ),
         With<ConfigurationStep>,
     >,
-    mut sessions: Query<(&Session, &mut SessionPlacement, Option<&PreparedJoin>)>,
-    mut dim_inputs: ResMut<DimInputs>,
-    dimension_list: Option<Res<DimensionList>>,
+    sessions: Query<(&SessionPlacement, &PreparedJoin)>,
     sources: JoinSources,
     mut commands: Commands,
 ) {
@@ -224,60 +235,78 @@ pub(crate) fn enter_world(
         return;
     };
     commands
-        .entity(anchor)
-        .try_remove::<(JoinRequest, PreparedJoin)>();
-    commands
         .entity(connection)
         .try_remove::<ConfigurationStep>();
-    let entered = match refusal {
+    let prepared = match refusal {
         Some(refusal) => Err(refusal),
         None => sessions
-            .get_mut(anchor)
+            .get(anchor)
             .ok()
-            .is_some_and(|(&Session(session), mut placement, prepared)| {
-                let (Some(prepared), Some(dimensions)) = (
-                    prepared.filter(|prepared| prepared.is_for(placement.place())),
-                    dimension_list.as_deref(),
-                ) else {
-                    return false;
-                };
-                let dim = prepared.dim;
-                let mut snapshot = sources.read(profile).snapshot;
-                prepared.write_pose(&mut snapshot);
-                if let Some(info) = info {
-                    snapshot.insert_client_info(info);
-                    snapshot.insert_view_distance(PlayerViewDistance {
-                        distance: info.view_distance,
-                        vert_distance: PlayerViewDistance::default().vert_distance,
-                    });
-                }
-                let sent = dim_inputs.send_control(
-                    dim,
-                    ToDim::Spawn(InboundPlayerSpawn {
-                        session,
-                        snapshot,
-                        dimensions: Arc::clone(dimensions.keys()),
-                    }),
-                );
-                if sent {
-                    placement.set(Place::Joining(dim));
-                    commands.trigger(Join { entity: connection });
-                }
-                sent
-            })
-            .then_some(())
-            .ok_or_else(|| LoginRefusal {
-                cause: DisconnectCause::InvalidPlayerData,
-                reason: Text::translate("multiplayer.disconnect.invalid_player_data", Vec::new()),
-            }),
+            .filter(|(placement, prepared)| prepared.is_for(placement.place()))
+            .map(|(_, prepared)| prepared)
+            .ok_or_else(invalid_player_data),
     };
-    match entered {
-        Ok(()) => {
+    match prepared {
+        Ok(prepared) => {
+            let mut entry = EntrySnapshot(sources.read(profile).snapshot);
+            entry.write_pose(prepared);
+            if let Some(info) = info {
+                entry.0.insert_client_info(info);
+                entry.0.insert_view_distance(PlayerViewDistance {
+                    distance: info.view_distance,
+                    vert_distance: PlayerViewDistance::default().vert_distance,
+                });
+            }
+            commands.entity(anchor).try_insert(entry);
             state.set_if_neq(ConnectionState::Game);
         }
         Err(LoginRefusal { cause, reason }) => {
             tracing::info!(name = %profile.username, "refused at the entry to the world: {reason:?}");
             con.kick(commands.entity(connection), cause, reason);
+        }
+    }
+}
+
+pub(crate) fn send_entries(
+    mut sessions: Query<(
+        Entity,
+        &Session,
+        &SessionConnection,
+        &PreparedJoin,
+        &mut EntrySnapshot,
+        &mut SessionPlacement,
+    )>,
+    connections: Query<&ServerSideConnection>,
+    mut dim_inputs: ResMut<DimInputs>,
+    dimension_list: Res<DimensionList>,
+    mut commands: Commands,
+) {
+    for (anchor, &Session(session), connection, prepared, mut entry, mut placement) in &mut sessions
+    {
+        let connection = connection.entity();
+        let dim = prepared.dim;
+        if !prepared.is_for(placement.place()) {
+            continue;
+        }
+        commands
+            .entity(anchor)
+            .try_remove::<(JoinRequest, PreparedJoin, EntrySnapshot)>();
+        let spawn = InboundPlayerSpawn {
+            session,
+            snapshot: mem::take(&mut entry.0),
+            dimensions: Arc::clone(dimension_list.keys()),
+        };
+        if dim_inputs.send_control(dim, ToDim::Spawn(spawn)) {
+            placement.set(Place::Joining(dim));
+            commands.trigger(Join { entity: connection });
+        } else {
+            tracing::error!(?dim, ?session, "a prepared dimension takes no input");
+            if let Ok(con) = connections.get(connection) {
+                con.end(
+                    commands.entity(connection),
+                    DisconnectCause::DimensionClosed,
+                );
+            }
         }
     }
 }

@@ -1,7 +1,7 @@
 [env]
 BEVY_ASSET_ROOT = { value = ".", relative = true }
 MCRS_WORKSPACE_ROOT = { value = ".", relative = true }
-MCRS_LINT_TICK_SCHEDULES = "TickDimensions,OutboundFlush"
+MCRS_LINT_TICK_SCHEDULES = "TickDimensions,OutboundFlush,PreGamePass"
 
 [target.wasm32-unknown-unknown]
 rustflags = ['--cfg', 'getrandom_backend="wasm_js"', '--cfg', 'web_sys_unstable_apis', '-Zcodegen-backend=llvm']

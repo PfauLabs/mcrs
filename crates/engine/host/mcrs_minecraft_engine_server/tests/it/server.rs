@@ -44,6 +44,38 @@ pub async fn begin_login(
     io
 }
 
+pub fn server_app(worlds: DimensionWorldsPlugin, network: ServerNetworkPlugin) -> App {
+    let mut app = App::new();
+    add_server(&mut app, worlds, network);
+    app
+}
+
+pub fn add_server(app: &mut App, worlds: DimensionWorldsPlugin, network: ServerNetworkPlugin) {
+    app.add_plugins((
+        ServerCorePlugin {
+            owns_task_pools: false,
+            asset_path: Some(
+                std::fs::canonicalize("../../../..")
+                    .unwrap()
+                    .join("assets")
+                    .display()
+                    .to_string(),
+            ),
+            data_pack: DataPack::Directory(
+                mcrs_minecraft_client_jar::vanilla_dir()
+                    .expect("the vanilla data pack is installed")
+                    .to_owned(),
+            ),
+            ..Default::default()
+        },
+        worlds,
+        ServerNetworkPlugin {
+            announce_on_lan: false,
+            ..network
+        },
+    ));
+}
+
 pub struct RunningServer {
     pub address: SocketAddr,
     stop: Arc<AtomicBool>,
@@ -57,30 +89,7 @@ impl RunningServer {
     }
 
     pub fn start_in(worlds: DimensionWorldsPlugin, network: ServerNetworkPlugin) -> Self {
-        let mut app = App::new();
-        app.add_plugins((
-            ServerCorePlugin {
-                owns_task_pools: false,
-                asset_path: Some(
-                    std::fs::canonicalize("../../../..")
-                        .unwrap()
-                        .join("assets")
-                        .display()
-                        .to_string(),
-                ),
-                data_pack: DataPack::Directory(
-                    mcrs_minecraft_client_jar::vanilla_dir()
-                        .expect("the vanilla data pack is installed")
-                        .to_owned(),
-                ),
-                ..Default::default()
-            },
-            worlds,
-            ServerNetworkPlugin {
-                announce_on_lan: false,
-                ..network
-            },
-        ));
+        let mut app = server_app(worlds, network);
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
         app.add_systems(Update, move |mut exit: MessageWriter<AppExit>| {

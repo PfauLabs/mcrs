@@ -1,6 +1,6 @@
 use crate::support::{handshake, server};
-use bevy_app::FixedPreUpdate;
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_engine_connection::PreGamePass;
 use mcrs_minecraft_engine_connection::{NetworkPlugin, ServerSideConnection};
 use mcrs_minecraft_protocol::frame::TransformSelector;
 use mcrs_minecraft_protocol::handshake::Intent;
@@ -98,7 +98,7 @@ fn a_login_under_an_admitted_version_reaches_the_server() {
 
     let mut connections = app.world_mut().query::<&ServerSideConnection>();
     for _ in 0..200 {
-        app.world_mut().run_schedule(FixedPreUpdate);
+        app.world_mut().run_schedule(PreGamePass);
         if connections.iter(app.world()).count() == handshakes.len() {
             return;
         }

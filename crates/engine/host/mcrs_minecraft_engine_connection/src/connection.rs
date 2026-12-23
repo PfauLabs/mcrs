@@ -1,5 +1,5 @@
 use crate::ended::{Ended, cause_of, count_end};
-use crate::{InboundPacketRate, InboundRateLimit};
+use crate::{InboundPacketRate, InboundRateLimit, PreGame};
 use bevy_ecs::prelude::Component;
 use bevy_ecs::system::EntityCommands;
 use mcrs_minecraft_engine_bus::DisconnectCause;
@@ -16,7 +16,7 @@ use tracing::warn;
 pub type ConnectionBuffers = FrameBuffers<Transform>;
 
 #[derive(Component)]
-#[require(InboundPacketRate)]
+#[require(InboundPacketRate, PreGame)]
 #[component(on_remove = count_end)]
 pub struct ServerSideConnection {
     pub raw: Box<RawConnection<Transform>>,

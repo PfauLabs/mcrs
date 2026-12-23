@@ -172,6 +172,14 @@ The module `server_side_connection_event` of `mcrs_minecraft_engine_connection` 
 
 `Auth`, `Login` and `Join` carry the entity of the connection. Read the `GameProfile` of that entity to know the player. In `Leave` the connection is already gone, so the event carries the `profile` itself.
 
+`Auth` and `Login` can also run between two ticks, as soon as the answer of the client arrives. `Join` always runs in a tick. An observer of `Auth` or `Login` must not assume these things:
+
+- that a tick runs, that the tick clock moves between two calls, or that `Update` systems run between `Auth` and `Login`;
+- that the player is in a world after `Login`. The player enters in the next tick, and `Join` reports it. A player that leaves before that tick gets no `Join` and no `Leave`;
+- that messages it writes are read at once. The systems of the next tick read them.
+
+An observer must also return fast, because the time between two ticks is limited.
+
 ### Change or turn off the join and leave lines
 
 The engine writes no chat line itself. `JoinAnnouncerPlugin` and `LeaveAnnouncerPlugin` of `mcrs_minecraft_vanilla_chat` observe `Join` and `Leave`. Each builds the vanilla line, raises `JoinAnnouncement` or `LeaveAnnouncement` with the same entity or profile, and sends what the observers left in it.

@@ -32,6 +32,7 @@ pub struct ListenSettings<S: TransformSelector> {
     pub disconnect: DisconnectTexts,
     pub keep_alive: KeepAliveSource,
     pub selector: S,
+    pub wake: Option<flume::Sender<()>>,
 }
 
 pub struct Listening<S: TransformSelector> {
@@ -143,6 +144,7 @@ pub fn listen<S: TransformSelector>(
             keep_alive: settings.keep_alive,
         },
         selector: settings.selector,
+        wake: settings.wake,
     };
     let accept = AcceptSettings {
         per_ip_limit: settings.per_ip_accept_limit,

@@ -542,6 +542,7 @@ fn an_observer_changes_or_removes_the_join_and_leave_messages() {
     ] {
         let client = finish_configuration(&mut app, dim, name, id);
         send(&mut app, &client, &ServerboundFinishConfiguration);
+        app.update();
         assert_eq!(announced(&mut app), Vec::from_iter(joined), "{name} joins");
 
         app.world_mut()
@@ -746,6 +747,7 @@ fn a_session_finishing_configuration_while_another_under_its_id_plays_is_refused
         mock_connection::play_disconnect_reason(&clients[1].received(&mut app)),
         duplicate_login()
     );
+    app.update();
     let spawned: Vec<PlayerSession> = app
         .world()
         .resource::<DimInputs>()

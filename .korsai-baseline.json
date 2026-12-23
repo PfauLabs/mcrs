@@ -1403,11 +1403,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_edge::tick_wake::TickWake::waker",
-      "fingerprint": "028d62301b0ec33c"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_entity::physics::Rotation::ZERO",
       "fingerprint": "a9b105c9d25b0e02"
     },

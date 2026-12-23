@@ -94,6 +94,7 @@ fn enter_prepared_world(app: &mut App, connection: Entity, host_anchor: Entity) 
     });
     app.update();
     crate::host_app::acknowledge_configuration(app, connection);
+    app.update();
 }
 
 fn live_dimension(app: &mut App, key: ResourceKeyBuf<Dimension>) -> Entity {

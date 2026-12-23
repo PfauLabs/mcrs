@@ -27,6 +27,7 @@ pub(crate) struct IntentSettings<S: TransformSelector> {
     pub(crate) connections: Sender<Box<RawConnection<S::Transform>>>,
     pub(crate) own: ConnectionPackets,
     pub(crate) selector: S,
+    pub(crate) wake: Option<flume::Sender<()>>,
 }
 
 #[derive(Clone, Debug)]
@@ -172,19 +173,24 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
                 refuse_login(io, &reason).await?;
                 return Ok(AcceptOutcome::Refused);
             };
-            let raw_connection = io.into_raw_connection(
-                peer,
-                profile,
-                Inbound::FromClient,
-                transform,
-                Some(settings.own),
-                frame_hook,
-            );
+            let raw_connection = io
+                .with_pre_game_wake(settings.wake.clone())
+                .into_raw_connection(
+                    peer,
+                    profile,
+                    Inbound::FromClient,
+                    transform,
+                    Some(settings.own),
+                    frame_hook,
+                );
             settings
                 .connections
                 .send(Box::new(raw_connection))
                 .await
                 .map_err(|_| SessionError::ReceiverClosed)?;
+            if let Some(wake) = settings.wake {
+                let _ = wake.try_send(());
+            }
             Ok(AcceptOutcome::Login)
         }
     }

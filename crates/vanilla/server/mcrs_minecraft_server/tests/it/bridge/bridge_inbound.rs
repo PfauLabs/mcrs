@@ -190,11 +190,17 @@ fn delivered_payloads(world: &World, dim: Entity) -> Vec<bytes::Bytes> {
 
 #[test]
 fn the_packets_of_a_joining_player_wait_in_the_socket_until_it_is_in_the_dimension() {
+    for before_entry in [Place::Preparing, Place::Joining] {
+        packets_wait_until_in_the_dimension(before_entry);
+    }
+}
+
+fn packets_wait_until_in_the_dimension(before_entry: fn(Entity) -> Place) {
     let mut world = build_inbound_world();
     let dim = Entity::from_raw_u32(10).expect("nonzero");
     world.resource_mut::<DimInputs>().insert(dim);
     let (socket, tx) = spawn_ingame_connection(&mut world);
-    let (player, _) = mock_connection::register_player_at(&mut world, socket, Place::Joining(dim));
+    let (player, _) = mock_connection::register_player_at(&mut world, socket, before_entry(dim));
     let sent: Vec<ReceivedPacket> = (0..tx.max_capacity() as u32)
         .map(make_received_packet)
         .collect();
@@ -221,11 +227,17 @@ fn the_packets_of_a_joining_player_wait_in_the_socket_until_it_is_in_the_dimensi
 
 #[test]
 fn a_peer_that_leaves_while_it_joins_ends_its_connection_behind_unread_packets() {
+    for before_entry in [Place::Preparing, Place::Joining] {
+        peer_leaves_before_entry(before_entry);
+    }
+}
+
+fn peer_leaves_before_entry(before_entry: fn(Entity) -> Place) {
     let mut world = build_inbound_world();
     let dim = Entity::from_raw_u32(10).expect("nonzero");
     world.resource_mut::<DimInputs>().insert(dim);
     let (socket, tx) = spawn_ingame_connection(&mut world);
-    mock_connection::register_player_at(&mut world, socket, Place::Joining(dim));
+    mock_connection::register_player_at(&mut world, socket, before_entry(dim));
     tx.try_send(make_received_packet(0)).unwrap();
 
     run_inbound(&mut world);

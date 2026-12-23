@@ -93,6 +93,7 @@ pub struct PacketIo<S> {
     announced: CompressionThreshold,
     inbound_cipher: Option<StreamDecryptor>,
     outbound_cipher: Option<StreamEncryptor>,
+    wake: Option<flume::Sender<()>>,
 }
 
 const READ_BUF_SIZE: usize = 4096;
@@ -144,7 +145,13 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             announced: CompressionThreshold(0),
             inbound_cipher: None,
             outbound_cipher: None,
+            wake: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_pre_game_wake(self, wake: Option<flume::Sender<()>>) -> Self {
+        Self { wake, ..self }
     }
 
     pub fn switch_cipher_inbound(&mut self, key: &StreamKey) {
@@ -344,6 +351,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             state: from_client.then_some(ConnectionState::Login),
             answers,
             traffic: traffic_sender,
+            wake: self.wake,
         };
         #[cfg(not(target_family = "wasm"))]
         {
@@ -425,6 +433,7 @@ struct FrameReader<T> {
     state: Option<ConnectionState>,
     answers: Option<AnswerCheck>,
     traffic: watch::Sender<Traffic>,
+    wake: Option<flume::Sender<()>>,
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -477,6 +486,7 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
         state: client_state,
         answers,
         traffic,
+        wake,
     } = frames;
     let mut raw = BytesMut::new();
     let mut state = InboundState::new(compression, client_state);
@@ -546,6 +556,9 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
             {
                 return reason;
             }
+            let pre_game = state
+                .client_state
+                .is_some_and(|state| state != ConnectionState::Game);
             let verdict = state.judge(frame.id, &frame.body);
             let packet = ReceivedPacket {
                 timestamp,
@@ -556,6 +569,9 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
             };
             if incoming_sender.send(packet).await.is_err() {
                 return EndReason::Internal;
+            }
+            if pre_game && let Some(wake) = &wake {
+                let _ = wake.try_send(());
             }
         }
     }
@@ -1653,6 +1669,7 @@ mod tests {
             state: None,
             answers: None,
             traffic: watch::channel(Traffic::default()).0,
+            wake: None,
         }
     }
 

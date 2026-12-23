@@ -827,7 +827,7 @@ pub fn bridge_inbound(
         let placed = anchor_ref
             .and_then(|&HostAnchorRef(anchor)| sessions.get(anchor).ok())
             .map(|(&Session(session), placement)| (session, placement.place()));
-        if let Some((_, Place::Joining(_))) = placed {
+        if let Some((_, Place::Preparing(_) | Place::Joining(_))) = placed {
             if let Some(end) = conn.raw.reader_end() {
                 conn.close(commands.entity(entity), end);
             }

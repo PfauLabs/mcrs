@@ -9,7 +9,9 @@ use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Commands, Res, ResMut};
 use bevy_ecs::world::EntityWorldMut;
-use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
+use mcrs_minecraft_engine_connection::{
+    ConnectionBuffers, NetworkSet, PreGamePass, ServerSideConnection, TickWake, add_pre_game_pass,
+};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network_server::{ForwardingRefusal, ForwardingSecret, forwarding_query};
@@ -69,11 +71,17 @@ impl bevy_app::Plugin for LoginPlugin {
         app.init_resource::<NetworkCompressionThreshold>();
         app.init_resource::<JoinLimits>();
         app.init_resource::<JoinBuckets>();
+        add_pre_game_pass(app);
         if self.settings.online_mode {
+            let wake = app
+                .world_mut()
+                .get_resource_or_init::<TickWake>()
+                .pre_game_waker();
             app.insert_resource(OnlineKeys::generate());
             app.insert_resource(HasJoinedLink::new(
                 self.settings.max_session_calls,
                 SessionCall::new(),
+                wake,
             ));
         }
         app.add_observer(start_login_clock);
@@ -89,16 +97,19 @@ impl bevy_app::Plugin for LoginPlugin {
         app.add_observer(on_login_accepted);
         app.add_observer(grant_loopback_ops);
         app.add_systems(
-            bevy_app::Update,
+            PreGamePass,
             (
                 finish_key_tasks.run_if(resource_exists::<HasJoinedLink>),
                 finish_has_joined_calls.run_if(resource_exists::<HasJoinedLink>),
-                end_slow_logins,
                 finish_awaiting_logins,
             )
                 .chain()
-                .after(mcrs_minecraft_engine_connection::run_event_loop)
-                .before(crate::join_sources::request_joins)
+                .in_set(NetworkSet::FinishLogins)
+                .run_if(any_with_component::<LoginStarted>),
+        );
+        app.add_systems(
+            bevy_app::Update,
+            end_slow_logins
                 .before(crate::shutdown::shutdown_system)
                 .run_if(any_with_component::<LoginStarted>),
         );
@@ -279,7 +290,7 @@ fn end_slow_logins(
     }
 }
 
-pub(crate) fn finish_awaiting_logins(
+fn finish_awaiting_logins(
     mut logins: Query<
         (Entity, &mut ServerSideConnection, &GameProfile, &LoginState),
         With<LoginStarted>,
