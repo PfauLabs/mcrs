@@ -1,6 +1,5 @@
-use std::cmp::Reverse;
+use std::collections::VecDeque;
 use std::collections::hash_map::Entry;
-use std::collections::{BinaryHeap, VecDeque};
 use std::mem;
 
 use bevy_ecs::entity::Entity;
@@ -54,7 +53,7 @@ fn viewer(session: PlayerSession) -> ViewerId {
     ViewerId(session.0)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct DimColumn {
     dim: Entity,
     column: ColumnPos,
@@ -64,19 +63,10 @@ struct DimColumn {
 struct Feed {
     stream: ChunkStream<ColumnChange>,
     subscription: SubscriptionId,
-    counted: usize,
     publication: u64,
-    ranked: bool,
 }
 
-impl Feed {
-    fn recount(&mut self, total: &mut usize) {
-        let len = self.stream.version_len();
-        *total = total.saturating_sub(self.counted).saturating_add(len);
-        self.counted = len;
-    }
-}
-
+#[derive(Clone, Copy)]
 struct Publication {
     at: DimColumn,
     serial: u64,
@@ -87,7 +77,6 @@ struct Publication {
 struct Feeds {
     streams: FxHashMap<DimColumn, Feed>,
     ages: VecDeque<Publication>,
-    kept: BinaryHeap<Reverse<(u64, DimColumn)>>,
     bytes: usize,
     serial: u64,
     now: u64,
@@ -118,12 +107,12 @@ impl Feeds {
         change: impl FnOnce(&mut ChunkStream<ColumnChange>) -> R,
     ) -> Option<R> {
         let feed = self.streams.get_mut(&at)?;
+        let before = feed.stream.version_len();
         let result = change(&mut feed.stream);
-        feed.recount(&mut self.bytes);
-        if !feed.ranked && feed.stream.is_kept() {
-            feed.ranked = true;
-            self.kept.push(Reverse((feed.publication, at)));
-        }
+        self.bytes = self
+            .bytes
+            .saturating_sub(before)
+            .saturating_add(feed.stream.version_len());
         Some(result)
     }
 
@@ -138,7 +127,6 @@ impl Feeds {
         if feed.stream.is_waited() {
             self.serial = self.serial.wrapping_add(1);
             feed.publication = self.serial;
-            feed.ranked = false;
             self.ages.push_back(Publication {
                 at,
                 serial: self.serial,
@@ -159,7 +147,7 @@ impl Feeds {
 
     fn remove(&mut self, at: DimColumn) {
         if let Some(feed) = self.streams.remove(&at) {
-            self.bytes = self.bytes.saturating_sub(feed.counted);
+            self.bytes = self.bytes.saturating_sub(feed.stream.version_len());
         }
     }
 
@@ -168,43 +156,28 @@ impl Feeds {
         self.streams.retain(|at, feed| {
             let stays = at.dim != dim;
             if !stays {
-                *bytes = bytes.saturating_sub(feed.counted);
+                *bytes = bytes.saturating_sub(feed.stream.version_len());
             }
             stays
         });
     }
 
-    fn tick(&mut self) {
+    fn sweep(&mut self) {
         self.now = self.now.wrapping_add(1);
-        while let Some(oldest) = self
-            .ages
-            .pop_front_if(|oldest| self.now.wrapping_sub(oldest.tick) >= VERSION_LIFE_TICKS)
-        {
-            while self
-                .kept
-                .peek()
-                .is_some_and(|&Reverse((serial, _))| serial <= oldest.serial)
-            {
-                self.kept.pop();
-            }
-            if self.is_published(oldest.at, oldest.serial) {
-                self.update(oldest.at, ChunkStream::expire);
-            }
-        }
-    }
-
-    fn trim(&mut self) {
-        while self.bytes > MAX_VERSION_BYTES {
-            let Some(Reverse((serial, at))) = self.kept.pop() else {
+        let mut waited = 0usize;
+        while let Some(&Publication { at, serial, tick }) = self.ages.get(waited) {
+            let aged = self.now.wrapping_sub(tick) >= VERSION_LIFE_TICKS;
+            if !aged && self.bytes <= MAX_VERSION_BYTES {
                 return;
-            };
-            if !self.is_published(at, serial) {
+            }
+            let published = self.is_published(at, serial);
+            if published && self.get(at).is_some_and(ChunkStream::is_waited) {
+                waited = waited.saturating_add(1);
                 continue;
             }
-            if let Some(feed) = self.streams.get_mut(&at) {
-                feed.ranked = false;
-                feed.stream.evict();
-                feed.recount(&mut self.bytes);
+            self.ages.remove(waited);
+            if published {
+                self.update(at, ChunkStream::evict);
             }
         }
     }
@@ -341,14 +314,18 @@ impl ColumnViews {
         }
     }
 
+    fn change_stream(
+        &mut self,
+        at: DimColumn,
+        change: impl FnOnce(&mut ChunkStream<ColumnChange>) -> StreamNeed,
+    ) {
+        if let Some(need) = self.feeds.update(at, change) {
+            self.need(at, need);
+        }
+    }
+
     fn leave(&mut self, session: PlayerSession, at: DimColumn) {
-        let Some(need) = self
-            .feeds
-            .update(at, |stream| stream.leave(viewer(session)))
-        else {
-            return;
-        };
-        self.need(at, need);
+        self.change_stream(at, |stream| stream.leave(viewer(session)));
     }
 
     fn close(&mut self, session: PlayerSession) {
@@ -436,7 +413,6 @@ impl ColumnViews {
             column: version.column,
         };
         self.feeds.publish(at, version.subscription, version.packet);
-        self.feeds.trim();
     }
 
     fn take_change(
@@ -450,19 +426,12 @@ impl ColumnViews {
             column: change.column,
         };
         if !matches!(change.audience, ColumnAudience::Holders { .. }) {
-            let need = self
-                .feeds
-                .update(at, |stream| stream.log(&change, logged_bytes(&change)));
-            self.need(at, need.unwrap_or(StreamNeed::Nothing));
+            self.change_stream(at, |stream| stream.log(&change, logged_bytes(&change)));
         }
-        let except = match change.audience {
-            ColumnAudience::Everyone => None,
-            ColumnAudience::Holders { except } => except,
+        let (except, near) = match change.audience {
+            ColumnAudience::Everyone => (None, None),
+            ColumnAudience::Holders { except, near } => (except, near),
             ColumnAudience::Newcomers => return,
-        };
-        let near = match &change.payload {
-            PacketPayload::BlockEvent(event) => Some(event.pos),
-            _ => None,
         };
         let Some(stream) = self.feeds.get(at) else {
             return;
@@ -543,13 +512,12 @@ impl ColumnViews {
                 .filter(|session| !blocked.contains(session)),
         );
         sessions.sort_unstable_by_key(|session| session.0);
-        self.feeds.tick();
+        self.feeds.sweep();
         for &session in &sessions {
             self.raise_queued(session, &mut nearest);
             self.pick(session, &mut nearest, &mut picked);
         }
         self.send_batches(&picked, out);
-        self.feeds.trim();
         sessions.clear();
         picked.clear();
         self.sessions = sessions;
@@ -577,8 +545,7 @@ impl ColumnViews {
         for column in nearest.drain(..) {
             let at = DimColumn { dim, column };
             self.feeds.open(at);
-            let need = self.feeds.update(at, |stream| stream.wait(viewer(session)));
-            self.need(at, need.unwrap_or(StreamNeed::Nothing));
+            self.change_stream(at, |stream| stream.wait(viewer(session)));
         }
     }
 
@@ -657,19 +624,7 @@ impl ColumnViews {
 
 fn logged_bytes(change: &ColumnChange) -> usize {
     let heap = match &change.payload {
-        PacketPayload::LightUpdate(update) => {
-            let light = &update.light_data;
-            [
-                mem::size_of_val(&*light.sky_light_mask),
-                mem::size_of_val(&*light.block_light_mask),
-                mem::size_of_val(&*light.empty_sky_light_mask),
-                mem::size_of_val(&*light.empty_block_light_mask),
-                mem::size_of_val(&*light.sky_light_arrays),
-                mem::size_of_val(&*light.block_light_arrays),
-            ]
-            .into_iter()
-            .fold(0, usize::saturating_add)
-        }
+        PacketPayload::LightUpdate(update) => update.light_data.heap_bytes(),
         PacketPayload::SectionBlocksUpdate(update) => mem::size_of_val(&*update.blocks),
         _ => 0,
     };
@@ -929,7 +884,10 @@ mod tests {
                 param: 0,
                 block: VarInt(1),
             }),
-            audience: ColumnAudience::Holders { except: None },
+            audience: ColumnAudience::Holders {
+                except: None,
+                near: Some(BlockPos::new(0, 0, 0)),
+            },
         };
 
         publish(&mut views, dim, column, b"column");
@@ -970,7 +928,10 @@ mod tests {
                 param: 0,
                 block: VarInt(1),
             }),
-            audience: ColumnAudience::Holders { except: None },
+            audience: ColumnAudience::Holders {
+                except: None,
+                near: Some(BlockPos::new(2, 10, 3)),
+            },
         };
         let mut heard = Vec::new();
         for y in [74.0, 73.99] {
@@ -1008,6 +969,7 @@ mod tests {
             }),
             audience: ColumnAudience::Holders {
                 except: Some(breaker),
+                near: None,
             },
         };
 
@@ -1156,6 +1118,7 @@ mod tests {
         }
 
         assert_eq!(loaded(&send(&mut views)).len(), 1);
+        send(&mut views);
         assert!(
             views
                 .feeds
@@ -1189,6 +1152,7 @@ mod tests {
             views.send(&blocked, &mut Vec::new());
             views.acknowledge_batch(taker, 9.0);
         }
+        views.send(&blocked, &mut Vec::new());
 
         let ready = [waited, old, young].map(|column| {
             views

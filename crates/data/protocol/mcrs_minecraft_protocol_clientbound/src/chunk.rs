@@ -114,6 +114,30 @@ pub struct LightData<'a> {
     pub block_light_arrays: Cow<'a, [LightChunk]>,
 }
 
+impl LightData<'_> {
+    #[must_use]
+    pub fn heap_bytes(&self) -> usize {
+        let Self {
+            sky_light_mask,
+            block_light_mask,
+            empty_sky_light_mask,
+            empty_block_light_mask,
+            sky_light_arrays,
+            block_light_arrays,
+        } = self;
+        [
+            size_of_val(&**sky_light_mask),
+            size_of_val(&**block_light_mask),
+            size_of_val(&**empty_sky_light_mask),
+            size_of_val(&**empty_block_light_mask),
+            size_of_val(&**sky_light_arrays),
+            size_of_val(&**block_light_arrays),
+        ]
+        .into_iter()
+        .fold(0, usize::saturating_add)
+    }
+}
+
 fn encode_bit_set(words: &[u64], mut w: impl Write) -> Result<()> {
     let used = words
         .iter()

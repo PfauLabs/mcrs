@@ -128,7 +128,7 @@ pub(crate) fn observed(
     ColumnChange {
         column: ColumnPos::from(pos),
         payload,
-        audience: ColumnAudience::Holders { except },
+        audience: ColumnAudience::Holders { except, near: None },
     }
 }
 

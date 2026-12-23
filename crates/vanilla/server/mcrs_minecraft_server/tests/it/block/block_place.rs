@@ -1,6 +1,5 @@
 use bevy_app::{App, Last};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::query::With;
 use bevy_math::{DVec3, IVec3, Vec3};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::SupportAndConnections;
@@ -216,6 +215,7 @@ fn send(server: &mut PlayServer, placer: &Placer, packet: &ServerboundUseItemOn)
             if change.audience
                 != (ColumnAudience::Holders {
                     except: Some(placer.session),
+                    near: None,
                 }) =>
         {
             describe(&change.payload)
@@ -248,11 +248,8 @@ fn a_write_reaches_the_holders_only_when_its_flags_name_the_clients() {
         (BlockUpdateFlags::empty(), ColumnAudience::Newcomers),
     ];
     for (flags, audience) in cases {
-        let (mut server, _, ground) = placer_in(placing_app(), |_| BlockPos::new(8, 64, 8));
-        let mut dimensions = server
-            .world()
-            .query_filtered::<Entity, With<ColumnStreams>>();
-        let dimension = dimensions.single(server.world()).unwrap();
+        let (mut server, placer, ground) = placer_beside(|_| BlockPos::new(8, 64, 8));
+        let dimension = server.world().get::<InDimension>(placer.player).unwrap().0;
         write_block(&mut server, dimension, ground, BlockStateId::AIR, flags);
         let heard: Vec<ColumnAudience> = ticks(&mut server, 2)
             .iter()

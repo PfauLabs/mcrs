@@ -12,7 +12,6 @@ pub struct ChunkStream<C> {
     version: Option<StreamVersion<C>>,
     logged_bytes: usize,
     asked: Asked,
-    expired: bool,
 }
 
 impl<C> Default for ChunkStream<C> {
@@ -23,7 +22,6 @@ impl<C> Default for ChunkStream<C> {
             version: None,
             logged_bytes: 0,
             asked: Asked::No,
-            expired: false,
         }
     }
 }
@@ -62,11 +60,6 @@ impl<C> ChunkStream<C> {
     }
 
     #[must_use]
-    pub fn is_kept(&self) -> bool {
-        self.version.is_some() && self.waiting.is_empty()
-    }
-
-    #[must_use]
     pub fn is_waited(&self) -> bool {
         !self.waiting.is_empty()
     }
@@ -79,14 +72,9 @@ impl<C> ChunkStream<C> {
     }
 
     pub fn evict(&mut self) {
-        if self.is_kept() {
+        if self.waiting.is_empty() {
             self.version = None;
         }
-    }
-
-    pub fn expire(&mut self) {
-        self.expired = true;
-        let _ = self.settle();
     }
 
     pub fn hand_over(&mut self, viewer: ViewerId, send: impl FnOnce(&StreamVersion<C>)) -> bool {
@@ -131,11 +119,10 @@ impl<C> ChunkStream<C> {
             self.version = None;
             return StreamNeed::Drop;
         }
-        if self.expired
-            || self
-                .version
-                .as_ref()
-                .is_some_and(|version| version.changes.len() > MAX_KEPT_CHANGES)
+        if self
+            .version
+            .as_ref()
+            .is_some_and(|version| version.changes.len() > MAX_KEPT_CHANGES)
         {
             self.version = None;
         }
@@ -147,7 +134,6 @@ impl<C> ChunkStream<C> {
         if self.waiting.is_empty() {
             return;
         }
-        self.expired = false;
         self.logged_bytes = 0;
         self.version = Some(StreamVersion {
             bytes,

@@ -126,8 +126,9 @@ log of the changes after it. The frames of the packet live as long as the edge h
 A column stream lives while a player holds the column or waits for it. A version that no player
 waits for is a kept version. A later player gets the packet and then the logged changes.
 
-The age of a version counts from its publication. A use does not make it younger. The edge removes
-a kept version in these cases:
+The age of a version counts from its publication. A use does not make it younger. The edge checks
+the age and the size once in each tick, before it sends the columns. It removes a kept version in
+these cases:
 
 - It is 600 ticks (30 seconds) old.
 - All versions of the edge, with their logs, are larger than 64 MiB. The edge removes the oldest
@@ -135,14 +136,15 @@ a kept version in these cases:
 - Its log needs more than 32 changes.
 
 The edge does not remove a version that a player waits for because of its age or its size. An old
-version goes as soon as no player waits for it. A waited version has a limit of 256 changes. Over
+version goes at the first check after the last player took it. A waited version has a limit of 256 changes. Over
 that limit, the edge asks the dimension for a new version. A removed version sends no request. The
 next player who needs the column causes one.
 
 Each `ColumnChange` names its audience:
 
 - `Everyone`: the holders of the column get the change, and the log keeps it.
-- `Holders`: only the holders get the change. An event has this audience.
+- `Holders`: only the holders get the change. An event has this audience. It can skip one player,
+  and it can name a block. Then only the holders within 64 blocks of that block get the event.
 - `Newcomers`: only the log keeps the change. A block write without the client flag has this
   audience.
 

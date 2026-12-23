@@ -820,7 +820,10 @@ fn publish_block_events(
                 param: event.b as u8,
                 block: VarInt(i32::from(event.block.number())),
             }),
-            audience: ColumnAudience::Holders { except: None },
+            audience: ColumnAudience::Holders {
+                except: None,
+                near: Some(event.pos),
+            },
         });
     }
 }

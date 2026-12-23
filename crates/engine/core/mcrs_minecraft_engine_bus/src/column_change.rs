@@ -1,6 +1,6 @@
 use bevy_ecs::message::Message;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_voxel::ColumnPos;
+use mcrs_voxel::{BlockPos, ColumnPos};
 
 use crate::outbound::PacketPayload;
 
@@ -14,6 +14,9 @@ pub struct ColumnChange {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ColumnAudience {
     Everyone,
-    Holders { except: Option<PlayerSession> },
+    Holders {
+        except: Option<PlayerSession>,
+        near: Option<BlockPos>,
+    },
     Newcomers,
 }

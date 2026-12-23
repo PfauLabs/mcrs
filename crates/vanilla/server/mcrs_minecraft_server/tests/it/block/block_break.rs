@@ -245,7 +245,7 @@ fn answer_for(out: &[Out], client: Client, pos: BlockPos) -> Vec<String> {
             {
                 describe(&packet.data, pos)
             }
-            (Out::Change(change), Client::Breaker(session)) if change.audience != (ColumnAudience::Holders { except: Some(session) }) => {
+            (Out::Change(change), Client::Breaker(session)) if change.audience != (ColumnAudience::Holders { except: Some(session), near: None }) => {
                 describe(&change.payload, pos)
             }
             (Out::Change(change), Client::Watcher) => describe(&change.payload, pos),
@@ -706,7 +706,7 @@ fn level_events(out: &[Out], client: Client) -> Vec<(BlockPos, i32)> {
             {
                 Some(&packet.data)
             }
-            (Out::Change(change), Client::Breaker(session)) if change.audience != (ColumnAudience::Holders { except: Some(session) }) => {
+            (Out::Change(change), Client::Breaker(session)) if change.audience != (ColumnAudience::Holders { except: Some(session), near: None }) => {
                 Some(&change.payload)
             }
             (Out::Change(change), Client::Watcher) => Some(&change.payload),

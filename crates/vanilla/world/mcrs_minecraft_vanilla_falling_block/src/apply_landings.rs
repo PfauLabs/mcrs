@@ -151,6 +151,9 @@ fn level_event(pos: BlockPos, effect: i32, effect_data: i32) -> ColumnChange {
             effect_data,
             global: false,
         }),
-        audience: ColumnAudience::Holders { except: None },
+        audience: ColumnAudience::Holders {
+            except: None,
+            near: None,
+        },
     }
 }

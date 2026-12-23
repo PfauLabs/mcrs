@@ -192,18 +192,35 @@ impl ColumnStreams {
         self.relit.remove(&column);
     }
 
-    fn send(&mut self, column: ColumnPos, stored: StoredColumn) -> Option<ReadyColumn> {
+    fn send(
+        &mut self,
+        column: ColumnPos,
+        stored: StoredColumn,
+        light: StoredLight,
+        changes: &mut MessageWriter<ColumnChange>,
+    ) -> Option<ReadyColumn> {
         let subscription = self.subscribed.get(&column).copied()?;
         self.pending.remove(&column);
         self.relit.remove(&column);
-        let light = HeldLight::of(&stored);
-        let holders_miss_light = self.held.get(&column).is_some_and(|held| *held != light);
-        self.held.insert(column, light);
+        let next = HeldLight::of(&stored);
+        let holders_miss_light = self.held.get(&column).is_some_and(|held| *held != next);
+        self.held.insert(column, next);
+        if let StoredLight::Kept { has_sky_light } = light
+            && holders_miss_light
+        {
+            changes.write(light_change(
+                column,
+                build_stored_light_data(&stored, has_sky_light),
+                ColumnAudience::Holders {
+                    except: None,
+                    near: None,
+                },
+            ));
+        }
         Some(ReadyColumn {
             column,
             subscription,
             stored,
-            holders_miss_light,
             packet: None,
         })
     }
@@ -360,6 +377,7 @@ pub(crate) fn land_viewed_columns(
 ) {
     let direct_bits = DirectBits::of(&blocks, &registries);
     let (mut streams, loading, has_sky_light) = dims.into_inner();
+    let light = stored_light(light_gated.is_some(), has_sky_light);
     for ViewedColumn {
         column,
         stored,
@@ -387,19 +405,11 @@ pub(crate) fn land_viewed_columns(
                     streams.set(column, Pending::Queued);
                     continue;
                 }
-                taken.extend(streams.send(column, stored));
+                taken.extend(streams.send(column, stored, light, &mut changes));
             }
         }
     }
-    let light = stored_light(light_gated.is_some(), has_sky_light);
-    encode_ready(
-        &mut taken,
-        direct_bits,
-        &blocks,
-        light,
-        &mut versions,
-        &mut changes,
-    );
+    encode_ready(&mut taken, direct_bits, &blocks, light, &mut versions);
 }
 
 fn take_unproduced_columns(
@@ -599,7 +609,6 @@ pub(crate) struct ReadyColumn {
     column: ColumnPos,
     subscription: SubscriptionId,
     stored: StoredColumn,
-    holders_miss_light: bool,
     packet: Option<Bytes>,
 }
 
@@ -611,7 +620,6 @@ fn encode_ready(
     blocks: &Blocks,
     light: StoredLight,
     versions: &mut MessageWriter<ColumnVersion>,
-    changes: &mut MessageWriter<ColumnChange>,
 ) {
     let encode_all = |_, ready: &mut [ReadyColumn]| {
         for column in ready {
@@ -632,20 +640,6 @@ fn encode_ready(
             columns.par_chunk_map_mut(pool, chunk, encode_all);
         }
         None => encode_all(0, columns),
-    }
-    if let StoredLight::Kept { has_sky_light } = light {
-        changes.write_batch(
-            ready
-                .iter()
-                .filter(|ready| ready.holders_miss_light)
-                .map(|ready| {
-                    light_change(
-                        ready.column,
-                        build_stored_light_data(&ready.stored, has_sky_light),
-                        ColumnAudience::Holders { except: None },
-                    )
-                }),
-        );
     }
     versions.write_batch(ready.drain(..).filter_map(|ready| {
         Some(ColumnVersion {
@@ -685,6 +679,7 @@ fn publish_ready_columns(
 ) {
     let direct_bits = DirectBits::of(&blocks, &registries);
     for (column_index, mut streams, has_sky_light) in &mut dims {
+        let light = stored_light(light_gated.is_some(), has_sky_light);
         streams.take_ready(&mut ready);
         for column in ready.drain(..) {
             let stored = column_index
@@ -701,17 +696,9 @@ fn publish_ready_columns(
                 continue;
             };
             column_trace::mark(traces.as_deref(), column, ColumnStage::Sent);
-            taken.extend(streams.send(column, stored));
+            taken.extend(streams.send(column, stored, light, &mut changes));
         }
-        let light = stored_light(light_gated.is_some(), has_sky_light);
-        encode_ready(
-            &mut taken,
-            direct_bits,
-            &blocks,
-            light,
-            &mut versions,
-            &mut changes,
-        );
+        encode_ready(&mut taken, direct_bits, &blocks, light, &mut versions);
     }
 }
 
