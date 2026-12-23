@@ -16,6 +16,10 @@ It differs from the game on purpose:
 - The game stops announcing for good after one failed send. This server keeps trying on every interval, and logs once when sending starts to fail and once when it recovers.
 - A MOTD that the client's parser cannot read, one that contains `[/MOTD]`, is not sent. The reason is logged once. The datagram length is not checked: the MOTD is a constant far below the 1024 bytes the client reads.
 
+## Header of a compressed frame
+
+Some proxies read a value, such as the packet id, in front of the zlib stream of a compressed frame. `ListenSettings::compressed_header` takes a function that writes these bytes, as FRAME-012 in [docs/spec/compression.md](../../../docs/spec/compression.md) states. It is `None` by default. The function applies to every connection of the listener, over TCP and over WebTransport, so a vanilla client can then join only through such a proxy. The server reads the frames of the game from the proxy.
+
 ## Transfers
 
 A client that a transfer packet sends to the server opens its connection with the transfer intent. `ListenSettings::accepts_transfers` lets such a connection log in as a direct one, with the same version check. When it is off, which is the default, the client gets `multiplayer.disconnect.transfers_disabled`. The `mcrs` server binary turns it on from `MCRS_ACCEPT_TRANSFERS`, an on flag.

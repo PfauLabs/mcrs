@@ -20,8 +20,8 @@ use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::{
-    Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, PacketLife,
-    TransformFault, Translated,
+    Budget, CloseClass, CompressedHeader, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT,
+    PacketLife, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::login::GameProfile;
@@ -132,9 +132,13 @@ impl PacketIo<tokio::net::TcpStream> {
 
 impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
     pub fn new(stream: S) -> Self {
+        Self::with_compressed_header(stream, None)
+    }
+
+    pub fn with_compressed_header(stream: S, header: Option<CompressedHeader>) -> Self {
         Self {
             stream,
-            enc: PacketEncoder::new(),
+            enc: PacketEncoder::with_compressed_header(header),
             dec: PacketDecoder::new(),
             buf: Bytes::new(),
             inbound: CompressionThreshold::default(),
@@ -298,6 +302,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         let from_client = inbound == Inbound::FromClient;
 
         let queue = WriterQueue::new(self.outbound, transform.clone());
+        let compressed_header = self.enc.compressed_header();
         let (writer_end_sender, writer_end) = watch::channel(None);
         let (end_sender, reader_end) = oneshot::channel();
         let (reader, writer) = self.stream.split_stream();
@@ -368,6 +373,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             remote_addr,
             profile,
             announced_compression: None,
+            compressed_header,
             client_phase: WirePhase::Login,
             signal,
             writer_end,
@@ -857,6 +863,7 @@ pub struct RawConnection<T = Identity> {
     pub remote_addr: SocketAddr,
     profile: &'static EndpointProfile,
     announced_compression: Option<CompressionThreshold>,
+    compressed_header: Option<CompressedHeader>,
     client_phase: WirePhase,
     queue: WriterQueue<T>,
     signal: Arc<Notify>,
@@ -952,6 +959,7 @@ impl<T: FrameTransform + Default> RawConnection<T> {
             remote_addr: addr,
             profile: EndpointProfile::NATIVE,
             announced_compression: None,
+            compressed_header: None,
             client_phase: WirePhase::Login,
             signal: Arc::new(Notify::new()),
             writer_end,
@@ -1290,6 +1298,7 @@ impl<T: FrameTransform> RawConnection<T> {
             Some((target, only)) => frames.make(
                 &packet,
                 &target,
+                self.compressed_header,
                 SharedOutput {
                     packet: only,
                     translated,
@@ -1978,6 +1987,62 @@ mod tests {
             let status_length = 1 + body_of(&status).len();
             assert_eq!(packet_id_of(&frames[2]) as usize, status_length);
             assert!(frames[2].len() < status_length);
+        });
+    }
+
+    #[test]
+    fn frame_012_a_shared_packet_and_an_own_packet_get_the_same_header() {
+        let header: CompressedHeader =
+            |packet, header| header.write(&(packet.len() as u32).to_be_bytes());
+        let threshold = CompressionThreshold(256);
+        let packet = Bytes::from(vec![5; 1000]);
+        let mut encoder = PacketEncoder::with_compressed_header(Some(header));
+        encoder.append_encoded(&packet, threshold).unwrap();
+        let mut framed = BytesMut::from(encoder.framed());
+        let expected = mcrs_minecraft_protocol::frame::split_frame(&mut framed).unwrap();
+
+        paused_runtime().block_on(async {
+            let mut frames = SharedFrames::default();
+            let mut appends = Vec::new();
+            let mut connections = Vec::new();
+            for _ in 0..2 {
+                let (near, peer) = tokio::io::duplex(4096);
+                let mut connection = PacketIo::with_compressed_header(near, Some(header))
+                    .into_raw_connection(
+                        SocketAddr::from(([127, 0, 0, 1], 0)),
+                        v26_3(),
+                        Inbound::FromClient,
+                        Identity,
+                        None,
+                    );
+                connection.announce_compression(threshold);
+                connection.add_shared_recipient(&packet, PacketLife::Dispatch, &mut frames);
+                connections.push((connection, peer));
+            }
+            for (connection, _) in &mut connections {
+                let buffers = &mut FrameBuffers::default();
+                appends.push(
+                    connection
+                        .append_shared(packet.clone(), &mut frames, buffers)
+                        .unwrap(),
+                );
+                let own = Bytes::copy_from_slice(&packet);
+                assert_eq!(
+                    connection.append_shared(own, &mut frames, buffers).unwrap(),
+                    SharedAppend::Unframed
+                );
+                connection.flush().unwrap();
+            }
+            assert_eq!(
+                appends,
+                [SharedAppend::FrameMade, SharedAppend::FrameReused]
+            );
+            for (_connection, peer) in &mut connections {
+                let mut wire = BytesMut::new();
+                next_frame(peer, &mut wire).await;
+                assert_eq!(next_frame(peer, &mut wire).await, expected);
+                assert_eq!(next_frame(peer, &mut wire).await, expected);
+            }
         });
     }
 

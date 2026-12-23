@@ -4,7 +4,7 @@ use bytes::Bytes;
 use mcrs_minecraft_network::packet_io::{ByteStream, Inbound, PacketIo};
 use mcrs_minecraft_network::{ConnectionPackets, DisconnectBodies, RawConnection};
 use mcrs_minecraft_protocol::Bounded;
-use mcrs_minecraft_protocol::frame::{CloseClass, TransformSelector};
+use mcrs_minecraft_protocol::frame::{CloseClass, CompressedHeader, TransformSelector};
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
@@ -25,6 +25,7 @@ pub(crate) struct IntentSettings<S: TransformSelector> {
     pub(crate) status: watch::Receiver<Bytes>,
     pub(crate) connections: Sender<Box<RawConnection<S::Transform>>>,
     pub(crate) own: ConnectionPackets,
+    pub(crate) compressed_header: Option<CompressedHeader>,
     pub(crate) selector: S,
 }
 

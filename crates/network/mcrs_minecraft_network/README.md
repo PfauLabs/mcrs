@@ -19,3 +19,7 @@ The timer counts steps of one second and does not catch up on missed steps. A pr
 A connection from a client ends with `EndReason::Stalled` when the socket does not take one batch in 30 seconds. A batch holds the packets of one flush, usually at most 4 MiB before compression, so a slow peer stays when it takes each batch in that time. The source of the keep-alive does not change this rule.
 
 A dropped `RawConnection` hands all its packets to the writer task, also the packets that the application did not flush. The last packet can thus be the text of a disconnect. The tasks have 30 seconds to write the packets and to read the rest. Then they drop the socket. A socket that is lost gets no last packets.
+
+## Shared frames
+
+`SharedFrames` compresses a packet once for all recipients with the same threshold. Its key does not contain the function of `PacketIo::with_compressed_header`. Give it only connections with the same function. The connections of one listener have the same function.

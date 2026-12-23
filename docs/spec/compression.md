@@ -4,7 +4,8 @@ Version: see `assets/minecraft/version.json`.
 
 This document states how the game cuts a TCP byte stream into frames, how it
 compresses a frame, and how it encrypts the stream. These rules are the same in
-26.3 and in 26.4, except the keys of the cipher layer (FRAME-010).
+26.3 and in 26.4, except the keys of the cipher layer (FRAME-010). FRAME-012 is a
+choice of mcrs and not behaviour of the game.
 
 The rules here apply in every connection state. The LOGIN state turns compression
 and encryption on. The moment of that switch differs between the versions, and
@@ -34,6 +35,9 @@ and encryption on. The moment of that switch differs between the versions, and
 - **Data length**: the VarInt at the start of a frame body when compression is on.
 - **zlib stream**: a compressed byte sequence in the format of RFC 1950, with
   DEFLATE data (RFC 1951) inside it.
+- **Header**: the bytes that a server writes between the data length and the zlib
+  stream (FRAME-012).
+- **Listener**: the part of a server that accepts the connections of one address.
 - **Cipher layer**: a state of one direction. When the cipher layer is on, all
   bytes of the direction go through AES-128 in CFB8 mode (FRAME-010).
 - **Strict check**, **lenient check**: the two sets of receiver checks for a
@@ -227,6 +231,37 @@ data length of 10 and a zlib stream. The client accepts it.
 Provenance: `source_suggested`. Confidence: medium. Experiment: send a vanilla
 server a LOGIN `hello` with a 17-character name. Capture a `login_disconnect`
 before the connection closes.
+
+### FRAME-012: Header of a compressed frame
+
+- **Inputs:** a function that the server supplies. The default is no function.
+- **Behavior:** when the data length is not 0, the server calls the function with the packet. It
+  writes the bytes of the function between the data length and the zlib stream:
+
+| Field | Type | Notes |
+|-------|------|-------|
+| length | VarInt (1 to 3 bytes) | the size of the three fields after it, together |
+| data length | VarInt | the packet size before compression |
+| header | bytes | the bytes of the function |
+| zlib stream | bytes | the whole packet, as in FRAME-005 |
+
+- **Invariants:**
+  - Without a function, or with a function that writes no bytes, the frame is that of FRAME-005.
+  - The header counts toward the limit of FRAME-003. A frame body above the limit is an error of
+    the sender.
+  - The function is the same for all connections of one listener. It does not change after the
+    listener starts.
+  - A header does not change the moment of the switch (FRAME-011).
+- **Edge cases:**
+  - A frame with a data length of 0 has no header.
+  - The rule applies only to the clientbound direction. The server reads each serverbound frame
+    as FRAME-007 states.
+  - A vanilla client cannot read a frame with a header. A proxy in front of the server must
+    remove the header.
+
+Provenance: `design`. Kind: wire. Confidence: high. Reason: some proxies read a value,
+such as the packet id, in front of the zlib stream. They then pass the packet on and do
+not inflate it. The proxy defines the layout of the header, so mcrs gives only the place.
 
 ## 3. Cipher layer
 

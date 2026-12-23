@@ -188,7 +188,7 @@ async fn handle_connection<X: TransformSelector>(
     if let Err(e) = SockRef::from(&stream).set_send_buffer_size(SEND_BUFFER_BYTES) {
         warn!("Failed to set the send buffer on {}: {}", remote_addr, e);
     }
-    let io = PacketIo::new(stream);
+    let io = PacketIo::with_compressed_header(stream, intent.compressed_header);
     if let Err(e) = handle_intent(intent, io, remote_addr).await {
         warn!("Error during handshake with {}: {}", remote_addr, e);
     }

@@ -5,7 +5,7 @@ use crate::status::{StatusFrames, StatusPlayers, StatusSettings};
 use crate::{lan, webtransport};
 use bytes::Bytes;
 use mcrs_minecraft_network::{ConnectionPackets, KeepAliveSource, RawConnection};
-use mcrs_minecraft_protocol::frame::TransformSelector;
+use mcrs_minecraft_protocol::frame::{CompressedHeader, TransformSelector};
 use socket2::{Domain, Protocol, Socket, Type};
 use std::net::{IpAddr, SocketAddr};
 use tokio::net::TcpListener;
@@ -29,6 +29,7 @@ pub struct ListenSettings<S: TransformSelector> {
     pub proxy_upstreams: Vec<IpAddr>,
     pub disconnect: DisconnectTexts,
     pub keep_alive: KeepAliveSource,
+    pub compressed_header: Option<CompressedHeader>,
     pub selector: S,
 }
 
@@ -135,6 +136,7 @@ pub fn listen<S: TransformSelector>(
             disconnect: settings.disconnect.bodies()?,
             keep_alive: settings.keep_alive,
         },
+        compressed_header: settings.compressed_header,
         selector: settings.selector,
     };
     let accept = AcceptSettings {

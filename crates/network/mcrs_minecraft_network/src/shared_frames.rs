@@ -3,7 +3,7 @@ use std::mem;
 
 use bytes::Bytes;
 use mcrs_minecraft_protocol::frame::{
-    FrameError, FrameTransform, Identity, PacketLife, Translated,
+    CompressedHeader, FrameError, FrameTransform, Identity, PacketLife, Translated,
 };
 use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
 
@@ -17,7 +17,7 @@ pub struct SharedFrames<T: FrameTransform = Identity> {
     packets: HashMap<PacketKey, SharedPacket<T>>,
     dispatched: Vec<PacketKey>,
     kept: VecDeque<PacketKey>,
-    encoder: PacketEncoder,
+    encoder: Option<PacketEncoder>,
     lone_bytes: usize,
 }
 
@@ -88,7 +88,7 @@ impl<T: FrameTransform> Default for SharedFrames<T> {
             packets: HashMap::new(),
             dispatched: Vec::new(),
             kept: VecDeque::new(),
-            encoder: PacketEncoder::default(),
+            encoder: None,
             lone_bytes: 0,
         }
     }
@@ -200,6 +200,7 @@ impl<T: FrameTransform> SharedFrames<T> {
         &mut self,
         packet: &Bytes,
         target: &FrameTarget<T::SharedForm>,
+        header: Option<CompressedHeader>,
         output: SharedOutput<'_, T>,
     ) -> Result<Option<FoundFrame<T::Tally>>, FrameError> {
         let Some(form) = self
@@ -220,14 +221,16 @@ impl<T: FrameTransform> SharedFrames<T> {
             }
             self.lone_bytes = lone_bytes;
         }
-        self.encoder
-            .append_encoded(output.packet, target.compression)?;
+        let encoder = self
+            .encoder
+            .get_or_insert_with(|| PacketEncoder::with_compressed_header(header));
+        encoder.append_encoded(output.packet, target.compression)?;
         let found = FoundFrame {
-            frame: Bytes::copy_from_slice(self.encoder.framed()),
+            frame: Bytes::copy_from_slice(encoder.framed()),
             id,
             change: output.change,
         };
-        self.encoder.clear();
+        encoder.clear();
         form.made = Some(found.clone());
         Ok(Some(found))
     }
@@ -287,7 +290,7 @@ mod tests {
         frames.add_recipient(&packet, PacketLife::Held, COMPRESSED);
         assert!(
             frames
-                .make(&packet, &COMPRESSED, unchanged(&packet))
+                .make(&packet, &COMPRESSED, None, unchanged(&packet))
                 .unwrap()
                 .is_some()
         );

@@ -6,6 +6,7 @@ use mcrs_minecraft_engine_connection::NetworkPlugin;
 use mcrs_minecraft_engine_player_state::ClientInfoPlugin;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network_server::{DisconnectTexts, ForwardingSecret, default_favicon};
+use mcrs_minecraft_protocol::frame::CompressedHeader;
 use mcrs_minecraft_protocol_translation::Selector;
 
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
@@ -22,6 +23,7 @@ pub struct ServerNetworkPlugin {
     pub announce_on_lan: bool,
     pub offer_known_packs: bool,
     pub compression_threshold: NetworkCompressionThreshold,
+    pub compressed_header: Option<CompressedHeader>,
     pub join_limits: JoinLimits,
     pub motd: String,
     pub favicon: Option<String>,
@@ -59,6 +61,7 @@ impl Default for ServerNetworkPlugin {
             announce_on_lan: true,
             offer_known_packs: true,
             compression_threshold: NetworkCompressionThreshold::default(),
+            compressed_header: None,
             join_limits: JoinLimits::default(),
             motd: "mcrs Server".to_owned(),
             favicon: Some(default_favicon()),
@@ -100,6 +103,7 @@ impl Plugin for ServerNetworkPlugin {
             per_ip_accept_limit: self.forwarding.is_none(),
             proxy_upstreams: self.proxy_upstreams.clone(),
             disconnect: self.disconnect.clone(),
+            compressed_header: self.compressed_header,
             selector: self.selector,
         });
         app.insert_resource(self.compression_threshold);

@@ -73,6 +73,7 @@ mod tests {
             &mut framed,
             packet,
             CompressionThreshold(threshold),
+            None,
             &mut None,
         )
         .unwrap();

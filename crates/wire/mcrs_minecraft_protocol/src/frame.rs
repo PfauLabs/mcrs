@@ -68,6 +68,16 @@ impl FrameError {
     }
 }
 
+pub type CompressedHeader = fn(packet: &[u8], header: &mut HeaderWriter<'_>);
+
+pub struct HeaderWriter<'a>(&'a mut Vec<u8>);
+
+impl HeaderWriter<'_> {
+    pub fn write(&mut self, bytes: &[u8]) {
+        self.0.extend_from_slice(bytes);
+    }
+}
+
 fn deflate(compress: &mut Compress, packet: &[u8], out: &mut Vec<u8>) -> Result<(), FrameError> {
     if compress.total_in() > 0 {
         compress.reset();
@@ -97,10 +107,11 @@ pub(crate) fn append_frame(
     out: &mut Vec<u8>,
     packet: &[u8],
     threshold: CompressionThreshold,
+    header: Option<CompressedHeader>,
     compress: &mut Option<Compress>,
 ) -> Result<(), FrameError> {
     let start = out.len();
-    let result = append_frame_at(out, start, packet, threshold, compress);
+    let result = append_frame_at(out, start, packet, threshold, header, compress);
     if result.is_err() {
         out.truncate(start);
     }
@@ -112,6 +123,7 @@ fn append_frame_at(
     start: usize,
     packet: &[u8],
     threshold: CompressionThreshold,
+    header: Option<CompressedHeader>,
     compress: &mut Option<Compress>,
 ) -> Result<(), FrameError> {
     let len = packet.len();
@@ -136,6 +148,9 @@ fn append_frame_at(
     }
     let compress =
         compress.get_or_insert_with(|| Compress::new(Compression::new(COMPRESSION_LEVEL), true));
+    if let Some(header) = header {
+        header(packet, &mut HeaderWriter(out));
+    }
     deflate(compress, packet, out)?;
     let body = VarInt(len as i32).written_size() + out.len() - start;
     check_body(body)?;
@@ -725,6 +740,7 @@ mod tests {
             &mut framed,
             packet,
             CompressionThreshold(threshold),
+            None,
             &mut None,
         )
         .unwrap();
@@ -737,6 +753,7 @@ mod tests {
             &mut framed,
             packet,
             CompressionThreshold(threshold),
+            None,
             &mut None,
         )
         .unwrap_err();
@@ -940,7 +957,7 @@ mod tests {
         let mut framed = Vec::new();
         for (threshold, size) in [(-1, 300), (256, 255)] {
             let threshold = CompressionThreshold(threshold);
-            append_frame(&mut framed, &pattern(size), threshold, &mut compress).unwrap();
+            append_frame(&mut framed, &pattern(size), threshold, None, &mut compress).unwrap();
             assert!(compress.is_none(), "{threshold:?}, size {size}");
         }
 
@@ -952,6 +969,7 @@ mod tests {
                 &mut framed,
                 &packet,
                 CompressionThreshold(256),
+                None,
                 &mut compress,
             )
             .unwrap();
@@ -1002,6 +1020,7 @@ mod tests {
                 &mut stream,
                 &packet,
                 CompressionThreshold(threshold),
+                None,
                 &mut compress,
             )
             .unwrap();

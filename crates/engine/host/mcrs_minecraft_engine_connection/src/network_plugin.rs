@@ -12,6 +12,7 @@ use mcrs_minecraft_network_server::{
     DisconnectTexts, ListenError, ListenSettings, default_favicon, listen,
 };
 use mcrs_minecraft_protocol::ConnectionState;
+use mcrs_minecraft_protocol::frame::CompressedHeader;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
 use tokio::runtime::{Handle, Runtime};
@@ -37,6 +38,7 @@ pub struct NetworkPlugin {
     pub per_ip_accept_limit: bool,
     pub proxy_upstreams: Vec<IpAddr>,
     pub disconnect: DisconnectTexts,
+    pub compressed_header: Option<CompressedHeader>,
     pub selector: Selector,
 }
 
@@ -56,6 +58,7 @@ impl Default for NetworkPlugin {
             per_ip_accept_limit: true,
             proxy_upstreams: Vec::new(),
             disconnect: DisconnectTexts::default(),
+            compressed_header: None,
             selector: Selector::default(),
         }
     }
@@ -111,6 +114,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             proxy_upstreams: plugin.proxy_upstreams.clone(),
             disconnect: plugin.disconnect.clone(),
             keep_alive: KeepAliveSource::Connection,
+            compressed_header: plugin.compressed_header,
             selector: plugin.selector,
         },
         runtime.handle(),
