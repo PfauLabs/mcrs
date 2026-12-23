@@ -48,7 +48,10 @@ fn fill_attempt(
     copy_durably(&region_dir.join(&region_name), &attempt.join(&region_name))?;
     for pos in externals {
         let name = format!("c.{}.{}.mcc", pos.x, pos.z);
-        copy_durably(&region_dir.join(&name), &attempt.join(&name))?;
+        match copy_durably(&region_dir.join(&name), &attempt.join(&name)) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            copied => copied?,
+        }
     }
     std::fs::write(attempt.join("report.txt"), format!("{reason}\n"))
 }
@@ -56,15 +59,4 @@ fn fill_attempt(
 fn copy_durably(from: &Path, to: &Path) -> io::Result<()> {
     std::fs::copy(from, to)?;
     std::fs::File::open(to)?.sync_all()
-}
-
-pub(crate) fn existing_externals(region_dir: &Path, at: RegionPos) -> Vec<ColumnPos> {
-    (0..32)
-        .flat_map(|z| (0..32).map(move |x| at.column_at(x, z)))
-        .filter(|pos| {
-            region_dir
-                .join(format!("c.{}.{}.mcc", pos.x, pos.z))
-                .is_file()
-        })
-        .collect()
 }

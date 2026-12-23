@@ -300,10 +300,9 @@ impl RegionFile {
         if version & EXTERNAL_STREAM_FLAG != 0 {
             let name = format!("c.{x}.{z}.mcc");
             let external = self.path.with_file_name(&name);
-            let bytes = std::fs::read(&external).map_err(|_| RegionErrorKind::MissingExternal {
-                x,
-                z,
-                name,
+            let bytes = fs::read(&external).map_err(|source| match source.kind() {
+                io::ErrorKind::NotFound => RegionErrorKind::MissingExternal { x, z, name },
+                _ => RegionErrorKind::Io(source),
             })?;
             return Ok(Some(StoredPayload {
                 method: version & !EXTERNAL_STREAM_FLAG,
@@ -755,12 +754,13 @@ impl From<RegionFile> for HeldHeader {
 
 impl HeldHeader {
     pub fn reopen(&self) -> Result<RegionFile, RegionError> {
-        let mut region = if self.path.is_file() {
-            let mut region = RegionFile::open(&self.path)?;
-            region.directory_entry = self.directory_entry;
-            region
-        } else {
-            RegionFile::create(self.pos, &self.path)
+        let mut region = match RegionFile::open(&self.path) {
+            Ok(mut region) => {
+                region.directory_entry = self.directory_entry;
+                region
+            }
+            Err(error) if error.is_not_found() => RegionFile::create(self.pos, &self.path),
+            Err(error) => return Err(error),
         };
         region.bytes.clone_from(&self.bytes);
         region.failed.clone_from(&self.failed);

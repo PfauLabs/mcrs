@@ -506,8 +506,8 @@ has no datafixer, and a `DataVersion` mismatch is a loud error.
 
 ## SAVE-VERSION-001: Exact version, no datafixer
 
-A column whose `DataVersion` is not the world version of this game version does not load. A region that fails to open, fails to
-decode a column, or holds a column of the wrong version is quarantined (SAVE-QUARANTINE-001). The
+A column whose `DataVersion` is not the world version of this game version does not load. A region
+that holds a damaged column or a column of the wrong version is quarantined (SAVE-QUARANTINE-001). The
 world then generates the column again. The server does not run a datafixer. The server never converts a
 column of another version. The quarantine copy keeps the original bytes before a replacement
 column is written.
@@ -1667,26 +1667,19 @@ region file. The stored column does not go into the file in each of these cases:
 
 1. Its column revision is lower than the column revision of the last successful record write of that
    position in the same run (SAVE-IO-003).
-2. A read of that position in the same run gave an unreadable answer (SAVE-QUARANTINE-001).
-3. The record of that position has a status below `minecraft:full`. The stored column also has a
+2. The record of that position has a status below `minecraft:full`. The stored column also has a
    status below `minecraft:full` (SAVE-VERSION-001).
 
-The data layer knows the record of case 3 from the read request of that position. The server sends
+The data layer knows the record of case 2 from the read request of that position. The server sends
 that read request before the world generator makes the column (SAVE-OWNERSHIP-001).
 
 In each case, the column is no longer dirty, and the region file does not change. The column never
 becomes ready and never goes into a batch. Thus it does not count for the limits of SAVE-IO-004, and
 it cannot make a batch fail.
 
-In case 2, the changes of the stored column are lost. The data layer reports each such stored column
-in a message that a user can see, for example the log of the server. For a flush request, such a
-column is complete, and the answer does not report a failure for it (SAVE-IO-005). A new attempt
-cannot change this result, because the position stays unreadable for the rest of the run.
-
 Provenance: `design`. Reason: in case 1, a late write request of an older copy must not replace a
-newer record. Cases 2 and 3 apply the rules of SAVE-QUARANTINE-001 and SAVE-VERSION-001 to the record
-writes. The column revision and the unreadable answer are choices of mcrs. Kind: semantic.
-Confidence: high.
+newer record. Case 2 applies the rule of SAVE-VERSION-001 to the record writes. The column revision
+is a choice of mcrs. Kind: semantic. Confidence: high.
 
 ## SAVE-COLUMN-005: A generated column is stored
 
@@ -1706,14 +1699,10 @@ sections of the column loaded lands only the sections that wait for their load. 
 keep their blocks. The batch and the flush write the column to the region file as they write each
 dirty column (SAVE-IO-004).
 
-The world generator makes the column again from the seed only in these cases:
-
-1. The data layer dropped the dirty column at an unreadable position (SAVE-IO-010, case 2). The
-   next read of the position makes the world generator generate the column again. Thus the world
-   generator makes the column one time after each such drop.
-2. The column stayed below `minecraft:full` and left the demand (`generation-stages.md`,
-   GEN-STG-007). The column that the world generator makes again has the same blocks and block
-   entities.
+The world generator makes the column again from the seed in two cases. The region was quarantined
+after a damage of the column (SAVE-QUARANTINE-001). Or the column stayed below `minecraft:full` and
+left the demand (`generation-stages.md`, GEN-STG-007). In the second case, the column has the same
+blocks and block entities.
 
 The exception is a column within 1 of a column at `minecraft:full`. There the copy that the world
 generator makes again can differ, and the full column can get new blocks (`generation-stages.md`,
@@ -1751,26 +1740,45 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 
 ## SAVE-QUARANTINE-001: Quarantine
 
-A region is quarantined in one of three cases. It cannot be opened. A column in it cannot be decoded.
-A column has the wrong `DataVersion`. A column with a status below `minecraft:full` does not cause a
-quarantine (SAVE-VERSION-001). The server copies the whole region to
+A region is quarantined only when its bytes show damage. There are two cases. A column in it cannot
+be decoded. A column has the wrong `DataVersion`. A column with a status below `minecraft:full` does
+not cause a quarantine (SAVE-VERSION-001). The server copies the whole region to
 `<save>/quarantine/<namespace>/<path>/r.<x>.<z>/attempt-<n>/`. It copies each external `.mcc` file
-that the records use. The file `report.txt` holds the reason. The attempt number grows until an
-unused directory is found.
+that the records use and that exists. The file `report.txt` holds the reason. The attempt number
+grows until an unused directory is found. The data layer reports the damage and the path of the copy
+in a message.
 
-If the copy succeeds, the column reads as missing and the world can generate a replacement. If the
-copy fails, the read returns an unreadable answer and the column is never written over. A write to
-a position whose read gave an unreadable answer does not change the region file. The flush counts
-that column as complete, so it does not keep the column for a retry (SAVE-REGION-002). A generated
-column at that position follows SAVE-COLUMN-005, item 1. A region that does not exist reads as
-missing with no quarantine. A region is quarantined at most one time in a run. After a successful
-replacement write, the server clears the in-memory quarantine mark.
+If the copy succeeds, the column reads as missing and the world can generate a replacement. The
+replacement writes a new record for the damaged slot (SAVE-REGION-003) and keeps the other records.
+A region is quarantined at most one time in a run. After a successful replacement write, the server
+clears the in-memory quarantine mark. A region that does not exist reads as missing with no
+quarantine.
 
-If the original region cannot be opened at all, the replacement starts a new region file after the
-copy. If it can be opened, the replacement writes a new record for the damaged slot
-(SAVE-REGION-003) and keeps the other records.
+If the copy fails, the read returns an unreadable answer (SAVE-QUARANTINE-002). The message of the
+data layer holds the damage and the cause of the failed copy.
 
 Provenance: `design`. Kind: durability. Confidence: high.
+
+## SAVE-QUARANTINE-002: An unreadable column
+
+A read request gets an unreadable answer in two cases:
+
+1. The operating system refuses to open or to read a file of the region. Examples are the limit of
+   open files, a denied permission and a device error. This does not show damage. Thus the server
+   makes no quarantine copy, and it does not replace the region file.
+2. The region is damaged and its quarantine copy fails.
+
+The world does not generate a replacement for an unreadable column. The column stays empty: the
+world does not load its sections, and a client gets no data for it. Thus no write request replaces
+the saved column. The data layer reports the cause in a message.
+
+The data layer does not remember an unreadable answer. Each later read request of the position reads
+the file again. The world sends that request when a new ticket or a new view asks for the column
+after each older ticket and view of the column ended.
+
+Provenance: `design`. Reason: a generated column in the place of a saved column hides the failure
+from the players, and a later write of it destroys the saved column. Kind: durability. Confidence:
+high.
 
 ## SAVE-SHUTDOWN-001: Shutdown
 

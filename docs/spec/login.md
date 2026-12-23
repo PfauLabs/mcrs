@@ -1868,8 +1868,9 @@ return, so section 14 has no experiment for it.
   `multiplayer.disconnect.configuration_error`.
 - **Behavior:** the spawn preparation does not wait for a column whose saved data the server refuses
   to read. The player enters, and the client gets no data for that column.
-- **Reason:** the server never replaces a column that it cannot read, so the failure stays until an
-  operator repairs the save. A disconnect would lock the player out of the server for that time.
+- **Reason:** the server never replaces a column that it cannot read (`persistence.md`,
+  SAVE-QUARANTINE-002), so the failure can stay until an operator repairs the save. A disconnect
+  would lock the player out of the server for that time.
 - **Visible to the client:** yes. The client shows an empty column in place of the disconnect screen.
 - **Bug reference:** none.
 - **Test:** a differential test does not use a save with an unreadable column near the player.

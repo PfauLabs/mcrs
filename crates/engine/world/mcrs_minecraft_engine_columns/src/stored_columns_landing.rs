@@ -105,7 +105,13 @@ pub(crate) fn land_stored_columns(
     answers.extend(store.outputs());
     for answer in answers.drain(..) {
         if let StoreOutput::Failed { key } = answer {
-            refuse_column(&mut store, &production, key, &mut stages);
+            refuse_column(
+                &mut store,
+                &production,
+                key,
+                ReadFrom::Generation,
+                &mut stages,
+            );
             continue;
         }
         let (column, version) = match &answer {
@@ -120,11 +126,17 @@ pub(crate) fn land_stored_columns(
         {
             continue;
         }
-        let missing = matches!(
-            answer,
-            StoreOutput::Missing { .. } | StoreOutput::Unreadable { .. }
-        );
-        if missing
+        if matches!(answer, StoreOutput::Unreadable { .. }) {
+            refuse_column(
+                &mut store,
+                &production,
+                column,
+                ReadFrom::Store,
+                &mut stages,
+            );
+            continue;
+        }
+        if matches!(answer, StoreOutput::Missing { .. })
             && store
                 .read_of(column)
                 .is_some_and(|read| read.from == ReadFrom::Store)
@@ -195,11 +207,12 @@ fn refuse_column(
     store: &mut ColumnStoreLink,
     production: &ColumnProduction,
     column: ColumnPos,
+    refused_by: ReadFrom,
     stages: &mut SectionStages,
 ) {
     if store
         .read_of(column)
-        .is_none_or(|read| read.from != ReadFrom::Generation)
+        .is_none_or(|read| read.from != refused_by)
     {
         return;
     }
@@ -654,6 +667,15 @@ pub(crate) mod tests {
                 .reads
                 .contains_key(&column)
         );
+
+        world
+            .resource_mut::<ColumnStoreLink>()
+            .receive(vec![StoreOutput::Unreadable { key: column }]);
+        world.run_system_once(land_stored_columns).unwrap();
+        let mut store = world.resource_mut::<ColumnStoreLink>();
+        store.take_generation_asks(&mut asks);
+        assert_eq!(asks.len(), 1, "an unreadable column is never generated");
+        assert!(store.is_refused(column));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 use mcrs_minecraft_anvil::ChunkError;
 use mcrs_minecraft_region_file::{RegionError, RegionErrorKind};
-use mcrs_voxel::{ColumnPos, RegionPos};
+use mcrs_voxel::RegionPos;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RegionDiskError {
@@ -28,16 +28,15 @@ pub enum RegionDiskError {
     OtherDisk,
     #[error("region {0:?} is not open")]
     NoRegion(RegionPos),
-    #[error("column {0:?} is unreadable and the copy of its region failed")]
-    Unreadable(ColumnPos),
     #[error("a full column lacks one of its four heightmaps")]
     MissingHeightmaps,
     #[error("the container of a section cannot be built")]
     Container,
-    #[error("region {x},{z} cannot be quarantined: {source}")]
+    #[error("region {x},{z} is damaged ({reason}) and its copy to quarantine failed: {source}")]
     Quarantine {
         x: i32,
         z: i32,
+        reason: String,
         source: std::io::Error,
     },
 }
