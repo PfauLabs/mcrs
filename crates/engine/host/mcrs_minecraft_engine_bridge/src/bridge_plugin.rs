@@ -15,7 +15,9 @@ use crate::bridge;
 use crate::bridge_queue::OutboundQueue;
 use crate::dim_inputs::DimInputsPlugin;
 use crate::disconnect::DisconnectProtocolPlugin;
+use crate::latency::measure_latency;
 use crate::online_count;
+use mcrs_minecraft_protocol::{configuration, game};
 
 pub struct BridgePlugin;
 
@@ -25,6 +27,8 @@ impl Plugin for BridgePlugin {
         app.add_message::<OutboundPlayerPacket>();
         app.add_message::<InboundPlayerPacket>();
         app.add_observer(bridge::attach_outbound_queue);
+        app.add_observer(measure_latency::<configuration::ServerboundKeepAlive>);
+        app.add_observer(measure_latency::<game::ServerboundKeepAlive>);
 
         app.init_resource::<bridge::PendingConnections>();
         let mut flush = Schedule::new(bridge::OutboundFlush);

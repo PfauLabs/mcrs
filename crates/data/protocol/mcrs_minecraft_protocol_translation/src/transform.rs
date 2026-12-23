@@ -3,9 +3,7 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
-use mcrs_minecraft_protocol::frame::{
-    CloseClass, FrameTransform, PacketFrame, TransformFault, Translated,
-};
+use mcrs_minecraft_protocol::frame::{FrameTransform, PacketFrame, TransformFault, Translated};
 use mcrs_minecraft_protocol_translation_core::{Counters, FACT_RECORD, TranslateError, split_id};
 
 use crate::chain;
@@ -162,16 +160,11 @@ impl FrameTransform for Transform {
     }
 
     #[inline]
-    fn disconnect<'a>(
-        &'a mut self,
-        state: ConnectionState,
-        _class: CloseClass,
-        native: &'a [u8],
-    ) -> &'a [u8] {
+    fn connection_packet<'a>(&'a mut self, state: ConnectionState, native: &'a [u8]) -> &'a [u8] {
         match self {
             Self::Native => native,
             Self::Translated(_, session, _) => {
-                chain::disconnect(&mut session.shared, &session.hops, state, native)
+                chain::connection_packet(&mut session.shared, &session.hops, state, native)
             }
         }
     }

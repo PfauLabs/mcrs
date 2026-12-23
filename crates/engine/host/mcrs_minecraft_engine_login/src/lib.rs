@@ -4,7 +4,6 @@ mod admission_request;
 pub mod configuration;
 mod has_joined_stage;
 mod join_sources;
-mod keep_alive;
 pub mod login;
 mod login_clock;
 mod login_settings;
@@ -16,7 +15,6 @@ mod singleplayer_profile;
 mod status;
 
 pub use has_joined_stage::HasJoinedCall;
-pub use keep_alive::KeepAlivePlugin;
 pub use loopback_ops::ServerProfile;
 pub use session_state::{ConfigurationStep, LoginState};
 pub use shutdown::{ShutdownPlugin, ShutdownSignal};

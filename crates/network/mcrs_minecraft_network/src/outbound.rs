@@ -3,16 +3,18 @@ use std::{iter, mem};
 
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_cipher::{StreamEncryptor, StreamKey};
+use mcrs_minecraft_protocol::common::KeepAlive;
 use mcrs_minecraft_protocol::frame::{
     Budget, CloseClass, FrameTransform, Identity, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::{
     CompressionThreshold, ConnectionState, Decode, Encode, EndpointProfile, Packet, PacketEncoder,
-    RECORD_LENGTH_BYTES, SwitchMode, VarInt, login, login_26_3, write_record,
+    RECORD_LENGTH_BYTES, SwitchMode, VarInt, configuration, game, login, login_26_3, write_record,
 };
 use tracing::warn;
 
 use crate::Instant;
+use crate::keep_alive::Challenge;
 use crate::session_end::{DisconnectBodies, EndReason, WriterReport};
 
 pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
@@ -55,6 +57,8 @@ impl OutboundBatch {
         self.parts.push(part);
     }
 }
+
+const MAX_KEEP_ALIVE_BYTES: usize = 5 + size_of::<i64>();
 
 const DEFERRED_BATCH_BYTES: usize = 64 * 1024;
 
@@ -485,6 +489,50 @@ impl<T: FrameTransform> FrameWriter<T> {
         None
     }
 
+    pub(crate) fn challenge(
+        &mut self,
+        challenge: Challenge,
+        chunks: &mut Vec<Bytes>,
+    ) -> Option<Stop> {
+        let phase = self.closer.as_ref().and_then(|closer| closer.phase.state());
+        if phase != Some(challenge.state) {
+            return None;
+        }
+        let keep_alive = KeepAlive {
+            payload: challenge.payload,
+        };
+        let mut packet = [0; MAX_KEEP_ALIVE_BYTES];
+        let mut rest = &mut packet[..];
+        let encoded = match challenge.state {
+            ConnectionState::Configuration => {
+                configuration::ClientboundKeepAlive(keep_alive).encode_with_id(&mut rest)
+            }
+            ConnectionState::Game => {
+                game::ClientboundKeepAlive(keep_alive).encode_with_id(&mut rest)
+            }
+            _ => return None,
+        };
+        let left = rest.len();
+        if let Err(error) = encoded {
+            warn!("the keep-alive could not be encoded: {error:#}");
+            return None;
+        }
+        let native = packet
+            .get(..MAX_KEEP_ALIVE_BYTES.saturating_sub(left))
+            .unwrap_or_default();
+        self.report.busy_since = Some(Instant::now());
+        let packet = self.transform.connection_packet(challenge.state, native);
+        let stop = match self.encoder.append_encoded(packet, self.compression) {
+            Ok(()) => None,
+            Err(error) => Some(self.end(
+                EndReason::Budget(Budget::Output(error)),
+                CloseClass::Internal,
+            )),
+        };
+        self.take_into(chunks);
+        stop
+    }
+
     fn append(&mut self, packet: &[u8]) -> Option<Stop> {
         self.scratch.clear();
         match self.transform.frame(packet, &mut self.scratch) {
@@ -540,7 +588,7 @@ impl<T: FrameTransform> FrameWriter<T> {
         let Some(native) = closer.bodies.body(state, class) else {
             return;
         };
-        let body = self.transform.disconnect(state, class, native);
+        let body = self.transform.connection_packet(state, native);
         if let Err(error) = self.encoder.append_encoded(body, self.compression) {
             warn!("the disconnect could not be framed: {error:#}");
         }
@@ -662,10 +710,9 @@ mod tests {
             Self::double(packet, records)
         }
 
-        fn disconnect<'a>(
+        fn connection_packet<'a>(
             &'a mut self,
             _state: ConnectionState,
-            _class: CloseClass,
             native: &'a [u8],
         ) -> &'a [u8] {
             native

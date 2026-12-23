@@ -5,17 +5,12 @@ use bytes::Bytes;
 use mcrs_minecraft_protocol::table::{Row, Visit};
 use mcrs_minecraft_protocol::{Decode, Packet};
 use std::marker::PhantomData;
-#[cfg(not(target_family = "wasm"))]
-use std::time::Instant;
 use tracing::error;
-#[cfg(target_family = "wasm")]
-use web_time::Instant;
 
 #[derive(EntityEvent)]
 pub struct Received<R: Row> {
     pub entity: Entity,
     data: Bytes,
-    arrival: Option<Instant>,
     row: PhantomData<fn() -> R>,
 }
 
@@ -24,20 +19,8 @@ impl<R: Row> Received<R> {
         Self {
             entity,
             data,
-            arrival: None,
             row: PhantomData,
         }
-    }
-
-    pub fn arrived(entity: Entity, data: Bytes, arrival: Instant) -> Self {
-        Self {
-            arrival: Some(arrival),
-            ..Self::new(entity, data)
-        }
-    }
-
-    pub fn arrival(&self) -> Option<Instant> {
-        self.arrival
     }
 
     pub fn data(&self) -> &Bytes {
@@ -72,36 +55,21 @@ impl<R: Row> std::fmt::Debug for Received<R> {
 #[derive(Clone, Copy)]
 pub struct Trigger {
     name: &'static str,
-    raise: fn(&mut Commands, Entity, Bytes, Option<Instant>),
+    raise: fn(&mut Commands, Entity, Bytes),
 }
 
 impl Trigger {
     pub fn of<R: Row>() -> Self {
         Self {
             name: R::Packet::NAME,
-            raise: |commands, entity, data, arrival| {
-                commands.trigger(Received::<R> {
-                    entity,
-                    data,
-                    arrival,
-                    row: PhantomData,
-                });
+            raise: |commands, entity, data| {
+                commands.trigger(Received::<R>::new(entity, data));
             },
         }
     }
 
     pub fn raise(self, mut commands: Commands, entity: Entity, data: Bytes) {
-        (self.raise)(&mut commands, entity, data, None);
-    }
-
-    pub fn raise_arrived(
-        self,
-        mut commands: Commands,
-        entity: Entity,
-        data: Bytes,
-        arrival: Instant,
-    ) {
-        (self.raise)(&mut commands, entity, data, Some(arrival));
+        (self.raise)(&mut commands, entity, data);
     }
 }
 

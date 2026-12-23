@@ -2,7 +2,7 @@ use crate::listen_error::EncodeError;
 use crate::session_error::SessionError;
 use bytes::Bytes;
 use mcrs_minecraft_network::packet_io::{ByteStream, Inbound, PacketIo};
-use mcrs_minecraft_network::{DisconnectBodies, RawConnection};
+use mcrs_minecraft_network::{ConnectionPackets, DisconnectBodies, RawConnection};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::frame::{CloseClass, TransformSelector};
 use mcrs_minecraft_protocol::handshake::Intent;
@@ -24,7 +24,7 @@ pub(crate) struct IntentSettings<S: TransformSelector> {
     pub(crate) accepts_transfers: bool,
     pub(crate) status: watch::Receiver<Bytes>,
     pub(crate) connections: Sender<Box<RawConnection<S::Transform>>>,
-    pub(crate) disconnect: DisconnectBodies,
+    pub(crate) own: ConnectionPackets,
     pub(crate) selector: S,
 }
 
@@ -32,6 +32,7 @@ pub(crate) struct IntentSettings<S: TransformSelector> {
 pub struct DisconnectTexts {
     pub protocol: Text,
     pub internal: Text,
+    pub timeout: Text,
 }
 
 impl Default for DisconnectTexts {
@@ -45,6 +46,7 @@ impl Default for DisconnectTexts {
                 "disconnect.genericReason",
                 vec![Text::text("Internal server error")],
             ),
+            timeout: Text::translate("disconnect.timeout", []),
         }
     }
 }
@@ -55,6 +57,7 @@ impl DisconnectTexts {
         for (class, text) in [
             (CloseClass::Protocol, &self.protocol),
             (CloseClass::Internal, &self.internal),
+            (CloseClass::Timeout, &self.timeout),
         ] {
             let json = serde_json::to_string(text)?;
             bodies = bodies
@@ -169,7 +172,7 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
                 profile,
                 Inbound::FromClient,
                 transform,
-                Some(settings.disconnect),
+                Some(settings.own),
             );
             settings
                 .connections

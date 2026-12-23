@@ -17,6 +17,3 @@ mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_text.workspace = true
 tracing.workspace = true
-
-[target.'cfg(target_family = "wasm")'.dependencies]
-web-time = "1"

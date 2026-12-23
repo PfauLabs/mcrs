@@ -282,7 +282,7 @@ pub fn up(
     }
 }
 
-pub(crate) fn disconnect<'a>(
+pub(crate) fn connection_packet<'a>(
     state: &'a mut SessionState,
     hops: &[HopContext],
     connection: ConnectionState,

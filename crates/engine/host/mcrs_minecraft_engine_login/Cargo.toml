@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_login"
-description = "The phases of a server session before play and at its end: status, login, configuration, keep-alive, the loopback operators and the shutdown"
+description = "The phases of a server session before play and at its end: status, login, configuration, the loopback operators and the shutdown"
 version.workspace = true
 edition.workspace = true
 
@@ -31,7 +31,6 @@ mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
-mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }

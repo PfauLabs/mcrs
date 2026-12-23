@@ -5,6 +5,7 @@ pub mod identity;
 mod inbound;
 pub mod join;
 mod join_error;
+mod keep_alive;
 mod outbound;
 pub mod packet_io;
 mod packet_io_error;
@@ -26,7 +27,9 @@ pub use crate::outbound::MAX_QUEUED_BYTES_PER_SOCKET;
 pub use crate::outbound::OutboundReceiver;
 pub use crate::packet_io::{Inbound, RawConnection};
 pub use crate::packet_io_error::PacketIoError;
-pub use crate::session_end::{DisconnectBodies, EndReason, SendError, WriterReport};
+pub use crate::session_end::{
+    ConnectionPackets, DisconnectBodies, EndReason, SendError, WriterReport,
+};
 pub use crate::shared_frames::{SharedAppend, SharedFrames};
 #[cfg(not(target_family = "wasm"))]
 pub use crate::writer_wakes::WriterWakes;

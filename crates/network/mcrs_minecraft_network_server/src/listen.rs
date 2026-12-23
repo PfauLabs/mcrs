@@ -4,10 +4,11 @@ use crate::listen_error::ListenError;
 use crate::status::{StatusFrames, StatusPlayers, StatusSettings};
 use crate::{lan, webtransport};
 use bytes::Bytes;
-use mcrs_minecraft_network::RawConnection;
+use mcrs_minecraft_network::{ConnectionPackets, RawConnection};
 use mcrs_minecraft_protocol::frame::TransformSelector;
 use socket2::{Domain, Protocol, Socket, Type};
 use std::net::{IpAddr, SocketAddr};
+use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{Receiver, Sender, channel};
@@ -88,6 +89,8 @@ impl<S: TransformSelector> PendingAccept<S> {
     }
 }
 
+const KEEP_ALIVE_INTERVAL: Duration = Duration::from_secs(15);
+
 fn bind_listener(address: SocketAddr) -> std::io::Result<std::net::TcpListener> {
     let socket = Socket::new(
         Domain::for_address(address),
@@ -130,7 +133,10 @@ pub fn listen<S: TransformSelector>(
         accepts_transfers: settings.accepts_transfers,
         status: status_recv,
         connections: connections_send.clone(),
-        disconnect: settings.disconnect.bodies()?,
+        own: ConnectionPackets {
+            disconnect: settings.disconnect.bodies()?,
+            keep_alive: Some(KEEP_ALIVE_INTERVAL),
+        },
         selector: settings.selector,
     };
     let accept = AcceptSettings {

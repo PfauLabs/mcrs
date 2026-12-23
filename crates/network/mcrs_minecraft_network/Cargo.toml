@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_network"
-description = "The connection core of Minecraft: Java Edition: the packet stream with its cipher and compression, the inbound and outbound queues, the shared frames, the writer wakes and the client login"
+description = "The connection core of Minecraft: Java Edition: the packet stream with its cipher and compression, the inbound and outbound queues, the shared frames, the writer wakes, the keep-alive and the client login"
 readme = "README.md"
 version.workspace = true
 edition.workspace = true
@@ -29,7 +29,7 @@ mcrs_minecraft_move_validate.workspace = true
 mcrs_minecraft_lang.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_text_flatten.workspace = true
-tokio = { version = "1.48.0", default-features = false, features = ["sync", "io-util"] }
+tokio = { version = "1.48.0", default-features = false, features = ["sync", "io-util", "macros", "time"] }
 tracing.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]

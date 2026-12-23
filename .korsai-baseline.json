@@ -6113,11 +6113,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_packet_events::received::Received::arrived",
-      "fingerprint": "1d4937249dc5fd85"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_packet_events::table_counts::TableCounts::failures",
       "fingerprint": "b70ebc01e31caa14"
     },

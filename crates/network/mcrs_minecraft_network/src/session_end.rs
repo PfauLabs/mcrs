@@ -1,3 +1,4 @@
+use std::time::Duration;
 use std::{fmt, io};
 
 use crate::Instant;
@@ -15,6 +16,7 @@ pub enum EndReason {
     Frame(FrameError),
     Budget(Budget),
     Transform(TransformFault),
+    Timeout,
     Internal,
 }
 
@@ -26,6 +28,7 @@ impl fmt::Display for EndReason {
             Self::Frame(error) => write!(f, "a malformed frame: {error}"),
             Self::Budget(budget) => write!(f, "over a budget: {budget}"),
             Self::Transform(fault) => write!(f, "{fault}"),
+            Self::Timeout => f.write_str("the peer did not answer a keep-alive in time"),
             Self::Internal => f.write_str("a connection task ended with no reason"),
         }
     }
@@ -62,6 +65,12 @@ pub struct WriterReport {
     pub last_out: Option<i32>,
     pub busy_since: Option<Instant>,
     pub end: Option<EndReason>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ConnectionPackets {
+    pub disconnect: DisconnectBodies,
+    pub keep_alive: Option<Duration>,
 }
 
 #[derive(Clone, Debug, Default)]

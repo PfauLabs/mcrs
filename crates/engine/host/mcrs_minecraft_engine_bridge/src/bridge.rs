@@ -933,12 +933,7 @@ pub fn bridge_inbound(
                         break;
                     }
                     if let Some(trigger) = trigger {
-                        trigger.raise_arrived(
-                            commands.reborrow(),
-                            entity,
-                            pkt.payload.clone(),
-                            pkt.timestamp,
-                        );
+                        trigger.raise(commands.reborrow(), entity, pkt.payload.clone());
                     }
                     let ends_state = dispatcher.ends_state(ConnectionState::Game, pkt.id);
 

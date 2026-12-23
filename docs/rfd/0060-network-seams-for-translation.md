@@ -65,10 +65,10 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
 
 - `FrameTransform` converts the frames of one connection. `inbound` converts one source frame into
   zero or more native frames. `outbound` converts one native packet into records at the append
-  (stage 1). `frame` converts a packet in the writer task (stage 2). `disconnect` gives the body of
-  a close for a phase and a close class. The translating transform renumbers only the packet id of
-  the native body and does not use the close class. `frames_unchanged` tells the writer queue
-  that the transform changes no frame.
+  (stage 1). `frame` converts a packet in the writer task (stage 2). `connection_packet` converts a
+  packet that the connection writes on its own, a close or a keep-alive, for a phase. The
+  translating transform renumbers only the packet id of the native body. `frames_unchanged` tells
+  the writer queue that the transform changes no frame.
 - `TransformSelector` gives the transform for an endpoint profile, or none. `oldest` gives the
   oldest profile that it admits. The refusal text uses it to name the supported range.
 

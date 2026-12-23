@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, Known
 use mcrs_minecraft_engine_login::login::{
     JoinLimits, LoginPlugin, LoginSettings, NetworkCompressionThreshold, ProxyForwarding,
 };
-use mcrs_minecraft_engine_login::{KeepAlivePlugin, ServerProfile, ShutdownPlugin, StatusPlugin};
+use mcrs_minecraft_engine_login::{ServerProfile, ShutdownPlugin, StatusPlugin};
 
 use crate::dimension_worlds_plugin::DimensionWorldsPlugin;
 use crate::require::require;
@@ -108,7 +108,6 @@ impl Plugin for ServerNetworkPlugin {
         });
         app.insert_resource(self.join_limits);
         app.add_plugins(ConfigurationStatePlugin);
-        app.add_plugins(KeepAlivePlugin);
         if !app.is_plugin_added::<ClientInfoPlugin>() {
             app.add_plugins(ClientInfoPlugin);
         }

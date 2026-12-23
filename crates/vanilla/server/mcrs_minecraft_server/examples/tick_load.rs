@@ -34,7 +34,6 @@ use mcrs_minecraft_engine_cells::DimCells;
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_server::{BoundAddress, runner};
-use mcrs_minecraft_engine_world::TickInstant;
 use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -184,7 +183,6 @@ fn run_timed(mut app: App, stop: &AtomicBool, counts: &Counts) -> (Vec<TickTimes
     let mut received = Vec::new();
     while !stop.load(Ordering::Relaxed) {
         let start = Instant::now();
-        app.insert_resource(TickInstant(start));
         app.update();
         let between = Instant::now();
         runner::between_ticks(&mut app);

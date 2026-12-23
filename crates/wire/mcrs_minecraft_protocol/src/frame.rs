@@ -382,6 +382,7 @@ pub enum Translated {
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum CloseClass {
     Protocol,
+    Timeout,
     Internal,
 }
 
@@ -448,12 +449,7 @@ pub trait FrameTransform: Clone + 'static {
         Ok(())
     }
 
-    fn disconnect<'a>(
-        &'a mut self,
-        state: ConnectionState,
-        class: CloseClass,
-        native: &'a [u8],
-    ) -> &'a [u8];
+    fn connection_packet<'a>(&'a mut self, state: ConnectionState, native: &'a [u8]) -> &'a [u8];
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
@@ -493,12 +489,7 @@ impl FrameTransform for Identity {
     }
 
     #[inline]
-    fn disconnect<'a>(
-        &'a mut self,
-        _state: ConnectionState,
-        _class: CloseClass,
-        native: &'a [u8],
-    ) -> &'a [u8] {
+    fn connection_packet<'a>(&'a mut self, _state: ConnectionState, native: &'a [u8]) -> &'a [u8] {
         native
     }
 }
