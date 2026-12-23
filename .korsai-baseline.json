@@ -3203,11 +3203,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_light::light_budget::LightBudget::with_threads",
-      "fingerprint": "a31454d70e148b3c"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_vanilla_light::light_plugin::publish_light",
       "fingerprint": "10e9be5005c1b525"
     },
@@ -6480,11 +6475,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_region_file::record_payload::RecordPayload::compression",
       "fingerprint": "d236cce662a3eef9"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_region_file::region::RegionFile::read_nbt",
-      "fingerprint": "7ba13faa093aabe5"
     },
     {
       "rule": "unwired-code",
