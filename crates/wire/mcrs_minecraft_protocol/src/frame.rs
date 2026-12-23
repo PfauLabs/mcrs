@@ -385,6 +385,10 @@ pub enum Budget {
 pub trait FrameTransform: Clone + 'static {
     type Buffers: Default + Send;
 
+    type SharedForm: Eq + Clone + core::fmt::Debug + Send;
+
+    type Tally: Copy + Default + core::fmt::Debug + Send;
+
     fn capacity(buffers: &Self::Buffers) -> usize;
 
     fn inbound(
@@ -408,9 +412,19 @@ pub trait FrameTransform: Clone + 'static {
         buffers: &mut Self::Buffers,
     ) -> Result<Translated, TransformFault>;
 
-    fn frames_unchanged(&self) -> bool {
-        false
+    fn shared_form(&self, _packet: &[u8]) -> Option<Self::SharedForm> {
+        None
     }
+
+    fn tally(&self) -> Self::Tally {
+        Self::Tally::default()
+    }
+
+    fn tally_since(&self, _before: &Self::Tally) -> Self::Tally {
+        Self::Tally::default()
+    }
+
+    fn add_tally(&mut self, _change: &Self::Tally) {}
 
     fn take_inbound_fact(&mut self) -> Option<Bytes> {
         None
@@ -433,6 +447,10 @@ pub struct Identity;
 
 impl FrameTransform for Identity {
     type Buffers = ();
+
+    type SharedForm = ();
+
+    type Tally = ();
 
     #[inline]
     fn capacity((): &()) -> usize {
@@ -470,8 +488,8 @@ impl FrameTransform for Identity {
     }
 
     #[inline]
-    fn frames_unchanged(&self) -> bool {
-        true
+    fn shared_form(&self, _packet: &[u8]) -> Option<()> {
+        Some(())
     }
 
     #[inline]

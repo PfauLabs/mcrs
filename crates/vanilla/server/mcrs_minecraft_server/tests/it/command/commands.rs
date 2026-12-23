@@ -55,8 +55,8 @@ use crate::host_app::{self, PlayServer};
 use crate::mock_connection::drain_queue;
 use crate::support::{chats, player_display_name};
 use mcrs_minecraft_engine_bridge::{
-    OutboundFlush, OutboundQueue, PendingConnections, QueuedPacket, SessionConnection,
-    bridge_outbound,
+    BridgeFrames, OutboundFlush, OutboundQueue, PendingConnections, QueuedPacket,
+    SessionConnection, bridge_outbound,
 };
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_edge::{Answers, deliver_answers};
@@ -1157,6 +1157,7 @@ fn bridged_tick(server: &mut PlayServer) {
 fn bridge_packets(app: &mut bevy_app::App) {
     app.init_resource::<BridgeTelemetry>();
     app.init_resource::<PendingConnections>();
+    app.init_resource::<BridgeFrames>();
     app.init_resource::<SessionAnchors>();
     app.add_systems(OutboundFlush, bridge_outbound);
 }

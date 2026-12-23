@@ -29,6 +29,7 @@ impl Plugin for BridgePlugin {
         app.add_observer(measure_latency::<game::ServerboundKeepAlive>);
 
         app.init_resource::<bridge::PendingConnections>();
+        app.init_resource::<bridge::BridgeFrames>();
         let mut flush = Schedule::new(bridge::OutboundFlush);
         flush.set_executor(SingleThreadedExecutor::new());
         app.add_schedule(flush);

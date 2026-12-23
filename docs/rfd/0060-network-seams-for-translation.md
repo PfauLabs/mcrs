@@ -68,8 +68,10 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   zero or more native frames. `outbound` converts one native packet into records at the append
   (stage 1). `frame` converts a packet in the writer task (stage 2). `connection_packet` converts a
   packet that the connection writes on its own, a close or a keep-alive, for a phase. The
-  translating transform renumbers only the packet id of the native body. `frames_unchanged` tells
-  the writer queue that the transform changes no frame.
+  translating transform renumbers only the packet id of the native body. `shared_form` gives the
+  client form of a shared packet, or none. A form says that the output of `outbound`, and of
+  `frame` for that output, depends only on the packet and the form. `tally_since` and `add_tally`
+  keep the counters of a session that reuses the output.
 - `TransformSelector` gives the transform for an endpoint profile, or none. `oldest` gives the
   oldest profile that it admits. The refusal text uses it to name the supported range.
 
@@ -81,10 +83,13 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
 - **Inbound.** The reader task reads, decrypts, splits and decompresses a frame. Then the transform
   runs. The switch rules, the inbound phase and the movement check see native frames only.
 - **Outbound, stage 1.** Each writer appends to the writer queue. Stage 1 runs at the append.
-- **Shared frames.** A broadcast encodes a frame once. The cache of shared frames applies only to a
-  connection whose transform changes no frame. For the other connections, the queue translates the
-  shared packet. When a shared frame cannot be framed, `append_shared` returns the error to the
-  bridge. The bridge queues the packet unframed and counts the failure.
+- **Shared frames.** A broadcast encodes a frame once. The cache of shared frames holds one frame
+  for each form and compression threshold of a packet. It keeps them as long as another owner holds
+  the packet. A packet with no form takes the path of its own connection. One dispatch frames at
+  most 512 KiB of packets for a translated form, or for a packet with one recipient in the dispatch.
+  When an unchanged packet cannot be framed, `append_shared` returns the error to the bridge. The
+  bridge queues the packet unframed and counts the failure. When a translated packet cannot be
+  framed, its records stay in the queue.
 - **Outbound, stage 2.** The writer task frames the packets in their wire order. Stage 2 runs there,
   off the tick.
 
@@ -183,8 +188,9 @@ first.
   not reach the other stages, and no path exists for it. It stands until a rule needs such a fact;
   then the bounded control channel carries it.
 - A broadcast to many translated connections runs the rules once for each connection, and loses
-  the cache of shared frames. No measurement of this cost exists. It stands until the lobby
-  measures it, as RFD 59 says in "What would reopen this".
+  the cache of shared frames, for each packet with no form. Today only the chunk packet has a form.
+  No measurement of this cost exists. It stands until the lobby measures it, as RFD 59 says in
+  "What would reopen this".
 - Three trackers of the phase can disagree. Each derives from the same packets, and the login
   transcripts test the agreement. It stands.
 

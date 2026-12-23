@@ -139,9 +139,11 @@ supported range.
    native frames.
 3. Outbound, a writer appends a native packet to the writer queue. Stage 1 of the transform runs at
    the append and writes the records of the client protocol.
-4. A broadcast encodes a shared frame once. The queue translates that frame again for each
-   connection whose transform changes frames. Such a connection does not use the cache of shared
-   frames.
+4. A broadcast encodes a shared packet once. When the transform gives a client form for the
+   packet, one connection translates and frames it, and each connection with the same form and
+   compression threshold reuses the frame. The frame lives as long as the packet. The other
+   connections translate the packet again, each for itself. Today a translated connection has a
+   form only for the chunk packet.
 5. Stage 2 runs in the writer task, where the frames have their final order. It holds the rules
    that read state of the session in wire order.
 6. A close sends a disconnect body. The transform takes the native body and renumbers only its
@@ -302,7 +304,8 @@ connection does. They show each result of the table.
 
 The writer copy sees each record that the queue copy writes, in each phase. `FrameWriter` gives
 each record of a part with records, and each shared packet, to `frame`. A part with a frame of the
-shared cache skips `frame`, but only a transform with unchanged frames gets such a part. A record
+shared cache skips `frame`. That is correct because `session_down` leaves a record with an id that
+is not negative unchanged, except at the end of a level, which a shared packet is not. A record
 is in the client form. Only a record that a hop claims is in the native form, with a mark.
 
 So the writer copy sees no form between two hops. Hop 774 removes the registry
@@ -347,15 +350,18 @@ The fact record never reaches the socket:
 1. `FrameWriter::append` encodes the records that `FrameTransform::frame` writes. For a fact
    record, `FrameTransform::frame` writes no record. `session_down` returns `Unchanged` only for an id that is not negative, so the
    writer never encodes the input record.
-2. A part with a frame of the shared cache exists only for the variant `Native`. That variant writes
-   no fact.
+2. A part with a frame of the shared cache holds one packet with an id that is not negative. A
+   translated output with a fact record has two records, so it gets no frame. The writer task does
+   not call `FrameTransform::frame` for such a part, and `session_down` would leave the packet
+   unchanged.
 3. A close encodes only the native disconnect body, renumbered by `disconnect`. No record goes
    through the close path. The writer task frames each batch only through `FrameWriter::frame`, and it
    drops the batches that are left after a stop.
-4. A broadcast packet goes through `append_translation` of each connection. The fact record is in the
-   translated records of one connection, and that connection appends them to its own queue.
-   `append_unframed` carries a native packet, and only after a failure of the shared cache. Only the
-   variant `Native` uses that cache.
+4. A broadcast packet goes through `append_translation` of a connection, unless the connection
+   reuses a frame. A connection has a form only when its facts are published, so a reused frame
+   holds no fact. A fact record stays in the translated records of one connection, and that
+   connection appends them to its own queue. `append_unframed` carries a native packet, and only
+   after a failure of the shared cache with an unchanged packet.
 5. A fact that a deferred record changes reaches the writer copy at the next fence, in order with
    that record.
 
@@ -608,3 +614,7 @@ one crate, `mcrs_minecraft_protocol_translation_rules`; the crate `mcrs_minecraf
 goes. A hop is a static table, and the engine owns the skeleton. The state that one hop reads leaves
 the shared session state. The server setting `incomplete_translation` goes, and the feature of a hop
 is the only gate.
+
+2026-12-23: The cache of shared frames also serves translated connections. A transform gives the
+client form of a shared packet, and a frame lives as long as its packet. This amends point 4 of
+"The path of a frame" and points 2 and 4 of "The fact record never reaches the socket".

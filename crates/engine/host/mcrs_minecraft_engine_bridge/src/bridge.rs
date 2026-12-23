@@ -12,6 +12,8 @@ use bevy_ecs::world::World;
 #[derive(ScheduleLabel, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct OutboundFlush;
 
+pub type BridgeFrames = SharedFrames<Transform>;
+
 #[derive(Resource, Default)]
 pub struct PendingConnections {
     connections: Vec<Entity>,
@@ -330,7 +332,7 @@ const MAX_UNSENT_BYTES: usize = 256 * 1024 * 1024;
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "allocates for the disconnect text of a timed out connection, for a frame that several connections share, and for a batch above the size of a reused block"
+        reason = "allocates for the disconnect text of a timed out connection, for a frame that the packet keeps for its connections, and for a batch above the size of a reused block"
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
@@ -341,7 +343,7 @@ pub fn dispatch_encode(
     mut telemetry: ResMut<BridgeTelemetry>,
     mut pending: ResMut<PendingConnections>,
     mut every: Local<Vec<Entity>>,
-    mut frames: Local<SharedFrames>,
+    mut frames: ResMut<BridgeFrames>,
     mut buffers: Local<ConnectionBuffers>,
     mut wakes: Local<Option<WriterWakes>>,
     runtime: Option<Res<NetworkRuntime>>,
@@ -369,7 +371,7 @@ pub fn dispatch_pending(
     mut commands: Commands,
     mut telemetry: ResMut<BridgeTelemetry>,
     mut pending: ResMut<PendingConnections>,
-    mut frames: Local<SharedFrames>,
+    mut frames: ResMut<BridgeFrames>,
     mut buffers: Local<ConnectionBuffers>,
     mut wakes: Local<Option<WriterWakes>>,
     runtime: Option<Res<NetworkRuntime>>,
@@ -410,7 +412,7 @@ fn dispatch_listed(
     left_behind: &mut Vec<Entity>,
     mut commands: Commands<'_, '_>,
     telemetry: &mut BridgeTelemetry,
-    frames: &mut SharedFrames,
+    frames: &mut BridgeFrames,
     buffers: &mut ConnectionBuffers,
     wakes: &mut WriterWakes,
     flush: Flush,
@@ -463,10 +465,10 @@ fn dispatch_listed(
         }
     }
     wakes.wake_all();
-    frames.clear();
+    frames.end_dispatch();
 }
 
-fn count_recipients(queue: &OutboundQueue, frames: &mut SharedFrames) {
+fn count_recipients(queue: &OutboundQueue, frames: &mut BridgeFrames) {
     for queued in queue.iter() {
         if let QueuedPacket::Encoded(encoded) = queued {
             frames.add_recipient(&encoded.packet);
@@ -515,7 +517,7 @@ fn write_queue(
     queue: &mut OutboundQueue,
     raw: &mut RawConnection<Transform>,
     telemetry: &mut BridgeTelemetry,
-    frames: &mut SharedFrames,
+    frames: &mut BridgeFrames,
     buffers: &mut ConnectionBuffers,
     mut layer_one: Option<LayerOne<'_>>,
 ) {
@@ -644,7 +646,7 @@ fn append_encoded(
     raw: &mut RawConnection<Transform>,
     packet: Bytes,
     telemetry: &mut BridgeTelemetry,
-    frames: &mut SharedFrames,
+    frames: &mut BridgeFrames,
     buffers: &mut ConnectionBuffers,
 ) {
     let bytes = packet.len() as u64;

@@ -26,6 +26,7 @@ fn build_dispatch_world() -> World {
     MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
     world.init_resource::<BridgeTelemetry>();
     world.init_resource::<mcrs_minecraft_engine_bridge::PendingConnections>();
+    world.init_resource::<mcrs_minecraft_engine_bridge::BridgeFrames>();
     world
 }
 

@@ -25,6 +25,7 @@ fn build_join_host_app() -> App {
 
     app.init_resource::<mcrs_minecraft_engine_connection::BridgeTelemetry>();
     app.init_resource::<mcrs_minecraft_engine_bridge::PendingConnections>();
+    app.init_resource::<mcrs_minecraft_engine_bridge::BridgeFrames>();
     app.init_resource::<mcrs_minecraft_engine_session::PlayerSessionCounter>();
     app.add_message::<InboundPlayerSpawn>();
 

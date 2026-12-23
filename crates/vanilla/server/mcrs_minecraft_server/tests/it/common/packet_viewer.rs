@@ -1,5 +1,7 @@
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_bridge::{OutboundQueue, PendingConnections, dispatch_encode};
+use mcrs_minecraft_engine_bridge::{
+    BridgeFrames, OutboundQueue, PendingConnections, dispatch_encode,
+};
 use mcrs_minecraft_engine_bus::{PacketPayload, to};
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection};
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -22,6 +24,7 @@ impl PacketViewer {
         let mut world = World::new();
         world.init_resource::<BridgeTelemetry>();
         world.init_resource::<PendingConnections>();
+        world.init_resource::<BridgeFrames>();
         let (raw, frames) = make_mock_raw_connection();
         let connection = world
             .spawn((

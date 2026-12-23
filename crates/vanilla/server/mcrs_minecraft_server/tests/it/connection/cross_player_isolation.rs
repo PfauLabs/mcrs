@@ -21,6 +21,7 @@ fn cross_player_isolation() {
     MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
     world.init_resource::<mcrs_minecraft_engine_connection::BridgeTelemetry>();
     world.init_resource::<mcrs_minecraft_engine_bridge::PendingConnections>();
+    world.init_resource::<mcrs_minecraft_engine_bridge::BridgeFrames>();
 
     let session_a = PlayerSession(1);
     let socket_a = spawn_connection(&mut world);

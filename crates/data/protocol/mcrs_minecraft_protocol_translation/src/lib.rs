@@ -20,4 +20,5 @@ pub use session::HopStates;
 pub use session::Session;
 pub use session::TranslationBuffers;
 pub use transform::Role;
+pub use transform::SharedForm;
 pub use transform::Transform;

@@ -4,7 +4,10 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{FrameTransform, PacketFrame, TransformFault, Translated};
-use mcrs_minecraft_protocol_translation_core::{Counters, FACT_RECORD, TranslateError, split_id};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
+use mcrs_minecraft_protocol_translation_core::{
+    Counters, FACT_RECORD, Phase, TranslateError, split_id,
+};
 
 use crate::chain;
 use crate::hop::Hop;
@@ -22,6 +25,18 @@ pub enum Role {
     Queue,
     Writer,
     Reader,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SharedForm {
+    Native,
+    Chunk {
+        protocol: i32,
+        hashed_seed: Option<i64>,
+        level_min_y: i32,
+        level_height: i32,
+        biome_count: usize,
+    },
 }
 
 impl Transform {
@@ -88,6 +103,10 @@ fn fault_of(packet: &[u8], error: TranslateError) -> TransformFault {
 impl FrameTransform for Transform {
     type Buffers = TranslationBuffers;
 
+    type SharedForm = SharedForm;
+
+    type Tally = Counters;
+
     #[inline]
     fn capacity(buffers: &TranslationBuffers) -> usize {
         buffers.capacity()
@@ -147,9 +166,58 @@ impl FrameTransform for Transform {
         }
     }
 
+    fn shared_form(&self, packet: &[u8]) -> Option<SharedForm> {
+        let Self::Translated(hop, session, _) = self else {
+            return Some(SharedForm::Native);
+        };
+        let shared = &session.shared;
+        if shared.phase != Phase::Game
+            || !shared.registries.writer.is_published()
+            || split_id(packet).ok()?.id != play_clientbound::LEVEL_CHUNK_WITH_LIGHT
+        {
+            return None;
+        }
+        Some(SharedForm::Chunk {
+            protocol: hop.profile()?.protocol(),
+            hashed_seed: shared.hashed_seed,
+            level_min_y: shared.level_min_y?,
+            level_height: shared.level_height?,
+            biome_count: shared.registries.biome_count?,
+        })
+    }
+
     #[inline]
-    fn frames_unchanged(&self) -> bool {
-        matches!(self, Self::Native)
+    fn tally(&self) -> Counters {
+        self.counters().unwrap_or_default()
+    }
+
+    fn tally_since(&self, before: &Counters) -> Counters {
+        let Counters {
+            translated,
+            dropped,
+            degraded,
+            pruned,
+            emulated,
+            entity_cap_reached,
+            resynced,
+        } = self.tally();
+        Counters {
+            translated: translated.saturating_sub(before.translated),
+            dropped: dropped.saturating_sub(before.dropped),
+            degraded: degraded.saturating_sub(before.degraded),
+            pruned: pruned.saturating_sub(before.pruned),
+            emulated: emulated.saturating_sub(before.emulated),
+            entity_cap_reached: entity_cap_reached.saturating_sub(before.entity_cap_reached),
+            resynced: resynced.saturating_sub(before.resynced),
+        }
+    }
+
+    fn add_tally(&mut self, change: &Counters) {
+        let Self::Translated(_, session, role) = self else {
+            return;
+        };
+        *role = Some(Role::Queue);
+        session.shared.counters.add(*change);
     }
 
     fn take_inbound_fact(&mut self) -> Option<Bytes> {
