@@ -68,3 +68,5 @@ detection set to error.
   them at a wall-clock moment makes the starting world depend on thread timing.
 - **Syncing an unchanged inventory costs at most 3 us per player.** The sync compares slots in
   place and builds a stack value only to send it.
+- **A deadline that measures the network belongs to the tasks of the connection.** Do not measure
+  it in a system of the tick. A server loop publishes no clock for it.
