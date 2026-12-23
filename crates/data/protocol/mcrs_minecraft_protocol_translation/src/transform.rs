@@ -192,24 +192,7 @@ impl FrameTransform for Transform {
     }
 
     fn tally_since(&self, before: &Counters) -> Counters {
-        let Counters {
-            translated,
-            dropped,
-            degraded,
-            pruned,
-            emulated,
-            entity_cap_reached,
-            resynced,
-        } = self.tally();
-        Counters {
-            translated: translated.saturating_sub(before.translated),
-            dropped: dropped.saturating_sub(before.dropped),
-            degraded: degraded.saturating_sub(before.degraded),
-            pruned: pruned.saturating_sub(before.pruned),
-            emulated: emulated.saturating_sub(before.emulated),
-            entity_cap_reached: entity_cap_reached.saturating_sub(before.entity_cap_reached),
-            resynced: resynced.saturating_sub(before.resynced),
-        }
+        self.tally().since(before)
     }
 
     fn add_tally(&mut self, change: &Counters) {

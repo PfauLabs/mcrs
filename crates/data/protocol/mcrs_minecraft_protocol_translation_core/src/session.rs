@@ -97,6 +97,21 @@ impl Counters {
             *total = total.saturating_add(count);
         }
     }
+
+    #[must_use]
+    pub fn since(self, before: &Self) -> Self {
+        Self {
+            translated: self.translated.saturating_sub(before.translated),
+            dropped: self.dropped.saturating_sub(before.dropped),
+            degraded: self.degraded.saturating_sub(before.degraded),
+            pruned: self.pruned.saturating_sub(before.pruned),
+            emulated: self.emulated.saturating_sub(before.emulated),
+            entity_cap_reached: self
+                .entity_cap_reached
+                .saturating_sub(before.entity_cap_reached),
+            resynced: self.resynced.saturating_sub(before.resynced),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
