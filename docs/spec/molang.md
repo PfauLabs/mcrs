@@ -756,8 +756,8 @@ Provenance: `documentation`. Kind: semantic. Confidence: high.
   4. The compiler reports no load warning for a variable that no expression writes.
 - **Postconditions:**
   1. A pack that reads an engine variable of Bedrock, for example `v.attack_time`, loads.
-     The variable reads as `0.0` until a consumer specification declares it.
-  2. The consumers of milestones 1 and 2 declare no engine variable.
+     A variable that no consumer specification declares reads as `0.0`.
+  2. `molang-queries.md`, MOLQ-VAR-001, declares the engine variables of a client entity.
 
 Provenance: `documentation` (variables are missing until a write); items 1, 3 and 4:
 `design`. bedrock-samples reads 242 variables that no expression of the pack writes. Kind: semantic. Confidence: medium.

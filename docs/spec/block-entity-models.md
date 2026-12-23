@@ -22,11 +22,15 @@ the format of `entity-geometry.md`.
 - **Pose artefact**: the file
   `crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/block_entity_poses.json`. The task
   `dumpBlockEntityPoses` writes it. It has two kinds of case: `pose` and `placement`.
-- **Layer entry**: an element of `layers` in the model artefact, found by its `model` and its
-  `layer`.
+- **Layer entry**: an element of `layers` in the model artefact, found by its `model` (a
+  resource location) and its `layer` (a name). It has a texture size and a part tree.
+- **Part**: a node of the part tree of a layer entry. A part has a `pivot`, a `rotation`, a
+  `scale`, cubes and child parts. The pivot is relative to the pivot of the parent part.
+- **Absolute pivot**: the sum of the pivots of a part and of all its ancestors.
 - **Shape**: one layer entry, in the pose that this document states for it.
 - **Shape space**: the space of the parts and the cubes of a layer entry. The unit is the model
-  unit (`1/16` block). +Y points down. This is the model space of the artefact header.
+  unit (`1/16` block). +Y points down. Rotations are in radians. This is the model space of the
+  artefact header.
 - **Block space**: the space of one block. The unit is the block. The block fills `[0, 1]` on
   each axis. +X is east, +Y is up and +Z is south.
 - **Placement**: the affine map from shape space, divided by 16, to block space.
@@ -61,7 +65,24 @@ section "Semantics, not accidents".
 
 - **Inputs:** a layer entry, and the pose case of section 3 for that layer entry, if one exists.
 - **Behavior:**
-  1. The conversion of `mob-pig.md`, MPIG-ART-001, applies, with the changes of items 2 to 6.
+  1. The basic conversion has these steps. Items 2 to 6 change them:
+     1. The top part of the layer entry has the pivot `(0, 0, 0)`, no rotation and no cube. It is
+        not a bone. Each child part of the top part becomes a bone without a parent.
+     2. Each other part becomes a bone with the same name. The bone of its parent part is its
+        parent bone.
+     3. Let `A = (ax, ay, az)` be the absolute pivot of the part. The bone pivot in file space is
+        `(ax, 24 − ay, az)`.
+     4. The bone rotation in file space is the part rotation, converted from radians to degrees.
+        The signs do not change.
+     5. Each cube of the part becomes a cube of the bone. Its origin in file space is
+        `(ax + cx, 24 − (ay + cy + sy), az + cz)`, with `(cx, cy, cz)` the `corner` of the cube and
+        `(sx, sy, sz)` its `size`. The cube keeps its `size`, its `uv` and its `mirror`. Its
+        `inflate` is the first element of the artefact `inflate`.
+     6. The texture size of the geometry is `texture_width` and `texture_height`.
+     7. The geometry file uses the format of `entity-geometry.md`, EGEO-FMT-003, with box UV.
+     8. Each element of `faces` of a cube has an `internal_direction`. It names the face in internal
+        space: `up`, `down`, `east` (+X), `west` (−X), `north` (−Z) or `south` (+Z). The `normal`
+        and the `vertices` of the face are in shape space.
   2. When a pose case exists, each part takes the `position`, the `rotation` and the `scale` of
      the pose case, instead of its `pivot`, its `rotation` and its `scale`. The pose case names
      each part by its path, for example `root/head/jaw`.
@@ -82,10 +103,16 @@ section "Semantics, not accidents".
      (EGEO-UV-003). Each face rectangle is the rectangle of EGEO-UV-001 with the exact sizes
      `w = sx`, `h = sy` and `d = sz`, not the sizes rounded down. Item 3 and item 4 also use the
      exact sizes for such a cube.
-- **Postconditions:** each layer entry of section 4 converts with no error. A part with a scale
-  that is not uniform is still refused.
+- **Postconditions:**
+  1. A point of a cube with the artefact position `(x, y, z)`, relative to the absolute pivot of its
+     part, is at the file position `(ax + x, 24 − (ay + y), az + z)` in the rest pose.
+  2. Each layer entry of section 4 converts with no error.
+- **Conditions that the conversion refuses:** a part with a scale that is not uniform, an `inflate`
+  whose three values are not all equal, and a `uv_scale` that is not `(1, 1)`. The conversion stops
+  with an error that names the layer entry.
 
-Provenance: `source_suggested_black_box_confirmed` (the model artefact: `minecraft:dragon_skull`
+Provenance: `source_suggested_black_box_confirmed` (the model artefact: the cube `faces` of each
+layer entry give the vertices and the texture coordinates of the box UV; `minecraft:dragon_skull`
 has the scale `0.75` on the part `head`; `minecraft:double_chest_left` lists five faces;
 `minecraft:decorated_pot_sides` lists one face; `minecraft:decorated_pot_base` has the cube `uv`
 `(−14, 13)`). Kind: semantic. Confidence: high.
@@ -120,13 +147,13 @@ high.
   EGEO-SPACE-002), and the placement `P` of the shape.
 - **Behavior:**
   1. The point in file space is `f = (−i.x, i.y, i.z)`.
-  2. The point in shape space is `a = (f.x, 24 − f.y, f.z)`. This inverts MPIG-ART-001,
+  2. The point in shape space is `a = (f.x, 24 − f.y, f.z)`. This inverts BEM-ART-001,
      postcondition 1.
   3. The point in block space is `P · (a / 16)`.
 - **Postconditions:** a vertex of the baked geometry is at the block-space position of the
   same vertex of the artefact face, transformed by the placement.
 
-Provenance: `design` (the composition of MPIG-ART-001 and EGEO-SPACE-002). Kind: semantic.
+Provenance: `design` (the composition of BEM-ART-001 and EGEO-SPACE-002). Kind: semantic.
 Confidence: high.
 
 ---

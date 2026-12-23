@@ -1,6 +1,6 @@
 # Entity geometry: behavioural specification
 
-Format reference: Bedrock resource pack, `Mojang/bedrock-samples` `1.26.60.5`.
+Format reference: Bedrock resource pack, `Mojang/bedrock-samples` `v1.26.70.3`.
 
 Version: see `assets/minecraft/version.json`.
 
@@ -14,7 +14,9 @@ document also states the layout of the entity pack, which `entity-animation.md` 
 ### 0.1 Terms
 
 - **Entity pack**: the directory tree `assets/mcrs/entity/` of a pack root, with the
-  subdirectories of EGEO-PACK-001.
+  subdirectories of EGEO-PACK-001. The Bedrock pack is also an entity pack.
+- **Bedrock pack**: the directory `resource_pack/` of `Mojang/bedrock-samples` at the tag
+  `v1.26.70.3` (EGEO-PACK-004).
 - **Content error**: a defect in a file of the entity pack. The client logs the content error
   with the path of the file. The client continues to load the other files.
 - **Model unit**: 1/16 of a block.
@@ -88,6 +90,7 @@ model in the world (`client-entity-render.md`).
      extension `.json`.
   4. The path of a file has no meaning other than its kind. The identifiers come from the
      content of the file.
+  5. The Bedrock pack has another layout (EGEO-PACK-004). Items 3 and 4 apply to it.
 - **Postconditions:** a file outside these subdirectories is not read.
 
 Provenance: `design`. Kind: semantic. Confidence: high.
@@ -126,6 +129,38 @@ medium.
 
 Provenance: `documentation` (vanilla Bedrock resource pack: some files contain comments,
 commas after the last element, and a duplicate key). Kind: semantic. Confidence: high.
+
+### EGEO-PACK-004: The Bedrock pack
+
+- **Inputs:** the files of `resource_pack/` of `Mojang/bedrock-samples` at the tag `v1.26.70.3`.
+- **Behavior:**
+  1. The client uses the Bedrock pack as one pack root. It is the lowest layer. Each other pack
+     root replaces a definition of the Bedrock pack (EGEO-PACK-002, item 5).
+  2. The subdirectory selects the kind of each file:
+
+| Subdirectory | Kind |
+|--------------|------|
+| `models/` | geometry file |
+| `animations/` | animation file |
+| `animation_controllers/` | animation controller file |
+| `render_controllers/` | render controller file |
+| `entity/` | client entity file |
+| `textures/` | image that a client entity file names (`client-entity-definition.md`, CENT-FILE-003) |
+
+  3. The client uses each file with no edit. No step converts a file, corrects a file or gives
+     another file in its place.
+  4. A file of the Bedrock pack that draws a wrong picture shows a defect in a rule of the client
+     or in an input that the host gives. The correction goes there, never into the file.
+  5. The client can leave out a file when no client entity in use refers to it. The client logs
+     no content error for a file that it leaves out.
+  6. When the client has no copy of the Bedrock pack, the pack has no definition. An entity type
+     that only this pack defines is not drawn (`client-entity-definition.md`, CENT-SEL-001,
+     item 2).
+- **Postconditions:** the frog (`mob-frog.md`), the pig (`mob-pig.md`) and the player
+  (`client-player-render.md`) look and move as the original files state.
+
+Provenance: `documentation` for the layout; `design` for the layer and for items 3 to 6. Kind:
+semantic; unspecified for item 5. Confidence: high.
 
 ---
 
@@ -431,14 +466,16 @@ Provenance: `documentation`. Kind: semantic. Confidence: medium.
 - **Inputs:** a rectangle in texels, and the texture size `(TW, TH)` of the geometry.
 - **Behavior:**
   1. The normalised coordinates are `(u / TW, v / TH)`.
-  2. When the geometry does not set the texture size, the texture size is `(16, 16)`. The
-     client logs a warning one time for each geometry. A width or a height of 0 or less counts
-     as not set. Thus such a geometry also uses `(16, 16)` and gives the warning.
+  2. When the geometry does not set the texture size, the texture size is `(64, 64)`. A width or
+     a height of 0 or less counts as not set. This is not a content error.
   3. The client never uses the size of an image for the texture size.
 - **Postconditions:** the baked geometry does not depend on the image that an entity uses. An
   image with a larger size than the texture size maps to the same rectangles.
 
-Provenance: `documentation` for 1; `design` for 2 and 3. Kind: semantic. Confidence: high.
+Provenance: `documentation` for 1; `design` for 3 and for the second sentence of 2; `documentation`
+for the size in 2: the geometries `geometry.humanoid.custom`, `geometry.humanoid.customSlim` and
+`geometry.quadruped` of the Bedrock pack set no texture size, and the box UV of the player
+covers an image of 64 by 64 texels. Kind: semantic. Confidence: high for 1 and 3; medium for 2.
 
 ### EGEO-UV-005: Corners of a face
 

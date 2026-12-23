@@ -77,8 +77,8 @@ These subjects are in other documents:
 - the dimensions of each pose and the selection: `entity-physics.md`, PHY-BOX-003 to PHY-BOX-007;
 - the crouch state of the local player: PHY-INP-010;
 - the camera at the eye height: `client-camera.md`, CCAM-EYE-001 and CCAM-EYE-002;
-- the walk and the crouch of the player model: `client-player-render.md`, CPR-POSE-002 and
-  CPR-POSE-003;
+- the model, the clips and the walk of the player: `client-player-render.md`. The files of the
+  Bedrock pack give them;
 - the figure in the inventory screen: CPR-FIG-002;
 - the figure in the creative screen: `client-creative-inventory.md`, CCI-LAY-007.
 
@@ -410,15 +410,13 @@ uses its own pose for these results:
 - the eye height of the target ray (CBK-TGT-002) and of the camera (CCAM-EYE-001);
 - the sneak speed while it crouches or crawls (PHY-INP-001, step 5);
 - the crouch of its model in a third-person view, which follows the crouch state of PHY-INP-010;
-- the swimming rotation, swim amount, in-water flag and limb animation of its model in a
-  third-person view, which follow POSE-REN-003, POSE-REN-006 and POSE-REN-008 using its own pose,
-  its own in-water flag (CENTS-FLAG-002) and its own swim amount.
+- the swim, the crawl, the sleep and the flight of its model in a third-person view. They follow
+  section 5 with its own pose and its own swim amount.
 
 **POSE-CLI-004** (`source_suggested`, semantic, confidence: medium). A client never selects the pose
 of a remote player. The pose of a remote player is the last value of index 6 (CENTS-DATA-001). The
 box and the eye height follow at once (POSE-SRV-010). The client still ticks the remote player
-for the values of section 5: the swim amount, the fall-fly ticks and the in-water flag
-(CENTS-FLAG-002).
+for the values of section 5: the swim amount and the fall-fly ticks.
 
 **POSE-CLI-005** (`source_suggested`, semantic, confidence: medium). When a client receives a
 sleeping position for an entity, and a block with the tag `beds` is at that position, it moves the
@@ -427,48 +425,50 @@ entity to the point of POSE-SRV-006, step 2.
 ## 5. Drawing of a player model
 
 POSE-REN-001 to POSE-REN-008 apply to each player model that the client draws, including the local
-player in a third-person view (POSE-CLI-003). POSE-REN-009 applies to a remote player only. These
-rules extend CEREN-PLACE-002 for a player. `C` is the age of the entity plus `pt`. `pitch` is the
-frame value of the pitch. `s` is the scale of CEREN-PLACE-002.
+player in a third-person view (POSE-CLI-003). POSE-REN-009 applies to a remote player only. The clips
+of the player come from the Bedrock pack (`client-player-render.md`, CPR-MODEL-001). They own a part of
+the turns of the full model. The rules of this section state the other part, and the values that the
+clips read. `client-player-render.md`, CPR-POSE-004, gives the owner of each transform.
 
-**POSE-REN-001** (`source_suggested`, client agreement, confidence: medium). Step 4 of
+These rules extend CEREN-PLACE-002 for a player. `C` is the age of the entity plus `pt`. `pitch` is the
+frame value of the pitch.
+
+**POSE-REN-001** (`source_suggested`, `design` for 1, client agreement, confidence: medium). Step 4 of
 CEREN-PLACE-002 uses the pose rotation `M = M_base · M_player`. `M_base` is the first case of this
 list that applies:
 
-1. the frame death time is more than 0: the death tilt of CEREN-PLACE-003;
-2. the spin attack is on: `Rx(−90 − pitch) · Ry(−75 · C)`;
-3. the pose is `sleeping`: `Ry(a) · Rz(90) · Ry(270)`, with `a` from POSE-REN-002;
+1. the pose is `sleeping`: the identity. The clip of the file gives the full turn;
+2. the frame death time is more than 0: the death tilt of CEREN-PLACE-003;
+3. the spin attack is on: `Rx(−90 − pitch) · Ry(−75 · C)`;
 4. the entity is upside down: as CEREN-PLACE-005;
 5. else, the identity.
 
-`M_player` is POSE-REN-003. When the pose is `sleeping`, the client skips step 5 of
-CEREN-PLACE-002.
+`M_player` is POSE-REN-003. Step 5 of CEREN-PLACE-002 applies in each pose, also in `sleeping`,
+because the clip removes the body yaw again.
 
-**POSE-REN-002** (`source_suggested`, client agreement, confidence: medium). The bed of a sleeping
-player is the block with the tag `beds` at its sleeping position. The angle `a` comes from the
-property `facing` of that bed:
+**POSE-REN-002** (`source_suggested` for the bed, `design` for the owner of the turn, client agreement,
+confidence: medium). The bed of a sleeping player is the block with the tag `beds` at its sleeping
+position. The angle `a` comes from the property `facing` of that bed:
 
-| `facing` | `a` | `(dx, dz)` |
-|----------|-----|------------|
-| `south` | 90 | (0, 1) |
-| `west` | 0 | (−1, 0) |
-| `north` | 270 | (0, −1) |
-| `east` | 180 | (1, 0) |
+| `facing` | `a` |
+|----------|-----|
+| `south` | 90 |
+| `west` | 0 |
+| `north` | 270 |
+| `east` | 180 |
 
-With a bed, the client also moves the model by `(−dx · k, 0, −dz · k)` blocks after step 6 of
-CEREN-PLACE-002, with `k = 1.62 · s − 0.1`. With no bed, `a` is the body yaw `b`, and the model
-does not move.
+With no bed, `a` is the body yaw `b`. The query `sleep_rotation` gives `a` (`molang-queries.md`,
+MOLQ-ROT-001). The clip of the file reads it. The clip lays the model on its back, with the head to
+the pillow, and moves the model away from the pillow. The client applies no other turn and no other
+move for a sleep.
 
-**POSE-REN-003** (`source_suggested`, client agreement, confidence: medium). `M_player` is the
-first case that applies:
+**POSE-REN-003** (`source_suggested` for 1, `design` for 2, client agreement, confidence: medium).
+`M_player` is the first case that applies:
 
 1. Fall flying is on. `M_player = X · Ry(φ)`, where `φ` is in radians (POSE-REN-005). `X` is
    `Rx(g · (−90 − pitch))`, with `g` from POSE-REN-004. When the spin attack is on, `X` is the
    identity.
-2. The frame swim amount `w` (POSE-REN-006) is more than 0. Let `t = −90 − pitch` when the
-   in-water flag is on (CENTS-FLAG-002), else `t = −90`. `M_player = Rx(w · t) · T`, where `T`
-   moves by `(0, −1, 0.3)` blocks when the pose is `swimming`, and else is the identity.
-3. Else, the identity.
+2. Else, the identity. The clips of the file give the turn and the move of a swim and of a crawl.
 
 **POSE-REN-004** (`source_suggested`, client agreement, confidence: medium). The fall-fly ticks
 `n` of a player increase by 1 in each client tick while fall flying is on. They are 0 in each
@@ -485,37 +485,23 @@ Else, the client does not apply `Ry(φ)`.
 **POSE-REN-006** (`source_suggested`, client agreement, confidence: medium). The swim amount of a
 player starts at 0. In each client tick, it moves by 0.09 toward 1 when the pose is `swimming`, and
 by 0.09 toward 0 in other poses. It stays in 0 to 1. The frame swim amount `w` is its frame value.
+The variable `swim_amount` of the files is `w` (`molang-queries.md`, MOLQ-VAR-001). When fall flying is
+on, the variable is 0, so that the turn of the swim does not add to the turn of POSE-REN-003.
 
-**POSE-REN-007** (`source_suggested`, client agreement, confidence: medium). While fall flying is
-on, the head of the model has the rotation −45 about X. The rotations about X of the arms and the
-legs from the walk (CPR-POSE-002) are divided by `max(1, (|u|² / 0.2)³)`. Here `u` is the
-velocity of the current tick. Angles of model parts are in the file space of
-`client-player-render.md`.
+**POSE-REN-007** (`source_suggested`, `documentation` for the use, client agreement, confidence:
+medium). The variable `gliding_speed_value` of the files is `max(1, (|u|² / 0.2)³)` while fall flying is
+on, and 1 in each other tick. Here `u` is the velocity of the current tick in blocks per tick. The files
+divide the walk angles of the arms and the legs by this value (CPR-POSE-002). The query `is_gliding`
+selects the head rotation of −45 about X.
 
-**POSE-REN-008** (`source_suggested`, client agreement, confidence: medium). When `w` > 0, the
-model parts move toward the swim targets after the walk and the crouch. `lerp(w, a, b)` is
-`a + w · (b − a)`. A short lerp goes on the shorter way around the circle.
-
-1. Head, when fall flying is off: X is the short lerp by `w` from its value to −45.
-2. Legs: X is `lerp(w, walk, 17.1887 · cos(p / 3))` for the right leg, and
-   `lerp(w, walk, −17.1887 · cos(p / 3))` for the left leg. `p` is the walk position of
-   CPR-POSE-002.
-3. Arms, when the player does not use an item. Let `m = p mod 26`, `q(x) = x² − 65x` and
-   `r = q(m) / q(14)`. The targets `(X, Y, Z)` of the right arm are:
-
-| Range | `u` | Right arm target |
-|-------|-----|------------------|
-| `m` < 14 | | `(0, 180, 180 − 107.1868 · r)` |
-| 14 ≤ `m` < 22 | `(m − 14) / 8` | `(90 · u, 180, 72.8132 + 107.1868 · u)` |
-| 22 ≤ `m` < 26 | `(m − 22) / 4` | `(90 − 90 · u, 180, 180)` |
-
-   The left arm has the target `(X, 180, 360 − Z)`, with `X` and `Z` of the right arm. The
-   right arm uses `lerp` for each axis. The left arm uses the short lerp for each axis.
-4. The amount of an arm is `w`. It is 0 for an arm that swings, and for an arm with the arm pose
-   of a spear.
+**POSE-REN-008** (`documentation`, client agreement, confidence: high). The clips of the Bedrock pack
+give the turns and the moves of the bones for these states: walk, crouch, swim, crawl, sleep, ride and
+spin attack. The client does not write a bone of the model by another rule. A state that has no clip in
+the pack changes only the placement.
 
 **POSE-REN-009** (`source_suggested`, client agreement, confidence: medium). A remote player in the
-pose `crouching` has the crouch of CPR-POSE-003. The client reads the pose for it, not bit 1.
+pose `crouching` has the crouch of CPR-POSE-003. The query `is_sneaking` of a player reads the pose,
+not bit 1.
 
 ## 6. Boundaries for bots, proxies, viewers and plugins
 
@@ -527,7 +513,7 @@ parts. Each part takes only the values that it names as input:
 | selection | PHY-BOX-006, POSE-SRV, POSE-CLI-001 | the inputs of POSE-SRV-002, the current pose and the blocks around the player | a pose |
 | dimensions | PHY-BOX-003, PHY-BOX-004, POSE-SRV-010 | a pose and the scale | the box and the eye height |
 | synchronization | POSE-NET | a pose and the flags | entity data entries |
-| drawing | POSE-REN | the entries of POSE-NET-002, the pitch, the head yaw, the velocity and the client ticks | a pose rotation and part angles |
+| drawing | POSE-REN | the entries of POSE-NET-002, the pitch, the head yaw, the velocity and the client ticks | a pose rotation, and values for the files of the player |
 
 Reason: a bot needs the selection without the drawing, and a viewer needs the drawing without the
 selection. A plugin replaces the output of the selection and keeps the other parts.
@@ -539,8 +525,8 @@ eye height for its target ray (POSE-CLI-003).
 **POSE-API-003** (`design`, semantic, confidence: medium). A proxy or a viewer reads the entries of
 POSE-NET-002 with no world simulation. It gets the box and the eye height from the pose by
 PHY-BOX-003 and PHY-BOX-004. A viewer that draws counts the swim amount (POSE-REN-006) and the
-fall-fly ticks (POSE-REN-004) with its own client ticks. The in-water flag needs the fluids of the
-world. A viewer with no fluids uses the off value of the flag.
+fall-fly ticks (POSE-REN-004) with its own client ticks. The drawing needs no fluid of the world. It
+needs the bed of a sleeping player. A viewer with no blocks uses the case "no bed" of POSE-REN-002.
 
 **POSE-API-004** (`design`, semantic, confidence: medium). The server gives a plugin point after
 the selection of each player tick. A plugin can replace the selected pose there, or keep the
@@ -558,7 +544,11 @@ client limits what each player sees:
 ## 7. Intentional deviations
 
 POSE-NET-003 sends no index 6 to the own player. CK-DEV-006 of `client-knowledge.md` records this
-difference. No other rule of this document is a deviation from the reference.
+difference.
+
+POSE-REN-002, POSE-REN-003 and POSE-REN-008 give the turns of a sleep, of a swim and of a crawl to the
+clips of the Bedrock pack. CPR-DEV-008 of `client-player-render.md` records the difference. No other rule
+of this document is a deviation from the reference.
 
 ## 8. Known vanilla quirks
 
@@ -645,5 +635,6 @@ These checks have not run. Each needs a change to a tool first.
   tick (POSE-CLI-001).
 - **E6** (render). With two clients, make the first player crouch, crawl, swim, glide, sleep in a
   bed of each `facing`, and do a riptide. Take a screenshot at the second client from a fixed
-  camera in each case. Compare with the mcrs client at the same state (POSE-REN-001 to
-  POSE-REN-009).
+  camera in each case. Compare the placement with the mcrs client at the same state: the turn and the
+  lean of a flight, the turn of a riptide, and the direction of the head of a player in a bed
+  (POSE-REN-001 to POSE-REN-005). The angles of the parts differ (CPR-DEV-008), so do not compare them.

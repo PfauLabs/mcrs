@@ -1033,7 +1033,7 @@ of depth 1. Record the flag with a test mod. Compare it with the top of the wate
 | eye position | the frame position plus `(0, eye height, 0)` | — |
 | in-water flag | the flag of the last tick (CENTS-FLAG-002) | `is_in_water` |
 | upside down | the custom name of index 2 (`client-entity-render.md`, CEREN-PLACE-005) | — (it negates the relative head yaw and the pitch) |
-| vehicle and riders | `0.0` | `is_riding`, `has_rider` |
+| vehicle and riders | the passenger links (CENTS-RIDE-002) at the end of the last tick | `is_riding`, `has_rider` |
 
   The eye height is the term of section 0.1. The renderer and the queries read these values
   from one record of the frame.

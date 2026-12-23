@@ -1,6 +1,6 @@
 # Entity animation: behavioural specification
 
-Format reference: Bedrock resource pack, `Mojang/bedrock-samples` `1.26.60.5`.
+Format reference: Bedrock resource pack, `Mojang/bedrock-samples` `v1.26.70.3`.
 
 Version: see `assets/minecraft/version.json`.
 
@@ -726,8 +726,8 @@ architecture (`docs/molang.md` and `docs/entity-render.md`). Only the result is 
      another kind: over the cap, the client draws the entity as an impostor under that rule,
      and it does not compute the pose on the CPU.
   4. A locator, a leash point and a test use the reference pose.
-  5. Each parity test of a pose cites this rule for its tolerance. The documents
-     `client-entity-render.md`, `mob-pig.md` and `mob-frog.md` use these limits.
+  5. Each parity test of a pose cites this rule for its tolerance. The document
+     `client-entity-render.md` uses these limits.
   6. The limits apply to an entity that the client draws with its full rig. An impostor of
      CEREN-VIS-003 has no pose to compare.
   7. A test does not apply the limits to a value at a discontinuity of an inexact function.

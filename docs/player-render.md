@@ -87,12 +87,11 @@ The light of an entity changes only when its eye enters another block, as before
   host with no world gives a resource that holds each column.
 - **`PlayerModel` becomes an enum `{ Wide, Slim }`.** The renderer names a model and not a
   profile, so it does not link `mcrs_minecraft_profile`. The client maps `PlayerModelType` to it.
-- **The player has the bones `root` and `waist`; the body, the head and the arms are children
-  of `waist`.** A turn of the body then does not tilt the axis of the head yaw, so the crouch
-  agrees with the game. The animation file of the player does not change.
-- **The limbs are not split, and there is no bend.** A lower bone can come later as a child of
-  the limb bone with no change of a name or a pivot (CPR-MODEL-005). A closed seam needs faces
-  that follow two bones, which the face records do not have.
+- **The player has the bones of the original Bedrock geometry.** The names, the parents and the
+  pivots come from the pinned file (`docs/spec/client-player-render.md`, CPR-MODEL-002). The clips
+  of the same pack address them.
+- **The limbs are not split, and there is no bend.** A closed seam needs faces that follow two
+  bones, which the face records do not have.
 
 No other public name of the player work changes. `PlayerSkin`, `SkinImage`, `SkinError`,
 `SKIN_SIDE`, `SKIN_SLOTS`, `HostEntity`, `host_living_entity` and `move_entity` keep their names.
@@ -105,8 +104,8 @@ children of the body. The other family has flat bones below one bone for the ful
 lets each animation file give its own parents and pivots. The names and the pivots agree, except
 that the body box is `body` in one family and `torso` in the other.
 
-Thus the model fixes the names and the pivots, and it keeps the parents that the game pose
-needs. A pose layer brings its own parents (section 4.4).
+Thus the model keeps the names, the pivots and the parents of the Bedrock file. A pose
+layer brings its own parents (section 4.4).
 
 ## 4. Later consumers
 
