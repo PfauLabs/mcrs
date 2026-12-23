@@ -127,6 +127,7 @@ mod tests {
 
     use super::*;
     use crate::column_generation::{GenerationAnswer, GenerationOutcome};
+    use crate::column_store::ColumnStoreOutput;
     use crate::heightmap::PendingColumnHeightmaps;
     use crate::stored_columns_landing::tests::empty_column;
     use crate::stored_columns_landing::{PendingColumnFacts, land_stored_columns};
@@ -199,6 +200,16 @@ mod tests {
         }
     }
 
+    fn step(world: &mut World, stored: Vec<ColumnStoreOutput>, generated: Vec<GenerationAnswer>) {
+        let mut store = world.resource_mut::<ColumnStoreLink>();
+        store.receive(stored);
+        store.receive_generated(generated);
+        world.run_system_once(land_stored_columns).unwrap();
+        world
+            .run_system_once(advance_production::<NoHeldColumns>)
+            .unwrap();
+    }
+
     #[test]
     fn a_column_that_waits_for_a_failed_neighbour_does_not_fetch_it_again() {
         let waiting = ColumnPos::new(0, 0);
@@ -244,13 +255,7 @@ mod tests {
             ),
         ];
         for (stored, generated) in answers {
-            let mut store = world.resource_mut::<ColumnStoreLink>();
-            store.receive(stored);
-            store.receive_generated(generated);
-            world.run_system_once(land_stored_columns).unwrap();
-            world
-                .run_system_once(advance_production::<NoHeldColumns>)
-                .unwrap();
+            step(&mut world, stored, generated);
         }
 
         assert!(
@@ -317,13 +322,7 @@ mod tests {
             ),
         ];
         for (stored, generated) in answers {
-            let mut store = world.resource_mut::<ColumnStoreLink>();
-            store.receive(stored);
-            store.receive_generated(generated);
-            world.run_system_once(land_stored_columns).unwrap();
-            world
-                .run_system_once(advance_production::<NoHeldColumns>)
-                .unwrap();
+            step(&mut world, stored, generated);
         }
 
         assert!(

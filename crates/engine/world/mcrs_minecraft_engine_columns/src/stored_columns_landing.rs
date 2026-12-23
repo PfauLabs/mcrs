@@ -213,10 +213,7 @@ pub(crate) fn retry_unreadable_columns(
         }
         needed
     });
-    unreadable.sort_unstable_by_key(|&column| {
-        let region = RegionPos::from(column);
-        (region.x, region.z, column)
-    });
+    unreadable.sort_unstable_by_key(|&column| (RegionPos::from(column), column));
     for region in unreadable.chunk_by(|&a, &b| RegionPos::from(a) == RegionPos::from(b)) {
         if let Some(&probe) = region.get(*attempt % region.len()) {
             store.probe(probe);

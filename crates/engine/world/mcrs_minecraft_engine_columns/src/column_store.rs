@@ -191,7 +191,7 @@ impl ColumnStoreLink {
             let column = *answer.key();
             self.note_answered(column);
             self.send_waiting_gets();
-            if self.awaits(column, ReadFrom::Store) {
+            if self.awaits_store(column) {
                 if !matches!(answer, StoreOutput::Unreadable { .. }) {
                     self.note_readable(column);
                 }
@@ -203,23 +203,23 @@ impl ColumnStoreLink {
 
     pub(crate) fn next_generated(&mut self) -> Option<GenerationAnswer> {
         while let Some(answer) = self.generated.pop_front() {
-            if self.awaits(answer.column, ReadFrom::Generation) {
+            let awaited = self
+                .reads
+                .get(&answer.column)
+                .is_some_and(|read| read.from == ReadFrom::Generation);
+            if awaited {
                 return Some(answer);
             }
         }
         None
     }
 
-    fn awaits(&self, column: ColumnPos, from: ReadFrom) -> bool {
-        self.reads.get(&column).is_some_and(|read| {
-            read.from == from
-                && match from {
-                    ReadFrom::Store => {
-                        read.get == GetTurn::Sent && !self.gets_by_column.contains_key(&column)
-                    }
-                    ReadFrom::Generation => true,
-                }
-        })
+    fn awaits_store(&self, column: ColumnPos) -> bool {
+        !self.gets_by_column.contains_key(&column)
+            && self
+                .reads
+                .get(&column)
+                .is_some_and(|read| read.from == ReadFrom::Store && read.get == GetTurn::Sent)
     }
 
     pub(crate) fn await_retry(&mut self, column: ColumnPos) {
@@ -262,9 +262,7 @@ impl ColumnStoreLink {
     pub(crate) fn unreadable_columns(&self) -> impl Iterator<Item = ColumnPos> + '_ {
         self.reads
             .iter()
-            .filter(|(_, read)| {
-                read.saved == SavedColumn::Unreadable && read.get == GetTurn::Answered
-            })
+            .filter(|(_, read)| read.get == GetTurn::Answered)
             .map(|(&column, _)| column)
     }
 
@@ -396,8 +394,7 @@ impl ColumnStoreLink {
         self.refused.contains_key(&column)
     }
 
-    #[must_use]
-    pub fn is_withheld(&self, column: ColumnPos) -> bool {
+    pub(crate) fn is_withheld(&self, column: ColumnPos) -> bool {
         self.is_refused(column) || self.is_unreadable(column)
     }
 

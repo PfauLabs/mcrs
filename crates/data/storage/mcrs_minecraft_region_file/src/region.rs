@@ -686,7 +686,7 @@ fn absence_or(source: io::Error, path: &Path) -> io::Error {
 }
 
 fn is_absent(path: &Path) -> bool {
-    fs::metadata(path).is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
+    matches!(path.try_exists(), Ok(false))
 }
 
 fn read_sectors(mut file: &File, record: Record) -> std::io::Result<Vec<u8>> {

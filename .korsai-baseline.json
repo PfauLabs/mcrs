@@ -6593,16 +6593,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_region_file::region::RegionFile::path",
-      "fingerprint": "574d488c14399ab1"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_region_file::region::RegionFile::pos",
-      "fingerprint": "57722253e3d28d28"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_region_file::region::RegionFile::read_nbt",
       "fingerprint": "7ba13faa093aabe5"
     },
