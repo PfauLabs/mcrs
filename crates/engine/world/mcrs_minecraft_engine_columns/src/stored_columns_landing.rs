@@ -219,7 +219,7 @@ pub(crate) fn retry_unreadable_columns(
     });
     for region in unreadable.chunk_by(|&a, &b| RegionPos::from(a) == RegionPos::from(b)) {
         if let Some(&probe) = region.get(*attempt % region.len()) {
-            store.get_from_store(probe);
+            store.probe(probe);
         }
     }
     unreadable.clear();

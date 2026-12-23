@@ -62,6 +62,7 @@ enum GetTurn {
 enum SavedColumn {
     Unknown,
     Unreadable,
+    Probed,
 }
 
 impl ColumnRead {
@@ -230,7 +231,11 @@ impl ColumnStoreLink {
 
     fn note_readable(&mut self, column: ColumnPos) {
         let region = RegionPos::from(column);
-        if self.is_unreadable(column) && !self.recovered.contains(&region) {
+        let probed = self
+            .reads
+            .get(&column)
+            .is_some_and(|read| read.saved == SavedColumn::Probed);
+        if probed && !self.recovered.contains(&region) {
             self.recovered.push(region);
         }
     }
@@ -243,6 +248,13 @@ impl ColumnStoreLink {
         self.recovered.clear();
         columns.sort_unstable();
         for column in columns.drain(..) {
+            self.get_from_store(column);
+        }
+    }
+
+    pub(crate) fn probe(&mut self, column: ColumnPos) {
+        if let Some(read) = self.reads.get_mut(&column) {
+            read.saved = SavedColumn::Probed;
             self.get_from_store(column);
         }
     }
@@ -278,7 +290,7 @@ impl ColumnStoreLink {
         self.gets_in_flight = self.gets_in_flight.saturating_sub(1);
     }
 
-    pub(crate) fn get_from_store(&mut self, column: ColumnPos) {
+    fn get_from_store(&mut self, column: ColumnPos) {
         if self
             .reads
             .get(&column)
@@ -392,7 +404,7 @@ impl ColumnStoreLink {
     fn is_unreadable(&self, column: ColumnPos) -> bool {
         self.reads
             .get(&column)
-            .is_some_and(|read| read.saved == SavedColumn::Unreadable)
+            .is_some_and(|read| read.saved != SavedColumn::Unknown)
     }
 
     pub(crate) fn release_refused(&mut self, column: ColumnPos, section: Entity) {
