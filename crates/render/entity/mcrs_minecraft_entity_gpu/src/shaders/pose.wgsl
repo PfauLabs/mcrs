@@ -194,5 +194,6 @@ fn pose(@builtin(global_invocation_id) id: vec3<u32>) {
     instance.row2 = vec4<f32>(linear[0].z, linear[1].z, linear[2].z, translation.z);
     instance.overlay = entity_overlay(state, whole_age, death_time > 0.0);
     instance.light = entity_light(state);
+    instance.entry = entry;
     instances[index] = instance;
 }

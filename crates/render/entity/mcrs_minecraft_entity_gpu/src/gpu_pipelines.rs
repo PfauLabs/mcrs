@@ -178,7 +178,6 @@ fn compute_header(library: &EntityLibrary) -> String {
             .replace("#{ARRAYS}", &arrays_count.to_string())
             .replace("#{VARIANTS}", &variants_count.to_string())
             .replace("#{MODELS}", &library.models.len().max(1).to_string())
-            .replace("#{BONES}", &library.bones.len().max(1).to_string())
             .replace("#{FIRST_COVER}", &first_cover.to_string())
 }
 
@@ -521,7 +520,7 @@ mod tests {
         COUNTER_VISIBLE,
     };
     use crate::frame_uniform::FrameUniform;
-    use crate::gpu_buffers::{COUNTERS_PER_DEFINITION, SLOT_TICKS_BYTES};
+    use crate::gpu_buffers::{COUNTERS_PER_DEFINITION, INSTANCE_BYTES, SLOT_TICKS_BYTES};
     use crate::gpu_layouts as layouts;
     use mcrs_minecraft_entity_library::{
         CULL_FULL_RIG_ONLY, CULL_VALID, CULL_VIEWS_SHIFT, CullRecord, DefinitionRecord, EntityPack,
@@ -565,6 +564,7 @@ mod tests {
             ("Frame", size_of::<FrameUniform>()),
             ("TickRecord", size_of::<TickRecord>()),
             ("SlotTicks", SLOT_TICKS_BYTES as usize),
+            ("Instance", INSTANCE_BYTES as usize),
             ("CullRecord", size_of::<CullRecord>()),
             ("StateRecord", size_of::<StateRecord>()),
             ("ScatterEntry", size_of::<ScatterEntry>()),

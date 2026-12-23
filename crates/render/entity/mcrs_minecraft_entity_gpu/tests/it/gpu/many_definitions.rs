@@ -14,6 +14,7 @@ use wgpu::CommandEncoderDescriptor;
 const TICK: u32 = 1000;
 const DEFINITIONS: usize = 20;
 const OVERFLOW: usize = 5;
+const UNIFORM_TABLE_BONES: usize = 1365;
 
 fn place_entity(arena: &mut SlotArena, library: &EntityLibrary, definition: usize, x: i32) -> u32 {
     let model = library.definitions[definition]
@@ -211,4 +212,42 @@ fn a_rig_without_room_for_its_bones_is_not_in_the_visible_list() {
     let drawn: BTreeSet<u32> = visible[..2].iter().map(|entry| entry[0]).collect();
     assert_eq!(drawn.len(), 2);
     assert!(drawn.is_subset(&expected));
+}
+
+#[test]
+fn a_library_with_more_bones_than_a_uniform_table_poses_its_last_definition() {
+    let Some(gpu) = support::Gpu::new() else {
+        eprintln!("skipped: no adapter, the bone table test needs a GPU");
+        return;
+    };
+    let base = EntityPack::corpus().unwrap().sources();
+    let (source, alone) = base
+        .iter()
+        .map(|source| {
+            let library = EntityLibrary::build(&[*source], &[support::white_texture()], 2048);
+            (*source, library)
+        })
+        .max_by_key(|(_, library)| library.bones.len())
+        .unwrap();
+    let copies = UNIFORM_TABLE_BONES / alone.bones.len() + 1;
+    let filler = DefinitionSource {
+        geometries: &vec![source.geometries; copies].concat(),
+        ..source
+    };
+    let many = EntityLibrary::build(&[filler, source], &[support::white_texture()], 2048);
+    assert!(many.bones.len() - alone.bones.len() > UNIFORM_TABLE_BONES);
+    assert!(tables_fit(&many, &wgpu::Limits::default()));
+
+    let pose_last = |library: &EntityLibrary| {
+        let capacities = Capacities::for_cap(library.largest_rig(), 1);
+        let mut entity_gpu = gpu.entity_gpu(library, capacities, 64);
+        let mut arena = SlotArena::new();
+        place_entity(&mut arena, library, library.definitions.len() - 1, 0);
+        run_frame(&gpu, &mut entity_gpu, &mut arena, &world_frame())
+    };
+    let (counts, visible, bones) = pose_last(&many);
+    assert_eq!(counts.full_rigs, 1);
+    assert!(counts.faces > 0);
+    assert!(has_non_zero_bone(&bones, visible[0][1]));
+    assert_eq!((counts, visible, bones), pose_last(&alone));
 }

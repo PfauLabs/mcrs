@@ -4,7 +4,7 @@
 @group(0) @binding(5) var<storage, read> states: array<StateRecord>;
 @group(0) @binding(6) var<storage, read> inputs: array<f32>;
 @group(0) @binding(8) var<uniform> models: array<ModelRecord, MODELS>;
-@group(0) @binding(9) var<uniform> bones: array<BoneRecord, BONES>;
+@group(0) @binding(9) var<storage, read> bones: array<BoneRecord>;
 @group(0) @binding(10) var<storage, read> cuboids: array<CuboidRecord>;
 @group(0) @binding(11) var<storage, read_write> visible: array<vec2<u32>>;
 @group(0) @binding(12) var<storage, read_write> bone_matrices: array<vec4<f32>>;
@@ -35,7 +35,6 @@ const DEFINITIONS: u32 = #{DEFINITIONS}u;
 const ARRAYS: u32 = #{ARRAYS}u;
 const VARIANTS: u32 = #{VARIANTS}u;
 const MODELS: u32 = #{MODELS}u;
-const BONES: u32 = #{BONES}u;
 const FIRST_COVER: u32 = #{FIRST_COVER}u;
 const COUNTER_BONES: u32 = 0u;
 const COUNTER_FULL_RIGS: u32 = 1u;

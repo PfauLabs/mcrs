@@ -13,7 +13,7 @@ pub(crate) const SLOT_TICKS_BYTES: u64 =
     2 * size_of::<TickRecord>() as u64 + size_of::<u32>() as u64;
 const VISIBLE_BYTES: u64 = 8;
 const BONE_MATRIX_BYTES: u64 = 48;
-const INSTANCE_BYTES: u64 = 80;
+pub(crate) const INSTANCE_BYTES: u64 = 80;
 const FACE_BYTES: u64 = 8;
 pub(crate) const COUNTERS_PER_DEFINITION: u64 = 3;
 
@@ -153,7 +153,7 @@ impl StaticBuffers {
             bones: table(
                 "entity bones",
                 bytemuck::cast_slice(&library.bones),
-                uniform,
+                storage,
             ),
             cuboids: table("entity cuboids", &library.cuboids, storage),
             variants: table(

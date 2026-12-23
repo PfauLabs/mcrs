@@ -34,7 +34,8 @@ const VIEWS: u32 = IMPOSTOR_VIEWS as u32;
 struct BakeInstance {
     rows: [[f32; 4]; 3],
     overlay: [f32; 4],
-    light: [f32; 4],
+    light: [f32; 2],
+    entry: [u32; 2],
 }
 
 #[derive(Clone, Copy)]
@@ -356,6 +357,7 @@ impl ImpostorAtlas {
         let instances: Vec<BakeInstance> = (0..IMPOSTOR_VIEWS)
             .map(|view| BakeInstance {
                 rows: frames.bake_rows(view),
+                entry: [0, model.first_bone],
                 ..BakeInstance::default()
             })
             .collect();
@@ -375,7 +377,6 @@ impl ImpostorAtlas {
             scale: f16_up(1.0),
             ..StateRecord::default()
         };
-        let visible = vec![[0, model.first_bone]; VIEWS as usize];
         let buffer = |label: &str, contents: &[u8]| {
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some(label),
@@ -388,7 +389,6 @@ impl ImpostorAtlas {
             })
         };
         let states = buffer("entity bake state", bytemuck::bytes_of(&state));
-        let visible = buffer("entity bake views", bytemuck::cast_slice(&visible));
         let instances = buffer("entity bake projections", bytemuck::cast_slice(&instances));
         let face_records = buffer("entity bake faces", bytemuck::cast_slice(&records));
         device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -399,7 +399,6 @@ impl ImpostorAtlas {
                 (5, &states),
                 (8, resources.shared.models),
                 (10, resources.shared.cuboids),
-                (11, &visible),
                 (12, &self.rest_bones),
                 (13, &instances),
                 (14, &face_records),

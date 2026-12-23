@@ -86,9 +86,9 @@ fn expand(
     let mob = id.x / LANES;
     if (mob < count) {
         index = atomicLoad(&counters[COUNTER_VISIBLE_BASE + DEFINITION]) + mob;
-        let entry = visible[index];
-        let state = states[entry.x];
-        let found = find_cuboid(state, entry.y, id.x % LANES);
+        let instance = instances[index];
+        let state = states[instance.entry.x];
+        let found = find_cuboid(state, instance.entry.y, id.x % LANES);
         if (found.found) {
             let at = found.model.first_cuboid + found.cuboid;
             let cuboid = cuboids[at];
@@ -99,7 +99,7 @@ fn expand(
             let hidden = (bone.flags & BONE_NEVER_RENDER) != 0u
                 || (palette < 16u && ((hidden_mask >> palette) & 1u) != 0u);
             if (!hidden) {
-                let placed = compose(instances[index], found.first_bone + bone_index);
+                let placed = compose(instance, found.first_bone + bone_index);
                 let flags = cuboid_flags(cuboid);
                 let face_mask = flags & 0x3fu;
                 cut = cutout_bits(found.variant, found.model, found.cuboid);

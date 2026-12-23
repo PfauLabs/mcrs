@@ -152,7 +152,8 @@ struct Instance {
     row1: vec4<f32>,
     row2: vec4<f32>,
     overlay: vec4<f32>,
-    light: vec4<f32>,
+    light: vec2<f32>,
+    entry: vec2<u32>,
 }
 
 const FACE_EAST: u32 = 0u;
@@ -398,12 +399,10 @@ fn entity_overlay(state: StateRecord, whole_age: i32, dying: bool) -> vec4<f32> 
     return select(vec4<f32>(0.0, 0.0, 0.0, 1.0), vec4<f32>(1.0, 0.0, 0.0, RED_OVERLAY_ALPHA), red);
 }
 
-fn entity_light(state: StateRecord) -> vec4<f32> {
-    return vec4<f32>(
+fn entity_light(state: StateRecord) -> vec2<f32> {
+    return vec2<f32>(
         f32(state.light_scale & 0xffu) * 16.0,
         f32((state.light_scale >> 8u) & 0xffu) * 16.0,
-        0.0,
-        0.0,
     );
 }
 

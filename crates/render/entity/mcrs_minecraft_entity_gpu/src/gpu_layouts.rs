@@ -49,19 +49,18 @@ pub(crate) const POSE: [(u32, Slot); 10] = [
     (5, READ),
     (6, READ),
     (8, Slot::Table),
-    (9, Slot::Table),
+    (9, READ),
     (11, WRITE),
     (12, WRITE),
     (13, WRITE),
     (15, WRITE),
 ];
-pub(crate) const EXPAND: [(u32, Slot); 12] = [
+pub(crate) const EXPAND: [(u32, Slot); 11] = [
     (0, Slot::Frame),
     (5, READ),
     (8, Slot::Table),
-    (9, Slot::Table),
+    (9, READ),
     (10, READ),
-    (11, WRITE),
     (12, WRITE),
     (13, WRITE),
     (14, WRITE),
@@ -86,12 +85,11 @@ pub(crate) const ARGS: [(u32, Slot); 4] = [
     (16, WRITE),
     (26, Slot::Table),
 ];
-pub(crate) const DRAW: [(u32, Slot); 9] = [
+pub(crate) const DRAW: [(u32, Slot); 8] = [
     (0, Slot::Frame),
     (5, READ),
     (8, Slot::Table),
     (10, READ),
-    (11, READ),
     (12, READ),
     (13, READ),
     (14, READ),
@@ -119,15 +117,16 @@ pub fn passes_fit(limits: &wgpu::Limits) -> bool {
 }
 
 pub fn tables_fit(library: &EntityLibrary, limits: &wgpu::Limits) -> bool {
-    let limit = limits.max_uniform_buffer_binding_size;
+    let fits = |bytes: usize, limit: u64| u64::try_from(bytes).is_ok_and(|bytes| bytes <= limit);
+    let bones = size_of_val(library.bones.as_slice());
     [
         size_of_val(library.models.as_slice()),
-        size_of_val(library.bones.as_slice()),
         size_of_val(library.variants.as_slice()),
         library.definitions.len() * size_of::<DefinitionRecord>(),
     ]
     .into_iter()
-    .all(|bytes| u64::try_from(bytes).is_ok_and(|bytes| bytes <= limit))
+    .all(|bytes| fits(bytes, limits.max_uniform_buffer_binding_size))
+        && fits(bones, limits.max_storage_buffer_binding_size)
 }
 
 pub(crate) struct Layouts {

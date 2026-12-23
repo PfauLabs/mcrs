@@ -2,7 +2,6 @@
 @group(0) @binding(5) var<storage, read> states: array<StateRecord>;
 @group(0) @binding(8) var<uniform> models: array<ModelRecord, #{MODELS}>;
 @group(0) @binding(10) var<storage, read> cuboids: array<CuboidRecord>;
-@group(0) @binding(11) var<storage, read> visible: array<vec2<u32>>;
 @group(0) @binding(12) var<storage, read> bone_matrices: array<vec4<f32>>;
 @group(0) @binding(13) var<storage, read> instances: array<Instance>;
 @group(0) @binding(14) var<storage, read> faces: array<vec2<u32>>;
@@ -43,7 +42,7 @@ fn face_corner_of(record_index: u32, corner: u32) -> FaceCorner {
     let cuboid_index = record.y & 0xffffu;
     let layer = (record.y >> 16u) & 0xffu;
     let face = record.y >> 24u;
-    let entry = visible[index];
+    let entry = instances[index].entry;
     let state = states[entry.x];
     let first_bone = entry.y + layer_bone_offset(state, layer);
     let word = layer_word(state, layer);
@@ -108,7 +107,7 @@ fn vertex(
     out.uv = corner.uv;
     out.layer = corner.layer;
     out.overlay = instance.overlay;
-    out.light = instance.light.xy;
+    out.light = instance.light;
     return out;
 }
 
