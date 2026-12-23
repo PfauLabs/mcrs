@@ -37,7 +37,8 @@ pub static SEARCH: LazyLock<Vec<ItemStack>> = LazyLock::new(|| {
         .expect("a valid feature id")
         .to_buf()];
     let built = BuiltCreativeContent::build(
-        &report,
+        Some(&report),
+        &[],
         SessionInputs {
             names: &RegistryNames::new(registries, &TABLE),
             items: &TABLE,

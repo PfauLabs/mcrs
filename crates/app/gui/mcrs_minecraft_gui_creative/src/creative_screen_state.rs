@@ -42,6 +42,7 @@ enum SearchReset {
 #[derive(Resource, Clone, Debug)]
 pub struct CreativeScreenState {
     selected: CreativeTab,
+    page: usize,
     scroll: CreativeScroll,
     search: EditBox,
     searched: String,
@@ -55,6 +56,7 @@ impl Default for CreativeScreenState {
         search.focus(0);
         Self {
             selected: CreativeTab::FIRST,
+            page: 0,
             scroll: CreativeScroll::top(CreativeTab::FIRST.kind(), 0),
             search,
             searched: String::new(),
@@ -109,12 +111,14 @@ impl CreativeScreenState {
 
     pub fn content_changed(&mut self, content: &CreativeTabContent) {
         self.match_search(content);
-        if self.selected().kind() == CreativeTabKind::Items
-            && content.tab_list(self.selected).is_empty()
+        if !content.visible_tabs().contains(self.selected)
+            || (self.selected().kind() == CreativeTabKind::Items
+                && content.tab_list(self.selected).is_empty())
         {
             self.apply_selection(CreativeTab::FIRST, SearchReset::Clear, content);
             return;
         }
+        self.sync_page(content);
         let content_len = self.content(content).len();
         self.scroll.change_content(content_len);
     }
@@ -125,11 +129,29 @@ impl CreativeScreenState {
     }
 
     #[must_use]
-    pub fn geometry(&self, size: GuiSize, content: &CreativeTabContent) -> CreativeGeometry {
+    pub fn page(&self) -> usize {
+        self.page
+    }
+
+    pub fn prev_page(&mut self, content: &CreativeTabContent) {
+        self.set_page(self.page.saturating_sub(1), content);
+    }
+
+    pub fn next_page(&mut self, content: &CreativeTabContent) {
+        self.set_page(self.page.saturating_add(1), content);
+    }
+
+    #[must_use]
+    pub fn geometry<'a>(
+        &self,
+        size: GuiSize,
+        content: &'a CreativeTabContent,
+    ) -> CreativeGeometry<'a> {
         CreativeGeometry::new(
             size.width,
             size.height,
             self.selected,
+            self.page,
             content.visible_tabs(),
         )
     }
@@ -208,6 +230,7 @@ impl CreativeScreenState {
         content: &CreativeTabContent,
     ) {
         self.selected = tab;
+        self.sync_page(content);
         if reset == SearchReset::Clear {
             self.search.set("");
         }
@@ -215,6 +238,32 @@ impl CreativeScreenState {
             self.match_search(content);
         }
         self.scroll_to_top(content);
+    }
+
+    fn set_page(&mut self, page: usize, content: &CreativeTabContent) {
+        let visible = content.visible_tabs();
+        let target = page.min(visible.page_count().saturating_sub(1));
+        if target == self.page {
+            return;
+        }
+        self.page = target;
+        if !visible.is_shown_on_page(self.selected, self.page)
+            && let Some(tab) = visible.first_tab_on_page(self.page)
+        {
+            self.apply_selection(tab, SearchReset::Clear, content);
+        }
+    }
+
+    fn sync_page(&mut self, content: &CreativeTabContent) {
+        let visible = content.visible_tabs();
+        if !visible.contains(self.selected) {
+            self.page = 0;
+            return;
+        }
+        self.page = match visible.page_of(self.selected) {
+            Some(tab_page) => tab_page,
+            None => self.page.min(visible.page_count().saturating_sub(1)),
+        };
     }
 
     fn scroll_to_top(&mut self, content: &CreativeTabContent) {

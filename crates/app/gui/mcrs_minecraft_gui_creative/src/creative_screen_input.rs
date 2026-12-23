@@ -117,6 +117,14 @@ impl CreativeScreenEdit<'_> {
         self.with(|screen, _| screen.wheel(vertical));
     }
 
+    pub(crate) fn prev_page(&mut self) {
+        self.with(CreativeScreenState::prev_page);
+    }
+
+    pub(crate) fn next_page(&mut self) {
+        self.with(CreativeScreenState::next_page);
+    }
+
     pub(crate) fn drag_scroll(&mut self, at: CreativePointer) {
         self.with(|screen, content| {
             let top = screen.geometry(at.size, content).window().y;

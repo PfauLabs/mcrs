@@ -3,7 +3,9 @@ use std::time::Duration;
 use bevy::prelude::*;
 use bevy::time::Real;
 use mcrs_minecraft_client_session::LocalPlayer;
+use mcrs_minecraft_creative_content::CustomCreativeTab;
 use mcrs_minecraft_creative_geometry::{CreativeGeometry, CreativeHit, CreativeTab, VisibleTabs};
+use mcrs_minecraft_creative_report::ListKind;
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -11,9 +13,12 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
 
 use crate::creative_screen_view_tests::{creative, creative_app, item, open_creative};
+use mcrs_minecraft_gui_creative::creative_tab_content::CustomCreativeTabs;
+use mcrs_minecraft_gui_creative::loaded_creative_report::LoadedCreativeReport;
 use mcrs_minecraft_gui_primitives::Tooltip;
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_gui_scene::GuiPointer;
+use mcrs_minecraft_resource::rl;
 
 const BUILDING_BLOCKS: usize = 0;
 const SEARCH: usize = 6;
@@ -94,8 +99,8 @@ fn hover_point(app: &mut App, target: Target) -> IVec2 {
         }
         Target::Destroy => CreativeHit::DestroySlot.corner().unwrap(),
     };
-    let window =
-        CreativeGeometry::new(427, 240, CreativeTab::FIRST, VisibleTabs::always()).window();
+    let always = VisibleTabs::always();
+    let window = CreativeGeometry::new(427, 240, CreativeTab::FIRST, 0, &always).window();
     IVec2::new(window.x + corner.x + 8, window.y + corner.y + 8)
 }
 
@@ -208,4 +213,52 @@ fn the_creative_screen_shows_the_item_tooltip_of_the_hovered_slot_with_the_creat
             .collect();
         assert_eq!(shown_lines(&app), expected, "{}", row.name);
     }
+}
+
+#[test]
+fn a_custom_tab_holding_a_stack_appears_in_its_search_tooltip() {
+    let report = LoadedCreativeReport::embedded();
+    let oak_log = report
+        .0
+        .as_ref()
+        .expect("embedded report")
+        .tab(rl!("minecraft:building_blocks"))
+        .expect("building blocks tab")
+        .list(ListKind::TabList)
+        .stacks()
+        .iter()
+        .find(|stack| stack.get_string("id") == Some("minecraft:oak_log"))
+        .expect("oak log stack")
+        .clone();
+    let mut app = tooltip_app();
+    app.insert_resource(CustomCreativeTabs {
+        tabs: vec![CustomCreativeTab {
+            id: rl!("example:machinery").to_buf(),
+            title_key: "itemGroup.tools".to_owned(),
+            icon: None,
+            needs_operator: false,
+            tab_list: vec![oak_log],
+            search_list: None,
+        }],
+    });
+    frame(&mut app);
+    creative(&mut app, |screen, content| {
+        screen.select(CreativeTab::new(SEARCH).unwrap(), content);
+    });
+    let at = hover_point(&mut app, Target::Hotbar("minecraft:oak_log"));
+    app.world_mut()
+        .resource_mut::<GuiPointer>()
+        .set_if_neq(GuiPointer::new(at.as_dvec2()));
+    frame(&mut app);
+    frame(&mut app);
+    let lines = shown_lines(&app);
+    assert_eq!(
+        lines,
+        vec![
+            ("Oak Log".to_owned(), NAME),
+            ("Building Blocks".to_owned(), TAB),
+            ("Natural Blocks".to_owned(), TAB),
+            ("Tools & Utilities".to_owned(), TAB),
+        ]
+    );
 }

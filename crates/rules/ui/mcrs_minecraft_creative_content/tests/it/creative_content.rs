@@ -3,6 +3,7 @@ use std::ops::RangeInclusive;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_creative_content::BuiltCreativeContent;
+use mcrs_minecraft_creative_content::CustomCreativeTab;
 use mcrs_minecraft_creative_content::OperatorCondition;
 use mcrs_minecraft_creative_content::SessionInputs;
 use mcrs_minecraft_creative_report::CreativeReport;
@@ -436,7 +437,8 @@ fn the_tab_lists_and_the_search_list_come_from_the_report_and_the_session() {
             .map(|flag| location(flag).to_buf())
             .collect();
         let built = BuiltCreativeContent::build(
-            &HAND_MADE,
+            Some(&HAND_MADE),
+            &[],
             SessionInputs {
                 names: &names,
                 items: &ITEMS,
@@ -459,4 +461,161 @@ fn the_tab_lists_and_the_search_list_come_from_the_report_and_the_session() {
             );
         }
     }
+}
+
+fn saved_stack(id: &str, custom_int: Option<i32>) -> NbtCompound {
+    let mut tags = vec![("id".to_owned(), NbtTag::String(id.to_owned()))];
+    if let Some(value) = custom_int {
+        let custom_data = NbtCompound {
+            child_tags: vec![("gear".to_owned(), NbtTag::Int(value))],
+        };
+        let components = NbtCompound {
+            child_tags: vec![(
+                "minecraft:custom_data".to_owned(),
+                NbtTag::Compound(custom_data),
+            )],
+        };
+        tags.push(("components".to_owned(), NbtTag::Compound(components)));
+    }
+    NbtCompound { child_tags: tags }
+}
+
+fn sample_custom_tabs() -> Vec<CustomCreativeTab> {
+    vec![
+        CustomCreativeTab {
+            id: location("example:machinery").to_buf(),
+            title_key: "itemGroup.example.machinery".to_owned(),
+            icon: Some(saved_stack("minecraft:compass", None)),
+            needs_operator: false,
+            tab_list: vec![saved_stack("minecraft:iron_ingot", Some(7))],
+            search_list: None,
+        },
+        CustomCreativeTab {
+            id: location("example:fallback_hidden").to_buf(),
+            title_key: "itemGroup.example.fallback".to_owned(),
+            icon: None,
+            needs_operator: false,
+            tab_list: vec![saved_stack("minecraft:gold_ingot", None)],
+            search_list: Some(vec![]),
+        },
+        CustomCreativeTab {
+            id: location("example:admin").to_buf(),
+            title_key: "itemGroup.example.admin".to_owned(),
+            icon: None,
+            needs_operator: true,
+            tab_list: vec![saved_stack("minecraft:diamond", None)],
+            search_list: None,
+        },
+        CustomCreativeTab {
+            id: location("minecraft:building_blocks").to_buf(),
+            title_key: "itemGroup.buildingBlocks".to_owned(),
+            icon: None,
+            needs_operator: false,
+            tab_list: vec![saved_stack("minecraft:cobblestone", None)],
+            search_list: None,
+        },
+        CustomCreativeTab {
+            id: location("minecraft:search").to_buf(),
+            title_key: "itemGroup.search".to_owned(),
+            icon: None,
+            needs_operator: false,
+            tab_list: vec![saved_stack("minecraft:emerald", None)],
+            search_list: None,
+        },
+    ]
+}
+
+#[test]
+fn custom_tabs_decode_icons_operator_gating_search_and_merge() {
+    let registries = test_registries();
+    let names = RegistryNames::new(registries, &ITEMS);
+    let features = vec![location("minecraft:vanilla").to_buf()];
+    let custom_tabs = sample_custom_tabs();
+    let non_op = BuiltCreativeContent::build(
+        Some(&HAND_MADE),
+        &custom_tabs,
+        SessionInputs {
+            names: &names,
+            items: &ITEMS,
+            registries,
+            enabled_features: &features,
+            operator: OperatorCondition::NotMet,
+        },
+    );
+    let expected_machinery = read_saved(&saved_stack("minecraft:iron_ingot", Some(7)), &names)
+        .map(|template| ItemStack::normalize(template, &*ITEMS))
+        .expect("machinery stack decodes");
+    assert_eq!(
+        non_op.content.tab_list(location("example:machinery")),
+        core::slice::from_ref(&expected_machinery)
+    );
+    assert_eq!(
+        non_op.content.tab_icon(location("example:machinery")),
+        expected_stacks(
+            &[Expected::Stack(r#"{ "id": "minecraft:compass" }"#)],
+            &names
+        )
+        .first()
+    );
+    assert_eq!(
+        non_op.content.tab_icon(location("example:fallback_hidden")),
+        expected_stacks(
+            &[Expected::Stack(r#"{ "id": "minecraft:gold_ingot" }"#)],
+            &names
+        )
+        .first()
+    );
+    assert!(
+        non_op
+            .content
+            .tab_search_list(location("example:fallback_hidden"))
+            .is_empty()
+    );
+    assert!(
+        non_op
+            .content
+            .tab_list(location("example:admin"))
+            .is_empty()
+    );
+    assert!(non_op.content.tab_icon(location("example:admin")).is_none());
+    assert!(
+        non_op
+            .content
+            .tab_list(location("minecraft:search"))
+            .is_empty()
+    );
+    assert_eq!(
+        non_op
+            .content
+            .tab_list(location("minecraft:building_blocks"))
+            .len(),
+        3
+    );
+    let no_report = BuiltCreativeContent::build(
+        None,
+        &custom_tabs[..1],
+        SessionInputs {
+            names: &names,
+            items: &ITEMS,
+            registries,
+            enabled_features: &features,
+            operator: OperatorCondition::NotMet,
+        },
+    );
+    assert_eq!(
+        no_report.content.tab_list(location("example:machinery")),
+        core::slice::from_ref(&expected_machinery)
+    );
+    let op = BuiltCreativeContent::build(
+        Some(&HAND_MADE),
+        &custom_tabs,
+        SessionInputs {
+            names: &names,
+            items: &ITEMS,
+            registries,
+            enabled_features: &features,
+            operator: OperatorCondition::Met,
+        },
+    );
+    assert_eq!(op.content.tab_list(location("example:admin")).len(), 1);
 }

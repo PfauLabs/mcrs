@@ -116,7 +116,7 @@ mod tests {
     };
 
     fn search_box() -> GuiRect {
-        CreativeGeometry::new(195, 136, SEARCH, VisibleTabs::always()).search_box()
+        CreativeGeometry::new(195, 136, SEARCH, 0, &VisibleTabs::always()).search_box()
     }
 
     fn opened(content: &CreativeTabContent) -> CreativeScreenState {

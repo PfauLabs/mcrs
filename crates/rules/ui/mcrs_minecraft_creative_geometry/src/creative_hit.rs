@@ -41,6 +41,8 @@ pub enum CreativeHit {
     DestroySlot,
     ScrollBar,
     SearchBox,
+    PrevPage,
+    NextPage,
     Empty,
     Outside,
 }
@@ -56,6 +58,8 @@ impl CreativeHit {
             | Self::DestroySlot
             | Self::ScrollBar
             | Self::SearchBox
+            | Self::PrevPage
+            | Self::NextPage
             | Self::Empty
             | Self::Outside => None,
         }
@@ -68,7 +72,13 @@ impl CreativeHit {
             Self::HotbarSlot(column) => HOTBAR.corner(column),
             Self::InventoryEntry(index) => inventory_entry(index),
             Self::DestroySlot => Some(DESTROY_SLOT),
-            Self::Tab(_) | Self::ScrollBar | Self::SearchBox | Self::Empty | Self::Outside => None,
+            Self::Tab(_)
+            | Self::ScrollBar
+            | Self::SearchBox
+            | Self::PrevPage
+            | Self::NextPage
+            | Self::Empty
+            | Self::Outside => None,
         }
     }
 }

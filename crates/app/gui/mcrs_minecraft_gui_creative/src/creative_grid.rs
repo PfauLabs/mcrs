@@ -43,6 +43,7 @@ impl<'a> CreativeGrid<'a> {
             width,
             height,
             self.state.selected(),
+            self.state.page(),
             self.content.visible_tabs(),
         )
         .hit(pointer)
@@ -82,6 +83,8 @@ pub(crate) fn creative_hover(hit: CreativeHit) -> Hover<CreativeHit> {
         CreativeHit::Tab(_)
         | CreativeHit::ScrollBar
         | CreativeHit::SearchBox
+        | CreativeHit::PrevPage
+        | CreativeHit::NextPage
         | CreativeHit::Empty => None,
     };
     Hover::Screen(ScreenHover {
@@ -92,7 +95,13 @@ pub(crate) fn creative_hover(hit: CreativeHit) -> Hover<CreativeHit> {
             CreativeHit::DestroySlot => Some(TargetEntry::Destroy),
             _ => hit.menu_index().map(TargetEntry::Menu),
         },
-        takes_left_press: matches!(hit, CreativeHit::Tab(_) | CreativeHit::ScrollBar),
+        takes_left_press: matches!(
+            hit,
+            CreativeHit::Tab(_)
+                | CreativeHit::ScrollBar
+                | CreativeHit::PrevPage
+                | CreativeHit::NextPage
+        ),
         permits_drag: !matches!(hit, CreativeHit::GridSlot(_) | CreativeHit::DestroySlot),
     })
 }

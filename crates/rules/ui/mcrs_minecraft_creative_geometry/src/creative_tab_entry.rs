@@ -58,59 +58,69 @@ pub(crate) struct CreativeTabEntry {
     pub(crate) icon: ResourceLocation<'static>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum TabState {
+    Selected,
+    Unselected,
+}
+
 impl CreativeTabEntry {
-    pub(crate) const fn sprite_rect(&self, x: i32) -> GuiRect {
-        let y = match self.row {
-            CreativeTabRow::Top => -28,
-            CreativeTabRow::Bottom => 132,
-        };
-        GuiRect::new(x, y, SPRITE_WIDTH, SPRITE_HEIGHT)
-    }
-
-    pub(crate) const fn icon_position(&self, x: i32) -> GuiPoint {
-        let y = match self.row {
-            CreativeTabRow::Top => -19,
-            CreativeTabRow::Bottom => 139,
-        };
-        GuiPoint::new(x + ICON_OFFSET, y)
-    }
-
-    pub(crate) const fn same_group(&self, other: &Self) -> bool {
-        self.row as u8 == other.row as u8 && self.alignment as u8 == other.alignment as u8
-    }
-
     pub(crate) const fn is_right(&self) -> bool {
         matches!(self.alignment, CreativeTabAlignment::Right)
     }
 
     pub(crate) const fn selected_sprite(&self) -> ResourceLocation<'static> {
-        match self.row {
-            CreativeTabRow::Top => self.column_sprite(&TOP_SELECTED),
-            CreativeTabRow::Bottom => self.column_sprite(&BOTTOM_SELECTED),
-        }
+        tab_sprite(self.row, self.column, TabState::Selected)
     }
 
     pub(crate) const fn unselected_sprite(&self) -> ResourceLocation<'static> {
-        match self.row {
-            CreativeTabRow::Top => self.column_sprite(&TOP_UNSELECTED),
-            CreativeTabRow::Bottom => self.column_sprite(&BOTTOM_UNSELECTED),
-        }
+        tab_sprite(self.row, self.column, TabState::Unselected)
     }
+}
 
-    const fn column_sprite(
-        &self,
-        sprites: &[ResourceLocation<'static>; 7],
-    ) -> ResourceLocation<'static> {
-        let [first, second, third, fourth, fifth, sixth, seventh] = *sprites;
-        match self.column {
-            0 => first,
-            1 => second,
-            2 => third,
-            3 => fourth,
-            4 => fifth,
-            5 => sixth,
-            _ => seventh,
-        }
+pub(crate) const fn sprite_rect(row: CreativeTabRow, x: i32) -> GuiRect {
+    let y = match row {
+        CreativeTabRow::Top => -28,
+        CreativeTabRow::Bottom => 132,
+    };
+    GuiRect::new(x, y, SPRITE_WIDTH, SPRITE_HEIGHT)
+}
+
+pub(crate) const fn icon_position(row: CreativeTabRow, x: i32) -> GuiPoint {
+    let y = match row {
+        CreativeTabRow::Top => -19,
+        CreativeTabRow::Bottom => 139,
+    };
+    GuiPoint::new(x + ICON_OFFSET, y)
+}
+
+pub(crate) const fn tab_sprite(
+    row: CreativeTabRow,
+    column: u8,
+    state: TabState,
+) -> ResourceLocation<'static> {
+    let sprites = match (row, state) {
+        (CreativeTabRow::Top, TabState::Selected) => &TOP_SELECTED,
+        (CreativeTabRow::Top, TabState::Unselected) => &TOP_UNSELECTED,
+        (CreativeTabRow::Bottom, TabState::Selected) => &BOTTOM_SELECTED,
+        (CreativeTabRow::Bottom, TabState::Unselected) => &BOTTOM_UNSELECTED,
+    };
+    column_sprite(column, sprites)
+}
+
+const fn column_sprite(
+    column: u8,
+    sprites: &[ResourceLocation<'static>; 7],
+) -> ResourceLocation<'static> {
+    let [first, second, third, fourth, fifth, sixth, seventh] = *sprites;
+    match column {
+        0 => first,
+        1 => second,
+        2 => third,
+        3 => fourth,
+        4 => fifth,
+        5 => sixth,
+        _ => seventh,
     }
 }
 

@@ -5,21 +5,12 @@ use crate::creative_tab_entry::CreativeTabEntry;
 use crate::creative_tabs::CREATIVE_TABS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct CreativeTab {
-    index: usize,
-    entry: &'static CreativeTabEntry,
-}
+pub struct CreativeTab(usize);
 
 impl CreativeTab {
     pub const COUNT: usize = CREATIVE_TABS.len();
 
-    pub const FIRST: Self = {
-        let [tab, ..] = &CREATIVE_TABS;
-        Self {
-            index: 0,
-            entry: tab,
-        }
-    };
+    pub const FIRST: Self = Self(0);
 
     pub const SEARCH: Self = {
         let [_, _, _, _, _, _, tab, ..] = &CREATIVE_TABS;
@@ -27,54 +18,72 @@ impl CreativeTab {
             matches!(tab.kind, CreativeTabKind::Search),
             "the seventh creative tab is the search tab"
         );
-        Self {
-            index: 6,
-            entry: tab,
-        }
+        Self(6)
     };
 
     #[must_use]
     pub const fn new(index: usize) -> Option<Self> {
-        let tabs: &'static [CreativeTabEntry] = &CREATIVE_TABS;
-        match tabs.split_at_checked(index) {
-            Some((_, [tab, ..])) => Some(Self { index, entry: tab }),
-            _ => None,
+        if index < CREATIVE_TABS.len() {
+            Some(Self(index))
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
+    pub const fn custom(offset: usize) -> Option<Self> {
+        match CREATIVE_TABS.len().checked_add(offset) {
+            Some(index) => Some(Self(index)),
+            None => None,
         }
     }
 
     pub fn all() -> impl Iterator<Item = Self> {
-        let tabs: &'static [CreativeTabEntry] = &CREATIVE_TABS;
-        tabs.iter()
-            .enumerate()
-            .map(|(index, entry)| Self { index, entry })
+        (0..CREATIVE_TABS.len()).filter_map(Self::new)
     }
 
     #[must_use]
     pub const fn index(self) -> usize {
-        self.index
+        self.0
     }
 
     #[must_use]
-    pub const fn id(self) -> ResourceLocation<'static> {
-        self.entry.id
+    pub const fn id(self) -> Option<ResourceLocation<'static>> {
+        match self.entry() {
+            Some(entry) => Some(entry.id),
+            None => None,
+        }
     }
 
     #[must_use]
     pub const fn kind(self) -> CreativeTabKind {
-        self.entry.kind
+        match self.entry() {
+            Some(entry) => entry.kind,
+            None => CreativeTabKind::Items,
+        }
     }
 
     #[must_use]
-    pub const fn title_key(self) -> &'static str {
-        self.entry.title_key
+    pub const fn title_key(self) -> Option<&'static str> {
+        match self.entry() {
+            Some(entry) => Some(entry.title_key),
+            None => None,
+        }
     }
 
     #[must_use]
-    pub const fn icon(self) -> ResourceLocation<'static> {
-        self.entry.icon
+    pub const fn icon(self) -> Option<ResourceLocation<'static>> {
+        match self.entry() {
+            Some(entry) => Some(entry.icon),
+            None => None,
+        }
     }
 
-    pub(crate) const fn entry(self) -> &'static CreativeTabEntry {
-        self.entry
+    pub(crate) const fn entry(self) -> Option<&'static CreativeTabEntry> {
+        let tabs: &'static [CreativeTabEntry] = &CREATIVE_TABS;
+        match tabs.split_at_checked(self.0) {
+            Some((_, [tab, ..])) => Some(tab),
+            _ => None,
+        }
     }
 }

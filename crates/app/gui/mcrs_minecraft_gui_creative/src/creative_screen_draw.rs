@@ -4,7 +4,8 @@ use bevy::time::Real;
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_container_gesture::DragPreview;
 use mcrs_minecraft_creative_geometry::{
-    CreativeGeometry, CreativeHit, CreativeTab, CreativeTabKind, CreativeTabPicture,
+    CreativeGeometry, CreativeHit, CreativePageControls, CreativeTab, CreativeTabKind,
+    CreativeTabPicture,
 };
 use mcrs_minecraft_edit_box::EditBoxFrame;
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, Menus};
@@ -17,7 +18,7 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 use crate::creative_screen_state::CreativeScreenState;
 use crate::creative_tab_content::CreativeTabContent;
 use mcrs_minecraft_font::{ClientLanguage, Font, GlyphStyle, Span};
-use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
+use mcrs_minecraft_gui_atlas::{GuiAtlasLayout, GuiSpriteId};
 use mcrs_minecraft_gui_container::menu_label_text::LABEL_COLOR;
 use mcrs_minecraft_gui_container::menu_screen;
 use mcrs_minecraft_gui_container::menu_screen_kind::{MenuScreenKind, MenuScreens};
@@ -26,6 +27,7 @@ use mcrs_minecraft_gui_item_icon::SlotIcon;
 use mcrs_minecraft_gui_menu_draw::draw_edit_box_part;
 use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::Tooltip;
+use mcrs_minecraft_gui_primitives::draw_sprite;
 use mcrs_minecraft_gui_primitives::draw_str;
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
@@ -47,6 +49,7 @@ pub(crate) const ENTRY_SIZE: i32 = 16;
 const HIGHLIGHT_INSET: i32 = 4;
 const HIGHLIGHT_SIZE: i32 = 24;
 const DESTROY_SLOT_KEY: &str = "inventory.binSlot";
+const DISABLED_COLOR: u32 = 0xFFA0_A0A0;
 
 pub(crate) fn draw_creative_screen(
     screens: MenuScreens,
@@ -115,15 +118,6 @@ enum TextTarget {
     DestroySlot,
 }
 
-impl TextTarget {
-    fn key(self) -> &'static str {
-        match self {
-            Self::Tab(tab) => tab.title_key(),
-            Self::DestroySlot => DESTROY_SLOT_KEY,
-        }
-    }
-}
-
 #[derive(Resource, Default)]
 pub(crate) struct CreativeTextTooltip {
     lines: Vec<(TextTarget, Vec<Vec<Span>>)>,
@@ -131,16 +125,16 @@ pub(crate) struct CreativeTextTooltip {
 
 pub(crate) fn rebuild_creative_text(
     language: Res<ClientLanguage>,
+    content: Res<CreativeTabContent>,
     mut tooltip: ResMut<CreativeTextTooltip>,
 ) {
-    let targets = CreativeTab::all()
-        .map(TextTarget::Tab)
-        .chain([TextTarget::DestroySlot]);
     tooltip.lines.clear();
-    for target in targets {
-        let spans = vec![Span::new(language.get(target.key()), WHITE)];
-        tooltip.lines.push((target, vec![spans]));
+    for (tab, key) in content.tab_titles() {
+        let spans = vec![Span::new(language.get(key), WHITE)];
+        tooltip.lines.push((TextTarget::Tab(tab), vec![spans]));
     }
+    let destroy = vec![Span::new(language.get(DESTROY_SLOT_KEY), WHITE)];
+    tooltip.lines.push((TextTarget::DestroySlot, vec![destroy]));
 }
 
 impl CreativeTextTooltip {
@@ -218,18 +212,21 @@ fn creative_screen(
         draw_str(
             frame.font,
             (top_left + CreativeGeometry::TITLE.ivec2()).as_vec2(),
-            frame.language.get(tab.title_key()),
+            frame.language.get(frame.content.tab_title_key(tab)),
             LABEL_COLOR,
             GlyphStyle::default(),
             Shadow::Omitted,
             &mut out,
         );
     }
+    let hit = geometry.hit(frame.pointer.point());
+    if let Some(controls) = geometry.page_controls() {
+        draw_page_controls(frame, top_left, controls, hit, &mut out);
+    }
     let others = geometry.tabs().filter(|picture| picture.tab != tab);
     for picture in selected.into_iter().chain(others) {
         draw_tab_icon(frame, icons, layer, top_left, picture);
     }
-    let hit = geometry.hit(frame.pointer.point());
     draw_slots(frame, icons, layer, geometry, hit);
     if let Some(hovered) = geometry.tab_under(frame.pointer.point()) {
         text_tooltip.request(TextTarget::Tab(hovered), frame.pointer, request);
@@ -330,4 +327,116 @@ fn local_sprite(top_left: IVec2, rect: GuiRect, region: &'static str) -> GuiQuad
         IVec2::new(rect.width, rect.height),
         region,
     )
+}
+
+fn draw_page_controls(
+    frame: &CreativeFrame,
+    top_left: IVec2,
+    controls: CreativePageControls,
+    hit: CreativeHit,
+    out: &mut impl QuadSink,
+) {
+    draw_page_button(
+        frame,
+        top_left,
+        controls.prev_button,
+        "<",
+        controls.can_prev(),
+        hit == CreativeHit::PrevPage,
+        out,
+    );
+    draw_page_button(
+        frame,
+        top_left,
+        controls.next_button,
+        ">",
+        controls.can_next(),
+        hit == CreativeHit::NextPage,
+        out,
+    );
+    let mut label = StackBuf::new();
+    if core::fmt::Write::write_fmt(
+        &mut label,
+        format_args!("{} / {}", controls.page + 1, controls.page_count),
+    )
+    .is_ok()
+        && let Some(text) = label.as_str()
+    {
+        let center = top_left + controls.label_top_center.ivec2();
+        let x = center.x - frame.font.str_width(text) / 2;
+        draw_str(
+            frame.font,
+            IVec2::new(x, center.y).as_vec2(),
+            text,
+            WHITE,
+            GlyphStyle::default(),
+            Shadow::Drawn,
+            out,
+        );
+    }
+}
+
+fn draw_page_button(
+    frame: &CreativeFrame,
+    top_left: IVec2,
+    rect: GuiRect,
+    label: &str,
+    enabled: bool,
+    hovered: bool,
+    out: &mut impl QuadSink,
+) {
+    let sprite_id = if !enabled {
+        GuiSpriteId::ButtonDisabled
+    } else if hovered {
+        GuiSpriteId::ButtonHighlighted
+    } else {
+        GuiSpriteId::Button
+    };
+    let min = top_left + IVec2::new(rect.x, rect.y);
+    draw_sprite(
+        &frame.atlas.sprite(sprite_id),
+        IRect::from_corners(min, min + IVec2::new(rect.width, rect.height)),
+        out,
+    );
+    let text_x = min.x + (rect.width - frame.font.str_width(label)) / 2;
+    let text_y = min.y + (rect.height - 8) / 2;
+    draw_str(
+        frame.font,
+        IVec2::new(text_x, text_y).as_vec2(),
+        label,
+        if enabled { WHITE } else { DISABLED_COLOR },
+        GlyphStyle::default(),
+        Shadow::Drawn,
+        out,
+    );
+}
+
+struct StackBuf {
+    bytes: [u8; 48],
+    len: usize,
+}
+
+impl StackBuf {
+    const fn new() -> Self {
+        Self {
+            bytes: [0; 48],
+            len: 0,
+        }
+    }
+
+    fn as_str(&self) -> Option<&str> {
+        let bytes = self.bytes.get(..self.len)?;
+        core::str::from_utf8(bytes).ok()
+    }
+}
+
+impl core::fmt::Write for StackBuf {
+    fn write_str(&mut self, text: &str) -> core::fmt::Result {
+        let rest = self.bytes.get_mut(self.len..).ok_or(core::fmt::Error)?;
+        let bytes = text.as_bytes();
+        let dst = rest.get_mut(..bytes.len()).ok_or(core::fmt::Error)?;
+        dst.copy_from_slice(bytes);
+        self.len += bytes.len();
+        Ok(())
+    }
 }

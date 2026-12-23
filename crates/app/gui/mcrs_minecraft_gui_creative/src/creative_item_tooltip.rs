@@ -154,7 +154,7 @@ fn push_added_parts(
     }
     let tabs = content
         .tabs_holding(stack)
-        .map(|tab| Text::translate(tab.title_key(), Vec::new()).color(Color::BLUE));
+        .map(|tab| Text::translate(content.tab_title_cow(tab), Vec::new()).color(Color::BLUE));
     parts.extend(tabs);
     if let AddedParts::TabsAndTags { entry } = added {
         let query = SearchQuery::new(search_text);

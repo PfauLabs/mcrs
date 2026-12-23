@@ -81,9 +81,16 @@ impl ScreenInput for CreativeEvent {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PageDirection {
+    Prev,
+    Next,
+}
+
 #[derive(Clone, Debug)]
 enum CreativeEnd {
     TabReleased(CreativeTab),
+    PageTurn(PageDirection),
     Search(SearchInput),
 }
 
@@ -91,15 +98,19 @@ enum CreativeEnd {
 struct CreativePress {
     scroll: ScrollDrag,
     search: SearchPress,
+    pressed_page: Option<PageDirection>,
 }
 
 impl CreativePress {
     fn is_idle(self) -> bool {
-        self.scroll == ScrollDrag::Idle && !matches!(self.search, SearchPress::Held(_))
+        self.scroll == ScrollDrag::Idle
+            && !matches!(self.search, SearchPress::Held(_))
+            && self.pressed_page.is_none()
     }
 
     fn close(&mut self) {
         self.scroll = ScrollDrag::Idle;
+        self.pressed_page = None;
     }
 
     fn follow_pointer(self, at: CreativePointer, tabs: &mut CreativeScreenEdit) {
@@ -111,14 +122,15 @@ impl CreativePress {
         }
     }
 
-    fn select_tab(
+    fn finish_without_release(
         &mut self,
         frame: &mut GestureInput<CreativeGrid>,
-        tab: CreativeTab,
+        end: CreativeEnd,
     ) -> FrameEnd<CreativeEnd> {
         self.scroll = ScrollDrag::Idle;
+        self.pressed_page = None;
         frame.skip_release();
-        FrameEnd::Other(CreativeEnd::TabReleased(tab))
+        FrameEnd::Other(end)
     }
 
     fn play(
@@ -134,15 +146,23 @@ impl CreativePress {
             CreativeEvent::Screen(ScreenEvent::Release(MouseButton::Left))
         ) {
             self.scroll = ScrollDrag::Idle;
+            let pressed_page = self.pressed_page.take();
             if let SearchPress::Held(pressed) = self.search {
                 self.search = SearchPress::Released(pressed);
             }
             if let Some(CreativeHit::Tab(tab)) = creative_part(hover) {
-                return Some(self.select_tab(frame, tab));
+                return Some(self.finish_without_release(frame, CreativeEnd::TabReleased(tab)));
+            }
+            if let Some(direction) = pressed_page
+                && creative_part(hover) == Some(page_hit(direction))
+            {
+                return Some(self.finish_without_release(frame, CreativeEnd::PageTurn(direction)));
             }
         }
         match event {
-            CreativeEvent::SelectSearchTab => Some(self.select_tab(frame, CreativeTab::SEARCH)),
+            CreativeEvent::SelectSearchTab => Some(
+                self.finish_without_release(frame, CreativeEnd::TabReleased(CreativeTab::SEARCH)),
+            ),
             CreativeEvent::Screen(ScreenEvent::Press(button)) => {
                 self.press(frame, button, hover, modifiers, at)
             }
@@ -164,6 +184,13 @@ impl CreativePress {
         modifiers: Modifiers,
         at: Duration,
     ) -> Option<FrameEnd<CreativeEnd>> {
+        if button == MouseButton::Left {
+            self.pressed_page = match creative_part(hover) {
+                Some(CreativeHit::PrevPage) => Some(PageDirection::Prev),
+                Some(CreativeHit::NextPage) => Some(PageDirection::Next),
+                _ => None,
+            };
+        }
         if button == MouseButton::Left
             && creative_part(hover) == Some(CreativeHit::ScrollBar)
             && frame.grid.is_some_and(CreativeGrid::can_scroll)
@@ -182,6 +209,13 @@ impl CreativePress {
         (matches!(creative_part(hover), Some(CreativeHit::GridSlot(_)))
             && frame.grid.is_some_and(CreativeGrid::searches))
         .then_some(FrameEnd::Other(CreativeEnd::Search(SearchInput::SelectAll)))
+    }
+}
+
+const fn page_hit(direction: PageDirection) -> CreativeHit {
+    match direction {
+        PageDirection::Prev => CreativeHit::PrevPage,
+        PageDirection::Next => CreativeHit::NextPage,
     }
 }
 
@@ -309,7 +343,10 @@ fn click_in_creative_menu(
         press.close();
     }
     let (mut outputs, mut tabs) = world_and_outputs.p1();
-    if let Some(CreativeEnd::TabReleased(tab)) = state.finish(end, &stacks, &mut outputs) {
-        tabs.select(tab);
+    match state.finish(end, &stacks, &mut outputs) {
+        Some(CreativeEnd::TabReleased(tab)) => tabs.select(tab),
+        Some(CreativeEnd::PageTurn(PageDirection::Prev)) => tabs.prev_page(),
+        Some(CreativeEnd::PageTurn(PageDirection::Next)) => tabs.next_page(),
+        Some(CreativeEnd::Search(_)) | None => {}
     }
 }

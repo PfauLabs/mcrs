@@ -8,11 +8,12 @@ use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_gui_scene::GuiPointer;
 
 use mcrs_minecraft_client_session::LocalPlayer;
+use mcrs_minecraft_creative_content::CustomCreativeTab;
 use mcrs_minecraft_creative_content::OperatorCondition;
 use mcrs_minecraft_creative_content::SearchQuery;
 use mcrs_minecraft_creative_geometry::CreativeTab;
 use mcrs_minecraft_creative_geometry::CreativeTabKind;
-use mcrs_minecraft_creative_report::CreativeReport;
+use mcrs_minecraft_creative_report::{CreativeReport, ListKind};
 use mcrs_minecraft_engine_inventory_menu::MenuOf;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_game_mode::GameMode;
@@ -37,6 +38,7 @@ use mcrs_minecraft_gui_creative::creative_screen_state::CreativeScreenState;
 use mcrs_minecraft_gui_creative::creative_search_index::CreativeSearchIndex;
 use mcrs_minecraft_gui_creative::creative_tab_content::CreativeInputs;
 use mcrs_minecraft_gui_creative::creative_tab_content::CreativeTabContent;
+use mcrs_minecraft_gui_creative::creative_tab_content::CustomCreativeTabs;
 use mcrs_minecraft_gui_creative::loaded_creative_report::LoadedCreativeReport;
 use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
 use mcrs_minecraft_gui_scene::GuiSize;
@@ -74,6 +76,7 @@ fn vanilla(operator: OperatorCondition) -> CreativeTabContent {
                 .as_ref()
                 .expect("the stored creative report parses"),
         ),
+        custom_tabs: &[],
         registries: test_registries(),
         items: &TABLE,
         enchantments: &ENCHANTMENTS,
@@ -101,14 +104,14 @@ fn sized(building_blocks: usize) -> CreativeTabContent {
     let tabs: Vec<String> = CreativeTab::all()
         .filter(|tab| tab.kind() == CreativeTabKind::Items)
         .map(|tab| {
-            let list = if tab.id() == "minecraft:building_blocks" {
+            let id = tab.id().expect("vanilla tab has an id");
+            let list = if id == "minecraft:building_blocks" {
                 stacks.as_str()
             } else {
                 ""
             };
             format!(
-                r#""{}": {{ "needs_operator": false, "tab_list": [{list}], "search_list": [] }}"#,
-                tab.id()
+                r#""{id}": {{ "needs_operator": false, "tab_list": [{list}], "search_list": [] }}"#
             )
         })
         .collect();
@@ -119,6 +122,7 @@ fn sized(building_blocks: usize) -> CreativeTabContent {
     let report = CreativeReport::read(report.as_bytes()).expect("the report parses");
     CreativeTabContent::build(CreativeInputs {
         report: Some(&report),
+        custom_tabs: &[],
         registries: test_registries(),
         items: &TABLE,
         enchantments: &ENCHANTMENTS,
@@ -571,4 +575,139 @@ fn select(app: &mut App, tab: CreativeTab) {
         .resource_scope(|world, mut screen: Mut<CreativeScreenState>| {
             screen.select(tab, world.resource::<CreativeTabContent>());
         });
+}
+
+#[test]
+fn custom_tabs_turn_pages_keep_search_page_and_clamp_on_deop() {
+    let sample_stack = REPORT
+        .0
+        .as_ref()
+        .expect("embedded report")
+        .tab(rl!("minecraft:building_blocks"))
+        .expect("building blocks tab")
+        .list(ListKind::TabList)
+        .stacks()[0]
+        .clone();
+    let custom_op = CustomCreativeTab {
+        id: rl!("example:op_machinery").to_buf(),
+        title_key: "itemGroup.example.op".to_owned(),
+        icon: Some(sample_stack.clone()),
+        needs_operator: true,
+        tab_list: vec![sample_stack],
+        search_list: None,
+    };
+    let mut app = App::new();
+    let mut options = ClientOptions::default();
+    options.operator_items_tab = true;
+    app.insert_resource(CustomCreativeTabs {
+        tabs: vec![custom_op],
+    })
+    .add_plugins(CreativeScreenPlugin)
+    .insert_resource(CurrentRegistries::new(test_registries().clone()))
+    .insert_resource::<ItemTable>(*TABLE)
+    .insert_resource(corpus_language().clone())
+    .insert_resource(GuiConfig {
+        scale: 1,
+        ..GuiConfig::default()
+    })
+    .init_resource::<GuiSize>()
+    .init_resource::<GuiPointer>()
+    .init_resource::<Time<Real>>()
+    .insert_resource(options);
+    let player = app
+        .world_mut()
+        .spawn((
+            LocalPlayer,
+            Abilities::new(GameMode::Creative),
+            PermissionLevel::GAMEMASTERS,
+        ))
+        .id();
+    let menu = app.world_mut().spawn(MenuOf(player)).id();
+    app.world_mut().entity_mut(menu).insert(CreativeScreen);
+    app.update();
+
+    let custom_tab = CreativeTab::custom(0).expect("first custom tab");
+    assert_eq!(
+        app.world()
+            .resource::<CreativeTabContent>()
+            .visible_tabs()
+            .page_count(),
+        2
+    );
+    app.world_mut()
+        .resource_scope(|world, mut screen: Mut<CreativeScreenState>| {
+            let content = world.resource::<CreativeTabContent>();
+            screen.next_page(content);
+            assert_eq!((screen.page(), screen.selected()), (1, custom_tab));
+            screen.select(SEARCH, content);
+            assert_eq!(screen.page(), 1);
+            screen.select(custom_tab, content);
+            screen.prev_page(content);
+            assert_eq!((screen.page(), screen.selected()), (0, BUILDING_BLOCKS));
+            screen.select(custom_tab, content);
+            assert_eq!(screen.page(), 1);
+        });
+
+    app.world_mut()
+        .entity_mut(player)
+        .insert(PermissionLevel(0));
+    app.update();
+    assert_eq!(
+        app.world()
+            .resource::<CreativeTabContent>()
+            .visible_tabs()
+            .page_count(),
+        1
+    );
+    let screen = app.world().resource::<CreativeScreenState>();
+    assert_eq!((screen.page(), screen.selected()), (0, BUILDING_BLOCKS));
+}
+
+#[test]
+fn open_resets_page_and_selection_when_previous_custom_tab_disappears() {
+    let sample_stack = REPORT
+        .0
+        .as_ref()
+        .expect("embedded report")
+        .tab(rl!("minecraft:building_blocks"))
+        .expect("building blocks tab")
+        .list(ListKind::TabList)
+        .stacks()[0]
+        .clone();
+    let custom_tab = CreativeTab::custom(0).expect("first custom tab");
+    let custom_always = CustomCreativeTab {
+        id: rl!("example:always_visible").to_buf(),
+        title_key: "itemGroup.tools".to_owned(),
+        icon: None,
+        needs_operator: false,
+        tab_list: vec![sample_stack],
+        search_list: None,
+    };
+    let mut empty_state = CreativeScreenState::default();
+    let empty_content = CreativeTabContent::build(CreativeInputs {
+        report: None,
+        custom_tabs: &[custom_always],
+        registries: test_registries(),
+        items: &TABLE,
+        enchantments: &ENCHANTMENTS,
+        language: Some(corpus_language()),
+        operator: OperatorCondition::NotMet,
+    });
+    empty_state.content_changed(&empty_content);
+    empty_state.select(custom_tab, &empty_content);
+    assert_eq!(empty_state.selected(), custom_tab);
+    let gone_content = CreativeTabContent::build(CreativeInputs {
+        report: None,
+        custom_tabs: &[],
+        registries: test_registries(),
+        items: &TABLE,
+        enchantments: &ENCHANTMENTS,
+        language: Some(corpus_language()),
+        operator: OperatorCondition::NotMet,
+    });
+    empty_state.open(&gone_content);
+    assert_eq!(
+        (empty_state.selected(), empty_state.page()),
+        (BUILDING_BLOCKS, 0)
+    );
 }

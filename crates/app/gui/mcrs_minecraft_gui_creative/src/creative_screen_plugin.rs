@@ -6,6 +6,7 @@ use crate::creative_screen_draw::{
 use crate::creative_screen_state::{CreativeScreenState, creative_figure};
 use crate::creative_tab_content::CreativeInputs;
 use crate::creative_tab_content::CreativeTabContent;
+use crate::creative_tab_content::CustomCreativeTabs;
 use crate::loaded_creative_report::LoadedCreativeReport;
 use bevy::ecs::system::SystemParam;
 use bevy::input::keyboard::KeyboardInput;
@@ -19,7 +20,6 @@ use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_creative_content::OperatorCondition;
 use mcrs_minecraft_creative_geometry::CreativeGeometry;
 use mcrs_minecraft_creative_geometry::CreativeTabKind;
-use mcrs_minecraft_creative_report::CreativeReport;
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_gui_atlas::StitchRequest;
@@ -57,8 +57,11 @@ impl Plugin for CreativeScreenPlugin {
         if !app.is_plugin_added::<ItemTooltipPlugin>() {
             app.add_plugins(ItemTooltipPlugin);
         }
+        if !app.world().contains_resource::<LoadedCreativeReport>() {
+            app.insert_resource(LoadedCreativeReport::embedded());
+        }
         app.add_plugins(CreativeInventoryClicksPlugin)
-            .insert_resource(LoadedCreativeReport::embedded())
+            .init_resource::<CustomCreativeTabs>()
             .init_resource::<CreativeTabContent>()
             .init_resource::<CreativeScreenState>()
             .init_resource::<CreativeTextTooltip>()
@@ -99,9 +102,12 @@ impl Plugin for CreativeScreenPlugin {
             .add_systems(
                 PostUpdate,
                 (
-                    rebuild_creative_text
-                        .before(draw_creative_screen)
-                        .run_if(resource_exists_and_changed::<ClientLanguage>),
+                    rebuild_creative_text.before(draw_creative_screen).run_if(
+                        resource_exists::<ClientLanguage>.and_then(
+                            resource_changed::<ClientLanguage>
+                                .or_else(resource_changed::<CreativeTabContent>),
+                        ),
+                    ),
                     draw_creative_screen,
                     request_creative_item_tooltip
                         .after(draw_creative_screen)
@@ -116,6 +122,7 @@ impl Plugin for CreativeScreenPlugin {
                             .or_else(resource_changed::<CreativeScreenState>)
                             .or_else(resource_changed::<CreativeTabContent>)
                             .or_else(resource_changed::<CreativeTextTooltip>)
+                            .or_else(resource_exists_and_changed::<ClientLanguage>)
                             .or_else(tooltip_sources_changed)
                             .or_else(slot_view_changed()),
                     ),
@@ -126,6 +133,8 @@ impl Plugin for CreativeScreenPlugin {
 
 #[derive(SystemParam)]
 struct CreativeSession<'w, 's> {
+    report: Res<'w, LoadedCreativeReport>,
+    custom_tabs: Res<'w, CustomCreativeTabs>,
     registries: Option<Res<'w, CurrentRegistries>>,
     items: Option<Res<'w, ItemTable>>,
     enchantments: Res<'w, EnchantmentTooltips>,
@@ -161,7 +170,9 @@ impl CreativeSession<'_, '_> {
         let (Some(registries), Some(items)) = (&self.registries, &self.items) else {
             return false;
         };
-        registries.is_changed()
+        self.report.is_changed()
+            || self.custom_tabs.is_changed()
+            || registries.is_changed()
             || items.is_changed()
             || self.enchantments.is_changed()
             || self
@@ -171,12 +182,13 @@ impl CreativeSession<'_, '_> {
             || self.operator() != shown_operator
     }
 
-    fn build(&self, report: Option<&CreativeReport>) -> Option<CreativeTabContent> {
+    fn build(&self) -> Option<CreativeTabContent> {
         let (Some(registries), Some(items)) = (&self.registries, &self.items) else {
             return None;
         };
         Some(CreativeTabContent::build(CreativeInputs {
-            report,
+            report: self.report.0.as_ref(),
+            custom_tabs: &self.custom_tabs.tabs,
             registries,
             items,
             enchantments: &self.enchantments,
@@ -191,12 +203,8 @@ fn creative_inputs_changed(session: CreativeSession, content: Res<CreativeTabCon
     session.inputs_changed(content.operator())
 }
 
-fn rebuild_creative_content(
-    session: CreativeSession,
-    report: Res<LoadedCreativeReport>,
-    mut content: ResMut<CreativeTabContent>,
-) {
-    if let Some(built) = session.build(report.0.as_ref()) {
+fn rebuild_creative_content(session: CreativeSession, mut content: ResMut<CreativeTabContent>) {
+    if let Some(built) = session.build() {
         *content = built;
     }
 }

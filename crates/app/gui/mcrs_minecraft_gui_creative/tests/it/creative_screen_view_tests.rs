@@ -4,7 +4,9 @@ use bevy::prelude::*;
 use bevy::time::Real;
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_container_gesture::DragPreview;
+use mcrs_minecraft_creative_content::CustomCreativeTab;
 use mcrs_minecraft_creative_geometry::CreativeTab;
+use mcrs_minecraft_creative_report::ListKind;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_item::{ItemCommandsExt, ItemPlugin, StackCommandsExt};
 use mcrs_minecraft_game_mode::{Abilities, GameMode};
@@ -22,7 +24,7 @@ use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_player_holders::{PlayerHolders, PlayerHoldersPlugin, restore_holders};
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 use crate::creative_screen_tests::VANILLA;
 use crate::creative_test_app::{ATLAS, insert_gui_assets};
@@ -30,6 +32,8 @@ use mcrs_minecraft_gui_container::menu_screen_kind::MenuScreenKind;
 use mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin;
 use mcrs_minecraft_gui_creative::creative_screen_state::CreativeScreenState;
 use mcrs_minecraft_gui_creative::creative_tab_content::CreativeTabContent;
+use mcrs_minecraft_gui_creative::creative_tab_content::CustomCreativeTabs;
+use mcrs_minecraft_gui_creative::loaded_creative_report::LoadedCreativeReport;
 use mcrs_minecraft_gui_primitives::Tooltip;
 use mcrs_minecraft_gui_primitives::gui_test_assets::{MODELS, TABLE, corpus_language};
 use mcrs_minecraft_gui_scene::GuiConfig;
@@ -565,4 +569,117 @@ fn a_drag_over_the_hotbar_previews_the_split_and_the_rest_of_the_carried_stack()
         ],
         "3 in each previewed entry and 1 at the mouse"
     );
+}
+
+fn white_glyphs(layer: &GuiLayer) -> String {
+    layer
+        .quads()
+        .iter()
+        .filter_map(|quad| match quad {
+            GuiQuad::Glyph { glyph, color, .. } if *color == WHITE => Some(*glyph),
+            _ => None,
+        })
+        .collect()
+}
+
+fn has_glyph(layer: &GuiLayer, ch: char, target_color: u32) -> bool {
+    layer.quads().iter().any(|quad| {
+        matches!(quad, GuiQuad::Glyph { glyph, color, .. } if *glyph == ch && *color == target_color)
+    })
+}
+
+fn has_texels_in(layer: &GuiLayer, bounds: IRect) -> bool {
+    layer.quads().iter().any(|quad| {
+        matches!(quad, GuiQuad::Texels { rect, .. }
+            if rect.min.x >= bounds.min.x && rect.max.x <= bounds.max.x
+            && rect.min.y >= bounds.min.y && rect.max.y <= bounds.max.y)
+    })
+}
+
+#[test]
+fn multi_page_screen_draws_controls_and_custom_tab_tooltip_without_allocation() {
+    let report = LoadedCreativeReport::embedded();
+    let sample_stack = report
+        .0
+        .as_ref()
+        .expect("embedded report")
+        .tab(rl!("minecraft:building_blocks"))
+        .expect("building blocks tab")
+        .list(ListKind::TabList)
+        .stacks()[0]
+        .clone();
+    let mut app = creative_app();
+    app.insert_resource(CustomCreativeTabs {
+        tabs: vec![CustomCreativeTab {
+            id: rl!("example:machinery").to_buf(),
+            title_key: "itemGroup.tools".to_owned(),
+            icon: Some(sample_stack.clone()),
+            needs_operator: false,
+            tab_list: vec![sample_stack],
+            search_list: None,
+        }],
+    });
+    app.world_mut()
+        .resource_mut::<GuiSize>()
+        .set_if_neq(GuiSize {
+            width: 427,
+            height: 240,
+            scale: 1,
+            framebuffer: UVec2::new(427, 240),
+        });
+    open_creative(app.world_mut());
+    draw(&mut app);
+    let layer = creative_layer(&mut app);
+    let prev_rect = IRect::from_corners(WINDOW + IVec2::new(0, -50), WINDOW + IVec2::new(20, -30));
+    let next_rect =
+        IRect::from_corners(WINDOW + IVec2::new(175, -50), WINDOW + IVec2::new(195, -30));
+    assert!(has_texels_in(layer, prev_rect) && has_texels_in(layer, next_rect));
+    assert!(white_glyphs(layer).contains("1/2"));
+    assert!(has_glyph(layer, '<', 0xFFA0_A0A0) && has_glyph(layer, '>', WHITE));
+
+    creative(&mut app, CreativeScreenState::next_page);
+    draw(&mut app);
+    let layer = creative_layer(&mut app);
+    assert!(white_glyphs(layer).contains("2/2"));
+    assert!(has_glyph(layer, '<', WHITE) && has_glyph(layer, '>', 0xFFA0_A0A0));
+    assert_custom_tab_tooltip_zero_alloc(&mut app);
+}
+
+fn assert_custom_tab_tooltip_zero_alloc(app: &mut App) {
+    let custom_tab_rect =
+        IRect::from_corners(WINDOW + IVec2::new(0, -28), WINDOW + IVec2::new(26, 4));
+    let world = app.world_mut();
+    world
+        .resource_mut::<GuiPointer>()
+        .set_if_neq(GuiPointer::new(custom_tab_rect.center().as_dvec2()));
+    let mut layers = world.query::<&mut GuiLayer>();
+    let mut tooltips = world.query::<&mut Tooltip>();
+    let mut frame = |world: &mut World| {
+        for mut layer in layers.iter_mut(world) {
+            layer.redraw();
+        }
+        for mut tooltip in tooltips.iter_mut(world) {
+            tooltip.clear();
+        }
+        world.run_schedule(PostUpdate);
+    };
+    frame(world);
+    frame(world);
+    let before = mcrs_test_alloc::allocations();
+    frame(world);
+    assert_eq!(mcrs_test_alloc::allocations() - before, 0);
+    let request = app
+        .world()
+        .try_query::<&Tooltip>()
+        .unwrap()
+        .single(app.world())
+        .unwrap();
+    let title: Vec<&str> = request
+        .lines()
+        .expect("hovered custom tab shows title")
+        .iter()
+        .flatten()
+        .map(|span| span.text.as_str())
+        .collect();
+    assert_eq!(title, ["Tools & Utilities"]);
 }

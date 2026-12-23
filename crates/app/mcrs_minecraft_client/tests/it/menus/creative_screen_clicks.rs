@@ -729,7 +729,7 @@ const ROWS: &[Row] = &[
 
 fn gui_point(pointer: Pointer) -> IVec2 {
     let every_tab = CreativeTab::all().fold(VisibleTabs::always(), VisibleTabs::with);
-    let geometry = CreativeGeometry::new(GUI_WIDTH, GUI_HEIGHT, CreativeTab::FIRST, every_tab);
+    let geometry = CreativeGeometry::new(GUI_WIDTH, GUI_HEIGHT, CreativeTab::FIRST, 0, &every_tab);
     let window = geometry.window();
     let corner = match pointer {
         Pointer::Tab(tab) => {
