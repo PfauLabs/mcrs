@@ -12,7 +12,7 @@ mod slot_records;
 mod variant_source;
 mod variants;
 
-pub use capacities::Capacities;
+pub use capacities::{Capacities, RigSize};
 pub use climate::{CLIMATE_VARIANT, declare_host_properties, host_properties};
 pub use cpu_inputs::{InputFrame, input_record};
 pub use entity_library::{

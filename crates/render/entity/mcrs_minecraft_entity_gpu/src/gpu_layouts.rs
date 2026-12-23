@@ -30,13 +30,14 @@ const WRITE: Slot = Slot::Storage {
 };
 
 pub(crate) const SCATTER: [(u32, Slot); 4] = [(0, Slot::Frame), (1, WRITE), (3, WRITE), (17, READ)];
-pub(crate) const CULL: [(u32, Slot); 8] = [
+pub(crate) const CULL: [(u32, Slot); 9] = [
     (0, Slot::Frame),
     (4, READ),
     (5, READ),
     (8, Slot::Table),
     (11, WRITE),
     (15, WRITE),
+    (19, Slot::Table),
     (21, WRITE),
     (22, READ),
 ];

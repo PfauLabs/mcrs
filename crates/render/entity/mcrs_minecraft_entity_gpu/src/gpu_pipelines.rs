@@ -118,7 +118,7 @@ impl Pipelines {
                 let source = header.clone()
                     + &EXPAND
                         .replace("#{DEFINITION}", &index.to_string())
-                        .replace("#{LANES}", &definition.expand_lanes.to_string());
+                        .replace("#{LANES}", &definition.size.cuboids.to_string());
                 let expand = pipeline(&expand_layout, &module("entity expand", &source), "expand");
                 DefinitionGpu { pose, expand }
             })
@@ -168,7 +168,7 @@ fn compute_header(library: &EntityLibrary) -> String {
             library
                 .definitions
                 .get(index)
-                .map_or(1, |definition| definition.expand_lanes)
+                .map_or(1, |definition| definition.size.cuboids)
                 .to_string()
                 + "u"
         })
@@ -732,7 +732,7 @@ mod tests {
             let expand = header.clone()
                 + &EXPAND
                     .replace("#{DEFINITION}", &index.to_string())
-                    .replace("#{LANES}", &definition.expand_lanes.to_string());
+                    .replace("#{LANES}", &definition.size.cuboids.to_string());
             check_bindings(
                 &definition.identifier,
                 &expand,

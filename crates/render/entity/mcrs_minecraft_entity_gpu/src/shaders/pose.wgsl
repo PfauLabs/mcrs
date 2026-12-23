@@ -56,7 +56,7 @@ fn read_translation(at: u32) -> vec3<f32> {
 }
 
 fn write_model_bones(model: ModelRecord, first: u32) {
-    for (var index = 0u; index < model.bone_count; index = index + 1u) {
+    for (var index = 0u; index < model_bone_count(model); index = index + 1u) {
         let bone = bones[model.first_bone + index];
         let palette = bone.parent_palette >> 16u;
         var turn = vec3<f32>(bone.rest_x, bone.rest_y, bone.rest_z);
@@ -102,7 +102,7 @@ fn read_rest(state: StateRecord, mask: u32) {
             continue;
         }
         let model = models[layer_word(state, layer) & 0xffffu];
-        for (var index = 0u; index < model.bone_count; index = index + 1u) {
+        for (var index = 0u; index < model_bone_count(model); index = index + 1u) {
             let bone = bones[model.first_bone + index];
             let palette = bone.parent_palette >> 16u;
             if (palette < PALETTE) {
@@ -114,15 +114,12 @@ fn read_rest(state: StateRecord, mask: u32) {
 
 @compute @workgroup_size(64)
 fn pose(@builtin(global_invocation_id) id: vec3<u32>) {
-    let count = min(atomicLoad(&counters[COUNTER_VISIBLE + DEFINITION]), frame.visible_capacity);
+    let count = atomicLoad(&counters[COUNTER_VISIBLE + DEFINITION]);
     if (id.x >= count) {
         return;
     }
     let index = DEFINITION * frame.visible_capacity + id.x;
     let entry = visible[index];
-    if (entry.x == NO_SLOT) {
-        return;
-    }
     let slot = entry.x;
     let state = states[slot];
     let current = ticks[current_tick(slot)];

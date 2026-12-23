@@ -23,31 +23,11 @@ pub fn fitting_capacities(
         .max_storage_buffer_binding_size
         .min(limits.max_buffer_size);
     let definitions = library.definitions.len().clamp(1, MAX_DEFINITIONS) as u64;
-    let arrays = library.arrays.len().clamp(1, MAX_ARRAYS) as u64;
-    let max_bones = u64::from(
-        library
-            .definitions
-            .iter()
-            .map(|definition| definition.max_bones)
-            .max()
-            .unwrap_or(1),
-    );
-    let max_lanes = u64::from(
-        library
-            .definitions
-            .iter()
-            .map(|definition| definition.expand_lanes)
-            .max()
-            .unwrap_or(1),
-    );
+    let largest = library.largest_rig();
     let per_rig = [
         definitions.saturating_mul(VISIBLE_BYTES),
-        max_bones.saturating_mul(BONE_MATRIX_BYTES),
+        u64::from(largest.bones).saturating_mul(BONE_MATRIX_BYTES),
         definitions.saturating_mul(INSTANCE_BYTES),
-        arrays
-            .saturating_mul(max_lanes)
-            .saturating_mul(3)
-            .saturating_mul(FACE_BYTES),
     ];
     let mut cap = desired_full_rigs;
     for bytes in per_rig {
@@ -56,7 +36,14 @@ pub fn fitting_capacities(
             cap = cap.min(max_rigs);
         }
     }
-    (cap > 0).then(|| Capacities::for_cap(library, cap))
+    let bound_faces = u32::try_from(binding / FACE_BYTES).unwrap_or(u32::MAX);
+    (cap > 0).then(|| {
+        let capacities = Capacities::for_cap(largest, cap);
+        Capacities {
+            faces: capacities.faces.min(bound_faces),
+            ..capacities
+        }
+    })
 }
 
 #[must_use]
@@ -254,7 +241,7 @@ impl FrameBuffers {
             ),
             faces: buffer(
                 "entity faces",
-                arrays * u64::from(capacities.faces) * FACE_BYTES,
+                u64::from(capacities.faces) * FACE_BYTES,
                 storage,
             ),
             counters: buffer(
@@ -294,9 +281,9 @@ impl FrameBuffers {
 mod tests {
     use super::*;
     use mcrs_minecraft_entity_animation::ScopeRate;
-    use mcrs_minecraft_entity_library::{DefinitionTables, InputLayout, PoseProgram, TextureArray};
+    use mcrs_minecraft_entity_library::{DefinitionTables, InputLayout, PoseProgram, RigSize};
 
-    fn test_library(arrays: usize, max_bones: u32, expand_lanes: u32) -> EntityLibrary {
+    fn test_library(max_bones: u32, max_faces: u32) -> EntityLibrary {
         EntityLibrary {
             definitions: vec![DefinitionTables {
                 identifier: "minecraft:test".to_owned(),
@@ -306,8 +293,11 @@ mod tests {
                 scope_rate: ScopeRate::Change,
                 palette: Vec::new(),
                 part_masks: Vec::new(),
-                expand_lanes,
-                max_bones,
+                size: RigSize {
+                    cuboids: 1,
+                    bones: max_bones,
+                    faces: max_faces,
+                },
                 death_flip: 0.0,
                 program: Ok(PoseProgram {
                     wgsl: String::new(),
@@ -316,12 +306,6 @@ mod tests {
                 box_height: 1.0,
                 baby_scale: 0.5,
             }],
-            arrays: (0..arrays)
-                .map(|_| TextureArray {
-                    side: 1,
-                    layers: Vec::new(),
-                })
-                .collect(),
             ..EntityLibrary::default()
         }
     }
@@ -344,37 +328,79 @@ mod tests {
     }
 
     #[test]
-    fn fitting_capacities_clamps_to_storage_buffer_binding_limit() {
+    fn the_bones_limit_the_rigs_and_the_faces_keep_their_budget() {
         let default_limits = wgpu::Limits::default();
-        let faces_library = test_library(5, 8, 29);
-        let fitted = fitting_capacities(&faces_library, 75_000, &default_limits).unwrap();
-        assert_eq!(fitted.full_rigs, 38_568);
-
-        let mut large_limits = default_limits.clone();
-        large_limits.max_storage_buffer_binding_size = 512 * 1024 * 1024;
-        large_limits.max_buffer_size = 512 * 1024 * 1024;
-        assert_eq!(
-            fitting_capacities(&faces_library, 75_000, &large_limits)
-                .unwrap()
-                .full_rigs,
-            75_000
-        );
-
-        let mut buffer_limited = large_limits;
-        buffer_limited.max_buffer_size = 128 * 1024 * 1024;
-        assert_eq!(
-            fitting_capacities(&faces_library, 75_000, &buffer_limited)
-                .unwrap()
-                .full_rigs,
-            38_568
-        );
-
-        let bones_library = test_library(1, 40, 1);
-        let bones_fitted = fitting_capacities(&bones_library, 75_000, &default_limits).unwrap();
-        assert_eq!(bones_fitted.full_rigs, 69_905);
-
-        let mut tiny_limits = default_limits;
-        tiny_limits.max_storage_buffer_binding_size = 16;
-        assert!(fitting_capacities(&faces_library, 75_000, &tiny_limits).is_none());
+        let large_limits = wgpu::Limits {
+            max_storage_buffer_binding_size: 512 * 1024 * 1024,
+            max_buffer_size: 512 * 1024 * 1024,
+            ..default_limits.clone()
+        };
+        let buffer_limited = wgpu::Limits {
+            max_buffer_size: 128 * 1024 * 1024,
+            ..large_limits.clone()
+        };
+        let tiny_limits = wgpu::Limits {
+            max_storage_buffer_binding_size: 16,
+            ..default_limits.clone()
+        };
+        let capacities = |full_rigs, bones, faces| {
+            Some(Capacities {
+                full_rigs,
+                bones,
+                faces,
+            })
+        };
+        for (max_bones, max_faces, rigs, limits, expected) in [
+            (
+                8,
+                600,
+                75_000,
+                &default_limits,
+                capacities(75_000, 600_000, 7_200_000),
+            ),
+            (
+                8,
+                30,
+                75_000,
+                &default_limits,
+                capacities(75_000, 600_000, 2_250_000),
+            ),
+            (8, 600, 1, &default_limits, capacities(1, 8, 600)),
+            (
+                40,
+                600,
+                75_000,
+                &default_limits,
+                capacities(69_905, 2_796_200, 6_710_880),
+            ),
+            (
+                40,
+                600,
+                75_000,
+                &large_limits,
+                capacities(75_000, 3_000_000, 7_200_000),
+            ),
+            (
+                40,
+                600,
+                75_000,
+                &buffer_limited,
+                capacities(69_905, 2_796_200, 6_710_880),
+            ),
+            (
+                1,
+                600,
+                300_000,
+                &default_limits,
+                capacities(300_000, 300_000, 16_777_216),
+            ),
+            (8, 600, 75_000, &tiny_limits, None),
+        ] {
+            assert_eq!(
+                fitting_capacities(&test_library(max_bones, max_faces), rigs, limits),
+                expected,
+                "{rigs} rigs of {max_bones} bones and {max_faces} faces"
+            );
+        }
     }
 }

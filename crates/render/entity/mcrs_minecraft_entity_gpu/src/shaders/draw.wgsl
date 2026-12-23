@@ -39,10 +39,10 @@ const STRIP_CORNERS = array<u32, 4>(0u, 2u, 1u, 3u);
 
 fn layer_bone_counts(state: StateRecord) -> vec4<u32> {
     return vec4<u32>(
-        models[layer_model(state, 0u)].bone_count,
-        models[layer_model(state, 1u)].bone_count,
-        models[layer_model(state, 2u)].bone_count,
-        models[layer_model(state, 3u)].bone_count,
+        model_bone_count(models[layer_model(state, 0u)]),
+        model_bone_count(models[layer_model(state, 1u)]),
+        model_bone_count(models[layer_model(state, 2u)]),
+        model_bone_count(models[layer_model(state, 3u)]),
     );
 }
 

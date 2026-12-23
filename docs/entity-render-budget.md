@@ -317,6 +317,19 @@ frames late.
 That is more than the guaranteed binding size of 128 MiB (S1). A bone texture for the slot count
 in compatibility mode is 4096 × 4096 `rgba32float`, which is 256 MiB.
 
+**Face list.** The face list is one buffer for all texture arrays. Its size is 96 face records of
+8 B for each full rig of the cap: `75,000 · 96 · 8 = 58 MB` on `M` and `D`, and
+`20,000 · 96 · 8 = 15 MB` on `W`. The number 96 is the maximum for a pig with a saddle: two
+layers of 48 faces. When the largest rig of the library needs fewer faces, the list has the size
+for that rig. The list always has room for one rig of the largest size. The face list never lowers
+the full-rig cap.
+
+The cull reserves the faces of a rig together with its bones. The count is the maximum that the
+expand pass can write for all layers of the rig. The sums for each texture array give the start of
+the range of that array in the list. A rig that finds no room for its bones or its faces draws as
+its impostor. When its impostor is not ready, the rig does not draw, and the cull counts it as
+dropped. A rig that draws always has all its faces.
+
 ### 4.3 Pose rate by distance: not on the GPU paths
 
 **Decision.** On the Full and the Compatibility paths, the pose pass computes the pose of each

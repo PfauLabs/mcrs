@@ -502,7 +502,7 @@ pub(super) fn pose_pass(
     library: &EntityLibrary,
     arena: &mut SlotArena,
 ) -> (EntityGpu, Capacities) {
-    let capacities = Capacities::for_cap(library, 1024);
+    let capacities = Capacities::for_cap(library.largest_rig(), 1024);
     let mut entity_gpu = gpu.entity_gpu(library, capacities, arena.capacity());
     let upload = arena.take_upload();
     let mut encoder = gpu

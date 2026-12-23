@@ -12,6 +12,7 @@ use mcrs_minecraft_entity_model::{
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_render_controller::{LayerChoice, RenderControllers};
 
+use crate::capacities::RigSize;
 use crate::frame_queries::follows_layer_change;
 use crate::impostor_frame::{ImpostorFrames, entity_point};
 use crate::pose_program::{PoseProgram, PoseProgramError};
@@ -66,8 +67,7 @@ pub struct DefinitionTables {
     pub scope_rate: ScopeRate,
     pub palette: Vec<String>,
     pub part_masks: Vec<Vec<u16>>,
-    pub expand_lanes: u32,
-    pub max_bones: u32,
+    pub size: RigSize,
     pub death_flip: f32,
     pub program: Result<PoseProgram, PoseProgramError>,
     pub box_height: f32,
@@ -177,6 +177,11 @@ impl EntityLibrary {
             .unwrap_or(0)
     }
 
+    #[must_use]
+    pub fn largest_rig(&self) -> RigSize {
+        RigSize::largest(self.definitions.iter().map(|definition| definition.size))
+    }
+
     fn add_definition<'a>(
         &mut self,
         source: &DefinitionSource<'a>,
@@ -209,14 +214,11 @@ impl EntityLibrary {
         let first_model = self.models.len() as u32;
         let mut models = Vec::with_capacity(source.geometries.len());
         let mut drawn_bones = Vec::with_capacity(source.geometries.len());
-        let mut largest_cuboids = 0;
-        let mut model_bones = Vec::with_capacity(source.geometries.len());
         let mut rest_points = Vec::new();
         let first_frames = self.impostor_frames.len();
         for geometry in source.geometries {
             let Some(geometry) = geometry else {
                 models.push(None);
-                model_bones.push(0);
                 drawn_bones.push(DrawnBones::default());
                 continue;
             };
@@ -225,8 +227,6 @@ impl EntityLibrary {
                 Ok(model) => {
                     models.push(Some(model));
                     baked.push(geometry);
-                    largest_cuboids = largest_cuboids.max(geometry.cubes.len() as u32);
-                    model_bones.push(geometry.bones.len() as u32);
                     let points: Vec<Vec3> = rest_corners(geometry).collect();
                     self.impostor_frames
                         .push(ImpostorFrames::enclosing(&points));
@@ -238,19 +238,9 @@ impl EntityLibrary {
                         rig.identifier, geometry.identifier
                     ));
                     models.push(None);
-                    model_bones.push(0);
                 }
             }
         }
-        let layers = source.controllers.layer_count().min(MAX_LAYERS) as u32;
-        let mut selectable_bones: Vec<u32> = source
-            .controllers
-            .geometries()
-            .into_iter()
-            .filter_map(|geometry| model_bones.get(geometry).copied())
-            .collect();
-        selectable_bones.sort_unstable_by(|a, b| b.cmp(a));
-        let max_bones: u32 = selectable_bones.iter().take(layers as usize).sum();
         let drawable: Vec<(u16, &BakedGeometry)> = models
             .iter()
             .copied()
@@ -266,6 +256,10 @@ impl EntityLibrary {
         for frames in self.impostor_frames.iter_mut().skip(first_frames) {
             frames.depth_radius = depth_radius;
         }
+        let records: Vec<Option<ModelRecord>> = models
+            .iter()
+            .map(|model| self.models.get(usize::from((*model)?)).copied())
+            .collect();
         let (box_height, baby_scale) = box_size(&rig.identifier, &rest_points);
         DefinitionTables {
             identifier: rig.identifier.clone(),
@@ -275,8 +269,7 @@ impl EntityLibrary {
             scope_rate: rig.scope_rate(source.controllers.variables(), follows_layer_change),
             part_masks: source.controllers.part_masks(&palette, HIDEABLE_ENTRIES),
             palette,
-            expand_lanes: (layers * largest_cuboids).max(1),
-            max_bones: max_bones.max(1),
+            size: RigSize::new(source.controllers, &records),
             death_flip: source.death_flip,
             program,
             box_height,
@@ -289,6 +282,8 @@ impl EntityLibrary {
         let records = CuboidRecords::new(geometry).map_err(|error| error.to_string())?;
         let first_bone = self.bones.len() as u32;
         let first_cuboid = (self.cuboids.len() / 32) as u32;
+        let record = ModelRecord::new(geometry, &records.cuboids, first_bone, first_cuboid)
+            .map_err(|error| error.to_string())?;
         for transform in geometry.model_transforms(&[]) {
             let linear = transform.matrix3;
             let translation = transform.translation;
@@ -310,8 +305,6 @@ impl EntityLibrary {
             self.bones.push(BoneRecord::new(bone, entry));
         }
         records.extend_bytes(&mut self.cuboids);
-        let mut record = ModelRecord::new(geometry, first_bone, first_cuboid);
-        record.cuboid_count = records.cuboids.len() as u32;
         self.models.push(record);
         Ok(index)
     }
@@ -540,50 +533,6 @@ mod tests {
                     }))
                 });
             assert_eq!(tables.hidden_mask(&choices[0]), hidden, "baby {baby}");
-        }
-    }
-
-    #[test]
-    fn layers_count_the_bones_of_a_model_one_time() {
-        const TWO_LAYERS: &str = r#"{"minecraft:client_entity": {"description": {"identifier": "test:mob",
-            "geometry": {"default": "geometry.mob", "other": "geometry.other"}, "textures": {"default": "mob"},
-            "render_controllers": ["controller.render.first", "controller.render.second"]}}}"#;
-        const OTHER: &str = r#"{"format_version": "1.12.0", "minecraft:geometry": [{
-            "description": {"identifier": "geometry.other", "texture_width": 16, "texture_height": 16},
-            "bones": [{"name": "body", "pivot": [0, 0, 0], "cubes": [{"origin": [0, 0, 0], "size": [1, 1, 1], "uv": [0, 0]}]},
-                {"name": "a", "pivot": [0, 0, 0]}, {"name": "b", "pivot": [0, 0, 0]}]}]}"#;
-        for (first, second, max_bones) in [
-            ("Geometry.default", "Geometry.default", 2),
-            ("Geometry.other", "Geometry.other", 3),
-            ("Geometry.default", "Geometry.other", 5),
-            (
-                "q.is_baby ? Geometry.other : Geometry.default",
-                "Geometry.default",
-                5,
-            ),
-            ("Array.all[q.is_baby]", "Geometry.default", 5),
-        ] {
-            let controllers = format!(
-                r#"{{"render_controllers": {{
-                    "controller.render.first": {{"arrays": {{"geometries": {{"Array.all": ["Geometry.default", "Geometry.other"]}}}},
-                        "geometry": "{first}", "textures": ["Texture.default"]}},
-                    "controller.render.second": {{"geometry": "{second}", "textures": ["Texture.default"]}}}}}}"#
-            );
-            let pack = EntityPack::load(
-                [
-                    ("entity/mob.entity.json", TWO_LAYERS),
-                    ("models/mob.json", GEOMETRY),
-                    ("models/other.json", OTHER),
-                    ("render_controllers/mob.json", &controllers),
-                ],
-                &PropertyDeclarations::default(),
-            );
-            assert!(pack.diagnostics.is_empty(), "{:?}", pack.diagnostics);
-            let library = EntityLibrary::build(&pack.sources(), &[], 1);
-            assert_eq!(
-                library.definitions[0].max_bones, max_bones,
-                "{first} and {second}"
-            );
         }
     }
 }

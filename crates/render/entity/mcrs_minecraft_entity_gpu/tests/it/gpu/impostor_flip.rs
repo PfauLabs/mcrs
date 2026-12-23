@@ -502,7 +502,8 @@ fn an_impostor_looks_like_the_full_rig_below_twelve_pixels() {
     let textures = bedrock_textures();
     let pack = support::pack();
     let library = EntityLibrary::build(&pack.sources(), &textures, 2048);
-    let mut entity_gpu = gpu.entity_gpu(&library, Capacities::for_cap(&library, 64), 64);
+    let mut entity_gpu =
+        gpu.entity_gpu(&library, Capacities::for_cap(library.largest_rig(), 64), 64);
     let mut frame = Frame::new(&gpu.device);
     let focal = projection_scale();
     println!("{}", gpu.name);
@@ -589,7 +590,8 @@ fn the_two_layers_of_a_saddled_pig_draw_in_place_and_the_saddle_wins() {
     let textures = bedrock_textures();
     let pack = support::pack();
     let library = EntityLibrary::build(&pack.sources(), &textures, 2048);
-    let mut entity_gpu = gpu.entity_gpu(&library, Capacities::for_cap(&library, 64), 64);
+    let mut entity_gpu =
+        gpu.entity_gpu(&library, Capacities::for_cap(library.largest_rig(), 64), 64);
     let mut frame = Frame::new(&gpu.device);
     let case = Case {
         name: "pig cold saddled",

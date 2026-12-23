@@ -42,11 +42,13 @@ const COUNTER_BONES: u32 = 0u;
 const COUNTER_VISIBLE: u32 = 1u;
 const COUNTER_FACES: u32 = 17u;
 const COUNTER_DROPPED: u32 = 25u;
-const NO_SLOT: u32 = 0xffffffffu;
 const COUNTER_IMPOSTORS: u32 = 26u;
 const COUNTER_CUTOUT_IMPOSTORS: u32 = 27u;
 const COUNTER_SMALL_IMPOSTORS: u32 = 28u;
 const COUNTER_CUTOUT_FACES: u32 = 29u;
+const COUNTER_REFUSED: u32 = 37u;
+const COUNTER_RESERVED_FACES: u32 = 38u;
+const COUNTER_FACE_REGIONS: u32 = 39u;
 const NO_IMPOSTOR: u32 = 0xffffffffu;
 
 fn current_tick(slot: u32) -> u32 {
@@ -75,17 +77,31 @@ fn scatter_ticks(@builtin(global_invocation_id) id: vec3<u32>) {
 
 var<workgroup> group_bones: atomic<u32>;
 var<workgroup> group_bones_base: u32;
+var<workgroup> group_faces_reserved: atomic<u32>;
+var<workgroup> group_faces_reserved_base: u32;
+var<workgroup> group_region_faces: array<atomic<u32>, 8>;
 var<workgroup> group_visible: array<atomic<u32>, 16>;
 var<workgroup> group_visible_base: array<u32, 16>;
 var<workgroup> group_impostors: atomic<u32>;
 var<workgroup> group_impostors_base: u32;
 
+fn texture_array_of(state: StateRecord, layer: u32) -> u32 {
+    return min(variants[layer_word(state, layer) >> 16u].array_layer >> 16u, ARRAYS - 1u);
+}
+
+fn layer_face_count(state: StateRecord, layer: u32) -> u32 {
+    if ((layer_mask(state) & (1u << layer)) == 0u) {
+        return 0u;
+    }
+    return model_face_count(models[layer_model(state, layer)]);
+}
+
 fn layer_bone_counts(state: StateRecord) -> vec4<u32> {
     return vec4<u32>(
-        models[layer_model(state, 0u)].bone_count,
-        models[layer_model(state, 1u)].bone_count,
-        models[layer_model(state, 2u)].bone_count,
-        models[layer_model(state, 3u)].bone_count,
+        model_bone_count(models[layer_model(state, 0u)]),
+        model_bone_count(models[layer_model(state, 1u)]),
+        model_bone_count(models[layer_model(state, 2u)]),
+        model_bone_count(models[layer_model(state, 3u)]),
     );
 }
 
@@ -147,10 +163,14 @@ fn cull(
         }
         if (local == 0u) {
             atomicStore(&group_bones, 0u);
+            atomicStore(&group_faces_reserved, 0u);
             atomicStore(&group_impostors, 0u);
         }
         if (local < 16u) {
             atomicStore(&group_visible[local], 0u);
+        }
+        if (local < ARRAYS) {
+            atomicStore(&group_region_faces[local], 0u);
         }
         workgroupBarrier();
         let slot = first + local;
@@ -159,6 +179,7 @@ fn cull(
         var impostor = false;
         var definition = 0u;
         var bone_count = 0u;
+        var face_count = 0u;
         if (slot < frame.slot_count) {
             let record = culls[slot];
             let flags = record.radius_flags >> 16u;
@@ -172,8 +193,9 @@ fn cull(
                     definition = state_definition(state);
                     for (var layer = 0u; layer < 4u; layer = layer + 1u) {
                         if (writes_bones(state, layer)) {
-                            bone_count = bone_count + models[layer_model(state, layer)].bone_count;
+                            bone_count = bone_count + model_bone_count(models[layer_model(state, layer)]);
                         }
+                        face_count = face_count + layer_face_count(state, layer);
                     }
                     keep = definition < DEFINITIONS && bone_count != 0u;
                     if (keep) {
@@ -191,31 +213,54 @@ fn cull(
         }
         let full = keep && !impostor;
         var bone_offset = 0u;
-        var visible_offset = 0u;
+        var face_offset = 0u;
         if (full) {
             bone_offset = atomicAdd(&group_bones, bone_count);
-            visible_offset = atomicAdd(&group_visible[definition], 1u);
+            face_offset = atomicAdd(&group_faces_reserved, face_count);
         }
         workgroupBarrier();
         if (local == 0u) {
             group_bones_base = atomicAdd(&counters[COUNTER_BONES], atomicLoad(&group_bones));
+            group_faces_reserved_base =
+                atomicAdd(&counters[COUNTER_RESERVED_FACES], atomicLoad(&group_faces_reserved));
         }
+        workgroupBarrier();
+        let first_bone = group_bones_base + bone_offset;
+        let first_face = group_faces_reserved_base + face_offset;
+        let fits = full
+            && first_bone + bone_count <= frame.bone_capacity
+            && first_face + face_count <= frame.face_capacity;
+        var visible_offset = 0u;
+        if (fits) {
+            visible_offset = atomicAdd(&group_visible[definition], 1u);
+            let state = states[slot];
+            for (var layer = 0u; layer < 4u; layer = layer + 1u) {
+                let count = layer_face_count(state, layer);
+                if (count != 0u) {
+                    atomicAdd(&group_region_faces[texture_array_of(state, layer)], count);
+                }
+            }
+        }
+        workgroupBarrier();
         if (local < DEFINITIONS) {
             let count = atomicLoad(&group_visible[local]);
             if (count != 0u) {
                 group_visible_base[local] = atomicAdd(&counters[COUNTER_VISIBLE + local], count);
             }
         }
+        if (local < ARRAYS) {
+            let count = atomicLoad(&group_region_faces[local]);
+            if (count != 0u) {
+                atomicAdd(&counters[COUNTER_FACE_REGIONS + local + 1u], count);
+            }
+        }
         workgroupBarrier();
         if (full) {
-            let first_bone = group_bones_base + bone_offset;
             let index = group_visible_base[definition] + visible_offset;
-            let fits = first_bone + bone_count <= frame.bone_capacity;
-            if (index < frame.visible_capacity) {
-                visible[definition * frame.visible_capacity + index] =
-                    select(vec2<u32>(NO_SLOT), vec2<u32>(slot, first_bone), fits);
-            }
-            if (!fits || index >= frame.visible_capacity) {
+            if (fits && index < frame.visible_capacity) {
+                visible[definition * frame.visible_capacity + index] = vec2<u32>(slot, first_bone);
+            } else {
+                atomicAdd(&counters[COUNTER_REFUSED], 1u);
                 if (ready) {
                     impostor = true;
                 } else {
@@ -247,6 +292,7 @@ fn cull(
 fn dispatch_args() {
     for (var definition = 0u; definition < DEFINITIONS; definition = definition + 1u) {
         let count = min(atomicLoad(&counters[COUNTER_VISIBLE + definition]), frame.visible_capacity);
+        atomicStore(&counters[COUNTER_VISIBLE + definition], count);
         indirect[definition * 3u] = (count + WORKGROUP - 1u) / WORKGROUP;
         indirect[definition * 3u + 1u] = 1u;
         indirect[definition * 3u + 2u] = 1u;
@@ -257,22 +303,27 @@ fn dispatch_args() {
         indirect[expand + 1u] = 1u;
         indirect[expand + 2u] = 1u;
     }
+    for (var layer_array = 0u; layer_array < ARRAYS; layer_array = layer_array + 1u) {
+        let first = atomicLoad(&counters[COUNTER_FACE_REGIONS + layer_array]);
+        atomicAdd(&counters[COUNTER_FACE_REGIONS + layer_array + 1u], first);
+    }
 }
 
 @compute @workgroup_size(1)
 fn draw_args() {
     for (var layer_array = 0u; layer_array < ARRAYS; layer_array = layer_array + 1u) {
-        let count = min(atomicLoad(&counters[COUNTER_FACES + layer_array]), frame.face_capacity);
+        let count = atomicLoad(&counters[COUNTER_FACES + layer_array]);
         let draw = DEFINITIONS * 6u + layer_array * 4u;
         indirect[draw] = 4u;
         indirect[draw + 1u] = count;
-        indirect[draw + 2u] = layer_array * frame.face_capacity * 4u;
+        indirect[draw + 2u] = atomicLoad(&counters[COUNTER_FACE_REGIONS + layer_array]) * 4u;
         indirect[draw + 3u] = 0u;
-        let cutout = min(atomicLoad(&counters[COUNTER_CUTOUT_FACES + layer_array]), frame.face_capacity);
+        let cutout = atomicLoad(&counters[COUNTER_CUTOUT_FACES + layer_array]);
+        let region_end = atomicLoad(&counters[COUNTER_FACE_REGIONS + layer_array + 1u]);
         let cutout_draw = DEFINITIONS * 6u + ARRAYS * 4u + 12u + layer_array * 4u;
         indirect[cutout_draw] = 4u;
         indirect[cutout_draw + 1u] = cutout;
-        indirect[cutout_draw + 2u] = ((layer_array + 1u) * frame.face_capacity - cutout) * 4u;
+        indirect[cutout_draw + 2u] = (region_end - cutout) * 4u;
         indirect[cutout_draw + 3u] = 0u;
     }
     let impostor_draw = DEFINITIONS * 6u + ARRAYS * 4u;

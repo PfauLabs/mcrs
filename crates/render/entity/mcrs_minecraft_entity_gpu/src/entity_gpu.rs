@@ -87,7 +87,10 @@ impl EntityGpu {
             scatter_count: 0,
             slot_count: 0,
             models: library.models.len(),
-            figure_capacities: Capacities::for_cap(library, FIGURE_RIGS.min(capacities.full_rigs)),
+            figure_capacities: Capacities::for_cap(
+                library.largest_rig(),
+                FIGURE_RIGS.min(capacities.full_rigs),
+            ),
             figure: None,
         }
     }

@@ -33,7 +33,7 @@ fn figure_view_player_draws_with_figure_face_factor_in_scissor() {
     let library = EntityLibrary::build(&pack.sources(), &[steve], 2048);
     let mut arena = player_arena(&pack, &library);
 
-    let capacities = Capacities::for_cap(&library, 64);
+    let capacities = Capacities::for_cap(library.largest_rig(), 64);
     let mut entity_gpu = gpu.entity_gpu(&library, capacities, arena.capacity());
     let upload = arena.take_upload();
     let mut encoder = gpu

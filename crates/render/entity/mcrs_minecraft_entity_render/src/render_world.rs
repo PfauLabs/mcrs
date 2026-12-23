@@ -261,7 +261,7 @@ pub(crate) fn draw_entities(
         warn!("{error}");
     }
     if let Some(counts) = taken.counts {
-        threshold.update(counts.full_rigs, gpu.capacities().full_rigs);
+        threshold.update(counts.wanted_full_rigs(), gpu.capacities().full_rigs);
     }
     let encoder = ctx.command_encoder();
     gpu.upload(

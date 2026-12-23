@@ -320,7 +320,7 @@ fn assert_molang_input_case(gpu: &support::Gpu, case: &MolangInputCase) {
     let mut animation = reference.clone();
     let mut vm = ScalarVm::new();
     let mut pose = Pose::new(&entity.rig);
-    let capacities = Capacities::for_cap(&library, 16);
+    let capacities = Capacities::for_cap(library.largest_rig(), 16);
     let mut entity_gpu = gpu.entity_gpu(&library, capacities, 16);
     for &age_tick in case.ticks {
         let inputs = Inputs {

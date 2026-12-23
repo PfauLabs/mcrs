@@ -60,7 +60,7 @@ fn a_view_draws_only_the_slots_whose_view_set_holds_its_bit() {
     let world = place(EntityViews::WORLD);
     let figure = place(EntityViews::FIGURE);
 
-    let capacities = Capacities::for_cap(&library, 64);
+    let capacities = Capacities::for_cap(library.largest_rig(), 64);
     let mut entity_gpu = gpu.entity_gpu(&library, capacities, arena.capacity());
     let upload = arena.take_upload();
     let mut encoder = gpu

@@ -74,7 +74,7 @@ struct ModelRecord {
     visible_min_x: f32,
     visible_min_y: f32,
     visible_min_z: f32,
-    bone_count: u32,
+    bone_face_counts: u32,
     visible_max_x: f32,
     visible_max_y: f32,
     visible_max_z: f32,
@@ -83,6 +83,14 @@ struct ModelRecord {
     texture_height: f32,
     first_cuboid: u32,
     cuboid_count: u32,
+}
+
+fn model_bone_count(model: ModelRecord) -> u32 {
+    return model.bone_face_counts & 0xffffu;
+}
+
+fn model_face_count(model: ModelRecord) -> u32 {
+    return model.bone_face_counts >> 16u;
 }
 
 struct BoneRecord {

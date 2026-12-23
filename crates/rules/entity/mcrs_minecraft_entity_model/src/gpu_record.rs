@@ -9,6 +9,7 @@ pub const NO_PARENT: u16 = u16::MAX;
 pub const INFLATE_STEP: f32 = 1.0 / 8192.0;
 pub const CUBOID_MIRROR: u8 = 1 << 6;
 pub const CUBOID_EXPLICIT: u8 = 1 << 7;
+const FACE_MASK: u8 = CUBOID_MIRROR - 1;
 pub const BONE_NEVER_RENDER: u32 = 1;
 pub const EXPLICIT_FACE_MIRROR: u8 = 1;
 
@@ -18,7 +19,8 @@ pub struct ModelRecord {
     pub bound_centre: [f32; 3],
     pub bound_radius: f32,
     pub visible_min: [f32; 3],
-    pub bone_count: u32,
+    pub bone_count: u16,
+    pub face_count: u16,
     pub visible_max: [f32; 3],
     pub first_bone: u32,
     pub texture_size: [f32; 2],
@@ -62,6 +64,8 @@ pub enum RecordError {
     UvOrigin,
     Inflate,
     Bone,
+    BoneCount,
+    FaceCount,
 }
 
 impl fmt::Display for RecordError {
@@ -72,6 +76,8 @@ impl fmt::Display for RecordError {
             RecordError::UvOrigin => "the UV origin is not a whole texel in range",
             RecordError::Inflate => "the inflate is out of range",
             RecordError::Bone => "the bone index does not fit in a byte",
+            RecordError::BoneCount => "the bone count does not fit in 16 bits",
+            RecordError::FaceCount => "the face count does not fit in 16 bits",
         })
     }
 }
@@ -79,21 +85,30 @@ impl fmt::Display for RecordError {
 impl core::error::Error for RecordError {}
 
 impl ModelRecord {
-    #[must_use]
-    pub fn new(model: &BakedGeometry, first_bone: u32, first_cuboid: u32) -> Self {
+    pub fn new(
+        model: &BakedGeometry,
+        cuboids: &[CuboidRecord],
+        first_bone: u32,
+        first_cuboid: u32,
+    ) -> Result<Self, RecordError> {
         let bounds = model.visible_bounds;
         let centre = (bounds.min + bounds.max) / 2.0;
-        Self {
+        let faces = cuboids
+            .iter()
+            .map(CuboidRecord::most_drawn_faces)
+            .fold(0, u32::saturating_add);
+        Ok(Self {
             bound_centre: centre.to_array(),
             bound_radius: (bounds.max - centre).length(),
             visible_min: bounds.min.to_array(),
-            bone_count: count(model.bones.len()),
+            bone_count: u16::try_from(model.bones.len()).map_err(|_| RecordError::BoneCount)?,
+            face_count: u16::try_from(faces).map_err(|_| RecordError::FaceCount)?,
             visible_max: bounds.max.to_array(),
             first_bone,
             texture_size: model.texture_size.to_array(),
             first_cuboid,
-            cuboid_count: count(model.cubes.len()),
-        }
+            cuboid_count: count(cuboids.len()),
+        })
     }
 }
 
@@ -127,6 +142,18 @@ impl CuboidRecord {
             bone,
             flags: mask | CUBOID_EXPLICIT,
             ..Self::default()
+        }
+    }
+
+    fn most_drawn_faces(&self) -> u32 {
+        let faces = (self.flags & FACE_MASK).count_ones();
+        if self.flags & CUBOID_EXPLICIT != 0 {
+            return faces;
+        }
+        match self.size.iter().filter(|side| **side == 0.0).count() {
+            0 => faces,
+            1 => faces.min(2),
+            _ => 0,
         }
     }
 

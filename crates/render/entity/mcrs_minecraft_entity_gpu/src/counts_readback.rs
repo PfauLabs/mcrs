@@ -12,6 +12,7 @@ pub(crate) const COUNTER_VISIBLE: usize = 1;
 pub(crate) const COUNTER_FACES: usize = 17;
 pub(crate) const COUNTER_DROPPED: usize = 25;
 pub(crate) const COUNTER_IMPOSTORS: usize = 26;
+pub(crate) const COUNTER_REFUSED: usize = 37;
 const RING: usize = 4;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -20,6 +21,7 @@ pub struct EntityFrameCounts {
     pub impostors: u32,
     pub faces: u32,
     pub dropped: u32,
+    pub refused: u32,
 }
 
 impl EntityFrameCounts {
@@ -37,7 +39,13 @@ impl EntityFrameCounts {
             impostors: counters.get(COUNTER_IMPOSTORS).copied().unwrap_or(0),
             faces: sum(COUNTER_FACES, MAX_ARRAYS),
             dropped: counters.get(COUNTER_DROPPED).copied().unwrap_or(0),
+            refused: counters.get(COUNTER_REFUSED).copied().unwrap_or(0),
         }
+    }
+
+    #[must_use]
+    pub fn wanted_full_rigs(&self) -> u32 {
+        self.full_rigs.saturating_add(self.refused)
     }
 }
 

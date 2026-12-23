@@ -41,6 +41,8 @@ pub enum RigBuffer {
     Counters,
     Visible,
     BoneMatrices,
+    Faces,
+    Indirect,
 }
 
 struct Binds {
@@ -354,6 +356,8 @@ impl RigView {
             RigBuffer::Counters => &self.frame.counters,
             RigBuffer::Visible => &self.frame.visible,
             RigBuffer::BoneMatrices => &self.frame.bone_matrices,
+            RigBuffer::Faces => &self.frame.faces,
+            RigBuffer::Indirect => &self.frame.indirect,
         };
         let copy = device.create_buffer(&BufferDescriptor {
             label: Some("entity rig readback"),
