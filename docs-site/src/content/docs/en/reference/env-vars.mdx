@@ -11,6 +11,8 @@ sources:
   - src/main.rs
   - docs/spec/proxy-forwarding.md
   - docs/spec/proxy-protocol.md
+  - docs/spec/login.md
+  - crates/engine/host/mcrs_minecraft_engine_login/src/login_settings.rs
   - crates/app/client/mcrs_minecraft_client_dev/src/dev_knobs.rs
   - crates/app/mcrs_minecraft_client/src/native.rs
   - crates/data/registry/mcrs_minecraft_client_jar/src/native.rs
@@ -56,7 +58,7 @@ Public client plugin fields, including `ClientRegistriesPlugin.defer_definitions
 
 ## Server
 
-The `mcrs` server binary reads the variables in the table below. When a variable is not set, the server uses the default. When a value does not parse, the server writes a warning to the log and also uses the default. `MCRS_FORWARDING` and `MCRS_PROXY_UPSTREAMS` are stricter. A value that does not parse stops the server, and so does `MCRS_FORWARDING` turned on with an empty `MCRS_FORWARDING_SECRET`. [Connections, proxies and operators](/docs/en/server/connections/) shows how to put the server behind a proxy with these three variables. The code is `ServerSettings::read` in `crates/app/mcrs_minecraft_server_settings/src/server_settings.rs`, which `src/main.rs` calls.
+The `mcrs` server binary reads the variables in the table below. When a variable is not set, the server uses the default. When a value does not parse, the server writes a warning to the log and also uses the default. `MCRS_FORWARDING` and `MCRS_PROXY_UPSTREAMS` are stricter. A value that does not parse stops the server, and so does a forwarding mode without what it needs: `velocity` with an empty `MCRS_FORWARDING_SECRET`, `bungeecord` with no token or an empty one, a token in `MCRS_FORWARDING_TOKENS` with any mode other than `bungeecord`, or any mode while `MCRS_ONLINE_MODE` is on. [Connections, proxies and operators](/docs/en/server/connections/) shows how to put the server behind a proxy with these variables. The code is `ServerSettings::read` in `crates/app/mcrs_minecraft_server_settings/src/server_settings.rs`, which `src/main.rs` calls.
 
 A variable that is on or off accepts `on`, `1`, `true` or `yes` for on, and `off`, `0`, `false` or `no` for off, in upper or lower case. Whitespace around a value is removed before it is read.
 
@@ -74,8 +76,12 @@ A variable that is on or off accepts `on`, `1`, `true` or `yes` for on, and `off
 | `MCRS_ACCEPT_TRANSFERS` | off | Whether the server accepts players that another server transfers. |
 | `MCRS_ENABLE_STATUS` | on | Whether the server answers status requests (the server list ping). |
 | `MCRS_HIDE_ONLINE_PLAYERS` | off | Whether the status leaves out the names of online players. The counts stay. |
-| `MCRS_FORWARDING` | off | Whether the server takes the player's UUID, name, profile properties and address from a Velocity proxy (modern forwarding). When it is on, every login must come through the proxy. |
+| `MCRS_ONLINE_MODE` | on | Whether the server checks each player with the Mojang session server and encrypts the connection. Turn it off for a proxy that forwards players, for a closed network and for tools. |
+| `MCRS_PREVENT_PROXY_CONNECTIONS` | off | Whether the server sends the address of the client with its session check, so that the session server can refuse a player who joins through a proxy. It has an effect only in online mode. |
+| `MCRS_KEY_ROTATION_PERIOD_SECONDS` | `60` | Seconds between two replacements of the key pair that the X25519 login form uses. A whole number; with `0` every login gets a new pair. |
+| `MCRS_FORWARDING` | `off` | Which proxy the server takes the player's UUID, name, profile properties and address from: `off`, `velocity` (modern forwarding), `bungeecord` or `bungeecord-unverified`. `on`, `1`, `true` and `yes` mean `velocity`, and `0`, `false` and `no` mean `off`. Any mode but `off` makes every login come through the proxy and needs `MCRS_ONLINE_MODE=off`. `bungeecord-unverified` checks no token and is safe only when a firewall admits the proxy alone and the proxy has `ip_forward: true`; otherwise a client can join as any player. |
 | `MCRS_FORWARDING_SECRET` | empty | The secret that the server shares with Velocity. The server uses the value exactly as it is and does not trim whitespace. |
+| `MCRS_FORWARDING_TOKENS` | empty | BungeeGuard tokens of your proxies, separated by commas, for `bungeecord`. Whitespace around a token is trimmed, and a token cannot contain a comma. When it holds a token and `MCRS_FORWARDING` is anything else, the server does not start. An empty value is the same as no variable. |
 | `MCRS_PROXY_UPSTREAMS` | empty | Exact IP addresses of trusted proxies, separated by commas. A connection from one of them must start with a PROXY protocol header, version 1 or 2, and the server takes the client address from that header. Leave the variable unset to turn the feature off. An empty value stops the server. |
 | `MCRS_LOCAL_PACKS` | none | Comma-separated names of extra local data pack folders; see [Add and check data packs](/docs/en/server/data-packs/) for selection, precedence and validation. |
 | `MCRS_SPAWN` | none | Join position as `x,y,z` in blocks, also read by the integrated server; see [join-position rules](/docs/en/server/worlds/#where-a-player-joins). |
@@ -83,8 +89,8 @@ A variable that is on or off accepts `on`, `1`, `true` or `yes` for on, and `off
 | `MCRS_METRICS_ADDRESS` | none | IP address and port of the metrics endpoint for Prometheus, for example `127.0.0.1:9100`. The server answers `GET /metrics` there. Without the variable the server collects no metrics. If the address is in use, the server writes an error to the log and runs without metrics. The endpoint has no password, so do not open the port to the internet. |
 | `MCRS_KEEP_SPAWN_LOADED` | `off` | When `on`, the server keeps the columns that a join needs around the world spawn loaded while no player is online. The dimension that players enter then keeps ticking, and the columns stay in memory. See [join-position rules](/docs/en/server/worlds/#where-a-player-joins). |
 
-<Aside type="caution" title="No authentication">
-The server has no online mode yet.[^82] It listens on `0.0.0.0:25565`, and anyone who connects can use any player name. Do not open the port to the internet.
+<Aside type="caution" title="Online mode off">
+With `MCRS_ONLINE_MODE` off, the server checks nobody.[^82] It listens on `0.0.0.0:25565`, and anyone who connects can use any player name. Do not open the port to the internet.
 </Aside>
 
 The server also reads `ops.json`, `whitelist.json` and ban files from the working directory. Those are files, so this table does not list them.

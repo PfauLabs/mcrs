@@ -270,3 +270,4 @@
 1198: { state: works }
 1200: { state: works }
 1202: { state: wip, title: "Client terrain arenas grow to about 2 GB while the player stands still" }
+1461: { state: works, title: "Accept players forwarded by BungeeCord, next to Velocity" }
