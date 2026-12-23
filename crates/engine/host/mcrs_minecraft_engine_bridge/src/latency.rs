@@ -10,12 +10,9 @@ use mcrs_minecraft_protocol::table::Row;
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Latency(pub i32);
 
-impl Latency {
-    fn after(previous: Option<Self>, round_trip: Duration) -> Self {
-        let millis = i32::try_from(round_trip.as_millis()).unwrap_or(i32::MAX);
-        Self(previous.map_or(millis, |Self(previous)| {
-            previous.saturating_mul(3).saturating_add(millis) / 4
-        }))
+impl From<Duration> for Latency {
+    fn from(latency: Duration) -> Self {
+        Self(i32::try_from(latency.as_millis()).unwrap_or(i32::MAX))
     }
 }
 
@@ -27,10 +24,9 @@ pub(crate) fn measure_latency<R: Row>(
     let Ok((connection, previous)) = connections.get(answer.entity) else {
         return;
     };
-    let Some(round_trip) = connection.raw.round_trip() else {
+    let Some(latency) = connection.raw.latency().map(Latency::from) else {
         return;
     };
-    let latency = Latency::after(previous.copied(), round_trip);
     if previous != Some(&latency) {
         commands.entity(answer.entity).insert(latency);
     }

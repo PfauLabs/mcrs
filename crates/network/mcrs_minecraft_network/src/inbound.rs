@@ -9,7 +9,7 @@ pub(crate) struct InboundSender {
     credits: mpsc::Receiver<usize>,
     queued: usize,
     limit: usize,
-    full: watch::Sender<bool>,
+    blocked: watch::Sender<bool>,
 }
 
 pub(crate) struct InboundReceiver {
@@ -26,7 +26,7 @@ pub(crate) fn channel(capacity: usize, limit: usize) -> (InboundSender, InboundR
             credits: credit_receiver,
             queued: 0,
             limit,
-            full: watch::channel(false).0,
+            blocked: watch::channel(false).0,
         },
         InboundReceiver {
             packets: packet_receiver,
@@ -36,8 +36,8 @@ pub(crate) fn channel(capacity: usize, limit: usize) -> (InboundSender, InboundR
 }
 
 impl InboundSender {
-    pub(crate) fn full(&self) -> watch::Receiver<bool> {
-        self.full.subscribe()
+    pub(crate) fn blocked(&self) -> watch::Receiver<bool> {
+        self.blocked.subscribe()
     }
 
     fn fits(&self, bytes: usize) -> bool {
@@ -54,18 +54,18 @@ impl InboundSender {
         let bytes = packet.payload.len();
         let waits = !self.fits(bytes) || self.packets.capacity() == 0;
         if waits {
-            self.full.send_replace(true);
+            self.blocked.send_replace(true);
         }
         while !self.fits(bytes) {
             let Some(credit) = self.credits.recv().await else {
                 return Err(SendError(packet));
             };
             self.queued = self.queued.saturating_sub(credit);
-            self.full.send_replace(true);
+            self.blocked.send_replace(true);
         }
         self.packets.send(packet).await?;
         if waits {
-            self.full.send_replace(false);
+            self.blocked.send_replace(false);
         }
         self.queued = self.queued.saturating_add(bytes);
         Ok(())

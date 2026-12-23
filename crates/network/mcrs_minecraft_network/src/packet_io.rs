@@ -306,7 +306,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             .is_some_and(|own| own.keep_alive == KeepAliveSource::Connection)
             && HAS_TIMER;
         let (heartbeat, answers) = beats
-            .then(|| heartbeat(answer_sender, incoming_sender.full()))
+            .then(|| heartbeat(answer_sender, incoming_sender.blocked()))
             .unzip();
         let writer = WriterTask {
             batches: Batches {
@@ -1024,8 +1024,8 @@ impl<T: FrameTransform> RawConnection<T> {
     }
 
     #[must_use]
-    pub fn round_trip(&self) -> Option<Duration> {
-        self.answer.borrow().map(|answer| answer.round_trip)
+    pub fn latency(&self) -> Option<Duration> {
+        self.answer.borrow().map(|answer| answer.latency)
     }
 
     pub fn announce_compression(&mut self, threshold: CompressionThreshold) {
@@ -1816,13 +1816,13 @@ mod tests {
             assert_eq!(id, configuration::ClientboundKeepAlive::ID);
             let configuration::ClientboundKeepAlive(keep_alive) =
                 configuration::ClientboundKeepAlive::decode(&mut body).unwrap();
-            assert_eq!(connection.round_trip(), None);
+            assert_eq!(connection.latency(), None);
             encoder
                 .append_packet(&configuration::ServerboundKeepAlive(keep_alive), plain)
                 .unwrap();
             peer.write_all(&encoder.take()).await.unwrap();
             next_received(&mut connection).await;
-            assert!(connection.round_trip().is_some());
+            assert!(connection.latency().is_some());
 
             let missed = next_frame(&mut peer, &mut wire).await;
             assert_eq!(packet_id_of(&missed), id);

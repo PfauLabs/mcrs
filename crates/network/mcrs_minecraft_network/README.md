@@ -10,7 +10,7 @@ The stream reader bounds both the number of packets waiting for `RawConnection::
 
 The writer task owns the timer, because it knows the phase of the wire and the time at which a packet goes out. It sends a `keep_alive` with a new id every 15 seconds in CONFIGURATION and in PLAY. The timer starts again at each change of the phase. PLAY starts at the first packet after `finish_configuration`, which is `login`. Between the two packets the writer sends no `keep_alive`, and it ends the session after 25 seconds.
 
-The reader task compares each answer with the last `keep_alive` and sets `RawConnection::round_trip`. The time in the outbound queue is not a part of the round trip. An answer that does not match ends the session with `EndReason::UnexpectedKeepAlive`. No answer before the next `keep_alive` is due ends it with `EndReason::Timeout`.
+The reader task compares each answer with the last `keep_alive` and sets `RawConnection::latency`, in which each new round trip has a weight of one quarter. The time in the outbound queue is not a part of it. An answer that does not match ends the session with `EndReason::UnexpectedKeepAlive`. No answer before the next `keep_alive` is due ends it with `EndReason::Timeout`.
 
 The timer counts steps of one second and does not catch up on missed steps. A process that stops for a minute thus counts one step, and the client keeps the rest of its time. The timer also stops while the inbound queue is full and the application takes no packet from it, because the reader cannot see an answer in that time. A peer that keeps the queue full does not stop the timer. The timer also stops while a batch waits for the socket, which is at most 30 seconds.
 

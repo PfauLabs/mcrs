@@ -23,7 +23,7 @@ pub(crate) struct Challenge {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Answer {
     payload: i64,
-    pub(crate) round_trip: Duration,
+    pub(crate) latency: Duration,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +39,7 @@ pub(crate) struct Heartbeat {
     timer: Interval,
     challenge: watch::Sender<Option<Challenge>>,
     answer: watch::Receiver<Option<Answer>>,
-    inbound_full: watch::Receiver<bool>,
+    reader_blocked: watch::Receiver<bool>,
 }
 
 pub(crate) struct AnswerCheck {
@@ -49,7 +49,7 @@ pub(crate) struct AnswerCheck {
 
 pub(crate) fn heartbeat(
     answer: watch::Sender<Option<Answer>>,
-    inbound_full: watch::Receiver<bool>,
+    reader_blocked: watch::Receiver<bool>,
 ) -> (Heartbeat, AnswerCheck) {
     let (challenge_sender, challenge) = watch::channel(None);
     let mut timer = interval_at(tokio::time::Instant::now() + STEP, STEP);
@@ -61,7 +61,7 @@ pub(crate) fn heartbeat(
             timer,
             challenge: challenge_sender,
             answer: answer.subscribe(),
-            inbound_full,
+            reader_blocked,
         },
         AnswerCheck { challenge, answer },
     )
@@ -114,8 +114,8 @@ impl Heartbeat {
     }
 
     fn application_stalls(&mut self) -> bool {
-        let full = self.inbound_full.borrow_and_update();
-        *full && !full.has_changed()
+        let blocked = self.reader_blocked.borrow_and_update();
+        *blocked && !blocked.has_changed()
     }
 }
 
@@ -141,17 +141,18 @@ impl AnswerCheck {
         let Ok(common::KeepAlive { payload }) = common::KeepAlive::decode(&mut rest) else {
             return Ok(());
         };
-        let last = self.answer.borrow().map(|answer| answer.payload);
+        let last = *self.answer.borrow();
         let awaited = self
             .challenge
             .borrow()
-            .filter(|challenge| Some(challenge.payload) != last);
+            .filter(|challenge| Some(challenge.payload) != last.map(|last| last.payload));
         match awaited {
             Some(challenge) if challenge.payload == payload => {
-                self.answer.send_replace(Some(Answer {
-                    payload,
-                    round_trip: at.saturating_duration_since(challenge.sent),
-                }));
+                let round_trip = at.saturating_duration_since(challenge.sent);
+                let latency = last.map_or(round_trip, |last| {
+                    last.latency.saturating_mul(3).saturating_add(round_trip) / 4
+                });
+                self.answer.send_replace(Some(Answer { payload, latency }));
                 Ok(())
             }
             _ => Err(EndReason::UnexpectedKeepAlive),
@@ -175,8 +176,8 @@ mod tests {
     }
 
     fn run(events: &[Event]) -> Result<Vec<WirePhase>, EndReason> {
-        let (full, inbound_full) = watch::channel(false);
-        let (mut heartbeat, check) = heartbeat(watch::channel(None).0, inbound_full);
+        let (full, reader_blocked) = watch::channel(false);
+        let (mut heartbeat, check) = heartbeat(watch::channel(None).0, reader_blocked);
         heartbeat.follow(WirePhase::Configuration);
         let mut state = ConnectionState::Configuration;
         let mut challenged = Vec::new();
