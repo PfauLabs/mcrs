@@ -1676,6 +1676,9 @@ a column. Kind: semantic. Confidence: medium.
   closes before step 4, the server does the spawn preparation again in another dimension. It does
   not send `finish_configuration` again. A client that gave its answer waits for step 4. The limit
   of 20 ticks does not apply to this wait. The limit of 30 seconds applies.
+- **Extension:** when the dimension of a player closes after step 4, the server sends `disconnect`
+  with the literal text `The dimension closed.` Then it closes the connection. The other players get
+  the leave message of the player. The server saves the player at its position in that dimension.
 
 Provenance: `source_suggested_black_box_confirmed` for the order, the prepared position, and the
 close with no answer: experiments LOGIN-JOIN-E1 to LOGIN-JOIN-E4. `source_suggested` for the game

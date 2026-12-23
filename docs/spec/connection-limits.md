@@ -243,10 +243,15 @@ Confidence: high.
   It compares the average of the last second that had a packet, before the empty seconds reduce
   it. When `a` is more than `L`, the result of LIM-PKT-002 occurs.
 - **Behavior:** a limit of `0` turns the count off.
+- **Edge cases:** the server gives a packet its time of arrival when it takes the packet from the
+  socket. It takes none while the queue of the connection is full (256 packets or 4 MiB). When the
+  server reads again after a long stall, the packets that waited behind the full queue can all count
+  in one second. From an average of `0`, more than `4 × L` packets in one second give the result of
+  LIM-PKT-002. A server that skips this count lets a client that keeps the queue full pass the limit.
 
 Provenance: `design`. The average lets a short burst pass, for example the packets at the start of
 CONFIGURATION, and it stops a steady flood within a few seconds. The arrival time does not punish
-a client when the server is slow and reads a backlog at one time. The vanilla server has a similar
+a client when the server is slow and reads the backlog of the queue at one time. The vanilla server has a similar
 property, `rate-limit`, with the same reason text. Kind: semantic. Confidence: high.
 
 ### LIM-PKT-002: Disconnect past the packet rate

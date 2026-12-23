@@ -362,8 +362,7 @@ impl PlayServer {
             .and_then(|placement| placement.place().dim())
             .unwrap_or(self.dim);
         let session = self.session_of(anchor).expect("the anchor has a session");
-        let sent = self
-            .app
+        self.app
             .world_mut()
             .resource_mut::<DimInputs>()
             .send_serverbound(
@@ -377,7 +376,6 @@ impl PlayServer {
                     arrival,
                 },
             );
-        assert!(sent, "the dimension takes the packet");
     }
 
     pub fn send<P: Packet + Encode>(&mut self, anchor: Entity, packet: &P) -> Vec<PacketPayload> {

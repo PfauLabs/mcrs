@@ -334,8 +334,9 @@ so that a later RFD adds it without a new boundary. Where each point sits is the
 proposal.
 
 - **A dimension that opens or closes at run time.** `Dimensions` is a versioned datum, so a
-  new row is a new version. The steps that move or save the content of a closed dimension are
-  not designed here.
+  new row is a new version. A dimension that closes saves its content and its players in its last
+  tick. The host disconnects each player that is in it or joins it (`docs/spec/login.md`,
+  LOGIN-JOIN-004). A move of the players to another dimension is not designed here.
 - **An override of a rule or of the weather for one dimension.** A read of a rule resolves in
   one place. That place returns the value of the dimension, else the value of the server.
   Today it returns the value of the server.

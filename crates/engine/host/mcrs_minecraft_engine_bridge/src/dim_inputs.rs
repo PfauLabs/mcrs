@@ -25,6 +25,7 @@ impl DimInputs {
         self.0.remove(&dim);
     }
 
+    #[must_use]
     pub fn send_control(&mut self, dim: Entity, message: ToDim) -> bool {
         let Some(pending) = self.0.get_mut(&dim) else {
             return false;
@@ -33,24 +34,20 @@ impl DimInputs {
         true
     }
 
-    pub fn send_serverbound(&mut self, dim: Entity, packet: InboundPlayerPacket) -> bool {
-        let Some(pending) = self.0.get_mut(&dim) else {
-            return false;
-        };
-        pending.serverbound.push(packet);
-        true
+    pub fn send_serverbound(&mut self, dim: Entity, packet: InboundPlayerPacket) {
+        if let Some(pending) = self.0.get_mut(&dim) {
+            pending.serverbound.push(packet);
+        }
     }
 
     pub fn send_column_requests(
         &mut self,
         dim: Entity,
         requests: impl IntoIterator<Item = ColumnRequest>,
-    ) -> bool {
-        let Some(pending) = self.0.get_mut(&dim) else {
-            return false;
-        };
-        pending.column_requests.extend(requests);
-        true
+    ) {
+        if let Some(pending) = self.0.get_mut(&dim) {
+            pending.column_requests.extend(requests);
+        }
     }
 
     pub fn control(&self, dim: Entity) -> &[ToDim] {

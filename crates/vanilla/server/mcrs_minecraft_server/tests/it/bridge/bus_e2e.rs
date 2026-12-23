@@ -133,8 +133,7 @@ fn inbound_latency_is_zero_host_ticks() {
         sub.add_systems(Update, record_sub_inbound);
     }
 
-    let sent = app
-        .world_mut()
+    app.world_mut()
         .resource_mut::<DimInputs>()
         .send_serverbound(
             label_entity,
@@ -147,7 +146,6 @@ fn inbound_latency_is_zero_host_ticks() {
                 arrival: Instant::now(),
             },
         );
-    assert!(sent, "the dimension takes the packet");
 
     app.update();
 
@@ -191,46 +189,35 @@ fn messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick() {
 
     let session = PlayerSession(1);
 
-    let sent_ok: Vec<bool> = {
-        let mut inputs = app.world_mut().resource_mut::<DimInputs>();
-        let spawn_result = inputs.send_control(
+    let mut inputs = app.world_mut().resource_mut::<DimInputs>();
+    let spawned = inputs.send_control(
+        label_entity,
+        ToDim::Spawn(InboundPlayerSpawn {
+            session,
+            snapshot: PersistedSnapshot::joining_player(
+                mcrs_minecraft_protocol::uuid::Uuid::nil(),
+                "readiness_player".into(),
+                bevy_math::DVec3::ZERO,
+                bevy_math::Vec2::ZERO,
+                Some(crate::support::client_info_with_view_distance(12)),
+            ),
+            dimensions: Vec::new().into(),
+        }),
+    );
+
+    assert!(spawned, "the spawn is taken before the dim's first tick");
+    for id in 200i32..203 {
+        inputs.send_serverbound(
             label_entity,
-            ToDim::Spawn(InboundPlayerSpawn {
+            InboundPlayerPacket {
                 session,
-                snapshot: PersistedSnapshot::joining_player(
-                    mcrs_minecraft_protocol::uuid::Uuid::nil(),
-                    "readiness_player".into(),
-                    bevy_math::DVec3::ZERO,
-                    bevy_math::Vec2::ZERO,
-                    Some(crate::support::client_info_with_view_distance(12)),
-                ),
-                dimensions: Vec::new().into(),
-            }),
+                id,
+                data: Bytes::new(),
+                trigger: None,
+                acknowledged_tick: 0,
+                arrival: Instant::now(),
+            },
         );
-
-        let serverbound_results: Vec<_> = (200i32..203)
-            .map(|id| {
-                inputs.send_serverbound(
-                    label_entity,
-                    InboundPlayerPacket {
-                        session,
-                        id,
-                        data: Bytes::new(),
-                        trigger: None,
-                        acknowledged_tick: 0,
-                        arrival: Instant::now(),
-                    },
-                )
-            })
-            .collect();
-
-        std::iter::once(spawn_result)
-            .chain(serverbound_results)
-            .collect()
-    };
-
-    for (i, sent) in sent_ok.iter().enumerate() {
-        assert!(*sent, "send {i} is taken before the dim's first tick");
     }
 
     app.update();

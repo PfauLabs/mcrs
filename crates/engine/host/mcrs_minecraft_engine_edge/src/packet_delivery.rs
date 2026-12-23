@@ -49,7 +49,7 @@ fn closes_connection(packet: &OutboundPlayerPacket) -> bool {
     )
 }
 
-fn disconnect(world: &mut World, session: PlayerSession, reason: Text) {
+pub(crate) fn disconnect(world: &mut World, session: PlayerSession, reason: Text) {
     let Some(connection) = world
         .get_resource::<SessionAnchors>()
         .and_then(|anchors| anchors.get(session))
