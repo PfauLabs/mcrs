@@ -16,6 +16,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     StackSplice, Stacks, TagForm, TrimPattern, mapped_component, no_prelude, slot_display,
     substitute_of,
 };
+use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::component_form::{debug_stick, ingredient, property, template};
 use crate::data::{HIDDEN_DEFAULTS, KEY_RENAMES};
@@ -208,7 +209,9 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             (HIDE_ADDITIONAL_TOOLTIP, display.hidden.meets(additional)),
         ] {
             if hides {
-                let id = older.id_of(name).ok_or_else(|| self.internal())?;
+                let id = older
+                    .id_of(ResourceLocation::split_unchecked(name))
+                    .ok_or_else(|| self.internal())?;
                 let id = self.core.var_int(id)?;
                 self.core.add_entry(&id)?;
             }
@@ -380,7 +383,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         let trim_item = |e: &mut Editor<'a, '_>, item: Option<&str>, asset: &Part<'a, &'a str>| {
             if down {
                 let item = item
-                    .and_then(|item| older.items?.id_of(item))
+                    .and_then(|item| older.items?.id_of(ResourceLocation::split_unchecked(item)))
                     .and_then(|item| i32::try_from(item).ok())
                     .ok_or(TranslateError::Internal)?;
                 return e.insert(asset, &VarInt(item));
@@ -610,7 +613,12 @@ fn entity_type_id_up(remaps: &Remaps, id: u32) -> Result<i32, TranslateError> {
         .entity_types
         .and_then(|order| order.name(id))
         .and_then(|key| substitute_of(&KEY_RENAMES, key))
-        .and_then(|key| remaps.to.entity_types?.id_of(key));
+        .and_then(|key| {
+            remaps
+                .to
+                .entity_types?
+                .id_of(ResourceLocation::split_unchecked(key))
+        });
     match newer {
         Some(id) => i32::try_from(id).map_err(|_| TranslateError::Internal),
         None => remaps.entity_type.wire(id),

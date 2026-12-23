@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::ResourceLocation;
+
 use crate::StaticEntry;
 
 #[derive(Debug)]
@@ -47,8 +49,8 @@ impl<K: StaticEntry> KeyOrder<K> {
     }
 
     #[must_use]
-    pub fn id_of(&self, name: &str) -> Option<u32> {
-        let at = self.names.iter().position(|held| *held == name)?;
+    pub fn id_of(&self, name: ResourceLocation<'_>) -> Option<u32> {
+        let at = self.names.iter().position(|held| name == *held)?;
         u32::try_from(at).ok()
     }
 }

@@ -1,6 +1,6 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_static_registry::KeyOrder;
 
 const REMOVED: char = '!';
@@ -124,18 +124,18 @@ impl DefaultHistory {
     }
 
     fn item_named(&self, name: &str) -> Option<Item> {
-        let name = ResourceLocationBuf::read(name).ok()?;
+        let name = ResourceLocation::read(name).ok()?;
         match self.items {
-            Some(order) => order.key(order.id_of(name.as_str())?),
-            None => Item::read(name.as_str()),
+            Some(order) => order.key(order.id_of(name)?),
+            None => Item::get(name),
         }
     }
 
     fn component_named(&self, name: &str) -> Option<DataComponentType> {
-        let name = ResourceLocationBuf::read(name).ok()?;
+        let name = ResourceLocation::read(name).ok()?;
         match self.components {
-            Some(order) => self.component_at(order, order.id_of(name.as_str())?),
-            None => DataComponentType::read(name.as_str()),
+            Some(order) => self.component_at(order, order.id_of(name)?),
+            None => DataComponentType::get(name),
         }
     }
 }

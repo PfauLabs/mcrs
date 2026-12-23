@@ -7,9 +7,8 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_rules::{
-    child_mut, filter_debug_stick, full_key, same_key,
-};
+use mcrs_minecraft_protocol_translation_rules::{child_mut, filter_debug_stick, same_key};
+use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID, TYPE};
 
 use crate::data::{HIDDEN_DEFAULTS, KEY_SUBSTITUTES, TRIM_INGREDIENTS};
@@ -93,7 +92,8 @@ fn number_of(layouts: &Layouts, component: DataComponentType) -> Option<u32> {
 }
 
 pub(crate) fn item_id(layouts: &Layouts, stack: &NbtCompound) -> Option<u32> {
-    layouts.items?.id_of(&full_key(stack.get_string(ID)?))
+    let item = ResourceLocation::read(stack.get_string(ID)?).ok()?;
+    layouts.items?.id_of(item)
 }
 
 fn is_true(tag: &NbtTag) -> bool {

@@ -4,6 +4,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Editor, Frame, MALFORMED, Part, Remaps, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
+use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::state::{Cursor, State};
 
@@ -86,7 +87,7 @@ fn stone(remaps: &Remaps) -> Result<i32, TranslateError> {
     remaps
         .to
         .items
-        .and_then(|order| order.id_of(STONE))
+        .and_then(|order| order.id_of(ResourceLocation::split_unchecked(STONE)))
         .and_then(|id| i32::try_from(id).ok())
         .ok_or(TranslateError::Internal)
 }

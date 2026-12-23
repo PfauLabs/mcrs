@@ -6,6 +6,7 @@ use mcrs_minecraft_item_shape::{NodeId, Shape};
 use mcrs_minecraft_protocol::wire::{Error, Result};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_layout::Layouts;
+use mcrs_minecraft_resource::ResourceLocation;
 
 pub(crate) struct Modifier {
     pub(crate) attribute: &'static str,
@@ -178,7 +179,7 @@ impl HiddenEntry {
         let count = u32::try_from(modifiers.len()).map_err(|_| Error::invalid(NO_ID))?;
         var_int(count)?.encode(&mut w)?;
         for modifier in modifiers {
-            let attribute = attributes.id_of(modifier.attribute);
+            let attribute = attributes.id_of(ResourceLocation::split_unchecked(modifier.attribute));
             var_int(attribute.ok_or(Error::invalid(NO_ID))?)?.encode(&mut w)?;
             modifier.id.encode(&mut w)?;
             modifier.amount.encode(&mut w)?;
