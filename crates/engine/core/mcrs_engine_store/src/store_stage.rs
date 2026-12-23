@@ -132,7 +132,7 @@ impl<D: DiskStore> StoreStage<D> {
             }
             Ok(DiskRead::Missing) => StoreOutput::Missing { key },
             Err(err) => {
-                error!(%err, "the disk store did not read a chunk");
+                error!(?key, %err, "the disk store did not read a chunk");
                 StoreOutput::Unreadable { key }
             }
         }

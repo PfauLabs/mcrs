@@ -1,5 +1,5 @@
 use core::convert::Infallible;
-use core::fmt::Display;
+use core::fmt::{Debug, Display};
 use core::hash::Hash;
 use core::marker::PhantomData;
 
@@ -32,7 +32,7 @@ impl<K, C, E> Default for MemoryDisk<K, C, E> {
 
 impl<K, C, E> DiskStore for MemoryDisk<K, C, E>
 where
-    K: Copy + Eq + Hash + Send + 'static,
+    K: Copy + Debug + Eq + Hash + Send + 'static,
     C: Clone + Send + 'static,
     E: Display + Send + 'static,
 {

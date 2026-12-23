@@ -165,11 +165,11 @@ impl SpawnSite<'_, '_> {
             return false;
         };
         self.join_columns().columns().all(|column| {
-            let refused = self
+            let withheld = self
                 .store
                 .as_deref()
-                .is_some_and(|store| store.is_refused(column));
-            refused
+                .is_some_and(|store| store.is_withheld(column));
+            withheld
                 || index
                     .get(&column)
                     .is_some_and(|slot| self.columns.contains(slot.entity))

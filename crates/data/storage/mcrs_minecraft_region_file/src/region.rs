@@ -80,7 +80,8 @@ impl RegionFile {
             kind,
         };
         let pos = parse_region_name(path).ok_or_else(|| at(RegionErrorKind::FileName))?;
-        let mut file = File::open(path).map_err(|source| at(RegionErrorKind::Io(source)))?;
+        let mut file =
+            File::open(path).map_err(|source| at(RegionErrorKind::Io(absence_or(source, path))))?;
         let len = file
             .metadata()
             .map_err(|source| at(RegionErrorKind::Io(source)))?
@@ -300,9 +301,12 @@ impl RegionFile {
         if version & EXTERNAL_STREAM_FLAG != 0 {
             let name = format!("c.{x}.{z}.mcc");
             let external = self.path.with_file_name(&name);
-            let bytes = fs::read(&external).map_err(|source| match source.kind() {
-                io::ErrorKind::NotFound => RegionErrorKind::MissingExternal { x, z, name },
-                _ => RegionErrorKind::Io(source),
+            let bytes = fs::read(&external).map_err(|source| {
+                let source = absence_or(source, &external);
+                match source.kind() {
+                    io::ErrorKind::NotFound => RegionErrorKind::MissingExternal { x, z, name },
+                    _ => RegionErrorKind::Io(source),
+                }
             })?;
             return Ok(Some(StoredPayload {
                 method: version & !EXTERNAL_STREAM_FLAG,
@@ -665,6 +669,13 @@ fn record_method(id: u8, x: i32, z: i32) -> Result<RecordMethod, RegionErrorKind
     }
 }
 
+fn absence_or(source: io::Error, path: &Path) -> io::Error {
+    match fs::metadata(path) {
+        Err(absent) if absent.kind() == io::ErrorKind::NotFound => absent,
+        _ => source,
+    }
+}
+
 fn read_sectors(mut file: &File, record: Record) -> std::io::Result<Vec<u8>> {
     let len = u64::from(record.count) * SECTOR_BYTES as u64;
     let mut bytes = Vec::with_capacity(usize::try_from(len).unwrap_or(0));
@@ -734,7 +745,6 @@ fn write_record_bytes(
 #[derive(Debug)]
 pub struct HeldHeader {
     path: PathBuf,
-    pos: RegionPos,
     bytes: Vec<u8>,
     failed: Vec<PlacedRecord>,
     directory_entry: DirectoryEntry,
@@ -744,7 +754,6 @@ impl From<RegionFile> for HeldHeader {
     fn from(region: RegionFile) -> Self {
         Self {
             path: region.path,
-            pos: region.pos,
             bytes: region.bytes,
             failed: region.failed,
             directory_entry: region.directory_entry,
@@ -754,14 +763,8 @@ impl From<RegionFile> for HeldHeader {
 
 impl HeldHeader {
     pub fn reopen(&self) -> Result<RegionFile, RegionError> {
-        let mut region = match RegionFile::open(&self.path) {
-            Ok(mut region) => {
-                region.directory_entry = self.directory_entry;
-                region
-            }
-            Err(error) if error.is_not_found() => RegionFile::create(self.pos, &self.path),
-            Err(error) => return Err(error),
-        };
+        let mut region = RegionFile::open(&self.path)?;
+        region.directory_entry = self.directory_entry;
         region.bytes.clone_from(&self.bytes);
         region.failed.clone_from(&self.failed);
         Ok(region)

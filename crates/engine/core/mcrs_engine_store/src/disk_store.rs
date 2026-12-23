@@ -1,4 +1,4 @@
-use core::fmt::Display;
+use core::fmt::{Debug, Display};
 use core::hash::Hash;
 
 use mcrs_engine_link::TaskEnd;
@@ -6,7 +6,7 @@ use mcrs_engine_link::TaskEnd;
 use crate::versioned_chunk::{ChunkVersion, VersionedChunk};
 
 pub trait DiskStore: Send + 'static {
-    type Key: Copy + Eq + Hash + Send + 'static;
+    type Key: Copy + Debug + Eq + Hash + Send + 'static;
     type Chunk: Clone + Send + 'static;
     type Encoded: Send + 'static;
     type Error: Display + Send + 'static;

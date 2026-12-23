@@ -126,6 +126,7 @@ mod tests {
     use mcrs_voxel::SectionPos;
 
     use super::*;
+    use crate::column_store::ReadFrom;
     use crate::heightmap::PendingColumnHeightmaps;
     use crate::stored_columns_landing::tests::empty_column;
     use crate::stored_columns_landing::{PendingColumnFacts, land_stored_columns};
@@ -173,13 +174,16 @@ mod tests {
             let Some(version) = store.last_written(held) else {
                 panic!("the held column keeps its write");
             };
-            store.receive(vec![StoreOutput::Found {
-                key: held,
-                chunk: VersionedChunk {
-                    version,
-                    chunk: empty_column(),
+            store.receive(vec![
+                StoreOutput::Missing { key: held },
+                StoreOutput::Found {
+                    key: held,
+                    chunk: VersionedChunk {
+                        version,
+                        chunk: empty_column(),
+                    },
                 },
-            }]);
+            ]);
             world.run_system_once(land_stored_columns).unwrap();
             world
                 .run_system_once(advance_production::<NoHeldColumns>)
@@ -222,21 +226,24 @@ mod tests {
             .run_system_once(advance_production::<NoHeldColumns>)
             .unwrap();
         let answers = [
-            StoreOutput::Missing { key: waiting },
-            StoreOutput::Found {
-                key: waiting,
-                chunk: VersionedChunk {
-                    version: ChunkVersion::default(),
-                    chunk: empty_column(),
+            (ReadFrom::Store, StoreOutput::Missing { key: waiting }),
+            (
+                ReadFrom::Generation,
+                StoreOutput::Found {
+                    key: waiting,
+                    chunk: VersionedChunk {
+                        version: ChunkVersion::default(),
+                        chunk: empty_column(),
+                    },
                 },
-            },
-            StoreOutput::Missing { key: failed },
-            StoreOutput::Failed { key: failed },
+            ),
+            (ReadFrom::Store, StoreOutput::Missing { key: failed }),
+            (ReadFrom::Generation, StoreOutput::Failed { key: failed }),
         ];
-        for answer in answers {
+        for (from, answer) in answers {
             world
                 .resource_mut::<ColumnStoreLink>()
-                .receive(vec![answer]);
+                .queue_answers(from, vec![answer]);
             world.run_system_once(land_stored_columns).unwrap();
             world
                 .run_system_once(advance_production::<NoHeldColumns>)
@@ -244,10 +251,10 @@ mod tests {
         }
 
         assert!(
-            world
+            !world
                 .resource::<ColumnStoreLink>()
-                .read_of(failed)
-                .is_none(),
+                .reads
+                .contains_key(&failed),
             "a neighbour whose generation failed is not fetched again for the same ask"
         );
         assert!(
@@ -287,20 +294,23 @@ mod tests {
             panic!("a wanted column keeps its write");
         };
         let answers = [
-            StoreOutput::Found {
-                key: waiting,
-                chunk: VersionedChunk {
-                    version,
-                    chunk: empty_column(),
+            (
+                ReadFrom::Store,
+                StoreOutput::Found {
+                    key: waiting,
+                    chunk: VersionedChunk {
+                        version,
+                        chunk: empty_column(),
+                    },
                 },
-            },
-            StoreOutput::Missing { key: failed },
-            StoreOutput::Failed { key: failed },
+            ),
+            (ReadFrom::Store, StoreOutput::Missing { key: failed }),
+            (ReadFrom::Generation, StoreOutput::Failed { key: failed }),
         ];
-        for answer in answers {
+        for (from, answer) in answers {
             world
                 .resource_mut::<ColumnStoreLink>()
-                .receive(vec![answer]);
+                .queue_answers(from, vec![answer]);
             world.run_system_once(land_stored_columns).unwrap();
             world
                 .run_system_once(advance_production::<NoHeldColumns>)

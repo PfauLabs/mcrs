@@ -928,14 +928,14 @@ format has it.
 | `blending_data` | compound | none | only when the column blends with old terrain |
 | `retrogen` | compound | none | only when the column needs a retrogen |
 
-A record whose `xPos` and `zPos` do not equal the column position of its slot in the region is an
-unreadable column (SAVE-QUARANTINE-001). Provenance: `design`. Reason: a record at the wrong slot
-must not land at another position.
+A record whose `xPos` and `zPos` do not equal the column position of its slot in the region is a
+column that cannot be decoded (SAVE-QUARANTINE-001). Provenance: `design`. Reason: a record at the
+wrong slot must not land at another position.
 
-A record whose `entities` list is not empty is an unreadable column (SAVE-QUARANTINE-001). An empty
-or absent list reads as no entity. Provenance: `design`. Reason: an entity save compound has no typed
-layout in the server (SAVE-LIMITS-001), and the server must not drop the entities of a column in
-silence.
+A record whose `entities` list is not empty is a column that cannot be decoded
+(SAVE-QUARANTINE-001). An empty or absent list reads as no entity. Provenance: `design`. Reason: an
+entity save compound has no typed layout in the server (SAVE-LIMITS-001), and the server must not
+drop the entities of a column in silence.
 
 The key `yPos` is the lowest section index of the dimension, for example `-4`. The key `status` has
 a lowercase first letter. The key `isLightOn` is false or missing when the game must light the
@@ -1740,13 +1740,20 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 
 ## SAVE-QUARANTINE-001: Quarantine
 
-A region is quarantined only when its bytes show damage. There are two cases. A column in it cannot
-be decoded. A column has the wrong `DataVersion`. A column with a status below `minecraft:full` does
-not cause a quarantine (SAVE-VERSION-001). The server copies the whole region to
+A region is quarantined only when its bytes show damage. There are two cases:
+
+1. A column in it cannot be decoded.
+2. A column in it has the wrong `DataVersion`.
+
+A column with a status below `minecraft:full` does not cause a quarantine (SAVE-VERSION-001).
+
+The server copies the whole region to
 `<save>/quarantine/<namespace>/<path>/r.<x>.<z>/attempt-<n>/`. It copies each external `.mcc` file
-that the records use and that exists. The file `report.txt` holds the reason. The attempt number
-grows until an unused directory is found. The data layer reports the damage and the path of the copy
-in a message.
+that the records use and that exists. The attempt number grows until an unused directory is found.
+The file `report.txt` holds the column and the damage that caused the copy.
+
+The data layer reports the path of the copy in a message. It also reports each damaged column of the
+region, with its position and its damage, in a message.
 
 If the copy succeeds, the column reads as missing and the world can generate a replacement. The
 replacement writes a new record for the damaged slot (SAVE-REGION-003) and keeps the other records.
@@ -1755,7 +1762,8 @@ clears the in-memory quarantine mark. A region that does not exist reads as miss
 quarantine.
 
 If the copy fails, the read returns an unreadable answer (SAVE-QUARANTINE-002). The message of the
-data layer holds the damage and the cause of the failed copy.
+data layer holds the damage and the cause of the failed copy. For 60 seconds after a failed copy, a
+read of a damaged column in that region makes no new copy and returns an unreadable answer.
 
 Provenance: `design`. Kind: durability. Confidence: high.
 
@@ -1765,16 +1773,21 @@ A read request gets an unreadable answer in two cases:
 
 1. The operating system refuses to open or to read a file of the region. Examples are the limit of
    open files, a denied permission and a device error. This does not show damage. Thus the server
-   makes no quarantine copy, and it does not replace the region file.
+   makes no quarantine copy, and it does not replace the region file. A file that does not exist
+   reads as missing, also when the operating system refuses to open files.
 2. The region is damaged and its quarantine copy fails.
 
 The world does not generate a replacement for an unreadable column. The column stays empty: the
 world does not load its sections, and a client gets no data for it. Thus no write request replaces
-the saved column. The data layer reports the cause in a message.
+the saved column. The data layer reports the position of the column and the cause in a message.
 
-The data layer does not remember an unreadable answer. Each later read request of the position reads
-the file again. The world sends that request when a new ticket or a new view asks for the column
-after each older ticket and view of the column ended.
+A client also gets no data for the eight columns around an unreadable column. The light of a column
+needs the blocks of these neighbours.
+
+The data layer does not remember an unreadable answer. Each later read request of the position opens
+and reads the file again. The world sends that request every 100 ticks while a ticket or a view needs
+the column. When a read succeeds, the column loads and the client gets it. A restart is not
+necessary.
 
 Provenance: `design`. Reason: a generated column in the place of a saved column hides the failure
 from the players, and a later write of it destroys the saved column. Kind: durability. Confidence:
@@ -2050,8 +2063,8 @@ column, the points of interest (the `poi` directory), or the statistics and adva
 player. It does not write the other saved data files of the game, for example the scoreboard, the raids and
 the world border.
 Thus the game starts such a world with no saved entity and with no saved scoreboard. The server
-does not read the entities of a column either: a column record with a non-empty `entities` list is
-unreadable (SAVE-CHUNK-001). A save from
+does not read the entities of a column either: a column record with a non-empty `entities` list
+cannot be decoded (SAVE-CHUNK-001). A save from
 another world version is rejected and not upgraded. The server does not run a datafixer. The order
 in which a full region cache releases files is not part of the contract.
 

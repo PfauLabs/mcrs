@@ -1,6 +1,5 @@
 use mcrs_minecraft_anvil::ChunkError;
 use mcrs_minecraft_region_file::{RegionError, RegionErrorKind};
-use mcrs_voxel::RegionPos;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RegionDiskError {
@@ -26,8 +25,6 @@ pub enum RegionDiskError {
     BlockEntity(#[from] mcrs_minecraft_nbt::Error),
     #[error("the record was encoded for another disk")]
     OtherDisk,
-    #[error("region {0:?} is not open")]
-    NoRegion(RegionPos),
     #[error("a full column lacks one of its four heightmaps")]
     MissingHeightmaps,
     #[error("the container of a section cannot be built")]

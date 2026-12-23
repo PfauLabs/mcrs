@@ -7,6 +7,7 @@ use mcrs_engine_store::{
 };
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use mcrs_atomic_file::force_directory;
 use mcrs_minecraft_anvil::{
@@ -36,11 +37,13 @@ use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 use mcrs_voxel::{LocalPos, RegionPos};
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 
 const OPEN_REGIONS: usize = 4;
+
+const COPY_RETRY: Duration = Duration::from_secs(60);
 
 const SECTIONS_PER_COLUMN: i32 = 16;
 
@@ -77,7 +80,7 @@ pub struct RegionDisk {
     held: FxHashMap<RegionPos, HeldHeader>,
     durable: FxHashMap<ColumnPos, ChunkVersion>,
     quarantine: Option<PathBuf>,
-    copied: FxHashSet<RegionPos>,
+    copies: FxHashMap<RegionPos, QuarantineCopy>,
     fates: FxHashMap<ColumnPos, ColumnFate>,
     sync: SynchronousWrites,
     compression: RecordCompression,
@@ -90,6 +93,12 @@ enum ForceTarget {
     Region(RegionPos),
     External(ColumnPos),
     Directory,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum QuarantineCopy {
+    Made,
+    Failed { at: Instant },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,7 +118,7 @@ impl RegionDisk {
             held: FxHashMap::default(),
             durable: FxHashMap::default(),
             quarantine: None,
-            copied: FxHashSet::default(),
+            copies: FxHashMap::default(),
             fates: FxHashMap::default(),
             sync: SynchronousWrites::default(),
             compression: RecordCompression::default(),
@@ -167,22 +176,18 @@ impl DiskStore for RegionDisk {
         if self.fates.contains_key(&key) {
             return Ok(DiskRead::Missing);
         }
-        if !self.open.contains_key(&at) {
-            let Some(region) = self.open_region(at)? else {
-                return Ok(DiskRead::Missing);
-            };
+        let Some(region) = self.take_region(at)? else {
+            return Ok(DiskRead::Missing);
+        };
+        let Some(biomes) = self.registries.registry::<BiomeFile>() else {
             self.keep_open(at, region);
-        }
-        let biomes = self
-            .registries
-            .registry::<BiomeFile>()
-            .ok_or(RegionDiskError::NoBiomes)?;
+            return Err(RegionDiskError::NoBiomes);
+        };
         let absent_biome = biomes
             .by_name(rl!("minecraft:plains"))
             .and_then(|id| id.narrow().ok())
             .unwrap_or_default();
         let read = {
-            let region = self.open.get(&at).ok_or(RegionDiskError::NoRegion(at))?;
             let registries = &self.registries;
             let is_structure = |id: ResourceLocation<'_>| {
                 registries
@@ -205,8 +210,9 @@ impl DiskStore for RegionDisk {
                         version: self.durable.get(&key).copied().unwrap_or_default(),
                         chunk,
                     },
-                    Err(error) => return self.quarantine(key, &error.to_string()),
+                    Err(error) => return self.quarantine(key, region, &error),
                 };
+                self.keep_open(at, region);
                 let Some(recovery) = read.recovery else {
                     return Ok(DiskRead::Found(chunk));
                 };
@@ -219,19 +225,26 @@ impl DiskStore for RegionDisk {
                 Ok(DiskRead::Recovered(chunk))
             }
             Ok(Some(_)) => {
+                self.keep_open(at, region);
                 self.fates.insert(key, ColumnFate::BelowFull);
                 Ok(DiskRead::Missing)
             }
-            Ok(None) => Ok(DiskRead::Missing),
+            Ok(None) => {
+                self.keep_open(at, region);
+                Ok(DiskRead::Missing)
+            }
             Err(RegionError {
                 path,
                 kind: RegionErrorKind::Io(source),
-            }) => Err(RegionError {
-                path,
-                kind: RegionErrorKind::Io(source),
+            }) => {
+                self.release(at, region);
+                Err(RegionError {
+                    path,
+                    kind: RegionErrorKind::Io(source),
+                }
+                .into())
             }
-            .into()),
-            Err(damage) => self.quarantine(key, &damage.to_string()),
+            Err(damage) => self.quarantine(key, region, &damage),
         }
     }
 
@@ -314,13 +327,25 @@ impl RegionDisk {
     fn quarantine(
         &mut self,
         key: ColumnPos,
-        reason: &str,
+        region: RegionFile,
+        damage: &impl fmt::Display,
     ) -> Result<DiskRead<StoredColumn>, RegionDiskError> {
         let at = RegionPos::from(key);
-        let region = self.open.remove(&at).ok_or(RegionDiskError::NoRegion(at))?;
-        let copied = self.quarantine_region(at, &region, reason);
+        let reason = format!("column {}, {}: {damage}", key.x, key.z);
+        let copied = match self.copies.get(&at) {
+            Some(QuarantineCopy::Failed { at: failed }) if failed.elapsed() < COPY_RETRY => {
+                Err(RegionDiskError::Quarantine {
+                    x: at.x,
+                    z: at.z,
+                    reason: reason.clone(),
+                    source: std::io::Error::other("the last copy failed less than a minute ago"),
+                })
+            }
+            _ => self.quarantine_region(at, &region, &reason),
+        };
         self.release(at, region);
         copied?;
+        tracing::error!("a damaged column reads as missing, {reason}");
         self.fates.insert(key, ColumnFate::Quarantined);
         Ok(DiskRead::Missing)
     }
@@ -331,30 +356,37 @@ impl RegionDisk {
         region: &RegionFile,
         reason: &str,
     ) -> Result<(), RegionDiskError> {
-        let failed = |source| RegionDiskError::Quarantine {
-            x: at.x,
-            z: at.z,
-            reason: reason.to_owned(),
-            source,
-        };
-        let Some(root) = self.quarantine.as_deref() else {
-            return Err(failed(std::io::Error::other(
-                "no quarantine directory is set",
-            )));
-        };
-        if self.copied.contains(&at) {
+        if self.copies.get(&at) == Some(&QuarantineCopy::Made) {
             return Ok(());
         }
-        let externals = region.external_columns();
-        let copy = quarantine::quarantine_region(root, &self.dir, at, &externals, reason)
-            .map_err(failed)?;
-        tracing::error!(
-            region = ?at,
-            copy = %copy.display(),
-            "a region is damaged and was copied to quarantine: {reason}"
-        );
-        self.copied.insert(at);
-        Ok(())
+        let copied = match self.quarantine.as_deref() {
+            Some(root) => {
+                let externals = region.external_columns();
+                quarantine::quarantine_region(root, &self.dir, at, &externals, reason)
+            }
+            None => Err(std::io::Error::other("no quarantine directory is set")),
+        };
+        match copied {
+            Ok(copy) => {
+                tracing::error!(
+                    region = ?at,
+                    copy = %copy.display(),
+                    "a region is damaged and was copied to quarantine, {reason}"
+                );
+                self.copies.insert(at, QuarantineCopy::Made);
+                Ok(())
+            }
+            Err(source) => {
+                let failed = QuarantineCopy::Failed { at: Instant::now() };
+                self.copies.insert(at, failed);
+                Err(RegionDiskError::Quarantine {
+                    x: at.x,
+                    z: at.z,
+                    reason: reason.to_owned(),
+                    source,
+                })
+            }
+        }
     }
 
     fn keep_open(&mut self, at: RegionPos, region: RegionFile) {
@@ -373,17 +405,21 @@ impl RegionDisk {
         }
     }
 
-    fn open_region(&mut self, at: RegionPos) -> Result<Option<RegionFile>, RegionError> {
-        if let Some(held) = self.held.get(&at) {
-            let region = held.reopen()?;
-            self.held.remove(&at);
+    fn take_region(&mut self, at: RegionPos) -> Result<Option<RegionFile>, RegionError> {
+        if let Some(region) = self.open.remove(&at) {
             return Ok(Some(region));
         }
-        match RegionFile::open(self.path(at)) {
-            Ok(region) => Ok(Some(region)),
-            Err(error) if error.is_not_found() => Ok(None),
-            Err(error) => Err(error),
-        }
+        let opened = match self.held.get(&at) {
+            Some(held) => held.reopen(),
+            None => RegionFile::open(self.path(at)),
+        };
+        let region = match opened {
+            Ok(region) => Some(region),
+            Err(error) if error.is_not_found() => None,
+            Err(error) => return Err(error),
+        };
+        self.held.remove(&at);
+        Ok(region)
     }
 
     fn write_columns<'a>(
@@ -395,34 +431,29 @@ impl RegionDisk {
             path: self.dir.clone(),
             kind: RegionErrorKind::Io(source),
         })?;
-        if !self.open.contains_key(&at) {
-            let region = self
-                .open_region(at)?
-                .unwrap_or_else(|| RegionFile::create(at, self.path(at)));
-            self.keep_open(at, region);
-        }
-        if !self.copied.contains(&at)
-            && let Some(region) = self.open.remove(&at)
-        {
-            let copied = if region.has_damaged_slot() {
-                self.quarantine_region(at, &region, "a slot points outside the region file")
-            } else {
-                Ok(())
-            };
-            self.open.insert(at, region);
-            copied?;
-        }
-        let region = self
-            .open
-            .get_mut(&at)
-            .ok_or(RegionDiskError::NoRegion(at))?;
-        let written = region.write_batch(
-            records.clone().map(|record| RegionRecord {
+        let mut region = self
+            .take_region(at)?
+            .unwrap_or_else(|| RegionFile::create(at, self.path(at)));
+        let copied = if region.has_damaged_slot() {
+            self.quarantine_region(at, &region, "a slot points outside the region file")
+        } else {
+            Ok(())
+        };
+        let written = copied.and_then(|()| {
+            let records = records.clone().map(|record| RegionRecord {
                 pos: record.key,
                 payload: record.encoded,
-            }),
-            self.sync,
-        )?;
+            });
+            Ok(region.write_batch(records, self.sync)?)
+        });
+        let written = match written {
+            Ok(written) => written,
+            Err(error) => {
+                self.release(at, region);
+                return Err(error);
+            }
+        };
+        self.keep_open(at, region);
         for error in &written.failed_deletes {
             tracing::warn!(%error, "a stale external column file was not deleted, a later record write of its column deletes it");
         }
@@ -1403,8 +1434,13 @@ mod tests {
 
         std::fs::remove_file(dir.join("quarantine")).unwrap();
         assert!(
+            disk.read(pos).is_err() && !dir.join("quarantine").exists(),
+            "a read soon after a failed copy does not copy the region again"
+        );
+        disk.copies.clear();
+        assert!(
             disk.read(pos).unwrap().chunk().is_none(),
-            "the next read copies the region again"
+            "the first read after the pause copies the region again"
         );
         assert!(dir.join("quarantine/r.0.0/attempt-1/r.0.0.mca").is_file());
         let _ = std::fs::remove_dir_all(&dir);
