@@ -358,19 +358,7 @@ impl RegionDisk {
             column: key,
             damage,
         }]);
-        let copied = match self.copies.get_mut(&at) {
-            Some(QuarantineCopy::Failed(failed)) if failed.at.elapsed() < COPY_RETRY => {
-                if !failed.damaged.contains(&key) {
-                    failed.damaged.push(key);
-                }
-                Err(RegionDiskError::Quarantine {
-                    region: at,
-                    damage,
-                    cause: failed.cause.clone(),
-                })
-            }
-            _ => self.copy_to_quarantine(at, &region, damage),
-        };
+        let copied = self.copy_to_quarantine(at, &region, damage);
         self.release(at, region);
         self.give_up(copied?);
         Ok(DiskRead::Missing)
@@ -385,10 +373,11 @@ impl RegionDisk {
         }
     }
 
-    fn known_damage(
+    fn overwritten_damage(
         &self,
         at: RegionPos,
         region: &RegionFile,
+        written: impl Iterator<Item = ColumnPos>,
     ) -> Result<RegionDamage, RegionDiskError> {
         let mut damage: Vec<DamagedColumn> = region
             .damaged_slots()
@@ -399,7 +388,7 @@ impl RegionDisk {
             })
             .collect();
         if let Some(QuarantineCopy::Failed(failed)) = self.copies.get(&at) {
-            for &column in &failed.damaged {
+            for column in written.filter(|column| failed.damaged.contains(column)) {
                 if damage.iter().any(|listed| listed.column == column) {
                     continue;
                 }
@@ -422,8 +411,26 @@ impl RegionDisk {
         region: &RegionFile,
         damage: RegionDamage,
     ) -> Result<RegionDamage, RegionDiskError> {
-        if damage.0.is_empty() || matches!(self.copies.get(&at), Some(QuarantineCopy::Made)) {
+        if damage.0.is_empty() {
             return Ok(damage);
+        }
+        match self.copies.get_mut(&at) {
+            Some(QuarantineCopy::Made) => return Ok(damage),
+            Some(QuarantineCopy::Failed(failed)) => {
+                for column in damage.0.iter().map(|damaged| damaged.column) {
+                    if !failed.damaged.contains(&column) {
+                        failed.damaged.push(column);
+                    }
+                }
+                if failed.at.elapsed() < COPY_RETRY {
+                    return Err(RegionDiskError::Quarantine {
+                        region: at,
+                        damage,
+                        cause: failed.cause,
+                    });
+                }
+            }
+            None => {}
         }
         let copied = match self.quarantine.as_deref() {
             Some(root) => region
@@ -445,16 +452,13 @@ impl RegionDisk {
                 Ok(damage)
             }
             Err(cause) => {
-                let mut damaged: Vec<ColumnPos> =
-                    damage.0.iter().map(|damaged| damaged.column).collect();
-                if let Some(QuarantineCopy::Failed(failed)) = self.copies.remove(&at) {
-                    damaged.extend(failed.damaged);
-                    damaged.sort_unstable();
-                    damaged.dedup();
-                }
+                let damaged = match self.copies.remove(&at) {
+                    Some(QuarantineCopy::Failed(failed)) => failed.damaged,
+                    _ => damage.0.iter().map(|damaged| damaged.column).collect(),
+                };
                 let failed = FailedCopy {
                     at: Instant::now(),
-                    cause: cause.clone(),
+                    cause,
                     damaged,
                 };
                 self.copies.insert(at, QuarantineCopy::Failed(failed));
@@ -485,7 +489,7 @@ impl RegionDisk {
 
     fn take_region(&mut self, at: RegionPos) -> Result<Option<RegionFile>, RegionError> {
         if let Some(region) = self.open.remove(&at) {
-            return Ok(Some(region));
+            return Ok(region.exists().then_some(region));
         }
         let opened = match self.held.get(&at) {
             Some(held) => held.reopen(),
@@ -513,7 +517,7 @@ impl RegionDisk {
             .take_region(at)?
             .unwrap_or_else(|| RegionFile::create(at, self.path(at)));
         let copied = self
-            .known_damage(at, &region)
+            .overwritten_damage(at, &region, records.clone().map(|record| record.key))
             .and_then(|damage| self.copy_to_quarantine(at, &region, damage));
         let written = copied.and_then(|damage| {
             let records = records.clone().map(|record| RegionRecord {

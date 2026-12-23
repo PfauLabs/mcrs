@@ -695,6 +695,8 @@ cannot damage another slot.
 A batch fails in these cases:
 
 - The data layer cannot make the directory or the file of the region before step 1.
+- The operating system refuses to open or to read the existing region file before step 1. The data
+  layer never starts an empty file in its place.
 - A quarantine copy of the region that the batch needs before step 1 fails (SAVE-QUARANTINE-001).
 - A write, a force or a rename of steps 1 to 8 fails.
 
@@ -1750,9 +1752,15 @@ A column with a status below `minecraft:full` does not cause a quarantine (SAVE-
 The server copies the whole region to
 `<save>/quarantine/<namespace>/<path>/r.<x>.<z>/attempt-<n>/`. It copies each external `.mcc` file
 that the records use and that exists. The attempt number grows until an unused directory is found.
+When the server cannot read a part of the region for the copy, the copy fails.
+
+The server makes the copy in the directory `partial` beside the attempts. It gives that directory
+the name of the attempt only when the copy is complete. Thus an attempt directory always holds a
+complete copy. A failed copy leaves at most the directory `partial`, and the next copy of the region
+replaces it.
+
 The file `report.txt` holds each column that caused the copy, with its damage. A read finds one such
 column. A record write finds each entry of the header that does not refer to a record of the file.
-When the server cannot read a part of the region for the copy, the copy fails.
 
 The data layer reports the path of the copy in a message. It also reports each damaged column of the
 region, with its position and its damage, in a message.
@@ -1764,10 +1772,18 @@ clears the in-memory quarantine mark. A region that does not exist reads as miss
 quarantine.
 
 If the copy fails, the read returns an unreadable answer (SAVE-QUARANTINE-002). The message of the
-data layer holds the damage and the cause of the failed copy. For 60 seconds after a failed copy, a
-read of a damaged column in that region makes no new copy and returns an unreadable answer. Each
-message in that time holds the same cause. A record write to that region always makes a new attempt
-first. When that attempt fails, the record write fails, and the region file does not change.
+data layer holds the damage and the cause of the failed copy. For 60 seconds after a failed copy, no
+read and no record write makes a new copy of that region. Each message in that time holds the same
+cause.
+
+A batch of record writes needs the copy only when it destroys the damaged data. There are two cases:
+
+1. The header holds a damaged entry, because the batch writes `0` over it (SAVE-REGION-005).
+2. The batch writes a column that a read of this run found damaged.
+
+When such a batch gets no copy, it fails, and the region file does not change. The columns of the
+batch stay dirty (SAVE-IO-004). Each other batch does not need the copy, so the intact columns of
+the region are saved.
 
 Provenance: `design`. Kind: durability. Confidence: high.
 
@@ -1785,15 +1801,19 @@ The world does not generate a replacement for an unreadable column. The column s
 world does not load its sections, and a client gets no data for it. Thus no write request replaces
 the saved column. The data layer reports the position of the column and the cause in a message.
 
-A client also gets no data for the eight columns around an unreadable column. The light of a column
-needs the blocks of these neighbours.
+The light of a column needs the blocks of the eight columns around it. Thus a client also gets no
+data for a column beside an unreadable column when the server must calculate the light of that
+column. A saved column that has its light goes to the client when no ticket loads it.
 
 The data layer does not remember an unreadable answer. Each later read request of the position opens
 and reads the file again. While a ticket or a view needs unreadable columns of a region, the world
-sends one read request for the region every 5 seconds of real time. Each request is for the next of
-these columns, so one column that stays unreadable does not block the others. When such a read
-succeeds, the world immediately sends a request for each other unreadable column of the region. A
-column that loads goes to the client. A restart is not necessary.
+sends one read request for the region every 5 seconds of real time. This request is a probe. Each
+probe is for the next of these columns, so one column that stays unreadable does not block the
+others.
+
+When a probe succeeds, the world immediately sends one request for each other unreadable column of
+the region. A column that stays unreadable after that request waits for the next probe. A column that
+loads goes to the client. A restart is not necessary.
 
 Provenance: `design`. Reason: a generated column in the place of a saved column hides the failure
 from the players, and a later write of it destroys the saved column. Kind: durability. Confidence:

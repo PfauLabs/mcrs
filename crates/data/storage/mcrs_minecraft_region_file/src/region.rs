@@ -127,6 +127,11 @@ impl RegionFile {
         &self.path
     }
 
+    #[must_use]
+    pub fn exists(&self) -> bool {
+        !is_absent(&self.path)
+    }
+
     pub fn pos(&self) -> RegionPos {
         self.pos
     }
@@ -673,10 +678,15 @@ fn record_method(id: u8, x: i32, z: i32) -> Result<RecordMethod, RegionErrorKind
 }
 
 fn absence_or(source: io::Error, path: &Path) -> io::Error {
-    match fs::metadata(path) {
-        Err(absent) if absent.kind() == io::ErrorKind::NotFound => absent,
-        _ => source,
+    if is_absent(path) {
+        io::ErrorKind::NotFound.into()
+    } else {
+        source
     }
+}
+
+fn is_absent(path: &Path) -> bool {
+    fs::metadata(path).is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
 }
 
 fn read_sectors(mut file: &File, record: Record) -> std::io::Result<Vec<u8>> {

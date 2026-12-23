@@ -6,23 +6,21 @@ use mcrs_voxel::RegionPos;
 
 use crate::column_damage::RegionDamage;
 
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum CopyFailure {
     #[error("no quarantine directory is set")]
     NoDirectory,
-    #[error("{message}")]
-    Io {
-        kind: io::ErrorKind,
-        message: String,
-    },
+    #[error("{}", io::Error::from_raw_os_error(*.0))]
+    Os(i32),
+    #[error("{0}")]
+    Io(io::ErrorKind),
 }
 
 impl From<io::Error> for CopyFailure {
     fn from(error: io::Error) -> Self {
-        Self::Io {
-            kind: error.kind(),
-            message: error.to_string(),
-        }
+        error
+            .raw_os_error()
+            .map_or(Self::Io(error.kind()), Self::Os)
     }
 }
 
@@ -34,28 +32,35 @@ pub(crate) fn quarantine_region(
     damage: &RegionDamage,
 ) -> io::Result<PathBuf> {
     let region_root = root.join(format!("r.{}.{}", at.x, at.z));
-    std::fs::create_dir_all(&region_root)?;
-    let attempt = next_attempt(&region_root)?;
-    let result = fill_attempt(&attempt, region_dir, at, externals, damage);
-    if result.is_err()
-        && let Err(error) = std::fs::remove_dir_all(&attempt)
+    let partial = region_root.join("partial");
+    remove_partial(&partial)?;
+    std::fs::create_dir_all(&partial)?;
+    let copied = fill_attempt(&partial, region_dir, at, externals, damage)
+        .and_then(|()| unused_attempt(&region_root))
+        .and_then(|attempt| std::fs::rename(&partial, &attempt).map(|()| attempt));
+    if copied.is_err()
+        && let Err(error) = remove_partial(&partial)
     {
-        tracing::warn!(path = %attempt.display(), "cannot remove the failed quarantine attempt: {error}");
+        tracing::warn!(path = %partial.display(), "cannot remove the failed quarantine copy, the next copy of the region replaces it: {error}");
     }
-    result.map(|()| attempt)
+    copied
 }
 
-fn next_attempt(root: &Path) -> io::Result<PathBuf> {
+fn remove_partial(partial: &Path) -> io::Result<()> {
+    match std::fs::remove_dir_all(partial) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
+fn unused_attempt(root: &Path) -> io::Result<PathBuf> {
     let mut number = 1u32;
     loop {
         let attempt = root.join(format!("attempt-{number}"));
-        match std::fs::create_dir(&attempt) {
-            Ok(()) => return Ok(attempt),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                number = number.saturating_add(1);
-            }
-            Err(error) => return Err(error),
+        if !attempt.try_exists()? {
+            return Ok(attempt);
         }
+        number = number.saturating_add(1);
     }
 }
 
