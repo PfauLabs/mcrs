@@ -7,7 +7,7 @@ mod scripts;
 
 pub use client_entity_file::{AnimationName, ClientEntityFile, ControllerEntry};
 pub use field_compiler::FieldCompiler;
-pub use json::{Json, JsonObject, SyntaxError};
+pub use json::{Json, JsonObject, SyntaxError, strict_text};
 pub use pack_diagnostic::{DiagnosticKind, PackDiagnostic};
 pub use pack_file_error::PackFileError;
 pub use scripts::{AnimateItem, SCALE_FIELDS, Scripts};

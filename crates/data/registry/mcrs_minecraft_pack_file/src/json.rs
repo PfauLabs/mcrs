@@ -117,7 +117,8 @@ impl JsonObject {
     }
 }
 
-fn strict_text(text: &str) -> String {
+#[must_use]
+pub fn strict_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
     let mut in_string = false;

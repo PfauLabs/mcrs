@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 use crate::sha1_hex;
 
 pub const OBJECTS: &str = "https://resources.download.minecraft.net";
+pub(crate) const BEDROCK: &str = "bedrock/";
+const BEDROCK_PACK: &str = include!(concat!(env!("OUT_DIR"), "/bedrock_pack.rs"));
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -15,8 +17,14 @@ pub struct AssetObject<'a> {
 pub const INDEX_OBJECTS: &[AssetObject<'static>] =
     &include!(concat!(env!("OUT_DIR"), "/index_objects.rs"));
 
+pub(crate) const BEDROCK_OBJECTS: &[AssetObject<'static>] =
+    &include!(concat!(env!("OUT_DIR"), "/bedrock_objects.rs"));
+
 impl AssetObject<'_> {
     pub fn url(&self, objects: &str) -> String {
+        if let Some(path) = self.path.strip_prefix(BEDROCK) {
+            return format!("{BEDROCK_PACK}/{path}");
+        }
         let objects = objects.trim_end_matches('/');
         format!("{objects}/{}/{}", self.directory(), self.sha1)
     }
@@ -50,6 +58,14 @@ mod tests {
             "https://studio.example/objects/cc/ccd5ac4767ce0a9c71d1dd62f2dc25449789b5dd"
         );
         assert!(!object.holds(b"not the archive"));
+        let bedrock = AssetObject {
+            path: "bedrock/entity/a.json",
+            ..object
+        };
+        assert_eq!(
+            bedrock.url("https://studio.example/objects/"),
+            format!("{BEDROCK_PACK}/entity/a.json")
+        );
     }
 
     #[test]

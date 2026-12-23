@@ -1,0 +1,195 @@
+{
+  "tag": "v1.26.70.3",
+  "files": [
+    {
+      "path": "bedrock/animation_controllers/frog.animation_controllers.json",
+      "sha1": "b2782bb3134017de8c9ce0a9790c7c79d18c3f28",
+      "size": 2047
+    },
+    {
+      "path": "bedrock/animation_controllers/humanoid.animation_controllers.json",
+      "sha1": "1005e9063f8dc578ff4d6ee1b859d2d65e477e48",
+      "size": 10480
+    },
+    {
+      "path": "bedrock/animation_controllers/persona.animation_controllers.json",
+      "sha1": "fe288723e1e5ffb4516ab4dec688889df6888b29",
+      "size": 973
+    },
+    {
+      "path": "bedrock/animation_controllers/player.animation_controllers.json",
+      "sha1": "a5ab8c2a02b461ed7dc33cab9116ec7f5b4428a1",
+      "size": 14900
+    },
+    {
+      "path": "bedrock/animations/frog.animation.json",
+      "sha1": "45b914e414c7706b14f44c2dc55ec6e69c5ccf12",
+      "size": 12152
+    },
+    {
+      "path": "bedrock/animations/humanoid.animation.json",
+      "sha1": "130858babbc4cb509e647d3865e03e3fdabceda9",
+      "size": 19003
+    },
+    {
+      "path": "bedrock/animations/look_at_target.animation.json",
+      "sha1": "3028def01c3ef548f02bf69e315f95e6ffd14f06",
+      "size": 310
+    },
+    {
+      "path": "bedrock/animations/pig.animation.json",
+      "sha1": "8bf3fffa8bf563ec6e916d46f2977d7bf64ed125",
+      "size": 485
+    },
+    {
+      "path": "bedrock/animations/player.animation.json",
+      "sha1": "a523b652af2db20a2dcfdc4364b56e80aee96364",
+      "size": 21327
+    },
+    {
+      "path": "bedrock/animations/player_firstperson.animation.json",
+      "sha1": "d9dad9efa312c435f2434f8b9621fefd6bef845f",
+      "size": 12942
+    },
+    {
+      "path": "bedrock/animations/quadruped.animation.json",
+      "sha1": "d756463b82283dd151436ce50f94e15e3a78e6be",
+      "size": 577
+    },
+    {
+      "path": "bedrock/animations/skeleton.animation.json",
+      "sha1": "92df514b38a21790ed54af43bd25a8fc28bc28ba",
+      "size": 695
+    },
+    {
+      "path": "bedrock/entity/frog.entity.json",
+      "sha1": "39a46a70f97fce7cd004655d66551eb36552536e",
+      "size": 1344
+    },
+    {
+      "path": "bedrock/entity/pig.entity.json",
+      "sha1": "0515f2d8fbf4c8e1d0f08b6861184b053b0a1e0b",
+      "size": 1612
+    },
+    {
+      "path": "bedrock/entity/player.entity.json",
+      "sha1": "2153a7b8277b17d9e975e83d828dde7d001bf011",
+      "size": 16655
+    },
+    {
+      "path": "bedrock/models/entity/baby_pig.geo.json",
+      "sha1": "b26daa971aa98fae8282eccfb382938bcca8c12d",
+      "size": 1481
+    },
+    {
+      "path": "bedrock/models/entity/frog.geo.json",
+      "sha1": "8a794d00f94df9bc59d6d357167cf7a1a42d5930",
+      "size": 3439
+    },
+    {
+      "path": "bedrock/models/entity/humanoid.custom.geo.json",
+      "sha1": "c9a3c5b57bd8a525b5aa4ca46965e33dd9d0dad6",
+      "size": 4610
+    },
+    {
+      "path": "bedrock/models/entity/pig.v3.geo.json",
+      "sha1": "781c3bd02088363324e750e3d8aaeabc87f42657",
+      "size": 2646
+    },
+    {
+      "path": "bedrock/models/mobs.json",
+      "sha1": "9ef6982adbdab19478afcf4b6bc21bce821bca56",
+      "size": 28846
+    },
+    {
+      "path": "bedrock/render_controllers/frog.render_controllers.json",
+      "sha1": "545db992458a28c4b1d37d105cacae090c7bc1a9",
+      "size": 418
+    },
+    {
+      "path": "bedrock/render_controllers/pig.v4.render_controllers.json",
+      "sha1": "9ce62d5e15e71ae8e0b24510c8dc8f2e2b8a2db8",
+      "size": 636
+    },
+    {
+      "path": "bedrock/render_controllers/player.render_controllers.json",
+      "sha1": "c5b0dc787fe0fa252a2b1cf05d4c672f764e9707",
+      "size": 2841
+    },
+    {
+      "path": "bedrock/render_controllers/saddle.render_controllers.json",
+      "sha1": "0d4cdc1032864d0738c48a2f9d9445a8a0e8cefd",
+      "size": 327
+    },
+    {
+      "path": "bedrock/textures/entity/alex.png",
+      "sha1": "6dfed5bb0777f1d781ba80461cec4aa89c689b8c",
+      "size": 2134
+    },
+    {
+      "path": "bedrock/textures/entity/cape_invisible.png",
+      "sha1": "4c85dce4b86b775c99fd9647b563af42f772b334",
+      "size": 172
+    },
+    {
+      "path": "bedrock/textures/entity/frog/cold_frog.png",
+      "sha1": "2feec072e2eed9f1f29ef37a29373a8f69a3a8ee",
+      "size": 754
+    },
+    {
+      "path": "bedrock/textures/entity/frog/temperate_frog.png",
+      "sha1": "8ce32bdcb3f0b4a1734697e9d0fabe8e03adf2c5",
+      "size": 740
+    },
+    {
+      "path": "bedrock/textures/entity/frog/warm_frog.png",
+      "sha1": "2a3a7f0552b93fee58cb39182078442dc8e1254c",
+      "size": 727
+    },
+    {
+      "path": "bedrock/textures/entity/pig/pig_cold.png",
+      "sha1": "6d804567df97ca8f163b19ecf0b245622e14b8ad",
+      "size": 656
+    },
+    {
+      "path": "bedrock/textures/entity/pig/pig_cold_baby.png",
+      "sha1": "1a45d47a733506927c337fca9154da6ee95e900e",
+      "size": 511
+    },
+    {
+      "path": "bedrock/textures/entity/pig/pig_saddle.png",
+      "sha1": "90385c75ea6b2b38359a6e4e011b65c5e9aa6896",
+      "size": 915
+    },
+    {
+      "path": "bedrock/textures/entity/pig/pig_temperate_baby.png",
+      "sha1": "9af2f6eb0e99ff46ab943fd4ce45130e513c95c4",
+      "size": 487
+    },
+    {
+      "path": "bedrock/textures/entity/pig/pig_v3.png",
+      "sha1": "e1020c127b9db75f9a53cf25bedbc8a3a406d250",
+      "size": 565
+    },
+    {
+      "path": "bedrock/textures/entity/pig/pig_warm.png",
+      "sha1": "b9fcb96393b5df2b943eaabaf1a6b5f645fe4d07",
+      "size": 573
+    },
+    {
+      "path": "bedrock/textures/entity/pig/pig_warm_baby.png",
+      "sha1": "e3ac43475c9ec553f37f00d75a46da4681f50468",
+      "size": 699
+    },
+    {
+      "path": "bedrock/textures/entity/saddle_v2.png",
+      "sha1": "003bb1210e21e7d26a80c9f2fa88fca687199013",
+      "size": 1638
+    },
+    {
+      "path": "bedrock/textures/entity/steve.png",
+      "sha1": "56b0768b6329095b14f637a225b95571f948a417",
+      "size": 1379
+    }
+  ]
+}

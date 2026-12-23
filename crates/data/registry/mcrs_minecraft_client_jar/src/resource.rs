@@ -1,3 +1,5 @@
+use crate::asset_object::BEDROCK;
+
 const FOLDERS: [&str; 8] = [
     "equipment",
     "blockstates",
@@ -25,7 +27,9 @@ pub fn is_resource(path: &str) -> bool {
     else {
         return false;
     };
-    !namespace.is_empty() && FOLDERS.contains(&folder) && !path.ends_with('/')
+    !namespace.is_empty()
+        && (path.starts_with(BEDROCK) || FOLDERS.contains(&folder))
+        && !path.ends_with('/')
 }
 
 pub(crate) fn web_rule() -> String {
@@ -50,6 +54,7 @@ mod tests {
         assert!(is_web_resource("minecraft/textures/font/ascii.png"));
         assert!(is_web_resource("minecraft/lang/en_us.json"));
         assert!(is_web_resource("minecraft/items/stone.json"));
+        assert!(is_web_resource("bedrock/entity/frog.entity.json"));
         assert!(!is_web_resource(
             "minecraft/textures/gui/title/minecraft.png"
         ));

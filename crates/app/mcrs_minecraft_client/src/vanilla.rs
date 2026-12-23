@@ -10,7 +10,9 @@ use bevy::image::ImageSampler;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use mcrs_engine_link::{Stage, Step, TaskEnd, TaskId, TaskOutcome};
-use mcrs_minecraft_client_jar::{self as client_jar, Files, IndexLayer, Stepped, is_resource};
+use mcrs_minecraft_client_jar::{
+    self as client_jar, Files, PinnedGroup, PinnedLayer, Stepped, is_resource,
+};
 
 use mcrs_minecraft_font::{ClientLanguage, Font, FontError, FontOptions, ImageSource, Span};
 use mcrs_minecraft_gui_atlas::inflate_zip;
@@ -24,7 +26,7 @@ const BAR_WIDTH: f32 = 400.0;
 const TEXT_SCALE: f32 = 2.0;
 const WHITE: u32 = 0xFFFF_FFFF;
 const GRAY: u32 = 0xFFA0_A0A0;
-const FONT_LAYER_DEADLINE: Duration = Duration::from_secs(120);
+const PINNED_LAYER_DEADLINE: Duration = Duration::from_secs(120);
 
 #[derive(States, Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum VanillaAssets {
@@ -52,7 +54,8 @@ pub struct Loading {
     status: String,
     fonts: Option<Files>,
     unpacked_at: Option<Duration>,
-    layer_settled: bool,
+    index_settled: bool,
+    bedrock_settled: bool,
 }
 
 impl Loading {
@@ -62,6 +65,20 @@ impl Loading {
 
     pub fn total(&self) -> u64 {
         self.total
+    }
+
+    fn settled(&self, group: PinnedGroup) -> bool {
+        match group {
+            PinnedGroup::Index => self.index_settled,
+            PinnedGroup::Bedrock => self.bedrock_settled,
+        }
+    }
+
+    fn settled_mut(&mut self, group: PinnedGroup) -> &mut bool {
+        match group {
+            PinnedGroup::Index => &mut self.index_settled,
+            PinnedGroup::Bedrock => &mut self.bedrock_settled,
+        }
     }
 }
 
@@ -127,13 +144,13 @@ enum Fetched {
     },
     Fonts(Files),
     Unpacked,
-    LayerSettled,
+    LayerSettled(PinnedGroup),
     Failed(String),
     Done,
 }
 
 enum Task {
-    Layer(IndexLayer),
+    Layer(PinnedLayer),
     #[cfg(target_family = "wasm")]
     Stepped(Box<client_jar::Download<Pick>>, Stepped),
 }
@@ -146,10 +163,15 @@ enum Downloading {
     Over,
 }
 
+struct Pinned {
+    group: PinnedGroup,
+    layer: Layer,
+}
+
 enum Layer {
-    Unstarted(String),
+    Unstarted,
     Open(TaskId),
-    Held(IndexLayer),
+    Held(PinnedLayer),
     Lost(String),
     Settled,
 }
@@ -165,9 +187,9 @@ struct Counts {
 struct AssetStage {
     root: Dir,
     downloading: Downloading,
-    layer: Layer,
+    objects: String,
+    pinned: [Pinned; 2],
     abandoned: Arc<AtomicBool>,
-    layer_settled: bool,
     received: Arc<AtomicU64>,
     jar: Counts,
     reported: Counts,
@@ -182,8 +204,11 @@ impl AssetStage {
             root,
             abandoned,
             downloading: Downloading::Ready(Box::new(client_jar::Download::new(is_resource))),
-            layer: Layer::Unstarted(objects),
-            layer_settled: false,
+            objects,
+            pinned: PinnedGroup::ALL.map(|group| Pinned {
+                group,
+                layer: Layer::Unstarted,
+            }),
             received: Arc::new(AtomicU64::new(0)),
             jar: Counts::default(),
             reported: Counts::default(),
@@ -259,7 +284,7 @@ impl AssetStage {
         let received = self.received.load(Ordering::Relaxed);
         let done = self.jar.done + received;
         let total = self.jar.total
-            + if self.layer_settled {
+            + if self.layers_settled() {
                 received
             } else {
                 objects_total()
@@ -282,43 +307,62 @@ impl AssetStage {
         });
     }
 
-    fn start_layer(&mut self, step: &mut Step<'_, Self>) {
-        let Layer::Unstarted(objects) = &mut self.layer else {
-            return;
-        };
-        let objects = mem::take(objects);
-        let end = step.begin_task();
-        self.layer = Layer::Open(end.id());
-        index_layer(end, objects, Arc::clone(&self.received));
+    fn start_layers(&mut self, step: &mut Step<'_, Self>) {
+        for Pinned { group, layer } in &mut self.pinned {
+            if !matches!(layer, Layer::Unstarted) {
+                continue;
+            }
+            let end = step.begin_task();
+            *layer = Layer::Open(end.id());
+            fetch_pinned(
+                end,
+                *group,
+                self.objects.clone(),
+                Arc::clone(&self.received),
+            );
+        }
     }
 
-    fn settle_layer(&mut self, step: &mut Step<'_, Self>) {
+    fn settle_layers(&mut self, step: &mut Step<'_, Self>) {
         if !self.unpacked {
             return;
         }
-        match mem::replace(&mut self.layer, Layer::Settled) {
-            Layer::Held(_) if self.abandoned.load(Ordering::Relaxed) => {
-                warn!(
-                    "the text keeps to the jar's glyphs: the font fetch came after the assets were used"
-                );
+        for Pinned { group, layer } in &mut self.pinned {
+            let name = group_name(*group);
+            match mem::replace(layer, Layer::Settled) {
+                Layer::Held(_) if self.abandoned.load(Ordering::Relaxed) => {
+                    warn!("the client keeps to the jar: {name} came after the assets were used");
+                }
+                Layer::Held(files) => fill_layer(&self.root, *group, files),
+                Layer::Lost(error) => warn!("the client keeps to the jar for {name}: {error}"),
+                other => {
+                    *layer = other;
+                    continue;
+                }
             }
-            Layer::Held(layer) => fill_layer(&self.root, layer),
-            Layer::Lost(error) => warn!("the text keeps to the jar's glyphs: {error}"),
-            other => {
-                self.layer = other;
-                return;
-            }
+            step.emit(Fetched::LayerSettled(*group));
         }
-        self.layer_settled = true;
-        step.emit(Fetched::LayerSettled);
+    }
+
+    fn layers_settled(&self) -> bool {
+        self.pinned
+            .iter()
+            .all(|pinned| matches!(pinned.layer, Layer::Settled))
+    }
+
+    fn open_layer(&mut self, task: TaskId) -> Option<&mut Layer> {
+        self.pinned
+            .iter_mut()
+            .map(|pinned| &mut pinned.layer)
+            .find(|layer| matches!(layer, Layer::Open(open) if *open == task))
     }
 
     fn run(&mut self, step: &mut Step<'_, Self>) {
-        self.start_layer(step);
+        self.start_layers(step);
         self.step_download(step);
-        self.settle_layer(step);
+        self.settle_layers(step);
         self.report(step);
-        if self.is_downloaded() && matches!(self.layer, Layer::Settled) {
+        if self.is_downloaded() && self.layers_settled() {
             step.emit(Fetched::Done);
             self.downloading = Downloading::Over;
         }
@@ -341,9 +385,13 @@ impl Stage for AssetStage {
     fn finish(&mut self, outcome: TaskOutcome<Task>) {
         match outcome {
             TaskOutcome::Finished {
-                output: Task::Layer(layer),
-                ..
-            } => self.layer = Layer::Held(layer),
+                id,
+                output: Task::Layer(files),
+            } => {
+                if let Some(layer) = self.open_layer(id) {
+                    *layer = Layer::Held(files);
+                }
+            }
             #[cfg(target_family = "wasm")]
             TaskOutcome::Finished {
                 output: Task::Stepped(download, stepped),
@@ -353,8 +401,8 @@ impl Stage for AssetStage {
                 self.stepped = Some(stepped);
             }
             TaskOutcome::Dropped { id } => {
-                if matches!(self.layer, Layer::Open(open) if open == id) {
-                    self.layer = Layer::Lost("the font fetch panicked".to_owned());
+                if let Some(layer) = self.open_layer(id) {
+                    *layer = Layer::Lost("the pinned file fetch panicked".to_owned());
                 } else {
                     self.downloading = Downloading::Failed("the download stopped".to_owned());
                 }
@@ -384,24 +432,29 @@ fn objects_total() -> u64 {
 
 #[cfg(target_family = "wasm")]
 fn objects_total() -> u64 {
-    client_jar::font_objects_size()
+    client_jar::web_objects_size()
 }
 
 #[cfg(not(target_family = "wasm"))]
-fn index_layer(end: TaskEnd<Task>, objects: String, _received: Arc<AtomicU64>) {
+fn fetch_pinned(
+    end: TaskEnd<Task>,
+    group: PinnedGroup,
+    objects: String,
+    _received: Arc<AtomicU64>,
+) {
     let spawned = std::thread::Builder::new()
-        .name("font layer".to_owned())
-        .spawn(move || end.finish(Task::Layer(client_jar::index_assets(&objects))));
+        .name("pinned files".to_owned())
+        .spawn(move || end.finish(Task::Layer(client_jar::pinned_assets(group, &objects))));
     if let Err(error) = spawned {
-        warn!("the font layer thread did not start: {error}");
+        warn!("the pinned file thread did not start: {error}");
     }
 }
 
 #[cfg(target_family = "wasm")]
-fn index_layer(end: TaskEnd<Task>, objects: String, received: Arc<AtomicU64>) {
+fn fetch_pinned(end: TaskEnd<Task>, group: PinnedGroup, objects: String, received: Arc<AtomicU64>) {
     wasm_bindgen_futures::spawn_local(async move {
         end.finish(Task::Layer(
-            client_jar::index_assets(&objects, &received).await,
+            client_jar::pinned_assets(group, &objects, &received).await,
         ));
     });
 }
@@ -423,9 +476,30 @@ fn layer_wait(settled: bool, waited: Duration, deadline: Duration) -> LayerWait 
     }
 }
 
-fn fill_layer(root: &Dir, layer: IndexLayer) {
-    for failure in &layer.failures {
-        warn!("{} keeps to the jar: {}", failure.path, failure.reason);
+fn group_name(group: PinnedGroup) -> &'static str {
+    match group {
+        PinnedGroup::Index => "the pinned font and title files",
+        PinnedGroup::Bedrock => "the pinned Bedrock files",
+    }
+}
+
+fn fill_layer(root: &Dir, group: PinnedGroup, layer: PinnedLayer) {
+    match group {
+        PinnedGroup::Index => {
+            for failure in &layer.failures {
+                warn!("{} keeps to the jar: {}", failure.path, failure.reason);
+            }
+        }
+        PinnedGroup::Bedrock => {
+            if let Some(first) = layer.failures.first() {
+                warn!(
+                    "no Bedrock file is used, {} failed, first {}: {}",
+                    layer.failures.len(),
+                    first.path,
+                    first.reason
+                );
+            }
+        }
     }
     fill(root, layer.files);
 }
@@ -490,10 +564,10 @@ fn poll_fetch(
                     .map_unchanged(|l| &mut l.unpacked_at)
                     .set_if_neq(Some(time.elapsed()));
             }
-            Fetched::LayerSettled => {
+            Fetched::LayerSettled(group) => {
                 loading
                     .reborrow()
-                    .map_unchanged(|l| &mut l.layer_settled)
+                    .map_unchanged(|l| l.settled_mut(group))
                     .set_if_neq(true);
             }
             Fetched::Failed(error) => {
@@ -513,17 +587,22 @@ fn poll_fetch(
         return;
     };
     match layer_wait(
-        loading.layer_settled,
+        PinnedGroup::ALL.iter().all(|&group| loading.settled(group)),
         time.elapsed().saturating_sub(at),
-        FONT_LAYER_DEADLINE,
+        PINNED_LAYER_DEADLINE,
     ) {
         LayerWait::Waiting => {}
         LayerWait::Settled => next.set(VanillaAssets::Ready),
         LayerWait::Late => {
             fetch.1.store(true, Ordering::Relaxed);
-            warn!(
-                "the text keeps to the jar's glyphs: the font fetch took over {FONT_LAYER_DEADLINE:?}"
-            );
+            for group in PinnedGroup::ALL {
+                if !loading.settled(group) {
+                    warn!(
+                        "the client keeps to the jar: {} took over {PINNED_LAYER_DEADLINE:?}",
+                        group_name(group)
+                    );
+                }
+            }
             next.set(VanillaAssets::Ready);
         }
     }

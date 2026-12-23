@@ -14,9 +14,10 @@ use web_sys::{
     Response,
 };
 
-use crate::index_layer::FONTS;
+use crate::asset_object::BEDROCK;
+use crate::pinned_layer::FONTS;
 use crate::schedule::{Chunk, Plan, Ranges, Stepped, WORKERS};
-use crate::{AssetObject, INDEX_OBJECTS, IndexLayer, RELEASE};
+use crate::{AssetObject, PinnedGroup, PinnedLayer, RELEASE};
 
 const CACHE: &str = "mcrs-client-jar";
 const STALL_MS: i32 = 30_000;
@@ -314,19 +315,28 @@ async fn store(cache: &Cache, key: &str, bytes: &mut [u8]) {
     }
 }
 
-fn wanted() -> impl Iterator<Item = &'static AssetObject<'static>> {
-    INDEX_OBJECTS
+fn wanted(group: PinnedGroup) -> impl Iterator<Item = &'static AssetObject<'static>> {
+    group
+        .objects()
         .iter()
-        .filter(|object| object.path.starts_with(FONTS))
+        .filter(|object| object.path.starts_with(FONTS) || object.path.starts_with(BEDROCK))
 }
 
-pub fn font_objects_size() -> u64 {
-    wanted().map(|object| object.size).sum()
+pub fn web_objects_size() -> u64 {
+    PinnedGroup::ALL
+        .into_iter()
+        .flat_map(wanted)
+        .map(|object| object.size)
+        .sum()
 }
 
-pub async fn index_assets(objects: &str, received: &Arc<AtomicU64>) -> IndexLayer {
+pub async fn pinned_assets(
+    group: PinnedGroup,
+    objects: &str,
+    received: &Arc<AtomicU64>,
+) -> PinnedLayer {
     let promises = Array::new();
-    for object in wanted() {
+    for object in wanted(group) {
         let url = object.url(objects);
         let received = Arc::clone(received);
         promises.push(&future_to_promise(async move {
@@ -340,7 +350,7 @@ pub async fn index_assets(objects: &str, received: &Arc<AtomicU64>) -> IndexLaye
         .await
         .map(|settled| Array::from(&settled))
         .map_err(describe);
-    IndexLayer::gather(wanted().enumerate().map(|(index, object)| {
+    PinnedLayer::gather(wanted(group).enumerate().map(|(index, object)| {
         let body = match &settled {
             Ok(settled) => settled_body(&settled.get(index as u32)),
             Err(error) => Err(error.clone()),

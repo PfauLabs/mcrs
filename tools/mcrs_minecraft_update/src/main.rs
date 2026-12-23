@@ -22,6 +22,7 @@ use mcrs_minecraft_reports::{Datapack, Names, registries};
 
 use crate::error::UpdateError;
 
+mod bedrock;
 mod block_entity_assets;
 mod blocks;
 mod corpus;
@@ -45,6 +46,7 @@ usage: mcrs_minecraft_update <version id> [--allow-dirty] [--diff-out <directory
        mcrs_minecraft_update creative-tabs
        mcrs_minecraft_update block-entities [--check]
        mcrs_minecraft_update entity-sizes
+       mcrs_minecraft_update bedrock <tag>
        mcrs_minecraft_update reports <version id> --out <directory>
        mcrs_minecraft_update translation <version id>...
 
@@ -81,7 +83,11 @@ assets/mcrs from the oracle artefacts and the shape table; --check fails when th
 
 entity-sizes writes the width, height and eye height table of every entity type into
 crates/data/entity/mcrs_minecraft_entity_kind/src/entity_size_table.rs from the fixture entity_types.
-Run it after recapture entity_types.";
+Run it after recapture entity_types.
+
+bedrock checks out the tag of Mojang/bedrock-samples and writes
+crates/data/registry/mcrs_minecraft_client_jar/src/bedrock_objects.json: the path, SHA-1 and size of
+each file of the frog, the pig and the player, and of the slim player geometry and texture.";
 
 const VERSION_FILE: &str = "assets/minecraft/version.json";
 const DESCRIPTOR: &str = "crates/data/registry/mcrs_minecraft_client_jar/src/release.json";
@@ -111,6 +117,7 @@ enum Invocation {
     CreativeTabs,
     BlockEntities { check: bool },
     EntitySizes,
+    Bedrock(String),
     Reports { id: String, out: PathBuf },
     Translation(Vec<String>),
     Update(Options),
@@ -129,6 +136,7 @@ fn main() {
             workspace().and_then(|root| block_entity_assets::check(&root))
         }
         Invocation::EntitySizes => workspace().and_then(|root| entity_sizes::write(&root)),
+        Invocation::Bedrock(tag) => workspace().and_then(|root| bedrock::write(&root, &tag)),
         Invocation::Reports { id, out } => reports(&id, &out),
         Invocation::Translation(ids) => translation_tables(&ids),
         Invocation::Update(options) => run(&options),
@@ -156,6 +164,10 @@ fn command(args: Vec<String>) -> Option<Invocation> {
             _ => None,
         },
         Some("entity-sizes") => (args.len() == 1).then_some(Invocation::EntitySizes),
+        Some("bedrock") => match &args[1..] {
+            [tag] if !tag.starts_with('-') => Some(Invocation::Bedrock(tag.clone())),
+            _ => None,
+        },
         Some("reports") => match &args[1..] {
             [id, flag, out] if flag == "--out" && !id.starts_with('-') => {
                 Some(Invocation::Reports {

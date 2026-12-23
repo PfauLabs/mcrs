@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use crate::schedule::{Chunk, Plan, Ranges, Stepped, WORKERS};
 use crate::{
-    Artifact, AssetObject, Directory, Files, INDEX_OBJECTS, IndexLayer, JarError, Progress,
-    RELEASE, Release, VanillaDataError, font_files, lock, verify,
+    Artifact, AssetObject, Directory, Files, JarError, PinnedGroup, PinnedLayer, Progress, RELEASE,
+    Release, VanillaDataError, font_files, lock, verify,
 };
 
 const CHUNK: u64 = 1 << 20;
@@ -142,14 +142,14 @@ pub fn resolve(pick: impl FnMut(&str) -> bool) -> Result<Files, VanillaDataError
     Err(VanillaDataError::NotInstalled { id: RELEASE.id })
 }
 
-pub fn index_assets(objects: &str) -> IndexLayer {
+pub fn pinned_assets(group: PinnedGroup, objects: &str) -> PinnedLayer {
     let store = official_dir().map(|dir| dir.join("assets").join("objects"));
     std::thread::scope(|scope| {
-        let tasks: Vec<_> = INDEX_OBJECTS
-            .iter()
-            .map(|object| scope.spawn(|| font_object(object, objects, store.as_deref())))
+        let pinned = || group.objects().iter();
+        let tasks: Vec<_> = pinned()
+            .map(|object| scope.spawn(|| pinned_object(object, objects, store.as_deref())))
             .collect();
-        IndexLayer::gather(INDEX_OBJECTS.iter().zip(tasks).map(|(object, task)| {
+        PinnedLayer::gather(pinned().zip(tasks).map(|(object, task)| {
             let bytes = task
                 .join()
                 .unwrap_or_else(|_| Err("the fetch panicked".to_owned()));
@@ -158,7 +158,7 @@ pub fn index_assets(objects: &str) -> IndexLayer {
     })
 }
 
-fn font_object(
+fn pinned_object(
     object: &AssetObject,
     objects: &str,
     store: Option<&Path>,
@@ -175,7 +175,7 @@ fn font_object(
     if let Some(path) = &kept
         && let Err(error) = keep_object(path, &bytes)
     {
-        tracing::warn!(path = %path.display(), "cannot keep a font object: {error}");
+        tracing::warn!(path = %path.display(), "cannot keep a pinned object: {error}");
     }
     Ok(bytes)
 }
@@ -207,7 +207,7 @@ fn fetch_object(object: &AssetObject, objects: &str) -> Result<Vec<u8>, String> 
             Ok(_) => failure = "it is not the pinned object".to_owned(),
             Err(error) => failure = error,
         }
-        tracing::debug!(%url, attempt, "a font object failed: {failure}");
+        tracing::debug!(%url, attempt, "a pinned object failed: {failure}");
     }
     Err(format!("{url}: {failure}"))
 }

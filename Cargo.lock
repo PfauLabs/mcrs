@@ -11948,6 +11948,7 @@ dependencies = [
  "mcrs_minecraft_creative_report",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_fixtures",
+ "mcrs_minecraft_pack_file",
  "mcrs_minecraft_reports",
  "mcrs_minecraft_resource",
  "serde",

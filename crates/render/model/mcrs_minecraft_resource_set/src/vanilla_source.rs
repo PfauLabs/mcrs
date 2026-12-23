@@ -18,11 +18,14 @@ pub fn resource_files() -> &'static Files {
     static FILES: std::sync::LazyLock<Files> = std::sync::LazyLock::new(|| {
         let mut files =
             mcrs_minecraft_client_jar::resolve(mcrs_minecraft_client_jar::is_resource).unwrap();
-        let layer = mcrs_minecraft_client_jar::index_assets(mcrs_minecraft_client_jar::OBJECTS);
-        assert!(layer.failures.is_empty(), "{:?}", layer.failures);
-        let layer = layer.files;
-        files.retain(|(name, _)| layer.iter().all(|(above, _)| above != name));
-        files.extend(layer);
+        for group in mcrs_minecraft_client_jar::PinnedGroup::ALL {
+            let layer =
+                mcrs_minecraft_client_jar::pinned_assets(group, mcrs_minecraft_client_jar::OBJECTS);
+            assert!(layer.failures.is_empty(), "{:?}", layer.failures);
+            let layer = layer.files;
+            files.retain(|(name, _)| layer.iter().all(|(above, _)| above != name));
+            files.extend(layer);
+        }
         files
     });
     &FILES

@@ -188,6 +188,29 @@ the registry key sources that the binary was built with. When a version adds or
 renames a tab, the full update stops at this step with an unknown tab. Run
 `creative-tabs` again: the rebuild takes the new key sources.
 
+## The Bedrock files
+
+```sh
+cargo run -p mcrs_minecraft_update -- bedrock <tag>
+```
+
+`crates/data/registry/mcrs_minecraft_client_jar/src/bedrock_objects.json` pins the files of
+`Mojang/bedrock-samples` that the client fetches at run time: the tag, and the path, SHA-1 and size of
+each file. The path is `bedrock/` and then the path under `resource_pack`. The repository holds no
+file of the pack.
+
+The command makes a sparse checkout of the tag with `git`. It reads the client entity files of the
+frog, the pig and the player. It takes the newest file of each entity. Then it lists:
+
+- the entity file;
+- each file that defines a geometry, a legacy geometry parent, an animation, an animation
+  controller or a render controller that the entity names;
+- each PNG texture that the entity names;
+- the slim player geometry `geometry.humanoid.customSlim` and the texture `textures/entity/alex`.
+
+The command prints each name that the pack does not define. The player entity of the pack names some
+such animations and controllers.
+
 ## The entity size table
 
 ```sh

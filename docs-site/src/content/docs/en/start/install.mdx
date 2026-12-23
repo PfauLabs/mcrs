@@ -46,7 +46,7 @@ On Linux the client supports both Wayland and X11.
 
 For an IDE, use RustRover, or IntelliJ IDEA with the Rust plugin, and open the repository root as a Cargo project. Check the current licence terms of RustRover yourself.
 
-mcrs needs the official client jar of the snapshot, but you do not download it by hand. It is taken from the launcher folder, or downloaded from Mojang into the same folder on the first run, and then checked by SHA-1. The client also needs the font files and the title screen panorama, which the game keeps outside the jar. It takes them from the `assets/objects` folder of the launcher or downloads them from Mojang into that folder, and checks each file by SHA-1.
+mcrs needs the official client jar of the snapshot, but you do not download it by hand. It is taken from the launcher folder, or downloaded from Mojang into the same folder on the first run, and then checked by SHA-1. The client also needs the font files and the title screen panorama, which the game keeps outside the jar. It takes them from the `assets/objects` folder of the launcher or downloads them from Mojang into that folder, and checks each file by SHA-1. It also takes the Bedrock files of the frog, the pig and the player from the `Mojang/bedrock-samples` repository on GitHub, at a pinned tag, and checks them the same way.
 
 The native client loads block definitions in the background, so the window can open before they are ready. An automatic join through `MCRS_SERVER` waits for those definitions. The web client still loads them synchronously.[^1057]
 
