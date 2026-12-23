@@ -147,22 +147,25 @@ pub fn pinned_assets(group: PinnedGroup, objects: &str) -> PinnedLayer {
     std::thread::scope(|scope| {
         let pinned = || group.objects().iter();
         let tasks: Vec<_> = pinned()
-            .map(|object| scope.spawn(|| pinned_object(object, objects, store.as_deref())))
+            .map(|object| {
+                let url = group.url(object, objects);
+                let store = store.as_deref();
+                scope.spawn(move || pinned_object(object, &url, store))
+            })
             .collect();
-        PinnedLayer::gather(pinned().zip(tasks).map(|(object, task)| {
-            let bytes = task
-                .join()
-                .unwrap_or_else(|_| Err("the fetch panicked".to_owned()));
-            (object, bytes)
-        }))
+        PinnedLayer::gather(
+            group,
+            pinned().zip(tasks).map(|(object, task)| {
+                let bytes = task
+                    .join()
+                    .unwrap_or_else(|_| Err("the fetch panicked".to_owned()));
+                (object, bytes)
+            }),
+        )
     })
 }
 
-fn pinned_object(
-    object: &AssetObject,
-    objects: &str,
-    store: Option<&Path>,
-) -> Result<Vec<u8>, String> {
+fn pinned_object(object: &AssetObject, url: &str, store: Option<&Path>) -> Result<Vec<u8>, String> {
     let kept = store.map(|store| store.join(object.directory()).join(object.sha1));
     if let Some(bytes) = kept
         .as_ref()
@@ -171,7 +174,7 @@ fn pinned_object(
     {
         return Ok(bytes);
     }
-    let bytes = fetch_object(object, objects)?;
+    let bytes = fetch_object(object, url)?;
     if let Some(path) = &kept
         && let Err(error) = keep_object(path, &bytes)
     {
@@ -180,8 +183,7 @@ fn pinned_object(
     Ok(bytes)
 }
 
-fn fetch_object(object: &AssetObject, objects: &str) -> Result<Vec<u8>, String> {
-    let url = object.url(objects);
+fn fetch_object(object: &AssetObject, url: &str) -> Result<Vec<u8>, String> {
     let agent = agent_with(OBJECT_BODY_TIMEOUT);
     let mut backoff = FIRST_BACKOFF;
     let mut failure = String::new();
@@ -191,7 +193,7 @@ fn fetch_object(object: &AssetObject, objects: &str) -> Result<Vec<u8>, String> 
             backoff = (backoff * 2).min(MAX_BACKOFF);
         }
         let body = agent
-            .get(&url)
+            .get(url)
             .call()
             .map_err(|error| error.to_string())
             .and_then(|response| {

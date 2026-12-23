@@ -14,8 +14,6 @@ use web_sys::{
     Response,
 };
 
-use crate::asset_object::BEDROCK;
-use crate::pinned_layer::FONTS;
 use crate::schedule::{Chunk, Plan, Ranges, Stepped, WORKERS};
 use crate::{AssetObject, PinnedGroup, PinnedLayer, RELEASE};
 
@@ -319,7 +317,7 @@ fn wanted(group: PinnedGroup) -> impl Iterator<Item = &'static AssetObject<'stat
     group
         .objects()
         .iter()
-        .filter(|object| object.path.starts_with(FONTS) || object.path.starts_with(BEDROCK))
+        .filter(move |object| group.on_web(object.path))
 }
 
 pub fn web_objects_size() -> u64 {
@@ -337,7 +335,7 @@ pub async fn pinned_assets(
 ) -> PinnedLayer {
     let promises = Array::new();
     for object in wanted(group) {
-        let url = object.url(objects);
+        let url = group.url(object, objects);
         let received = Arc::clone(received);
         promises.push(&future_to_promise(async move {
             fetch_object(object, &url, &received)
@@ -350,13 +348,16 @@ pub async fn pinned_assets(
         .await
         .map(|settled| Array::from(&settled))
         .map_err(describe);
-    PinnedLayer::gather(wanted(group).enumerate().map(|(index, object)| {
-        let body = match &settled {
-            Ok(settled) => settled_body(&settled.get(index as u32)),
-            Err(error) => Err(error.clone()),
-        };
-        (object, body)
-    }))
+    PinnedLayer::gather(
+        group,
+        wanted(group).enumerate().map(|(index, object)| {
+            let body = match &settled {
+                Ok(settled) => settled_body(&settled.get(index as u32)),
+                Err(error) => Err(error.clone()),
+            };
+            (object, body)
+        }),
+    )
 }
 
 fn settled_body(outcome: &JsValue) -> Result<Vec<u8>, String> {

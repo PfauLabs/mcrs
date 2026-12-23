@@ -54,8 +54,7 @@ pub struct Loading {
     status: String,
     fonts: Option<Files>,
     unpacked_at: Option<Duration>,
-    index_settled: bool,
-    bedrock_settled: bool,
+    settled: Vec<PinnedGroup>,
 }
 
 impl Loading {
@@ -65,20 +64,6 @@ impl Loading {
 
     pub fn total(&self) -> u64 {
         self.total
-    }
-
-    fn settled(&self, group: PinnedGroup) -> bool {
-        match group {
-            PinnedGroup::Index => self.index_settled,
-            PinnedGroup::Bedrock => self.bedrock_settled,
-        }
-    }
-
-    fn settled_mut(&mut self, group: PinnedGroup) -> &mut bool {
-        match group {
-            PinnedGroup::Index => &mut self.index_settled,
-            PinnedGroup::Bedrock => &mut self.bedrock_settled,
-        }
     }
 }
 
@@ -188,7 +173,7 @@ struct AssetStage {
     root: Dir,
     downloading: Downloading,
     objects: String,
-    pinned: [Pinned; 2],
+    pinned: [Pinned; PinnedGroup::ALL.len()],
     abandoned: Arc<AtomicBool>,
     received: Arc<AtomicU64>,
     jar: Counts,
@@ -328,7 +313,7 @@ impl AssetStage {
             return;
         }
         for Pinned { group, layer } in &mut self.pinned {
-            let name = group_name(*group);
+            let name = group.name();
             match mem::replace(layer, Layer::Settled) {
                 Layer::Held(_) if self.abandoned.load(Ordering::Relaxed) => {
                     warn!("the client keeps to the jar: {name} came after the assets were used");
@@ -476,13 +461,6 @@ fn layer_wait(settled: bool, waited: Duration, deadline: Duration) -> LayerWait 
     }
 }
 
-fn group_name(group: PinnedGroup) -> &'static str {
-    match group {
-        PinnedGroup::Index => "the pinned font and title files",
-        PinnedGroup::Bedrock => "the pinned Bedrock files",
-    }
-}
-
 fn fill_layer(root: &Dir, group: PinnedGroup, layer: PinnedLayer) {
     match group {
         PinnedGroup::Index => {
@@ -565,10 +543,7 @@ fn poll_fetch(
                     .set_if_neq(Some(time.elapsed()));
             }
             Fetched::LayerSettled(group) => {
-                loading
-                    .reborrow()
-                    .map_unchanged(|l| l.settled_mut(group))
-                    .set_if_neq(true);
+                loading.settled.push(group);
             }
             Fetched::Failed(error) => {
                 error!("the vanilla assets did not arrive: {error}");
@@ -587,7 +562,9 @@ fn poll_fetch(
         return;
     };
     match layer_wait(
-        PinnedGroup::ALL.iter().all(|&group| loading.settled(group)),
+        PinnedGroup::ALL
+            .iter()
+            .all(|group| loading.settled.contains(group)),
         time.elapsed().saturating_sub(at),
         PINNED_LAYER_DEADLINE,
     ) {
@@ -596,10 +573,10 @@ fn poll_fetch(
         LayerWait::Late => {
             fetch.1.store(true, Ordering::Relaxed);
             for group in PinnedGroup::ALL {
-                if !loading.settled(group) {
+                if !loading.settled.contains(&group) {
                     warn!(
                         "the client keeps to the jar: {} took over {PINNED_LAYER_DEADLINE:?}",
-                        group_name(group)
+                        group.name()
                     );
                 }
             }
