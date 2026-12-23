@@ -94,6 +94,9 @@ pub(crate) fn properties<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Property
                         "Cannot have more than {MAX_PROPERTIES} properties, but was {names}"
                     )));
                 }
+                if values.is_empty() {
+                    continue;
+                }
                 check_property_name(&name).map_err(A::Error::custom)?;
                 let count = properties.len().saturating_add(values.len());
                 if count > MAX_PROPERTIES {
