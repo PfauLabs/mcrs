@@ -1,7 +1,7 @@
 use bevy_app::{App, Plugin};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_bus::PacketTarget;
-use mcrs_minecraft_engine_bus::server_side_connection_event::Join;
+use mcrs_minecraft_engine_connection::server_side_connection_event::Join;
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_text::Text;
 

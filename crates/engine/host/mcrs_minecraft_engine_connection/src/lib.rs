@@ -2,6 +2,7 @@ mod connection;
 mod event_loop;
 mod inbound_rate;
 mod network_plugin;
+pub mod server_side_connection_event;
 mod status_publisher;
 mod telemetry;
 

@@ -114,9 +114,10 @@ fn log_answers(
 ) {
     let registries = registries.as_deref().map(|registries| &**registries);
     for packet in packets.read() {
-        let mark = match packet.target {
+        let mark = match &packet.target {
             PacketTarget::AllPlayers => Some(NOT_SECURE_MARK),
             PacketTarget::SinglePlayer(PlayerSession::SERVER) => None,
+            PacketTarget::PlayerSet(set) if set.contains(&PlayerSession::SERVER) => None,
             _ => continue,
         };
         let (content, decoration) = match &packet.data {

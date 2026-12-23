@@ -16,21 +16,16 @@ fn hide_host_join(
     host: Res<WorldHost>,
     profiles: Query<&GameProfile>,
 ) {
-    if is_host(profiles.get(join.entity).ok(), &host) {
+    if profiles
+        .get(join.entity)
+        .is_ok_and(|profile| profile.id == host.id)
+    {
         join.message = None;
     }
 }
 
-fn hide_host_leave(
-    mut leave: On<LeaveAnnouncement>,
-    host: Res<WorldHost>,
-    profiles: Query<&GameProfile>,
-) {
-    if is_host(profiles.get(leave.entity).ok(), &host) {
+fn hide_host_leave(mut leave: On<LeaveAnnouncement>, host: Res<WorldHost>) {
+    if leave.profile.id == host.id {
         leave.message = None;
     }
-}
-
-fn is_host(profile: Option<&GameProfile>, host: &WorldHost) -> bool {
-    profile.is_some_and(|profile| profile.id == host.id)
 }

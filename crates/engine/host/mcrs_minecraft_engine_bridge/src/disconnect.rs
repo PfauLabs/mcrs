@@ -4,8 +4,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::{Commands, Query, ResMut};
-use bevy_ecs::world::World;
-use mcrs_minecraft_engine_bus::server_side_connection_event::Leave;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::{
     Place, PlayerSession, Session, SessionAnchors, SessionPlacement,
@@ -15,6 +13,7 @@ use crate::bridge_queue::OutboundQueue;
 use crate::dim_inputs::DimInputs;
 use crate::session::{HostAnchorRef, SessionConnection};
 use mcrs_minecraft_engine_channel::ToDim;
+use mcrs_minecraft_engine_connection::server_side_connection_event::Leave;
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn};
 
 pub type LeavingSessions<'w, 's> = Query<
@@ -32,6 +31,7 @@ pub type LeavingSessions<'w, 's> = Query<
 pub struct Departing {
     pub dim: Entity,
     pub session: PlayerSession,
+    pub profile: GameProfile,
 }
 
 #[cfg_attr(
@@ -75,18 +75,15 @@ pub fn process_disconnect(
     if place.in_world()
         && let (Some(dim), Some(profile)) = (dim, profile)
     {
+        let profile = profile.clone();
         if releasing {
-            commands.spawn((
-                profile.clone(),
-                Departing {
-                    dim,
-                    session: session.0,
-                },
-            ));
-        } else {
-            commands.trigger(Leave {
-                entity: host_anchor,
+            commands.spawn(Departing {
+                dim,
+                session: session.0,
+                profile,
             });
+        } else {
+            commands.trigger(Leave { profile });
         }
     }
     placement.set(Place::Unplaced);
@@ -102,13 +99,16 @@ pub fn process_disconnect(
     }
 }
 
-pub fn release_departing(world: &mut World, departing: Entity) {
-    if world.get::<Departing>(departing).is_none() {
-        return;
+fn report_leave(
+    removed: On<Remove<Departing>>,
+    departing: Query<&Departing>,
+    mut commands: Commands,
+) {
+    if let Ok(departing) = departing.get(removed.event().entity) {
+        commands.trigger(Leave {
+            profile: departing.profile.clone(),
+        });
     }
-    world.trigger(Leave { entity: departing });
-    world.flush();
-    world.despawn(departing);
 }
 
 pub struct DisconnectProtocolPlugin;
@@ -117,5 +117,6 @@ impl Plugin for DisconnectProtocolPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SessionAnchors>();
         app.add_observer(on_player_disconnect);
+        app.add_observer(report_leave);
     }
 }

@@ -42,7 +42,7 @@ pub(crate) struct SessionsById<'w, 's> {
         ),
         With<Session>,
     >,
-    departing: Query<'w, 's, &'static GameProfile, With<Departing>>,
+    departing: Query<'w, 's, &'static Departing>,
 }
 
 impl SessionsById<'_, '_> {
@@ -63,7 +63,9 @@ impl SessionsById<'_, '_> {
     }
 
     pub(crate) fn saving(&self, id: uuid::Uuid) -> bool {
-        self.departing.iter().any(|profile| profile.id == id)
+        self.departing
+            .iter()
+            .any(|departing| departing.profile.id == id)
     }
 
     pub(crate) fn in_world(

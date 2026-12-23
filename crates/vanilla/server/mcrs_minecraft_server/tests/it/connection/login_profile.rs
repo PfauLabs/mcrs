@@ -515,11 +515,8 @@ fn greet_steve_and_hide_guest(mut join: On<JoinAnnouncement>, profiles: Query<&G
     }
 }
 
-fn hide_guest_leave(mut leave: On<LeaveAnnouncement>, profiles: Query<&GameProfile>) {
-    if profiles
-        .get(leave.entity)
-        .is_ok_and(|profile| profile.id == GUEST)
-    {
+fn hide_guest_leave(mut leave: On<LeaveAnnouncement>) {
+    if leave.profile.id == GUEST {
         leave.message = None;
     }
 }

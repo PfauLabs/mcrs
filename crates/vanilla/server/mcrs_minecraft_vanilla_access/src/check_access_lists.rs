@@ -1,8 +1,8 @@
 use bevy_ecs::prelude::{Commands, Entity, On, Query, Res};
 use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_engine_access::{BanEntry, BanList, Whitelist};
-use mcrs_minecraft_engine_bus::server_side_connection_event::{Auth, Login};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_connection::server_side_connection_event::{Auth, Login};
 use mcrs_minecraft_engine_shared::{GameProfile, OpList};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid;

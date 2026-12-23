@@ -6,10 +6,10 @@ use bevy_ecs::system::{Commands, In, Query, Res, ResMut, SystemParam};
 use bevy_math::DVec3;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef};
-use mcrs_minecraft_engine_bus::server_side_connection_event::{Join, Login};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_connection::server_side_connection_event::{Join, Login};
 use mcrs_minecraft_engine_dimension::{DimensionList, WorldSave};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
@@ -222,6 +222,10 @@ pub(crate) fn enter_world(
     else {
         return;
     };
+    commands
+        .entity(anchor)
+        .remove::<(JoinRequest, PreparedJoin)>();
+    commands.entity(connection).remove::<ConfigurationStep>();
     let entered = match refusal {
         Some(reason) => Err(reason),
         None => sessions
@@ -266,11 +270,6 @@ pub(crate) fn enter_world(
                 Text::translate("multiplayer.disconnect.invalid_player_data", Vec::new())
             }),
     };
-    commands
-        .entity(anchor)
-        .remove::<(JoinRequest, PreparedJoin)>();
-    let mut connection = commands.entity(connection);
-    connection.remove::<ConfigurationStep>();
     match entered {
         Ok(()) => {
             state.set_if_neq(ConnectionState::Game);
@@ -278,7 +277,7 @@ pub(crate) fn enter_world(
         Err(reason) => {
             tracing::info!(name = %profile.username, "refused at the entry to the world: {reason:?}");
             con.kick(reason);
-            connection.remove::<ServerSideConnection>();
+            commands.entity(connection).remove::<ServerSideConnection>();
         }
     }
 }

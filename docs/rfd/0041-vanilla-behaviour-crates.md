@@ -699,7 +699,7 @@ Two witness rows of RFD 36 name `vanilla_command`, and steps 3 and 7 change them
 
 - `engine_login` below `engine_server`: the witness is `vanilla_command`, through `JoinLimits`
   of `list.rs`. After step 7 that namer is `vanilla_server_state`. `vanilla_access` is not a
-  witness: the events of the gate are in `engine_bus`.
+  witness: the events of the gate are in `engine_connection`.
 - `engine_bridge` below `engine_edge`: `vanilla_command` names `send_online_count` in
   `world/plugin.rs`. After step 7 no crate of layer 6 names that function: the order goes
   through the set type of `engine_host`. `console` and `engine_login` stay witnesses of that
@@ -713,7 +713,7 @@ The points for the engine:
    - with no gate, the engine admits each profile that passes its own limits;
    - the limits of the engine stay in the engine: the full server and the join rate.
 
-   The shape is two events in the module `server_side_connection_event` of `engine_bus`. The
+   The shape is two events in the module `server_side_connection_event` of `engine_connection`. The
    profile is the component `GameProfile` of the connection.
    - The engine triggers `Auth` on the connection when the profile is known.
    - The engine triggers `Login` on the connection at the entry to the world, because a list can

@@ -1,7 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::Commands;
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_bus::server_side_connection_event::{Auth, Login};
+use mcrs_minecraft_engine_connection::server_side_connection_event::{Auth, Login};
 use mcrs_minecraft_engine_shared::GameProfile;
 
 use crate::admission::admit_login;

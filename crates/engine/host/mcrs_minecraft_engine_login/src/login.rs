@@ -8,7 +8,6 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Commands, Res, ResMut};
-use bevy_ecs::world::World;
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network_server::{ForwardingRefusal, ForwardingSecret, forwarding_query};
@@ -36,7 +35,7 @@ use crate::session_state::{LoginState, SessionsById};
 use crate::singleplayer_profile::hello_profile;
 use mcrs_minecraft_engine_tick::BirthClock;
 
-use mcrs_minecraft_engine_bridge::{Departing, HostAnchorRef, SessionBundle, release_departing};
+use mcrs_minecraft_engine_bridge::{Departing, HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_session::PlayerSessionCounter;
 use mcrs_minecraft_engine_shared::{GameProfile, OpList, WorldHost};
 
@@ -231,7 +230,7 @@ fn end_slow_logins(
         Option<&LoginState>,
         Option<&GameProfile>,
     )>,
-    departing: Query<(Entity, &Departing, &GameProfile)>,
+    departing: Query<(Entity, &Departing)>,
     clock: Res<BirthClock>,
     mut commands: Commands,
 ) {
@@ -245,14 +244,14 @@ fn end_slow_logins(
         let (Some(LoginState::AwaitingDeparture), Some(profile)) = (login, profile) else {
             continue;
         };
-        for (record, departing, departed) in &departing {
-            if departed.id == profile.id {
+        for (record, departing) in &departing {
+            if departing.profile.id == profile.id {
                 tracing::warn!(
                     dim = ?departing.dim,
                     session = ?departing.session,
                     "a dimension never confirmed saving a departed player; no longer waiting for it"
                 );
-                commands.queue(move |world: &mut World| release_departing(world, record));
+                commands.entity(record).try_despawn();
             }
         }
     }

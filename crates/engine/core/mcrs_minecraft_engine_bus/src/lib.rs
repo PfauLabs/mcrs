@@ -10,7 +10,6 @@ mod column_version;
 mod outbound;
 mod player_chat;
 mod player_view;
-pub mod server_side_connection_event;
 mod system_message;
 
 pub use block_action_ack::BlockActionAck;
