@@ -516,8 +516,8 @@ mod tests {
 
     use super::*;
     use crate::counts_readback::{
-        COUNTER_DROPPED, COUNTER_FACES, COUNTER_FULL_RIGS, COUNTER_IMPOSTORS, COUNTER_REFUSED,
-        COUNTER_VISIBLE,
+        COUNTER_BONES, COUNTER_DROPPED, COUNTER_FACES, COUNTER_FULL_RIGS, COUNTER_IMPOSTORS,
+        COUNTER_REFUSED, COUNTER_RESERVED_FACES, COUNTER_VISIBLE,
     };
     use crate::frame_uniform::FrameUniform;
     use crate::gpu_buffers::{COUNTERS_PER_DEFINITION, INSTANCE_BYTES, SLOT_TICKS_BYTES};
@@ -600,7 +600,9 @@ mod tests {
                 "COUNTER_VISIBLE_CURSOR",
                 COUNTER_VISIBLE as i64 + COUNTERS_PER_DEFINITION as i64 - 1,
             ),
+            ("COUNTER_BONES", COUNTER_BONES as i64),
             ("COUNTER_FACES", COUNTER_FACES as i64),
+            ("COUNTER_RESERVED_FACES", COUNTER_RESERVED_FACES as i64),
             ("COUNTER_DROPPED", COUNTER_DROPPED as i64),
             ("COUNTER_IMPOSTORS", COUNTER_IMPOSTORS as i64),
             ("COUNTER_FULL_RIGS", COUNTER_FULL_RIGS as i64),

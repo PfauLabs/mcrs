@@ -159,6 +159,7 @@ fn a_rig_without_room_for_its_faces_is_no_full_rig_and_the_others_keep_all_faces
         (32, 1, CULL_FULL_RIG_ONLY, 0, REFUSED),
         (32, 1, 0, REFUSED, 0),
     ] {
+        let case = format!("{second_side} texels, cull flags {flags:#x}");
         let library = EntityLibrary::build(
             &pack.sources(),
             &[
@@ -176,7 +177,8 @@ fn a_rig_without_room_for_its_faces_is_no_full_rig_and_the_others_keep_all_faces
             .iter()
             .find_map(|model| *model)
             .unwrap();
-        let rig_faces = 2 * u32::from(library.models[usize::from(model)].face_count);
+        let record = library.models[usize::from(model)];
+        let rig_faces = 2 * u32::from(record.face_count);
         let capacities = Capacities {
             faces: (FITTING as u32 + 1) * rig_faces - 1,
             ..Capacities::for_cap(library.largest_rig(), 64)
@@ -227,10 +229,7 @@ fn a_rig_without_room_for_its_faces_is_no_full_rig_and_the_others_keep_all_faces
             .keys()
             .map(|slot| (*slot, whole[*slot as usize % 2].clone()))
             .collect();
-        assert_eq!(
-            drawn, expected,
-            "{second_side} texels, cull flags {flags:#x}"
-        );
+        assert_eq!(drawn, expected, "{case}");
         assert_eq!(drawn.len(), FITTING);
         assert_eq!(
             counts,
@@ -244,8 +243,10 @@ fn a_rig_without_room_for_its_faces_is_no_full_rig_and_the_others_keep_all_faces
                     .count() as u32,
                 dropped,
                 refused: REFUSED,
+                wanted_bones: RIGS as u32 * u32::from(record.bone_count),
+                wanted_faces: RIGS as u32 * rig_faces,
             },
-            "{second_side} texels, cull flags {flags:#x}"
+            "{case}"
         );
     }
 }

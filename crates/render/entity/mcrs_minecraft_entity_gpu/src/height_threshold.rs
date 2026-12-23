@@ -29,40 +29,48 @@ impl HeightThreshold {
         self.pixels
     }
 
-    pub fn update(&mut self, full_rigs: u32, cap: u32) {
-        let (count, cap) = (full_rigs as f32, cap.max(1) as f32);
-        if count > cap || count < HEADROOM * cap {
-            self.pixels = (self.pixels * (count / cap).sqrt()).clamp(FULL_RIG_HEIGHT, MAX_HEIGHT);
+    pub fn update(&mut self, demand: f32) {
+        if !(HEADROOM..=1.0).contains(&demand) {
+            self.pixels = (self.pixels * demand.sqrt()).clamp(FULL_RIG_HEIGHT, MAX_HEIGHT);
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_entity_library::Capacities;
+
     use super::*;
+    use crate::counts_readback::EntityFrameCounts;
 
     #[test]
-    fn the_threshold_follows_the_full_rig_count() {
+    fn the_threshold_follows_the_resource_with_the_largest_demand() {
+        let capacities = Capacities {
+            full_rigs: 100,
+            bones: 1600,
+            faces: 9600,
+        };
         let mut threshold = HeightThreshold::new();
-        threshold.update(300, 75);
-        assert_eq!(threshold.pixels(), 24.0, "four times the cap doubles it");
-        threshold.update(70, 75);
-        assert_eq!(
-            threshold.pixels(),
-            24.0,
-            "between 0.8 and 1 of the cap it holds"
-        );
-        threshold.update(75 / 4, 75);
-        assert!(
-            (threshold.pixels() - 12.0).abs() < 0.1,
-            "a quarter of the cap halves it: {}",
-            threshold.pixels()
-        );
-        threshold.update(0, 75);
-        assert_eq!(
-            threshold.pixels(),
-            FULL_RIG_HEIGHT,
-            "it never falls below 12 px"
-        );
+        for (full_rigs, refused, wanted_bones, wanted_faces, pixels) in [
+            (100, 300, 1600, 9600, 24.0),
+            (90, 0, 400, 2400, 24.0),
+            (25, 0, 400, 2400, 12.0),
+            (20, 5, 6400, 2400, 24.0),
+            (25, 0, 1600, 2400, 24.0),
+            (20, 5, 400, 38_400, 48.0),
+            (25, 0, 400, 9600, 48.0),
+            (25, 0, 400, 2400, 24.0),
+            (0, 0, 0, 0, FULL_RIG_HEIGHT),
+        ] {
+            let counts = EntityFrameCounts {
+                full_rigs,
+                refused,
+                wanted_bones,
+                wanted_faces,
+                ..EntityFrameCounts::default()
+            };
+            threshold.update(counts.largest_demand(capacities));
+            assert_eq!(threshold.pixels(), pixels, "{counts:?}");
+        }
     }
 }

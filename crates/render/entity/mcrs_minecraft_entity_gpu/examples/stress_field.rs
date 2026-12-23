@@ -562,7 +562,7 @@ fn main() {
             eprintln!("{error}");
         }
         if let Some(counts) = taken.counts {
-            threshold.update(counts.wanted_full_rigs(), capacities.full_rigs);
+            threshold.update(counts.largest_demand(capacities));
         }
         let uniform = FrameUniform {
             height_threshold: threshold.pixels(),
