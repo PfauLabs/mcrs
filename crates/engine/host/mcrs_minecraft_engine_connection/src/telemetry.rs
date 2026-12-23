@@ -1,5 +1,5 @@
 use bevy_ecs::resource::Resource;
-use mcrs_metrics::{Label, Tally};
+use mcrs_metrics::{Tally, labels};
 
 use crate::disconnect_cause::DisconnectCause;
 
@@ -12,25 +12,13 @@ pub enum PacketKind {
     Other,
 }
 
-impl Label<5> for PacketKind {
-    const ALL: [Self; 5] = [
-        Self::EntityMove,
-        Self::PlayerInfo,
-        Self::Replication,
-        Self::Chunk,
-        Self::Other,
-    ];
-
-    fn name(self) -> &'static str {
-        match self {
-            Self::EntityMove => "entity_move",
-            Self::PlayerInfo => "player_info",
-            Self::Replication => "replication",
-            Self::Chunk => "chunk",
-            Self::Other => "other",
-        }
-    }
-}
+labels!(PacketKind {
+    EntityMove => "entity_move",
+    PlayerInfo => "player_info",
+    Replication => "replication",
+    Chunk => "chunk",
+    Other => "other",
+});
 
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct BridgeTelemetry {

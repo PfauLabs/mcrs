@@ -6,6 +6,21 @@ pub trait Label<const N: usize>: Copy + PartialEq + 'static {
     fn name(self) -> &'static str;
 }
 
+#[macro_export]
+macro_rules! labels {
+    ($label:ident { $($variant:ident => $name:literal),+ $(,)? }) => {
+        impl $crate::Label<{ [$($name),+].len() }> for $label {
+            const ALL: [Self; [$($name),+].len()] = [$(Self::$variant),+];
+
+            fn name(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $name),+
+                }
+            }
+        }
+    };
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tally<L, const N: usize> {
     counts: [u64; N],

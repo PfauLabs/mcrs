@@ -7,7 +7,7 @@ use bevy_ecs::prelude::Query;
 use bevy_ecs::query::Without;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, In, Res, ResMut, SystemParam};
-use mcrs_metrics::{Label, Tally};
+use mcrs_metrics::{Tally, labels};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Auth;
 use mcrs_minecraft_engine_shared::GameProfile;
@@ -86,43 +86,22 @@ pub enum LoginRefusal {
     Internal,
 }
 
-impl Label<14> for LoginRefusal {
-    const ALL: [Self; 14] = [
-        Self::ServerFull,
-        Self::TooManyConnections,
-        Self::TooManyLogins,
-        Self::Plugin,
-        Self::InvalidName,
-        Self::Forwarding,
-        Self::KeyExchange,
-        Self::SessionServerUnavailable,
-        Self::NotVerified,
-        Self::TimedOut,
-        Self::InvalidPlayerData,
-        Self::Duplicate,
-        Self::UnexpectedPacket,
-        Self::Internal,
-    ];
-
-    fn name(self) -> &'static str {
-        match self {
-            Self::ServerFull => "server_full",
-            Self::TooManyConnections => "too_many_connections",
-            Self::TooManyLogins => "too_many_logins",
-            Self::Plugin => "plugin",
-            Self::InvalidName => "invalid_name",
-            Self::Forwarding => "forwarding",
-            Self::KeyExchange => "key_exchange",
-            Self::SessionServerUnavailable => "session_server_unavailable",
-            Self::NotVerified => "not_verified",
-            Self::TimedOut => "timed_out",
-            Self::InvalidPlayerData => "invalid_player_data",
-            Self::Duplicate => "duplicate",
-            Self::UnexpectedPacket => "unexpected_packet",
-            Self::Internal => "internal",
-        }
-    }
-}
+labels!(LoginRefusal {
+    ServerFull => "server_full",
+    TooManyConnections => "too_many_connections",
+    TooManyLogins => "too_many_logins",
+    Plugin => "plugin",
+    InvalidName => "invalid_name",
+    Forwarding => "forwarding",
+    KeyExchange => "key_exchange",
+    SessionServerUnavailable => "session_server_unavailable",
+    NotVerified => "not_verified",
+    TimedOut => "timed_out",
+    InvalidPlayerData => "invalid_player_data",
+    Duplicate => "duplicate",
+    UnexpectedPacket => "unexpected_packet",
+    Internal => "internal",
+});
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LoginRefusals(pub Tally<LoginRefusal, 14>);

@@ -1,7 +1,7 @@
 use bevy_app::{App, Last, Plugin};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::resource_exists;
-use bevy_ecs::system::{Query, Res, ResMut};
+use bevy_ecs::system::{Query, ResMut};
 use mcrs_metrics::Page;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_cells::{DimensionLoad, DimensionStat, DimensionStats};
@@ -25,16 +25,11 @@ impl Plugin for DimensionMetricsPlugin {
 
 type LoadGauge = (&'static str, &'static str, fn(&DimensionLoad) -> usize);
 
-const LOAD: [LoadGauge; 7] = [
+const LOAD: [LoadGauge; 6] = [
     (
-        "mcrs_dimension_entities",
-        "Entities of the dimension world, with sections and columns.",
-        |load| load.entities,
-    ),
-    (
-        "mcrs_dimension_players",
-        "Players in the dimension.",
-        |load| load.players,
+        "mcrs_dimension_ecs_entities",
+        "ECS entities of the dimension world: game entities, sections, columns, resources and observers.",
+        |load| load.ecs_entities,
     ),
     ("mcrs_dimension_columns", "Loaded columns.", |load| {
         load.columns
@@ -60,7 +55,7 @@ const LOAD: [LoadGauge; 7] = [
 ];
 
 fn write_dimensions(
-    stats: Res<DimensionStats>,
+    mut stats: ResMut<DimensionStats>,
     keys: Query<&ResourceKeyBuf<DimensionKey>>,
     mut page: ResMut<Page>,
 ) {
@@ -76,10 +71,27 @@ fn write_dimensions(
     for (dimension, DimensionStat { ticks: times, .. }) in named() {
         ticks.buckets(&[("dimension", dimension)], times);
     }
-    for (name, help, value) in LOAD {
-        let mut gauge = page.gauge(name, help);
-        for (dimension, stat) in named() {
-            gauge.sample(&[("dimension", dimension)], value(&stat.load));
+    let loads = || named().filter_map(|(dimension, stat)| Some((dimension, stat.load.as_ref()?)));
+    let mut entities = page.gauge(
+        "mcrs_dimension_minecraft_entities",
+        "Entities of the game in the dimension by type. The sum over the types is the number of all.",
+    );
+    for (dimension, load) in loads() {
+        for (entity_type, &count) in &load.minecraft_entities {
+            entities.sample(
+                &[
+                    ("dimension", dimension),
+                    ("type", entity_type.as_static_str()),
+                ],
+                count,
+            );
         }
     }
+    for (name, help, value) in LOAD {
+        let mut gauge = page.gauge(name, help);
+        for (dimension, load) in loads() {
+            gauge.sample(&[("dimension", dimension)], value(load));
+        }
+    }
+    stats.ask_load();
 }

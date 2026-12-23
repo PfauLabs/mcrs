@@ -6,24 +6,27 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_columns::{ColumnProduction, ColumnStoreLink};
-use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_section::ColumnPosComponent;
 use mcrs_minecraft_engine_tick::{NO_TICK_TIMES, TickTimes};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_voxel::SectionPos;
 
 #[derive(Resource, Default)]
-pub struct DimensionStats(BTreeMap<Entity, DimensionStat>);
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DimensionStat {
-    pub ticks: TickTimes,
-    pub load: DimensionLoad,
+pub struct DimensionStats {
+    dimensions: BTreeMap<Entity, DimensionStat>,
+    load_asked: bool,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
+pub struct DimensionStat {
+    pub ticks: TickTimes,
+    pub load: Option<DimensionLoad>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DimensionLoad {
-    pub entities: usize,
-    pub players: usize,
+    pub minecraft_entities: BTreeMap<EntityType, usize>,
+    pub ecs_entities: usize,
     pub columns: usize,
     pub sections: usize,
     pub store_columns: usize,
@@ -33,54 +36,91 @@ pub struct DimensionLoad {
 
 impl DimensionStats {
     pub fn iter(&self) -> impl Iterator<Item = (Entity, &DimensionStat)> {
-        self.0.iter().map(|(&label, stat)| (label, stat))
+        self.dimensions.iter().map(|(&label, stat)| (label, stat))
+    }
+
+    pub fn ask_load(&mut self) {
+        self.load_asked = true;
+    }
+
+    pub(crate) fn measure(&self) -> Measure {
+        if self.load_asked {
+            Measure::TickAndLoad
+        } else {
+            Measure::Tick
+        }
     }
 
     pub(crate) fn record(&mut self, label: Entity, sample: DimensionSample) {
-        let stat = self.0.entry(label).or_insert(DimensionStat {
+        let stat = self.dimensions.entry(label).or_insert(DimensionStat {
             ticks: NO_TICK_TIMES,
-            load: DimensionLoad::default(),
+            load: None,
         });
         if let Some(tick) = sample.tick {
             stat.ticks.observe(tick.as_secs_f64());
         }
-        stat.load = sample.load;
+        if sample.load.is_some() {
+            stat.load = sample.load;
+            self.load_asked = false;
+        }
     }
 
     pub(crate) fn forget(&mut self, label: Entity) {
-        self.0.remove(&label);
+        self.dimensions.remove(&label);
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Measure {
+    Nothing,
+    Tick,
+    TickAndLoad,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct DimensionSample {
     tick: Option<Duration>,
-    load: DimensionLoad,
+    load: Option<DimensionLoad>,
 }
 
 #[derive(Resource)]
-struct TickStarted(Option<Instant>);
+struct SampleStarted {
+    tick: Option<Instant>,
+    load: bool,
+}
 
-pub(crate) fn start_sample(world: &mut World, started: Option<Instant>) {
-    world.insert_resource(TickStarted(started));
+pub(crate) fn start_sample(world: &mut World, tick: Option<Instant>, measure: Measure) {
+    world.insert_resource(SampleStarted {
+        tick,
+        load: measure == Measure::TickAndLoad,
+    });
 }
 
 pub(crate) fn finish_sample(world: &mut World) -> Option<DimensionSample> {
-    let TickStarted(started) = world.remove_resource()?;
+    let started: SampleStarted = world.remove_resource()?;
+    Some(DimensionSample {
+        tick: started.tick.map(|tick| tick.elapsed()),
+        load: started.load.then(|| load(world)),
+    })
+}
+
+fn load(world: &mut World) -> DimensionLoad {
+    let mut minecraft_entities = BTreeMap::new();
+    for &entity_type in world.query::<&EntityType>().iter(world) {
+        let count: &mut usize = minecraft_entities.entry(entity_type).or_default();
+        *count = count.saturating_add(1);
+    }
     let store = world.get_resource::<ColumnStoreLink>();
     let production = world.get_resource::<ColumnProduction>();
-    Some(DimensionSample {
-        tick: started.map(|started| started.elapsed()),
-        load: DimensionLoad {
-            entities: world.entities().count_spawned() as usize,
-            players: holders::<Player>(world),
-            columns: holders::<ColumnPosComponent>(world),
-            sections: holders::<SectionPos>(world),
-            store_columns: store.map_or(0, ColumnStoreLink::pending_columns),
-            wanted_columns: production.map_or(0, ColumnProduction::pending_columns),
-            failed_columns: production.map_or(0, ColumnProduction::failed_columns),
-        },
-    })
+    DimensionLoad {
+        minecraft_entities,
+        ecs_entities: world.entities().count_spawned() as usize,
+        columns: holders::<ColumnPosComponent>(world),
+        sections: holders::<SectionPos>(world),
+        store_columns: store.map_or(0, ColumnStoreLink::pending_columns),
+        wanted_columns: production.map_or(0, ColumnProduction::pending_columns),
+        failed_columns: production.map_or(0, ColumnProduction::failed_columns),
+    }
 }
 
 fn holders<C: Component>(world: &World) -> usize {

@@ -1,4 +1,5 @@
-use mcrs_metrics::{Label, Tally};
+use mcrs_metrics::{Tally, labels};
+use tokio::sync::watch;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AcceptOutcome {
@@ -12,30 +13,19 @@ pub enum AcceptOutcome {
     NotAccepted,
 }
 
-impl Label<8> for AcceptOutcome {
-    const ALL: [Self; 8] = [
-        Self::Login,
-        Self::Status,
-        Self::Refused,
-        Self::RateLimited,
-        Self::BadProxyHeader,
-        Self::Failed,
-        Self::TimedOut,
-        Self::NotAccepted,
-    ];
-
-    fn name(self) -> &'static str {
-        match self {
-            Self::Login => "login",
-            Self::Status => "status",
-            Self::Refused => "refused",
-            Self::RateLimited => "rate_limited",
-            Self::BadProxyHeader => "bad_proxy_header",
-            Self::Failed => "failed",
-            Self::TimedOut => "timed_out",
-            Self::NotAccepted => "not_accepted",
-        }
-    }
-}
+labels!(AcceptOutcome {
+    Login => "login",
+    Status => "status",
+    Refused => "refused",
+    RateLimited => "rate_limited",
+    BadProxyHeader => "bad_proxy_header",
+    Failed => "failed",
+    TimedOut => "timed_out",
+    NotAccepted => "not_accepted",
+});
 
 pub type AcceptOutcomes = Tally<AcceptOutcome, 8>;
+
+pub(crate) fn count(outcomes: &watch::Sender<AcceptOutcomes>, outcome: AcceptOutcome) {
+    outcomes.send_modify(|outcomes| outcomes.count(outcome));
+}

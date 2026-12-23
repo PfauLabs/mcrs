@@ -12,9 +12,10 @@ use crate::outbound::{
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
 use crate::shared_frames::{FrameTarget, SharedAppend, SharedFrame, SharedFrames, SharedOutput};
+use crate::traffic::count;
 #[cfg(not(target_family = "wasm"))]
 use crate::writer_wakes::WriterWakes;
-use crate::{Instant, ReceivedPacket, Sent, Traffic};
+use crate::{Instant, ReceivedPacket, Traffic};
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_cipher::{StreamDecryptor, StreamEncryptor, StreamKey};
 use mcrs_minecraft_key_exchange::StreamKeyPair;
@@ -308,8 +309,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             let _ = inbound_switch.send(InboundSwitch::Resume(Box::new(cipher)));
         }
         let (answer_sender, answer) = watch::channel(None);
-        let (sent_sender, sent) = watch::channel(Sent::default());
-        let (received_sender, received_bytes) = watch::channel(0);
+        let (traffic_sender, traffic) = watch::channel(Traffic::default());
         let beats = own
             .as_ref()
             .is_some_and(|own| own.keep_alive == KeepAliveSource::Connection)
@@ -326,7 +326,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             writer: PacedWriter {
                 sink: writer,
                 stall: (from_client && HAS_TIMER).then_some(STALLED_WRITE),
-                sent: sent_sender,
+                traffic: traffic_sender.clone(),
             },
             frames: FrameWriter::new(self.enc, self.outbound, transform.clone())
                 .with_cipher(self.outbound_cipher)
@@ -343,7 +343,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             transform,
             state: from_client.then_some(ConnectionState::Login),
             answers,
-            received_bytes: received_sender,
+            traffic: traffic_sender,
         };
         #[cfg(not(target_family = "wasm"))]
         {
@@ -382,8 +382,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             play_switch: None,
             queue,
             answer,
-            sent,
-            received_bytes,
+            traffic,
         }
     }
 }
@@ -425,7 +424,7 @@ struct FrameReader<T> {
     transform: T,
     state: Option<ConnectionState>,
     answers: Option<AnswerCheck>,
-    received_bytes: watch::Sender<u64>,
+    traffic: watch::Sender<Traffic>,
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -477,7 +476,7 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
         mut transform,
         state: client_state,
         answers,
-        received_bytes,
+        traffic,
     } = frames;
     let mut raw = BytesMut::new();
     let mut state = InboundState::new(compression, client_state);
@@ -507,8 +506,9 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
                 match reader.read_buf(&mut raw).await {
                     Ok(0) => return EndReason::PeerClosed,
                     Ok(read) => {
-                        received_bytes.send_modify(|bytes| {
-                            *bytes = bytes.saturating_add(read as u64);
+                        count(&traffic, |traffic| {
+                            traffic.received_bytes =
+                                traffic.received_bytes.saturating_add(read as u64);
                         });
                         state.decrypt_from(&mut raw, start);
                     }
@@ -832,7 +832,7 @@ async fn next_beat(heartbeat: Option<&mut Heartbeat>, signal: &Notify, idle: boo
 struct PacedWriter<W> {
     sink: W,
     stall: Option<Duration>,
-    sent: watch::Sender<Sent>,
+    traffic: watch::Sender<Traffic>,
 }
 
 impl<W: AsyncWrite + Unpin> PacedWriter<W> {
@@ -856,15 +856,15 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
     ) -> Result<(), EndReason> {
         let bytes = frames.unsent_bytes();
         in_time(self.stall, frames.write_to(&mut self.sink)).await?;
-        self.sent.send_modify(|sent| {
-            sent.bytes = sent.bytes.saturating_add(bytes);
+        count(&self.traffic, |traffic| {
+            traffic.sent_bytes = traffic.sent_bytes.saturating_add(bytes);
         });
         Ok(())
     }
 
     fn count_framing(&self, spent: Duration) {
-        self.sent.send_modify(|sent| {
-            sent.framing = sent.framing.saturating_add(spent);
+        count(&self.traffic, |traffic| {
+            traffic.framing = traffic.framing.saturating_add(spent);
         });
     }
 
@@ -930,8 +930,7 @@ pub struct RawConnection<T = Identity> {
     inbound_switch: Option<mpsc::UnboundedSender<InboundSwitch>>,
     play_switch: Option<mpsc::UnboundedSender<InboundSwitch>>,
     answer: watch::Receiver<Option<Answer>>,
-    sent: watch::Receiver<Sent>,
-    received_bytes: watch::Receiver<u64>,
+    traffic: watch::Receiver<Traffic>,
 }
 
 struct HandOver {
@@ -1027,8 +1026,7 @@ impl<T: FrameTransform + Default> RawConnection<T> {
             play_switch: None,
             queue: WriterQueue::default(),
             answer: watch::channel(None).1,
-            sent: watch::channel(Sent::default()).1,
-            received_bytes: watch::channel(0).1,
+            traffic: watch::channel(Traffic::default()).1,
         };
         (
             raw,
@@ -1080,10 +1078,7 @@ impl<T: FrameTransform> RawConnection<T> {
 
     #[must_use]
     pub fn traffic(&self) -> Traffic {
-        Traffic {
-            received_bytes: *self.received_bytes.borrow(),
-            sent: *self.sent.borrow(),
-        }
+        *self.traffic.borrow()
     }
 
     #[must_use]
@@ -1587,7 +1582,7 @@ mod tests {
             transform: Identity,
             state: None,
             answers: None,
-            received_bytes: watch::channel(0).0,
+            traffic: watch::channel(Traffic::default()).0,
         }
     }
 

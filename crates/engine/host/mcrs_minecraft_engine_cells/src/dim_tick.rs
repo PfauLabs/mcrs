@@ -17,7 +17,7 @@ use mcrs_minecraft_engine_section::ColumnPosComponent;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_voxel::{ColumnPos, SectionPos};
 
-use crate::dimension_stats::{DimensionSample, finish_sample, start_sample};
+use crate::dimension_stats::{DimensionSample, Measure, finish_sample, start_sample};
 use crate::own_players::OwnPlayers;
 use mcrs_minecraft_engine_access::{BanList, EditBans, EditWhitelist, Whitelist};
 use mcrs_minecraft_engine_bus::{ColumnRequest, EditClock, GameTime, WallClock};
@@ -77,7 +77,7 @@ pub struct DimInput {
     pub(crate) column_requests: Vec<ColumnRequest>,
     pub(crate) store_answers: Vec<ColumnStoreOutput>,
     pub(crate) generated_answers: Vec<GenerationAnswer>,
-    pub(crate) measured: bool,
+    pub(crate) measure: Measure,
 }
 
 #[derive(Default)]
@@ -171,7 +171,7 @@ fn holds_busy_entity(world: &World) -> bool {
 }
 
 fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
-    let started = input.measured.then(Instant::now);
+    let started = (input.measure != Measure::Nothing).then(Instant::now);
     if let Some(request) = input.save {
         world.insert_resource(request);
     }
@@ -256,7 +256,7 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     }
     if started.is_some() {
         let runs = !is_idle(world);
-        start_sample(world, started.filter(|_| runs));
+        start_sample(world, started.filter(|_| runs), input.measure);
     }
 }
 
@@ -409,7 +409,7 @@ mod tests {
             column_requests: Vec::new(),
             store_answers: Vec::new(),
             generated_answers: Vec::new(),
-            measured: false,
+            measure: Measure::Nothing,
         }
     }
 

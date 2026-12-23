@@ -31,19 +31,21 @@ problem before a player reported it.
    plugin. An application adds the ones that it wants.
 3. **A server without the plugins does no work for them.** The histogram of the server loop, the
    samples of the dimensions and the measurement of the columns exist only when a collector asks for
-   them. The counters of the packets and of the connections are always on, because the cost is one
-   addition, or one read of the clock for each batch.
+   them. A dimension measures its load only after a collector reads the last one. The counters of
+   the packets and of the connections are always on, because the cost is one addition, or one read
+   of the clock for each batch.
 4. **An application adds its metrics in the same way.** It adds a system to the set
    `CollectMetrics` of `Last`, and the system writes to the resource `Page`. The engine does not know these
    metrics.
 5. **The endpoint has its own thread.** A server loop that hangs still answers, and
-   `mcrs_snapshot_age_seconds` then grows. The page is a copy that the server loop makes every 20
-   updates, so a request never reads the world and never waits for a tick.
+   `mcrs_snapshot_age_seconds` then grows. The page is a copy that the server loop makes once a
+   second, so a request never reads the world and never waits for a tick.
 6. **A cost that differs by version has the label `version`.** The value is the newest release of
    the protocol of the client. A label never holds a name, a UUID or an address of a player: such a
    label is private data, and it makes one series for each player.
 7. **A cause is a value of an enum.** `Tally` counts by an enum, so a new cause appears in the
-   metrics without a change of a collector.
+   metrics without a change of a collector. The macro `labels!` makes the list of the values and
+   their names from one table, and a value that the table lacks is a compile error.
 8. **The endpoint is off by default and has no authentication.** `MCRS_METRICS_ADDRESS` turns it on.
    The operator decides who reaches the address.
 
@@ -66,6 +68,7 @@ problem before a player reported it.
 | One version of the client costs too much | `mcrs_packet_write_seconds_total`, `mcrs_framing_seconds_total` |
 | The server encodes the same packet again | `mcrs_shared_frames_sent_total` against `mcrs_shared_packets_total` |
 | Slow sockets hold memory | `mcrs_unsent_bytes`, `mcrs_unsent_bytes_max`, `mcrs_connections_behind` |
+| A dimension holds too many entities | `mcrs_dimension_minecraft_entities` by `type`, `mcrs_dimension_ecs_entities` |
 | The tick is late | `mcrs_loop_seconds`, `mcrs_dimension_tick_seconds`, `mcrs_skipped_ticks_total` |
 | Columns do not arrive | `mcrs_awaited_columns`, `mcrs_dimension_wanted_columns`, `mcrs_dimension_failed_columns` |
 | Players cannot enter | `mcrs_accepted_connections_total`, `mcrs_login_refusals_total` |

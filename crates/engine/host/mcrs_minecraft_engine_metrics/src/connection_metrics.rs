@@ -4,13 +4,13 @@ use bevy_app::{App, Last, Plugin};
 use bevy_ecs::component::Component;
 use bevy_ecs::lifecycle::{Add, Remove};
 use bevy_ecs::observer::On;
-use bevy_ecs::query::Changed;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::common_conditions::{any_match_filter, resource_exists};
+use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
 use mcrs_metrics::{Histogram, Page};
-use mcrs_minecraft_engine_bridge::{Latency, OutboundQueue, SessionConnection};
+use mcrs_minecraft_engine_bridge::{Latency, OutboundQueue};
+use mcrs_minecraft_engine_connection::server_side_connection_event::Join;
 use mcrs_minecraft_engine_connection::{Accepting, BridgeTelemetry, ServerSideConnection};
 use mcrs_minecraft_engine_login::LoginRefusals;
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
@@ -25,11 +25,8 @@ impl Plugin for ConnectionMetricsPlugin {
         app.init_resource::<ClosedConnections>();
         app.init_resource::<JoinTimes>();
         app.add_observer(start_join_clock);
+        app.add_observer(record_join);
         app.add_observer(keep_totals);
-        app.add_systems(
-            Last,
-            record_joins.run_if(any_match_filter::<Changed<SessionPlacement>>),
-        );
         app.add_systems(
             Last,
             (write_connections, write_sessions, write_latency, write_ends)
@@ -59,20 +56,15 @@ fn start_join_clock(add: On<Add<ServerSideConnection>>, mut commands: Commands) 
         .try_insert(ConnectedAt(Instant::now()));
 }
 
-fn record_joins(
-    placed: Query<(&SessionPlacement, &SessionConnection), Changed<SessionPlacement>>,
+fn record_join(
+    join: On<Join>,
     connected: Query<&ConnectedAt>,
     mut times: ResMut<JoinTimes>,
     mut commands: Commands,
 ) {
-    for (placement, connection) in &placed {
-        let connection = connection.entity();
-        if let (Place::InDim(_), Ok(ConnectedAt(at))) =
-            (placement.place(), connected.get(connection))
-        {
-            times.0.observe(at.elapsed().as_secs_f64());
-            commands.entity(connection).try_remove::<ConnectedAt>();
-        }
+    if let Ok(ConnectedAt(at)) = connected.get(join.entity) {
+        times.0.observe(at.elapsed().as_secs_f64());
+        commands.entity(join.entity).try_remove::<ConnectedAt>();
     }
 }
 
@@ -87,9 +79,9 @@ struct Totals {
 impl Totals {
     fn add(&mut self, connection: &ServerSideConnection, queue: Option<&OutboundQueue>) {
         let traffic = connection.raw.traffic();
-        self.sent_bytes = self.sent_bytes.saturating_add(traffic.sent.bytes);
+        self.sent_bytes = self.sent_bytes.saturating_add(traffic.sent_bytes);
         self.received_bytes = self.received_bytes.saturating_add(traffic.received_bytes);
-        self.framing = self.framing.saturating_add(traffic.sent.framing);
+        self.framing = self.framing.saturating_add(traffic.framing);
         self.writing = self
             .writing
             .saturating_add(queue.map_or(Duration::ZERO, OutboundQueue::write_time));
@@ -243,23 +235,19 @@ fn write_latency(
     sorted.clear();
     sorted.extend(latencies.iter().map(|latency| latency.0));
     sorted.sort_unstable();
-    let last = sorted.len().saturating_sub(1);
     let mut latency = page.gauge(
         "mcrs_latency_seconds",
         "Round trip of a keep-alive over the connected players.",
     );
-    for (percentile, at) in [
-        ("50", last / 2),
-        ("95", last.saturating_mul(95) / 100),
-        ("100", last),
-    ] {
-        if let Some(&millis) = sorted.get(at) {
-            latency.sample(&[("percentile", percentile)], f64::from(millis) / 1000.0);
+    for (name, percentile) in [("50", 50), ("95", 95), ("100", 100)] {
+        let rank = sorted.len().saturating_mul(percentile).saturating_add(99) / 100;
+        if let Some(&millis) = sorted.get(rank.saturating_sub(1)) {
+            latency.sample(&[("percentile", name)], f64::from(millis) / 1000.0);
         }
     }
     page.histogram(
         "mcrs_join_seconds",
-        "Time from the handshake to the first tick of the dimension that has the player.",
+        "Time from the tick that takes the connection until the server gives the player to its dimension.",
     )
     .buckets(&[], &times.0);
 }

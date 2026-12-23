@@ -1,4 +1,5 @@
 use std::net::SocketAddr;
+use std::time::{Duration, Instant};
 
 use bevy_app::{App, AppExit, Last, Plugin};
 use bevy_ecs::resource::Resource;
@@ -10,7 +11,7 @@ use tokio::sync::watch;
 
 use crate::endpoint;
 
-const UPDATES_PER_SNAPSHOT: u32 = 20;
+const SNAPSHOT_PERIOD: Duration = Duration::from_secs(1);
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CollectMetrics;
@@ -57,9 +58,11 @@ impl Plugin for MetricsExporterPlugin {
     }
 }
 
-fn snapshot_due(mut updates: Local<u32>) -> bool {
-    let due = updates.is_multiple_of(UPDATES_PER_SNAPSHOT);
-    *updates = updates.wrapping_add(1);
+fn snapshot_due(mut taken: Local<Option<Instant>>) -> bool {
+    let due = taken.is_none_or(|taken| taken.elapsed() >= SNAPSHOT_PERIOD);
+    if due {
+        *taken = Some(Instant::now());
+    }
     due
 }
 

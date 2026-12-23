@@ -1,10 +1,12 @@
 use std::io;
 use std::net::SocketAddr;
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use mcrs_metrics::Page;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::runtime::Runtime;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 use tokio::time::{sleep, timeout};
@@ -20,15 +22,33 @@ pub(crate) fn start(
     address: SocketAddr,
     published: watch::Receiver<String>,
 ) -> io::Result<SocketAddr> {
+    let listener = std::net::TcpListener::bind(address)?;
+    listener.set_nonblocking(true)?;
+    let bound = listener.local_addr()?;
+    let (started, outcome) = mpsc::channel();
+    std::thread::Builder::new()
+        .name("metrics".to_owned())
+        .spawn(move || match endpoint_runtime(listener) {
+            Ok((runtime, listener)) => {
+                let _ = started.send(Ok(bound));
+                runtime.block_on(serve(listener, published));
+            }
+            Err(error) => {
+                let _ = started.send(Err(error));
+            }
+        })?;
+    outcome.recv().map_err(io::Error::other)?
+}
+
+fn endpoint_runtime(listener: std::net::TcpListener) -> io::Result<(Runtime, TcpListener)> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
-    let listener = runtime.block_on(TcpListener::bind(address))?;
-    let bound = listener.local_addr()?;
-    std::thread::Builder::new()
-        .name("metrics".to_owned())
-        .spawn(move || runtime.block_on(serve(listener, published)))?;
-    Ok(bound)
+    let listener = {
+        let _guard = runtime.enter();
+        TcpListener::from_std(listener)?
+    };
+    Ok((runtime, listener))
 }
 
 async fn serve(listener: TcpListener, mut published: watch::Receiver<String>) {

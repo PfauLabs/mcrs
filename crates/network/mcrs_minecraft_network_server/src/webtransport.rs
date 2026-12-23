@@ -1,5 +1,5 @@
 use crate::accept::{AcceptGate, HANDLE_CONNECTION_TIMEOUT};
-use crate::accept_outcome::{AcceptOutcome, AcceptOutcomes};
+use crate::accept_outcome::{AcceptOutcome, AcceptOutcomes, count};
 use crate::intent::{IntentSettings, handle_intent};
 use crate::listen_error::ListenError;
 use crate::session_error::SessionError;
@@ -9,7 +9,6 @@ use mcrs_minecraft_network::packet_io::{ByteStream, PacketIo};
 use mcrs_minecraft_protocol::frame::TransformSelector;
 use std::net::SocketAddr;
 use std::pin::Pin;
-use std::sync::Arc;
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::watch;
@@ -96,7 +95,7 @@ pub(crate) async fn start_accept_loop<X: TransformSelector>(
     endpoint: Endpoint<Server>,
     outcomes: watch::Sender<AcceptOutcomes>,
 ) {
-    let gate = Arc::new(AcceptGate::new(outcomes));
+    let gate = AcceptGate::new();
 
     loop {
         let Some(slot) = gate.handshake_slot().await else {
@@ -105,11 +104,12 @@ pub(crate) async fn start_accept_loop<X: TransformSelector>(
         let incoming = endpoint.accept().await;
         let remote_addr = incoming.remote_address();
         if !gate.admit(remote_addr.ip()) {
+            count(&outcomes, AcceptOutcome::RateLimited);
             incoming.refuse();
             continue;
         }
         let intent = intent.clone();
-        let gate = Arc::clone(&gate);
+        let outcomes = outcomes.clone();
         tokio::spawn(async move {
             let _slot = slot;
             let handled = timeout(
@@ -117,7 +117,7 @@ pub(crate) async fn start_accept_loop<X: TransformSelector>(
                 handle_session(intent, incoming, remote_addr),
             )
             .await;
-            gate.count(match handled {
+            let outcome = match handled {
                 Ok(Ok(outcome)) => outcome,
                 Ok(Err(e)) => {
                     warn!("{} WebTransport session failed: {}", remote_addr, e);
@@ -127,7 +127,8 @@ pub(crate) async fn start_accept_loop<X: TransformSelector>(
                     warn!("{} WebTransport handshake timed out: {}", remote_addr, e);
                     AcceptOutcome::TimedOut
                 }
-            });
+            };
+            count(&outcomes, outcome);
         });
     }
 }
