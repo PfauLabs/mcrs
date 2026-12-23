@@ -10,6 +10,7 @@ use bevy_ecs::system::{Commands, In, Res, ResMut, SystemParam};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Auth;
 use mcrs_minecraft_engine_shared::GameProfile;
+use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network_server::TokenBucket;
 use mcrs_minecraft_protocol::{CompressionThreshold, ConnectionState, uuid};
 use mcrs_minecraft_text::Text;
@@ -80,7 +81,7 @@ pub(crate) fn admit_login(
     let Ok((mut con, profile)) = logins.get_mut(connection) else {
         return;
     };
-    let refusal = refusal.or_else(|| admission.limit_refusal(con.remote_addr().ip(), profile.id));
+    let refusal = refusal.or_else(|| admission.limit_refusal(con.peer(), profile.id));
     if let Some(reason) = refusal {
         tracing::info!(name = %profile.username, "login refused: {reason:?}");
         con.kick(admission.commands.entity(connection), reason);
@@ -128,8 +129,7 @@ pub(crate) struct Admission<'w, 's> {
 }
 
 impl Admission<'_, '_> {
-    fn limit_refusal(&mut self, ip: IpAddr, id: uuid::Uuid) -> Option<Text> {
-        let ip = ip.to_canonical();
+    fn limit_refusal(&mut self, peer: Peer, id: uuid::Uuid) -> Option<Text> {
         let joined = || {
             self.session_connections
                 .iter()
@@ -138,12 +138,10 @@ impl Admission<'_, '_> {
         if joined().count() >= self.limits.max_players as usize {
             return Some(server_full_reason());
         }
-        if ip.is_loopback() {
-            return None;
-        }
+        let ip = peer.known_ip().filter(|ip| !ip.is_loopback())?;
         if let Some(cap) = self.limits.per_ip {
             let from_ip = joined()
-                .filter(|(con, ..)| con.remote_addr().ip().to_canonical() == ip)
+                .filter(|(con, ..)| con.peer().known_ip() == Some(ip))
                 .count();
             if from_ip >= cap as usize {
                 return Some(too_many_connections_reason());
@@ -197,6 +195,43 @@ impl Admission<'_, '_> {
             self.commands
                 .entity(connection)
                 .try_insert(LoginState::Accepted);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::loopback_ops::tests::{hello, server};
+
+    #[test]
+    fn lim_ip_002_the_players_of_a_proxy_do_not_share_the_limits_of_one_address() {
+        let address = "192.0.2.1:40000".parse().unwrap();
+        let one = JoinRate {
+            capacity: 1,
+            period: Duration::from_secs(3600),
+        };
+        for (per_ip, join_rate) in [(Some(1), None), (None, Some(one))] {
+            for (peer, second_joins) in [
+                (Peer::BehindProxy(address), true),
+                (Peer::Known(address), false),
+            ] {
+                let mut app = server(None);
+                app.insert_resource(JoinLimits {
+                    per_ip,
+                    join_rate,
+                    ..JoinLimits::default()
+                });
+                let joined = ["First", "Second"].map(|name| {
+                    let connection = hello(&mut app, peer, name);
+                    app.world().get::<LoginState>(connection).is_some()
+                });
+                assert_eq!(
+                    joined,
+                    [true, second_joins],
+                    "{peer:?} {per_ip:?} {join_rate:?}"
+                );
+            }
         }
     }
 }

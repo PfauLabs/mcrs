@@ -11,6 +11,7 @@ use bevy_ecs::system::{Commands, Res, ResMut};
 use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
 use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network_server::{ForwardingRefusal, ForwardingSecret, forwarding_query};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::login::{
@@ -153,7 +154,7 @@ pub(crate) fn handle_hello_packet(
         return;
     }
     let host = host.as_deref();
-    let peer = con.remote_addr().ip();
+    let peer = con.peer();
     if online.required(host, &pkt.username, peer) {
         match online.begin(&mut con, &pkt.username) {
             Ok(started) => {
@@ -191,11 +192,9 @@ pub(crate) fn handle_custom_query_answer(
             return;
         }
     };
-    let port = con.remote_addr().port();
-    let forwarded = SocketAddr::new(player.address, port);
-    if con.raw.remote_addr != forwarded {
-        con.raw.remote_addr = forwarded;
-    }
+    let port = con.peer().nearest_addr().port();
+    con.raw
+        .set_peer(Peer::Known(SocketAddr::new(player.address, port)));
     commands
         .entity(connection)
         .try_remove::<AwaitingForwarding>();

@@ -1,0 +1,22 @@
+[package]
+name = "mcrs_minecraft_proxy_frames"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[[bin]]
+name = "mcrs_minecraft_proxy_frames"
+path = "src/main.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_log.workspace = true
+mcrs_minecraft_engine_server.workspace = true
+mcrs_minecraft_network.workspace = true
+mcrs_minecraft_network_server.workspace = true
+mcrs_minecraft_server.workspace = true
+tokio.workspace = true

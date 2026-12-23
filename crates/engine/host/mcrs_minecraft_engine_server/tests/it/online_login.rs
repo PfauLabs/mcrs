@@ -13,14 +13,12 @@ use mcrs_minecraft_network::join::{
     AccessToken, Join, Joined, OnlineLogin, ServerProfile, join, log_in,
 };
 use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_network_server::Upstream;
 use mcrs_minecraft_profile::offline_player_uuid;
-use mcrs_minecraft_protocol::handshake::Intent;
-use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
+use mcrs_minecraft_protocol::PROTOCOL_26_3;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
-use mcrs_minecraft_protocol::login::ServerboundHello;
 use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, PROTOCOL_26_3, VarInt};
 use mcrs_minecraft_session::{
     HasJoinedClass, HasJoinedRequest, JoinFailure, JoinRequest, SessionCall, VerifiedProfile,
 };
@@ -28,6 +26,7 @@ use mcrs_minecraft_session::{
 use tokio::net::TcpStream;
 
 use crate::connection_limits::{send_proxy_header, with_server, with_worlds};
+use crate::server::begin_login;
 
 const TOKEN: &str = "token-that-must-stay-secret";
 const NAME: &str = "Steve";
@@ -176,21 +175,7 @@ async fn a_denied_join_ends_in_a_readable_disconnect(address: SocketAddr, protoc
 }
 
 async fn a_wrong_26_3_challenge_ends_in_an_encrypted_readable_disconnect(address: SocketAddr) {
-    let mut io = PacketIo::connect(address).await.unwrap();
-    io.send_packet(&ServerboundHandshake {
-        protocol_version: VarInt(PROTOCOL_26_3),
-        server_address: Bounded(&address.ip().to_string()),
-        server_port: address.port(),
-        intent: Intent::Login,
-    })
-    .await
-    .unwrap();
-    io.send_packet(&ServerboundHello {
-        username: Bounded(NAME),
-        profile_id: Uuid::nil(),
-    })
-    .await
-    .unwrap();
+    let mut io = begin_login(address, PROTOCOL_26_3, NAME).await;
     let hello = io
         .recv_packet::<login_26_3::ClientboundHello>()
         .await
@@ -276,7 +261,7 @@ fn not_verified_or_unavailable(
 fn login_cfg_002_a_peer_behind_a_proxy_is_the_owner_only_from_a_loopback_client_address() {
     let owner_id = offline_player_uuid(NAME);
     let owner_server = |online_mode: bool, has_joined_call: HasJoinedCall| ServerNetworkPlugin {
-        proxy_upstreams: vec![Ipv4Addr::LOCALHOST.into()],
+        upstreams: vec![Upstream::new(Ipv4Addr::LOCALHOST.into()).with_proxy_header()],
         login: LoginSettings {
             online_mode,
             has_joined_call,

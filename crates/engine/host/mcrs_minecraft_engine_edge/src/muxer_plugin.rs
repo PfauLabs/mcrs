@@ -4,7 +4,6 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_engine_bridge::{
     BridgePlugin, HostAnchorRef, Latency, OutboundFlush, dispatch_encode,
 };
-use mcrs_minecraft_engine_host::HostNoticeSystems;
 use mcrs_minecraft_engine_packet_events::Triggers;
 use mcrs_minecraft_engine_packet_events::{PacketDispatcher, PlayTable};
 use mcrs_minecraft_engine_session::{PlayerSessionCounter, Session, SessionAnchors};
@@ -33,10 +32,7 @@ impl Plugin for MuxerPlugin {
             OutboundFlush,
             backlog::forward_backlog.after(dispatch_encode),
         );
-        app.add_systems(
-            Update,
-            forward_latency.after(HostNoticeSystems::OnlineCount),
-        );
+        app.add_systems(Update, forward_latency);
     }
 }
 
