@@ -49,6 +49,7 @@ pub(crate) struct ColumnRead {
     pub(crate) from: ReadFrom,
     get: GetTurn,
     saved: SavedColumn,
+    last_probe: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,6 +73,7 @@ impl ColumnRead {
             from: ReadFrom::Store,
             get: GetTurn::Sent,
             saved: SavedColumn::Unknown,
+            last_probe: 0,
         }
     }
 }
@@ -252,9 +254,14 @@ impl ColumnStoreLink {
         }
     }
 
-    pub(crate) fn probe(&mut self, column: ColumnPos) {
+    pub(crate) fn last_probe(&self, column: ColumnPos) -> u64 {
+        self.reads.get(&column).map_or(0, |read| read.last_probe)
+    }
+
+    pub(crate) fn probe(&mut self, column: ColumnPos, attempt: u64) {
         if let Some(read) = self.reads.get_mut(&column) {
             read.saved = SavedColumn::Probed;
+            read.last_probe = attempt;
             self.get_from_store(column);
         }
     }

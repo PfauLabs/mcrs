@@ -1808,8 +1808,9 @@ column. A saved column that has its light goes to the client when no ticket load
 The data layer does not remember an unreadable answer. Each later read request of the position opens
 and reads the file again. While a ticket or a view needs unreadable columns of a region, the world
 sends one read request for the region every 5 seconds of real time. This request is a probe. Each
-probe is for the next of these columns, so one column that stays unreadable does not block the
-others.
+probe is for the column whose last probe is the oldest. A column without a probe is first. A column
+whose request has no answer yet gets no probe. Thus one column that stays unreadable does not block
+the others.
 
 When a probe succeeds, the world immediately sends one request for each other unreadable column of
 the region. A column that stays unreadable after that request waits for the next probe. A column that

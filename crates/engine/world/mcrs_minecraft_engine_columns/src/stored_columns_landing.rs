@@ -198,7 +198,7 @@ pub(crate) fn retry_unreadable_columns(
     mut production: ResMut<ColumnProduction>,
     stages: Query<&SectionStage>,
     mut unreadable: Local<Vec<ColumnPos>>,
-    mut attempt: Local<usize>,
+    mut attempt: Local<u64>,
 ) {
     unreadable.extend(store.unreadable_columns());
     unreadable.retain(|&column| {
@@ -213,14 +213,16 @@ pub(crate) fn retry_unreadable_columns(
         }
         needed
     });
-    unreadable.sort_unstable_by_key(|&column| (RegionPos::from(column), column));
+    *attempt = attempt.saturating_add(1);
+    unreadable.sort_unstable_by_key(|&column| {
+        (RegionPos::from(column), store.last_probe(column), column)
+    });
     for region in unreadable.chunk_by(|&a, &b| RegionPos::from(a) == RegionPos::from(b)) {
-        if let Some(&probe) = region.get(*attempt % region.len()) {
-            store.probe(probe);
+        if let Some(&probe) = region.first() {
+            store.probe(probe, *attempt);
         }
     }
     unreadable.clear();
-    *attempt = attempt.wrapping_add(1);
 }
 
 pub(crate) fn read_recovered_regions(
