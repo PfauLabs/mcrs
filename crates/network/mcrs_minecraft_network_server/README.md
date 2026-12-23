@@ -18,7 +18,7 @@ It differs from the game on purpose:
 
 ## Header of a compressed frame
 
-Some proxies read a value, such as the packet id, in front of the zlib stream of a compressed frame. `ListenSettings::compressed_header` takes a function that writes these bytes, as FRAME-012 in [docs/spec/compression.md](../../../docs/spec/compression.md) states. It is `None` by default. The function applies to every connection of the listener, over TCP and over WebTransport, so a vanilla client can then join only through such a proxy. The server reads the frames of the game from the proxy.
+Some proxies read a value, such as the packet id, in front of the zlib stream of a compressed frame. `ListenSettings::compressed_header` takes a function that writes these bytes, as FRAME-012 in [docs/spec/compression.md](../../../docs/spec/compression.md) states. It is `None` by default. The function applies to every TCP connection of the listener, so a vanilla client can then join only through such a proxy. A WebTransport session gets the frames of the game, because a browser client connects without a proxy. The server reads the frames of the game from the proxy.
 
 ## Transfers
 

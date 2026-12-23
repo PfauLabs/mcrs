@@ -249,11 +249,12 @@ before the connection closes.
   - Without a function, or with a function that writes no bytes, the frame is that of FRAME-005.
   - The header counts toward the limit of FRAME-003. A frame body above the limit is an error of
     the sender.
-  - The function is the same for all connections of one listener. It does not change after the
-    listener starts.
+  - The function is the same for all TCP connections of one listener. It does not change after
+    the listener starts.
   - A header does not change the moment of the switch (FRAME-011).
 - **Edge cases:**
   - A frame with a data length of 0 has no header.
+  - A WebTransport session has no header, because a browser client connects without a proxy.
   - The rule applies only to the clientbound direction. The server reads each serverbound frame
     as FRAME-007 states.
   - A vanilla client cannot read a frame with a header. A proxy in front of the server must

@@ -56,11 +56,20 @@ impl PacketEncoder {
         packet: &[u8],
         threshold: CompressionThreshold,
     ) -> Result<(), FrameError> {
+        self.append_with_header(packet, threshold, self.compressed_header)
+    }
+
+    pub fn append_with_header(
+        &mut self,
+        packet: &[u8],
+        threshold: CompressionThreshold,
+        header: Option<CompressedHeader>,
+    ) -> Result<(), FrameError> {
         append_frame(
             &mut self.framed,
             packet,
             threshold,
-            self.compressed_header,
+            header,
             &mut self.compressor,
         )
     }

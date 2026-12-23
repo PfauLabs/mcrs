@@ -1,5 +1,5 @@
 use std::collections::{HashMap, VecDeque};
-use std::mem;
+use std::{mem, ptr};
 
 use bytes::Bytes;
 use mcrs_minecraft_protocol::frame::{
@@ -17,7 +17,7 @@ pub struct SharedFrames<T: FrameTransform = Identity> {
     packets: HashMap<PacketKey, SharedPacket<T>>,
     dispatched: Vec<PacketKey>,
     kept: VecDeque<PacketKey>,
-    encoder: Option<PacketEncoder>,
+    encoder: PacketEncoder,
     lone_bytes: usize,
 }
 
@@ -58,10 +58,22 @@ struct FormFrame<T: FrameTransform> {
     made: Option<FoundFrame<T::Tally>>,
 }
 
-#[derive(PartialEq)]
 pub(crate) struct FrameTarget<Form> {
     pub(crate) form: Form,
     pub(crate) compression: CompressionThreshold,
+    pub(crate) header: Option<CompressedHeader>,
+}
+
+impl<Form: PartialEq> PartialEq for FrameTarget<Form> {
+    fn eq(&self, other: &Self) -> bool {
+        self.form == other.form
+            && self.compression == other.compression
+            && match (self.header, other.header) {
+                (Some(own), Some(other)) => ptr::fn_addr_eq(own, other),
+                (None, None) => true,
+                _ => false,
+            }
+    }
 }
 
 #[derive(Clone)]
@@ -88,7 +100,7 @@ impl<T: FrameTransform> Default for SharedFrames<T> {
             packets: HashMap::new(),
             dispatched: Vec::new(),
             kept: VecDeque::new(),
-            encoder: None,
+            encoder: PacketEncoder::default(),
             lone_bytes: 0,
         }
     }
@@ -200,7 +212,6 @@ impl<T: FrameTransform> SharedFrames<T> {
         &mut self,
         packet: &Bytes,
         target: &FrameTarget<T::SharedForm>,
-        header: Option<CompressedHeader>,
         output: SharedOutput<'_, T>,
     ) -> Result<Option<FoundFrame<T::Tally>>, FrameError> {
         let Some(form) = self
@@ -221,16 +232,14 @@ impl<T: FrameTransform> SharedFrames<T> {
             }
             self.lone_bytes = lone_bytes;
         }
-        let encoder = self
-            .encoder
-            .get_or_insert_with(|| PacketEncoder::with_compressed_header(header));
-        encoder.append_encoded(output.packet, target.compression)?;
+        self.encoder
+            .append_with_header(output.packet, target.compression, target.header)?;
         let found = FoundFrame {
-            frame: Bytes::copy_from_slice(encoder.framed()),
+            frame: Bytes::copy_from_slice(self.encoder.framed()),
             id,
             change: output.change,
         };
-        encoder.clear();
+        self.encoder.clear();
         form.made = Some(found.clone());
         Ok(Some(found))
     }
@@ -243,11 +252,13 @@ mod tests {
     const COMPRESSED: FrameTarget<()> = FrameTarget {
         form: (),
         compression: CompressionThreshold(256),
+        header: None,
     };
 
     const PLAIN: FrameTarget<()> = FrameTarget {
         form: (),
         compression: CompressionThreshold(-1),
+        header: None,
     };
 
     fn unchanged(packet: &[u8]) -> SharedOutput<'_, Identity> {
@@ -290,7 +301,7 @@ mod tests {
         frames.add_recipient(&packet, PacketLife::Held, COMPRESSED);
         assert!(
             frames
-                .make(&packet, &COMPRESSED, None, unchanged(&packet))
+                .make(&packet, &COMPRESSED, unchanged(&packet))
                 .unwrap()
                 .is_some()
         );

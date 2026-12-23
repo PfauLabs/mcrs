@@ -1252,6 +1252,7 @@ impl<T: FrameTransform> RawConnection<T> {
         Some(FrameTarget {
             form: self.queue.shared_form(packet)?,
             compression: self.queue.compression(),
+            header: self.compressed_header,
         })
     }
 
@@ -1298,7 +1299,6 @@ impl<T: FrameTransform> RawConnection<T> {
             Some((target, only)) => frames.make(
                 &packet,
                 &target,
-                self.compressed_header,
                 SharedOutput {
                     packet: only,
                     translated,
@@ -1991,23 +1991,25 @@ mod tests {
     }
 
     #[test]
-    fn frame_012_a_shared_packet_and_an_own_packet_get_the_same_header() {
+    fn frame_012_a_shared_packet_is_compressed_once_for_each_header() {
         let header: CompressedHeader =
             |packet, header| header.extend_from_slice(&(packet.len() as u32).to_be_bytes());
         let threshold = CompressionThreshold(256);
         let packet = Bytes::from(vec![5; 1000]);
-        let mut encoder = PacketEncoder::with_compressed_header(Some(header));
-        encoder.append_encoded(&packet, threshold).unwrap();
-        let mut framed = BytesMut::from(encoder.framed());
-        let expected = mcrs_minecraft_protocol::frame::split_frame(&mut framed).unwrap();
+        let frame_with = |header| {
+            let mut encoder = PacketEncoder::with_compressed_header(header);
+            encoder.append_encoded(&packet, threshold).unwrap();
+            let mut framed = BytesMut::from(encoder.framed());
+            mcrs_minecraft_protocol::frame::split_frame(&mut framed).unwrap()
+        };
 
         paused_runtime().block_on(async {
             let mut frames = SharedFrames::default();
             let mut appends = Vec::new();
             let mut connections = Vec::new();
-            for _ in 0..2 {
+            for header in [Some(header), None, Some(header), None] {
                 let (near, peer) = tokio::io::duplex(4096);
-                let mut connection = PacketIo::with_compressed_header(near, Some(header))
+                let mut connection = PacketIo::with_compressed_header(near, header)
                     .into_raw_connection(
                         SocketAddr::from(([127, 0, 0, 1], 0)),
                         v26_3(),
@@ -2017,9 +2019,9 @@ mod tests {
                     );
                 connection.announce_compression(threshold);
                 connection.add_shared_recipient(&packet, PacketLife::Dispatch, &mut frames);
-                connections.push((connection, peer));
+                connections.push((connection, peer, frame_with(header)));
             }
-            for (connection, _) in &mut connections {
+            for (connection, ..) in &mut connections {
                 let buffers = &mut FrameBuffers::default();
                 appends.push(
                     connection
@@ -2035,13 +2037,18 @@ mod tests {
             }
             assert_eq!(
                 appends,
-                [SharedAppend::FrameMade, SharedAppend::FrameReused]
+                [
+                    SharedAppend::FrameMade,
+                    SharedAppend::FrameMade,
+                    SharedAppend::FrameReused,
+                    SharedAppend::FrameReused,
+                ]
             );
-            for (_connection, peer) in &mut connections {
+            for (_connection, peer, expected) in &mut connections {
                 let mut wire = BytesMut::new();
                 next_frame(peer, &mut wire).await;
-                assert_eq!(next_frame(peer, &mut wire).await, expected);
-                assert_eq!(next_frame(peer, &mut wire).await, expected);
+                assert_eq!(next_frame(peer, &mut wire).await, *expected);
+                assert_eq!(next_frame(peer, &mut wire).await, *expected);
             }
         });
     }
