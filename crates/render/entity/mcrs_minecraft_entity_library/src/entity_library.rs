@@ -13,6 +13,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_render_controller::{LayerChoice, RenderControllers};
 
 use crate::capacities::RigSize;
+use crate::entity_diagnostic::{EntityDiagnostic, ModelError};
 use crate::frame_queries::follows_layer_change;
 use crate::impostor_frame::{ImpostorFrames, entity_point};
 use crate::pose_program::{PoseProgram, PoseProgramError};
@@ -134,7 +135,7 @@ pub struct EntityLibrary {
     pub arrays: Vec<TextureArray>,
     pub textures: HashMap<String, u16>,
     pub skin_variants: Range<u16>,
-    pub diagnostics: Vec<String>,
+    pub diagnostics: Vec<EntityDiagnostic>,
 }
 
 impl EntityLibrary {
@@ -149,19 +150,22 @@ impl EntityLibrary {
         for source in sources.iter().take(MAX_DEFINITIONS) {
             let layers = source.controllers.layer_count();
             if layers > MAX_LAYERS {
-                library.diagnostics.push(format!(
-                    "{}: {layers} render controller layers; the entity passes draw the first {MAX_LAYERS}",
-                    source.rig.identifier
-                ));
+                library.diagnostics.push(EntityDiagnostic::TooManyLayers {
+                    entity: source.rig.identifier.clone(),
+                    layers,
+                    limit: MAX_LAYERS,
+                });
             }
             let definition = library.add_definition(source, &mut baked);
             library.definitions.push(definition);
         }
         if sources.len() > MAX_DEFINITIONS {
-            library.diagnostics.push(format!(
-                "{} client entity definitions; the entity passes draw the first {MAX_DEFINITIONS}",
-                sources.len()
-            ));
+            library
+                .diagnostics
+                .push(EntityDiagnostic::TooManyDefinitions {
+                    count: sources.len(),
+                    limit: MAX_DEFINITIONS,
+                });
         }
         library.add_textures(textures, &baked, layer_limit.max(1));
         library
@@ -190,10 +194,11 @@ impl EntityLibrary {
         let rig = source.rig;
         let mut palette = hideable_bones(source);
         if palette.len() > HIDEABLE_ENTRIES {
-            self.diagnostics.push(format!(
-                "{}: more than {HIDEABLE_ENTRIES} bones can be hidden; the rest always draw",
-                rig.identifier
-            ));
+            self.diagnostics
+                .push(EntityDiagnostic::TooManyHideableBones {
+                    entity: rig.identifier.clone(),
+                    limit: HIDEABLE_ENTRIES,
+                });
         }
         for bone in &rig.bones {
             if !palette.iter().any(|name| name.eq_ignore_ascii_case(bone)) {
@@ -232,11 +237,12 @@ impl EntityLibrary {
                         .push(ImpostorFrames::enclosing(&points));
                     rest_points.extend(points);
                 }
-                Err(message) => {
-                    self.diagnostics.push(format!(
-                        "{} / {}: {message}",
-                        rig.identifier, geometry.identifier
-                    ));
+                Err(error) => {
+                    self.diagnostics.push(EntityDiagnostic::RejectedModel {
+                        entity: rig.identifier.clone(),
+                        geometry: geometry.identifier.clone(),
+                        error,
+                    });
                     models.push(None);
                 }
             }
@@ -249,8 +255,10 @@ impl EntityLibrary {
             .collect();
         let program = PoseProgram::generate(rig, &palette_of_bone, &drawable);
         if let Err(error) = &program {
-            self.diagnostics
-                .push(format!("{}: no GPU pose: {error}", rig.identifier));
+            self.diagnostics.push(EntityDiagnostic::NoGpuPose {
+                entity: rig.identifier.clone(),
+                error: error.clone(),
+            });
         }
         let depth_radius = ImpostorFrames::enclosing(&rest_points).depth_radius;
         for frames in self.impostor_frames.iter_mut().skip(first_frames) {
@@ -277,13 +285,16 @@ impl EntityLibrary {
         }
     }
 
-    fn add_model(&mut self, geometry: &BakedGeometry, palette: &[String]) -> Result<u16, String> {
-        let index = u16::try_from(self.models.len()).map_err(|_| "too many models".to_owned())?;
-        let records = CuboidRecords::new(geometry).map_err(|error| error.to_string())?;
+    fn add_model(
+        &mut self,
+        geometry: &BakedGeometry,
+        palette: &[String],
+    ) -> Result<u16, ModelError> {
+        let index = u16::try_from(self.models.len()).map_err(|_| ModelError::TooManyModels)?;
+        let records = CuboidRecords::new(geometry)?;
         let first_bone = self.bones.len() as u32;
         let first_cuboid = (self.cuboids.len() / 32) as u32;
-        let record = ModelRecord::new(geometry, &records.cuboids, first_bone, first_cuboid)
-            .map_err(|error| error.to_string())?;
+        let record = ModelRecord::new(geometry, &records.cuboids, first_bone, first_cuboid)?;
         for transform in geometry.model_transforms(&[]) {
             let linear = transform.matrix3;
             let translation = transform.translation;
@@ -331,10 +342,11 @@ impl EntityLibrary {
                     self.arrays.len() - 1
                 }
                 None => {
-                    self.diagnostics.push(format!(
-                        "{}: more than {MAX_ARRAYS} entity texture arrays",
-                        image.identifier
-                    ));
+                    self.diagnostics
+                        .push(EntityDiagnostic::TooManyTextureArrays {
+                            texture: image.identifier.clone(),
+                            limit: MAX_ARRAYS,
+                        });
                     continue;
                 }
             };

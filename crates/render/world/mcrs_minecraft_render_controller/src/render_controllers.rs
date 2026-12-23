@@ -1,6 +1,6 @@
 use mcrs_minecraft_entity_animation::{EntityAnimation, EntityQuery, PropertyDeclarations, Rig};
 use mcrs_minecraft_pack_file::{
-    ClientEntityFile, DiagnosticKind, FieldCompiler, FieldPath, PackDiagnostic,
+    ClientEntityFile, FieldCompiler, FieldPath, FieldProblem, PackDiagnostic,
 };
 use mcrs_molang::{
     Arguments, Expression, Instr, LiteralKey, Milestone, QueryDeclaration, QueryRegistry,
@@ -250,25 +250,17 @@ fn compile_layers(
     for entry in &entity.render_controllers {
         let context = context.child(&entry.identifier);
         let Some(source) = library.get(&entry.identifier) else {
-            compiler.report(
-                DiagnosticKind::ContentError,
-                context,
-                "no render controller has this identifier",
-            );
+            compiler.report(context, FieldProblem::UnknownRenderController);
             continue;
         };
         if source.has_color {
-            compiler.report(
-                DiagnosticKind::Unsupported,
-                context,
-                "the layer is not drawn, because the client does not apply its `color`",
-            );
+            compiler.report(context, FieldProblem::LayerColor);
             continue;
         }
         let resources = match with_arrays(resources, &source.arrays) {
             Ok(resources) => resources,
-            Err(error) => {
-                compiler.report(DiagnosticKind::LoadError, context, error.to_string());
+            Err(problem) => {
+                compiler.report(context, problem);
                 continue;
             }
         };
@@ -279,11 +271,7 @@ fn compile_layers(
         let Some(geometry) = source.geometry.as_ref().and_then(|json| {
             compiler.try_compile(json, context.child("geometry"), Some(&resources))
         }) else {
-            compiler.report(
-                DiagnosticKind::LoadError,
-                context,
-                "the layer has no geometry",
-            );
+            compiler.report(context, FieldProblem::LayerWithoutGeometry);
             continue;
         };
         let texture = source.textures.first().and_then(|json| {
@@ -294,9 +282,10 @@ fn compile_layers(
         };
         if source.part_visibility.len() > MAX_PART_PATTERNS {
             compiler.report(
-                DiagnosticKind::Unsupported,
                 context,
-                format!("only the first {MAX_PART_PATTERNS} `part_visibility` patterns apply"),
+                FieldProblem::TooManyPartPatterns {
+                    limit: MAX_PART_PATTERNS,
+                },
             );
         }
         let part_visibility = source
@@ -340,6 +329,7 @@ fn registry(properties: &PropertyDeclarations) -> QueryRegistry {
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_entity_animation::{ClipLibrary, ControllerLibrary, QuerySource};
+    use mcrs_minecraft_pack_file::DiagnosticKind;
 
     use super::*;
 
@@ -429,7 +419,7 @@ mod tests {
         assert!(
             diagnostics
                 .iter()
-                .all(|diagnostic| diagnostic.kind == DiagnosticKind::LoadWarning),
+                .all(|diagnostic| diagnostic.kind() == DiagnosticKind::LoadWarning),
             "{diagnostics:#?}"
         );
         let mut vm = ScalarVm::new();

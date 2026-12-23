@@ -1,5 +1,5 @@
 use mcrs_minecraft_numeric::lerp;
-use mcrs_minecraft_pack_file::{DiagnosticKind, FieldCompiler, FieldPath, Json, JsonObject};
+use mcrs_minecraft_pack_file::{FieldCompiler, FieldPath, FieldProblem, Json, JsonObject};
 use mcrs_molang::{Expression, VariableSlot};
 
 use crate::channel::key_time;
@@ -104,10 +104,11 @@ impl Curve {
                 .filter(|value| value.is_finite());
             match key(text).zip(value) {
                 Some((at, value)) => points.push(CurvePoint { at, value }),
-                None => content_error(
-                    compiler,
+                None => compiler.report(
                     context,
-                    &format!("the curve point `{text}` is not a pair of valid numbers"),
+                    FieldProblem::InvalidCurvePoint {
+                        point: text.to_owned(),
+                    },
                 ),
             }
         }
@@ -144,10 +145,12 @@ impl Curve {
                 curve
             }
             Some(_) => {
-                content_error(
-                    compiler,
+                compiler.report(
                     context,
-                    "`blend_transition` is not a number ≥ 0 or a curve",
+                    FieldProblem::InvalidField {
+                        field: "blend_transition",
+                        expected: "a number ≥ 0 or a curve",
+                    },
                 );
                 Self::default()
             }
@@ -183,7 +186,13 @@ impl State {
             None => false,
             Some(Json::Bool(value)) => *value,
             Some(_) => {
-                content_error(compiler, context, "`blend_via_shortest_path` is not a bool");
+                compiler.report(
+                    context,
+                    FieldProblem::InvalidField {
+                        field: "blend_via_shortest_path",
+                        expected: "a bool",
+                    },
+                );
                 false
             }
         };
@@ -216,7 +225,7 @@ impl<'j> ControllerDraft<'j> {
         {
             match state.as_object() {
                 Some(state) => states.push((name, state)),
-                None => content_error(compiler, context.child(name), "a state is not an object"),
+                None => compiler.report(context.child(name), FieldProblem::InvalidState),
             }
         }
         let initial = match object.get("initial_state") {
@@ -226,7 +235,7 @@ impl<'j> ControllerDraft<'j> {
         let Some(initial) =
             initial.and_then(|initial| states.iter().position(|(name, _)| *name == initial))
         else {
-            content_error(compiler, context, "the initial state does not exist");
+            compiler.report(context, FieldProblem::UnknownInitialState);
             return None;
         };
         let (drafts, states): (Vec<State>, Vec<&JsonObject>) = states
@@ -339,14 +348,20 @@ impl Running {
 
 fn array<'a>(
     object: &'a JsonObject,
-    name: &str,
+    name: &'static str,
     compiler: &mut FieldCompiler<'_>,
     context: FieldPath<'_>,
 ) -> &'a [Json] {
     let json = object.get(name);
     let elements = json.and_then(Json::as_array);
     if json.is_some() && elements.is_none() {
-        content_error(compiler, context, &format!("`{name}` is not an array"));
+        compiler.report(
+            context,
+            FieldProblem::InvalidField {
+                field: name,
+                expected: "an array",
+            },
+        );
     }
     elements.unwrap_or_default()
 }
@@ -372,10 +387,12 @@ fn entries(
                     });
                 }
             }
-            _ => content_error(
-                compiler,
+            _ => compiler.report(
                 context,
-                "an element of `animations` is not a short name or an object",
+                FieldProblem::InvalidElement {
+                    field: "animations",
+                    expected: "a short name or an object",
+                },
             ),
         }
     }
@@ -392,18 +409,21 @@ fn transitions(
     for element in array(state, "transitions", compiler, context) {
         let mut pairs = element.as_object().into_iter().flat_map(JsonObject::iter);
         let (Some((name, condition)), None) = (pairs.next(), pairs.next()) else {
-            content_error(
-                compiler,
+            compiler.report(
                 context,
-                "an element of `transitions` is not an object with one key",
+                FieldProblem::InvalidElement {
+                    field: "transitions",
+                    expected: "an object with one key",
+                },
             );
             continue;
         };
         let Some(target) = names.iter().position(|held| *held == name) else {
-            content_error(
-                compiler,
+            compiler.report(
                 context,
-                &format!("a transition names the state `{name}`, which does not exist"),
+                FieldProblem::UnknownState {
+                    state: name.to_owned(),
+                },
             );
             continue;
         };
@@ -423,19 +443,25 @@ fn variables(
     let json = state.get("variables");
     let object = json.and_then(Json::as_object);
     if json.is_some() && object.is_none() {
-        content_error(compiler, context, "`variables` is not an object");
+        compiler.report(
+            context,
+            FieldProblem::InvalidField {
+                field: "variables",
+                expected: "an object",
+            },
+        );
     }
     let context = context.child("variables");
     let mut variables = Vec::new();
     for (name, value) in object.into_iter().flat_map(JsonObject::iter) {
         let context = context.child(name);
         let Some(input) = value.as_object().and_then(|value| value.get("input")) else {
-            content_error(compiler, context, "a variable has no `input`");
+            compiler.report(context, FieldProblem::VariableWithoutInput);
             continue;
         };
         let declaration = compiler.compile_script(&["variable.", name, " = 0;"], context);
         let [slot] = declaration.accesses().variables_written[..] else {
-            content_error(compiler, context, "the key does not name a variable");
+            compiler.report(context, FieldProblem::InvalidVariableName);
             continue;
         };
         let remap = match value.as_object().and_then(|value| value.get("remap_curve")) {
@@ -447,7 +473,13 @@ fn variables(
                     .filter(|value| value.is_finite())
             }),
             Some(_) => {
-                content_error(compiler, context, "`remap_curve` is not an object");
+                compiler.report(
+                    context,
+                    FieldProblem::InvalidField {
+                        field: "remap_curve",
+                        expected: "an object",
+                    },
+                );
                 Curve::default()
             }
         };
@@ -462,7 +494,7 @@ fn variables(
 
 fn script(
     state: &JsonObject,
-    name: &str,
+    name: &'static str,
     compiler: &mut FieldCompiler<'_>,
     context: FieldPath<'_>,
 ) -> Option<Expression> {
@@ -470,16 +502,14 @@ fn script(
     for element in array(state, name, compiler, context) {
         match element.as_str() {
             Some(entry) => entries.push(entry),
-            None => content_error(
-                compiler,
+            None => compiler.report(
                 context,
-                &format!("an element of `{name}` is not a string"),
+                FieldProblem::InvalidElement {
+                    field: name,
+                    expected: "a string",
+                },
             ),
         }
     }
     (!entries.is_empty()).then(|| compiler.compile_script(&entries, context.child(name)))
-}
-
-fn content_error(compiler: &mut FieldCompiler<'_>, context: FieldPath<'_>, message: &str) {
-    compiler.report(DiagnosticKind::ContentError, context, message);
 }

@@ -1,6 +1,7 @@
 mod capacities;
 mod climate;
 mod cpu_inputs;
+mod entity_diagnostic;
 mod entity_library;
 mod entity_pack;
 mod frame_queries;
@@ -15,6 +16,7 @@ mod variants;
 pub use capacities::{Capacities, RigSize};
 pub use climate::{CLIMATE_VARIANT, declare_host_properties, host_properties};
 pub use cpu_inputs::{InputFrame, input_record};
+pub use entity_diagnostic::{EntityDiagnostic, FileProblem, ModelError};
 pub use entity_library::{
     DefinitionSource, DefinitionTables, DrawnBones, EntityLibrary, MAX_ARRAYS, MAX_DEFINITIONS,
     NO_PALETTE, TextureArray, TextureImage, VariantRecord,
@@ -26,7 +28,7 @@ pub use impostor_frame::{
     ImpostorFrames, ImpostorView,
 };
 pub use pose_program::{
-    ClipTime, EntryInputs, InputLayout, PoseProgram, PoseProgramError, QueryInput,
+    ClipTime, EntryInputs, InputLayout, PoseProblem, PoseProgram, PoseProgramError, QueryInput,
 };
 pub use records::{
     CULL_FULL_RIG_ONLY, CULL_VALID, CULL_VIEWS_SHIFT, CullRecord, HIDEABLE_ENTRIES, MAX_LAYERS,

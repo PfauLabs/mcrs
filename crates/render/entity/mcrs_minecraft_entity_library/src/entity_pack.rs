@@ -10,6 +10,7 @@ use mcrs_minecraft_render_controller::{RenderControllerLibrary, RenderController
 use mcrs_minecraft_resource_pack::PackFiles;
 
 use crate::climate::CLIMATE_VARIANT;
+use crate::entity_diagnostic::{EntityDiagnostic, FileProblem};
 use crate::entity_library::DefinitionSource;
 
 const NAMESPACE: &str = "bedrock:";
@@ -58,7 +59,7 @@ impl PackEntity {
 pub struct EntityPack {
     pub entities: Vec<PackEntity>,
     pub climate: Option<PropertyId>,
-    pub diagnostics: Vec<String>,
+    pub diagnostics: Vec<EntityDiagnostic>,
 }
 
 impl EntityPack {
@@ -74,7 +75,10 @@ impl EntityPack {
                 let path = format!("{folder}/{name}.json");
                 match std::str::from_utf8(bytes) {
                     Ok(text) => texts.push((path, text)),
-                    Err(error) => unreadable.push(format!("{path}: {error}")),
+                    Err(error) => unreadable.push(EntityDiagnostic::File {
+                        path,
+                        problem: FileProblem::NotUtf8(error),
+                    }),
                 }
             }
         }
@@ -101,29 +105,34 @@ impl EntityPack {
         let mut read = GeometrySources::default();
         let mut entities: Vec<(&str, &str)> = Vec::new();
         for (path, text) in files {
-            if path.starts_with("animations/") {
-                if let Err(error) = clips.add_file(text) {
-                    pack.diagnostics.push(format!("{path}: {error}"));
-                }
+            let added = if path.starts_with("animations/") {
+                clips.add_file(text)
             } else if path.starts_with("animation_controllers/") {
-                if let Err(error) = animation_controllers.add_file(text) {
-                    pack.diagnostics.push(format!("{path}: {error}"));
-                }
+                animation_controllers.add_file(text)
             } else if path.starts_with("render_controllers/") {
-                if let Err(error) = controllers.add_file(text) {
-                    pack.diagnostics.push(format!("{path}: {error}"));
-                }
+                controllers.add_file(text)
             } else if path.starts_with("models/") {
                 read.add_file(path, text, &mut pack.diagnostics);
+                Ok(())
             } else if path.starts_with("entity/") {
                 entities.push((path, text));
+                Ok(())
+            } else {
+                Ok(())
+            };
+            if let Err(error) = added {
+                let problem = FileProblem::PackFile(error);
+                pack.diagnostics.push(EntityDiagnostic::file(path, problem));
             }
         }
         let mut parsed = Vec::with_capacity(entities.len());
         for (path, text) in entities {
             match ClientEntityFile::parse(text) {
                 Ok(resources) => parsed.push((path, resources)),
-                Err(error) => pack.diagnostics.push(format!("{path}: {error}")),
+                Err(error) => {
+                    let problem = FileProblem::PackFile(error);
+                    pack.diagnostics.push(EntityDiagnostic::file(path, problem));
+                }
             }
         }
         let used = parsed.iter().flat_map(|(_, resources)| {
@@ -151,14 +160,13 @@ impl EntityPack {
                 &mut diagnostics,
             );
             if resources.scripts.scale.iter().skip(1).any(Option::is_some) {
-                pack.diagnostics.push(format!(
-                    "{path}: a scale of one axis is not drawn; the x axis gives the size"
-                ));
+                pack.diagnostics
+                    .push(EntityDiagnostic::file(path, FileProblem::AxisScale));
             }
             pack.diagnostics.extend(
                 diagnostics
-                    .iter()
-                    .map(|diagnostic| format!("{path}: {diagnostic}")),
+                    .into_iter()
+                    .map(|diagnostic| EntityDiagnostic::file(path, FileProblem::Field(diagnostic))),
             );
             let replacements = replacement_geometries(&resources.identifier)
                 .map(|identifier| ("replacement", identifier));
@@ -170,9 +178,11 @@ impl EntityPack {
                 .map(|(short, identifier)| {
                     let found = geometries.get(&identifier.to_ascii_lowercase()).cloned();
                     if found.is_none() {
-                        pack.diagnostics.push(format!(
-                            "{path}: geometry {short} names no geometry {identifier}"
-                        ));
+                        let problem = FileProblem::UnknownGeometry {
+                            short_name: short.to_owned(),
+                            identifier: identifier.to_owned(),
+                        };
+                        pack.diagnostics.push(EntityDiagnostic::file(path, problem));
                     }
                     found
                 })
@@ -220,18 +230,19 @@ struct GeometrySources<'a> {
 }
 
 impl<'a> GeometrySources<'a> {
-    fn add_file(&mut self, path: &'a str, text: &str, diagnostics: &mut Vec<String>) {
+    fn add_file(&mut self, path: &'a str, text: &str, diagnostics: &mut Vec<EntityDiagnostic>) {
         let file = match text.parse::<GeometryFile>() {
             Ok(file) => file,
             Err(error) => {
-                diagnostics.push(format!("{path}: {error}"));
+                let problem = FileProblem::GeometryFile(error);
+                diagnostics.push(EntityDiagnostic::file(path, problem));
                 return;
             }
         };
         diagnostics.extend(
             file.diagnostics
-                .iter()
-                .map(|diagnostic| format!("{path}: {diagnostic}")),
+                .into_iter()
+                .map(|diagnostic| EntityDiagnostic::file(path, FileProblem::Geometry(diagnostic))),
         );
         for geometry in file.geometries {
             let key = geometry.identifier.to_ascii_lowercase();
@@ -240,11 +251,11 @@ impl<'a> GeometrySources<'a> {
                     .insert(key, GeometrySource { path, geometry });
                 continue;
             };
-            let kept = held.path.max(path);
-            diagnostics.push(format!(
-                "{path}: content error: {} is also in {}; {kept} is used",
-                geometry.identifier, held.path
-            ));
+            diagnostics.push(EntityDiagnostic::DuplicateGeometry {
+                geometry: geometry.identifier.clone(),
+                used: held.path.max(path).to_owned(),
+                ignored: held.path.min(path).to_owned(),
+            });
             if held.path <= path {
                 self.by_identifier
                     .insert(key, GeometrySource { path, geometry });
@@ -255,7 +266,7 @@ impl<'a> GeometrySources<'a> {
     fn bake<'n>(
         mut self,
         used: impl IntoIterator<Item = &'n str>,
-        diagnostics: &mut Vec<String>,
+        diagnostics: &mut Vec<EntityDiagnostic>,
     ) -> HashMap<String, BakedGeometry> {
         let used: HashSet<String> = used.into_iter().map(str::to_ascii_lowercase).collect();
         let mut read = Vec::new();
@@ -278,15 +289,16 @@ impl<'a> GeometrySources<'a> {
         };
         let mut rejected = Vec::new();
         let resolved = resolve_parents(read, &mut rejected);
-        for diagnostic in &rejected {
-            let path = match diagnostic {
+        for diagnostic in rejected {
+            let path = match &diagnostic {
                 Diagnostic::RejectedGeometry {
                     identifier: Some(identifier),
                     ..
                 } => path_of(identifier),
                 _ => "geometry",
             };
-            diagnostics.push(format!("{path}: {diagnostic}"));
+            let problem = FileProblem::Geometry(diagnostic);
+            diagnostics.push(EntityDiagnostic::file(path, problem));
         }
         let mut geometries = HashMap::new();
         for geometry in resolved {
@@ -300,12 +312,15 @@ impl<'a> GeometrySources<'a> {
                 Ok(baked) => {
                     geometries.insert(key, baked);
                 }
-                Err(error) => diagnostics.push(format!("{path}: {error}")),
+                Err(error) => {
+                    let problem = FileProblem::UnbakedGeometry(error);
+                    diagnostics.push(EntityDiagnostic::file(path, problem));
+                }
             }
             diagnostics.extend(
-                found
-                    .iter()
-                    .map(|diagnostic| format!("{path}: {diagnostic}")),
+                found.into_iter().map(|diagnostic| {
+                    EntityDiagnostic::file(path, FileProblem::Geometry(diagnostic))
+                }),
             );
         }
         geometries
@@ -344,8 +359,9 @@ mod tests {
                 "minecraft:warden",
             ]
         );
+        let diagnostics: Vec<String> = pack.diagnostics.iter().map(ToString::to_string).collect();
         assert_eq!(
-            pack.diagnostics,
+            diagnostics,
             [
                 "models/mobs.json: `bind_pose_rotation` of bone `cape` is ignored",
                 "models/mobs.json: content error: geometry.humanoid.custom is also in models/entity/humanoid.custom.geo.json; models/mobs.json is used",

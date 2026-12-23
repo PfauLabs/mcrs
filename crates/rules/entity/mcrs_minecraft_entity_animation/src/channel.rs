@@ -1,5 +1,5 @@
 use glam::Vec3;
-use mcrs_minecraft_pack_file::{DiagnosticKind, FieldCompiler, FieldPath, Json};
+use mcrs_minecraft_pack_file::{FieldCompiler, FieldPath, FieldProblem, Json};
 use mcrs_molang::Expression;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -126,11 +126,7 @@ impl Channel {
         for (key, value) in object.iter() {
             let context = context.child(key);
             let Some(time) = key_time(key) else {
-                compiler.report(
-                    DiagnosticKind::ContentError,
-                    context,
-                    "a keyframe time is not a number of seconds",
-                );
+                compiler.report(context, FieldProblem::InvalidKeyframeTime);
                 continue;
             };
             if let Some(keyframe) = keyframe(time, value, compiler, context) {
@@ -190,9 +186,11 @@ fn keyframe(
         Some(Json::String(mode)) if mode == "catmullrom" => LerpMode::CatmullRom,
         Some(_) => {
             compiler.report(
-                DiagnosticKind::ContentError,
                 context,
-                "`lerp_mode` is not `linear` or `catmullrom`",
+                FieldProblem::InvalidField {
+                    field: "lerp_mode",
+                    expected: "`linear` or `catmullrom`",
+                },
             );
             LerpMode::Linear
         }
@@ -201,11 +199,7 @@ fn keyframe(
         (Some(pre), Some(post)) => (pre, post),
         (Some(value), None) | (None, Some(value)) => (value.clone(), value),
         (None, None) => {
-            compiler.report(
-                DiagnosticKind::ContentError,
-                context,
-                "a keyframe object has no `pre` and no `post`",
-            );
+            compiler.report(context, FieldProblem::KeyframeWithoutValue);
             return None;
         }
     };
@@ -247,11 +241,7 @@ fn vector(
             ])))
         }
         _ => {
-            compiler.report(
-                DiagnosticKind::ContentError,
-                context,
-                "a value is not a number, an expression or an array of one or three",
-            );
+            compiler.report(context, FieldProblem::InvalidVector);
             None
         }
     }

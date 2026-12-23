@@ -4,7 +4,7 @@ use mcrs_minecraft_entity_animation::{
     PoseBinding, PoseBone, PropertyDeclarations, PropertyError, PropertyKind, QuerySource, Rig,
 };
 use mcrs_minecraft_entity_geometry::GeometryFile;
-use mcrs_minecraft_pack_file::{ClientEntityFile, DiagnosticKind};
+use mcrs_minecraft_pack_file::{ClientEntityFile, DiagnosticKind, PackDiagnostic};
 use mcrs_molang::{Literal, Value};
 use mcrs_molang_vm::ScalarVm;
 
@@ -65,7 +65,7 @@ fn a_channel_reads_each_property_at_its_declared_rate() -> Result<(), PropertyEr
         &declarations,
         &mut diagnostics,
     );
-    let kinds: Vec<DiagnosticKind> = diagnostics.iter().map(|found| found.kind).collect();
+    let kinds: Vec<DiagnosticKind> = diagnostics.iter().map(PackDiagnostic::kind).collect();
     assert_eq!(kinds, [DiagnosticKind::LoadWarning], "{diagnostics:#?}");
     let file: GeometryFile = GEOMETRY.parse().unwrap();
     let geometry = file.geometries[0].bake(&mut Vec::new()).unwrap();

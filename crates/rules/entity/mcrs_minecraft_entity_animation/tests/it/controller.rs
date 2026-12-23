@@ -1,5 +1,3 @@
-use mcrs_minecraft_pack_file::{DiagnosticKind, PackDiagnostic};
-
 use crate::rules::Fixture;
 
 const MOVES: &str = r#"{
@@ -165,13 +163,17 @@ fn a_controller_that_contains_itself_is_ignored_on_that_path() {
             "animation.test.inner": {"states": {"default": {"animations": ["main", "b"]}}}
         }"#,
     );
+    let diagnostics: Vec<String> = fixture
+        .diagnostics
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     assert_eq!(
-        fixture.diagnostics,
-        [PackDiagnostic::new(
-            DiagnosticKind::ContentError,
-            "test/animation.test.inner/default/animations/main",
-            "a controller names a controller that contains it",
-        )]
+        diagnostics,
+        [
+            "content error in test/animation.test.inner/default/animations/main: \
+            a controller names a controller that contains it"
+        ]
     );
     assert_eq!(fixture.frame(0.0, false)[1].x, 3.0);
 }

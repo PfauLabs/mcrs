@@ -1,7 +1,7 @@
 use core::ops::Range;
 use std::collections::VecDeque;
 
-use mcrs_minecraft_pack_file::{ClientEntityFile, DiagnosticKind, FieldCompiler, FieldPath};
+use mcrs_minecraft_pack_file::{ClientEntityFile, FieldCompiler, FieldPath, FieldProblem};
 use mcrs_molang::Expression;
 
 use crate::clip::Clip;
@@ -179,22 +179,17 @@ impl<'a, 'c> PlayTreeBuilder<'a, 'c> {
             }
             Target::Controller(controller) => {
                 if self.path.contains(&controller) {
-                    self.compiler.report(
-                        DiagnosticKind::ContentError,
-                        context,
-                        "a controller names a controller that contains it",
-                    );
+                    self.compiler.report(context, FieldProblem::ControllerCycle);
                     return None;
                 }
                 if self.path.len() >= MAX_DEPTH {
                     if !core::mem::replace(&mut self.reported.depth, true) {
                         self.compiler.report(
-                            DiagnosticKind::ContentError,
                             context,
-                            format!(
-                                "the client entity `{}` nests controllers deeper than {MAX_DEPTH}; the client ignores the entries below",
-                                self.definition.identifier
-                            ),
+                            FieldProblem::ControllersTooDeep {
+                                entity: self.definition.identifier.clone(),
+                                limit: MAX_DEPTH,
+                            },
                         );
                     }
                     return None;
@@ -222,12 +217,11 @@ impl<'a, 'c> PlayTreeBuilder<'a, 'c> {
     fn report_full(&mut self, context: FieldPath<'_>) {
         if !core::mem::replace(&mut self.reported.nodes, true) {
             self.compiler.report(
-                DiagnosticKind::ContentError,
                 context,
-                format!(
-                    "the client entity `{}` has more than {MAX_PLAY_NODES} play entries and controller instances; the client ignores the rest",
-                    self.definition.identifier
-                ),
+                FieldProblem::TooManyPlayEntries {
+                    entity: self.definition.identifier.clone(),
+                    limit: MAX_PLAY_NODES,
+                },
             );
         }
     }
@@ -268,11 +262,8 @@ impl<'a, 'c> PlayTreeBuilder<'a, 'c> {
 
     fn resolve(&mut self, short_name: &str, context: FieldPath<'_>) -> Option<Target> {
         let Some(identifier) = self.definition.animation(short_name) else {
-            self.compiler.report(
-                DiagnosticKind::ContentError,
-                context,
-                "the short name is not in `animations`",
-            );
+            self.compiler
+                .report(context, FieldProblem::UnknownShortName);
             return None;
         };
         let clips = &mut self.clips;

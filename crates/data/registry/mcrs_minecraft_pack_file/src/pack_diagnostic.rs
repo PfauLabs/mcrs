@@ -1,44 +1,28 @@
 use core::fmt;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum DiagnosticKind {
-    ContentError,
-    LoadError,
-    LoadWarning,
-    Unsupported,
-}
+use crate::field_problem::{DiagnosticKind, FieldProblem};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackDiagnostic {
-    pub kind: DiagnosticKind,
     pub context: String,
-    pub message: String,
+    pub problem: FieldProblem,
 }
 
 impl PackDiagnostic {
     #[must_use]
-    pub fn new(
-        kind: DiagnosticKind,
-        context: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
-        Self {
-            kind,
-            context: context.into(),
-            message: message.into(),
-        }
+    pub const fn kind(&self) -> DiagnosticKind {
+        self.problem.kind()
     }
 }
 
 impl fmt::Display for PackDiagnostic {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let kind = match self.kind {
+        let kind = match self.kind() {
             DiagnosticKind::ContentError => "content error",
             DiagnosticKind::LoadError => "load error",
             DiagnosticKind::LoadWarning => "load warning",
             DiagnosticKind::Unsupported => "unsupported",
         };
-        write!(formatter, "{kind} in {}: {}", self.context, self.message)
+        write!(formatter, "{kind} in {}: {}", self.context, self.problem)
     }
 }

@@ -161,11 +161,40 @@ pub struct PoseProgram {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PoseProgramError(pub String);
+pub struct PoseProgramError {
+    pub context: String,
+    pub problem: PoseProblem,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PoseProblem {
+    UnsupportedInput,
+    CpuChannel,
+    UnknownQuery,
+    UnknownVariable,
+}
+
+impl PoseProgramError {
+    fn new(context: FieldPath<'_>, problem: PoseProblem) -> Self {
+        Self {
+            context: context.to_string(),
+            problem,
+        }
+    }
+}
 
 impl std::fmt::Display for PoseProgramError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&self.0)
+        let problem = match self.problem {
+            PoseProblem::UnsupportedInput => "a channel reads an unsupported input",
+            PoseProblem::CpuChannel => {
+                "a channel runs on the CPU, which the GPU pose cannot read here"
+            }
+            PoseProblem::UnknownQuery => "a query that is not a pose input",
+            PoseProblem::UnknownVariable => "a variable that is not a pose input",
+        };
+        write!(formatter, "{}: {problem}", self.context)
     }
 }
 
@@ -1089,9 +1118,10 @@ impl Generator<'_> {
                                 PureInput::Query(slot) => self.query(*slot, time, context)?,
                                 PureInput::Variable(slot) => self.variable(*slot, context)?,
                                 _ => {
-                                    return Err(PoseProgramError(format!(
-                                        "{context}: a channel reads an unsupported input"
-                                    )));
+                                    return Err(PoseProgramError::new(
+                                        context,
+                                        PoseProblem::UnsupportedInput,
+                                    ));
                                 }
                             };
                             let _ = write!(call, ", {argument}");
@@ -1099,9 +1129,9 @@ impl Generator<'_> {
                         call.push(')');
                         Ok(call)
                     }
-                    ExprClass::State => Err(PoseProgramError(format!(
-                        "{context}: a channel runs on the CPU, which the GPU pose cannot read here"
-                    ))),
+                    ExprClass::State => {
+                        Err(PoseProgramError::new(context, PoseProblem::CpuChannel))
+                    }
                 }
             }
         }
@@ -1123,7 +1153,7 @@ impl Generator<'_> {
         self.inputs
             .query_value(slot)
             .map(|value| format!("input_value(ctx, {value}u)"))
-            .ok_or_else(|| PoseProgramError(format!("{context}: a query that is not a pose input")))
+            .ok_or_else(|| PoseProgramError::new(context, PoseProblem::UnknownQuery))
     }
 
     fn variable(
@@ -1134,9 +1164,7 @@ impl Generator<'_> {
         self.inputs
             .variable_value(slot)
             .map(|value| format!("input_value(ctx, {value}u)"))
-            .ok_or_else(|| {
-                PoseProgramError(format!("{context}: a variable that is not a pose input"))
-            })
+            .ok_or_else(|| PoseProgramError::new(context, PoseProblem::UnknownVariable))
     }
 }
 

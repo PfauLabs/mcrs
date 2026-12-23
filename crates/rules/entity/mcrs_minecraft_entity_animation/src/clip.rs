@@ -1,4 +1,4 @@
-use mcrs_minecraft_pack_file::{DiagnosticKind, FieldCompiler, FieldPath, Json, JsonObject};
+use mcrs_minecraft_pack_file::{FieldCompiler, FieldPath, FieldProblem, Json, JsonObject};
 use mcrs_molang::Expression;
 
 use crate::channel::Channel;
@@ -90,10 +90,12 @@ impl Clip {
             Some(Json::Bool(true)) => LoopMode::Loop,
             Some(Json::String(mode)) if mode == "hold_on_last_frame" => LoopMode::HoldOnLastFrame,
             Some(_) => {
-                content_error(
-                    compiler,
+                compiler.report(
                     context,
-                    "`loop` is not a bool or `hold_on_last_frame`",
+                    FieldProblem::InvalidField {
+                        field: "loop",
+                        expected: "a bool or `hold_on_last_frame`",
+                    },
                 );
                 LoopMode::Once
             }
@@ -102,10 +104,12 @@ impl Clip {
             None => false,
             Some(Json::Bool(value)) => *value,
             Some(_) => {
-                content_error(
-                    compiler,
+                compiler.report(
                     context,
-                    "`override_previous_animation` is not a bool",
+                    FieldProblem::InvalidField {
+                        field: "override_previous_animation",
+                        expected: "a bool",
+                    },
                 );
                 false
             }
@@ -115,7 +119,13 @@ impl Clip {
             Some(Json::Number(length)) if *length >= 0.0 => *length as f32,
             other => {
                 if other.is_some() {
-                    content_error(compiler, context, "`animation_length` is not a number ≥ 0");
+                    compiler.report(
+                        context,
+                        FieldProblem::InvalidField {
+                            field: "animation_length",
+                            expected: "a number ≥ 0",
+                        },
+                    );
                 }
                 bones
                     .iter()
@@ -130,7 +140,13 @@ impl Clip {
                 .get(effect)
                 .is_some_and(|json| json.as_object().is_none())
             {
-                content_error(compiler, context, &format!("`{effect}` is not an object"));
+                compiler.report(
+                    context,
+                    FieldProblem::InvalidField {
+                        field: effect,
+                        expected: "an object",
+                    },
+                );
             }
         }
         Self {
@@ -155,7 +171,13 @@ fn bones(
 ) -> Vec<ClipBone> {
     let Some(object) = clip.get("bones").and_then(Json::as_object) else {
         if clip.get("bones").is_some() {
-            content_error(compiler, context, "`bones` is not an object");
+            compiler.report(
+                context,
+                FieldProblem::InvalidField {
+                    field: "bones",
+                    expected: "an object",
+                },
+            );
         }
         return Vec::new();
     };
@@ -164,7 +186,7 @@ fn bones(
     for (name, value) in object.iter() {
         let context = context.child(name);
         let Some(channels) = value.as_object() else {
-            content_error(compiler, context, "a bone is not an object");
+            compiler.report(context, FieldProblem::InvalidBone);
             continue;
         };
         let channel = |kind: &str, compiler: &mut FieldCompiler<'_>| {
@@ -179,11 +201,7 @@ fn bones(
             Some(relative) => match relative.get("rotation") {
                 Some(Json::String(target)) if target == "entity" => true,
                 _ => {
-                    compiler.report(
-                        DiagnosticKind::Unsupported,
-                        context,
-                        "`relative_to` other than `rotation: entity`",
-                    );
+                    compiler.report(context, FieldProblem::RelativeTo);
                     false
                 }
             },
@@ -203,8 +221,4 @@ fn bones(
         }
     }
     bones
-}
-
-fn content_error(compiler: &mut FieldCompiler<'_>, context: FieldPath<'_>, message: &str) {
-    compiler.report(DiagnosticKind::ContentError, context, message);
 }

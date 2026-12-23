@@ -1,5 +1,4 @@
-use core::fmt;
-
+use mcrs_minecraft_pack_file::FieldProblem;
 use mcrs_molang::{Resource, ResourceArray, ResourceKind, ResourceSet};
 
 use crate::render_controller_file::ArraySource;
@@ -8,39 +7,18 @@ const PREFIX: &str = "array.";
 
 const MAX_ELEMENTS: usize = 1024;
 
-pub(crate) enum ArrayError<'a> {
-    Empty(&'a str),
-    Unknown { array: &'a str, element: &'a str },
-    TooLong(&'a str),
-}
-
-impl fmt::Display for ArrayError<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Empty(array) => write!(f, "`{array}` has no elements"),
-            Self::Unknown { array, element } => {
-                write!(
-                    f,
-                    "`{array}` names `{element}`, which the client entity does not have"
-                )
-            }
-            Self::TooLong(array) => {
-                write!(f, "`{array}` expands to more than {MAX_ELEMENTS} elements")
-            }
-        }
-    }
-}
-
-pub(crate) fn with_arrays<'a>(
+pub(crate) fn with_arrays(
     base: &ResourceSet,
-    arrays: &'a [ArraySource],
-) -> Result<ResourceSet, ArrayError<'a>> {
+    arrays: &[ArraySource],
+) -> Result<ResourceSet, FieldProblem> {
     let mut resources = base.clone();
     for array in arrays {
         let mut elements = Vec::new();
         expand(base, arrays, array, 0, &mut elements)?;
         if elements.is_empty() {
-            return Err(ArrayError::Empty(&array.name));
+            return Err(FieldProblem::EmptyArray {
+                array: array.name.clone(),
+            });
         }
         let name = array.name.strip_prefix(PREFIX).unwrap_or(&array.name);
         resources.insert_array(name, ResourceArray::Resources(elements));
@@ -48,17 +26,17 @@ pub(crate) fn with_arrays<'a>(
     Ok(resources)
 }
 
-fn expand<'a>(
+fn expand(
     base: &ResourceSet,
-    arrays: &'a [ArraySource],
-    array: &'a ArraySource,
+    arrays: &[ArraySource],
+    array: &ArraySource,
     depth: usize,
     out: &mut Vec<Resource>,
-) -> Result<(), ArrayError<'a>> {
+) -> Result<(), FieldProblem> {
     for element in &array.elements {
-        let unknown = || ArrayError::Unknown {
-            array: &array.name,
-            element,
+        let unknown = || FieldProblem::UnknownArrayElement {
+            array: array.name.clone(),
+            element: element.clone(),
         };
         if element.starts_with(PREFIX) {
             let inner = arrays
@@ -80,7 +58,10 @@ fn expand<'a>(
             out.push(resource);
         }
         if out.len() > MAX_ELEMENTS {
-            return Err(ArrayError::TooLong(&array.name));
+            return Err(FieldProblem::ArrayTooLong {
+                array: array.name.clone(),
+                limit: MAX_ELEMENTS,
+            });
         }
     }
     Ok(())

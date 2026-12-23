@@ -1,7 +1,7 @@
 use core::ops::Range;
 
 use mcrs_minecraft_pack_file::{
-    ClientEntityFile, DiagnosticKind, FieldCompiler, FieldPath, PackDiagnostic, SCALE_FIELDS,
+    ClientEntityFile, FieldCompiler, FieldPath, FieldProblem, PackDiagnostic, SCALE_FIELDS,
 };
 use mcrs_molang::{
     Accesses, Bank, Expression, QueryRegistry, QuerySlot, Rate, VariableLayout, VariableSlot,
@@ -109,9 +109,10 @@ impl Rig {
             let target = name.identifier.as_str();
             if clip_library.get(target).is_none() && controller_library.get(target).is_none() {
                 compiler.report(
-                    DiagnosticKind::ContentError,
                     context.child("animations").child(&name.short_name),
-                    format!("no clip or controller has this identifier: {target}"),
+                    FieldProblem::UnknownAnimation {
+                        identifier: target.to_owned(),
+                    },
                 );
             }
         }
