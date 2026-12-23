@@ -39,7 +39,7 @@ use std::collections::VecDeque;
 use std::io;
 use std::io::ErrorKind;
 use std::mem;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 #[cfg(not(target_family = "wasm"))]
 use std::pin::pin;
 use std::sync::Arc;
@@ -281,7 +281,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
 
     pub fn into_raw_connection<T: FrameTransform + MaybeSend>(
         self,
-        remote_addr: SocketAddr,
+        peer: Peer,
         profile: &'static EndpointProfile,
         inbound: Inbound,
         transform: T,
@@ -367,7 +367,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             outgoing: outgoing_sender,
             rest: Some(rest_sender),
             recv: incoming_receiver,
-            remote_addr,
+            peer,
             profile,
             announced_compression: None,
             client_phase: WirePhase::Login,
@@ -885,11 +885,34 @@ async fn in_time(
     done.map_err(|error| EndReason::Io(error.kind()))
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Peer {
+    Known(SocketAddr),
+    BehindProxy(SocketAddr),
+}
+
+impl Peer {
+    #[must_use]
+    pub fn known_ip(self) -> Option<IpAddr> {
+        match self {
+            Self::Known(address) => Some(address.ip().to_canonical()),
+            Self::BehindProxy(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn nearest_addr(self) -> SocketAddr {
+        match self {
+            Self::Known(address) | Self::BehindProxy(address) => address,
+        }
+    }
+}
+
 pub struct RawConnection<T = Identity> {
     outgoing: mpsc::Sender<OutboundBatch>,
     rest: Option<oneshot::Sender<VecDeque<OutboundBatch>>>,
     recv: InboundReceiver,
-    pub remote_addr: SocketAddr,
+    peer: Peer,
     profile: &'static EndpointProfile,
     announced_compression: Option<CompressionThreshold>,
     client_phase: WirePhase,
@@ -984,7 +1007,7 @@ impl<T: FrameTransform + Default> RawConnection<T> {
             outgoing: outgoing_tx,
             rest: None,
             recv: InboundReceiver::from_packets(inbound_rx),
-            remote_addr: addr,
+            peer: Peer::Known(addr),
             profile: EndpointProfile::NATIVE,
             announced_compression: None,
             client_phase: WirePhase::Login,
@@ -1148,6 +1171,15 @@ impl<T: FrameTransform> RawConnection<T> {
     #[must_use]
     pub fn profile(&self) -> &'static EndpointProfile {
         self.profile
+    }
+
+    #[must_use]
+    pub fn peer(&self) -> Peer {
+        self.peer
+    }
+
+    pub fn set_peer(&mut self, peer: Peer) {
+        self.peer = peer;
     }
 
     pub fn end(&mut self) -> Option<EndReason> {
@@ -1644,7 +1676,7 @@ mod tests {
         let (stream, remote) = listener.accept().await.unwrap();
         (
             PacketIo::new(stream).into_raw_connection(
-                remote,
+                Peer::Known(remote),
                 profile,
                 Inbound::FromClient,
                 Identity,
@@ -1850,7 +1882,7 @@ mod tests {
             keep_alive: KeepAliveSource::Connection,
         };
         let connection = PacketIo::new(stream).into_raw_connection(
-            SocketAddr::from(([127, 0, 0, 1], 0)),
+            Peer::Known(SocketAddr::from(([127, 0, 0, 1], 0))),
             EndpointProfile::NATIVE,
             Inbound::FromClient,
             Identity,

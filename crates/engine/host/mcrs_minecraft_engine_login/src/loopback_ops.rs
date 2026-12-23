@@ -3,7 +3,7 @@ use bevy_ecs::prelude::{On, Query, Res, ResMut, Resource};
 use mcrs_minecraft_engine_bridge::HostAnchorRef;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_shared::{GameProfile, OpList, OpListEntry};
-use std::net::IpAddr;
+use mcrs_minecraft_network::Peer;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ServerProfile {
@@ -12,8 +12,8 @@ pub enum ServerProfile {
     Public,
 }
 
-pub(crate) fn is_loopback(address: IpAddr) -> bool {
-    address.to_canonical().is_loopback()
+pub(crate) fn is_loopback(peer: Peer) -> bool {
+    peer.known_ip().is_some_and(|ip| ip.is_loopback())
 }
 
 pub(crate) fn grant_loopback_ops(
@@ -28,7 +28,7 @@ pub(crate) fn grant_loopback_ops(
     let Ok((connection, profile)) = connections.get(accepted.event().entity) else {
         return;
     };
-    if !is_loopback(connection.remote_addr().ip()) {
+    if !is_loopback(connection.peer()) {
         return;
     }
     if ops.grant_loopback(OpListEntry::owner(profile.id, profile.username.clone())) {
@@ -37,10 +37,11 @@ pub(crate) fn grant_loopback_ops(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::login::LoginPlugin;
     use bevy_app::App;
+    use bevy_ecs::entity::Entity;
     use mcrs_minecraft_engine_packet_events::Received;
     use mcrs_minecraft_engine_session::PlayerSessionCounter;
     use mcrs_minecraft_engine_shared::PlayerOpLevel;
@@ -50,6 +51,8 @@ mod tests {
     use mcrs_minecraft_protocol::login::ServerboundHello;
     use mcrs_minecraft_protocol::uuid::Uuid;
     use mcrs_minecraft_protocol::{Bounded, Encode};
+
+    use std::net::IpAddr;
 
     const LISTED: &str = "Listed";
 
@@ -67,9 +70,9 @@ mod tests {
         app
     }
 
-    fn hello_from(app: &mut App, address: &str, username: &str) -> Option<OpListEntry> {
+    pub(crate) fn hello(app: &mut App, peer: Peer, username: &str) -> Entity {
         let (mut raw, _outgoing, _inbound) = RawConnection::new_for_test_full(16);
-        raw.remote_addr = address.parse().unwrap();
+        raw.set_peer(peer);
         let connection = app
             .world_mut()
             .spawn((
@@ -90,8 +93,17 @@ mod tests {
                 data.into(),
             ));
         app.world_mut().flush();
+        connection
+    }
+
+    fn op_of(app: &mut App, peer: Peer, username: &str) -> Option<OpListEntry> {
+        let connection = hello(app, peer, username);
         let id = app.world().get::<GameProfile>(connection).unwrap().id;
         app.world().resource::<OpList>().get(&id).cloned()
+    }
+
+    fn hello_from(app: &mut App, address: &str, username: &str) -> Option<OpListEntry> {
+        op_of(app, Peer::Known(address.parse().unwrap()), username)
     }
 
     #[test]
@@ -141,6 +153,13 @@ mod tests {
     }
 
     #[test]
+    fn loop_addr_001_a_player_behind_a_loopback_proxy_is_no_operator() {
+        let mut app = server(Some(ServerProfile::Local));
+        let proxy = Peer::BehindProxy("127.0.0.1:50000".parse().unwrap());
+        assert_eq!(op_of(&mut app, proxy, "Proxied"), None);
+    }
+
+    #[test]
     fn loop_cfg_001_the_default_profile_makes_no_operator() {
         let mut app = server(None);
         assert_eq!(hello_from(&mut app, "127.0.0.1:50000", "Local"), None);
@@ -148,8 +167,9 @@ mod tests {
 
     #[test]
     fn loopback_covers_the_v4_block_v6_and_mapped_v4_only() {
+        let known = |ip: &str| Peer::Known((ip.parse::<IpAddr>().unwrap(), 0).into());
         for local in ["127.0.0.1", "127.255.0.9", "::1", "::ffff:127.0.0.1"] {
-            assert!(is_loopback(local.parse().unwrap()), "{local}");
+            assert!(is_loopback(known(local)), "{local}");
         }
         for remote in [
             "192.168.1.2",
@@ -159,7 +179,7 @@ mod tests {
             "::ffff:10.0.0.1",
             "fe80::1",
         ] {
-            assert!(!is_loopback(remote.parse().unwrap()), "{remote}");
+            assert!(!is_loopback(known(remote)), "{remote}");
         }
     }
 }

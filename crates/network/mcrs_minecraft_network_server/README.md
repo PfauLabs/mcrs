@@ -18,9 +18,9 @@ It differs from the game on purpose:
 
 ## Upstreams
 
-`ListenSettings::upstreams` lists the proxies in front of the server by their exact IP address. `Upstream::with_proxy_header` makes the listener read a PROXY protocol header, as [docs/spec/proxy-protocol.md](../../../docs/spec/proxy-protocol.md) states. When two entries have the same address, the first one applies.
+`ListenSettings::upstreams` lists the proxies in front of the server by their exact IP address. `Upstream::any` matches every address, for a server whose port only proxies can reach. `Upstream::with_proxy_header` makes the listener read a PROXY protocol header, as [docs/spec/proxy-protocol.md](../../../docs/spec/proxy-protocol.md) states. An entry with the exact address wins over `Upstream::any`. Of two entries with the same address, the first one applies.
 
-The per-IP accept limit never charges the address of an upstream. The login limits do: without a PROXY header and without Velocity forwarding, they count all players of the proxy as one address.
+A connection from an upstream that gives no address of the player is `Peer::BehindProxy`. The limits for one address, the loopback rights and the session request then use no address. A PROXY header or Velocity forwarding makes the peer `Peer::Known`.
 
 `Upstream::with_frame_hook` takes a function that lays out each compressed frame for a proxy with its own format. This one puts the packet id in front of the zlib stream:
 

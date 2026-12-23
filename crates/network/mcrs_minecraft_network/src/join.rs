@@ -1,7 +1,7 @@
 use crate::JoinError;
 use crate::RawConnection;
 use crate::identity;
-use crate::packet_io::{ByteStream, Inbound, PacketIo, decode_body, decode_whole};
+use crate::packet_io::{ByteStream, Inbound, PacketIo, Peer, decode_body, decode_whole};
 use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_key_exchange::StreamKeyPair;
@@ -177,7 +177,7 @@ pub async fn configure<S: ByteStream>(
     );
     Ok(Joined {
         connection: io.into_raw_connection(
-            join.remote_addr,
+            Peer::Known(join.remote_addr),
             endpoint,
             Inbound::FromServer,
             Identity,

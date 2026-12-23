@@ -2,7 +2,7 @@ use crate::listen_error::EncodeError;
 use crate::session_error::SessionError;
 use bytes::Bytes;
 use mcrs_minecraft_network::packet_io::{ByteStream, Inbound, PacketIo};
-use mcrs_minecraft_network::{ConnectionPackets, DisconnectBodies, FrameHook, RawConnection};
+use mcrs_minecraft_network::{ConnectionPackets, DisconnectBodies, FrameHook, Peer, RawConnection};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::frame::{CloseClass, TransformSelector};
 use mcrs_minecraft_protocol::handshake::Intent;
@@ -128,10 +128,10 @@ async fn close_gracefully<S: ByteStream>(io: PacketIo<S>) {
 pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
     settings: IntentSettings<X>,
     mut io: PacketIo<S>,
-    remote_addr: std::net::SocketAddr,
+    peer: Peer,
     frame_hook: Option<FrameHook>,
 ) -> Result<(), SessionError> {
-    debug!("Handling intent from {}", remote_addr);
+    debug!("Handling intent from {}", peer.nearest_addr());
     let handshake = io.recv_packet::<ServerboundHandshake>().await?;
     let intent = handshake.intent;
     let protocol_version = handshake.protocol_version.0;
@@ -169,7 +169,7 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
                 return refuse_login(io, &reason).await;
             };
             let raw_connection = io.into_raw_connection(
-                remote_addr,
+                peer,
                 profile,
                 Inbound::FromClient,
                 transform,

@@ -175,15 +175,16 @@ clients from loopback. Kind: semantic. Confidence: high.
 
 ### LIM-IP-002: A proxy that does not give the client address
 
-- **Behavior:** when the server is behind a proxy with no Velocity forwarding and no PROXY
-  protocol header, each connection has the address of the proxy. All players then share one
-  address, so LIM-IP-001 refuses the player after the cap, and LIM-RATE-001 refuses a quick
-  login after the capacity of the bucket.
-- **Behavior:** such a setup must turn off the per-IP join cap and the join rate, with no value
-  for the two inputs of LIM-CFG-001. The server does not detect such a setup.
+- **Behavior:** when a proxy gives no client address, the client address is not known
+  (PXP-USE-003). LIM-IP-001 and LIM-RATE-001 do not check such a login. Its joined connection does
+  not count in `K`, and the login takes no token.
+- **Behavior:** the player limit of LIM-FULL-001 applies to such a login.
+- **Behavior:** the server knows a proxy only from the list of upstreams (PXP-CFG-001). The address
+  of a proxy that is not in the list counts as the address of one client. All its players then share
+  the cap and the bucket of that address.
 
-Provenance: `design`. The server cannot tell a proxy from one busy address; only the operator
-knows the setup. Kind: semantic. Confidence: high.
+Provenance: `design`. A check of the address of a proxy counts all its players as one. The server
+cannot tell a proxy that is not in the list from one busy address. Kind: semantic. Confidence: high.
 
 ## 5. The join rate
 

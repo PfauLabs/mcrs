@@ -1,12 +1,12 @@
 use crate::intent::{IntentSettings, handle_intent};
 use crate::proxy_header::read_proxy_header;
 use crate::upstream::Upstream;
-use mcrs_minecraft_network::FrameHook;
 use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_network::{FrameHook, Peer};
 use mcrs_minecraft_protocol::frame::TransformSelector;
 use socket2::SockRef;
 use std::collections::HashMap;
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use tokio::io::AsyncRead;
@@ -139,15 +139,17 @@ pub(crate) async fn start_accept_loop<X: TransformSelector>(
                 tokio::spawn(async move {
                     let _slot = slot;
                     let connection = async {
-                        let remote_addr = if upstream.is_some_and(|upstream| upstream.proxy_header)
-                        {
-                            client_behind_proxy(&mut socket, socket_addr, &gate, per_ip_limit).await
-                        } else {
-                            Some(socket_addr)
+                        let peer = match upstream {
+                            None => Some(Peer::Known(socket_addr)),
+                            Some(upstream) if upstream.proxy_header => {
+                                client_behind_proxy(&mut socket, socket_addr, &gate, per_ip_limit)
+                                    .await
+                            }
+                            Some(_) => Some(Peer::BehindProxy(socket_addr)),
                         };
-                        if let Some(remote_addr) = remote_addr {
+                        if let Some(peer) = peer {
                             let hook = upstream.and_then(|upstream| upstream.frame_hook);
-                            handle_connection(intent, socket, remote_addr, hook).await;
+                            handle_connection(intent, socket, peer, hook).await;
                         }
                     };
                     if let Err(e) = timeout(HANDLE_CONNECTION_TIMEOUT, connection).await {
@@ -165,13 +167,15 @@ pub(crate) async fn start_accept_loop<X: TransformSelector>(
 
 async fn client_behind_proxy<R: AsyncRead + Unpin>(
     socket: &mut R,
-    socket_addr: std::net::SocketAddr,
+    socket_addr: SocketAddr,
     gate: &AcceptGate,
     per_ip_limit: bool,
-) -> Option<std::net::SocketAddr> {
+) -> Option<Peer> {
     match read_proxy_header(socket).await {
-        Ok(None) => Some(socket_addr),
-        Ok(Some(client)) => (!per_ip_limit || gate.admit(client.ip())).then_some(client),
+        Ok(None) => Some(Peer::BehindProxy(socket_addr)),
+        Ok(Some(client)) => {
+            (!per_ip_limit || gate.admit(client.ip())).then_some(Peer::Known(client))
+        }
         Err(e) => {
             warn!("{socket_addr} sent no valid PROXY header: {e}");
             None
@@ -182,9 +186,10 @@ async fn client_behind_proxy<R: AsyncRead + Unpin>(
 async fn handle_connection<X: TransformSelector>(
     intent: IntentSettings<X>,
     stream: tokio::net::TcpStream,
-    remote_addr: std::net::SocketAddr,
+    peer: Peer,
     frame_hook: Option<FrameHook>,
 ) {
+    let remote_addr = peer.nearest_addr();
     if let Err(e) = stream.set_nodelay(true) {
         warn!("Failed to set nodelay on {}: {}", remote_addr, e);
     }
@@ -192,7 +197,7 @@ async fn handle_connection<X: TransformSelector>(
         warn!("Failed to set the send buffer on {}: {}", remote_addr, e);
     }
     let io = PacketIo::new(stream);
-    if let Err(e) = handle_intent(intent, io, remote_addr, frame_hook).await {
+    if let Err(e) = handle_intent(intent, io, peer, frame_hook).await {
         warn!("Error during handshake with {}: {}", remote_addr, e);
     }
 }
@@ -265,15 +270,15 @@ mod tests {
         assert_eq!(client(&header("203.0.113.7"), &gate, true), None);
         assert_eq!(
             client(&header("203.0.113.7"), &gate, false),
-            Some("203.0.113.7:51234".parse().unwrap())
+            Some(Peer::Known("203.0.113.7:51234".parse().unwrap()))
         );
         assert_eq!(
             client(&header("203.0.113.8"), &gate, true),
-            Some("203.0.113.8:51234".parse().unwrap())
+            Some(Peer::Known("203.0.113.8:51234".parse().unwrap()))
         );
         assert_eq!(
             client(b"\r\n\r\n\0\r\nQUIT\n\x20\x00\x00\x00", &gate, true),
-            Some("198.51.100.1:40000".parse().unwrap())
+            Some(Peer::BehindProxy("198.51.100.1:40000".parse().unwrap()))
         );
         let mut charged: Vec<_> = gate
             .buckets

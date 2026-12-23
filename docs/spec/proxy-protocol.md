@@ -64,21 +64,25 @@ Out of scope:
 
 - **Inputs:** a list of upstreams. The default is the empty list. The user configures the list
   through the server network plugin. Each entry has these fields:
-  - an IP address, IPv4 or IPv6;
+  - an IP address, IPv4 or IPv6, or the value "any address";
   - whether the upstream sends a header, which makes it a trusted upstream;
   - an optional frame hook (FRAME-012 of `compression.md`).
-- **Behavior:** each entry is one exact address. An entry has no port, no prefix length and no
-  zone.
+- **Behavior:** an entry with an IP address matches that exact address. An entry has no port, no
+  prefix length and no zone.
+- **Behavior:** an entry for any address matches each TCP connection. The port of the server must
+  then be open only to the proxies. Otherwise a client can connect as a proxy, and it can send a
+  header with a false address.
 - **Behavior:** when the list has no trusted upstream, the listener reads no header on any
   connection.
 - **Behavior:** the server compares the IP address of the socket address with the list. The port
   of the socket address has no effect.
-- **Behavior:** when more than one entry has the address, the first entry applies. The server
-  ignores the other entries.
+- **Behavior:** one entry applies to a connection. An entry with the exact address wins over an
+  entry for any address. Of two entries with the same address, the first one applies.
 
 Provenance: `documentation` for the access filter (PP 2, PP 5: accept the header only from known
 sources). `design` for exact addresses: a deployment has few upstreams, and a list of exact
-addresses has no ambiguity. Kind: semantic. Confidence: high.
+addresses has no ambiguity. `design` for any address: a server that only proxies can reach does not
+have to list each new proxy. Kind: semantic. Confidence: high.
 
 ### PXP-CFG-002: IPv4-mapped addresses
 
@@ -105,7 +109,7 @@ one ban match for each client. Kind: semantic. Confidence: high.
 - **Behavior:** a header from such a connection is not a valid handshake frame. The server
   closes the connection as for each other malformed handshake. The client address stays the
   socket address.
-- **Behavior:** when no entry of PXP-CFG-001 has the socket address, the per-IP accept limit
+- **Behavior:** when no entry of PXP-CFG-001 matches the socket address, the per-IP accept limit
   charges the socket address at the accept. This is the behaviour without this feature.
 - **Behavior:** a connection from an upstream that sends no header gets no charge.
 
@@ -323,6 +327,23 @@ Provenance: `design`. One upstream carries the connections of many players, so a
 upstream throttles all of them. A LOCAL or `UNKNOWN` connection comes from the upstream itself,
 for example a health check. A trusted address gets no protection from a charge, and a refused
 health check marks the server as down. Kind: semantic. Confidence: high.
+
+### PXP-USE-003: Client address that is not known
+
+- **Inputs:** a connection from an upstream whose client address stays the socket address. The
+  upstream sends no header, or the header gives no source address.
+- **Behavior:** the client address is not known. The server uses the socket address only in log
+  lines.
+- **Behavior:** each check that reads the address of a player skips the connection:
+  - the per-IP join cap and the join rate (`connection-limits.md`, LIM-IP-002);
+  - the loopback join (`loopback-operators.md`, LOOP-ADDR-001);
+  - the login as the host of an embedded world, which needs a loopback address;
+  - the field `ip` of the session request (`login.md`).
+- **Behavior:** after a successful Velocity check, the client address is known. It is the forwarded
+  address (FWD-USE-002 of `proxy-forwarding.md`).
+
+Provenance: `design`. The address of a proxy says nothing about the player. Kind: semantic.
+Confidence: high.
 
 ## 7. Intentional deviations
 

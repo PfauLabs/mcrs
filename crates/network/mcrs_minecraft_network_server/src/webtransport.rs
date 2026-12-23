@@ -2,6 +2,7 @@ use crate::accept::{AcceptGate, HANDLE_CONNECTION_TIMEOUT};
 use crate::intent::{IntentSettings, handle_intent};
 use crate::listen_error::ListenError;
 use crate::session_error::SessionError;
+use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::certificate_hash_to_hex;
 use mcrs_minecraft_network::packet_io::{ByteStream, PacketIo};
 use mcrs_minecraft_protocol::frame::TransformSelector;
@@ -128,5 +129,5 @@ async fn handle_session<X: TransformSelector>(
     let session = incoming.await?.accept().await?;
     let stream = BiStream::join(session.accept_bi().await?);
     let io = PacketIo::new(SessionStream { stream, session });
-    handle_intent(intent, io, remote_addr, None).await
+    handle_intent(intent, io, Peer::Known(remote_addr), None).await
 }

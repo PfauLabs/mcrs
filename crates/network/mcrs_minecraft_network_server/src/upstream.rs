@@ -3,7 +3,7 @@ use std::net::IpAddr;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Upstream {
-    address: IpAddr,
+    address: Option<IpAddr>,
     pub(crate) proxy_header: bool,
     pub(crate) frame_hook: Option<FrameHook>,
 }
@@ -12,7 +12,15 @@ impl Upstream {
     #[must_use]
     pub fn new(address: IpAddr) -> Self {
         Self {
-            address: address.to_canonical(),
+            address: Some(address.to_canonical()),
+            ..Self::any()
+        }
+    }
+
+    #[must_use]
+    pub fn any() -> Self {
+        Self {
+            address: None,
             proxy_header: false,
             frame_hook: None,
         }
@@ -32,7 +40,8 @@ impl Upstream {
 
     pub(crate) fn of(peer: IpAddr, upstreams: &[Self]) -> Option<&Self> {
         let peer = peer.to_canonical();
-        upstreams.iter().find(|upstream| upstream.address == peer)
+        let entry = |address| upstreams.iter().find(|entry| entry.address == address);
+        entry(Some(peer)).or_else(|| entry(None))
     }
 }
 
@@ -42,22 +51,26 @@ mod tests {
     use std::net::Ipv4Addr;
 
     #[test]
-    fn pxp_cfg_001_a_peer_gets_the_first_entry_with_its_address() {
+    fn pxp_cfg_001_an_exact_address_wins_over_any_address() {
         let address = |last| Ipv4Addr::new(192, 0, 2, last);
         let upstreams = [2, 1, 1].map(|last| Upstream::new(address(last).into()));
+        let [other, first, repeated] = upstreams;
+        let with_any = [Upstream::any(), other, first, repeated];
+        let position = |peer, upstreams: &[Upstream]| {
+            let found = Upstream::of(peer, upstreams)?;
+            upstreams
+                .iter()
+                .position(|entry| std::ptr::eq(entry, found))
+        };
         let cases = [
-            (IpAddr::from(address(1)), Some(1)),
-            (IpAddr::from(address(1).to_ipv6_mapped()), Some(1)),
-            (IpAddr::from(address(2)), Some(0)),
-            (IpAddr::from(address(3)), None),
+            (IpAddr::from(address(1)), Some(1), Some(2)),
+            (IpAddr::from(address(1).to_ipv6_mapped()), Some(1), Some(2)),
+            (IpAddr::from(address(2)), Some(0), Some(1)),
+            (IpAddr::from(address(3)), None, Some(0)),
         ];
-        for (peer, entry) in cases {
-            let found = Upstream::of(peer, &upstreams).and_then(|found| {
-                upstreams
-                    .iter()
-                    .position(|entry| std::ptr::eq(entry, found))
-            });
-            assert_eq!(found, entry, "{peer}");
+        for (peer, listed, or_any) in cases {
+            assert_eq!(position(peer, &upstreams), listed, "{peer}");
+            assert_eq!(position(peer, &with_any), or_any, "{peer} with any");
         }
     }
 }

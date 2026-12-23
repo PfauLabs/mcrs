@@ -1424,7 +1424,7 @@ Use each condition of the table. Record the reason that the client shows.
 |-----|-------|---------|
 | `username` | the name from `hello` | always |
 | `serverId` | the server hash | always |
-| `ip` | the IP address of the client address, with no port | only when `prevent-proxy-connections` is true |
+| `ip` | the IP address of the client address, with no port | only when `prevent-proxy-connections` is true and the client address is known (PXP-USE-003 of `proxy-protocol.md`) |
 
 - **Behavior:** the server writes the name as the client sent it. It does not change its case.
   The session server decides how it compares names.

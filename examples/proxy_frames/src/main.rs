@@ -18,8 +18,13 @@ fn id_in_front(frame: &CompressedFrame<'_>, body: &mut FrameBody) {
 }
 
 fn main() -> AppExit {
-    let Some(Ok(proxy)) = std::env::args().nth(1).map(|proxy| proxy.parse::<IpAddr>()) else {
-        eprintln!("usage: mcrs_minecraft_proxy_frames <address of the proxy>");
+    let proxy = match std::env::args().nth(1).as_deref() {
+        Some("any") => Some(Upstream::any()),
+        Some(address) => address.parse::<IpAddr>().ok().map(Upstream::new),
+        None => None,
+    };
+    let Some(proxy) = proxy else {
+        eprintln!("usage: mcrs_minecraft_proxy_frames <address of the proxy, or any>");
         return AppExit::error();
     };
     let runtime = match tokio::runtime::Runtime::new() {
@@ -33,13 +38,9 @@ fn main() -> AppExit {
 
     let mut server = MinecraftServerPlugins::default();
     server.network.login.online_mode = false;
-    // The header gives the address of the player. Without it, the login limits count all players
-    // of the proxy as one address.
-    server.network.upstreams = vec![
-        Upstream::new(proxy)
-            .with_proxy_header()
-            .with_frame_hook(id_in_front),
-    ];
+    // The header gives the address of the player. Without it, the limits for one address do not
+    // apply to the players of the proxy.
+    server.network.upstreams = vec![proxy.with_proxy_header().with_frame_hook(id_in_front)];
     "flat".clone_into(&mut server.worlds.preset);
 
     let mut app = App::new();
