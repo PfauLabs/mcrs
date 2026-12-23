@@ -4318,6 +4318,7 @@ dependencies = [
  "mcrs_minecraft_engine_access",
  "mcrs_minecraft_engine_cells",
  "mcrs_minecraft_engine_channel",
+ "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_dimensions",
  "mcrs_minecraft_engine_login",

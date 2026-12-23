@@ -1,12 +1,14 @@
 use crate::accept::{self, AcceptSettings};
 use crate::accept_outcome::AcceptOutcomes;
-use crate::intent::{DisconnectTexts, IntentSettings};
+use crate::forwarding::bungeecord::BungeeCordTrust;
+use crate::intent::{AcceptedConnection, DisconnectTexts, IntentSettings};
 use crate::listen_error::ListenError;
 use crate::status::{StatusFrames, StatusPlayers, StatusSettings};
 use crate::upstream::Upstream;
+use crate::webtransport::WebTransportListening;
 use crate::{lan, webtransport};
 use bytes::Bytes;
-use mcrs_minecraft_network::{ConnectionPackets, KeepAliveSource, RawConnection};
+use mcrs_minecraft_network::{ConnectionPackets, KeepAliveSource};
 use mcrs_minecraft_protocol::frame::TransformSelector;
 use socket2::{Domain, Protocol, Socket, Type};
 use std::net::SocketAddr;
@@ -28,6 +30,7 @@ pub struct ListenSettings<S: TransformSelector> {
     pub hide_online_players: bool,
     pub enable_status: bool,
     pub per_ip_accept_limit: bool,
+    pub bungeecord: Option<BungeeCordTrust>,
     pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
     pub keep_alive: KeepAliveSource,
@@ -37,9 +40,8 @@ pub struct ListenSettings<S: TransformSelector> {
 
 pub struct Listening<S: TransformSelector> {
     pub address: SocketAddr,
-    pub webtransport_address: SocketAddr,
-    pub certificate_hash: [u8; 32],
-    pub connections: Receiver<Box<RawConnection<S::Transform>>>,
+    pub webtransport: Option<WebTransportListening>,
+    pub connections: Receiver<AcceptedConnection<S::Transform>>,
     pub status: StatusFrames,
     pub outcomes: watch::Receiver<AcceptOutcomes>,
     pub accept: PendingAccept<S>,
@@ -48,24 +50,26 @@ pub struct Listening<S: TransformSelector> {
 pub struct PendingAccept<S: TransformSelector> {
     runtime: Handle,
     listener: TcpListener,
-    endpoint: Endpoint<Server>,
+    endpoint: Option<Endpoint<Server>>,
     accept: AcceptSettings,
     intent: IntentSettings<S>,
     bound: SocketAddr,
     announce_on_lan: bool,
     motd: String,
-    connections: Sender<Box<RawConnection<S::Transform>>>,
     outcomes: watch::Sender<AcceptOutcomes>,
+    connections: Sender<AcceptedConnection<S::Transform>>,
 }
 
 impl<S: TransformSelector> PendingAccept<S> {
     pub fn start(self) {
         let _guard = self.runtime.enter();
-        tokio::spawn(webtransport::start_accept_loop(
-            self.intent.clone(),
-            self.endpoint,
-            self.outcomes.clone(),
-        ));
+        if let Some(endpoint) = self.endpoint {
+            tokio::spawn(webtransport::start_accept_loop(
+                self.intent.clone(),
+                endpoint,
+                self.outcomes.clone(),
+            ));
+        }
         let bound = self.bound;
         match lan::announce_port(bound, self.announce_on_lan) {
             Ok(port) => {
@@ -134,6 +138,10 @@ pub fn listen<S: TransformSelector>(
             hide_online_players: settings.hide_online_players,
         },
     };
+    let accept = AcceptSettings {
+        per_ip_limit: settings.per_ip_accept_limit && settings.bungeecord.is_none(),
+        upstreams: settings.upstreams,
+    };
     let intent = IntentSettings {
         enable_status: settings.enable_status,
         accepts_transfers: settings.accepts_transfers,
@@ -145,22 +153,29 @@ pub fn listen<S: TransformSelector>(
         },
         selector: settings.selector,
         wake: settings.wake,
-    };
-    let accept = AcceptSettings {
-        per_ip_limit: settings.per_ip_accept_limit,
-        upstreams: settings.upstreams,
+        bungeecord: settings.bungeecord,
     };
     status.publish(&StatusPlayers::default())?;
 
-    let (endpoint, webtransport_address, certificate_hash) = {
+    let (endpoint, webtransport) = if intent.bungeecord.is_some() {
+        (None, None)
+    } else {
         let _guard = runtime.enter();
-        webtransport::bind(settings.address)?
+        let (endpoint, listening) = webtransport::bind(settings.address)?;
+        (Some(endpoint), Some(listening))
     };
+    if let Some(BungeeCordTrust::Unverified) = &intent.bungeecord {
+        warn!(
+            "BungeeCord forwarding is on without a token: any peer that reaches the TCP port \
+             {bound} can join as any player, so a firewall must admit the proxy alone; the proxy \
+             must have ip_forward on, because otherwise a client forges its identity through the \
+             proxy"
+        );
+    }
 
     Ok(Listening {
         address: bound,
-        webtransport_address,
-        certificate_hash,
+        webtransport,
         connections,
         status,
         outcomes,

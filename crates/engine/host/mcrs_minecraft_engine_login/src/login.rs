@@ -14,7 +14,9 @@ use mcrs_minecraft_engine_connection::{
 };
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::Peer;
-use mcrs_minecraft_network_server::{ForwardingRefusal, ForwardingSecret, forwarding_query};
+use mcrs_minecraft_network_server::{
+    ForwardedIdentity, ForwardingRefusal, ForwardingSecret, forwarding_query,
+};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::login::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
@@ -138,7 +140,7 @@ pub struct AwaitingForwarding;
 pub(crate) fn handle_hello_packet(
     event: On<Received<ServerboundHello<'static>>>,
     mut query: Query<
-        &mut ServerSideConnection,
+        (&mut ServerSideConnection, Option<&ForwardedIdentity>),
         (
             Without<LoginState>,
             Without<AwaitingForwarding>,
@@ -150,7 +152,7 @@ pub(crate) fn handle_hello_packet(
     host: Option<Res<WorldHost>>,
     mut commands: Commands,
 ) {
-    let (Ok(mut con), Some(pkt)) = (query.get_mut(event.entity), event.packet()) else {
+    let (Ok((mut con, identity)), Some(pkt)) = (query.get_mut(event.entity), event.packet()) else {
         return;
     };
     if !is_valid_player_name(&pkt.username) {
@@ -160,6 +162,16 @@ pub(crate) fn handle_hello_packet(
             DisconnectCause::InvalidName,
             invalid_player_name_reason(),
         );
+        return;
+    }
+    if let Some(identity) = identity.cloned() {
+        let profile = GameProfile {
+            id: identity.id,
+            username: pkt.username.0.to_owned(),
+            properties: identity.properties,
+        };
+        commands.entity(event.entity).remove::<ForwardedIdentity>();
+        request_auth(commands, event.entity, profile);
         return;
     }
     if forwarding.is_some() {

@@ -28,11 +28,13 @@ use mcrs_minecraft_engine_metrics::{
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::Language;
-use mcrs_minecraft_network_server::{EmptyForwardingSecret, ForwardingSecret, Upstream};
+use mcrs_minecraft_network_server::{
+    BungeeCordTrust, Forwarding, ForwardingSecret, GuardTokens, Upstream,
+};
 use mcrs_minecraft_protocol_translation::Selector;
 use mcrs_minecraft_random::zoom::obfuscate_seed;
 use mcrs_minecraft_server::MinecraftServerPlugins;
-use mcrs_minecraft_server_settings::ServerSettings;
+use mcrs_minecraft_server_settings::{ForwardingMode, ServerSettings};
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
@@ -245,19 +247,36 @@ fn login_settings(settings: &ServerSettings) -> LoginSettings {
     }
 }
 
-fn network(
-    settings: &ServerSettings,
-    world: Option<&Path>,
-) -> Result<ServerNetworkPlugin, EmptyForwardingSecret> {
+fn forwarding(settings: &ServerSettings) -> Result<Option<Forwarding>, String> {
+    if settings.forwarding != ForwardingMode::BungeeCord && !settings.forwarding_tokens.is_empty() {
+        return Err(
+            "MCRS_FORWARDING_TOKENS is set, but the selected mode checks no token; set \
+             MCRS_FORWARDING=bungeecord or remove MCRS_FORWARDING_TOKENS"
+                .to_owned(),
+        );
+    }
+    Ok(match settings.forwarding {
+        ForwardingMode::Off => None,
+        ForwardingMode::Velocity => Some(Forwarding::Velocity(
+            ForwardingSecret::new(&settings.forwarding_secret.0)
+                .map_err(|error| format!("MCRS_FORWARDING_SECRET: {error}"))?,
+        )),
+        ForwardingMode::BungeeCord => Some(Forwarding::BungeeCord(BungeeCordTrust::Tokens(
+            GuardTokens::new(settings.forwarding_tokens.iter().map(|token| &token.0))
+                .map_err(|error| format!("MCRS_FORWARDING_TOKENS: {error}"))?,
+        ))),
+        ForwardingMode::BungeeCordUnverified => {
+            Some(Forwarding::BungeeCord(BungeeCordTrust::Unverified))
+        }
+    })
+}
+
+fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetworkPlugin, String> {
     let defaults = ServerNetworkPlugin::default();
     let mut bind_address = defaults.bind_address;
     if let Some(port) = settings.port {
         bind_address.set_port(port);
     }
-    let forwarding = settings
-        .forwarding
-        .then(|| ForwardingSecret::new(&settings.forwarding_secret))
-        .transpose()?;
     Ok(ServerNetworkPlugin {
         bind_address,
         announce_on_lan: settings.lan_announce,
@@ -269,7 +288,7 @@ fn network(
         hide_online_players: settings.hide_online_players,
         enable_status: settings.enable_status,
         login: login_settings(settings),
-        forwarding,
+        forwarding: forwarding(settings)?,
         upstreams: settings
             .proxy_upstreams
             .iter()
@@ -333,5 +352,67 @@ async fn shutdown_signal() {
     if let Err(error) = tokio::signal::ctrl_c().await {
         bevy_log::error!("Ctrl+C is not handled: {error}");
         std::future::pending::<()>().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use mcrs_minecraft_network_server::{EmptyForwardingSecret, GuardTokensError};
+
+    use super::*;
+
+    #[test]
+    fn fwd_cfg_001_003_each_mode_takes_its_own_secret_or_tokens() {
+        let velocity = Ok("Some(Velocity(ForwardingSecret(..)))".to_owned());
+        let bungeecord = Ok("Some(BungeeCord(Tokens(GuardTokens(2))))".to_owned());
+        let unverified = Ok("Some(BungeeCord(Unverified))".to_owned());
+        let no_secret = Err(format!("MCRS_FORWARDING_SECRET: {EmptyForwardingSecret}"));
+        let tokens_error =
+            |error: GuardTokensError| Err(format!("MCRS_FORWARDING_TOKENS: {error}"));
+        let unchecked = Err(
+            "MCRS_FORWARDING_TOKENS is set, but the selected mode checks no token; set \
+             MCRS_FORWARDING=bungeecord or remove MCRS_FORWARDING_TOKENS"
+                .to_owned(),
+        );
+        let cases = [
+            ("off", "", "", Ok("None".to_owned())),
+            ("velocity", "a-secret", "", velocity),
+            ("velocity", "", "", no_secret),
+            ("bungeecord", "", "a-token,b-token", bungeecord),
+            (
+                "bungeecord",
+                "",
+                "",
+                tokens_error(GuardTokensError::NoToken),
+            ),
+            (
+                "bungeecord",
+                "",
+                "a-token,",
+                tokens_error(GuardTokensError::EmptyToken),
+            ),
+            ("bungeecord-unverified", "", "", unverified),
+            ("off", "", "a-token", unchecked.clone()),
+            ("velocity", "a-secret", "a-token", unchecked.clone()),
+            ("bungeecord-unverified", "", "a-token", unchecked),
+        ];
+        let read = |mode: &str, secret: &str, tokens: &str| {
+            ServerSettings::read(
+                |name| match name {
+                    "FORWARDING" => Some(mode.to_owned()),
+                    "FORWARDING_SECRET" => Some(secret.to_owned()),
+                    "FORWARDING_TOKENS" => Some(tokens.to_owned()),
+                    _ => None,
+                },
+                |error| panic!("{error}"),
+            )
+        };
+        for (mode, secret, tokens, expected) in cases {
+            assert_eq!(
+                forwarding(&read(mode, secret, tokens)).map(|forwarding| format!("{forwarding:?}")),
+                expected,
+                "{mode} {secret:?} {tokens:?}"
+            );
+        }
     }
 }

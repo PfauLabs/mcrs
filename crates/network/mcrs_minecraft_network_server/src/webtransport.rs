@@ -19,6 +19,12 @@ use wtransport::endpoint::endpoint_side::Server;
 use wtransport::stream::BiStream;
 use wtransport::{Connection, Endpoint, Identity, RecvStream, SendStream, ServerConfig};
 
+#[derive(Clone, Copy, Debug)]
+pub struct WebTransportListening {
+    pub address: SocketAddr,
+    pub certificate_hash: [u8; 32],
+}
+
 pub(crate) struct SessionStream<S> {
     stream: S,
     session: Connection,
@@ -70,7 +76,7 @@ impl ByteStream for SessionStream<BiStream> {
 
 pub(crate) fn bind(
     address: SocketAddr,
-) -> Result<(Endpoint<Server>, SocketAddr, [u8; 32]), ListenError> {
+) -> Result<(Endpoint<Server>, WebTransportListening), ListenError> {
     let identity = Identity::self_signed(["localhost", "127.0.0.1", "::1"])?;
     let certificate_hash = *identity
         .certificate_chain()
@@ -84,10 +90,16 @@ pub(crate) fn bind(
         .with_identity(identity)
         .build();
     let endpoint = Endpoint::server(config)?;
-    let bound = endpoint.local_addr()?;
+    let address = endpoint.local_addr()?;
     let hex = certificate_hash_to_hex(&certificate_hash);
-    info!("WebTransport listening on {bound} (certificate hash {hex})");
-    Ok((endpoint, bound, certificate_hash))
+    info!("WebTransport listening on {address} (certificate hash {hex})");
+    Ok((
+        endpoint,
+        WebTransportListening {
+            address,
+            certificate_hash,
+        },
+    ))
 }
 
 pub(crate) async fn start_accept_loop<X: TransformSelector>(

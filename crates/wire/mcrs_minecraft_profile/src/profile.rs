@@ -11,7 +11,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use mcrs_minecraft_codec::IntArray;
 
 use crate::player_name::{ProfileNameError, check_player_name, owned_player_name, player_name};
-use crate::property::{check_property, grouped_by_name, is_grouped_by_name, properties};
+use crate::property::{check_properties, grouped_by_name, is_grouped_by_name, properties};
 use crate::{
     GameProfileValue, MAX_PROPERTIES, PlayerModelType, PlayerName, ProfileError, ProfileIdentity,
     Property, ints_uuid, uuid_ints,
@@ -54,12 +54,7 @@ impl Profile {
         if let Some(name) = name {
             check_player_name(&name.0)?;
         }
-        for property in properties {
-            check_property(property)?;
-        }
-        if properties.len() > MAX_PROPERTIES {
-            return Err(ProfileError::TooManyProperties(properties.len()));
-        }
+        check_properties(properties)?;
         if !is_grouped_by_name(properties) {
             return Err(ProfileError::UngroupedProperties);
         }

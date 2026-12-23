@@ -1,6 +1,7 @@
 use alloc::borrow::ToOwned;
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::fmt;
 use core::net::{IpAddr, SocketAddr};
 use core::num::NonZeroUsize;
 
@@ -8,6 +9,23 @@ use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_game_mode::GameMode;
 
 use crate::setting_error::SettingError;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ForwardingMode {
+    Off,
+    Velocity,
+    BungeeCord,
+    BungeeCordUnverified,
+}
+
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Secret(pub String);
+
+impl fmt::Debug for Secret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Secret(..)")
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -27,8 +45,9 @@ pub struct ServerSettings {
     pub online_mode: bool,
     pub prevent_proxy_connections: bool,
     pub key_rotation_period_seconds: u32,
-    pub forwarding: bool,
-    pub forwarding_secret: String,
+    pub forwarding: ForwardingMode,
+    pub forwarding_secret: Secret,
+    pub forwarding_tokens: Vec<Secret>,
     pub proxy_upstreams: Vec<IpAddr>,
     pub local_packs: Vec<String>,
     pub spawn: Option<[f64; 3]>,
@@ -55,8 +74,9 @@ impl Default for ServerSettings {
             online_mode: true,
             prevent_proxy_connections: false,
             key_rotation_period_seconds: 60,
-            forwarding: false,
-            forwarding_secret: String::new(),
+            forwarding: ForwardingMode::Off,
+            forwarding_secret: Secret::default(),
+            forwarding_tokens: Vec::new(),
             proxy_upstreams: Vec::new(),
             local_packs: Vec::new(),
             spawn: None,
@@ -118,8 +138,17 @@ impl ServerSettings {
                     |raw| raw.parse().ok(),
                 )
                 .unwrap_or(defaults.key_rotation_period_seconds),
-            forwarding: reader.flag("FORWARDING", defaults.forwarding),
-            forwarding_secret: lookup("FORWARDING_SECRET").unwrap_or(defaults.forwarding_secret),
+            forwarding: reader
+                .read(
+                    "FORWARDING",
+                    "off, velocity, bungeecord or bungeecord-unverified",
+                    forwarding_mode,
+                )
+                .unwrap_or(defaults.forwarding),
+            forwarding_secret: lookup("FORWARDING_SECRET")
+                .map_or(defaults.forwarding_secret, Secret),
+            forwarding_tokens: lookup("FORWARDING_TOKENS")
+                .map_or(defaults.forwarding_tokens, |raw| tokens(&raw)),
             proxy_upstreams: reader
                 .read(
                     "PROXY_UPSTREAMS",
@@ -186,15 +215,40 @@ impl<L: Fn(&str) -> Option<String>, R: FnMut(SettingError)> Reader<'_, L, R> {
     }
 
     fn flag(&mut self, name: &'static str, default: bool) -> bool {
-        self.read(name, "on or off", |raw| {
-            match raw.to_ascii_lowercase().as_str() {
-                "on" | "1" | "true" | "yes" => Some(true),
-                "off" | "0" | "false" | "no" => Some(false),
-                _ => None,
-            }
-        })
-        .unwrap_or(default)
+        self.read(name, "on or off", flag).unwrap_or(default)
     }
+}
+
+fn flag(raw: &str) -> Option<bool> {
+    match raw.to_ascii_lowercase().as_str() {
+        "on" | "1" | "true" | "yes" => Some(true),
+        "off" | "0" | "false" | "no" => Some(false),
+        _ => None,
+    }
+}
+
+fn forwarding_mode(raw: &str) -> Option<ForwardingMode> {
+    match raw.to_ascii_lowercase().as_str() {
+        "velocity" => Some(ForwardingMode::Velocity),
+        "bungeecord" => Some(ForwardingMode::BungeeCord),
+        "bungeecord-unverified" => Some(ForwardingMode::BungeeCordUnverified),
+        _ => flag(raw).map(|on| {
+            if on {
+                ForwardingMode::Velocity
+            } else {
+                ForwardingMode::Off
+            }
+        }),
+    }
+}
+
+fn tokens(raw: &str) -> Vec<Secret> {
+    if raw.trim().is_empty() {
+        return Vec::new();
+    }
+    raw.split(',')
+        .map(|token| Secret(token.trim().to_owned()))
+        .collect()
 }
 
 fn pack_folder(name: &str) -> bool {
@@ -215,8 +269,8 @@ fn seed(raw: &str) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use alloc::vec;
     use alloc::vec::Vec;
+    use alloc::{format, vec};
 
     fn read(pairs: &[(&str, &str)]) -> (ServerSettings, Vec<&'static str>) {
         let mut rejected = Vec::new();
@@ -250,8 +304,9 @@ mod tests {
             ("ONLINE_MODE", "off"),
             ("PREVENT_PROXY_CONNECTIONS", "true"),
             ("KEY_ROTATION_PERIOD_SECONDS", " 15 "),
-            ("FORWARDING", "on"),
+            ("FORWARDING", " BungeeCord "),
             ("FORWARDING_SECRET", " secret "),
+            ("FORWARDING_TOKENS", " first, second ,,"),
             ("PROXY_UPSTREAMS", " 192.0.2.1, ::1 "),
             ("LOCAL_PACKS", " worldgen, ,probe "),
             ("SPAWN", " 1.5, 70 ,-3 "),
@@ -277,8 +332,11 @@ mod tests {
                 online_mode: false,
                 prevent_proxy_connections: true,
                 key_rotation_period_seconds: 15,
-                forwarding: true,
-                forwarding_secret: " secret ".to_owned(),
+                forwarding: ForwardingMode::BungeeCord,
+                forwarding_secret: Secret(" secret ".to_owned()),
+                forwarding_tokens: ["first", "second", "", ""]
+                    .map(|token| Secret(token.to_owned()))
+                    .to_vec(),
                 proxy_upstreams: vec![[192, 0, 2, 1].into(), core::net::Ipv6Addr::LOCALHOST.into()],
                 local_packs: vec!["worldgen".to_owned(), "probe".to_owned()],
                 spawn: Some([1.5, 70.0, -3.0]),
@@ -288,6 +346,51 @@ mod tests {
             }
         );
         assert_eq!(rejected, ["ENABLE_STATUS"]);
+    }
+
+    #[test]
+    fn fwd_cfg_001_each_spelling_names_its_forwarding_mode() {
+        for (mode, spellings) in [
+            (ForwardingMode::Off, &["off", "0", "False", "no"][..]),
+            (
+                ForwardingMode::Velocity,
+                &["velocity", "Velocity", "ON", "1", "true", "yes"],
+            ),
+            (ForwardingMode::BungeeCord, &["bungeecord", "BungeeCord"]),
+            (
+                ForwardingMode::BungeeCordUnverified,
+                &["bungeecord-unverified", "BUNGEECORD-UNVERIFIED"],
+            ),
+        ] {
+            for spelling in spellings {
+                let expected = ServerSettings {
+                    forwarding: mode,
+                    ..ServerSettings::default()
+                };
+                assert_eq!(
+                    read(&[("FORWARDING", spelling)]),
+                    (expected, vec![]),
+                    "{spelling}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fwd_bc_005_tokens_are_absent_when_empty_and_hidden_from_debug() {
+        assert_eq!(
+            read(&[("FORWARDING_TOKENS", " ")]),
+            (ServerSettings::default(), vec![])
+        );
+        let (settings, _) = read(&[
+            ("FORWARDING_SECRET", "a-secret"),
+            ("FORWARDING_TOKENS", "a-token"),
+        ]);
+        let printed = format!("{settings:?}");
+        assert!(
+            !printed.contains("a-secret") && !printed.contains("a-token"),
+            "{printed}"
+        );
     }
 
     #[test]

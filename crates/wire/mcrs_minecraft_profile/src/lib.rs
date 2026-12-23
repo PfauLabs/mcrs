@@ -13,5 +13,5 @@ pub use player_name::PlayerName;
 pub use profile::{Profile, SkinPatch};
 pub use profile_error::{MAX_PROPERTIES, ProfileError};
 pub use profile_identity::{GameProfileValue, ProfileIdentity};
-pub use property::{Property, grouped_by_name};
+pub use property::{Property, check_properties, grouped_by_name};
 pub use uuid_ints::{ints_uuid, uuid_ints};

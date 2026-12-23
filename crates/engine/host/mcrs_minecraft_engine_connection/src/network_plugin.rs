@@ -8,9 +8,10 @@ use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::{KeepAliveSource, RawConnection, certificate_hash_to_hex};
+use mcrs_minecraft_network::{KeepAliveSource, certificate_hash_to_hex};
 use mcrs_minecraft_network_server::{
-    AcceptOutcomes, DisconnectTexts, ListenError, ListenSettings, Upstream, default_favicon, listen,
+    AcceptOutcomes, AcceptedConnection, BungeeCordTrust, DisconnectTexts, ListenError,
+    ListenSettings, Upstream, default_favicon, listen,
 };
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
@@ -31,6 +32,7 @@ pub struct NetworkPlugin {
     pub rate_limit: InboundRateLimit,
     pub nbt_budget: NbtBudget,
     pub per_ip_accept_limit: bool,
+    pub bungeecord: Option<BungeeCordTrust>,
     pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
     pub selector: Selector,
@@ -50,6 +52,7 @@ impl Default for NetworkPlugin {
             rate_limit: InboundRateLimit::default(),
             nbt_budget: NbtBudget::default(),
             per_ip_accept_limit: true,
+            bungeecord: None,
             upstreams: Vec::new(),
             disconnect: DisconnectTexts::default(),
             selector: Selector::default(),
@@ -120,6 +123,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             hide_online_players: plugin.hide_online_players,
             enable_status: plugin.enable_status,
             per_ip_accept_limit: plugin.per_ip_accept_limit,
+            bungeecord: plugin.bungeecord.clone(),
             upstreams: plugin.upstreams.clone(),
             disconnect: plugin.disconnect.clone(),
             keep_alive: KeepAliveSource::Connection,
@@ -140,10 +144,12 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             .run_if(status_due)
             .in_set(NetworkSet::RefreshStatus),
     );
-    app.insert_resource(WebTransportEndpoint {
-        address: listening.webtransport_address,
-        certificate_hash: listening.certificate_hash,
-    });
+    if let Some(webtransport) = listening.webtransport {
+        app.insert_resource(WebTransportEndpoint {
+            address: webtransport.address,
+            certificate_hash: webtransport.certificate_hash,
+        });
+    }
 
     let mut pending = Some(listening.accept);
     let start_accept_loop = move || {
@@ -163,11 +169,11 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
 }
 
 #[derive(Resource)]
-struct NewConnections(Receiver<Box<RawConnection<Transform>>>);
+struct NewConnections(Receiver<AcceptedConnection<Transform>>);
 
 fn add_connection_spawner(
     app: &mut App,
-    new_sessions_recv: Receiver<Box<RawConnection<Transform>>>,
+    new_sessions_recv: Receiver<AcceptedConnection<Transform>>,
 ) {
     app.insert_resource(NewConnections(new_sessions_recv));
     app.add_systems(
@@ -193,12 +199,15 @@ fn spawn_new_raw_connections(world: &mut World) {
     world.try_resource_scope(|world, mut new: Mut<NewConnections>| {
         for _ in 0..new.0.len() {
             match new.0.try_recv() {
-                Ok(session) => world.spawn((
-                    ServerSideConnection { raw: session },
-                    ConnectionState::Login,
-                )),
+                Ok(AcceptedConnection { raw, identity }) => {
+                    let mut connection =
+                        world.spawn((ServerSideConnection { raw }, ConnectionState::Login));
+                    if let Some(identity) = identity {
+                        connection.insert(identity);
+                    }
+                }
                 Err(_) => break,
-            };
+            }
         }
     });
 }

@@ -30,7 +30,7 @@ use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::ReceivedPacket;
-use mcrs_minecraft_network_server::ForwardingSecret;
+use mcrs_minecraft_network_server::{ForwardedIdentity, ForwardingSecret};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{
@@ -1288,15 +1288,30 @@ fn wl_enf_003_an_add_does_not_disconnect_an_operator_that_is_not_listed() {
     assert!(connected(&app, &client));
 }
 
-fn forwarding_server() -> App {
-    let mut app = server(Some(WorldHost {
+fn owner_server() -> App {
+    server(Some(WorldHost {
         name: "Steve".to_owned(),
         id: OPERATOR,
-    }));
+    }))
+}
+
+fn forwarding_server() -> App {
+    let mut app = owner_server();
     app.insert_resource(ProxyForwarding(
         ForwardingSecret::new(crate::connection::proxy_forwarding::SECRET).unwrap(),
     ));
     app
+}
+
+fn connect_forwarded(app: &mut App) -> Client {
+    let client = connect_from(app, "203.0.113.7:40000");
+    app.world_mut()
+        .entity_mut(client.connection)
+        .insert(ForwardedIdentity {
+            id: crate::connection::proxy_forwarding::FORWARDED_ID,
+            properties: crate::connection::proxy_forwarding::forwarded_properties(),
+        });
+    client
 }
 
 fn send_answer(app: &mut App, client: &Client, message_id: i32, payload: Option<&[u8]>) {
@@ -1430,6 +1445,63 @@ fn fwd_chk_001_a_refused_forwarding_answer_ends_the_login_with_its_reason() {
         send_answer(&mut app, &client, message_id.unwrap_or(sent_id), payload);
         assert_eq!(login_disconnect_reason(&client.received(&mut app)), reason);
         assert!(!connected(&app, &client), "{reason}");
+    }
+}
+
+#[test]
+fn fwd_bc_006_a_bungeecord_login_takes_the_forwarded_identity_without_a_query() {
+    for mut app in [owner_server(), forwarding_server()] {
+        let mut client = connect_forwarded(&mut app);
+        send_hello(&mut app, &client, "Steve", STEVE);
+
+        assert_eq!(
+            app.world().get::<GameProfile>(client.connection),
+            Some(&GameProfile {
+                id: crate::connection::proxy_forwarding::FORWARDED_ID,
+                username: "Steve".to_owned(),
+                properties: crate::connection::proxy_forwarding::forwarded_properties(),
+            })
+        );
+        assert_eq!(
+            app.world()
+                .get::<ServerSideConnection>(client.connection)
+                .unwrap()
+                .peer(),
+            Peer::Known("203.0.113.7:40000".parse().unwrap())
+        );
+        assert_eq!(
+            app.world().get::<ForwardedIdentity>(client.connection),
+            None,
+            "the session keeps the profile once"
+        );
+        assert_eq!(
+            ids(&client.received(&mut app)),
+            [LoginCompression::ID, ClientboundLoginFinished::ID]
+        );
+    }
+}
+
+#[test]
+fn fwd_bc_006_a_bungeecord_login_refuses_a_query_answer_and_an_invalid_name() {
+    let mut app = owner_server();
+    let mut answering = connect_forwarded(&mut app);
+    let payload = crate::connection::proxy_forwarding::FORWARDED_PAYLOAD;
+    send_answer(&mut app, &answering, 0, Some(&payload));
+    let mut unnamed = connect_forwarded(&mut app);
+    send_hello(&mut app, &unnamed, "Ste ve", STEVE);
+
+    for (client, key) in [
+        (
+            &mut answering,
+            "multiplayer.disconnect.unexpected_query_response",
+        ),
+        (&mut unnamed, "disconnect.genericReason"),
+    ] {
+        assert_eq!(
+            login_disconnect_reason(&client.received(&mut app))["translate"],
+            key
+        );
+        assert!(!connected(&app, client), "{key}");
     }
 }
 

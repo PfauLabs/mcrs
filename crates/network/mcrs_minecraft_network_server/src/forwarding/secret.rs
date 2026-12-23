@@ -58,6 +58,7 @@ pub struct ForwardedPlayer {
 pub enum ForwardingRefusal {
     UnexpectedAnswer,
     NoPayload,
+    NoForwardedData,
     Unverified,
     UnsupportedVersion,
     Malformed,
@@ -72,6 +73,9 @@ impl ForwardingRefusal {
                 Vec::new(),
             ),
             Self::NoPayload => Text::text("This server requires you to connect with Velocity."),
+            Self::NoForwardedData => {
+                Text::text("This server requires you to connect with BungeeCord.")
+            }
             Self::Unverified => Text::text("Unable to verify player details"),
             Self::UnsupportedVersion => Text::text("Unsupported forwarding version"),
             Self::Malformed => Text::text("Malformed player details"),

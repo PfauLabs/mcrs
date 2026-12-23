@@ -50,11 +50,20 @@ pub(crate) fn same_groups(left: &[Property], right: &[Property]) -> bool {
         })
 }
 
-pub(crate) fn check_property(property: &Property) -> Result<(), ProfileError<'_>> {
-    BoundedString::<64>::check(&property.name)?;
-    BoundedString::<32767>::check(&property.value)?;
-    if let Some(signature) = &property.signature {
-        BoundedString::<1024>::check(signature)?;
+fn check_property_name(name: &str) -> Result<(), ProfileError<'_>> {
+    Ok(BoundedString::<64>::check(name)?)
+}
+
+pub fn check_properties(properties: &[Property]) -> Result<(), ProfileError<'_>> {
+    for property in properties {
+        check_property_name(&property.name)?;
+        BoundedString::<32767>::check(&property.value)?;
+        if let Some(signature) = &property.signature {
+            BoundedString::<1024>::check(signature)?;
+        }
+    }
+    if properties.len() > MAX_PROPERTIES {
+        return Err(ProfileError::TooManyProperties(properties.len()));
     }
     Ok(())
 }
@@ -71,14 +80,7 @@ pub(crate) fn properties<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Property
 
         fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
             let properties = Vec::<Property>::deserialize(value::SeqAccessDeserializer::new(seq))?;
-            if properties.len() > MAX_PROPERTIES {
-                return Err(A::Error::custom(ProfileError::TooManyProperties(
-                    properties.len(),
-                )));
-            }
-            for property in &properties {
-                check_property(property).map_err(A::Error::custom)?;
-            }
+            check_properties(&properties).map_err(A::Error::custom)?;
             Ok(grouped_by_name(properties))
         }
 
@@ -92,21 +94,18 @@ pub(crate) fn properties<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Property
                         "Cannot have more than {MAX_PROPERTIES} properties, but was {names}"
                     )));
                 }
-                for value in values {
-                    let property = Property {
-                        name: name.clone(),
-                        value,
-                        signature: None,
-                    };
-                    check_property(&property).map_err(A::Error::custom)?;
-                    properties.push(property);
+                check_property_name(&name).map_err(A::Error::custom)?;
+                let count = properties.len().saturating_add(values.len());
+                if count > MAX_PROPERTIES {
+                    return Err(A::Error::custom(ProfileError::TooManyProperties(count)));
                 }
+                properties.extend(values.into_iter().map(|value| Property {
+                    name: name.clone(),
+                    value,
+                    signature: None,
+                }));
             }
-            if properties.len() > MAX_PROPERTIES {
-                return Err(A::Error::custom(ProfileError::TooManyProperties(
-                    properties.len(),
-                )));
-            }
+            check_properties(&properties).map_err(A::Error::custom)?;
             Ok(grouped_by_name(properties))
         }
     }

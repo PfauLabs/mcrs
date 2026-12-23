@@ -6,7 +6,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::{IntoText, Text};
 use std::borrow::Cow;
 
-#[derive(Debug, Clone, Component, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Component, serde::Serialize, serde::Deserialize)]
 pub struct GameProfile {
     pub id: uuid::Uuid,
     pub username: String,

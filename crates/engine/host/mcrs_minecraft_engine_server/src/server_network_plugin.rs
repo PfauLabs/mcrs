@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_connection::InboundRateLimit;
 use mcrs_minecraft_engine_connection::NetworkPlugin;
 use mcrs_minecraft_engine_player_state::ClientInfoPlugin;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network_server::{DisconnectTexts, ForwardingSecret, Upstream, default_favicon};
+use mcrs_minecraft_network_server::{DisconnectTexts, Forwarding, Upstream, default_favicon};
 use mcrs_minecraft_protocol_translation::Selector;
 
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
@@ -32,7 +32,7 @@ pub struct ServerNetworkPlugin {
     pub nbt_budget: NbtBudget,
     pub profile: ServerProfile,
     pub login: LoginSettings,
-    pub forwarding: Option<ForwardingSecret>,
+    pub forwarding: Option<Forwarding>,
     pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
     pub selector: Selector,
@@ -85,6 +85,11 @@ impl Plugin for ServerNetworkPlugin {
             app.world_mut().write_message(AppExit::from_code(2));
             return;
         }
+        let (velocity, bungeecord) = match self.forwarding.clone() {
+            Some(Forwarding::Velocity(secret)) => (Some(secret), None),
+            Some(Forwarding::BungeeCord(trust)) => (None, Some(trust)),
+            None => (None, None),
+        };
         app.insert_resource(KnownPackOffer(self.offer_known_packs));
         app.add_plugins(NetworkPlugin {
             address: self.bind_address,
@@ -98,6 +103,7 @@ impl Plugin for ServerNetworkPlugin {
             rate_limit: self.rate_limit,
             nbt_budget: self.nbt_budget,
             per_ip_accept_limit: self.forwarding.is_none(),
+            bungeecord,
             upstreams: self.upstreams.clone(),
             disconnect: self.disconnect.clone(),
             selector: self.selector,
@@ -114,8 +120,8 @@ impl Plugin for ServerNetworkPlugin {
         app.add_plugins(StatusPlugin);
         app.add_plugins(ShutdownPlugin);
         app.insert_resource(self.profile);
-        if let Some(secret) = &self.forwarding {
-            app.insert_resource(ProxyForwarding(secret.clone()));
+        if let Some(secret) = velocity {
+            app.insert_resource(ProxyForwarding(secret));
         }
     }
 }
