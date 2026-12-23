@@ -637,11 +637,39 @@ fn rest_rotations(rig: &Rig, geometry: &BakedGeometry) -> Vec<Option<Vec3>> {
         .collect()
 }
 
-fn has_constant_weight(weight: &Expression, blend: &Expression) -> bool {
-    weight
-        .as_constant()
-        .zip(blend.as_constant())
-        .is_some_and(|(weight, blend)| (weight.as_number() * blend.as_number()).is_finite())
+fn shader_weight_bound(
+    rig: &Rig,
+    weight: &Expression,
+    written_in_channels: &[VariableSlot],
+) -> Option<f32> {
+    match classify_expr(rig, weight, written_in_channels) {
+        ExprClass::Constant => weight.as_constant().map(|value| value.as_number().abs()),
+        ExprClass::Pure(program)
+            if !reads_input_record(rig, &program) && !reads_anim_time(rig, &program) =>
+        {
+            let bound = program.result().largest_magnitude();
+            (bound <= SAMPLE_LIMIT).then_some(bound)
+        }
+        ExprClass::Pure(_) | ExprClass::State => None,
+    }
+}
+
+fn is_shader_weight(
+    rig: &Rig,
+    weight: &Expression,
+    blend: &Expression,
+    written_in_channels: &[VariableSlot],
+) -> bool {
+    shader_weight_bound(rig, weight, written_in_channels)
+        .zip(shader_weight_bound(rig, blend, written_in_channels))
+        .is_some_and(|(weight, blend)| (weight * blend).is_finite())
+}
+
+fn needs_start_time(entry: &AnimateEntry, clip: &Clip, reads_time: bool) -> bool {
+    let ends = clip.loop_mode == LoopMode::Once && clip.length > 0.0;
+    entry.weight.as_constant().is_none()
+        && clip.time_update == TimeUpdate::Clock
+        && (reads_time || ends)
 }
 
 fn input_layout(
@@ -689,7 +717,8 @@ fn input_layout(
             &mut scan,
         );
         needs_input |= entry.state.is_some()
-            || !has_constant_weight(&entry.weight, &clip.blend_weight)
+            || !is_shader_weight(rig, &entry.weight, &clip.blend_weight, written_in_channels)
+            || needs_start_time(entry, clip, reads_time)
             || has_start_delay
             || cpu_time;
         plans.push(Some(EntryPlan {

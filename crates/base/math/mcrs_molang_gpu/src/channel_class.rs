@@ -57,6 +57,7 @@ impl ChannelClass {
             inputs: Vec::new(),
             ranges: vec![InputRange::EMPTY; program.number_registers()],
             frames: Vec::new(),
+            result: InputRange::EMPTY,
         };
         for (index, instr) in code.iter().enumerate() {
             if let Err(reason) = converter.instr(*instr, program.span(index)) {
@@ -67,6 +68,7 @@ impl ChannelClass {
             code: converter.code,
             registers: converter.ranges.len(),
             inputs: converter.inputs,
+            result: converter.result,
         })
     }
 }
@@ -88,6 +90,7 @@ struct Converter<F> {
     inputs: Vec<PureInput>,
     ranges: Vec<InputRange>,
     frames: Vec<Frame>,
+    result: InputRange,
 }
 
 impl<F: FnMut(QuerySlot) -> Option<InputRange>> Converter<F> {
@@ -214,7 +217,7 @@ impl<F: FnMut(QuerySlot) -> Option<InputRange>> Converter<F> {
             Instr::IfNot { condition, .. } => self.open(condition),
             Instr::Else { .. } => self.otherwise(),
             Instr::EndIf => self.close(),
-            Instr::Return { src } => self.code.push(PureInstr::Return { src: Register(src) }),
+            Instr::Return { src } => self.finish(src),
             Instr::StoreVar { .. } => return Err(StateReason::Write),
             Instr::Random { .. } => return Err(StateReason::Random),
             Instr::QueryMissing { .. }
@@ -234,6 +237,11 @@ impl<F: FnMut(QuerySlot) -> Option<InputRange>> Converter<F> {
             | Instr::ReturnBits { .. } => return Err(StateReason::String),
         }
         Ok(())
+    }
+
+    fn finish(&mut self, src: Reg) {
+        self.code.push(PureInstr::Return { src: Register(src) });
+        self.result = self.result.union(self.range(src));
     }
 
     fn open(&mut self, condition: Reg) {
@@ -524,7 +532,8 @@ impl InputRange {
         range
     }
 
-    fn largest_magnitude(self) -> f32 {
+    #[must_use]
+    pub fn largest_magnitude(self) -> f32 {
         self.min.abs().max(self.max.abs())
     }
 

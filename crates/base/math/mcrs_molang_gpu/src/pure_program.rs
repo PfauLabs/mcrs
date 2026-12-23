@@ -3,6 +3,8 @@ use alloc::vec::Vec;
 use mcrs_molang::math::{BinaryFn, TernaryFn, UnaryFn};
 use mcrs_molang::{QuerySlot, VariableSlot};
 
+use crate::channel_class::InputRange;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Register(pub(crate) u16);
 
@@ -77,6 +79,7 @@ pub struct PureProgram {
     pub(crate) code: Vec<PureInstr>,
     pub(crate) registers: usize,
     pub(crate) inputs: Vec<PureInput>,
+    pub(crate) result: InputRange,
 }
 
 impl PureProgram {
@@ -93,5 +96,10 @@ impl PureProgram {
     #[must_use]
     pub fn inputs(&self) -> &[PureInput] {
         &self.inputs
+    }
+
+    #[must_use]
+    pub const fn result(&self) -> InputRange {
+        self.result
     }
 }
