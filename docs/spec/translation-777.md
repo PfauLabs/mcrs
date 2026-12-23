@@ -222,8 +222,9 @@ error, as for a client of 26.4. Kind: semantic. Confidence: high.
      `dropped`. The values that the hop removed from that packet add nothing more. A clientbound
      packet with no packet of the same name in the target version, and no rule of the hop, is
      such a packet. A serverbound packet that the up hop removes because the server of the target
-     version makes the same result itself is not such a packet. It adds to no counter.
-     TR777-GEN-005 names each such case.
+     version makes the same result itself is not such a packet. A packet that a hop holds when the
+     game state or the session ends is not such a packet, because its effect ends at the same
+     time. These two kinds of packets add to no counter. TR777-GEN-005 names each such case.
   2. **Claim:** the up hop makes a never-matching claim. The change adds 1 to `resynced` only.
   3. **Serverbound value:** the up hop removes a value, an entry or a known pack from a
      serverbound packet that it delivers. The change adds 1 to `pruned`. A change of a serverbound
@@ -328,7 +329,7 @@ not help the user. Kind: semantic. Confidence: high.
 | 776 | TR776-ENT-002 | `set_entity_data` with no value after the removal of the serializer 43 | `dropped` | each packet |
 | 776 | TR776-SB-001 | a `swing` of the main hand after a use or a drop, and a `swing` of the off hand | none | the 26.3 server swings the arm itself |
 | 776 | TR776-SB-002 | an `accept_teleportation` that a second one replaces before `move_player_pos_rot` | `dropped` | each replaced packet, also with an equal id |
-| 776 | TR776-SB-002 | an `accept_teleportation` that waits when the client acknowledges a new configuration | none | the teleport ends with the game state |
+| 776 | TR776-SB-002 | an `accept_teleportation` that waits when the client acknowledges a new configuration or when the session ends | none | the effect of the packet ends at the same time |
 | 776 | TR776-SB-005 | `minecraft:map_color` in a stack from the client | `pruned` | each value and each removed type |
 | 777 | TR777-CFG-002 | the registry data of `minecraft:block_sound_set` and `minecraft:dispense_behavior` | `pruned` | each registry |
 | 777 | TR777-CFG-004 item 3 | an environment attribute of 26.4 only in an attribute map | `pruned` | each attribute |

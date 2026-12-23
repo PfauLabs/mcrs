@@ -26,9 +26,10 @@ all hops share, live once.
   degradation through `Stacks` or returns it. A function that returns `()` after a lossy
   conversion hides the loss from the counters.
 - **A held packet has a stated end.** When a hop holds a packet until a later packet comes, the
-  specification states three cases: the later packet never comes, it comes after other packets,
-  and a second packet to hold comes first. A held packet that another one replaces adds 1 to
-  `dropped`.
+  specification states four cases: the later packet never comes, it comes after other packets,
+  a second packet to hold comes first, and the game state ends first. A held packet that another
+  one replaces adds 1 to `dropped`. A held packet that ends with the game state adds nothing.
+  For the packets between, the specification cites each server rule that the delay changes.
 - **A rewrite that changes nothing passes the frame.** Replace a field only when its bytes
   change, and return `Handled::edited`. It passes the frame when the editor made no edit.
   `Handled::Pass` means that the engine continues with the next step.

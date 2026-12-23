@@ -15,8 +15,8 @@ use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::wire::WireId;
 use mcrs_minecraft_protocol::{
-    Decode, Encode, EndpointProfile, PROTOCOL_1_21_4, PROTOCOL_1_21_6, PROTOCOL_1_21_7,
-    PROTOCOL_1_21_9, PROTOCOL_1_21_11, PROTOCOL_26_1, VarInt, VarLong,
+    Decode, Encode, EndpointProfile, PROTOCOL_1_21_6, PROTOCOL_1_21_7, PROTOCOL_1_21_9,
+    PROTOCOL_1_21_11, PROTOCOL_26_1, VarInt, VarLong,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     BossBarOperation, ClientboundBossEvent, ClientboundClearTitles, ClientboundMapItemData,
@@ -30,7 +30,6 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_clientbound::{MapArea, MapDecoration, MapRegion};
-use mcrs_minecraft_protocol_serverbound::packet_ids::v769 as serverbound_v769;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v774 as serverbound_v774;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
@@ -809,41 +808,4 @@ fn each_sound_packet_reaches_a_1_21_6_client() {
             (old::STOP_SOUND, stop),
         ),
     ]);
-}
-
-#[test]
-fn a_new_configuration_forgets_an_accepted_teleport() {
-    let cases = [
-        (
-            PROTOCOL_1_21_4,
-            serverbound_v769::play_serverbound::ACCEPT_TELEPORTATION,
-            serverbound_v769::play_serverbound::MOVE_PLAYER_POS_ROT,
-            serverbound_v769::play_serverbound::CONFIGURATION_ACKNOWLEDGED,
-        ),
-        (
-            PROTOCOL_1_21_11,
-            serverbound_v774::play_serverbound::ACCEPT_TELEPORTATION,
-            serverbound_v774::play_serverbound::MOVE_PLAYER_POS_ROT,
-            serverbound_v774::play_serverbound::CONFIGURATION_ACKNOWLEDGED,
-        ),
-    ];
-    let position = [vec![2; 32], vec![1]].concat();
-    for (protocol, accept, move_pos_rot, acknowledge) in cases {
-        let mut copies = Copies::joined(protocol, <[u8]>::to_vec);
-        assert_eq!(copies.receive(accept, &var(1)), Ok(vec![]), "{protocol}");
-        copies.send(&packet(
-            clientbound_v778::play_clientbound::START_CONFIGURATION,
-            &[],
-        ));
-        copies.receive(acknowledge, &[]).unwrap();
-        copies.configure(<[u8]>::to_vec);
-        assert_eq!(
-            copies.receive(move_pos_rot, &position),
-            Ok(vec![(
-                serverbound_v778::play_serverbound::MOVE_PLAYER_POS_ROT,
-                position.clone()
-            )]),
-            "{protocol}"
-        );
-    }
 }

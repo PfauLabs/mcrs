@@ -1846,14 +1846,16 @@ medium.
   `accept_teleportation` from the id and from the position and the rotation of the next
   `move_player_pos_rot`. It drops that move.
 - **Packets between:** each other packet that comes before that `move_player_pos_rot` goes through
-  as usual, and the id stays. This includes the other move packets. The teleport is still pending on the server, so
-  the server does not apply their position (`teleport-confirmation.md`, TP-CONFIRM-MOV-001).
+  as usual, and the id stays. This includes the other move packets. The teleport is still pending
+  on the server, so each rule for a pending teleport applies to these packets. The server does not
+  apply the position of a move (`teleport-confirmation.md`, TP-CONFIRM-MOV-001). It refuses the
+  placement of a block (`block-placing.md`, PLC-TEL-001).
 - **Second accept:** the up hop keeps one id. A second `accept_teleportation` before the
   `move_player_pos_rot` replaces the id. The up hop writes nothing for the first one, and adds 1 to
   `dropped` (TR777-GEN-005). The next `move_player_pos_rot` gives its position to the last id, also
   when it answers the first accept.
-- **Two accepts and then two moves:** when the first `move_player_pos_rot` does not have the
-  position of the last teleport, the accept does not match (`movement-checks.md`, MVC-LAT-008). The
+- **Two accepts and then two moves:** the accept has the last id and the position of the first
+  `move_player_pos_rot`. When this accept does not match (`movement-checks.md`, MVC-LAT-008), the
   server sends a correction. The second `move_player_pos_rot` goes through as a usual move. When
   the client sends one more position in the same client tick, the server disconnects the client
   with the translation key `multiplayer.disconnect.invalid_player_movement`.
