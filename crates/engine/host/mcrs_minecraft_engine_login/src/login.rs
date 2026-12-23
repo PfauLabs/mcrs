@@ -150,6 +150,7 @@ pub(crate) fn handle_hello_packet(
         con.raw
             .writer(&mut ConnectionBuffers::default())
             .write_packet(&forwarding_query());
+        con.raw.send_written();
         commands.entity(event.entity).try_insert(AwaitingForwarding);
         return;
     }
@@ -253,7 +254,7 @@ fn end_slow_logins(
     }
 }
 
-fn finish_awaiting_logins(
+pub(crate) fn finish_awaiting_logins(
     mut logins: Query<
         (Entity, &mut ServerSideConnection, &GameProfile, &LoginState),
         With<LoginStarted>,
@@ -268,6 +269,7 @@ fn finish_awaiting_logins(
         if *state == LoginState::AwaitingDeparture && !sessions.in_world(profile.id, None, in_play)
         {
             replies.finish(&mut con, profile);
+            con.raw.send_written();
             commands.entity(connection).try_insert(LoginState::Accepted);
         }
     }
