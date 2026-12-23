@@ -112,6 +112,10 @@ impl QuerySource for FrameQueries<'_> {
             EntityQuery::IsDigging => Self::flag(frame.pose == Pose::Digging),
             EntityQuery::IsRoaring => Self::flag(frame.pose == Pose::Roaring),
             EntityQuery::IsSniffing => Self::flag(frame.pose == Pose::Sniffing),
+            EntityQuery::IsSonicBoom => Self::flag(frame.sonic_boom),
+            EntityQuery::TimeSinceLastVibrationDetection => {
+                Value::Number(frame.seconds_since_vibration.unwrap_or(NO_VIBRATION))
+            }
             EntityQuery::Property(id) => self.climate(id).unwrap_or_else(|| {
                 self.properties.map_or_else(
                     || id.default_value(),
@@ -129,6 +133,7 @@ impl QuerySource for FrameQueries<'_> {
     fn engine_variable(&self, variable: EngineVariable) -> Option<f32> {
         let frame = self.frame;
         match variable {
+            EngineVariable::AttackTime => Some(frame.attack_time),
             EngineVariable::GlidingSpeedValue => frame
                 .fall_flying
                 .then(|| gliding_speed_value(frame.tick_velocity_length_squared)),
@@ -140,6 +145,7 @@ impl QuerySource for FrameQueries<'_> {
     }
 }
 
+const NO_VIBRATION: f32 = -1.0;
 const GLIDING_SPEED_SQUARED: f64 = 0.2;
 
 fn gliding_speed_value(speed_squared: f64) -> f32 {

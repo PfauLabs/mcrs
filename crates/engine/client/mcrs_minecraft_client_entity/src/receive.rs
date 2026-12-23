@@ -1,3 +1,5 @@
+use std::num::NonZeroU32;
+
 use bevy_ecs::prelude::*;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
@@ -19,16 +21,18 @@ use mcrs_minecraft_entity_visual::{
     BodyData, ClientEntity, Equipment, Living, Motion, OrbTurn, Placement, PlayerPoseTicks,
     SyncedData,
 };
+use mcrs_minecraft_entity_visual_frame::{ArmSwing, WardenEvents};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::{Age, BodyState};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
     ClientboundLogin, ClientboundRemoveEntities, ClientboundRespawn, ClientboundRotateHead,
-    ClientboundSetEntityData, ClientboundSetEquipment, ClientboundUpdateAttributes,
+    ClientboundSetEntityData, ClientboundSetEquipment, ClientboundSwingAnimation,
+    ClientboundUpdateAttributes,
 };
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
-use mcrs_minecraft_protocol_field::entity_data_index;
+use mcrs_minecraft_protocol_field::{Hand, SwingAnimationKind, entity_data_index};
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::add_entity_data::AddEntityData;
@@ -62,6 +66,8 @@ pub(crate) fn add_observers(app: &mut bevy_app::App) {
         .add_observer(on_damage_event)
         .add_observer(on_hurt_animation)
         .add_observer(on_entity_event)
+        .add_observer(on_warden_event)
+        .add_observer(on_swing)
         .add_observer(on_login)
         .add_observer(on_respawn)
         .add_observer(on_set_passengers);
@@ -395,5 +401,54 @@ fn on_entity_event(
         && let Ok(mut data) = data.get_mut(entity)
     {
         data.health = 0.0;
+    }
+}
+
+fn on_warden_event(
+    event: On<Received<ClientboundEntityEvent>>,
+    entities: Res<NetworkEntities>,
+    clients: Query<(&ClientEntity, &Age)>,
+    mut commands: Commands,
+) {
+    let Some(packet) = event.packet() else {
+        return;
+    };
+    let field: fn(&mut WardenEvents) -> &mut Option<u32> = match packet.entity_status {
+        ClientboundEntityEvent::WARDEN_VIBRATION => |events| &mut events.vibration,
+        ClientboundEntityEvent::WARDEN_SONIC_BOOM => |events| &mut events.sonic_boom,
+        _ => return,
+    };
+    if let Some(entity) = entities.get(packet.entity_id)
+        && let Ok((client, age)) = clients.get(entity)
+        && client.kind == EntityType::Warden
+    {
+        let start = age.next();
+        commands
+            .entity(entity)
+            .entry::<WardenEvents>()
+            .or_default()
+            .and_modify(move |mut events| *field(&mut events) = Some(start));
+    }
+}
+
+fn on_swing(
+    event: On<Received<ClientboundSwingAnimation>>,
+    entities: Res<NetworkEntities>,
+    living: Query<&Age, (With<Living>, Without<LocalPlayer>)>,
+    mut commands: Commands,
+) {
+    if let Some(packet) = event.packet()
+        && packet.hand == Hand::Main
+        && packet.animation != SwingAnimationKind::None
+        && let Some(duration) = u32::try_from(packet.duration.0)
+            .ok()
+            .and_then(NonZeroU32::new)
+        && let Some(entity) = entities.get(packet.entity_id.0)
+        && let Ok(age) = living.get(entity)
+    {
+        commands.entity(entity).insert(ArmSwing {
+            start: age.next(),
+            duration,
+        });
     }
 }

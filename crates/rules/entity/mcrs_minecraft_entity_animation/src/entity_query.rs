@@ -71,6 +71,8 @@ pub enum EntityQuery {
     IsDigging,
     IsRoaring,
     IsSniffing,
+    IsSonicBoom,
+    TimeSinceLastVibrationDetection,
     IsRiding,
     HasRider,
     AnimTime,
@@ -122,7 +124,7 @@ const fn later(row: Row, milestone: Milestone) -> Row {
 use EntityQuery as Q;
 use Rate::{AnimationFrame, EntityFrame, EntityTick, Frame};
 
-const ROWS: [Row; 61] = [
+const ROWS: [Row; 63] = [
     row("has_property", Q::HasProperty(None), EntityTick),
     row("life_time", Q::LifeTime, EntityFrame),
     any("delta_time", Q::DeltaTime, EntityFrame),
@@ -195,6 +197,12 @@ const ROWS: [Row; 61] = [
     row("is_digging", Q::IsDigging, EntityTick),
     row("is_roaring", Q::IsRoaring, EntityTick),
     row("is_sniffing", Q::IsSniffing, EntityTick),
+    row("is_sonic_boom", Q::IsSonicBoom, EntityTick),
+    row(
+        "time_since_last_vibration_detection",
+        Q::TimeSinceLastVibrationDetection,
+        EntityFrame,
+    ),
     row("is_riding", Q::IsRiding, EntityTick),
     row("has_rider", Q::HasRider, EntityTick),
     row("anim_time", Q::AnimTime, AnimationFrame),

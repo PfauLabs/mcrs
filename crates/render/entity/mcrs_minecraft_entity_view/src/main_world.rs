@@ -8,7 +8,7 @@ use mcrs_minecraft_entity_visual::{
     SyncedData, TickRun,
 };
 use mcrs_minecraft_entity_visual_frame::{
-    EntityLight, RenderInputs, RenderInputsQuery, SleepingBed, TickVelocity,
+    ArmSwing, EntityLight, RenderInputs, RenderInputsQuery, SleepingBed, TickVelocity, WardenEvents,
 };
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_equipment::Equippable;
@@ -621,6 +621,8 @@ type InputChanged = Or<(
     Changed<SleepingBed>,
     Changed<PlayerModel>,
     Changed<EntityProperties>,
+    Changed<ArmSwing>,
+    Changed<WardenEvents>,
 )>;
 
 type FramePaced = Or<(With<FrameAnimated>, With<RecordedClips>)>;

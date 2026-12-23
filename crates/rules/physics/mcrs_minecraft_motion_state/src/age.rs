@@ -24,8 +24,19 @@ impl Age {
         self.stepped
     }
 
+    #[must_use]
+    pub const fn next(self) -> u32 {
+        self.ticks.saturating_add(1)
+    }
+
+    #[must_use]
+    pub fn frame_ticks_since(self, start: u32, partial_tick: f32) -> f32 {
+        let ticks = i64::from(self.ticks).saturating_sub(i64::from(start));
+        ticks as f32 + partial_tick
+    }
+
     pub fn advance(&mut self) {
-        self.ticks = self.ticks.saturating_add(1);
+        self.ticks = self.next();
         self.stepped = true;
     }
 }

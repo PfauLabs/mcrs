@@ -1,20 +1,22 @@
 use glam::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::PositionFlags;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundEntityPositionSync,
     ClientboundMoveEntityPos, ClientboundRemoveEntities, ClientboundRotateHead,
-    ClientboundSetPassengers, ClientboundTeleportEntity, ClientboundTickingState,
-    ClientboundTickingStep, PositionPath, VecDelta,
+    ClientboundSetPassengers, ClientboundSwingAnimation, ClientboundTeleportEntity,
+    ClientboundTickingState, ClientboundTickingStep, PositionPath, VecDelta,
 };
-use mcrs_minecraft_protocol_field::ByteAngle;
+use mcrs_minecraft_protocol_field::{ByteAngle, Hand, SwingAnimationKind};
 
 use bevy_ecs::message::Messages;
 use mcrs_minecraft_client_entity::{EntityDamaged, NetworkEntities};
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
-use mcrs_minecraft_entity_visual::{ClientEntity, TickRun};
+use mcrs_minecraft_entity_visual::{ClientEntity, SyncedData, TickRun};
+use mcrs_minecraft_entity_visual_frame::FrameValues;
 use mcrs_minecraft_server_ticking::ServerTicking;
 
 use crate::{Client, add_entity};
@@ -220,6 +222,99 @@ fn a_hurt_and_a_death_drive_the_timers_and_the_walk() {
     assert!(!frame.alive);
     assert_eq!(frame.death_ticks, 2.5);
     assert_eq!(frame.walk.speed, 0.0);
+}
+
+#[test]
+fn a_warden_reads_its_pose_its_events_and_its_swing() {
+    const WARDEN: i32 = 6;
+    const PLAIN_WARDEN: i32 = 7;
+    let swing = |hand, animation, duration| ClientboundSwingAnimation {
+        entity_id: VarInt(WARDEN),
+        hand,
+        animation,
+        duration: VarInt(duration),
+    };
+    let main = swing(Hand::Main, SwingAnimationKind::Whack, 6);
+    let off = swing(Hand::Off, SwingAnimationKind::Whack, 6);
+    let none = swing(Hand::Main, SwingAnimationKind::None, 6);
+    let empty = swing(Hand::Main, SwingAnimationKind::Stab, 0);
+    let (vibration, boom) = (
+        ClientboundEntityEvent::WARDEN_VIBRATION,
+        ClientboundEntityEvent::WARDEN_SONIC_BOOM,
+    );
+    type Expected = (f32, bool, Option<f32>);
+    let cases: [(Pose, &[i8], &[ClientboundSwingAnimation], u32, Expected); 10] = [
+        (Pose::Standing, &[], &[], 1, (0.0, false, None)),
+        (Pose::Roaring, &[], &[], 1, (0.0, false, None)),
+        (
+            Pose::Sniffing,
+            &[vibration],
+            &[],
+            1,
+            (0.0, false, Some(0.025)),
+        ),
+        (
+            Pose::Standing,
+            &[vibration, boom],
+            &[],
+            60,
+            (0.0, true, Some(2.975)),
+        ),
+        (Pose::Standing, &[boom], &[], 61, (0.0, false, None)),
+        (Pose::Standing, &[], &[main], 1, (0.5 / 6.0, false, None)),
+        (Pose::Standing, &[4], &[main], 6, (5.5 / 6.0, false, None)),
+        (Pose::Standing, &[], &[main], 7, (0.0, false, None)),
+        (
+            Pose::Standing,
+            &[],
+            &[main, off, none, empty],
+            3,
+            (2.5 / 6.0, false, None),
+        ),
+        (
+            Pose::Standing,
+            &[],
+            &[off, none, empty],
+            1,
+            (0.0, false, None),
+        ),
+    ];
+    for (pose, events, swings, ticks, (attack_time, sonic_boom, seconds_since_vibration)) in cases {
+        let mut client = Client::new();
+        for id in [PLAIN_WARDEN, WARDEN] {
+            client.receive(add_entity(id, EntityType::Warden, DVec3::ZERO, 0.0, 0.0));
+            let entity = client.entity(id).unwrap();
+            client
+                .app
+                .world_mut()
+                .get_mut::<SyncedData>(entity)
+                .unwrap()
+                .pose = pose;
+        }
+        for event in events {
+            client.receive(ClientboundEntityEvent {
+                entity_id: WARDEN,
+                entity_status: *event,
+            });
+        }
+        for swing in swings {
+            client.receive(*swing);
+        }
+        for _ in 0..ticks {
+            client.tick();
+        }
+        let expected = FrameValues {
+            attack_time,
+            sonic_boom,
+            seconds_since_vibration,
+            ..client.inputs(PLAIN_WARDEN, |inputs| inputs.frame(0.5))
+        };
+        assert_eq!(
+            client.inputs(WARDEN, |inputs| inputs.frame(0.5)),
+            expected,
+            "{pose:?} {events:?} {swings:?} after {ticks} ticks"
+        );
+    }
 }
 
 #[test]

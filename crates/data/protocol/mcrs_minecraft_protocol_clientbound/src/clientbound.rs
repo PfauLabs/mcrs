@@ -169,6 +169,8 @@ pub struct ClientboundEntityEvent {
 impl ClientboundEntityEvent {
     pub const DIED: i8 = 3;
     pub const REMOVED: i8 = 60;
+    pub const WARDEN_VIBRATION: i8 = 61;
+    pub const WARDEN_SONIC_BOOM: i8 = 62;
     pub const DROWN: i8 = 67;
 }
 

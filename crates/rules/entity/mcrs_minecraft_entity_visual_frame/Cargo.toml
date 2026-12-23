@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_entity_visual_frame"
-description = "The values of one frame of an entity and the state that only a drawing host holds: light, bed, tick velocity and name tag"
+description = "The values of one frame of an entity and the state that only a drawing host holds: light, bed, tick velocity, arm swing, warden events and name tag"
 version.workspace = true
 edition.workspace = true
 
