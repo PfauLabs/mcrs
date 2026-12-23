@@ -173,6 +173,8 @@ materialization one owner. See the skill `bevy-ecs`.
 - A message or a field that production code writes has a reader in production.
   A test harness observes the messages that exist.
 - One action of a player has one cancellable event, whatever path the action takes.
+- An event about an entity that is going away carries the data, not the entity. Queue the
+  cleanup of a state before the event that reports its end.
 - Do not order a system against a set that the enclosing sets already order.
 - The local player keeps one entity across respawns. State that lasts one life
   resets in an observer of `LocalPlayerSpawned`, never of a packet.

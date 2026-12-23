@@ -232,9 +232,6 @@ pub(crate) fn enter_world(
             .get_mut(anchor)
             .ok()
             .is_some_and(|(&Session(session), mut placement, prepared)| {
-                if placement.place().in_world() {
-                    return true;
-                }
                 let (Some(prepared), Some(dimensions)) = (
                     prepared.filter(|prepared| prepared.is_for(placement.place())),
                     dimension_list.as_deref(),

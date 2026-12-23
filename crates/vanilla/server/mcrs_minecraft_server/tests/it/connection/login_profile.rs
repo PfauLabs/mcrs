@@ -2,7 +2,8 @@ use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
-use bevy_ecs::system::{IntoSystem, Query, System};
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::{IntoSystem, Query, ResMut, System};
 use bytes::BytesMut;
 use mcrs_minecraft_engine_access::{
     BanEntry, BanList, EditBans, EditWhitelist, Whitelist, WhitelistEntry,
@@ -11,6 +12,7 @@ use mcrs_minecraft_engine_bridge::{DimInputs, DisconnectProtocolPlugin, HostAnch
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, ShutdownRequest, ToDim};
 use mcrs_minecraft_engine_connection::run_event_loop;
+use mcrs_minecraft_engine_connection::server_side_connection_event::Login;
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
 use mcrs_minecraft_engine_edge::forget_departures;
 use mcrs_minecraft_engine_entity::Transform;
@@ -39,7 +41,7 @@ use mcrs_minecraft_protocol::configuration::{
 };
 use mcrs_minecraft_protocol::decode::PacketDecoder;
 use mcrs_minecraft_protocol::frame::PacketFrame;
-use mcrs_minecraft_protocol::game::ClientboundDisconnect;
+use mcrs_minecraft_protocol::game::{ClientboundDisconnect, ServerboundConfigurationAcknowledged};
 use mcrs_minecraft_protocol::login::{
     ClientboundLoginDisconnect, ClientboundLoginFinished, CustomQuery, LoginCompression,
     OptionFlags,
@@ -763,6 +765,31 @@ fn a_session_finishing_configuration_while_another_under_its_id_plays_is_refused
         duplicate_login()
     );
     assert!(!connected(&app, &clients[1]));
+}
+
+#[derive(Resource, Default)]
+struct Logins(Vec<Entity>);
+
+#[test]
+fn a_configuration_acknowledgement_without_a_request_ends_the_session() {
+    let mut app = server(None);
+    app.add_plugins((ConfigurationStatePlugin, PlayerPersistencePlugin));
+    app.insert_resource(dimension_list_with_extra());
+    app.init_resource::<Logins>();
+    app.add_observer(|login: On<Login>, mut logins: ResMut<Logins>| logins.0.push(login.entity));
+    let dim = dimension(&mut app);
+    let mut client = finish_configuration(&mut app, dim, "Steve", STEVE);
+    send(&mut app, &client, &ServerboundFinishConfiguration);
+    client.received(&mut app);
+
+    send(&mut app, &client, &ServerboundConfigurationAcknowledged);
+
+    assert_eq!(
+        play_disconnect_reason(&client.received(&mut app)),
+        Text::translate("disconnect.packetError", Vec::new())
+    );
+    assert!(!connected(&app, &client));
+    assert_eq!(app.world().resource::<Logins>().0, [client.connection]);
 }
 
 fn frame<P: Encode + Packet>(packet: &P) -> ReceivedPacket {
