@@ -829,14 +829,14 @@ struct PacedWriter<W> {
 
 impl<W: AsyncWrite + Unpin> PacedWriter<W> {
     async fn write(&mut self, chunks: &mut Vec<Bytes>) -> Result<(), EndReason> {
-        for mut chunk in chunks.drain(..) {
-            while !chunk.is_empty() {
-                if in_time(self.stall, self.sink.write_buf(&mut chunk)).await? == 0 {
-                    return Err(EndReason::Io(ErrorKind::WriteZero));
-                }
+        let Self { sink, stall } = self;
+        in_time(*stall, async {
+            for mut chunk in chunks.drain(..) {
+                sink.write_all_buf(&mut chunk).await?;
             }
-        }
-        Ok(())
+            Ok(())
+        })
+        .await
     }
 
     async fn flush(&mut self) -> Result<(), EndReason> {
@@ -848,10 +848,10 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
     }
 }
 
-async fn in_time<V>(
+async fn in_time(
     limit: Option<Duration>,
-    step: impl Future<Output = io::Result<V>>,
-) -> Result<V, EndReason> {
+    step: impl Future<Output = io::Result<()>>,
+) -> Result<(), EndReason> {
     let done = match limit {
         Some(limit) => tokio::time::timeout(limit, step)
             .await
@@ -1838,21 +1838,31 @@ mod tests {
     }
 
     #[test]
-    fn a_peer_that_reads_slowly_stays_and_one_that_stops_reading_ends_the_session() {
-        paused_runtime().block_on(async {
-            let (mut connection, mut peer) = beating(64);
-            connection.append_records(record_of(256 * 1024)).unwrap();
-            connection.flush().unwrap();
-
-            let mut taken = [0; 64];
-            for _ in 0..10 {
-                tokio::time::sleep(STALLED_WRITE - Duration::from_secs(1)).await;
-                peer.read_exact(&mut taken).await.unwrap();
-                assert_eq!(connection.end(), None);
-            }
-            tokio::time::sleep(STALLED_WRITE + Duration::from_secs(1)).await;
-            assert_eq!(connection.end(), Some(EndReason::Stalled));
-        });
+    fn a_peer_stays_only_while_it_takes_each_batch_in_time() {
+        const BATCH: usize = 256 * 1024;
+        let cases = [
+            (BATCH / 20, None),
+            (64, Some(EndReason::Stalled)),
+            (0, Some(EndReason::Stalled)),
+        ];
+        for (bytes_each_second, expected) in cases {
+            paused_runtime().block_on(async {
+                let (mut connection, mut peer) = beating(64);
+                for _ in 0..3 {
+                    connection.append_records(record_of(BATCH)).unwrap();
+                    connection.flush().unwrap();
+                }
+                let mut taken = vec![0; bytes_each_second];
+                for _ in 0..50 {
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                    if connection.end().is_some() {
+                        break;
+                    }
+                    peer.read_exact(&mut taken).await.unwrap();
+                }
+                assert_eq!(connection.end(), expected, "{bytes_each_second}");
+            });
+        }
     }
 
     #[test]

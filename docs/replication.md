@@ -294,8 +294,8 @@ holds the entity bytes of the Muxer in their own order, so a spawn stays before 
 its entity and a removal after them. The writer takes the deferred lane only when the ordered
 lane is empty, in batches of 64 KiB, so a column waits behind little entity data. A respawn, a
 login and a disconnect fence the lanes: the deferred bytes go before them. The writer
-task ends a connection when the socket makes no progress for 30 s. The bridge kicks a connection
-when 256 MiB wait.
+task ends a connection when the socket does not take one batch in 30 s. The bridge kicks a
+connection when 256 MiB wait.
 
 This rule replaces the cap of TRK-RNG-003 for mobs. TRK-RNG-003 lets the cap and the budget stop
 a pairing, but then a viewer in a crowd holds the first ranks of each tile, not the nearest mobs.

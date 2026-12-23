@@ -12,10 +12,10 @@ The writer task owns the timer, because it knows the phase of the wire and the t
 
 The reader task compares each answer with the last `keep_alive` and sets `RawConnection::round_trip`. The time in the outbound queue is not a part of the round trip. An answer that does not match ends the session with `EndReason::UnexpectedKeepAlive`. No answer before the next `keep_alive` is due ends it with `EndReason::Timeout`.
 
-The timer counts steps of one second and does not catch up on missed steps. A process that stops for a minute thus counts one step, and the client keeps the rest of its time. The timer also stops while the inbound queue is full and the application takes no packet from it, because the reader cannot see an answer in that time. A peer that keeps the queue full does not stop the timer. The timer stops while a packet waits for the socket.
+The timer counts steps of one second and does not catch up on missed steps. A process that stops for a minute thus counts one step, and the client keeps the rest of its time. The timer also stops while the inbound queue is full and the application takes no packet from it, because the reader cannot see an answer in that time. A peer that keeps the queue full does not stop the timer. The timer also stops while a batch waits for the socket, which is at most 30 seconds.
 
 ## A peer that stops reading
 
-A connection from a client ends with `EndReason::Stalled` when the socket makes no progress for 30 seconds. The write buffer holds 64 KiB and counts as one step of progress, so a slow peer stays when it takes 64 KiB in that time. The source of the keep-alive does not change this rule.
+A connection from a client ends with `EndReason::Stalled` when the socket does not take one batch in 30 seconds. A batch holds the packets of one flush, usually at most 4 MiB before compression, so a slow peer stays when it takes each batch in that time. The source of the keep-alive does not change this rule.
 
 A dropped `RawConnection` hands all its packets to the writer task, also the packets that the application did not flush. The last packet can thus be the text of a disconnect. The tasks have 30 seconds to write the packets and to read the rest. Then they drop the socket. A socket that is lost gets no last packets.
