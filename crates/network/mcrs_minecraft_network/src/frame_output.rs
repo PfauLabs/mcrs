@@ -262,12 +262,19 @@ impl FrameChunks {
     pub(crate) async fn write_to<W: AsyncWrite + Unpin>(
         &mut self,
         writer: &mut W,
+        mut sent: impl FnMut(usize),
     ) -> io::Result<()> {
         let mut unsent = Unsent {
             framed: self.encoder.framed(),
             chunks: &mut self.chunks,
         };
-        writer.write_all_buf(&mut unsent).await?;
+        while unsent.has_remaining() {
+            let written = writer.write_buf(&mut unsent).await?;
+            if written == 0 {
+                return Err(io::ErrorKind::WriteZero.into());
+            }
+            sent(written);
+        }
         self.encoder.clear();
         Ok(())
     }

@@ -13,12 +13,13 @@ use std::time::{Duration, Instant};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 use tokio::task::JoinSet;
-use tokio::time::timeout_at;
+use tokio::time::{sleep_until, timeout_at};
 use tracing::{error, info, warn};
 
 pub(crate) const SEND_BUFFER_BYTES: usize = 512 * 1024;
 pub(crate) const ACCEPT_BACKLOG: i32 = 1024;
 pub(crate) const HANDLE_CONNECTION_TIMEOUT: Duration = Duration::from_secs(5);
+const ACCEPT_RETRY: Duration = Duration::from_secs(1);
 
 pub const ACCEPT_BUCKET_CAP: u32 = 5;
 pub const ACCEPT_REFILL_PER_SEC: f32 = 0.5;
@@ -127,10 +128,11 @@ pub(crate) async fn start_accept_loop<X: TransformSelector>(
 
     let mut gate = AcceptGate::new();
     let mut headers: JoinSet<(Arrival, ProxyHeader)> = JoinSet::new();
+    let mut accept_from = tokio::time::Instant::now();
 
     loop {
         let (arrival, client) = tokio::select! {
-            accepted = next_arrival(&gate, &listener, &accept.upstreams) => match accepted {
+            accepted = next_arrival(&gate, &listener, &accept.upstreams, accept_from) => match accepted {
                 Some(Ok(arrival)) => {
                     let address = arrival.address;
                     let client = match arrival.upstream {
@@ -146,7 +148,7 @@ pub(crate) async fn start_accept_loop<X: TransformSelector>(
                 Some(Err(e)) => {
                     error!("Failed to accept connection: {}", e);
                     count(&outcomes, AcceptOutcome::NotAccepted);
-                    tokio::time::sleep(Duration::from_secs(1)).await;
+                    accept_from = tokio::time::Instant::now() + ACCEPT_RETRY;
                     continue;
                 }
                 None => return,
@@ -181,7 +183,9 @@ async fn next_arrival(
     gate: &AcceptGate,
     listener: &TcpListener,
     upstreams: &[Upstream],
+    accept_from: tokio::time::Instant,
 ) -> Option<std::io::Result<Arrival>> {
+    sleep_until(accept_from).await;
     let slot = gate.handshake_slot().await?;
     let accepted = listener.accept().await;
     Some(accepted.map(|(socket, address)| Arrival {

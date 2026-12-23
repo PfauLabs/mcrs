@@ -519,10 +519,6 @@ impl<T: FrameTransform> FrameWriter<T> {
         mem::take(&mut self.frames)
     }
 
-    pub(crate) fn unsent_bytes(&self) -> u64 {
-        self.chunks().map(|chunk| chunk.len() as u64).sum()
-    }
-
     pub(crate) fn clear(&mut self) {
         self.chunks.clear();
     }
@@ -530,8 +526,9 @@ impl<T: FrameTransform> FrameWriter<T> {
     pub(crate) async fn write_to<W: AsyncWrite + Unpin>(
         &mut self,
         writer: &mut W,
+        sent: impl FnMut(usize),
     ) -> io::Result<()> {
-        self.chunks.write_to(writer).await
+        self.chunks.write_to(writer, sent).await
     }
 
     fn capacity(&self) -> usize {

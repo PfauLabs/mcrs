@@ -857,15 +857,16 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
         &mut self,
         frames: &mut FrameWriter<T>,
     ) -> Result<(), EndReason> {
-        let bytes = frames.unsent_bytes();
         let made = frames.take_frames();
-        let written = in_time(self.stall, frames.write_to(&mut self.sink)).await;
-        let sent = bytes.saturating_sub(frames.unsent_bytes());
         count(&self.traffic, |traffic| {
-            traffic.sent_bytes = traffic.sent_bytes.saturating_add(sent);
             traffic.sent_frames = traffic.sent_frames.saturating_add(made);
         });
-        written
+        let count_sent = |bytes: usize| {
+            count(&self.traffic, |traffic| {
+                traffic.sent_bytes = traffic.sent_bytes.saturating_add(bytes as u64);
+            });
+        };
+        in_time(self.stall, frames.write_to(&mut self.sink, count_sent)).await
     }
 
     fn count_framing(&self, spent: Duration) {
