@@ -3,6 +3,7 @@ use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::SectionLookup;
 use mcrs_minecraft_collision_world::SectionMasks;
 use mcrs_minecraft_collision_world::WorldBorder;
+use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_minecraft_volume::SectionBlocks;
 use mcrs_minecraft_volume::Unavailable;
@@ -10,13 +11,13 @@ use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
 
-pub(crate) struct SightBlocks<'a, V>(pub(crate) &'a V);
+pub(crate) struct SightBlocks<'a>(pub(crate) &'a DimensionView<'a>);
 
-pub(crate) struct SightSection<S>(S);
+pub(crate) struct SightSection<'s>(<DimensionView<'s> as BlockVolume>::Section<'s>);
 
-impl<V: BlockVolume> CollisionWorld for SightBlocks<'_, V> {
+impl CollisionWorld for SightBlocks<'_> {
     type Section<'s>
-        = SightSection<V::Section<'s>>
+        = SightSection<'s>
     where
         Self: 's;
 
@@ -33,7 +34,7 @@ impl<V: BlockVolume> CollisionWorld for SightBlocks<'_, V> {
     }
 }
 
-impl<S: SectionBlocks> CollisionSection for SightSection<S> {
+impl CollisionSection for SightSection<'_> {
     fn masks(&self) -> Option<&SectionMasks> {
         None
     }

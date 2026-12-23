@@ -164,13 +164,13 @@ mod tests {
             table.biome_at(mcrs_minecraft_biome::climate::TargetPoint::new(
                 -1.0, 0.0, 0.0, 0.0, 0.0, 0.0
             )),
-            plains.narrow::<u8>().unwrap()
+            plains.narrow().unwrap()
         );
         assert_eq!(
             table.biome_at(mcrs_minecraft_biome::climate::TargetPoint::new(
                 1.0, 0.0, 0.0, 0.0, 0.0, 0.0
             )),
-            desert.narrow::<u8>().unwrap()
+            desert.narrow().unwrap()
         );
     }
 

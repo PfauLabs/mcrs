@@ -1079,10 +1079,10 @@ impl<T> ParameterList<T> {
         })
     }
 
-    pub fn try_map_values<U: Clone, E>(
+    pub fn try_map_values<E>(
         &self,
-        mut f: impl FnMut(&T) -> Result<U, E>,
-    ) -> Result<ParameterList<U>, E> {
+        mut f: impl FnMut(&T) -> Result<u8, E>,
+    ) -> Result<ParameterList<u8>, E> {
         let (point, value) = &self.values.head;
         let head = (*point, f(value)?);
         Ok(ParameterList::build(Run {

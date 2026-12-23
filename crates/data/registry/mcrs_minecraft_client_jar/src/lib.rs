@@ -93,7 +93,7 @@ pub struct Progress {
 }
 
 #[cfg(not(target_family = "wasm"))]
-pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock(mutex: &Mutex<String>) -> MutexGuard<'_, String> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 

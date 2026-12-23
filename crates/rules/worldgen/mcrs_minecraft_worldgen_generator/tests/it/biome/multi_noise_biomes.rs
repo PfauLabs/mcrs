@@ -586,7 +586,7 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
     ])
     .expect("an explicit list resolves");
     let tie = TargetPoint::new(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
-    let warm = if cold.narrow::<u8>().ok() == Some(table.biome_at(tie)) {
+    let warm = if cold.narrow().ok() == Some(table.biome_at(tie)) {
         0.5
     } else {
         -0.5

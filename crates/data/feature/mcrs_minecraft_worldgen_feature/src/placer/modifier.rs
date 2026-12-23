@@ -13,9 +13,9 @@ use super::{Predicate, Site, WorldGenVolume};
 pub type Modifier = PlacementModifier<Predicate>;
 
 impl PlacementModifier<Predicate> {
-    pub(super) fn apply<W: WorldGenVolume, R: Random>(
+    pub(super) fn apply<W: WorldGenVolume>(
         &self,
-        site: &mut Site<'_, W, R>,
+        site: &mut Site<'_, W>,
         origin: BlockPos,
         carries: &impl Fn(u8) -> bool,
         out: &mut Vec<BlockPos>,
@@ -139,8 +139,8 @@ fn noise_threshold_count(
     }
 }
 
-fn count_on_every_layer<W: WorldGenVolume, R: Random>(
-    site: &mut Site<'_, W, R>,
+fn count_on_every_layer<W: WorldGenVolume>(
+    site: &mut Site<'_, W>,
     origin: BlockPos,
     count: &BoundedIntProvider<0, 256>,
     out: &mut Vec<BlockPos>,
@@ -189,8 +189,8 @@ fn push_cuboid(
     }
 }
 
-fn environment_scan<W: WorldGenVolume, R>(
-    site: &mut Site<'_, W, R>,
+fn environment_scan<W: WorldGenVolume>(
+    site: &mut Site<'_, W>,
     origin: BlockPos,
     direction_of_search: VerticalDirection,
     target_condition: &Predicate,
@@ -199,7 +199,7 @@ fn environment_scan<W: WorldGenVolume, R>(
     out: &mut Vec<BlockPos>,
 ) {
     let allowed =
-        |site: &mut Site<'_, W, R>, pos| allowed_search_condition.is_none_or(|p| p.test(site, pos));
+        |site: &mut Site<'_, W>, pos| allowed_search_condition.is_none_or(|p| p.test(site, pos));
     if !allowed(site, origin) {
         return;
     }
@@ -227,8 +227,8 @@ fn environment_scan<W: WorldGenVolume, R>(
     }
 }
 
-fn surface_top<W: WorldGenVolume, R>(
-    site: &mut Site<'_, W, R>,
+fn surface_top<W: WorldGenVolume>(
+    site: &mut Site<'_, W>,
     heightmap: HeightmapName,
     origin: BlockPos,
 ) -> Option<BlockPos> {
@@ -251,8 +251,8 @@ fn push_fixed_in_chunk(origin: BlockPos, positions: &[[i32; 3]], out: &mut Vec<B
     }
 }
 
-fn on_ground_y<W: WorldGenVolume, R>(
-    site: &mut Site<'_, W, R>,
+fn on_ground_y<W: WorldGenVolume>(
+    site: &mut Site<'_, W>,
     x: i32,
     y_start: i32,
     z: i32,

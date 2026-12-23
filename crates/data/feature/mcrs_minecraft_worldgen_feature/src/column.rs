@@ -18,8 +18,8 @@ impl Column {
     }
 }
 
-pub fn scan_column<W: WorldGenVolume, R>(
-    site: &mut Site<'_, W, R>,
+pub fn scan_column<W: WorldGenVolume>(
+    site: &mut Site<'_, W>,
     pos: BlockPos,
     search_range: i32,
     inside: impl Fn(VoxelId) -> bool,

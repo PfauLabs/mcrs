@@ -43,6 +43,7 @@ impl WorldViewMut<'_, '_> {
     }
 }
 
+#[derive(Debug)]
 pub struct DimensionView<'a> {
     index: &'a SectionIndex,
     layout: ColumnLayout,

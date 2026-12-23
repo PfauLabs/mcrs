@@ -504,7 +504,7 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() -> Checked {
     let badlands_id = {
         let (registry, _) = overworld_biome_registry();
         mcrs_minecraft_registry_fixtures::biome_id(&registry, "minecraft:badlands")?
-            .narrow::<u8>()
+            .narrow()
             .ok()
             .or_fault("a biome id the palette can store")?
     };

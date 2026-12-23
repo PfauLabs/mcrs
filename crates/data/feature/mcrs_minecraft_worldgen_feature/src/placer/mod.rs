@@ -3,7 +3,6 @@ use std::sync::Arc;
 
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_random::Random;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -142,13 +141,13 @@ pub struct FeatureBuffers {
     pub tree: Vec<TreeBuffers>,
 }
 
-pub fn place<W: WorldGenVolume, R: Random>(
+pub fn place<W: WorldGenVolume>(
     modifiers: &[Modifier],
-    site: &mut Site<'_, W, R>,
+    site: &mut Site<'_, W>,
     scratch: &mut PlacerBuffers,
     origin: BlockPos,
     carries: &impl Fn(u8) -> bool,
-    mut generate: impl FnMut(&mut Site<'_, W, R>, BlockPos) -> bool,
+    mut generate: impl FnMut(&mut Site<'_, W>, BlockPos) -> bool,
 ) -> bool {
     if modifiers.is_empty() {
         return generate(site, origin);
@@ -244,6 +243,7 @@ mod tests {
     use glam::IVec3;
     use mcrs_minecraft_block_predicate::provider::UnitFloat;
     use mcrs_minecraft_codec::{Bounded, NonEmpty};
+    use mcrs_minecraft_random::Random;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
     use mcrs_minecraft_value_provider::{BoundedIntProvider, IntProvider};
     use mcrs_voxel::BoundingBox;

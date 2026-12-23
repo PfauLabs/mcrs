@@ -5,12 +5,14 @@ use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_collision_shape::ShapeClass;
 use mcrs_minecraft_collision_shape::StateCollision;
 use mcrs_minecraft_collision_world::sight_clear;
+use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_mob_ai::BuildHeight;
 use mcrs_minecraft_mob_ai::CellFlags;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::GroundCell;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_minecraft_volume::Unavailable;
+use mcrs_minecraft_volume::Volume;
 use mcrs_voxel::BlockPos;
 
 use crate::sight_blocks::SightBlocks;
@@ -27,15 +29,15 @@ const UNLOADED: StateCollision = StateCollision {
 };
 
 #[derive(Debug)]
-pub struct BlockGoalWorld<'a, V> {
-    blocks: &'a V,
+pub struct BlockGoalWorld<'a> {
+    blocks: &'a DimensionView<'a>,
     table: &'a CollisionTable,
     height: BuildHeight,
 }
 
-impl<'a, V: BlockVolume> BlockGoalWorld<'a, V> {
+impl<'a> BlockGoalWorld<'a> {
     #[must_use]
-    pub fn new(blocks: &'a V, table: &'a CollisionTable) -> Self {
+    pub fn new(blocks: &'a DimensionView<'a>, table: &'a CollisionTable) -> Self {
         let bounds = blocks.bounds();
         Self {
             blocks,
@@ -97,7 +99,7 @@ impl<'a, V: BlockVolume> BlockGoalWorld<'a, V> {
     }
 }
 
-impl<V: BlockVolume> GoalWorld for BlockGoalWorld<'_, V> {
+impl GoalWorld for BlockGoalWorld<'_> {
     fn build_height(&self) -> BuildHeight {
         self.height
     }

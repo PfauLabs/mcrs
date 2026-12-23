@@ -41,7 +41,7 @@ pub enum Predicate {
 }
 
 impl Predicate {
-    pub fn test<W: WorldGenVolume, R>(&self, site: &mut Site<'_, W, R>, pos: BlockPos) -> bool {
+    pub fn test<W: WorldGenVolume>(&self, site: &mut Site<'_, W>, pos: BlockPos) -> bool {
         match self {
             Predicate::True => true,
             Predicate::MatchingStates { offset, states } => {

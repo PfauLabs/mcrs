@@ -442,7 +442,7 @@ pub(crate) struct Baker<'a, 'i> {
     pub(crate) modifier_files: &'a Registry<ModifierFile>,
     pub(crate) first_modifier: usize,
     names: &'a RegistryNames<'a>,
-    conditions: ConditionBaker<'a, RegistryNames<'a>>,
+    conditions: ConditionBaker<'a>,
     held: BakeReport,
     key_set: ContextKeySet,
     owner: usize,

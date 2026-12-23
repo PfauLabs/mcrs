@@ -331,8 +331,8 @@ fn prison_hall<W: WorldGenVolume, R: Random>(
     c.place(&b.iron_door_west_upper, 4, 2, 8);
 }
 
-fn turns_left<W: WorldGenVolume, R>(c: &PieceCanvas<'_, W, R>) -> bool {
-    matches!(c.orientation, Some(Orientation::North | Orientation::East))
+fn turns_left(orientation: Option<Orientation>) -> bool {
+    matches!(orientation, Some(Orientation::North | Orientation::East))
 }
 
 fn left_turn<W: WorldGenVolume, R: Random>(
@@ -342,7 +342,7 @@ fn left_turn<W: WorldGenVolume, R: Random>(
 ) {
     walls(b, c, [0, 0, 0], [4, 4, 4], AirPolicy::Skip);
     door(b, c, entry_door, 1, 1, 0);
-    if turns_left(c) {
+    if turns_left(c.orientation) {
         c.solid(&b.cave_air, [0, 1, 1], [0, 3, 3]);
     } else {
         c.solid(&b.cave_air, [4, 1, 1], [4, 3, 3]);
@@ -356,7 +356,7 @@ fn right_turn<W: WorldGenVolume, R: Random>(
 ) {
     walls(b, c, [0, 0, 0], [4, 4, 4], AirPolicy::Skip);
     door(b, c, entry_door, 1, 1, 0);
-    if turns_left(c) {
+    if turns_left(c.orientation) {
         c.solid(&b.cave_air, [4, 1, 1], [4, 3, 3]);
     } else {
         c.solid(&b.cave_air, [0, 1, 1], [0, 3, 3]);

@@ -3,28 +3,26 @@ use std::fmt;
 use serde::de::{Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
-pub fn unique_entries<'de, D, K, V>(d: D) -> Result<Vec<(K, V)>, D::Error>
+pub fn unique_entries<'de, D, V>(d: D) -> Result<Vec<(String, V)>, D::Error>
 where
     D: Deserializer<'de>,
-    K: Deserialize<'de> + PartialEq + fmt::Display,
     V: Deserialize<'de>,
 {
-    struct EntriesVisitor<K, V>(std::marker::PhantomData<(K, V)>);
+    struct EntriesVisitor<V>(std::marker::PhantomData<V>);
 
-    impl<'de, K, V> Visitor<'de> for EntriesVisitor<K, V>
+    impl<'de, V> Visitor<'de> for EntriesVisitor<V>
     where
-        K: Deserialize<'de> + PartialEq + fmt::Display,
         V: Deserialize<'de>,
     {
-        type Value = Vec<(K, V)>;
+        type Value = Vec<(String, V)>;
 
         fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
             f.write_str("a map")
         }
 
         fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-            let mut entries: Vec<(K, V)> = Vec::new();
-            while let Some(key) = map.next_key::<K>()? {
+            let mut entries: Vec<(String, V)> = Vec::new();
+            while let Some(key) = map.next_key::<String>()? {
                 if entries.iter().any(|(seen, _)| *seen == key) {
                     return Err(A::Error::custom(format_args!("Duplicate key '{key}'")));
                 }

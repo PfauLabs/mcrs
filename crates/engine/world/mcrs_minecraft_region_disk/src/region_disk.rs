@@ -186,7 +186,7 @@ impl DiskStore for RegionDisk {
             .ok_or(RegionDiskError::NoBiomes)?;
         let absent_biome = biomes
             .by_name(rl!("minecraft:plains"))
-            .and_then(|id| id.narrow::<u8>().ok())
+            .and_then(|id| id.narrow().ok())
             .unwrap_or_default();
         let read = {
             let region = self.open.get(&at).ok_or(RegionDiskError::NoRegion(at))?;
@@ -519,7 +519,7 @@ pub struct RegistryBiomes<'a>(pub &'a Registry<BiomeFile>);
 impl PaletteLookup<u8> for RegistryBiomes<'_> {
     fn resolve(&mut self, name: &str, _properties: Properties<'_>) -> Option<u8> {
         let name = ResourceLocationBuf::read(name).ok()?;
-        self.0.by_name(&name).and_then(|id| id.narrow::<u8>().ok())
+        self.0.by_name(&name).and_then(|id| id.narrow().ok())
     }
 }
 
@@ -776,7 +776,7 @@ mod tests {
         let biome = registries
             .registry::<BiomeFile>()
             .and_then(|registry| registry.iter().next())
-            .and_then(|(id, _, _)| id.narrow::<u8>().ok())
+            .and_then(|(id, _, _)| id.narrow().ok())
             .expect("the test corpus has a biome");
         let first = ColumnPos::new(-1, -1);
         let second = ColumnPos::new(-1, -2);
@@ -863,7 +863,7 @@ mod tests {
             registries
                 .registry::<BiomeFile>()
                 .and_then(|registry| registry.iter().next())
-                .and_then(|(id, _, _)| id.narrow::<u8>().ok())
+                .and_then(|(id, _, _)| id.narrow().ok())
                 .expect("the test corpus has a biome"),
         );
         let mut disk = RegionDisk::new(dir.clone(), one_section(), blocks, registries);
@@ -1065,7 +1065,7 @@ mod tests {
         test_registries()
             .registry::<BiomeFile>()
             .and_then(|registry| registry.iter().next())
-            .and_then(|(id, _, _)| id.narrow::<u8>().ok())
+            .and_then(|(id, _, _)| id.narrow().ok())
             .expect("the test corpus has a biome")
     }
 
@@ -1650,7 +1650,7 @@ mod tests {
         test_registries()
             .registry::<BiomeFile>()
             .and_then(|registry| registry.iter().next())
-            .and_then(|(id, _, _)| id.narrow::<u8>().ok())
+            .and_then(|(id, _, _)| id.narrow().ok())
             .expect("the test corpus has a biome")
     }
 

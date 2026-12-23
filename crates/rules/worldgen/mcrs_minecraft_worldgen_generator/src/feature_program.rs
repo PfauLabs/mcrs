@@ -192,7 +192,7 @@ impl FeatureProgram {
         let mut slots = Vec::with_capacity(tables.biome_order.len());
         for (id, per_step) in tables.biome_order.iter().zip(&tables.features.per_biome) {
             if let Some(id) = biomes.by_name(id)
-                && let Ok(byte) = id.narrow::<u8>()
+                && let Ok(byte) = id.narrow()
             {
                 biome_slot[usize::from(byte)] = Some(slots.len() as u16);
             }

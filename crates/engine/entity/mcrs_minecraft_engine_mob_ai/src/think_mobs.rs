@@ -19,7 +19,6 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::{EntitySize, HeadLimits};
@@ -64,8 +63,8 @@ struct ThinkPass<'a, A: 'static> {
     tick: u64,
     seed: WorldSeed,
     players: AiPlayers<'a, 'a, 'a>,
-    world: BlockGoalWorld<'a, DimensionView<'a>>,
-    sections: SightBlocks<'a, DimensionView<'a>>,
+    world: BlockGoalWorld<'a>,
+    sections: SightBlocks<'a>,
     panic_causes: &'a AiPanicCauses<A>,
 }
 

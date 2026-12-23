@@ -10,7 +10,7 @@ use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_predicate::BakedItemPredicate;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_location_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, LocationPredicate, SmokeTable,
 };
@@ -45,13 +45,13 @@ use crate::provider_form::ProviderForm;
 
 pub(crate) const CHAIN_LIMIT: usize = 64;
 
-pub struct ConditionBaker<'a, L> {
+pub struct ConditionBaker<'a> {
     definitions: &'a BlockDefinitions,
     registries: &'a Registries,
     predicates: &'a Registry<ConditionFile>,
     int_providers: &'a Registry<IntProviderFile>,
     float_providers: &'a Registry<FloatProviderFile>,
-    names: &'a L,
+    names: &'a RegistryNames<'a>,
     smoke: Option<PredicateIssue>,
     report: BakeReport,
     chain: Vec<String>,
@@ -77,11 +77,11 @@ enum ProviderScope {
     Inside,
 }
 
-impl<'a, L: NameLookup> ConditionBaker<'a, L> {
+impl<'a> ConditionBaker<'a> {
     pub fn new(
         definitions: &'a BlockDefinitions,
         registries: &'a Registries,
-        names: &'a L,
+        names: &'a RegistryNames<'a>,
         entries: &'a NamedEntries,
     ) -> Result<Self, LootRegistriesMissing> {
         let smoke = entries.smoke.as_ref().err().cloned();
@@ -92,7 +92,7 @@ impl<'a, L: NameLookup> ConditionBaker<'a, L> {
     pub(crate) fn recording(
         definitions: &'a BlockDefinitions,
         registries: &'a Registries,
-        names: &'a L,
+        names: &'a RegistryNames<'a>,
         smoke: Result<&SmokeTable, &PredicateIssue>,
     ) -> Result<Self, LootRegistriesMissing> {
         let smoke = smoke.err().cloned();
@@ -103,7 +103,7 @@ impl<'a, L: NameLookup> ConditionBaker<'a, L> {
     fn with_named(
         definitions: &'a BlockDefinitions,
         registries: &'a Registries,
-        names: &'a L,
+        names: &'a RegistryNames<'a>,
         smoke: Option<PredicateIssue>,
         named: NamedSource<'a>,
     ) -> Result<Self, LootRegistriesMissing> {

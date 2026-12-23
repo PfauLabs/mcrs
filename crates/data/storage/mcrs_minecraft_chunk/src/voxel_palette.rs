@@ -1,7 +1,7 @@
 use crate::PalettedContainer::{Heterogeneous, Homogeneous};
 use crate::section::{Biomes, Blocks};
 use crate::{AbstractCube, PalettedContainer, SectionKind};
-use mcrs_voxel::{LocalPos, SectionPos};
+use mcrs_voxel::{BlockStateId, LocalPos, SectionPos};
 use std::hash::Hash;
 use std::sync::Arc;
 
@@ -82,48 +82,33 @@ impl<V: Hash + Eq + Copy + Send + Sync + 'static> VoxelPalette<V, { SectionPos::
 }
 
 #[derive(Debug)]
-pub struct SharedVoxelPalette<V: Hash + Eq + Copy + Send + Sync + 'static, const DIM: usize>(
-    pub Arc<VoxelPalette<V, DIM>>,
-);
+pub struct SharedVoxelPalette<const DIM: usize>(pub Arc<VoxelPalette<BlockStateId, DIM>>);
 
-impl<V: Hash + Eq + Copy + Send + Sync + 'static, const DIM: usize> Clone
-    for SharedVoxelPalette<V, DIM>
-{
+impl<const DIM: usize> Clone for SharedVoxelPalette<DIM> {
     fn clone(&self) -> Self {
         Self(Arc::clone(&self.0))
     }
 }
 
-impl<V: Hash + Eq + Copy + Default + Send + Sync + 'static, const DIM: usize> Default
-    for SharedVoxelPalette<V, DIM>
-{
-    fn default() -> Self {
-        Self(Arc::new(VoxelPalette::default()))
-    }
-}
-
-impl<V: Hash + Eq + Copy + Send + Sync + 'static, const DIM: usize> std::ops::Deref
-    for SharedVoxelPalette<V, DIM>
-{
-    type Target = VoxelPalette<V, DIM>;
+impl<const DIM: usize> std::ops::Deref for SharedVoxelPalette<DIM> {
+    type Target = VoxelPalette<BlockStateId, DIM>;
 
     fn deref(&self) -> &Self::Target {
         &self.0
     }
 }
 
-impl<V: Hash + Eq + Copy + Send + Sync + 'static, const DIM: usize> SharedVoxelPalette<V, DIM> {
-    pub fn new(palette: VoxelPalette<V, DIM>) -> Self {
+impl<const DIM: usize> SharedVoxelPalette<DIM> {
+    pub fn new(palette: VoxelPalette<BlockStateId, DIM>) -> Self {
         Self(Arc::new(palette))
     }
 
-    pub fn make_mut(&mut self) -> &mut VoxelPalette<V, DIM> {
+    pub fn make_mut(&mut self) -> &mut VoxelPalette<BlockStateId, DIM> {
         Arc::make_mut(&mut self.0)
     }
 }
 
-pub type ChunkBlocks =
-    SharedVoxelPalette<mcrs_voxel::BlockStateId, { mcrs_voxel::SectionPos::SIZE }>;
+pub type ChunkBlocks = SharedVoxelPalette<{ SectionPos::SIZE }>;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Hash, Debug)]
 pub struct VoxelId(pub u16);

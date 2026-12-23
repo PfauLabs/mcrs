@@ -4,6 +4,7 @@ use fixedbitset::FixedBitSet;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
+use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_scheduled_tick::PendingTick;
 use mcrs_voxel::{BlockPos, BlockStateId};
@@ -27,7 +28,7 @@ impl<W: WorldGenVolume, R> Site<'_, W, R> {
         }
     }
 
-    pub fn with_rng<'s, Q>(&'s mut self, rng: &'s mut Q) -> Site<'s, W, Q> {
+    pub fn with_rng<'s>(&'s mut self, rng: &'s mut LegacyRandom) -> Site<'s, W, LegacyRandom> {
         Site {
             volume: self.volume,
             states: self.states,

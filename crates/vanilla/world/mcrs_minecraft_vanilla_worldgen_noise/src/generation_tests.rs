@@ -1205,7 +1205,7 @@ fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
     .expect("the loader holds desert");
     let desert = Resolver::id::<Biome>(&registries, &"minecraft:desert".parse().unwrap())
         .expect("the loader holds desert")
-        .narrow::<u8>()
+        .narrow()
         .expect("a biome id the palette can store");
     let ctx = surface_fill_context(terrain, material, registries.clone(), source);
 

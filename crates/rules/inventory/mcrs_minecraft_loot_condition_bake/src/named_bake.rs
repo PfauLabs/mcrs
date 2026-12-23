@@ -134,7 +134,7 @@ pub fn bake_named_entries(
 }
 
 fn link<'r>(
-    baker: &mut ConditionBaker<'_, RegistryNames<'_>>,
+    baker: &mut ConditionBaker<'_>,
     name: &'r ResourceLocationBuf,
     kind: MemberKind,
     reads: ContextParams,

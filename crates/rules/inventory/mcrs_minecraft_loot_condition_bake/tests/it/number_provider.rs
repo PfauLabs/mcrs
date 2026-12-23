@@ -53,7 +53,7 @@ fn bake<T>(
     registries: &Registries,
     providers: &NamedEntries,
     json: &str,
-    bake: impl FnOnce(&mut ConditionBaker<'_, RegistryNames<'_>>, &str) -> Reported<T>,
+    bake: impl FnOnce(&mut ConditionBaker<'_>, &str) -> Reported<T>,
 ) -> (T, Vec<ConditionProblem>) {
     let items = test_item_table();
     let names = RegistryNames::new(registries, &items);

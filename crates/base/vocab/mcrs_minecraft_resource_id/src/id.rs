@@ -95,11 +95,11 @@ dense_id!(Id);
 dense_id!(TagId);
 
 impl<R> Id<R> {
-    pub fn narrow<N: TryFrom<u16>>(self) -> Result<N, NarrowError> {
-        N::try_from(self.number).map_err(|_| NarrowError {
+    pub fn narrow(self) -> Result<u8, NarrowError> {
+        u8::try_from(self.number).map_err(|_| NarrowError {
             registry: type_name::<R>().to_owned(),
             id: self.number,
-            bits: (size_of::<N>() * 8) as u32,
+            bits: u8::BITS,
         })
     }
 }

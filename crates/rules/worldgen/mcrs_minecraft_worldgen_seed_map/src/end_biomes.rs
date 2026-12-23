@@ -49,7 +49,7 @@ impl<T: Copy> EndBiomes<T> {
         })
     }
 
-    pub fn try_map<U, E>(self, mut map: impl FnMut(T) -> Result<U, E>) -> Result<EndBiomes<U>, E> {
+    pub fn try_map<E>(self, mut map: impl FnMut(T) -> Result<u8, E>) -> Result<EndBiomes<u8>, E> {
         Ok(EndBiomes {
             end: map(self.end)?,
             highlands: map(self.highlands)?,

@@ -19,7 +19,6 @@ use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
-use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
 
 use crate::BlockGoalWorld;
@@ -106,9 +105,9 @@ impl AiMemory {
         }
     }
 
-    pub(crate) fn steer<V: BlockVolume>(
+    pub(crate) fn steer(
         &mut self,
-        world: &BlockGoalWorld<'_, V>,
+        world: &BlockGoalWorld<'_>,
         tick: u64,
         sensed: Sensed<'_>,
         steering: &mut Steering,
