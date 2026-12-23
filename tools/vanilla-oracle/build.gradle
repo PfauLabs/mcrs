@@ -223,14 +223,6 @@ tasks.register('dumpEntityModels', JavaExec) {
 	args = [project.findProperty('oracleOut') ?: "${layout.buildDirectory.get()}/entity-out".toString(), 'models']
 }
 
-tasks.register('dumpEntityAnimations', JavaExec) {
-	group = 'oracle'
-	classpath = sourceSets.data.runtimeClasspath
-	mainClass = 'mcrs.data.EntityModelOracle'
-	jvmArgs '-Xmx2G'
-	args = [project.findProperty('oracleOut') ?: "${layout.buildDirectory.get()}/entity-out".toString(), 'animations']
-}
-
 tasks.register('dumpEntityPoses', JavaExec) {
 	group = 'oracle'
 	classpath = sourceSets.data.runtimeClasspath

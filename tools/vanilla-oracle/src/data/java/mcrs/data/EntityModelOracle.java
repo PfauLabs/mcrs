@@ -10,9 +10,6 @@ import com.google.gson.JsonPrimitive;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.net.JarURLConnection;
-import java.net.URI;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,12 +21,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
-import java.util.jar.JarFile;
-import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
-import net.minecraft.client.animation.AnimationChannel;
-import net.minecraft.client.animation.AnimationDefinition;
-import net.minecraft.client.animation.Keyframe;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.animal.frog.FrogModel;
 import net.minecraft.client.model.animal.pig.BabyPigModel;
@@ -88,7 +80,6 @@ public final class EntityModelOracle {
             Files.createDirectories(out);
             switch (args[1]) {
                 case "models" -> write(out.resolve("entity_models.json"), header("models"), "layers", models());
-                case "animations" -> write(out.resolve("entity_animations.json"), header("animations"), "clips", animations());
                 case "poses" -> write(out.resolve("entity_poses.json"), header("poses"), "cases", poses());
                 case "types" -> write(out.resolve("entity_types.json"), header("types"), "types", types());
                 case "block_entities" -> write(out.resolve("block_entity_poses.json"), header("block_entities"), "cases", blockEntities());
@@ -120,11 +111,6 @@ public final class EntityModelOracle {
                 "cube uv in texels; uv_scale is a factor of the texture size of the cube; face vertices: [x, y, z] in pixels of the part frame, [u, v] in texels; "
                     + "normal in model space; internal_direction names the face in the internal space (+Y up, +X the right side of the entity, -Z the front)"
             );
-            case "animations" -> {
-                units.addProperty("position", "pixels in model space; the authored up value is stored negated (Y down)");
-                units.addProperty("rotation_keyframe", "radians; authored in degrees");
-                units.addProperty("scale", "stored as authored factor minus 1; channels add this value to the part scale");
-            }
             case "types" -> {
                 units.addProperty("size", "blocks; width, height and eye_height of the standing adult; a baby scales them by its age scale");
                 units.addProperty("update_interval", "ticks between two position updates of the server");
@@ -262,112 +248,6 @@ public final class EntityModelOracle {
         }
         cube.add("faces", faces);
         return cube;
-    }
-
-    private static List<JsonObject> animations() throws Exception {
-        List<JsonObject> rows = new ArrayList<>();
-        for (Class<?> holder : definitionHolders()) {
-            String owner = snake(holder.getSimpleName().replaceFirst("Animation$", ""));
-            List<Field> fields = new ArrayList<>(List.of(holder.getDeclaredFields()));
-            fields.sort(Comparator.comparing(Field::getName));
-            for (Field field : fields) {
-                if (!Modifier.isStatic(field.getModifiers()) || field.getType() != AnimationDefinition.class) {
-                    continue;
-                }
-                field.setAccessible(true);
-                AnimationDefinition definition = (AnimationDefinition) field.get(null);
-                String clip = field.getName().toLowerCase();
-                if (clip.startsWith(owner + "_")) {
-                    clip = clip.substring(owner.length() + 1);
-                }
-                JsonObject row = new JsonObject();
-                row.addProperty("id", owner + "/" + clip);
-                row.addProperty("length", definition.lengthInSeconds());
-                row.addProperty("looping", definition.looping());
-                JsonObject bones = new JsonObject();
-                for (Map.Entry<String, List<AnimationChannel>> bone : new TreeMap<>(definition.boneAnimations()).entrySet()) {
-                    JsonArray channels = new JsonArray();
-                    for (AnimationChannel channel : bone.getValue()) {
-                        JsonObject json = new JsonObject();
-                        json.addProperty("target", target(channel.target()));
-                        JsonArray keyframes = new JsonArray();
-                        for (Keyframe keyframe : channel.keyframes()) {
-                            JsonObject key = new JsonObject();
-                            key.addProperty("time", keyframe.timestamp());
-                            key.add("pre", vector(keyframe.preTarget()));
-                            key.add("post", vector(keyframe.postTarget()));
-                            key.addProperty("interpolation", interpolation(keyframe.interpolation()));
-                            keyframes.add(key);
-                        }
-                        json.add("keyframes", keyframes);
-                        channels.add(json);
-                    }
-                    bones.add(bone.getKey(), channels);
-                }
-                row.add("bones", bones);
-                rows.add(row);
-            }
-        }
-        rows.sort(Comparator.comparing(row -> row.get("id").getAsString()));
-        return rows;
-    }
-
-    private static List<Class<?>> definitionHolders() throws Exception {
-        String anchor = "net/minecraft/client/animation/definitions/FrogAnimation.class";
-        URL url = EntityModelOracle.class.getClassLoader().getResource(anchor);
-        if (url == null) {
-            throw new IllegalStateException("cannot locate " + anchor);
-        }
-        String prefix = "net/minecraft/client/animation/definitions/";
-        List<String> names = new ArrayList<>();
-        if (url.openConnection() instanceof JarURLConnection connection) {
-            try (JarFile jar = connection.getJarFile()) {
-                jar.stream().map(entry -> entry.getName())
-                    .filter(name -> name.startsWith(prefix) && name.endsWith(".class") && name.indexOf('/', prefix.length()) < 0)
-                    .forEach(names::add);
-            }
-        } else {
-            Path directory = Path.of(URI.create(url.toString())).getParent();
-            try (Stream<Path> listed = Files.list(directory)) {
-                listed.map(path -> prefix + path.getFileName()).filter(name -> name.endsWith(".class")).forEach(names::add);
-            }
-        }
-        List<Class<?>> holders = new ArrayList<>();
-        for (String name : names) {
-            if (name.contains("$") || name.endsWith("package-info.class")) {
-                continue;
-            }
-            holders.add(Class.forName(name.substring(0, name.length() - ".class".length()).replace('/', '.')));
-        }
-        holders.sort(Comparator.comparing(Class::getName));
-        return holders;
-    }
-
-    private static String target(final AnimationChannel.Target target) {
-        if (target == AnimationChannel.Targets.POSITION) {
-            return "position";
-        }
-        if (target == AnimationChannel.Targets.ROTATION) {
-            return "rotation";
-        }
-        if (target == AnimationChannel.Targets.SCALE) {
-            return "scale";
-        }
-        throw new IllegalStateException("unknown channel target");
-    }
-
-    private static String interpolation(final AnimationChannel.Interpolation interpolation) {
-        if (interpolation == AnimationChannel.Interpolations.LINEAR) {
-            return "linear";
-        }
-        if (interpolation == AnimationChannel.Interpolations.CATMULLROM) {
-            return "catmullrom";
-        }
-        throw new IllegalStateException("unknown interpolation");
-    }
-
-    private static String snake(final String camel) {
-        return camel.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase();
     }
 
     private static List<JsonObject> types() throws ReflectiveOperationException {
@@ -673,10 +553,6 @@ public final class EntityModelOracle {
         array.add(y);
         array.add(z);
         return array;
-    }
-
-    private static JsonArray vector(final Vector3fc value) {
-        return vector(value.x(), value.y(), value.z());
     }
 
     private static JsonArray pair(final float u, final float v) {
